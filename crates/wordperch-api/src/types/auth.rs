@@ -39,13 +39,13 @@ pub struct SignInRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub key: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, max_length = 128)]
+    #[serde(default)]
+    #[wire(optional, nullable, max_length = 128)]
     pub username: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, format = "password", max_length = 256)]
+    #[serde(default)]
+    #[wire(optional, nullable, format = "password", max_length = 256)]
     pub password: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, pattern = "^[A-Za-z0-9_-]{43}$")]
+    #[serde(default)]
+    #[wire(optional, nullable, pattern = "^[A-Za-z0-9_-]{43}$")]
     pub invitation: Option<String>,
 }

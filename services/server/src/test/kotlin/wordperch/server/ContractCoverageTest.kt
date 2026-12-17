@@ -6,6 +6,7 @@ import io.ktor.server.routing.RoutingNode
 import io.ktor.server.routing.RoutingRoot
 import io.ktor.server.routing.getAllRoutes
 import io.ktor.server.testing.testApplication
+import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -74,6 +75,22 @@ class ContractCoverageTest {
      * the ones that have no default, so a field added on the server can't go missing from the contract.
      */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    /** Whether a JSON Schema accepts null: a `null` type, a null alternative, a reference to such a schema, or anything. */
+    private fun allowsNull(schema: JsonObject, schemas: JsonObject): Boolean {
+        if (schema.isEmpty()) return true
+        val type = schema["type"]
+        if (type is kotlinx.serialization.json.JsonArray && type.any { it.toString() == "\"null\"" }) return true
+        if (type?.toString() == "\"null\"") return true
+        if ((schema["enum"] as? kotlinx.serialization.json.JsonArray)?.any { it is kotlinx.serialization.json.JsonNull } == true) return true
+        for (key in listOf("oneOf", "anyOf")) {
+            val options = schema[key] as? kotlinx.serialization.json.JsonArray ?: continue
+            if (options.any { allowsNull(it as JsonObject, schemas) }) return true
+        }
+        val reference = (schema["\$ref"] as? kotlinx.serialization.json.JsonPrimitive)?.content
+        if (reference != null) return allowsNull(schemas[reference.substringAfterLast('/')] as? JsonObject ?: return false, schemas)
+        return false
+    }
+
     @Test fun eachSchemaMatchesTheServerTypeOfTheSameName() {
         val file = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "contracts/v2/setup.openapi.json") }.first { it.isFile }
         val schemas = (Json.parseToJsonElement(file.readText()).jsonObject["components"] as JsonObject)["schemas"] as JsonObject
@@ -95,8 +112,72 @@ class ContractCoverageTest {
             (written - fields.keys).takeIf { it.isNotEmpty() }?.let { problems += "$name names ${it.sorted()}, which the server doesn't send" }
             val needed = fields.filterValues { it }.keys
             if (needed != required) problems += "$name requires ${required.sorted()}, the server ${needed.sorted()}"
+            problems += nulls(name, descriptor, props, schemas)
         }
         assertTrue(checked > 100, "checked only $checked schemas")
+        problems.sort()
         assertTrue(problems.isEmpty(), "${problems.size} schemas differ from the server:\n" + problems.joinToString("\n"))
+    }
+
+    /**
+     * Ktor's json() writes every property, nulls included, so a schema allows null exactly where the server's property
+     * is nullable.
+     */
+    private fun nulls(name: String, descriptor: SerialDescriptor, props: JsonObject, schemas: JsonObject, both: Boolean = true): List<String> =
+        (0 until descriptor.elementsCount).mapNotNull { i ->
+            val field = descriptor.getElementName(i)
+            val property = props[field] as? JsonObject ?: return@mapNotNull null
+            val nullable = descriptor.getElementDescriptor(i).isNullable
+            val allowed = allowsNull(property, schemas)
+            if (nullable == allowed || !both && allowed) null
+            else "$name.$field is ${if (nullable) "nullable" else "never null"} on the server, not in the contract"
+        }
+
+    /** Every serializable class the server is built from, read from the class path. */
+    private fun serverTypes(): List<SerialDescriptor> {
+        val loader = javaClass.classLoader
+        val names = System.getProperty("java.class.path").split(File.pathSeparator).map(::File).flatMap { entry ->
+            when {
+                entry.isDirectory -> entry.walk().filter { it.extension == "class" }.map { it.relativeTo(entry).path }.toList()
+                entry.isFile && entry.name.startsWith("wordperch") || entry.path.contains("/shared/") && entry.extension == "jar" ->
+                    java.util.jar.JarFile(entry).use { jar -> jar.entries().asSequence().map { it.name }.filter { it.endsWith(".class") }.toList() }
+                else -> emptyList()
+            }
+        }
+        return names.asSequence()
+            // The Kotlin client's models share names and shapes with the server's; only what the server sends counts.
+            .filter { it.startsWith("wordperch/") && !it.startsWith("wordperch/client/") && !it.contains("Test") }
+            .map { it.removeSuffix(".class").replace('/', '.') }
+            .distinct()
+            .mapNotNull { runCatching { kotlinx.serialization.serializer(Class.forName(it, false, loader)).descriptor }.getOrNull() }
+            .filter { it.kind == kotlinx.serialization.descriptors.StructureKind.CLASS && it.elementsCount > 1 }
+            .toList()
+    }
+
+    /**
+     * A schema named differently from its Kotlin class (Home is DisplayCinemaHome) still matches the class with exactly
+     * its properties, so its nulls are checked too.
+     */
+    @Test fun schemasNamedDifferentlyMatchTheTypeWithTheirFields() {
+        val file = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "contracts/v2/setup.openapi.json") }.first { it.isFile }
+        val schemas = (Json.parseToJsonElement(file.readText()).jsonObject["components"] as JsonObject)["schemas"] as JsonObject
+        val types = serverTypes().groupBy { d -> (0 until d.elementsCount).map(d::getElementName).toSet() }
+        val problems = ArrayList<String>()
+        var checked = 0
+        for ((name, schema) in schemas) {
+            val props = (schema as? JsonObject)?.get("properties") as? JsonObject ?: continue
+            if (props.size < 2) continue
+            val shaped = types[props.keys].orEmpty()
+            // A class of the schema's own name is the one; otherwise every class of its shape must fit.
+            val candidates = shaped.filter { it.serialName.substringAfterLast('.') == name }.ifEmpty { shaped }
+            if (candidates.isEmpty()) continue
+            checked++
+            // Several classes may share one shape (a change and the record it changes), so only a null the server can
+            // send and the contract refuses is certain.
+            problems += candidates.flatMap { nulls("$name (${it.serialName.substringAfterLast('.')})", it, props, schemas, both = false) }
+        }
+        assertTrue(checked > 150, "matched only $checked schemas")
+        problems.sort()
+        assertTrue(problems.isEmpty(), "${problems.size} fields differ from the server:\n" + problems.joinToString("\n"))
     }
 }

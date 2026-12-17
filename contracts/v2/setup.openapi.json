@@ -8164,8 +8164,8 @@
         "properties": {
           "ai": {"type": "boolean"},
           "aiAvailable": {"type": "boolean", "description": "Whether the server has a pinned local model."},
-          "frozen": {"type": "string", "format": "date"},
-          "pinned": {"type": "string"},
+          "frozen": {"type": ["string", "null"], "format": "date"},
+          "pinned": {"type": ["string", "null"]},
           "themes": {"type": "array", "items": {"$ref": "#/components/schemas/AdminHomeTheme"}},
           "dates": {"type": "array", "items": {"$ref": "#/components/schemas/AdminHomeDate"}},
           "today": {"$ref": "#/components/schemas/AdminHomeEdition"},
@@ -8175,11 +8175,11 @@
       "AdminHomeChange": {
         "type": "object",
         "properties": {
-          "ai": {"type": "boolean"},
-          "frozen": {"type": "boolean"},
-          "pin": {"type": "string", "description": "A theme or date to pin, or an empty string to unpin."},
-          "turnOff": {"type": "string"},
-          "turnOn": {"type": "string"}
+          "ai": {"type": ["boolean", "null"]},
+          "frozen": {"type": ["boolean", "null"]},
+          "pin": {"type": ["string", "null"], "description": "A theme or date to pin, or an empty string to unpin."},
+          "turnOff": {"type": ["string", "null"]},
+          "turnOn": {"type": ["string", "null"]}
         }
       },
       "AdminHomeDate": {
@@ -8533,8 +8533,8 @@
             "description": "proposed, confirmed, running, done, cancelled, failed or undone.",
             "default": "proposed"
           },
-          "undoUntil": {"type": "integer", "format": "int64"},
-          "result": {"type": "string"}
+          "undoUntil": {"type": ["integer", "null"], "format": "int64"},
+          "result": {"type": ["string", "null"]}
         }
       },
       "AiCode": {"type": "object", "required": ["code"], "properties": {"code": {"type": "string", "maxLength": 2048}}},
@@ -8600,10 +8600,10 @@
         "properties": {
           "kind": {"type": "string", "description": "book, selection, chapter or note."},
           "label": {"type": "string"},
-          "book": {"type": "string"},
-          "upToChapter": {"type": "integer"},
-          "quote": {"type": "string"},
-          "locator": {"type": "string"}
+          "book": {"type": ["string", "null"]},
+          "upToChapter": {"type": ["integer", "null"]},
+          "quote": {"type": ["string", "null"]},
+          "locator": {"type": ["string", "null"]}
         }
       },
       "AiDisconnected": {
@@ -8630,11 +8630,11 @@
           "role": {"type": "string", "enum": ["reader", "assistant"]},
           "parts": {"type": "array", "items": {"$ref": "#/components/schemas/AiPart"}},
           "context": {"type": "array", "items": {"$ref": "#/components/schemas/AiContext"}},
-          "task": {"type": "string"},
-          "provider": {"$ref": "#/components/schemas/AiTaskProvider"},
-          "sent": {"$ref": "#/components/schemas/AiSent"},
-          "elapsedMs": {"type": "integer", "format": "int64"},
-          "scope": {"$ref": "#/components/schemas/AiScope"},
+          "task": {"type": ["string", "null"]},
+          "provider": {"oneOf": [{"$ref": "#/components/schemas/AiTaskProvider"}, {"type": "null"}]},
+          "sent": {"oneOf": [{"$ref": "#/components/schemas/AiSent"}, {"type": "null"}]},
+          "elapsedMs": {"type": ["integer", "null"], "format": "int64"},
+          "scope": {"oneOf": [{"$ref": "#/components/schemas/AiScope"}, {"type": "null"}]},
           "createdAt": {"type": "integer", "format": "int64"}
         }
       },
@@ -8644,15 +8644,24 @@
         "properties": {
           "id": {"type": "string"},
           "label": {"type": "string"},
-          "hint": {"type": "string", "description": "Why it can't be picked now."},
-          "description": {"type": "string", "description": "One line on what it's good for, from its provider."},
-          "context": {"type": "integer", "description": "How many tokens it reads at once."},
+          "hint": {"type": ["string", "null"], "description": "Why it can't be picked now."},
+          "description": {
+            "type": ["string", "null"],
+            "description": "One line on what it's good for, from its provider."
+          },
+          "context": {"type": ["integer", "null"], "description": "How many tokens it reads at once."},
           "reasoning": {"type": "boolean", "default": false},
           "tools": {"type": "boolean", "default": false},
           "vision": {"type": "boolean", "default": false},
           "free": {"type": "boolean", "default": false},
-          "price": {"type": "string", "description": "Per million tokens in and out, for a model the reader pays for."},
-          "section": {"type": "string", "description": "How an account groups its models: free or paid on OpenRouter."}
+          "price": {
+            "type": ["string", "null"],
+            "description": "Per million tokens in and out, for a model the reader pays for."
+          },
+          "section": {
+            "type": ["string", "null"],
+            "description": "How an account groups its models: free or paid on OpenRouter."
+          }
         }
       },
       "AiModelAccount": {
@@ -8663,7 +8672,7 @@
           "provider": {"type": "string"},
           "label": {"type": "string"},
           "monogram": {"type": "string"},
-          "account": {"type": "string"},
+          "account": {"type": ["string", "null"]},
           "costLine": {"type": "string"},
           "privacyLine": {"type": "string"},
           "free": {"type": "boolean", "default": false},
@@ -8674,7 +8683,7 @@
         "type": "object",
         "description": "An account, by its choice id, and one of its models.",
         "required": ["account"],
-        "properties": {"account": {"type": "string"}, "model": {"type": "string"}}
+        "properties": {"account": {"type": "string"}, "model": {"type": ["string", "null"]}}
       },
       "AiModelFavorites": {
         "type": "object",
@@ -8748,7 +8757,7 @@
         "properties": {
           "position": {"type": "integer"},
           "reason": {"type": "string", "description": "model_busy or after_task."},
-          "afterTask": {"type": "string"}
+          "afterTask": {"type": ["string", "null"]}
         }
       },
       "AiReadEntry": {
@@ -8776,12 +8785,12 @@
           "reason": {"type": "string", "enum": ["book_private", "quota", "consent", "busy", "other"]},
           "code": {"type": "string"},
           "message": {"type": "string"},
-          "book": {"type": "string"},
-          "used": {"type": "integer"},
-          "limit": {"type": "integer"}
+          "book": {"type": ["string", "null"]},
+          "used": {"type": ["integer", "null"]},
+          "limit": {"type": ["integer", "null"]}
         }
       },
-      "AiScope": {"type": "object", "properties": {"upToChapter": {"type": "integer"}}},
+      "AiScope": {"type": "object", "properties": {"upToChapter": {"type": ["integer", "null"]}}},
       "AiSend": {
         "type": "object",
         "required": ["text", "operationId"],
@@ -8789,7 +8798,7 @@
           "text": {"type": "string"},
           "operationId": {"type": "string", "format": "uuid"},
           "context": {"type": "array", "items": {"$ref": "#/components/schemas/AiContext"}},
-          "choice": {"$ref": "#/components/schemas/AiModelChoice"}
+          "choice": {"oneOf": [{"$ref": "#/components/schemas/AiModelChoice"}, {"type": "null"}]}
         }
       },
       "AiSendResult": {
@@ -8850,12 +8859,12 @@
           },
           "label": {"type": "string", "description": "Plain words, ready to show."},
           "at": {"type": "integer", "description": "Epoch milliseconds.", "format": "int64"},
-          "endedAt": {"type": "integer", "format": "int64"},
+          "endedAt": {"type": ["integer", "null"], "format": "int64"},
           "doneLabel": {
-            "type": "string",
+            "type": ["string", "null"],
             "description": "Once done, what it did in the past tense, such as \"Read chapter 3\". None for a step cut short."
           },
-          "count": {"type": "integer", "description": "How many the step handled, such as the passages sent."}
+          "count": {"type": ["integer", "null"], "description": "How many the step handled, such as the passages sent."}
         }
       },
       "AiTask": {
@@ -8885,31 +8894,36 @@
           "status": {"type": "string", "enum": ["queued", "running", "done", "stopped", "failed", "refused"]},
           "origin": {"type": "string", "enum": ["reader", "background", "preview"], "default": "reader"},
           "title": {"type": "string"},
-          "book": {"type": "string"},
-          "bookTitle": {"type": "string"},
-          "thread": {"type": "string"},
-          "message": {"type": "string", "description": "The reader's message in the thread that this run answers."},
-          "provider": {"$ref": "#/components/schemas/AiTaskProvider"},
+          "book": {"type": ["string", "null"]},
+          "bookTitle": {"type": ["string", "null"]},
+          "thread": {"type": ["string", "null"]},
+          "message": {
+            "type": ["string", "null"],
+            "description": "The reader's message in the thread that this run answers."
+          },
+          "provider": {"oneOf": [{"$ref": "#/components/schemas/AiTaskProvider"}, {"type": "null"}]},
           "steps": {"type": "array", "items": {"$ref": "#/components/schemas/AiStep"}},
           "startedAt": {"type": "integer", "format": "int64"},
-          "finishedAt": {"type": "integer", "format": "int64"},
-          "problem": {"type": "string", "description": "The reason code when failed or refused."},
-          "error": {"$ref": "#/components/schemas/AiTaskError"},
-          "refusal": {"$ref": "#/components/schemas/AiRefusal"},
+          "finishedAt": {"type": ["integer", "null"], "format": "int64"},
+          "problem": {"type": ["string", "null"], "description": "The reason code when failed or refused."},
+          "error": {"oneOf": [{"$ref": "#/components/schemas/AiTaskError"}, {"type": "null"}]},
+          "refusal": {"oneOf": [{"$ref": "#/components/schemas/AiRefusal"}, {"type": "null"}]},
           "stoppedBy": {
-            "type": "string",
-            "enum": ["reader", "owner"],
+            "oneOf": [{"type": "string", "enum": ["reader", "owner"]}, {"type": "null"}],
             "description": "Who stopped it, when it was stopped."
           },
           "cancellable": {"type": "boolean", "default": false},
           "mode": {
-            "type": "string",
+            "type": ["string", "null"],
             "description": "The thread preset: ask, explain, words, xray, recap, study or talk; absent for background work."
           },
-          "queue": {"$ref": "#/components/schemas/AiQueue"},
-          "sent": {"$ref": "#/components/schemas/AiSent"},
+          "queue": {"oneOf": [{"$ref": "#/components/schemas/AiQueue"}, {"type": "null"}]},
+          "sent": {"oneOf": [{"$ref": "#/components/schemas/AiSent"}, {"type": "null"}]},
           "retryable": {"type": "boolean", "default": false},
-          "summary": {"type": "string", "description": "The collapsed line once it ends, such as \"Read 6 passages\"."}
+          "summary": {
+            "type": ["string", "null"],
+            "description": "The collapsed line once it ends, such as \"Read 6 passages\"."
+          }
         }
       },
       "AiTaskError": {
@@ -8947,11 +8961,11 @@
           "label": {"type": "string"},
           "monogram": {"type": "string", "description": "One or two letters core draws as the badge."},
           "account": {
-            "type": "string",
+            "type": ["string", "null"],
             "description": "\"your plan\", \"your account\" or \"your key\"; absent for this server's own model."
           },
-          "model": {"type": "string"},
-          "via": {"type": "string", "description": "The program that carries the requests, such as OpenCode."},
+          "model": {"type": ["string", "null"]},
+          "via": {"type": ["string", "null"], "description": "The program that carries the requests, such as OpenCode."},
           "free": {"type": "boolean", "description": "A free model, shown as \"Free · OpenRouter\".", "default": false}
         }
       },
@@ -8970,28 +8984,28 @@
           "id": {"type": "string"},
           "title": {"type": "string"},
           "mode": {"type": "string", "description": "ask, explain, words, xray, recap, study or talk."},
-          "book": {"type": "string"},
-          "bookTitle": {"type": "string"},
+          "book": {"type": ["string", "null"]},
+          "bookTitle": {"type": ["string", "null"]},
           "pinned": {"type": "boolean", "default": false},
           "archived": {"type": "boolean", "default": false},
-          "choice": {"$ref": "#/components/schemas/AiModelChoice"},
+          "choice": {"oneOf": [{"$ref": "#/components/schemas/AiModelChoice"}, {"type": "null"}]},
           "createdAt": {"type": "integer", "format": "int64"},
           "updatedAt": {"type": "integer", "format": "int64"},
           "preview": {
-            "type": "string",
+            "type": ["string", "null"],
             "description": "The mode and the live state or last answer, \"Ask · writing\"."
           },
-          "liveTask": {"type": "string", "description": "The task writing an answer now."},
+          "liveTask": {"type": ["string", "null"], "description": "The task writing an answer now."},
           "messages": {"type": "integer", "default": 0}
         }
       },
       "AiThreadChange": {
         "type": "object",
         "properties": {
-          "title": {"type": "string"},
-          "pinned": {"type": "boolean"},
-          "archived": {"type": "boolean"},
-          "choice": {"$ref": "#/components/schemas/AiModelChoice"}
+          "title": {"type": ["string", "null"]},
+          "pinned": {"type": ["boolean", "null"]},
+          "archived": {"type": ["boolean", "null"]},
+          "choice": {"oneOf": [{"$ref": "#/components/schemas/AiModelChoice"}, {"type": "null"}]}
         }
       },
       "AiThreadPage": {
@@ -9340,21 +9354,21 @@
           },
           "paused": {"type": "boolean"},
           "createdAt": {"type": "integer"},
-          "url": {"type": "string"},
-          "folder": {"type": "string"},
-          "plugin": {"type": "string"},
-          "hook": {"type": "string"},
-          "last": {"$ref": "#/components/schemas/AutomationResult"},
+          "url": {"type": ["string", "null"]},
+          "folder": {"type": ["string", "null"]},
+          "plugin": {"type": ["string", "null"]},
+          "hook": {"type": ["string", "null"]},
+          "last": {"oneOf": [{"$ref": "#/components/schemas/AutomationResult"}, {"type": "null"}]},
           "waiting": {"type": "integer"}
         }
       },
       "AutomationChange": {
         "type": "object",
         "properties": {
-          "paused": {"type": "boolean"},
-          "label": {"type": "string", "maxLength": 60},
+          "paused": {"type": ["boolean", "null"]},
+          "label": {"type": ["string", "null"], "maxLength": 60},
           "events": {
-            "type": "array",
+            "type": ["array", "null"],
             "items": {
               "type": "string",
               "enum": [
@@ -9374,7 +9388,7 @@
         "required": ["automation"],
         "properties": {
           "automation": {"$ref": "#/components/schemas/Automation"},
-          "secret": {"type": "string", "description": "A webhook's signing secret, shown once."}
+          "secret": {"type": ["string", "null"], "description": "A webhook's signing secret, shown once."}
         }
       },
       "AutomationDeliveries": {
@@ -9392,9 +9406,9 @@
           "happenedAt": {"type": "integer"},
           "state": {"type": "string", "enum": ["pending", "delivered", "skipped", "failed"]},
           "attempts": {"type": "integer"},
-          "detail": {"type": "string"},
-          "finishedAt": {"type": "integer"},
-          "nextAt": {"type": "integer"}
+          "detail": {"type": ["string", "null"]},
+          "finishedAt": {"type": ["integer", "null"]},
+          "nextAt": {"type": ["integer", "null"]}
         }
       },
       "AutomationInput": {
@@ -9417,11 +9431,15 @@
               ]
             }
           },
-          "url": {"type": "string", "description": "A webhook's https address.", "maxLength": 1000},
-          "folder": {"type": "string", "description": "A Markdown export's folder.", "maxLength": 60},
-          "token": {"type": "string", "description": "A Readwise access token, written once.", "maxLength": 400},
-          "plugin": {"type": "string"},
-          "hook": {"type": "string"}
+          "url": {"type": ["string", "null"], "description": "A webhook's https address.", "maxLength": 1000},
+          "folder": {"type": ["string", "null"], "description": "A Markdown export's folder.", "maxLength": 60},
+          "token": {
+            "type": ["string", "null"],
+            "description": "A Readwise access token, written once.",
+            "maxLength": 400
+          },
+          "plugin": {"type": ["string", "null"]},
+          "hook": {"type": ["string", "null"]}
         }
       },
       "AutomationList": {
@@ -9438,7 +9456,7 @@
         "properties": {
           "state": {"type": "string", "enum": ["delivered", "skipped", "retrying", "failed"]},
           "at": {"type": "integer"},
-          "detail": {"type": "string"}
+          "detail": {"type": ["string", "null"]}
         }
       },
       "AutomationTarget": {
@@ -9462,9 +9480,9 @@
             }
           },
           "available": {"type": "boolean"},
-          "reason": {"type": "string"},
-          "plugin": {"type": "string"},
-          "hook": {"type": "string"}
+          "reason": {"type": ["string", "null"]},
+          "plugin": {"type": ["string", "null"]},
+          "hook": {"type": ["string", "null"]}
         }
       },
       "AutomationTestResult": {
@@ -9472,7 +9490,7 @@
         "required": ["state"],
         "properties": {
           "state": {"type": "string", "enum": ["delivered", "skipped", "retrying", "failed"]},
-          "detail": {"type": "string"}
+          "detail": {"type": ["string", "null"]}
         }
       },
       "BlockDescriptor": {
@@ -9490,9 +9508,9 @@
       "BookAbout": {
         "type": "object",
         "properties": {
-          "summary": {"type": "string"},
+          "summary": {"type": ["string", "null"]},
           "genres": {"type": "array", "items": {"type": "string"}},
-          "year": {"type": "integer"},
+          "year": {"type": ["integer", "null"]},
           "writers": {"type": "array", "items": {"type": "string"}},
           "language": {"type": ["string", "null"]},
           "isbn": {"type": ["string", "null"]},
@@ -9509,7 +9527,7 @@
           "sections": {"type": "array", "items": {"$ref": "#/components/schemas/SectionInfo"}},
           "enrichments": {"type": "array", "items": {"$ref": "#/components/schemas/BookEnrichment"}},
           "notes": {"type": "array", "items": {"$ref": "#/components/schemas/HomeNote"}},
-          "about": {"$ref": "#/components/schemas/BookAbout"},
+          "about": {"oneOf": [{"$ref": "#/components/schemas/BookAbout"}, {"type": "null"}]},
           "series": {
             "oneOf": [{"$ref": "#/components/schemas/BookSeries"}, {"type": "null"}],
             "description": "The series the book is part of, when it holds several books, with each of them."
@@ -9805,7 +9823,7 @@
           "recipe": {"type": "string"},
           "language": {"type": "string"},
           "visibility": {"enum": ["private", "shared"]},
-          "providerId": {"type": "string"},
+          "providerId": {"type": ["string", "null"]},
           "consent": {"type": "boolean"},
           "remoteConsent": {"type": "boolean"}
         }
@@ -9817,13 +9835,13 @@
           "items": {"type": "array", "items": {"$ref": "#/components/schemas/MetadataSelectionItem"}},
           "rule": {"enum": ["once", "daily", "weekly"]},
           "localTime": {"type": "string"},
-          "dayOfWeek": {"type": "integer"},
-          "runAtUtc": {"type": "integer"},
+          "dayOfWeek": {"type": ["integer", "null"]},
+          "runAtUtc": {"type": ["integer", "null"]},
           "zoneId": {"type": "string"},
           "recipe": {"type": "string"},
           "language": {"type": "string"},
           "visibility": {"enum": ["private", "shared"]},
-          "providerId": {"type": "string"},
+          "providerId": {"type": ["string", "null"]},
           "consent": {"type": "boolean"},
           "remoteConsent": {"type": "boolean"}
         }
@@ -9989,7 +10007,7 @@
           "name": {"type": "string"},
           "expiresAt": {"type": "integer"},
           "permissions": {
-            "$ref": "#/components/schemas/ReaderPermissions",
+            "oneOf": [{"$ref": "#/components/schemas/ReaderPermissions"}, {"type": "null"}],
             "description": "What the owner lets this TV's reader do. Only in the TV's own GET /api/v2/display."
           }
         }
@@ -10080,7 +10098,7 @@
       "DisplayRequest": {
         "type": "object",
         "required": ["name"],
-        "properties": {"name": {"type": "string", "maxLength": 64}, "apiMajor": {"type": "integer"}}
+        "properties": {"name": {"type": "string", "maxLength": 64}, "apiMajor": {"type": ["integer", "null"]}}
       },
       "DisplayRevision": {
         "type": "object",
@@ -10181,9 +10199,9 @@
           "audience": {"enum": ["private", "shared"]},
           "expectedRevision": {"type": "integer"},
           "operationId": {"type": "string", "format": "uuid"},
-          "valueText": {"type": "string"},
-          "protected": {"type": "boolean"},
-          "acceptCandidateRevision": {"type": "integer"}
+          "valueText": {"type": ["string", "null"]},
+          "protected": {"type": ["boolean", "null"]},
+          "acceptCandidateRevision": {"type": ["integer", "null"]}
         }
       },
       "EnrichmentField": {
@@ -10226,7 +10244,7 @@
           "providerProfile": {"type": "string"},
           "protected": {"type": "boolean"},
           "reviewState": {"enum": ["published", "candidate", "review"]},
-          "pendingCandidateRevision": {"type": "integer"},
+          "pendingCandidateRevision": {"type": ["integer", "null"]},
           "createdAt": {"type": "integer"}
         }
       },
@@ -10477,7 +10495,10 @@
             "items": {"$ref": "#/components/schemas/HomeShelf"},
             "description": "Home's curated rows, each with at least three books; at most five. The household edition's themed rows are among them."
           },
-          "deviceName": {"type": "string", "description": "The paired display's name; absent for a signed-in reader."},
+          "deviceName": {
+            "type": ["string", "null"],
+            "description": "The paired display's name; absent for a signed-in reader."
+          },
           "readerName": {"type": "string"},
           "canRead": {"type": "boolean"},
           "noLibrary": {
@@ -10488,16 +10509,16 @@
             "type": "boolean",
             "description": "The server can't reach the library: only books the reader may still read offline are listed (#93)."
           },
-          "featured": {"$ref": "#/components/schemas/HomeBook"},
+          "featured": {"oneOf": [{"$ref": "#/components/schemas/HomeBook"}, {"type": "null"}]},
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}},
           "notes": {"type": "array", "items": {"$ref": "#/components/schemas/HomeNote"}},
           "presentation": {
-            "type": "object",
+            "type": ["object", "null"],
             "description": "A presentation sent to this display, for paired displays only."
           },
           "reading": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}},
           "catchUp": {"type": "array", "items": {"$ref": "#/components/schemas/CatchUp"}},
-          "passage": {"$ref": "#/components/schemas/Passage"},
+          "passage": {"oneOf": [{"$ref": "#/components/schemas/Passage"}, {"type": "null"}]},
           "upNext": {
             "type": "array",
             "items": {"$ref": "#/components/schemas/HomeBook"},
@@ -10512,31 +10533,31 @@
           "id": {"type": "string", "format": "uuid"},
           "title": {"type": "string"},
           "library": {"type": "string"},
-          "author": {"type": "string"},
-          "editionId": {"type": "string"},
-          "sectionHref": {"type": "string"},
+          "author": {"type": ["string", "null"]},
+          "editionId": {"type": ["string", "null"]},
+          "sectionHref": {"type": ["string", "null"]},
           "progressPercent": {"type": "integer", "minimum": 0, "maximum": 100},
           "coverPath": {"type": "string"},
           "chapter": {
-            "type": "integer",
+            "type": ["integer", "null"],
             "description": "Chapter the reader is in, counting chapter-length sections.",
             "minimum": 1
           },
-          "chapters": {"type": "integer", "minimum": 0},
+          "chapters": {"type": ["integer", "null"], "minimum": 0},
           "minutesLeft": {
-            "type": "integer",
+            "type": ["integer", "null"],
             "description": "At 250 words a minute; clients use wordsLeft at the reader's Reading speed.",
             "minimum": 0
           },
-          "minutes": {"type": "integer", "minimum": 0},
+          "minutes": {"type": ["integer", "null"], "minimum": 0},
           "wordsLeft": {
-            "type": "integer",
+            "type": ["integer", "null"],
             "description": "Words left from the reader's place to the end of the book.",
             "minimum": 0
           },
-          "words": {"type": "integer", "minimum": 0},
+          "words": {"type": ["integer", "null"], "minimum": 0},
           "loan": {
-            "$ref": "#/components/schemas/BorrowedLoan",
+            "oneOf": [{"$ref": "#/components/schemas/BorrowedLoan"}, {"type": "null"}],
             "description": "Another reader lent the book to this one (#100)"
           },
           "note": {
@@ -10585,11 +10606,13 @@
             "description": "Every themed row of the household edition is season; theme tells them apart. borrowed holds the books other readers lent this one (#100)."
           },
           "title": {"type": "string"},
-          "why": {"type": "string", "description": "The row's \"Why this row\" line."},
-          "theme": {"type": "string", "description": "A themed row's theme or owner date, such as halloween."},
+          "why": {"type": ["string", "null"], "description": "The row's \"Why this row\" line."},
+          "theme": {"type": ["string", "null"], "description": "A themed row's theme or owner date, such as halloween."},
           "accent": {
-            "type": "string",
-            "enum": ["ember", "amber", "pine", "frost", "rose", "bloom", "tide", "ink"],
+            "oneOf": [
+              {"type": "string", "enum": ["ember", "amber", "pine", "frost", "rose", "bloom", "tide", "ink"]},
+              {"type": "null"}
+            ],
             "description": "A design token's theme accent."
           },
           "lead": {"type": "boolean", "description": "The row shows right after Continue reading."},
@@ -10725,7 +10748,7 @@
           "bookPrivate": {"type": "boolean"},
           "bookRevision": {"type": "integer"},
           "usage": {
-            "$ref": "#/components/schemas/UsageSummary",
+            "oneOf": [{"$ref": "#/components/schemas/UsageSummary"}, {"type": "null"}],
             "description": "The reader's own totals. Absent on shared screens."
           },
           "reviews": {
@@ -10798,7 +10821,7 @@
         "properties": {
           "version": {"type": "string"},
           "configured": {"type": "boolean"},
-          "found": {"$ref": "#/components/schemas/SetupFound"}
+          "found": {"oneOf": [{"$ref": "#/components/schemas/SetupFound"}, {"type": "null"}]}
         }
       },
       "LibraryKind": {
@@ -10852,13 +10875,13 @@
       "LocalProviderGrantUpdate": {
         "type": "object",
         "required": ["allowed"],
-        "properties": {"allowed": {"type": "boolean"}, "canSchedule": {"type": "boolean"}}
+        "properties": {"allowed": {"type": "boolean"}, "canSchedule": {"type": ["boolean", "null"]}}
       },
       "LocalProviderStatus": {
         "type": "object",
         "required": ["enabled", "ready"],
         "properties": {
-          "reason": {"type": "string"},
+          "reason": {"type": ["string", "null"]},
           "enabled": {"type": "boolean"},
           "ready": {"type": "boolean"},
           "model": {"type": ["string", "null"]},
@@ -10904,7 +10927,7 @@
           "language": {"type": "string"},
           "visibility": {"enum": ["private", "shared"]},
           "providerProfile": {"type": "string"},
-          "scheduleId": {"type": "string"},
+          "scheduleId": {"type": ["string", "null"]},
           "completed": {"type": "integer"},
           "partial": {"type": "integer"},
           "blocked": {"type": "integer"},
@@ -10937,7 +10960,7 @@
           "protected": {"type": "integer"},
           "skipped": {"type": "integer"},
           "unbound": {"type": "integer"},
-          "unboundId": {"type": "string"}
+          "unboundId": {"type": ["string", "null"]}
         }
       },
       "MetadataJobSummary": {
@@ -10961,8 +10984,8 @@
           "id": {"type": "string", "format": "uuid"},
           "batchId": {"type": "string", "format": "uuid"},
           "seriesId": {"type": "string"},
-          "editionId": {"type": "string"},
-          "pinnedSourceSha256": {"type": "string"},
+          "editionId": {"type": ["string", "null"]},
+          "pinnedSourceSha256": {"type": ["string", "null"]},
           "recipe": {"type": "string"},
           "language": {"type": "string"},
           "visibility": {"enum": ["private", "shared"]},
@@ -10971,7 +10994,7 @@
           "attempt": {"type": "integer"},
           "completedStages": {"type": "integer"},
           "totalStages": {"type": "integer"},
-          "reason": {"type": "string"},
+          "reason": {"type": ["string", "null"]},
           "createdAt": {"type": "integer"},
           "updatedAt": {"type": "integer"}
         }
@@ -10999,15 +11022,15 @@
           "etag": {"type": "string"},
           "rule": {"enum": ["once", "daily", "weekly"]},
           "localTime": {"type": "string"},
-          "dayOfWeek": {"type": "integer"},
+          "dayOfWeek": {"type": ["integer", "null"]},
           "zoneId": {"type": "string"},
           "recipe": {"type": "string"},
           "language": {"type": "string"},
           "visibility": {"enum": ["private", "shared"]},
           "providerProfile": {"type": "string"},
           "paused": {"type": "boolean"},
-          "nextRunUtc": {"type": "integer"},
-          "nextRunLocal": {"type": "string"},
+          "nextRunUtc": {"type": ["integer", "null"]},
+          "nextRunLocal": {"type": ["string", "null"]},
           "skippedMissedCount": {"type": "integer"},
           "items": {"type": "array", "items": {"$ref": "#/components/schemas/MetadataSelectionItem"}},
           "createdAt": {"type": "integer"},
@@ -11019,8 +11042,8 @@
         "required": ["seriesId"],
         "properties": {
           "seriesId": {"type": "string"},
-          "editionId": {"type": "string"},
-          "pinnedSourceSha256": {"type": "string"}
+          "editionId": {"type": ["string", "null"]},
+          "pinnedSourceSha256": {"type": ["string", "null"]}
         }
       },
       "ModelOption": {
@@ -11092,9 +11115,9 @@
         "required": ["mode"],
         "properties": {
           "mode": {"type": "string"},
-          "book": {"type": "string"},
-          "title": {"type": "string"},
-          "choice": {"$ref": "#/components/schemas/AiModelChoice"}
+          "book": {"type": ["string", "null"]},
+          "title": {"type": ["string", "null"]},
+          "choice": {"oneOf": [{"$ref": "#/components/schemas/AiModelChoice"}, {"type": "null"}]}
         }
       },
       "NewLibrary": {
@@ -11256,7 +11279,7 @@
       "Passage": {
         "type": "object",
         "required": ["text"],
-        "properties": {"text": {"type": "string"}, "chapter": {"type": "integer"}}
+        "properties": {"text": {"type": "string"}, "chapter": {"type": ["integer", "null"]}}
       },
       "PasswordSignInChange": {
         "type": "object",
@@ -11553,10 +11576,10 @@
           "profile": {"type": "string"},
           "ready": {"type": "boolean"},
           "tasks": {"type": "array", "items": {"type": "string"}},
-          "version": {"type": "string"},
+          "version": {"type": ["string", "null"]},
           "granted": {"type": "boolean"},
           "canSchedule": {"type": "boolean"},
-          "reason": {"type": "string"}
+          "reason": {"type": ["string", "null"]}
         }
       },
       "ProviderId": {
@@ -11604,8 +11627,8 @@
             "description": "An https push endpoint, or an APNs device token (hex) for relay",
             "maxLength": 1000
           },
-          "p256dh": {"type": "string"},
-          "auth": {"type": "string"},
+          "p256dh": {"type": ["string", "null"]},
+          "auth": {"type": ["string", "null"]},
           "form": {
             "type": "string",
             "enum": ["phone", "tablet", "computer"],
@@ -11624,7 +11647,7 @@
           "kind": {"type": "string", "enum": ["book", "books", "xray", "admin", "inbox", "test"]},
           "title": {"type": "string"},
           "body": {"type": "string"},
-          "book": {"type": "string"},
+          "book": {"type": ["string", "null"]},
           "at": {"type": "integer", "format": "int64"}
         }
       },
@@ -11636,7 +11659,7 @@
           "href": {"type": "string"},
           "consent": {"type": "boolean"},
           "operationId": {"type": "string", "format": "uuid"},
-          "runAt": {"type": "integer", "description": "UTC Unix seconds for one future generation"}
+          "runAt": {"type": ["integer", "null"], "description": "UTC Unix seconds for one future generation"}
         }
       },
       "Reader": {
@@ -11843,7 +11866,7 @@
             "items": {"type": "string"},
             "description": "The provider groups named at the reader's last sign-in"
           },
-          "usage": {"$ref": "#/components/schemas/UsageSummary"}
+          "usage": {"oneOf": [{"$ref": "#/components/schemas/UsageSummary"}, {"type": "null"}]}
         }
       },
       "ReaderPlugin": {
@@ -11888,15 +11911,15 @@
           "id": {"type": "string"},
           "kind": {"type": "string", "enum": ["collection", "smart"]},
           "name": {"type": "string"},
-          "description": {"type": "string"},
-          "rules": {"$ref": "#/components/schemas/ShelfRules"},
+          "description": {"type": ["string", "null"]},
+          "rules": {"oneOf": [{"$ref": "#/components/schemas/ShelfRules"}, {"type": "null"}]},
           "sort": {"type": "string", "enum": ["added", "title", "author", "manual"]},
           "shared": {"type": "boolean"},
           "home": {"type": "boolean"},
-          "books": {"type": "integer"},
+          "books": {"type": ["integer", "null"]},
           "mine": {"type": "boolean"},
-          "owner": {"type": "string"},
-          "holds": {"type": "boolean"},
+          "owner": {"type": ["string", "null"]},
+          "holds": {"type": ["boolean", "null"]},
           "updatedAt": {"type": "integer", "format": "int64"}
         }
       },
@@ -12164,8 +12187,8 @@
             "type": ["integer", "null"],
             "description": "The confirmed chapter. Null when nothing is confirmed yet."
           },
-          "current": {"$ref": "#/components/schemas/RecapBoundary"},
-          "since": {"$ref": "#/components/schemas/RecapBoundary"},
+          "current": {"oneOf": [{"$ref": "#/components/schemas/RecapBoundary"}, {"type": "null"}]},
+          "since": {"oneOf": [{"$ref": "#/components/schemas/RecapBoundary"}, {"type": "null"}]},
           "people": {
             "type": "array",
             "items": {"type": "string"},
@@ -12254,7 +12277,7 @@
           "href": {"type": "string"},
           "index": {"type": "integer"},
           "length": {"type": "integer"},
-          "chapter": {"type": "integer", "minimum": 1},
+          "chapter": {"type": ["integer", "null"], "minimum": 1},
           "minutes": {"type": "integer"},
           "notes": {"type": "integer"},
           "words": {"type": "integer", "description": "Words in the section, for time at the reader's Reading speed"},
@@ -12474,7 +12497,7 @@
         "type": "object",
         "required": ["action"],
         "properties": {
-          "step": {"enum": ["library", "preview", "invite", "read"]},
+          "step": {"enum": ["library", "preview", "invite", "read", null]},
           "action": {"enum": ["skip", "done", "resume", "dismiss"]}
         }
       },
@@ -12535,9 +12558,9 @@
               "speed"
             ]
           },
-          "offset": {"type": "integer"},
-          "observedEnd": {"type": "integer", "minimum": 1},
-          "wpm": {"type": "integer", "minimum": 60, "maximum": 2400}
+          "offset": {"type": ["integer", "null"]},
+          "observedEnd": {"type": ["integer", "null"], "minimum": 1},
+          "wpm": {"type": ["integer", "null"], "minimum": 60, "maximum": 2400}
         }
       },
       "SharedReply": {
@@ -12612,7 +12635,7 @@
           "libraries": {"type": "array", "items": {"type": "string"}},
           "books": {"type": "array", "items": {"$ref": "#/components/schemas/ShelfBook"}},
           "nextCursor": {"type": ["string", "null"]},
-          "total": {"type": "integer", "minimum": 0},
+          "total": {"type": ["integer", "null"], "minimum": 0},
           "counts": {
             "oneOf": [{"$ref": "#/components/schemas/ShelfCounts"}, {"type": "null"}],
             "description": "How many books are in each reading state, on a list's first page."
@@ -12627,7 +12650,7 @@
           "id": {"type": "string", "format": "uuid"},
           "title": {"type": "string"},
           "library": {"type": "string"},
-          "author": {"type": "string"},
+          "author": {"type": ["string", "null"]},
           "progressPercent": {"type": "integer", "minimum": 0, "maximum": 100},
           "series": {
             "type": ["string", "null"],
@@ -12666,9 +12689,9 @@
         "properties": {
           "kind": {"type": "string", "enum": ["collection", "smart"]},
           "name": {"type": "string", "minLength": 1, "maxLength": 80},
-          "description": {"type": "string", "maxLength": 500},
-          "rules": {"$ref": "#/components/schemas/ShelfRules"},
-          "sort": {"type": "string", "enum": ["added", "title", "author", "manual"]},
+          "description": {"type": ["string", "null"], "maxLength": 500},
+          "rules": {"oneOf": [{"$ref": "#/components/schemas/ShelfRules"}, {"type": "null"}]},
+          "sort": {"oneOf": [{"type": "string", "enum": ["added", "title", "author", "manual"]}, {"type": "null"}]},
           "shared": {"type": "boolean"},
           "home": {"type": "boolean"}
         }
@@ -12698,9 +12721,9 @@
           "formats": {"type": "array", "items": {"type": "string", "enum": ["epub", "pdf", "comic"]}},
           "states": {"type": "array", "items": {"type": "string", "enum": ["unread", "reading", "finished"]}},
           "ratings": {"type": "array", "items": {"type": "string", "enum": ["loved", "liked", "not", "unrated"]}},
-          "addedWithinDays": {"type": "integer", "minimum": 1, "maximum": 36500},
-          "minHours": {"type": "number", "minimum": 0},
-          "maxHours": {"type": "number", "minimum": 0},
+          "addedWithinDays": {"type": ["integer", "null"], "minimum": 1, "maximum": 36500},
+          "minHours": {"type": ["number", "null"], "minimum": 0},
+          "maxHours": {"type": ["number", "null"], "minimum": 0},
           "libraries": {"type": "array", "items": {"type": "string"}, "maxItems": 50}
         }
       },
@@ -12731,9 +12754,9 @@
         "description": "A Kavita API key, or a Kavita username and password that the server exchanges for the key once and does not keep.",
         "properties": {
           "key": {"type": "string"},
-          "username": {"type": "string", "maxLength": 128},
-          "password": {"type": "string", "format": "password", "maxLength": 256},
-          "invitation": {"type": "string", "pattern": "^[A-Za-z0-9_-]{43}$"}
+          "username": {"type": ["string", "null"], "maxLength": 128},
+          "password": {"type": ["string", "null"], "format": "password", "maxLength": 256},
+          "invitation": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9_-]{43}$"}
         }
       },
       "SourceReplacementInput": {
@@ -12842,9 +12865,9 @@
         "properties": {
           "id": {"type": "string", "format": "uuid"},
           "state": {"enum": ["queued", "running", "succeeded", "failed", "cancelled"]},
-          "result": {"$ref": "#/components/schemas/StudyPrompt"},
-          "reason": {"type": "string"},
-          "runAt": {"type": "integer"}
+          "result": {"oneOf": [{"$ref": "#/components/schemas/StudyPrompt"}, {"type": "null"}]},
+          "reason": {"type": ["string", "null"]},
+          "runAt": {"type": ["integer", "null"]}
         }
       },
       "StudyNote": {
@@ -12868,8 +12891,8 @@
         "properties": {
           "revision": {"type": "integer"},
           "operationId": {"type": "string", "format": "uuid"},
-          "reflection": {"type": "string", "maxLength": 1800},
-          "restoreRevision": {"type": "integer"}
+          "reflection": {"type": ["string", "null"], "maxLength": 1800},
+          "restoreRevision": {"type": ["integer", "null"]}
         }
       },
       "StudyNoteInput": {
@@ -12884,7 +12907,7 @@
           "revision": {"type": "integer"},
           "reflection": {"type": "string"},
           "createdAt": {"type": "integer"},
-          "restoredFrom": {"type": "integer"}
+          "restoredFrom": {"type": ["integer", "null"]}
         }
       },
       "StudyOperation": {
@@ -13103,10 +13126,10 @@
         "required": ["etag"],
         "properties": {
           "etag": {"type": "string"},
-          "paused": {"type": "boolean"},
-          "localTime": {"type": "string"},
-          "dayOfWeek": {"type": "integer"},
-          "zoneId": {"type": "string"}
+          "paused": {"type": ["boolean", "null"]},
+          "localTime": {"type": ["string", "null"]},
+          "dayOfWeek": {"type": ["integer", "null"]},
+          "zoneId": {"type": ["string", "null"]}
         }
       },
       "UsageSpend": {
@@ -13161,10 +13184,10 @@
         "properties": {
           "slot": {"type": "string", "enum": ["home", "book_detail", "settings", "reader"]},
           "action": {"type": "string", "pattern": "^[a-z0-9-]{1,40}$"},
-          "on": {"type": "boolean", "description": "A switch's new state."},
-          "value": {"type": "string", "description": "A choice's picked value.", "maxLength": 200},
-          "book": {"type": "string"},
-          "href": {"type": "string", "maxLength": 512}
+          "on": {"type": ["boolean", "null"], "description": "A switch's new state."},
+          "value": {"type": ["string", "null"], "description": "A choice's picked value.", "maxLength": 200},
+          "book": {"type": ["string", "null"]},
+          "href": {"type": ["string", "null"], "maxLength": 512}
         }
       },
       "VoiceAnswer": {

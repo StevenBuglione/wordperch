@@ -25,8 +25,8 @@ pub struct ProviderDescriptor {
     pub profile: String,
     pub ready: bool,
     pub tasks: Vec<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub version: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
@@ -34,7 +34,7 @@ pub struct ProviderDescriptor {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub can_schedule: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub reason: Option<String>,
 }

@@ -185,14 +185,14 @@ pub struct AskTabEntriesItem {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct BookAbout {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub summary: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub genres: Option<Vec<String>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub year: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
@@ -219,8 +219,8 @@ pub struct BookDetail {
     pub sections: Vec<SectionInfo>,
     pub enrichments: Vec<BookEnrichment>,
     pub notes: Vec<HomeNote>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub about: Option<BookAbout>,
     /// The series the book is part of, when it holds several books, with each of them.
     #[serde(default)]
@@ -591,11 +591,11 @@ pub struct RecapScopes {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub up_to: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub current: Option<RecapBoundary>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub since: Option<RecapBoundary>,
     /// People named at least twice so far, most often first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -615,8 +615,8 @@ pub struct SectionInfo {
     pub href: String,
     pub index: i64,
     pub length: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, minimum = 1)]
+    #[serde(default)]
+    #[wire(optional, nullable, minimum = 1)]
     pub chapter: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
@@ -640,8 +640,8 @@ pub struct Shelf {
     pub libraries: Vec<String>,
     pub books: Vec<ShelfBook>,
     pub next_cursor: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, minimum = 0)]
+    #[serde(default)]
+    #[wire(optional, nullable, minimum = 0)]
     pub total: Option<i64>,
     /// How many books are in each reading state, on a list's first page.
     #[serde(default)]
@@ -659,8 +659,8 @@ pub struct ShelfBook {
     pub id: String,
     pub title: String,
     pub library: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub author: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, minimum = 0, maximum = 100)]

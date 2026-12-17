@@ -170,14 +170,14 @@ pub struct EnrichmentEditRequest {
     pub expected_revision: i64,
     #[wire(format = "uuid")]
     pub operation_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub value_text: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub protected: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub accept_candidate_revision: Option<i64>,
 }
 
@@ -204,8 +204,8 @@ pub struct EnrichmentField {
     pub protected: bool,
     #[wire(schema = r#"{"enum": ["published", "candidate", "review"]}"#)]
     pub review_state: serde_json::Value,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub pending_candidate_revision: Option<i64>,
     pub created_at: i64,
 }
@@ -315,8 +315,8 @@ pub struct QueueStudyPrompt {
     #[wire(format = "uuid")]
     pub operation_id: String,
     /// UTC Unix seconds for one future generation
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub run_at: Option<i64>,
 }
 
@@ -426,14 +426,14 @@ pub struct SharedCommand {
     #[wire(format = "uuid")]
     pub operation_id: String,
     pub action: SharedCommandAction,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub offset: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, minimum = 1)]
+    #[serde(default)]
+    #[wire(optional, nullable, minimum = 1)]
     pub observed_end: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, minimum = 60, maximum = 2400)]
+    #[serde(default)]
+    #[wire(optional, nullable, minimum = 60, maximum = 2400)]
     pub wpm: Option<i64>,
 }
 
@@ -547,14 +547,14 @@ pub struct StudyJobStatus {
     pub id: String,
     #[wire(schema = r#"{"enum": ["queued", "running", "succeeded", "failed", "cancelled"]}"#)]
     pub state: serde_json::Value,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub result: Option<StudyPrompt>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub reason: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub run_at: Option<i64>,
 }
 
@@ -571,11 +571,11 @@ pub struct StudyNoteChange {
     pub revision: i64,
     #[wire(format = "uuid")]
     pub operation_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, max_length = 1800)]
+    #[serde(default)]
+    #[wire(optional, nullable, max_length = 1800)]
     pub reflection: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub restore_revision: Option<i64>,
 }
 
@@ -592,8 +592,8 @@ pub struct StudyNoteRevision {
     pub revision: i64,
     pub reflection: String,
     pub created_at: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub restored_from: Option<i64>,
 }
 

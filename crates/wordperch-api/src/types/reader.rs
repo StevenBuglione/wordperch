@@ -16,8 +16,8 @@ use crate::wire::Wire;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalProviderStatus {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub reason: Option<String>,
     pub enabled: bool,
     pub ready: bool,

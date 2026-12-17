@@ -70,11 +70,11 @@ pub struct AdminHome {
     pub ai: bool,
     /// Whether the server has a pinned local model.
     pub ai_available: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, format = "date")]
+    #[serde(default)]
+    #[wire(optional, nullable, format = "date")]
     pub frozen: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub pinned: Option<String>,
     pub themes: Vec<AdminHomeTheme>,
     pub dates: Vec<AdminHomeDate>,
@@ -85,21 +85,21 @@ pub struct AdminHome {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AdminHomeChange {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub ai: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub frozen: Option<bool>,
     /// A theme or date to pin, or an empty string to unpin.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub pin: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub turn_off: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub turn_on: Option<String>,
 }
 
@@ -802,8 +802,8 @@ pub struct LibraryConfiguration {
 pub struct LibraryConfigured {
     pub version: String,
     pub configured: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub found: Option<SetupFound>,
 }
 
@@ -850,8 +850,8 @@ pub struct LocalProviderGrant {
 #[serde(rename_all = "camelCase")]
 pub struct LocalProviderGrantUpdate {
     pub allowed: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub can_schedule: Option<bool>,
 }
 
@@ -1139,8 +1139,8 @@ pub struct ReaderPermissionsPage {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub groups: Option<Vec<String>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub usage: Option<UsageSummary>,
 }
 
@@ -1382,8 +1382,12 @@ pub struct SettingsChange {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct SetupChange {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, schema = r#"{"enum": ["library", "preview", "invite", "read"]}"#)]
+    #[serde(default)]
+    #[wire(
+        optional,
+        nullable,
+        schema = r#"{"enum": ["library", "preview", "invite", "read", null]}"#
+    )]
     pub step: Option<serde_json::Value>,
     #[wire(schema = r#"{"enum": ["skip", "done", "resume", "dismiss"]}"#)]
     pub action: serde_json::Value,

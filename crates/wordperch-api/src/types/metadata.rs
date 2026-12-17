@@ -28,8 +28,8 @@ pub struct CreateMetadataBatchRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, schema = r#"{"enum": ["private", "shared"]}"#)]
     pub visibility: Option<serde_json::Value>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub provider_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
@@ -46,11 +46,11 @@ pub struct CreateMetadataScheduleRequest {
     #[wire(schema = r#"{"enum": ["once", "daily", "weekly"]}"#)]
     pub rule: serde_json::Value,
     pub local_time: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub day_of_week: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub run_at_utc: Option<i64>,
     pub zone_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -62,8 +62,8 @@ pub struct CreateMetadataScheduleRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, schema = r#"{"enum": ["private", "shared"]}"#)]
     pub visibility: Option<serde_json::Value>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub provider_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
@@ -98,8 +98,8 @@ pub struct MetadataBatchStatus {
     #[wire(schema = r#"{"enum": ["private", "shared"]}"#)]
     pub visibility: serde_json::Value,
     pub provider_profile: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub schedule_id: Option<String>,
     pub completed: i64,
     pub partial: i64,
@@ -137,8 +137,8 @@ pub struct MetadataImportSummary {
     pub protected: i64,
     pub skipped: i64,
     pub unbound: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub unbound_id: Option<String>,
 }
 
@@ -150,11 +150,11 @@ pub struct MetadataJobSummary {
     #[wire(format = "uuid")]
     pub batch_id: String,
     pub series_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub edition_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub pinned_source_sha256: Option<String>,
     pub recipe: String,
     pub language: String,
@@ -166,8 +166,8 @@ pub struct MetadataJobSummary {
     pub attempt: i64,
     pub completed_stages: i64,
     pub total_stages: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub reason: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
@@ -182,8 +182,8 @@ pub struct MetadataScheduleView {
     #[wire(schema = r#"{"enum": ["once", "daily", "weekly"]}"#)]
     pub rule: serde_json::Value,
     pub local_time: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub day_of_week: Option<i64>,
     pub zone_id: String,
     pub recipe: String,
@@ -192,11 +192,11 @@ pub struct MetadataScheduleView {
     pub visibility: serde_json::Value,
     pub provider_profile: String,
     pub paused: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub next_run_utc: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub next_run_local: Option<String>,
     pub skipped_missed_count: i64,
     pub items: Vec<MetadataSelectionItem>,
@@ -208,11 +208,11 @@ pub struct MetadataScheduleView {
 #[serde(rename_all = "camelCase")]
 pub struct MetadataSelectionItem {
     pub series_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub edition_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub pinned_source_sha256: Option<String>,
 }
 
@@ -220,16 +220,16 @@ pub struct MetadataSelectionItem {
 #[serde(rename_all = "camelCase")]
 pub struct UpdateMetadataScheduleRequest {
     pub etag: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub paused: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub local_time: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub day_of_week: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub zone_id: Option<String>,
 }

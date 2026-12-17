@@ -113,11 +113,11 @@ pub struct AiAction {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = r#""proposed""#)]
     pub state: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, format = "int64")]
+    #[serde(default)]
+    #[wire(optional, nullable, format = "int64")]
     pub undo_until: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub result: Option<String>,
 }
 
@@ -215,17 +215,17 @@ pub struct AiContext {
     /// book, selection, chapter or note.
     pub kind: String,
     pub label: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub book: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub up_to_chapter: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub quote: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub locator: Option<String>,
 }
 
@@ -263,20 +263,20 @@ pub struct AiMessage {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub context: Option<Vec<AiContext>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub task: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub provider: Option<AiTaskProvider>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub sent: Option<AiSent>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, format = "int64")]
+    #[serde(default)]
+    #[wire(optional, nullable, format = "int64")]
     pub elapsed_ms: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub scope: Option<AiScope>,
     #[wire(format = "int64")]
     pub created_at: i64,
@@ -297,16 +297,16 @@ pub struct AiModel {
     pub id: String,
     pub label: String,
     /// Why it can't be picked now.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub hint: Option<String>,
     /// One line on what it's good for, from its provider.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub description: Option<String>,
     /// How many tokens it reads at once.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub context: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "false")]
@@ -321,12 +321,12 @@ pub struct AiModel {
     #[wire(optional, default = "false")]
     pub free: Option<bool>,
     /// Per million tokens in and out, for a model the reader pays for.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub price: Option<String>,
     /// How an account groups its models: free or paid on OpenRouter.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub section: Option<String>,
 }
 
@@ -337,8 +337,8 @@ pub struct AiModelAccount {
     pub provider: String,
     pub label: String,
     pub monogram: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub account: Option<String>,
     pub cost_line: String,
     pub privacy_line: String,
@@ -355,8 +355,8 @@ pub struct AiModelAccount {
 #[serde(rename_all = "camelCase")]
 pub struct AiModelChoice {
     pub account: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub model: Option<String>,
 }
 
@@ -539,8 +539,8 @@ pub struct AiQueue {
     pub position: i64,
     /// model_busy or after_task.
     pub reason: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub after_task: Option<String>,
 }
 
@@ -570,14 +570,14 @@ pub struct AiRefusal {
     pub reason: AiRefusalReason,
     pub code: String,
     pub message: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub book: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub used: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub limit: Option<i64>,
 }
 
@@ -599,8 +599,8 @@ pub enum AiRefusalReason {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AiScope {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub up_to_chapter: Option<i64>,
 }
 
@@ -613,8 +613,8 @@ pub struct AiSend {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub context: Option<Vec<AiContext>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub choice: Option<AiModelChoice>,
 }
 
@@ -685,16 +685,16 @@ pub struct AiStep {
     /// Epoch milliseconds.
     #[wire(format = "int64")]
     pub at: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, format = "int64")]
+    #[serde(default)]
+    #[wire(optional, nullable, format = "int64")]
     pub ended_at: Option<i64>,
     /// Once done, what it did in the past tense, such as "Read chapter 3". None for a step cut short.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub done_label: Option<String>,
     /// How many the step handled, such as the passages sent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub count: Option<i64>,
 }
 
@@ -734,63 +734,63 @@ pub struct AiTask {
     #[wire(optional, default = r#""reader""#)]
     pub origin: Option<AiTaskOrigin>,
     pub title: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub book: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub book_title: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub thread: Option<String>,
     /// The reader's message in the thread that this run answers.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub message: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub provider: Option<AiTaskProvider>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub steps: Option<Vec<AiStep>>,
     #[wire(format = "int64")]
     pub started_at: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, format = "int64")]
+    #[serde(default)]
+    #[wire(optional, nullable, format = "int64")]
     pub finished_at: Option<i64>,
     /// The reason code when failed or refused.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub problem: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub error: Option<AiTaskError>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub refusal: Option<AiRefusal>,
     /// Who stopped it, when it was stopped.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub stopped_by: Option<AiTaskStoppedBy>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "false")]
     pub cancellable: Option<bool>,
     /// The thread preset: ask, explain, words, xray, recap, study or talk; absent for background work.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub mode: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub queue: Option<AiQueue>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub sent: Option<AiSent>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "false")]
     pub retryable: Option<bool>,
     /// The collapsed line once it ends, such as "Read 6 passages".
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub summary: Option<String>,
 }
 
@@ -920,15 +920,15 @@ pub struct AiTaskProvider {
     /// One or two letters core draws as the badge.
     pub monogram: String,
     /// "your plan", "your account" or "your key"; absent for this server's own model.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub account: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub model: Option<String>,
     /// The program that carries the requests, such as OpenCode.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub via: Option<String>,
     /// A free model, shown as "Free · OpenRouter".
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -981,11 +981,11 @@ pub struct AiThread {
     pub title: String,
     /// ask, explain, words, xray, recap, study or talk.
     pub mode: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub book: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub book_title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "false")]
@@ -993,20 +993,20 @@ pub struct AiThread {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "false")]
     pub archived: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub choice: Option<AiModelChoice>,
     #[wire(format = "int64")]
     pub created_at: i64,
     #[wire(format = "int64")]
     pub updated_at: i64,
     /// The mode and the live state or last answer, "Ask · writing".
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub preview: Option<String>,
     /// The task writing an answer now.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub live_task: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, default = "0")]
@@ -1016,17 +1016,17 @@ pub struct AiThread {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AiThreadChange {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub title: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub pinned: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub archived: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub choice: Option<AiModelChoice>,
 }
 
@@ -1055,20 +1055,20 @@ pub struct Automation {
     pub events: Vec<AutomationEventsItem>,
     pub paused: bool,
     pub created_at: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub url: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub folder: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub plugin: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub hook: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub last: Option<AutomationResult>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
@@ -1078,14 +1078,14 @@ pub struct Automation {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
 pub struct AutomationChange {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub paused: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, max_length = 60)]
+    #[serde(default)]
+    #[wire(optional, nullable, max_length = 60)]
     pub label: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub events: Option<Vec<AutomationChangeEventsItem>>,
 }
 
@@ -1111,8 +1111,8 @@ pub enum AutomationChangeEventsItem {
 pub struct AutomationCreated {
     pub automation: Automation,
     /// A webhook's signing secret, shown once.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub secret: Option<String>,
 }
 
@@ -1131,14 +1131,14 @@ pub struct AutomationDelivery {
     pub happened_at: i64,
     pub state: AutomationDeliveryState,
     pub attempts: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub detail: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub finished_at: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub next_at: Option<i64>,
 }
 
@@ -1180,22 +1180,22 @@ pub struct AutomationInput {
     pub label: String,
     pub events: Vec<AutomationInputEventsItem>,
     /// A webhook's https address.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, max_length = 1000)]
+    #[serde(default)]
+    #[wire(optional, nullable, max_length = 1000)]
     pub url: Option<String>,
     /// A Markdown export's folder.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, max_length = 60)]
+    #[serde(default)]
+    #[wire(optional, nullable, max_length = 60)]
     pub folder: Option<String>,
     /// A Readwise access token, written once.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, max_length = 400)]
+    #[serde(default)]
+    #[wire(optional, nullable, max_length = 400)]
     pub token: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub plugin: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub hook: Option<String>,
 }
 
@@ -1241,8 +1241,8 @@ pub struct AutomationList {
 pub struct AutomationResult {
     pub state: AutomationResultState,
     pub at: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub detail: Option<String>,
 }
 
@@ -1268,14 +1268,14 @@ pub struct AutomationTarget {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub available: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub reason: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub plugin: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub hook: Option<String>,
 }
 
@@ -1313,8 +1313,8 @@ pub enum AutomationTargetEventsItem {
 #[serde(rename_all = "camelCase")]
 pub struct AutomationTestResult {
     pub state: AutomationTestResultState,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub detail: Option<String>,
 }
 
@@ -1870,8 +1870,8 @@ pub struct IntelligenceState {
     #[wire(optional)]
     pub book_revision: Option<i64>,
     /// The reader's own totals. Absent on shared screens.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub usage: Option<UsageSummary>,
     /// Matched model evaluations for this reader. Empty on displays or without sufficient evidence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2000,14 +2000,14 @@ pub struct ModelReview {
 #[serde(rename_all = "camelCase")]
 pub struct NewAiThread {
     pub mode: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub book: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub title: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub choice: Option<AiModelChoice>,
 }
 
@@ -2036,11 +2036,11 @@ pub struct PushDeviceInput {
     /// An https push endpoint, or an APNs device token (hex) for relay
     #[wire(max_length = 1000)]
     pub endpoint: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub p256dh: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub auth: Option<String>,
     /// News the reader routes to phones only reaches phones
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2208,11 +2208,11 @@ pub struct ReaderShelf {
     pub id: String,
     pub kind: ReaderShelfKind,
     pub name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub description: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub rules: Option<ShelfRules>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
@@ -2223,17 +2223,17 @@ pub struct ReaderShelf {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub home: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub books: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub mine: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub owner: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub holds: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, format = "int64")]
@@ -2508,14 +2508,14 @@ pub struct ShelfInput {
     pub kind: Option<ShelfInputKind>,
     #[wire(min_length = 1, max_length = 80)]
     pub name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, max_length = 500)]
+    #[serde(default)]
+    #[wire(optional, nullable, max_length = 500)]
     pub description: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub rules: Option<ShelfRules>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub sort: Option<ShelfInputSort>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
@@ -2591,14 +2591,14 @@ pub struct ShelfRules {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
     pub ratings: Option<Vec<ShelfRulesRatingsItem>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, minimum = 1, maximum = 36500)]
+    #[serde(default)]
+    #[wire(optional, nullable, minimum = 1, maximum = 36500)]
     pub added_within_days: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, minimum = 0)]
+    #[serde(default)]
+    #[wire(optional, nullable, minimum = 0)]
     pub min_hours: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, minimum = 0)]
+    #[serde(default)]
+    #[wire(optional, nullable, minimum = 0)]
     pub max_hours: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional, max_items = 50)]

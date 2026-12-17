@@ -44,18 +44,18 @@ pub struct ViewActionInput {
     #[wire(pattern = "^[a-z0-9-]{1,40}$")]
     pub action: String,
     /// A switch's new state.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub on: Option<bool>,
     /// A choice's picked value.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, max_length = 200)]
+    #[serde(default)]
+    #[wire(optional, nullable, max_length = 200)]
     pub value: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub book: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, max_length = 512)]
+    #[serde(default)]
+    #[wire(optional, nullable, max_length = 512)]
     pub href: Option<String>,
 }
 

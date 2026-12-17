@@ -43,8 +43,8 @@ pub struct DisplayDevice {
     pub name: String,
     pub expires_at: i64,
     /// What the owner lets this TV's reader do. Only in the TV's own GET /api/v2/display.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub permissions: Option<ReaderPermissions>,
 }
 
@@ -60,7 +60,7 @@ pub struct DisplayExchange {
 pub struct DisplayRequest {
     #[wire(max_length = 64)]
     pub name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub api_major: Option<i64>,
 }

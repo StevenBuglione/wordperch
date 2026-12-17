@@ -27,8 +27,8 @@ pub struct PushMessage {
     pub kind: PushMessageKind,
     pub title: String,
     pub body: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[serde(default)]
+    #[wire(optional, nullable)]
     pub book: Option<String>,
     #[wire(format = "int64")]
     pub at: i64,
