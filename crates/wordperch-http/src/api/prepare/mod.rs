@@ -62,9 +62,9 @@ pub(in crate::api) struct ReadingCopy {
     pub(in crate::api) title: String,
     pub(in crate::api) source_sha256: String,
     pub(in crate::api) text_version: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub(in crate::api) layout: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub(in crate::api) place_notice: Option<String>,
 }
 

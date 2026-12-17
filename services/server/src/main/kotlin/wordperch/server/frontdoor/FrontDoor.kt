@@ -57,6 +57,14 @@ internal enum class KotlinRunner(val id: String) {
      * serves, so one process writes the wall's files; this one still reads them.
      */
     SIGN_IN_WALL("sign-in-wall"),
+    /**
+     * Preparing books (#266): downloading originals, reading them into editions, keeping and evicting them, and
+     * preparing the next book ahead. Off here, every book this process would prepare is prepared by the front door's
+     * `POST /internal/prepare` ([RustPrepare]), so one process writes every edition.
+     */
+    ORIGINALS("originals"),
+    /** Drawing a PDF's pages ahead of the reader (#150, #266): the front door runs every `pdf_pages` job. */
+    PDF_PAGES_RUNS("pdf-pages-runs"),
 }
 
 /** Which [KotlinRunner]s this process leaves to the front door. */
@@ -85,10 +93,12 @@ internal object KotlinRunners {
      * puts back one left running, which may be the other process's run. With only the runs switched off, the front
      * door runs the syncs of the library readers sign in to, and this process still runs other libraries' syncs.
      */
-    fun elsewhere(off: Set<KotlinRunner>): Map<String, String> = when {
-        KotlinRunner.CATALOG_SYNC in off -> mapOf("catalog_sync" to "1")
-        KotlinRunner.CATALOG_SYNC_RUNS in off -> mapOf("catalog_sync" to ACTIVE_LIBRARY_SYNC)
-        else -> emptyMap()
+    fun elsewhere(off: Set<KotlinRunner>): Map<String, String> = buildMap {
+        when {
+            KotlinRunner.CATALOG_SYNC in off -> put("catalog_sync", "1")
+            KotlinRunner.CATALOG_SYNC_RUNS in off -> put("catalog_sync", ACTIVE_LIBRARY_SYNC)
+        }
+        if (KotlinRunner.PDF_PAGES_RUNS in off) put(wordperch.server.library.PDF_PAGES_JOB, "1")
     }
 
     /** A `catalog_sync` job of the library readers sign in to: its subject is `<connection>/<principal>`. */
@@ -113,6 +123,7 @@ internal object InternalSecret {
 /** Checks every front door variable in [env], so a mistake stops the server before it starts. */
 internal fun checkFrontDoor(env: Map<String, String>) {
     BootId.resolve(env)
-    KotlinRunners.parse(env[KotlinRunners.VARIABLE])
+    val off = KotlinRunners.parse(env[KotlinRunners.VARIABLE])
     InternalSecret.resolve(env)
+    RustPrepare.resolve(env, off)
 }

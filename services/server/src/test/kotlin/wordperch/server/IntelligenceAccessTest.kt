@@ -20,7 +20,12 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.*
 
 /** Two independent sessions per reader. All content, credentials and inference are local test fixtures. */
-internal class IntelligenceFixture(private val root: Path, private val comparisons: Boolean = false) : AutoCloseable {
+internal class IntelligenceFixture(
+    private val root: Path,
+    private val comparisons: Boolean = false,
+    /** The front door's preparation, as its `originals` switch gives it (#266). */
+    private val rustPrepare: wordperch.server.frontdoor.RustPrepare? = null,
+) : AutoCloseable {
     private val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     private val origin = URI("http://127.0.0.1:${http.address.port}")
     var store = Store(root.resolve("db"), root.resolve("assets"))
@@ -100,7 +105,8 @@ internal class IntelligenceFixture(private val root: Path, private val compariso
                 }
             }
         }
-        library = Library(store, source, origin, cipher, false, java.nio.file.Files.createDirectories(root.resolve("staging")), comparisons = comparisons)
+        library = Library(store, source, origin, cipher, false, java.nio.file.Files.createDirectories(root.resolve("staging")), comparisons = comparisons,
+            rustPrepare = rustPrepare)
         allow(true)
     }
     /** Reopen the same files without replaying setup or resetting the transport counters. */
@@ -108,7 +114,7 @@ internal class IntelligenceFixture(private val root: Path, private val compariso
         library.close()
         store = Store(root.resolve("db"), root.resolve("assets"))
         library = Library(store, source, origin, readKey(root.resolve("fixture.tink")), false, root.resolve("staging"),
-            comparisons = comparisons)
+            comparisons = comparisons, rustPrepare = rustPrepare)
     }
     fun allow(enabled: Boolean, target: LocalReadingProvider = provider) = store.transaction {
         changeProviderGrant(it, source.id, "one", target.profile, LocalProviderGrantUpdate(enabled), 1)

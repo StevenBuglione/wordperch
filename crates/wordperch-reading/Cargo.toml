@@ -25,5 +25,6 @@ wordperch-library = { path = "../wordperch-library" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+sha2 = "0.11"
 tempfile = "3"
 wordperch-store = { path = "../wordperch-store" }

@@ -22,6 +22,7 @@ mod library;
 mod limits;
 mod owner;
 mod pairing;
+pub mod prepare;
 mod principals;
 mod reading;
 mod recovery;
@@ -204,6 +205,8 @@ pub fn scenarios() -> Vec<Scenario> {
             run: sessions,
         },
     ];
+    // Before anything else opens the book, so every server reaches Kavita for it (see `prepare`).
+    all.splice(1..1, prepare::scenarios());
     all.extend(recovery::scenarios());
     all.extend(principals::scenarios());
     all.extend(pairing::scenarios());

@@ -286,4 +286,34 @@ class PdfRollbackTest {
         assertEquals(storm to text(two, storm).indexOf("She stayed with the clock"), forward.href to forward.offset)
         assertContentEquals(pdf, Files.readAllBytes(staging.resolve("originals").resolve("$sha.epub")))
     }
+
+    /**
+     * A book the Rust server prepared before this server ever did (a fresh install behind the front door, then a
+     * rollback): there is no `-1` edition to write the place through to, so this server makes its own when the book is
+     * opened, newer than the Rust one, and carries every note and the place to it on the same words. Its pages and
+     * words are its own; the `-2` edition and its files stay as the Rust server left them.
+     */
+    @Test fun aBookTheRustServerPreparedFirstRollsBackToThisServersText() = scenario {
+        Files.createDirectories(staging.resolve("originals"))
+        Files.write(staging.resolve("originals").resolve("$sha.epub"), pdf)
+        val two = rustPrepares(carry = false)
+        note(two, shifted, "Mara wound the tide clock")
+        place(two, shifted, "In winter the clock ran slow", 0)
+        val untouched = rustState(two)
+
+        val back = library.prepare(token, book)
+        assertEquals(PDF_TEXT_VERSION, back.textVersion)
+        val one = back.editionId
+        assertTrue(one != two)
+        assertNotesInPlace(one, 1)
+        assertEquals(text(one, shifted).indexOf("In winter the clock ran slow"), library.readCheckpoint(token, one)!!.offset)
+        assertEquals(untouched, rustState(two))
+        store.transaction { db ->
+            // Newest by row, so a build without the guard lists this server's edition too.
+            db.prepareStatement("SELECT id FROM reading_edition WHERE series_id=? ORDER BY rowid DESC LIMIT 1").use {
+                it.setString(1, book); it.executeQuery().use { r -> r.next(); assertEquals(one, r.getString(1)) }
+            }
+        }
+        assertEquals(0, library.pdfLayout(token, one).pages[1].offset)
+    }
 }

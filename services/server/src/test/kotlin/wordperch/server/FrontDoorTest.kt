@@ -28,6 +28,9 @@ import wordperch.server.frontdoor.INTERNAL_INVALIDATE
 import wordperch.server.frontdoor.InternalSecret
 import wordperch.server.frontdoor.KotlinRunner
 import wordperch.server.frontdoor.KotlinRunners
+import wordperch.server.frontdoor.RustPrepare
+import wordperch.server.library.ReaderFailure
+import wordperch.plugin.api.library.LibraryFailure
 import wordperch.server.install.Store
 import wordperch.server.install.verifier
 import wordperch.server.intelligence.AiTaskStore
@@ -104,7 +107,7 @@ class FrontDoorTest {
 
     @Test fun theServerRefusesToStartWithAMistakenFrontDoorVariable() {
         for ((variable, value) in listOf(BootId.VARIABLE to "short", KotlinRunners.VARIABLE to "jobs,catalogue-sync",
-                InternalSecret.VARIABLE to "too-short")) {
+                InternalSecret.VARIABLE to "too-short", KotlinRunners.VARIABLE to "originals")) {
             val state = directory.newFolder()
             val (code, log) = child("wordperch.server.MainKt", mapOf(variable to value, "WORDPERCH_STATE_DIR" to state.toString(),
                 "WORDPERCH_ASSETS_DIR" to directory.newFolder().toString()))
@@ -289,7 +292,7 @@ class FrontDoorTest {
         assertEquals(emptySet(), KotlinRunners.parse(" , "))
         assertEquals(KotlinRunner.entries.toSet(), KotlinRunners.parse(KotlinRunner.entries.joinToString(",") { it.id }))
         assertEquals(listOf("provider-sessions", "catalog-sync", "catalog-sync-runs", "jobs", "push", "automations", "home-editions",
-            "ai-sweep", "device-code", "sign-in-wall"),
+            "ai-sweep", "device-code", "sign-in-wall", "originals", "pdf-pages-runs"),
             KotlinRunner.entries.map { it.id })
         val failure = assertFailsWith<IllegalArgumentException> { KotlinRunners.parse("push,pushes") }
         assertTrue(KotlinRunners.VARIABLE in failure.message.orEmpty() && "pushes" in failure.message.orEmpty())
@@ -476,6 +479,102 @@ class FrontDoorTest {
         assertEquals(AiTaskStatus.FAILED, assertNotNull(AiTaskStore(store).get("one", id)).status)
     }
 
+    @Test fun withPdfPagesRunsOffTheFrontDoorRunsEveryPagesJob() {
+        assertEquals(mapOf("pdf_pages" to "1"), KotlinRunners.elsewhere(setOf(KotlinRunner.PDF_PAGES_RUNS)))
+        assertEquals(mapOf("catalog_sync" to KotlinRunners.ACTIVE_LIBRARY_SYNC, "pdf_pages" to "1"),
+            KotlinRunners.elsewhere(setOf(KotlinRunner.CATALOG_SYNC_RUNS, KotlinRunner.PDF_PAGES_RUNS)))
+        assertEquals(emptyMap(), KotlinRunners.elsewhere(setOf(KotlinRunner.ORIGINALS)))
+    }
+
+    // ---- Preparing books in the front door (#266) ----
+
+    @Test fun theOriginalsSwitchNeedsTheFrontDoorsLoopbackAddressAndSecret() {
+        val off = setOf(KotlinRunner.ORIGINALS)
+        assertNull(RustPrepare.resolve(emptyMap(), emptySet()), "Without the switch this process prepares books itself")
+        val missing = assertFailsWith<IllegalArgumentException> { RustPrepare.resolve(mapOf(InternalSecret.VARIABLE to secret), off) }
+        assertTrue(RustPrepare.VARIABLE in missing.message.orEmpty())
+        for (url in listOf("https://127.0.0.1:9", "http://wordperch.example.test:9", "http://127.0.0.1", "http://127.0.0.1:9/api")) {
+            assertFailsWith<IllegalArgumentException>(url) {
+                RustPrepare.resolve(mapOf(RustPrepare.VARIABLE to url, InternalSecret.VARIABLE to secret), off)
+            }
+        }
+        val noSecret = assertFailsWith<IllegalArgumentException> { RustPrepare.resolve(mapOf(RustPrepare.VARIABLE to "http://127.0.0.1:9"), off) }
+        assertTrue(InternalSecret.VARIABLE in noSecret.message.orEmpty())
+        assertNotNull(RustPrepare.resolve(mapOf(RustPrepare.VARIABLE to "http://127.0.0.1:9", InternalSecret.VARIABLE to secret), off))
+    }
+
+    /**
+     * With `originals` off, a reader's open is prepared by the front door, with the grant this process checked, and
+     * nothing is downloaded, read or written here: no original and no edition. A TV's open sends the TV's verifier.
+     */
+    @Test fun withOriginalsOffTheFrontDoorPreparesAndThisProcessWritesNothing() = runBlocking {
+        val asks = java.util.concurrent.CopyOnWriteArrayList<RustPrepare.Ask>()
+        val digest = "e".repeat(64)
+        val copy = """{"copy":{"editionId":"rust-edition","title":"The key","sourceSha256":"$digest","textVersion":"wp-pdf-text-2","layout":"pdf"}}"""
+        frontDoor({ ask -> asks += ask; copy }) { front ->
+            val root = directory.newFolder().toPath()
+            IntelligenceFixture(root, rustPrepare = front).use { f ->
+                fun editions() = f.store.dataSource.connection.use { db ->
+                    db.createStatement().use { it.executeQuery("SELECT group_concat(id) FROM reading_edition").use { r -> r.next(); r.getString(1) } }
+                }
+                val prepared = f.library.prepare(f.reader, "book")
+                f.library.awaitBackground()
+                assertEquals("rust-edition", prepared.editionId)
+                assertEquals("wp-pdf-text-2", prepared.textVersion)
+                assertEquals("pdf", prepared.layout)
+                val ask = asks.single()
+                assertEquals("one", ask.reader)
+                assertEquals(java.util.Base64.getEncoder().encodeToString(verifier(f.reader)), ask.session)
+                assertNull(ask.display)
+                assertEquals("book", ask.book)
+                assertTrue(ask.next)
+                assertEquals("edition", editions(), "No edition is made here")
+                assertTrue(java.nio.file.Files.notExists(root.resolve("staging/originals")), "No original is kept here")
+                runCatching { f.library.openDisplayBook(f.tv, "book") }
+                assertEquals(java.util.Base64.getEncoder().encodeToString(verifier(f.tv)), asks.last().display)
+                assertNull(asks.last().session)
+                assertEquals("edition", editions())
+            }
+        }
+    }
+
+    @Test fun theFrontDoorsRefusalsAreThisProcesssOwn() = runBlocking {
+        var answer = """{"reader":"download_denied"}"""
+        frontDoor({ answer }) { front ->
+            IntelligenceFixture(directory.newFolder().toPath(), rustPrepare = front).use { f ->
+                assertEquals("download_denied", assertFailsWith<ReaderFailure> { f.library.prepare(f.reader, "book") }.reason)
+                answer = """{"library":"library_unavailable"}"""
+                assertEquals("library_unavailable", assertFailsWith<LibraryFailure> { f.library.prepare(f.reader, "book") }.reason)
+                answer = """{"error":"the front door failed"}"""
+                assertFailsWith<IllegalStateException> { f.library.prepare(f.reader, "book") }
+            }
+        }
+    }
+
+    /** Until the front door reads comics, KEPUB and FB2, it hands a book in one of them back, and this process prepares it. */
+    @Test fun aFormatOnlyThisProcessReadsIsPreparedHere() = runBlocking {
+        frontDoor({ """{"kotlin":true}""" }) { front ->
+            val root = directory.newFolder().toPath()
+            IntelligenceFixture(root, rustPrepare = front).use { f ->
+                f.epub = epub()
+                val prepared = f.library.prepare(f.reader, "book")
+                assertEquals("wp-epub-text-1", prepared.textVersion)
+                assertTrue(java.nio.file.Files.isRegularFile(root.resolve("staging/originals/${prepared.sourceSha256}.epub")))
+            }
+        }
+    }
+
+    @Test fun anUnreachableFrontDoorPreparesNothingHere() = runBlocking {
+        val closed = java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress()).use { it.localPort }
+        val front = RustPrepare(java.net.URI("http://127.0.0.1:$closed"), secret)
+        val root = directory.newFolder().toPath()
+        IntelligenceFixture(root, rustPrepare = front).use { f ->
+            f.epub = epub()
+            assertFailsWith<java.io.IOException> { f.library.prepare(f.reader, "book") }
+            assertTrue(java.nio.file.Files.notExists(root.resolve("staging/originals")))
+        }
+    }
+
     @Test fun withDeviceCodeOffNoRefreshSweepRuns() {
         assertNull(DeviceCodeAccounts.sweepSeconds(setOf(KotlinRunner.DEVICE_CODE)))
         assertEquals(60, DeviceCodeAccounts.sweepSeconds(setOf(KotlinRunner.JOBS)))
@@ -483,6 +582,31 @@ class FrontDoorTest {
     }
 
     // ---- Helpers ----
+
+    /** A small EPUB of one chapter, as a library sends it. */
+    private fun epub(): ByteArray = java.io.ByteArrayOutputStream().also { bytes ->
+        java.util.zip.ZipOutputStream(bytes).use { zip ->
+            fun entry(name: String, content: String) { zip.putNextEntry(java.util.zip.ZipEntry(name)); zip.write(content.encodeToByteArray()); zip.closeEntry() }
+            entry("mimetype", "application/epub+zip")
+            entry("META-INF/container.xml", """<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>""")
+            entry("book.opf", """<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>""")
+            entry("a.xhtml", "<html><body><p>Mara left the old iron key with Jory by the river.</p></body></html>")
+        }
+    }.toByteArray()
+
+    /** A stand-in front door answering `POST /internal/prepare` with [answer], for the secret only. */
+    private suspend fun frontDoor(answer: (RustPrepare.Ask) -> String, test: suspend (RustPrepare) -> Unit) {
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/internal/prepare") { exchange ->
+            val body = if (exchange.requestHeaders.getFirst(INTERNAL_HEADER) != secret) null else answer(
+                kotlinx.serialization.json.Json.decodeFromString(RustPrepare.Ask.serializer(), exchange.requestBody.readBytes().decodeToString()))
+            val bytes = body.orEmpty().encodeToByteArray()
+            exchange.sendResponseHeaders(if (body == null) 404 else 200, if (bytes.isEmpty()) -1 else bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try { test(RustPrepare(java.net.URI("http://127.0.0.1:${server.address.port}"), secret)) } finally { server.stop(0) }
+    }
 
     private suspend fun ApplicationTestBuilder.invalidate(body: String, key: String? = null): HttpResponse = client.post(INTERNAL_INVALIDATE) {
         if (key != null) header(INTERNAL_HEADER, key)

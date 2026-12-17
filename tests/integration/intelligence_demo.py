@@ -20,7 +20,7 @@ from threading import Thread
 import time
 from uuid import uuid4
 from xml.sax.saxutils import escape
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kavita_contract import WordPerch
@@ -181,6 +181,30 @@ def archive_cover(path):
     return ARCHIVE_COVERS.get(sid, (200, "image/png", PNG + f"series {sid}".encode()))
 
 
+def oversized_epub():
+    """A well-formed EPUB just over the 32 MiB an EPUB may be, its padding stored so it is built in an instant."""
+    out = BytesIO()
+    with ZipFile(out, "w") as z:
+        z.writestr(ZipInfo("mimetype"), "application/epub+zip")
+        z.writestr("META-INF/container.xml", '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+                   '<rootfiles><rootfile full-path="book.opf"/></rootfiles></container>')
+        z.writestr("book.opf", '<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><manifest/><spine/></package>')
+        z.writestr("padding.bin", bytes(32 * MIB + 1))
+    return out.getvalue()
+
+
+# What downloading chapter 1 gives for each switch of the stand-in (POST /stand-in/download), for the preparation
+# scenarios (#266): the repository's text PDF, Kavita's refusals, an empty answer and a file over the EPUB limit.
+DOWNLOADS = {
+    "epub": None,
+    "pdf": lambda: (200, "application/pdf", (ROOT / "tests/fixtures/pdf/text.pdf").read_bytes()),
+    "missing": lambda: (404, "application/json", b'"Chapter not found"'),
+    "denied": lambda: (403, "application/json", b'"Download is not allowed"'),
+    "empty": lambda: (200, "application/epub+zip", b""),
+    "oversized": lambda: (200, "application/epub+zip", oversized_epub()),
+}
+
+
 class Books(BaseHTTPRequestHandler):
     # Keep connections alive across the authorization, markup and cover reads
     # that arrive together on return from a citation. Every reply has a length.
@@ -196,6 +220,8 @@ class Books(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         if self.path == "/stand-in/down":
             return self.switch_down(body)
+        if self.path == "/stand-in/download":
+            return self.switch_download(body)
         if self.path == "/api/Account/login":
             return self.login(body)
         if self.path == "/api/ReadingList/create" and not getattr(self.server, "down", False):
@@ -218,6 +244,26 @@ class Books(BaseHTTPRequestHandler):
         self.send_response(204)
         self.send_header("Content-Length", "0")
         self.end_headers()
+
+    def switch_download(self, body):
+        """For a test: what downloading chapter 1 gives until the next switch (DOWNLOADS); empty for the book."""
+        mode = body.strip().decode() or "epub"
+        if mode not in DOWNLOADS:
+            self.send_response(400)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.server.download = mode
+        self.send_response(204)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def chapter_download(self):
+        """Chapter 1's file as the switch has it: (status, type, bytes)."""
+        mode = getattr(self.server, "download", "epub")
+        if mode == "epub":
+            return 200, "application/epub+zip", self.server.epub
+        return DOWNLOADS[mode]()
 
     def unavailable(self):
         payload = b'"Kavita is restarting"'
@@ -280,10 +326,17 @@ class Books(BaseHTTPRequestHandler):
             body = dict(id=1, libraryId=1, name="The Lantern")
         elif self.path == "/api/Series/volumes?seriesId=1" and getattr(self.server, "epub", None):
             body = [dict(chapters=[dict(id=1, titleName="The Lantern")])]
-        download = self.path == "/api/Download/chapter?chapterId=1" and getattr(self.server, "epub", None)
-        payload = download or json.dumps(body).encode()
+        if self.path == "/api/Download/chapter?chapterId=1" and getattr(self.server, "epub", None):
+            status, kind, payload = self.chapter_download()
+            self.send_response(status)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+        payload = json.dumps(body).encode()
         self.send_response(200)
-        self.send_header("Content-Type", "application/epub+zip" if download else "application/json")
+        self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(payload)))
         if installation and self.path.startswith("/api/Series/v2?"):
             self.send_header("Pagination", json.dumps(dict(currentPage=1, totalPages=1, totalItems=len(body))))

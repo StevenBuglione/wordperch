@@ -9,7 +9,12 @@
 //! - secrets handed out in replies ([`mask_secret`]): session and invitation tokens, pairing codes and proofs, API
 //!   keys. Error codes (`{"code": "owner_exists"}`) are never masked;
 //! - in headers ([`normalize_header`]): cookie values, rate-limit reset times, `Retry-After` seconds and the
-//!   random query values of a redirect.
+//!   random query values of a redirect;
+//! - a PDF's own reading ([`pdf_text`]): Kotlin reads a PDF as `wp-pdf-text-1` with `PDFBox`, the front door as
+//!   `wp-pdf-text-2` with pdfium (#266). Only what that changes is masked, and only in the PDF scenarios
+//!   (`suite::prepare::PDF`): the text version, the drawn page's bytes and its tag's version suffix, and the
+//!   word boxes' four coordinates. Every text, offset, page size, status and other header is still compared, and in
+//!   the database only `reading_edition.text_version` of a PDF edition is masked.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -482,7 +487,10 @@ fn scenario_exchanges(
             what,
         });
     };
-    for (x, y) in a.iter().zip(b) {
+    let pdf = scenario.starts_with(crate::suite::prepare::PDF);
+    let masked = |e: &&Exchange| if pdf { pdf_text(e) } else { (*e).clone() };
+    let (a, b): (Vec<Exchange>, Vec<Exchange>) = (a.iter().map(masked).collect(), b.iter().map(masked).collect());
+    for (x, y) in a.iter().zip(&b) {
         let target_a = normalize_text(&mask_cursor(&x.target), ids_a);
         let target_b = normalize_text(&mask_cursor(&y.target), ids_b);
         let label = format!("{} {}", x.method, target_a);
@@ -538,6 +546,64 @@ fn scenario_exchanges(
     }
     if a.len() != b.len() {
         note(format!("{} requests vs {}", a.len(), b.len()));
+    }
+}
+
+/// The PDF text versions, Kotlin's and the front door's.
+const PDF_TEXT_VERSIONS: [&str; 2] = ["wp-pdf-text-1", "wp-pdf-text-2"];
+
+/// An exchange of a PDF scenario with what the two readings of a PDF legitimately change masked (see the module).
+pub fn pdf_text(exchange: &Exchange) -> Exchange {
+    let mut out = exchange.clone();
+    let path = exchange.target.split('?').next().unwrap_or_default();
+    let segments: Vec<&str> = path.split('/').collect();
+    // `.../pages/{page}`: a drawn page; `.../pages/{page}/words`: its words.
+    let page = segments.len() >= 2 && segments[segments.len() - 2] == "pages";
+    let words = segments.last() == Some(&"words");
+    if page {
+        out.raw = out.raw.map(|(_, _)| (0, 0));
+        for (name, value) in &mut out.headers {
+            if name == "etag" {
+                for version in ["-1\"", "-2\""] {
+                    if let Some(kept) = value.strip_suffix(version) {
+                        *value = format!("{kept}-<pdf-text>\"");
+                    }
+                }
+            }
+        }
+    }
+    if let Some(body) = &mut out.body {
+        mask_pdf(body, words);
+    }
+    out
+}
+
+fn mask_pdf(value: &mut Value, words: bool) {
+    match value {
+        Value::Object(map) => {
+            for (key, item) in map.iter_mut() {
+                let version = key == "textVersion" && item.as_str().is_some_and(|v| PDF_TEXT_VERSIONS.contains(&v));
+                if version || (words && matches!(key.as_str(), "x" | "y" | "w" | "h") && item.is_number()) {
+                    *item = Value::String("<pdf-text>".into());
+                } else {
+                    mask_pdf(item, words);
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(|v| mask_pdf(v, words)),
+        _ => {}
+    }
+}
+
+/// A database row with a PDF edition's text version masked (see the module).
+pub fn pdf_row(table: &str, row: &mut Map<String, Value>) {
+    if table != "reading_edition" {
+        return;
+    }
+    if let Some(version) = row.get_mut("text_version")
+        && version.as_str().is_some_and(|v| PDF_TEXT_VERSIONS.contains(&v))
+    {
+        *version = Value::String("<pdf-text>".into());
     }
 }
 

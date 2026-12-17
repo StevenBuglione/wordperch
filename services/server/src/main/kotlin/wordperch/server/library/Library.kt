@@ -136,6 +136,13 @@ internal class Library(
     private val provider: LibraryProvider = LibraryWiring.connect(base, trust),
     /** The libraries beside this one, in the owner's order (#186). Each is reached through the owner's link. */
     private val members: List<MemberLibrary> = emptyList(),
+    /**
+     * The front door's preparation, when its `originals` switch is set (#266): every book is prepared there, and this
+     * process neither downloads, reads, keeps nor evicts an original, except a book in a format only it reads yet.
+     */
+    private val rustPrepare: wordperch.server.frontdoor.RustPrepare? = wordperch.server.frontdoor.RustPrepare.current,
+    /** Whether this process queues the drawing of a PDF's pages; the front door draws them when it runs the jobs. */
+    private val queuesPages: Boolean = wordperch.server.frontdoor.KotlinRunners.runs(wordperch.server.frontdoor.KotlinRunner.PDF_PAGES_RUNS),
 ) : AutoCloseable, wordperch.server.auth.TokenSeal {
     private val connection = source.id
     /** How every library's IDs read in the API: this one's as they are, another's qualified by its key. */
@@ -385,8 +392,8 @@ internal class Library(
     private val originals: Path get() = staging.resolve("originals")
 
     init {
-        // Originals prepared before #93 join the cap as the least recently read.
-        inBackground { evictOriginals() }
+        // Originals prepared before #93 join the cap as the least recently read. The front door does this when it prepares.
+        if (rustPrepare == null) inBackground { evictOriginals() }
     }
 
     private fun inBackground(work: suspend () -> Unit) {
@@ -1372,6 +1379,7 @@ internal class Library(
     }
 
     private suspend fun prepareForGrant(grant: Grant, id: String, next: Boolean = true): ReadingCopy {
+        rustPrepare?.let { front -> preparedByFrontDoor(front, grant, id, next)?.let { return it } }
         val staged = try { withReadableBook(grant, id, order = true) { source, row, _, account ->
             if (!account.canDownload) throw ReaderFailure("download_denied")
             // Resuming a book (#77): while the catalog's revision of its series is the one its file was fetched at, and
@@ -1519,9 +1527,31 @@ internal class Library(
             }
             // A copy reused within the hour (#77) wrote no file, and the open that verified it already fetched the next book.
             if (next && !staged.reused) prepareNext(grant, id)
-            if (staged.existing == null) inBackground { evictOriginals(keep = copy.sourceSha256) }
+            // Behind the front door, it alone evicts: two processes evicting at once could pass the cap's check twice.
+            if (staged.existing == null && rustPrepare == null) inBackground { evictOriginals(keep = copy.sourceSha256) }
         }
     }
+
+    /**
+     * Book [id] prepared by the front door for [grant] (#266), or null for a format only this process reads yet. Its
+     * failures are this process's own, so every caller answers as before.
+     */
+    private suspend fun preparedByFrontDoor(front: wordperch.server.frontdoor.RustPrepare, grant: Grant, id: String, next: Boolean): ReadingCopy? {
+        val encode = java.util.Base64.getEncoder()
+        val ask = wordperch.server.frontdoor.RustPrepare.Ask(
+            reader = grant.id, name = grant.name, fence = encode.encodeToString(grant.fence),
+            session = grant.sessionVerifier?.let(encode::encodeToString), display = grant.displayVerifier?.let(encode::encodeToString),
+            keyLibraries = grant.keyLibraries?.toList(), book = id, next = next,
+        )
+        return when (val answer = front.prepare(ask)) {
+            is wordperch.server.frontdoor.RustPrepare.Answer.Copy -> frontDoorJson.decodeFromJsonElement(ReadingCopy.serializer(), answer.copy)
+            is wordperch.server.frontdoor.RustPrepare.Answer.Reader -> throw ReaderFailure(answer.reason)
+            is wordperch.server.frontdoor.RustPrepare.Answer.Library -> throw LibraryFailure(answer.reason)
+            wordperch.server.frontdoor.RustPrepare.Answer.Kotlin -> null
+        }
+    }
+
+    private val frontDoorJson = Json { ignoreUnknownKeys = true }
 
     /** Chapters' markup, kept for the books read lately: a book's chapters are asked for again and again. */
     private val markups = object : LinkedHashMap<String, ChapterMarkup>(64, 0.75f, true) {
@@ -1727,7 +1757,7 @@ internal class Library(
         // A page drawn on demand means the rest aren't yet: the queue draws them ahead of the reader, once a day at most,
         // so a job the owner cancelled isn't started again by the next page turn.
         val queue = jobs
-        if (drawn && queue != null && layout.pages.size > 1 &&
+        if (drawn && queue != null && queuesPages && layout.pages.size > 1 &&
             withContext(Dispatchers.IO) { queue.wants(PDF_PAGES_JOB, "$digest/$width", 86_400) }) runCatching {
             val grant = if (display) displayGrant(token).second else grant(token)
             val title = runCatching { withNamedEdition(grant, edition) { _, _, name -> name } }.getOrNull()
