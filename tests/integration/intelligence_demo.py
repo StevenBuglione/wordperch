@@ -54,6 +54,9 @@ class Books(BaseHTTPRequestHandler):
     # Keep connections alive across the authorization, markup and cover reads
     # that arrive together on return from a citation. Every reply has a length.
     protocol_version = "HTTP/1.1"
+    # Headers and body are written apart; with Nagle's algorithm on, each reply could wait ~40 ms for the server's
+    # delayed ACK, a delay no real library has (the same fix as the Gradle stand-ins').
+    disable_nagle_algorithm = True
 
     def log_message(self, *_):
         pass
@@ -1013,6 +1016,11 @@ def fixture_server(*, compare=False, flutter=False):
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
         server = binary(tmp, "services/server", "wordperch")
+        rust = None
+        if os.environ.get("WORDPERCH_TEST_SERVER", "kotlin") == "rust":
+            # The Rust front door, which runs the unpacked Kotlin server above as its child (#259).
+            rust = Path(os.environ.get("WORDPERCH_RUST_SERVER", ROOT / "target/release/wordperch"))
+            assert rust.is_file(), "Set WORDPERCH_RUST_SERVER to the Rust server, or build it (docs/contributing/rust.md)."
         if flutter:
             web = ROOT / "apps/flutter/build/reader"
             assert (web / "main.dart.js").is_file(), "Run tools/dev/flutter-reader first."
@@ -1026,6 +1034,9 @@ def fixture_server(*, compare=False, flutter=False):
                    WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port),
                    WORDPERCH_ALLOW_READER_ADMISSION="true",
                    WORDPERCH_ALLOW_PRIVATE_HTTP="true", WORDPERCH_KAVITA_URL="http://127.0.0.1:%d" % books.server_port)
+        if rust is not None:
+            env["WORDPERCH_KOTLIN_SERVER"] = str(server)
+            server = rust
 
         wp = WordPerch(port)
         wp.origin = f"http://127.0.0.1:{port}"
