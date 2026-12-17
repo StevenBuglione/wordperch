@@ -1532,13 +1532,17 @@ internal class Library(
     private suspend fun preparedFile(token: String?, edition: String, display: Boolean = false): Pair<String, Path> {
         // A paired TV reads its reader's books with the TV's own token.
         val grant = if (display) displayGrant(token).second else grant(token)
-        val digest = withEdition(grant, edition) { db, _ ->
-            db.prepareStatement("SELECT source_sha256 FROM reading_edition WHERE id=?").use {
+        val (digest, version) = withEdition(grant, edition) { db, _ ->
+            db.prepareStatement("SELECT source_sha256, text_version FROM reading_edition WHERE id=?").use {
                 it.setString(1, edition)
-                it.executeQuery().use { rows -> check(rows.next()); rows.getString(1) }
+                it.executeQuery().use { rows -> check(rows.next()); rows.getString(1) to rows.getString(2) }
             }
         }
         check(digest.matches(Regex("[a-f0-9]{64}")))
+        // A PDF edition read another way (the Rust server's wp-pdf-text-2, #266) has its own layout and words, which
+        // this server doesn't make: its layout-1 offsets would point into a different text. Preparing the book again
+        // gives the reader this server's own edition, and their notes and place follow them there.
+        if (!readsOwnPages(version)) throw ReaderFailure("edition_requires_prepare")
         val path = staging.resolve("originals").resolve("$digest.epub")
         if (!withContext(Dispatchers.IO) { Files.isRegularFile(path, NOFOLLOW_LINKS) }) throw ReaderFailure("edition_requires_prepare")
         return digest to path
@@ -2450,12 +2454,12 @@ internal class Library(
     private fun newestEdition(db: java.sql.Connection, book: String, principal: String? = null): String? {
         if (principal != null) db.prepareStatement("""
             SELECT c.edition_id FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
-            WHERE c.principal_id=? AND e.series_id=? ORDER BY c.saved_at DESC LIMIT 1
+            WHERE c.principal_id=? AND e.series_id=? ORDER BY $FOREIGN_PAGES_SQL, c.saved_at DESC LIMIT 1
         """).use { st ->
             st.setString(1, principal); st.setString(2, book)
             st.executeQuery().use { r -> if (r.next()) return r.getString(1) }
         }
-        return db.prepareStatement("SELECT id FROM reading_edition WHERE series_id=? ORDER BY rowid DESC LIMIT 1").use {
+        return db.prepareStatement("SELECT e.id FROM reading_edition e WHERE e.series_id=? ORDER BY $FOREIGN_PAGES_SQL, e.rowid DESC LIMIT 1").use {
             it.setString(1, book); it.executeQuery().use { r -> if (r.next()) r.getString(1) else null }
         }
     }
@@ -5890,6 +5894,16 @@ private val REUSABLE_TEXT_VERSIONS = listOf(EPUB_TEXT_VERSION, wordperch.server.
 private const val VERIFIED_SECONDS = 3600L
 private const val COPY_CHECK_SECONDS = 10L
 internal const val PDF_TEXT_VERSION = "wp-pdf-text-1"
+
+/** Whether this server's pages, layout and words fit an edition's text: every one except another PDF text version. */
+internal fun readsOwnPages(textVersion: String) = !textVersion.startsWith("wp-pdf-text-") || textVersion == PDF_TEXT_VERSION
+
+/**
+ * For a `reading_edition e`, 1 when this server doesn't read the edition's pages ([readsOwnPages]), else 0. Ordered by
+ * first, a book's own edition is chosen over one the Rust server prepared as wp-pdf-text-2 (#266), so a note, a
+ * bookmark or an offline copy never puts this server's offsets on that text.
+ */
+internal const val FOREIGN_PAGES_SQL = "(e.text_version LIKE 'wp-pdf-text-%' AND e.text_version <> '$PDF_TEXT_VERSION')"
 
 /** What a reading copy's pages are, for the reader: see [wordperch.server.content.ReadingCopy.layout]. */
 internal fun layoutName(layout: PdfLayout) = when {

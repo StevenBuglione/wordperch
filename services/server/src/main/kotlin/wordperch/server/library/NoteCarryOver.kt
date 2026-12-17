@@ -117,7 +117,8 @@ internal object NoteCarryOver {
      * text they mark is there word for word. Bookmarks whose text is gone stay where they were.
      *
      * The place comes over only when the reader has none in [edition] yet: from their latest checkpoint on another
-     * edition, and it keeps the device that saved it. When that text isn't found, the reader starts at the section
+     * edition, and it keeps the device that saved it; or when that checkpoint is newer and on another PDF text version
+     * of the same file, and its text is found. When that text isn't found, the reader starts at the section
      * with the same title, else at the start, and [Carried.lostPlace] says so. Confirmed reading comes over each time,
      * so reading done in another library's edition counts here too, but only for ranges whose both ends are found
      * ([EditionMap.range]); nothing else counts as read here.
@@ -147,19 +148,36 @@ internal object NoteCarryOver {
             }
             moved++
         }
-        val hasPlace = db.prepareStatement("SELECT 1 FROM reading_checkpoint WHERE principal_id=? AND edition_id=?").use {
-            it.setString(1, principal); it.setString(2, edition); it.executeQuery().use { r -> r.next() }
+        val ownSavedAt = db.prepareStatement("SELECT saved_at FROM reading_checkpoint WHERE principal_id=? AND edition_id=?").use {
+            it.setString(1, principal); it.setString(2, edition); it.executeQuery().use { r -> if (r.next()) r.getLong(1) else null }
         }
         moved += carryConfirmed(db, principal, book, edition, texts, cache)
         var lost = false
-        if (!hasPlace) {
-            val last = db.prepareStatement("""
-                SELECT c.edition_id, c.href, c.utf16_offset, c.saved_by FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
-                WHERE c.principal_id=? AND e.series_id=? AND c.edition_id<>? ORDER BY c.saved_at DESC LIMIT 1
-            """).use {
-                it.setString(1, principal); it.setString(2, book); it.setString(3, edition)
-                it.executeQuery().use { r -> if (r.next()) listOf(r.getString(1), r.getString(2), r.getInt(3).toString(), r.getString(4)) else null }
+        val last = db.prepareStatement("""
+            SELECT c.edition_id, c.href, c.utf16_offset, c.saved_by, c.saved_at,
+                   e.source_sha256 = (SELECT source_sha256 FROM reading_edition WHERE id=?) AND e.text_version LIKE 'wp-pdf-text-%'
+            FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
+            WHERE c.principal_id=? AND e.series_id=? AND c.edition_id<>? ORDER BY c.saved_at DESC LIMIT 1
+        """).use {
+            it.setString(1, edition); it.setString(2, principal); it.setString(3, book); it.setString(4, edition)
+            it.executeQuery().use { r -> if (r.next()) listOf(r.getString(1), r.getString(2), r.getInt(3).toString(), r.getString(4), r.getLong(5).toString(), r.getBoolean(6).toString()) else null }
+        }
+        // The same file read as another text version (a PDF read by the other server, #266) where the reader has read
+        // on since: their newer place comes back word for word, never as a guess, so going between versions never
+        // takes them back to an older place.
+        if (ownSavedAt != null && last != null && last[5] == "true" && last[4]!!.toLong() > ownSavedAt) {
+            follow(db, last[0]!!, texts, last[1]!!, last[2]!!.toInt(), cache)?.let { (href, offset) ->
+                db.prepareStatement("""
+                    UPDATE reading_checkpoint SET href=?, utf16_offset=?, revision=revision+1, saved_at=CAST(strftime('%s','now') AS INTEGER), saved_by=?
+                    WHERE principal_id=? AND edition_id=?
+                """).use {
+                    it.setString(1, href); it.setInt(2, offset); it.setString(3, last[3]); it.setString(4, principal); it.setString(5, edition)
+                    it.executeUpdate()
+                }
+                moved++
             }
+        }
+        if (ownSavedAt == null) {
             if (last != null) {
                 val found = follow(db, last[0]!!, texts, last[1]!!, last[2]!!.toInt(), cache)
                 // Not found word for word: the start of the section with the same title, else the book's start.

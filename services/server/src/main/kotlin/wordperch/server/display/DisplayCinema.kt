@@ -400,7 +400,7 @@ internal fun loadEditionSummaries(db: Connection, principal: String, seriesIds: 
             LEFT JOIN edition_metadata m ON m.edition_id = e.id
             LEFT JOIN reading_checkpoint c ON c.edition_id = e.id AND c.principal_id = ?
             WHERE e.series_id = ?
-            ORDER BY (c.revision IS NOT NULL) DESC, e.rowid DESC
+            ORDER BY ${wordperch.server.library.FOREIGN_PAGES_SQL}, (c.revision IS NOT NULL) DESC, e.rowid DESC
             LIMIT 1
         """).use { stmt ->
             stmt.setString(1, principal)

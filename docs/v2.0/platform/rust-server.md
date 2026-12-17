@@ -300,10 +300,56 @@ Slices 1 to 5 can be built in parallel after P. Slice 6 needs all of them.
 - **Byte for byte.** EPUB, KEPUB, FB2 and comics keep their text versions, so their text, blocks, metadata, markup and layout must match Kotlin's exactly. `FormatVectorsTest` records what Kotlin makes of every book in `tests/fixtures` and of a synthetic corpus of awkward inputs (`tests/fixtures/formats.py`), plus the JDK 17 behaviour underneath, in `tests/fixtures/formats/`. `wordperch-content` is checked against the same files, and `./tools/verify fixture-parity` runs both. Generated files (converted EPUBs, drawn pages) are caches and need not match.
 - **The JDK underneath.** `wordperch_content::java` ports what the output depends on: `Float.toString` and `Double.toString` as JDK 17 writes them (not the shortest digits of JDK 19+), UTF-8 decoding with the JDK's replacements, Java's `\s`, `\p{Z}` and `Character.isDigit` from Unicode 13, simple case mapping and `compareToIgnoreCase`, `java.net.URI` and `URLDecoder` for hrefs, `TimSort` and `HashMap` key order for comic pages. `wordperch_content::zip` reads archives as `java.util.zip.ZipFile` does. The vectors check every code point and hundreds of thousands of sampled floats.
 - **Native code runs in a helper process.** pdfium (PDF) and unRAR (CBR) are C and C++ libraries that read whatever a library holds, so the server never links them. For each such job it starts `wordperch-content-helper`, installed next to the `wordperch` binary (or named by `WORDPERCH_CONTENT_HELPER`). The server writes one JSON request on its standard input and reads one JSON reply from its standard output (`wordperch_content::helper`, protocol 1, refused on a mismatch). The helper caps its own address space, CPU time and file size and turns off core dumps before it reads anything. The server runs it with an empty environment, kills it at a timeout and stops reading past an output limit. A crash, a timeout or an unreadable reply is a failure of that job only. `xtask deps-check` keeps `pdfium-render` and `unrar` in the helper, and the helper away from IO crates and every workspace crate but `wordperch-content`. The helper does not yet confine what it can read (seccomp or Landlock); it is given paths the server checked.
-- **PDF gets `wp-pdf-text-2`.** PDFBox's text order and spacing can't be reproduced on pdfium, so PDF text gets a new text version, and its layout and words files a new version in their names (`layout-2.json`, `words-<n>-2.json`), next to Kotlin's `-1` files. A book prepared as `-1` is carried to `-2` by the edition map, as any new edition is.
+- **PDF gets `wp-pdf-text-2`.** PDFBox can't run on pdfium, so PDF text gets a new text version, even where it comes out the same, and its layout and words files a new version in their names (`layout-2.json`, `words-<n>-2.json`), next to Kotlin's `-1` files. A book prepared as `-1` is carried to `-2` by the edition map, as any new edition is.
 - **One preparer.** Kotlin must stop preparing in the same build that hands preparing to Rust. Kotlin's callers that still prepare (Ask, study, the metadata job, OPDS) ask Rust then, so two processes never prepare, evict or prefetch one book, and a PDF never flips between `-1` and `-2`.
-- **Rollback keeps notes.** A rollback to Kotlin must never move or lose a note, highlight or place. Kotlin opens a `-2` edition as an edition it didn't make; slice 5 proves on a disposable install that rolling back and forward again leaves every note where it was.
+- **Rollback keeps notes.** A rollback to Kotlin must never move or lose a note, highlight or place. See [PDF text and pages](#pdf-text-and-pages-slice-5) for how `-2` is stored so that it holds.
 - **Kavita's original.** `Kavita::download` streams `Download/chapter` to a file the caller names, hashing as it writes, at most `MAX_ORIGINAL_BYTES` (512 MiB). 401 and 403 are `download_denied`, 404 `book_not_found`, more than the limit `epub_size_limit`, no bytes or a length other than `Content-Length` `incomplete_epub`, and anything else `upstream_unavailable`. As with Kotlin's Ktor client, whose request timeout runs until the body is read, the whole download must arrive within 8 seconds. No route uses it before slice 6.
+
+#### PDF text and pages (slice 5)
+
+- **pdfium.** The flake takes `pdfium` from the pinned nixpkgs (build 8110, Apache-2.0 with BSD-3-Clause and MIT parts; about 139 MiB of closure). `pdfium-render` 0.9.7 (MIT or Apache-2.0) loads it at run time from the path in `WORDPERCH_PDFIUM_LIBRARY`. The server's Nix build bakes that path into the helper, and the development and CI shells export it. The server passes the variable on to the helper, so another library can be named. Without a library the helper answers `pdfium_unavailable`. `pdfium-render` needs its `thread_safe` feature even in a single-threaded helper, because only then does `Pdfium::new` initialise the library. The server package builds `wordperch` and `wordperch-content-helper` together, so the helper sits next to the server.
+- **Helper jobs.** `Pdfium` names the library loaded. `PdfRead` gives every page's size, rotation and stripped text, plus the outline, title, author and language. `PdfWords` gives one page's text and word boxes. `PdfRender` draws one page at a width to a file the server names. Encrypted files are `unsupported_pdf_encryption`, files with more than 5,000 pages `pdf_text_limit`, and anything pdfium can't open or a panic `invalid_pdf`. The usual helper limits apply: past the timeout the job is killed; past the memory or file-size limit the helper aborts and only that job fails. The helper tests cover each case and a 5,001-page file.
+- **Text.** pdfium gives glyphs; `wordperch_content::pdf::strip` is a port of PDFBox's `PDFTextStripper` over them. It ports the position sort (with TimSort's fallback), overlapping and duplicate glyphs, diacritics, word and line separation, paragraph starts and indents, list items, NFKC and bidi word order. The chapter plan, page-number lines, hyphen joins, title and limits are Kotlin's `Pdf.kt` exactly, and so are the scan rule, metadata and markup. pdfium reports no font height or space width, so standard-14 fonts that aren't embedded use PDFBox's AFM heights and space widths. Other fonts use the glyph box height × 0.625, and the page's own space advance.
+- **Files.** The text version is `wp-pdf-text-2`, the layout `pages/<sha>/layout-2.json` and the words `words-<n>-2.json`, next to Kotlin's `-1` files and never in place of them. Page images keep Kotlin's sizes: the target width, and a height that is the page's aspect ratio floored, with the same width ladder and height cap. Text pages are PNG and scans JPEG at quality 85, on white, with annotations and form fields drawn. The pixels are pdfium's, not PDFBox's, and the PNG compression differs from ImageIO's. Drawn pages are a cache, so slice 6 names them with the version (for example `<page>-<width>-2.png`) and their ETag carries it, so a `-1` page is never served for `-2`.
+- **Parity.** `crates/wordperch-content-helper/tests/pdf.rs` records what pdfium reads from every PDF in `tests/fixtures` in `tests/fixtures/formats/pdfium/`. `tests/vectors/pdf.rs` checks what `wordperch-content` makes of those recordings against Kotlin's `-1` vectors and records `-2` in `tests/fixtures/formats/pdf-2/`. On every fixture — `text.pdf`, `scanned.pdf` and the new corpus of columns, indents and a list, hyphenation, ligatures, Hebrew, rotated pages, pictures only, an encrypted file and a damaged file — `-2`'s text, plan, layout, metadata, markup and refusals equal Kotlin's. Word boxes differ only in the fourth decimal on some pages, because pdfium's standard-14 widths differ slightly from the AFM's and the floats add up in a different order.
+- **Carry-over gate.** For each fixture, the vector test places one note, one bookmark and one confirmed range at every 10th word of Kotlin's `-1` text, with lengths of 1 to 12 words from a seeded generator. It carries them to `-2` with `EditionMap.locate`, `place` and `range`, as `NoteCarryOver` does.
+
+  | Fixture | Notes | Places | Ranges |
+  | --- | --- | --- | --- |
+  | `text.pdf` | 183/183 | 183/183 | 183/183 |
+  | `columns.pdf` | 249/249 | 249/249 | 249/249 |
+  | `hyphenation.pdf` | 89/89 | 89/89 | 89/89 |
+  | `indents.pdf` | 131/131 | 131/131 | 131/131 |
+  | `ligatures.pdf` | 53/53 | 53/53 | 53/53 |
+  | `rotated.pdf` | 124/124 | 124/124 | 124/124 |
+  | `rtl.pdf` | 45/45 | 45/45 | 45/45 |
+  | `scanned.pdf`, `images.pdf` | no text | | |
+
+  The gate is 100% for a fixture whose `-2` words equal `-1`'s, and at least 98% over all fixtures. A note that doesn't carry is marked for review, never lost.
+- **Rollback.** `-2` is stored so that Kotlin never reads it as its own:
+  - **Separate edition.** `-2` is its own `reading_edition` row, with its own resources, blocks, metadata and `-2` files. Rust never changes a `-1` row or file. Kotlin's prepare looks up its edition by `(series, file, wp-pdf-text-1)`, so after a rollback it opens its own `-1` edition, and `NoteCarryOver` brings every note made on `-2` back by its quote.
+  - **Kotlin guard (this slice).** In the current Kotlin build:
+    - markup, images, layout, pages and words refuse a `wp-pdf-text-*` edition other than `-1` with `edition_requires_prepare`, so Kotlin's layout and words are never applied to `-2` text;
+    - choosing a book's edition for notes, bookmarks, summaries and the offline copy prefers editions whose pages Kotlin reads;
+    - `carryPlaces` brings back a place saved more recently on another text version of the same file. It matches the place word for word, never by guess, and raises the revision so devices see the change.
+  - **Slice-6 duty.** While a build without the guard is a rollback target, Rust writes every `-2` checkpoint through to the `-1` edition, mapped with `EditionMap.place`.
+  - **The test.** `PdfRollbackTest` builds a `-2` edition from the recorded vector, with a running header that shifts one chapter's offsets. The reader reads on `-1`, then on `-2`, then goes back. It checks:
+    - every note sits on its own quote in `-1` text;
+    - the bookmark and the newest place are kept;
+    - the `-2` rows and files are unchanged.
+
+    Results:
+
+    | Build | Build-agnostic test | Guard tests |
+    | --- | --- | --- |
+    | Current build | Pass | Pass |
+    | Shipping revision `db864662` | Pass | Fail as expected: it has no guard |
+
+  - **Residual risk on the shipping revision.** It picks the edition with the newest row, so after a rollback, a note made there, or a client still holding a `-2` edition ID, can meet `-2` text with `-1` offsets. This only matters where the two texts differ, and they are identical on every fixture. Notes and places that exist at the rollback are not moved.
+- **API for slice 6.**
+  - Rust prepares with `pdf::read(&helper, path)`, which gives `PdfBook { resources, layout, metadata, headings }` ready for the existing tables. `Layout::to_json` writes `layout-2.json`.
+  - Rust gets words with `pdf::read_words(&helper, path, page)`, which gives one group's `words-<n>-2.json` contents, and pages with `pdf::render(&helper, path, page, width, text, output)`.
+  - `pdf::drawn_size`, `PAGE_WIDTHS` and `PdfError::code` give the route answers.
 
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 

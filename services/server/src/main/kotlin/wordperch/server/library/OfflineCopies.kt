@@ -60,12 +60,15 @@ internal object OfflineCopies {
             it.executeQuery().use { rows -> buildList { while (rows.next()) add(rows.getString(1) to rows.getString(2)) } }
         }
 
-    /** The newest prepared copy of [work] whose original is still on disk, as (edition, digest, text version). */
+    /**
+     * The newest prepared copy of [work] whose original is still on disk, as (edition, digest, text version); one whose
+     * pages this server reads before one the Rust server prepared (#266).
+     */
     fun copy(db: Connection, work: String, originals: Path): Triple<String, String, String>? =
         db.prepareStatement("""
             SELECT e.id,e.source_sha256,e.text_version FROM reading_edition e
             LEFT JOIN offline_original o ON o.sha256=e.source_sha256
-            WHERE e.series_id=? AND o.evicted_at IS NULL ORDER BY e.rowid DESC
+            WHERE e.series_id=? AND o.evicted_at IS NULL ORDER BY $FOREIGN_PAGES_SQL, e.rowid DESC
         """).use {
             it.setString(1, work)
             it.executeQuery().use { rows ->
