@@ -1,5 +1,5 @@
 //! Managing scripts' API keys (Kotlin `keys/ApiKeyRoutes.kt`). Listing a reader's keys needs their Kavita
-//! libraries, so `GET /api/v2/me/keys` stays in Kotlin until the library moves (M5).
+//! libraries, so `GET /api/v2/me/keys` lives with the catalogue reads in `catalog.rs`.
 
 use std::sync::Arc;
 
