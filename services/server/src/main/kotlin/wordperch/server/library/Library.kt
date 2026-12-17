@@ -3441,6 +3441,11 @@ internal class Library(
     /** Drops [reader]'s study tickets and drafts, for [book] or all, after another process deleted their data (S23). */
     internal fun forgetStudyMemory(reader: String, book: String?) { clearStudyMemory(reader, book) }
 
+    /** Fences the study work one reader session started, as [signOut] does, for a sign-out the front door made. */
+    internal fun forgetSessionStudy(reader: String, verifier: String) {
+        studyOperations.invalidate(reader, session = studyOperations.seal(reader, "reader", verifier))
+    }
+
     private fun clearStudyMemory(reader: String, book: String? = null): List<String> {
         val removed = studyOperations.invalidate(reader, book)
         synchronized(studyCache) {

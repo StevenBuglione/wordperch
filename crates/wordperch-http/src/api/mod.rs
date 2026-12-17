@@ -1,0 +1,253 @@
+//! The `/api/v2` routes Rust answers, moved from Kotlin one group at a time.
+//!
+//! [`Api::serve`] takes a request only when it matches a route that has moved, by method and path, and carries no
+//! `Authorization` header (an API key is checked and logged by Kotlin on every path). Anything else is returned to
+//! the caller, which passes it to Kotlin unchanged. A handler may also give a request back when it meets a case Rust
+//! doesn't handle yet, such as an API key in a reader cookie.
+
+// A request given back for Kotlin is moved once, so its size in `Err` costs nothing worth boxing.
+#![allow(clippy::result_large_err)]
+
+mod display;
+mod failure;
+mod limit;
+mod sessions;
+mod setup;
+pub(crate) mod support;
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
+
+use axum::extract::Request;
+use axum::http::{Method, header};
+use axum::response::Response;
+use wordperch_store::Store;
+
+use crate::proxy::Upstream;
+
+/// What the account routes need from the installation.
+#[derive(Debug)]
+pub struct ApiConfig {
+    /// `WORDPERCH_STATE_DIR`: the database lives here.
+    pub state: PathBuf,
+    /// The origins writes must come from: `http://127.0.0.1:{local}`, `http://localhost:{local}` and
+    /// `WORDPERCH_PUBLIC_ORIGIN`, as Kotlin's `WebConfig.origins`.
+    pub origins: Vec<String>,
+}
+
+/// The routes Rust answers, and what they share.
+#[derive(Debug)]
+pub struct Api {
+    config: ApiConfig,
+    base: String,
+    store: OnceLock<Arc<Store>>,
+    upstream: Upstream,
+    /// `display-pairing`: 180 requests a minute for the whole installation.
+    pairing: limit::Bucket,
+    /// Whether the running Kotlin child has served a library. Kotlin never stops serving one once it does (its
+    /// `LibrarySetup.active` is only ever replaced), so a yes holds until the child restarts.
+    served: Arc<AtomicBool>,
+}
+
+/// Which of Rust's routes a request names, with its path parameter.
+#[derive(Debug, Clone)]
+enum Route {
+    SetupStatus,
+    SetupClaim,
+    Me,
+    Logout,
+    Capabilities,
+    PairingCreate,
+    PairingReview,
+    PairingApprove(String),
+    PairingCancel(String),
+    PairingExchange(String),
+    DisplayCurrent,
+    DisplayDisconnect,
+    DevicesList,
+    DeviceRevoke(String),
+}
+
+impl Route {
+    /// Kotlin's `display-pairing` bucket covers the pairing routes.
+    const fn paired(&self) -> bool {
+        matches!(
+            self,
+            Self::PairingCreate
+                | Self::PairingReview
+                | Self::PairingApprove(_)
+                | Self::PairingCancel(_)
+                | Self::PairingExchange(_)
+        )
+    }
+}
+
+/// One path segment as Ktor's `{id}` gives it: non-empty and percent-decoded.
+fn segment(raw: &str) -> Option<String> {
+    if raw.is_empty() || raw.contains('/') {
+        return None;
+    }
+    percent_encoding::percent_decode_str(raw)
+        .decode_utf8()
+        .ok()
+        .map(std::borrow::Cow::into_owned)
+}
+
+impl Api {
+    pub(crate) fn new(config: ApiConfig, base: String, upstream: Upstream) -> Self {
+        let served = Arc::new(AtomicBool::new(false));
+        let mut ready = upstream.ready_signal();
+        let reset = served.clone();
+        tokio::spawn(async move {
+            while ready.changed().await.is_ok() {
+                if !*ready.borrow_and_update() {
+                    reset.store(false, Ordering::Release);
+                }
+            }
+        });
+        Self {
+            config,
+            base,
+            store: OnceLock::new(),
+            upstream,
+            served,
+            pairing: limit::Bucket::new(180, 60),
+        }
+    }
+
+    /// Whether `request` names a route Rust has taken over and carries no `Authorization` header.
+    pub(crate) fn owns(&self, request: &Request) -> bool {
+        !request.headers().contains_key(header::AUTHORIZATION)
+            && self.route(request.method(), request.uri().path()).is_some()
+    }
+
+    /// Answers `request` if it names a route Rust has taken over, or gives it back for Kotlin.
+    pub(crate) async fn serve(self: &Arc<Self>, request: Request) -> Result<Response, Request> {
+        if request.headers().contains_key(header::AUTHORIZATION) {
+            return Err(request);
+        }
+        let Some(route) = self.route(request.method(), request.uri().path()) else {
+            return Err(request);
+        };
+        let bucket = if route.paired() {
+            match self.pairing.spend() {
+                limit::Spend::Allowed(headers) => Some(headers),
+                limit::Spend::Refused(reply) => return Ok(reply),
+            }
+        } else {
+            None
+        };
+        let reply = match route {
+            Route::SetupStatus => setup::status(self).await,
+            Route::SetupClaim => Ok(setup::claim(self, request).await),
+            Route::Me => sessions::me(self, request).await,
+            Route::Logout => sessions::logout(self, request).await,
+            Route::Capabilities => sessions::capabilities(self, request).await,
+            Route::PairingCreate => display::create(self, request).await,
+            Route::PairingReview => display::review(self, request).await,
+            Route::PairingApprove(id) => display::approve(self, request, id).await,
+            Route::PairingCancel(id) => display::cancel(self, request, id).await,
+            Route::PairingExchange(id) => display::exchange(self, request, id).await,
+            Route::DisplayCurrent => Ok(display::current(self, request).await),
+            Route::DisplayDisconnect => Ok(display::disconnect(self, request).await),
+            Route::DevicesList => display::list(self, request).await,
+            Route::DeviceRevoke(id) => display::revoke(self, request, id).await,
+        }?;
+        Ok(match bucket {
+            Some(headers) => limit::with_headers(reply, &headers),
+            None => reply,
+        })
+    }
+
+    fn route(&self, method: &Method, path: &str) -> Option<Route> {
+        let local = path.strip_prefix(self.base.as_str())?.strip_prefix("/api/v2/")?;
+        Some(match (method, local) {
+            (&Method::GET, "setup/status") => Route::SetupStatus,
+            (&Method::POST, "setup/claim") => Route::SetupClaim,
+            (&Method::GET, "me") => Route::Me,
+            (&Method::POST, "auth/logout") => Route::Logout,
+            (&Method::GET, "capabilities") => Route::Capabilities,
+            (&Method::POST, "pairings") => Route::PairingCreate,
+            (&Method::POST, "pairings/review") => Route::PairingReview,
+            (&Method::GET, "display") => Route::DisplayCurrent,
+            (&Method::DELETE, "display") => Route::DisplayDisconnect,
+            (&Method::GET, "devices") => Route::DevicesList,
+            (&Method::POST, pairing) if pairing.starts_with("pairings/") => {
+                let (id, action) = pairing.strip_prefix("pairings/")?.split_once('/')?;
+                let id = segment(id)?;
+                match action {
+                    "approve" => Route::PairingApprove(id),
+                    "cancel" => Route::PairingCancel(id),
+                    "exchange" => Route::PairingExchange(id),
+                    _ => return None,
+                }
+            }
+            (&Method::DELETE, device) if device.starts_with("devices/") => {
+                Route::DeviceRevoke(segment(device.strip_prefix("devices/")?)?)
+            }
+            _ => return None,
+        })
+    }
+
+    /// Fences the study work of the reader session `token` in Kotlin, as Kotlin's own sign-out does.
+    async fn invalidate_study(&self, reader: &str, token: &str) {
+        use base64::Engine as _;
+        let session = base64::engine::general_purpose::STANDARD.encode(wordperch_crypto::tokens::verifier(token));
+        self.upstream
+            .invalidate(&serde_json::json!({ "scopes": ["study"], "reader": reader, "session": session }))
+            .await;
+    }
+
+    /// The cookie path Kotlin sets: the base path, or `/`.
+    fn cookie_path(&self) -> &str {
+        if self.base.is_empty() { "/" } else { &self.base }
+    }
+
+    fn trusted(&self, origin: Option<&str>) -> bool {
+        origin.is_some_and(|origin| self.config.origins.iter().any(|o| o == origin))
+    }
+
+    /// The shared database, opened on first use. Kotlin has migrated it by then: requests reach here only after
+    /// the Kotlin child answered its first health check.
+    fn store(&self) -> Result<Arc<Store>, wordperch_accounts::Error> {
+        if let Some(store) = self.store.get() {
+            return Ok(store.clone());
+        }
+        let store = Arc::new(Store::open(self.config.state.join(wordperch_store::DATABASE_FILE))?);
+        Ok(self.store.get_or_init(|| store).clone())
+    }
+
+    /// Runs `work` on the database from a blocking thread.
+    async fn db<T: Send + 'static>(
+        self: &Arc<Self>,
+        work: impl FnOnce(&Store) -> wordperch_accounts::Result<T> + Send + 'static,
+    ) -> wordperch_accounts::Result<T> {
+        let api = self.clone();
+        tokio::task::spawn_blocking(move || {
+            let store = api.store()?;
+            work(&store)
+        })
+        .await
+        .unwrap_or_else(|_| {
+            Err(wordperch_accounts::Error::Internal(
+                "the request's database work failed",
+            ))
+        })
+    }
+
+    /// Whether Kotlin serves a library now (its `setup.active != null`), or `None` when it couldn't be asked.
+    ///
+    /// Whether Kotlin can open the library depends on its key, the library's address and certificate authority;
+    /// rather than repeat those rules, Rust asks Kotlin until it answers yes.
+    async fn library_served(&self) -> Option<bool> {
+        if self.served.load(Ordering::Acquire) {
+            return Some(true);
+        }
+        let served = self.upstream.library_configured(&self.base).await?;
+        if served {
+            self.served.store(true, Ordering::Release);
+        }
+        Some(served)
+    }
+}

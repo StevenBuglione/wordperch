@@ -1,0 +1,114 @@
+//! Readers' sessions: who a `wordperch-reader` cookie signs in, the sliding renewal and signing out (Kotlin
+//! `library/Library.kt` `grant`, `renewReaderSession`, `signOut`).
+
+use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
+use serde::Serialize;
+use wordperch_crypto::tokens::verifier;
+
+use crate::permissions::ReaderPermissions;
+use crate::{Error, Result, token_shaped};
+
+/// A reader's session ends this long after it was last used, renewed at most once a day.
+pub const SESSION_SECONDS: i64 = 30 * 24 * 60 * 60;
+/// The reader cookie's own lifetime: the browser's limit. The server's session end is what counts.
+pub const COOKIE_SECONDS: i64 = 400 * 24 * 60 * 60;
+
+/// The library connection readers sign in to, as Kotlin's loaded library knows it.
+pub fn active_connection(db: &Connection) -> Result<Option<String>> {
+    Ok(db
+        .query_row(
+            "SELECT connection_id FROM library_active_source WHERE singleton=1",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?)
+}
+
+/// The reader a session cookie signs in.
+#[derive(Debug, Clone)]
+pub struct Grant {
+    pub id: String,
+    pub name: String,
+    /// The session's verifier, for renewing it.
+    pub digest: [u8; 32],
+    /// The reader's sealed key or link generation when the session was read: a change means the reader was
+    /// signed in again elsewhere, and work started on the old grant stops (Kotlin's `stillCurrent`).
+    pub fence: Vec<u8>,
+    /// Whether this use should move the session's end along.
+    pub renew: bool,
+}
+
+/// The reader for `token` in `connection`. An API key (`wpk_…`) is not handled here: the caller passes it to Kotlin.
+pub fn grant(db: &Connection, token: Option<&str>, connection: &str, now: i64) -> Result<Grant> {
+    let Some(token) = token.filter(|t| token_shaped(t)) else {
+        return Err(Error::Failure("sign_in_required"));
+    };
+    let digest = verifier(token);
+    db.query_row(
+        "SELECT r.id, r.name, s.expiry < ? AND NOT EXISTS (SELECT 1 FROM oidc_sign_in WHERE reader_session=s.verifier), r.key_ciphertext
+         FROM library_reader r JOIN reader_session s ON s.reader_id=r.id
+         JOIN library_active_source a ON a.connection_id=r.connection_id
+         WHERE s.verifier=? AND s.expiry>? AND r.active=1 AND a.connection_id=?",
+        params![now + SESSION_SECONDS - 86_400, digest.as_slice(), now, connection],
+        |row| Ok(Grant { id: row.get(0)?, name: row.get(1)?, digest, renew: row.get(2)?, fence: bytes(row.get_ref(3)?) }),
+    )
+    .optional()?
+    .ok_or(Error::Failure("sign_in_required"))
+}
+
+/// A column's bytes as JDBC's `getBytes` reads them: a blob's or text's bytes, nothing for NULL.
+pub(crate) fn bytes(value: rusqlite::types::ValueRef<'_>) -> Vec<u8> {
+    match value {
+        rusqlite::types::ValueRef::Blob(b) | rusqlite::types::ValueRef::Text(b) => b.to_vec(),
+        _ => Vec::new(),
+    }
+}
+
+/// Whether the reader of `grant` is still signed in the same way inside a write: still active, in the active
+/// source, with the same key, and the session still live (Kotlin's `stillCurrent`).
+pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64) -> Result<bool> {
+    Ok(db
+        .query_row(
+            "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
+             WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=? AND
+             EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.verifier=? AND s.expiry>?)",
+            params![grant.id, grant.fence, connection, grant.digest.as_slice(), now],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
+/// Moves a used session's end to [`SESSION_SECONDS`] from now, with Kotlin's conditions. Returns whether it did.
+pub fn renew(db: &Transaction<'_>, digest: &[u8; 32], now: i64) -> Result<bool> {
+    Ok(db.execute(
+        "UPDATE reader_session SET expiry=? WHERE verifier=? AND expiry>? AND expiry<?
+            AND NOT EXISTS (SELECT 1 FROM oidc_sign_in WHERE reader_session=reader_session.verifier)",
+        params![
+            now + SESSION_SECONDS,
+            digest.as_slice(),
+            now,
+            now + SESSION_SECONDS - 86_400
+        ],
+    )? == 1)
+}
+
+/// Ends a reader session. Returns the reader it belonged to.
+pub fn sign_out(db: &Transaction<'_>, token: &str) -> Result<Option<String>> {
+    Ok(db
+        .query_row(
+            "DELETE FROM reader_session WHERE verifier=? RETURNING reader_id",
+            [verifier(token).as_slice()],
+            |row| row.get(0),
+        )
+        .optional()?)
+}
+
+/// `GET /api/v2/me` for a reader: `ReaderProfile` in Kotlin's field order.
+#[derive(Debug, Serialize)]
+pub struct Profile {
+    pub id: String,
+    pub name: String,
+    pub role: &'static str,
+    pub permissions: ReaderPermissions,
+}

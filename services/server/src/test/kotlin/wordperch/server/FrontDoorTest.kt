@@ -159,6 +159,14 @@ class FrontDoorTest {
         invalidate("""{"scopes":["study"],"book":"book"}""", secret).let {
             assertEquals(HttpStatusCode.BadRequest, it.status); assertTrue("\"reader_required\"" in it.bodyAsText())
         }
+        // One session's study work: study alone, no book, a verifier in standard Base64.
+        val verifier = "A".repeat(42) + "+/="
+        for (body in listOf("""{"scopes":["study","catalog"],"reader":"one","session":"$verifier"}""",
+                """{"scopes":["study"],"reader":"one","book":"b","session":"$verifier"}""",
+                """{"scopes":["study"],"reader":"one","session":"short="}""")) {
+            invalidate(body, secret).let { assertEquals(HttpStatusCode.BadRequest, it.status, body); assertTrue("\"invalid_request\"" in it.bodyAsText()) }
+        }
+        assertEquals(HttpStatusCode.NoContent, invalidate("""{"scopes":["study"],"reader":"one","session":"$verifier"}""", secret).status)
 
         // catalog raises the catalogue's version, so the snapshot and Home rows are built again.
         assertEquals(HttpStatusCode.NoContent, invalidate("""{"scopes":["catalog"]}""", secret).status)
@@ -215,6 +223,8 @@ class FrontDoorTest {
             assertNotEquals(before, setup.active)
             // Study memory is dropped on the library now served.
             assertEquals(HttpStatusCode.NoContent, invalidate("""{"scopes":["study","accounts"],"reader":"one"}""", secret).status)
+            assertEquals(HttpStatusCode.NoContent, invalidate(
+                """{"scopes":["study"],"reader":"one","session":"${"A".repeat(43)}="}""", secret).status)
         }
     }
 

@@ -5,6 +5,7 @@
 //! pings arrive when Kotlin sends them. A WebSocket upgrade is passed on, and once both sides have switched
 //! protocols the two connections are joined byte for byte.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::Body;
@@ -22,6 +23,8 @@ pub struct Upstream {
     client: Client<HttpConnector, Body>,
     authority: String,
     ready: watch::Receiver<bool>,
+    /// The secret Kotlin's `POST /internal/invalidate` expects (`WORDPERCH_INTERNAL_SECRET`).
+    secret: Option<Arc<str>>,
 }
 
 /// Headers that describe one connection, not the request (RFC 9110, section 7.6.1).
@@ -49,17 +52,91 @@ impl Upstream {
             client,
             authority: format!("127.0.0.1:{port}"),
             ready,
+            secret: None,
         }
+    }
+
+    /// Waits up to a minute for Kotlin to answer, as a request does while it starts or restarts. Whether it did.
+    pub(crate) async fn wait_ready(&self) -> bool {
+        let mut ready = self.ready.clone();
+        matches!(
+            tokio::time::timeout(Duration::from_secs(60), ready.wait_for(|ready| *ready)).await,
+            Ok(Ok(_))
+        )
+    }
+
+    /// The same, able to call Kotlin's internal hooks with `secret`.
+    #[must_use]
+    pub fn with_internal_secret(mut self, secret: &str) -> Self {
+        self.secret = Some(secret.into());
+        self
+    }
+
+    /// Asks Kotlin to drop memory another process's write made stale (`POST /internal/invalidate`), trying a few
+    /// times. Whether Kotlin confirmed it.
+    pub(crate) async fn invalidate(&self, body: &serde_json::Value) -> bool {
+        let Some(secret) = &self.secret else { return false };
+        let Ok(uri) = format!("http://{}/internal/invalidate", self.authority).parse::<Uri>() else {
+            return false;
+        };
+        for attempt in 0..3_u32 {
+            if attempt > 0 {
+                tokio::time::sleep(Duration::from_millis(100 * u64::from(attempt))).await;
+            }
+            let Ok(request) = Request::post(uri.clone())
+                .header("x-wordperch-internal", secret.as_ref())
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body.to_string()))
+            else {
+                return false;
+            };
+            if let Ok(Ok(response)) = tokio::time::timeout(Duration::from_secs(10), self.client.request(request)).await
+                && response.status() == StatusCode::NO_CONTENT
+            {
+                return true;
+            }
+        }
+        tracing::warn!(%body, "Kotlin didn't confirm an invalidation");
+        false
+    }
+
+    /// Kotlin's readiness: true while it answers, false while it starts or restarts.
+    pub(crate) fn ready_signal(&self) -> watch::Receiver<bool> {
+        self.ready.clone()
+    }
+
+    /// Whether Kotlin serves a library now, from its own `GET {base}/api/v2/capabilities`, or `None` if it didn't
+    /// answer that.
+    pub(crate) async fn library_configured(&self, base: &str) -> Option<bool> {
+        let uri: Uri = format!("http://{}{base}/api/v2/capabilities", self.authority)
+            .parse()
+            .ok()?;
+        let request = Request::get(uri).body(Body::empty()).ok()?;
+        let response = tokio::time::timeout(Duration::from_secs(10), self.client.request(request))
+            .await
+            .ok()?
+            .ok()?;
+        if response.status() != StatusCode::OK {
+            return None;
+        }
+        let body = tokio::time::timeout(
+            Duration::from_secs(10),
+            http_body_util::BodyExt::collect(response.into_body()),
+        )
+        .await
+        .ok()?
+        .ok()?
+        .to_bytes();
+        serde_json::from_slice::<serde_json::Value>(&body)
+            .ok()?
+            .get("libraryConfigured")?
+            .as_bool()
     }
 
     /// Sends the request to Kotlin and returns its reply.
     pub async fn forward(&self, mut request: Request) -> Response {
         // While Kotlin starts or restarts, a request waits for it rather than failing.
-        let mut ready = self.ready.clone();
-        if !matches!(
-            tokio::time::timeout(Duration::from_secs(60), ready.wait_for(|ready| *ready)).await,
-            Ok(Ok(_))
-        ) {
+        if !self.wait_ready().await {
             return unavailable();
         }
         let upgrade = wants_upgrade(request.headers());
@@ -127,7 +204,7 @@ fn strip(headers: &mut HeaderMap, upgrade: bool) {
 }
 
 /// Kotlin isn't answering: it is starting, stopping or has failed.
-fn unavailable() -> Response {
+pub(crate) fn unavailable() -> Response {
     let mut response = (StatusCode::SERVICE_UNAVAILABLE, r#"{"code":"server_unavailable"}"#).into_response();
     response
         .headers_mut()

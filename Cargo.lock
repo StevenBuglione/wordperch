@@ -1963,6 +1963,14 @@ dependencies = [
 name = "wordperch-accounts"
 version = "0.0.0"
 dependencies = [
+ "getrandom",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "wordperch-crypto",
+ "wordperch-store",
  "workspace-hack",
 ]
 
@@ -2032,6 +2040,7 @@ name = "wordperch-http"
 version = "0.0.0"
 dependencies = [
  "axum",
+ "base64",
  "bytes",
  "http-body-util",
  "httpdate",
@@ -2039,6 +2048,7 @@ dependencies = [
  "hyper-util",
  "percent-encoding",
  "regex",
+ "rusqlite",
  "serde",
  "serde_json",
  "sha2",
@@ -2047,6 +2057,10 @@ dependencies = [
  "tokio-util",
  "tower",
  "tracing",
+ "wordperch-accounts",
+ "wordperch-crypto",
+ "wordperch-domain",
+ "wordperch-store",
  "workspace-hack",
 ]
 
@@ -2187,7 +2201,6 @@ version = "0.1.0"
 dependencies = [
  "bitflags",
  "bytes",
- "digest",
  "futures-channel",
  "futures-core",
  "futures-sink",

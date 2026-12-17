@@ -13,10 +13,14 @@
 //! - `GET /health/live`;
 //! - `GET {base}/api/v2/release` and `GET {base}/release-notes`;
 //! - `GET {base}/reader/...` for files that exist, with Kotlin's types, caching, ETags and precompressed files.
+//!
+//! From milestone M4, the account routes in [`api`] when [`FrontDoor::api`] is set: setup and the owner's claim,
+//! `/me`, signing out and capabilities. They read and write the shared database once Kotlin has opened it.
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
 
+pub mod api;
 mod proxy;
 mod reader;
 mod release;
@@ -42,12 +46,17 @@ pub struct FrontDoor {
     pub web: PathBuf,
     pub release: Release,
     pub upstream: Upstream,
+    /// The account routes Rust answers, or `None` to pass them all to Kotlin.
+    pub api: Option<api::ApiConfig>,
 }
 
 /// The front door as an axum router: one handler that answers or passes on every request.
 pub fn router(front: FrontDoor) -> Router {
     let state = Arc::new(Shared {
         reader: reader::Reader::new(front.web),
+        api: front
+            .api
+            .map(|config| Arc::new(api::Api::new(config, front.base.clone(), front.upstream.clone()))),
         base: front.base,
         release: front.release,
         upstream: front.upstream,
@@ -61,6 +70,7 @@ struct Shared {
     release: Release,
     reader: reader::Reader,
     upstream: Upstream,
+    api: Option<Arc<api::Api>>,
 }
 
 async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
@@ -91,6 +101,18 @@ async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
             }
         }
     }
+    let request = match &state.api {
+        Some(api) if api.owns(&request) => {
+            if !state.upstream.wait_ready().await {
+                return proxy::unavailable();
+            }
+            match api.serve(request).await {
+                Ok(response) => return response,
+                Err(request) => request,
+            }
+        }
+        _ => request,
+    };
     state.upstream.forward(request).await
 }
 
@@ -121,6 +143,7 @@ mod tests {
                 changelog: None,
             },
             upstream: Upstream::new(9, waiting),
+            api: None,
         });
         let request = Request::post("/internal/invalidate")
             .header("x-wordperch-internal", "x")

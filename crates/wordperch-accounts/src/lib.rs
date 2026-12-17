@@ -1,4 +1,59 @@
-//! Installation, readers, sessions, OpenID Connect, display pairing, API keys, permissions, app passwords and agent tokens.
+//! Accounts: the installation's owner, readers' sessions, display pairing, API keys and permissions, read and
+//! written in the shared SQLite database exactly as the Kotlin server does.
+//!
+//! Every function here is synchronous and runs inside one [`wordperch_store::Store`] read or write; the HTTP layer
+//! calls them from blocking tasks. Failures a reader sees are [`Error::Failure`] codes, which the HTTP layer maps to
+//! statuses with Kotlin's table.
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
+
+pub mod display;
+pub mod owner;
+pub mod permissions;
+pub mod reader;
+
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use wordperch_store::StoreError;
+
+/// A failure answered with `{"code": …}`, or the database failing (answered `503 storage_unavailable`).
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("{0}")]
+    Failure(&'static str),
+    #[error(transparent)]
+    Store(#[from] StoreError),
+    #[error("could not make a random token: {0}")]
+    Random(String),
+    /// A check Kotlin makes with `check()` or `require()` failed: answered 500 with the message as plain text.
+    #[error("{0}")]
+    Internal(&'static str),
+}
+
+impl From<rusqlite::Error> for Error {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::Store(StoreError::from(error))
+    }
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// The time in whole seconds, as Kotlin's `clock.instant().epochSecond`.
+pub fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+}
+
+/// A cookie or code shaped like the server's random tokens: 43 base64url characters.
+pub fn token_shaped(token: &str) -> bool {
+    token.len() == 43
+        && token
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+pub(crate) fn secret_token() -> Result<String> {
+    wordperch_crypto::tokens::secret_token().map_err(|e| Error::Random(e.to_string()))
+}

@@ -17,7 +17,15 @@ import wordperch.server.library.Catalog
 import java.security.MessageDigest
 
 /** What another process changed: the scopes whose memory to drop, and the reader and book where a scope needs them. */
-@Serializable internal data class Invalidation(val scopes: List<String>, val reader: String? = null, val book: String? = null)
+/**
+ * [session]: with `study` alone, only the study work of one reader session, named by its verifier in standard
+ * Base64, is dropped, as signing out drops it (#264). Without it, all of the reader's study memory is.
+ */
+@Serializable internal data class Invalidation(
+    val scopes: List<String>, val reader: String? = null, val book: String? = null, val session: String? = null,
+)
+
+private val sessionVerifier = Regex("[A-Za-z0-9+/]{43}=")
 
 /** The memory `POST /internal/invalidate` can drop, by the name its body uses, in the order they are applied. */
 internal enum class InvalidationScope(val id: String) {
@@ -65,10 +73,13 @@ internal fun Route.internalRoutes(ctx: ServerContext, secret: String) {
             val scopes = named.filterNotNull().toSet()
             val reader = input.reader?.takeIf { it.isNotBlank() && it.length <= 512 }
             if (InvalidationScope.STUDY in scopes && reader == null) return@handle call.error(HttpStatusCode.BadRequest, "reader_required")
+            if (input.session != null && (scopes != setOf(InvalidationScope.STUDY) || input.book != null || !sessionVerifier.matches(input.session))) {
+                return@handle call.error(HttpStatusCode.BadRequest, "invalid_request")
+            }
             var failed = false
             for (scope in InvalidationScope.entries.filter { it in scopes }) {
                 try {
-                    withContext(Dispatchers.IO) { invalidate(ctx, scope, reader, input.book) }
+                    withContext(Dispatchers.IO) { invalidate(ctx, scope, reader, input.book, input.session) }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -84,13 +95,16 @@ internal fun Route.internalRoutes(ctx: ServerContext, secret: String) {
 }
 
 /** Drops [scope]'s memory, so its next use reads what another process wrote. */
-internal suspend fun invalidate(ctx: ServerContext, scope: InvalidationScope, reader: String?, book: String?) {
+internal suspend fun invalidate(ctx: ServerContext, scope: InvalidationScope, reader: String?, book: String?, session: String? = null) {
     when (scope) {
         InvalidationScope.IDENTITY -> ctx.identity.reload()
         InvalidationScope.LIBRARY -> ctx.setup?.rebuild()
         InvalidationScope.CATALOG -> Catalog.version.incrementAndGet()
         InvalidationScope.ACCOUNTS -> ctx.setup?.refreshAccounts()
-        InvalidationScope.STUDY -> ctx.setup?.active?.forgetStudyMemory(requireNotNull(reader), book)
+        InvalidationScope.STUDY -> ctx.setup?.active?.let { library ->
+            if (session != null) library.forgetSessionStudy(requireNotNull(reader), session)
+            else library.forgetStudyMemory(requireNotNull(reader), book)
+        }
         InvalidationScope.PLUGINS -> ctx.plugins?.reconcile()
     }
 }

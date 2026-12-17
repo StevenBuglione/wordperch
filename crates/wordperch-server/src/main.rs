@@ -15,6 +15,7 @@ use std::time::Duration;
 use anyhow::{Context as _, bail};
 use clap::{Parser, Subcommand};
 use tokio::sync::watch;
+use wordperch_http::api::ApiConfig;
 use wordperch_http::{FrontDoor, Release, Upstream};
 
 #[global_allocator]
@@ -48,6 +49,8 @@ struct Settings {
     bind: SocketAddr,
     base: String,
     web: PathBuf,
+    /// The account routes, or `None` when `WORDPERCH_RUST_ROUTES=off` passes them all to Kotlin.
+    api: Option<ApiConfig>,
 }
 
 impl Settings {
@@ -71,13 +74,36 @@ impl Settings {
             bail!("WORDPERCH_BASE_PATH must start with / and not end with one");
         }
         let web = std::path::absolute(var("WORDPERCH_WEB_DIR").unwrap_or_else(|| "web".into()))?;
+        let api = match var("WORDPERCH_RUST_ROUTES").as_deref() {
+            Some("off") => None,
+            None | Some("on") => Some(api_config(&var, port)?),
+            Some(_) => bail!("WORDPERCH_RUST_ROUTES must be on or off"),
+        };
         Ok(Self {
             kotlin,
             bind,
             base,
             web,
+            api,
         })
     }
+}
+
+/// The account routes' settings, read as Kotlin reads the same variables.
+fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Result<ApiConfig> {
+    let state = std::path::absolute(var("WORDPERCH_STATE_DIR").unwrap_or_else(|| "data/state".into()))?;
+    // The Kotlin child is given the public port as its local port unless one is set (see kotlin.rs).
+    let local: u16 = var("WORDPERCH_LOCAL_PORT")
+        .map_or(Ok(port), |p| p.parse())
+        .context("WORDPERCH_LOCAL_PORT")?;
+    let mut origins = vec![format!("http://127.0.0.1:{local}"), format!("http://localhost:{local}")];
+    let public = std::env::var("WORDPERCH_PUBLIC_ORIGIN").unwrap_or_default();
+    let public = public.trim();
+    let public = public.strip_suffix('/').unwrap_or(public);
+    if !public.is_empty() {
+        origins.push(public.to_owned());
+    }
+    Ok(ApiConfig { state, origins })
 }
 
 fn main() -> anyhow::Result<()> {
@@ -110,6 +136,7 @@ async fn serve(settings: Settings) -> anyhow::Result<()> {
     let (ready_tx, ready) = watch::channel(false);
     let (stop_tx, stop) = watch::channel(false);
     let port = child.port;
+    let upstream = Upstream::new(port, ready).with_internal_secret(&child.secret);
     let supervisor = tokio::spawn(child.supervise(ready_tx, stop));
     let release = Release {
         version: VERSION.trim().to_owned(),
@@ -120,7 +147,8 @@ async fn serve(settings: Settings) -> anyhow::Result<()> {
         base: settings.base,
         web: settings.web,
         release,
-        upstream: Upstream::new(port, ready),
+        upstream,
+        api: settings.api,
     });
     tracing::info!(address = %settings.bind, "WordPerch is listening");
     let (closing_tx, mut closing) = watch::channel(false);
