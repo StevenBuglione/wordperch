@@ -8,6 +8,7 @@ import '../../books.dart';
 
 import 'paper.dart';
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
+import 'accessible_page.dart';
 import 'reading_blocks.dart';
 import 'editor_codec.dart';
 
@@ -117,6 +118,7 @@ class _DocumentView extends State<DocumentView> {
       editorScrollController: scroll,
       blockComponentBuilders: {
         ...af.standardBlockComponentBuilderMap,
+        af.PageBlockKeys.type: AccessiblePageBuilder(),
         af.ParagraphBlockKeys.type: af.ParagraphBlockComponentBuilder(
           configuration: paragraph,
         ),
