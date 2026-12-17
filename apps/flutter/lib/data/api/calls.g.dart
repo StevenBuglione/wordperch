@@ -2,6 +2,7 @@
 // dart format off
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -19,6 +20,8 @@ T _decode<T>(T Function() read) {
 }
 
 Object? _json(Reply reply) => jsonDecode(utf8.decode(reply.bytes));
+
+Object? _line(Uint8List line) => jsonDecode(utf8.decode(line));
 
 /// A typed method for every operation of the contract. Each one goes through [Api.call], which keeps
 /// the transport's rules (sessions, display routes, limits and cancellation).
@@ -76,9 +79,11 @@ final class ApiCalls {
 
   /// One NDJSON stream of the reader's tasks: a snapshot of what is running, then each change, step and piece
   /// of streamed answer, and a ping every 25 seconds.
-  Future<Reply> followReaderAiTasks({String? reader}) async {
-    return api.call(Operation.followReaderAiTasks, reader: reader);
-  }
+  /// Each line is decoded into its model; a line that doesn't match the contract is an error
+  /// event of its own, and the lines after it still arrive.
+  Stream<AiTaskEvent> followReaderAiTasks({String? reader, Completer<void>? cancellation, Duration? requestTimeout, int? lineLimit, int? limit}) => api
+      .lines(Operation.followReaderAiTasks, reader: reader, cancellation: cancellation, requestTimeout: requestTimeout, lineLimit: lineLimit, limit: limit)
+      .map((line) => _decode(() => AiTaskEvent.fromJson(_line(line) as Json)));
 
   /// One of the reader's tasks.
   Future<AiTask> readReaderAiTask({required String id, String? reader}) async {
@@ -968,9 +973,11 @@ final class ApiCalls {
     return _decode(() => StudyPage.fromJson(_json(reply) as Json));
   }
 
-  Future<Reply> displayStudyRun({required String id, required StudyRun body, String? reader}) async {
-    return api.call(Operation.displayStudyRun, path: {'id': id}, body: body.toJson(), reader: reader);
-  }
+  /// Each line is decoded into its model; a line that doesn't match the contract is an error
+  /// event of its own, and the lines after it still arrive.
+  Stream<StudyPage> displayStudyRun({required String id, required StudyRun body, String? reader, Completer<void>? cancellation, Duration? requestTimeout, int? lineLimit, int? limit}) => api
+      .lines(Operation.displayStudyRun, path: {'id': id}, body: body.toJson(), reader: reader, cancellation: cancellation, requestTimeout: requestTimeout, lineLimit: lineLimit, limit: limit)
+      .map((line) => _decode(() => StudyPage.fromJson(_line(line) as Json)));
 
   Future<StudyOperation> displayStudyStatus({required String id, String? reader}) async {
     final reply = await api.call(Operation.displayStudyStatus, path: {'id': id}, reader: reader);
@@ -987,9 +994,11 @@ final class ApiCalls {
     return _decode(() => HighlightPage.fromJson(_json(reply) as Json));
   }
 
-  Future<Reply> displayStudy({required String id, required StudyRequest body, String? reader}) async {
-    return api.call(Operation.displayStudy, path: {'id': id}, body: body.toJson(), reader: reader);
-  }
+  /// Each line is decoded into its model; a line that doesn't match the contract is an error
+  /// event of its own, and the lines after it still arrive.
+  Stream<StudyPage> displayStudy({required String id, required StudyRequest body, String? reader, Completer<void>? cancellation, Duration? requestTimeout, int? lineLimit, int? limit}) => api
+      .lines(Operation.displayStudy, path: {'id': id}, body: body.toJson(), reader: reader, cancellation: cancellation, requestTimeout: requestTimeout, lineLimit: lineLimit, limit: limit)
+      .map((line) => _decode(() => StudyPage.fromJson(_line(line) as Json)));
 
   Future<CardReview> displayGradeCard({required CardGrade body, String? reader}) async {
     final reply = await api.call(Operation.displayGradeCard, body: body.toJson(), reader: reader);
@@ -1020,9 +1029,11 @@ final class ApiCalls {
 
   /// One NDJSON stream of the reader's tasks: a snapshot of what is running, then each change, step and piece
   /// of streamed answer, and a ping every 25 seconds. A paired TV sees its reader's tasks.
-  Future<Reply> followDisplayAiTasks({String? reader}) async {
-    return api.call(Operation.followDisplayAiTasks, reader: reader);
-  }
+  /// Each line is decoded into its model; a line that doesn't match the contract is an error
+  /// event of its own, and the lines after it still arrive.
+  Stream<AiTaskEvent> followDisplayAiTasks({String? reader, Completer<void>? cancellation, Duration? requestTimeout, int? lineLimit, int? limit}) => api
+      .lines(Operation.followDisplayAiTasks, reader: reader, cancellation: cancellation, requestTimeout: requestTimeout, lineLimit: lineLimit, limit: limit)
+      .map((line) => _decode(() => AiTaskEvent.fromJson(_line(line) as Json)));
 
   /// One of the reader's tasks. A paired TV sees its reader's tasks.
   Future<AiTask> readDisplayAiTask({required String id, String? reader}) async {
@@ -1444,13 +1455,17 @@ final class ApiCalls {
     return _decode(() => StudyPage.fromJson(_json(reply) as Json));
   }
 
-  Future<Reply> readerStudyRun({required String id, required StudyRun body, String? reader}) async {
-    return api.call(Operation.readerStudyRun, path: {'id': id}, body: body.toJson(), reader: reader);
-  }
+  /// Each line is decoded into its model; a line that doesn't match the contract is an error
+  /// event of its own, and the lines after it still arrive.
+  Stream<StudyPage> readerStudyRun({required String id, required StudyRun body, String? reader, Completer<void>? cancellation, Duration? requestTimeout, int? lineLimit, int? limit}) => api
+      .lines(Operation.readerStudyRun, path: {'id': id}, body: body.toJson(), reader: reader, cancellation: cancellation, requestTimeout: requestTimeout, lineLimit: lineLimit, limit: limit)
+      .map((line) => _decode(() => StudyPage.fromJson(_line(line) as Json)));
 
-  Future<Reply> readerStudy({required String id, required StudyRequest body, String? reader}) async {
-    return api.call(Operation.readerStudy, path: {'id': id}, body: body.toJson(), reader: reader);
-  }
+  /// Each line is decoded into its model; a line that doesn't match the contract is an error
+  /// event of its own, and the lines after it still arrive.
+  Stream<StudyPage> readerStudy({required String id, required StudyRequest body, String? reader, Completer<void>? cancellation, Duration? requestTimeout, int? lineLimit, int? limit}) => api
+      .lines(Operation.readerStudy, path: {'id': id}, body: body.toJson(), reader: reader, cancellation: cancellation, requestTimeout: requestTimeout, lineLimit: lineLimit, limit: limit)
+      .map((line) => _decode(() => StudyPage.fromJson(_line(line) as Json)));
 
   Future<AskAnswer> readerAsk({required String id, required AskRequest body, String? reader}) async {
     final reply = await api.call(Operation.readerAsk, path: {'id': id}, body: body.toJson(), reader: reader);
@@ -2387,3 +2402,14 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     _ => json,
   };
 }
+
+/// One line of the JSON-lines reply to [operation], decoded strictly into its generated model.
+Object? decodeStreamLine(Operation operation, Object? json) => switch (operation) {
+  Operation.followReaderAiTasks => AiTaskEvent.fromJson(json as Json),
+  Operation.displayStudyRun => StudyPage.fromJson(json as Json),
+  Operation.displayStudy => StudyPage.fromJson(json as Json),
+  Operation.followDisplayAiTasks => AiTaskEvent.fromJson(json as Json),
+  Operation.readerStudyRun => StudyPage.fromJson(json as Json),
+  Operation.readerStudy => StudyPage.fromJson(json as Json),
+  _ => throw FormatException('No JSON lines from $operation'),
+};

@@ -82,7 +82,10 @@ void main() {
             return ok(_home({'featured': _book}));
           }
           if (path.endsWith('/study')) {
-            expect(jsonDecode(r.body), {'mode': 'progress'});
+            expect(jsonDecode(r.body), {
+              'mode': 'progress',
+              'resumeOnly': false,
+            });
             return ok({
               'mode': 'progress',
               'record': {'pending': 1, 'total': 4},

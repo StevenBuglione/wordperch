@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/api/calls.g.dart';
 import 'package:wordperch_playground/data/api/models.g.dart' show ModelOption;
+import 'package:wordperch_playground/data/api/models.g.dart' as wire;
 import 'package:wordperch_playground/data/study.dart';
 import 'package:wordperch_playground/data/study_frames.dart';
 import 'package:wordperch_playground/domain/reading_models.dart';
@@ -96,26 +99,32 @@ void main() {
     });
     expect(studyIntent('Resume my quiz.')?['resumeOnly'], true);
   });
-  test('the first final snapshot stops the read even inside a UTF-8 chunk', () {
-    final seen = <StudyPage>[];
-    final frames = StudyFrames(seen.add);
-    final line = jsonEncode({
-      ...preview,
-      'sources': [
-        {...source, 'quote': 'Lùna 🎶'},
-      ],
-    });
-    final payload = utf8.encode('\n$line\r\n${jsonEncode(answer)}\n');
-    for (final byte in payload.take(payload.length - 1)) {
-      expect(frames.add([byte]), false);
-    }
-    expect(frames.add([10, 0xff]), true);
-    expect(seen.single.sources.single['quote'], 'Lùna 🎶');
-    expect(frames.finish().generated, true);
-  });
+  test(
+    'the first final snapshot stops the read even inside a UTF-8 chunk',
+    () async {
+      final seen = <StudyPage>[];
+      final line = jsonEncode({
+        ...preview,
+        'sources': [
+          {...source, 'quote': 'Lùna 🎶'},
+        ],
+      });
+      final body = StreamController<List<int>>();
+      final payload = utf8.encode('\n$line\r\n${jsonEncode(answer)}\n');
+      for (final byte in payload) {
+        body.add([byte]);
+      }
+      // The connection stays open, and garbage follows the final snapshot.
+      body.add([0xff]);
+      final page = await StudyFrames(seen.add).read(frames(body.stream));
+      expect(seen.single.sources.single['quote'], 'Lùna 🎶');
+      expect(page.generated, true);
+      await body.close();
+    },
+  );
   test(
     'malformed and incomplete snapshots are distinct and never rendered',
-    () {
+    () async {
       final seen = <StudyPage>[];
       for (final bytes in [
         [0xff, 10],
@@ -123,13 +132,16 @@ void main() {
         utf8.encode('{"mode":"quiz","questions":[0]}\n'),
         utf8.encode('${jsonEncode({...preview, 'upTo': 0})}\n'),
       ]) {
-        expect(
-          () => StudyFrames(seen.add).add(bytes),
+        await expectLater(
+          StudyFrames(seen.add).read(frames(Stream.value(bytes))),
           throwsA(failure('study_unchecked')),
         );
       }
       expect(seen, isEmpty);
-      expect(StudyFrames(null).finish, throwsA(failure('incomplete_study')));
+      await expectLater(
+        StudyFrames(null).read(frames(const Stream.empty())),
+        throwsA(failure('incomplete_study')),
+      );
     },
   );
   test(
@@ -411,3 +423,18 @@ void main() {
     },
   );
 }
+
+/// A study stream served from [body] through the generated call.
+Stream<wire.StudyPage> frames(Stream<List<int>> body) =>
+    ApiCalls(
+      Api(
+        Uri.parse('https://reader.test'),
+        client: MockClient.streaming(
+          (_, _) async => http.StreamedResponse(body, 200),
+        ),
+      ),
+    ).readerStudy(
+      id: 'test',
+      body: const wire.StudyRequest(mode: 'explain'),
+      lineLimit: StudyFrames.lineLimit,
+    );

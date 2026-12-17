@@ -87,17 +87,28 @@ class Study {
     void Function(StudyPage)? preview,
     Completer<void>? cancel,
   }) async {
-    final frames = StudyFrames(preview);
-    await api.call(
-      route,
-      reader: reader,
-      path: _path,
-      body: body,
-      cancellation: cancel,
-      onChunk: frames.add,
-      requestTimeout: const Duration(seconds: 90),
-    );
-    return frames.finish();
+    final calls = ApiCalls(api);
+    const timeout = Duration(seconds: 90);
+    final frames = route == Operation.readerStudyRun
+        ? calls.readerStudyRun(
+            id: book,
+            body: wire.StudyRun.fromJson(body),
+            reader: reader,
+            cancellation: cancel,
+            requestTimeout: timeout,
+            lineLimit: StudyFrames.lineLimit,
+            limit: StudyFrames.limit,
+          )
+        : calls.readerStudy(
+            id: book,
+            body: wire.StudyRequest.fromJson(body),
+            reader: reader,
+            cancellation: cancel,
+            requestTimeout: timeout,
+            lineLimit: StudyFrames.lineLimit,
+            limit: StudyFrames.limit,
+          );
+    return StudyFrames(preview).read(frames);
   }
 }
 

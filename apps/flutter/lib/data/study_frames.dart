@@ -1,56 +1,47 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import '../domain/study_page.dart';
 import 'api.dart';
+import 'api/models.g.dart' as wire;
 
-/// Each line replaces the entire page. A terminal snapshot ends the read,
+/// Each frame replaces the entire page. A terminal snapshot ends the read,
 /// even if the HTTP connection has yet to close.
 class StudyFrames {
   StudyFrames(this.preview);
   final void Function(StudyPage)? preview;
-  final _line = BytesBuilder(copy: false);
   StudyPage? _result;
-  bool add(List<int> chunk) {
-    if (_result != null) return true;
-    var start = 0;
-    while (start < chunk.length) {
-      final newline = chunk.indexOf(10, start);
-      final end = newline < 0 ? chunk.length : newline;
-      if (_line.length + end - start > 256 * 1024) {
+
+  /// The longest line a study frame may be, and the most a whole read may
+  /// hold.
+  static const lineLimit = 256 * 1024, limit = 32 * 1024 * 1024;
+
+  /// Reads [frames] up to the first terminal snapshot.
+  Future<StudyPage> read(Stream<wire.StudyPage> frames) async {
+    try {
+      await for (final frame in frames) {
+        if (add(frame)) break;
+      }
+    } on ApiFailure catch (e) {
+      // Neither malformed UTF-8, invalid JSON, a frame the contract doesn't
+      // describe nor an overlong line is a lost connection.
+      if (e.status == 502 &&
+          (e.code == 'invalid_response' || e.code == 'line_too_large')) {
         throw const ApiFailure(422, 'study_unchecked');
       }
-      _line.add(chunk.sublist(start, end));
-      if (newline < 0) return false;
-      _emit();
-      if (_result != null) return true;
-      start = end + 1;
+      rethrow;
     }
-    return false;
+    return finish();
   }
 
-  void _emit() {
-    try {
-      final text = utf8.decode(_line.takeBytes());
-      if (text.trim().isEmpty) return;
-      final data = jsonDecode(text);
-      if (data is Json) {
-        final page = StudyPage.read(data);
-        if (!page.preparing) {
-          _result = page;
-        } else if (page.sources.isNotEmpty) {
-          preview?.call(page);
-        }
-        return;
-      }
-    } on FormatException {
-      // Neither malformed UTF-8 nor invalid JSON is a lost connection.
+  bool add(wire.StudyPage frame) {
+    if (_result != null) return true;
+    final page = StudyPage.read(frame.toJson());
+    if (!page.preparing) {
+      _result = page;
+    } else if (page.sources.isNotEmpty) {
+      preview?.call(page);
     }
-    throw const ApiFailure(422, 'study_unchecked');
+    return _result != null;
   }
 
-  StudyPage finish() {
-    if (_result == null && _line.isNotEmpty) _emit();
-    return _result ?? (throw const ApiFailure(0, 'incomplete_study'));
-  }
+  StudyPage finish() =>
+      _result ?? (throw const ApiFailure(0, 'incomplete_study'));
 }

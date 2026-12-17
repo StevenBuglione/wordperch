@@ -5,7 +5,7 @@ import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/api/calls.g.dart';
 
 /// Decodes every recorded exchange (WORDPERCH_WIRE_LOG, one JSON object per line with method, path,
-/// status and body) with the generated model for its operation, so the contract and the strict models
+/// status and body, and line for one line of a JSON-lines reply) with the generated model for its operation, so the contract and the strict models
 /// are checked against what the server really sends.
 ///
 /// Run `dart run tool/wire_check.dart LOG...`.
@@ -31,7 +31,11 @@ void main(List<String> logs) {
       if (!record.containsKey('body')) continue;
       checked++;
       try {
-        decodeReply(operation, status, record['body']);
+        if (record['line'] == true) {
+          decodeStreamLine(operation, record['body']);
+        } else {
+          decodeReply(operation, status, record['body']);
+        }
       } on Object catch (error) {
         failures.putIfAbsent('${operation.name} $status', () => '$error');
       }

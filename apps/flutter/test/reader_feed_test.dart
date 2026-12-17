@@ -16,9 +16,17 @@ import 'package:wordperch_playground/presets.dart';
 import 'library_test.dart' show click;
 import 'reader_chats_test.dart' show saved;
 
-const provider = {'model': 'Verse', 'label': 'Desk', 'account': 'your plan'};
+const provider = {
+  'id': 'desk',
+  'monogram': 'DE',
+  'model': 'Verse',
+  'label': 'Desk',
+  'account': 'your plan',
+};
 const task = {
   'id': 'job',
+  'kind': 'ask',
+  'title': 'The crossing',
   'status': 'running',
   'startedAt': 1000,
   'provider': provider,
@@ -50,7 +58,7 @@ const question = {
     {'type': 'text', 'text': 'Where is the boat?'},
   ],
   'context': [
-    {'kind': 'selection', 'quote': 'The hull creaked.'},
+    {'kind': 'selection', 'label': 'Selection', 'quote': 'The hull creaked.'},
   ],
 };
 
@@ -61,15 +69,16 @@ void main() {
       final parts = utf8.encode(
         'bad frame\n\n{"type":"text","delta":"É 🌊"}\n{"type":"ping"}',
       );
-      final messages = await decodeEvents(
+      final lines = await splitLines(
         Stream.fromIterable(parts.map((v) => [v])),
-      ).toList();
-      expect(messages, [
-        {'type': 'text', 'delta': 'É 🌊'},
-        {'type': 'ping'},
+      ).map(utf8.decode).toList();
+      expect(lines, [
+        'bad frame',
+        '{"type":"text","delta":"É 🌊"}',
+        '{"type":"ping"}',
       ]);
       await expectLater(
-        decodeEvents(
+        splitLines(
           Stream.value(List.filled(1024 * 1024 + 1, 98)),
         ).drain<void>(),
         throwsA(isA<ApiFailure>()),
@@ -195,6 +204,8 @@ void main() {
       final actions = <String>[];
       void emit(Json event) =>
           events.add(utf8.encode('${jsonEncode(event)}\n'));
+      // Lines the contract doesn't describe are skipped, not a lost connection.
+      events.add(utf8.encode('bad frame\n{"type":"surprise"}\n'));
       emit({
         'type': 'snapshot',
         'tasks': [task],
@@ -233,7 +244,7 @@ void main() {
       emit({
         'type': 'step',
         'id': 'job',
-        'step': {'label': 'Reading the chapter', 'at': 1001},
+        'step': {'kind': 'reading', 'label': 'Reading the chapter', 'at': 1001},
       });
       emit({'type': 'text', 'id': 'job', 'delta': 'The boat '});
       emit({'type': 'text', 'id': 'job', 'delta': 'sailed'});

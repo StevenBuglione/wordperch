@@ -17,6 +17,7 @@ const saved = {
   'title': 'The crossing',
   'book': 'test',
   'bookTitle': 'The Lantern',
+  'createdAt': 1234,
   'updatedAt': 1234,
 };
 void main() {

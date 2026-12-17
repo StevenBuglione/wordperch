@@ -3,7 +3,7 @@ import 'package:wordperch_playground/data/browse.dart';
 import 'package:wordperch_playground/data/discovery.dart';
 import 'package:wordperch_playground/data/api/calls.g.dart';
 import 'package:wordperch_playground/data/api/models.g.dart'
-    show ExportOptions, ExportOptionsFormat;
+    show AiTaskEventType, ExportOptions, ExportOptionsFormat;
 import 'package:wordperch_playground/data/activity.dart';
 import 'package:wordperch_playground/data/reader_account.dart';
 import 'package:wordperch_playground/data/bookmarks.dart';
@@ -144,6 +144,12 @@ Future<void> main(List<String> args) async {
         book: id,
       ),
     );
+    stage = 'task events';
+    final first = await ApiCalls(api)
+        .followReaderAiTasks(reader: user.id)
+        .first
+        .timeout(const Duration(seconds: 20));
+    check(first.type == AiTaskEventType.snapshot, 'task snapshot');
     stage = 'reader preferences';
     final account = ReaderAccount(api);
     final pref = await account.preferences();

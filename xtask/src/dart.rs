@@ -761,11 +761,12 @@ impl Models<'_> {
 fn calls(contract: &Value, models: &Models<'_>) -> anyhow::Result<String> {
     let mut out = String::from(HEADER);
     out.push_str(
-        "library;\n\nimport 'dart:convert';\nimport 'dart:typed_data';\n\nimport '../api.dart';\nimport 'models.g.dart';\n\n\
+        "library;\n\nimport 'dart:async';\nimport 'dart:convert';\nimport 'dart:typed_data';\n\nimport '../api.dart';\nimport 'models.g.dart';\n\n\
          T _decode<T>(T Function() read) {\n  try {\n    return read();\n  } on FormatException {\n    \
          throw const ApiFailure(502, 'invalid_response');\n  } on TypeError {\n    \
          throw const ApiFailure(502, 'invalid_response');\n  }\n}\n\n\
          Object? _json(Reply reply) => jsonDecode(utf8.decode(reply.bytes));\n\n\
+         Object? _line(Uint8List line) => jsonDecode(utf8.decode(line));\n\n\
          /// A typed method for every operation of the contract. Each one goes through [Api.call], which keeps\n\
          /// the transport's rules (sessions, display routes, limits and cancellation).\n\
          final class ApiCalls {\n  const ApiCalls(this.api);\n  final Api api;\n\n",
@@ -866,11 +867,49 @@ fn calls(contract: &Value, models: &Models<'_>) -> anyhow::Result<String> {
             }
         }
         args.push("String? reader".into());
+        let path_arg = if path_map.is_empty() {
+            String::new()
+        } else {
+            format!("path: {{{}}}, ", path_map.join(", "))
+        };
+        let query_arg = if query_map.is_empty() {
+            String::new()
+        } else {
+            format!("query: {{{}}}, ", query_map.join(", "))
+        };
         let success = op
             .get("responses")
             .and_then(Value::as_object)
             .and_then(|r| r.iter().find(|(status, _)| status.starts_with('2')))
             .map(|(_, r)| r.clone());
+        // A reply of JSON lines is a stream of its item, read through Api.lines.
+        if let Some(reference) = success
+            .as_ref()
+            .and_then(|r| r.pointer("/content/application~1x-ndjson/schema/$ref"))
+            .and_then(Value::as_str)
+        {
+            let (dart, decode) = models.ref_decode(reference)?;
+            args.extend([
+                "Completer<void>? cancellation".to_owned(),
+                "Duration? requestTimeout".to_owned(),
+                "int? lineLimit".to_owned(),
+                "int? limit".to_owned(),
+            ]);
+            doc(&mut out, "  ", op.get("summary").and_then(Value::as_str));
+            out.push_str(
+                "  /// Each line is decoded into its model; a line that doesn't match the contract is an error\n  \
+                 /// event of its own, and the lines after it still arrive.\n",
+            );
+            let _ = writeln!(
+                out,
+                "  Stream<{dart}> {id}({{{}}}) => api\n      .lines(Operation.{id}, {path_arg}{query_arg}{body_arg}reader: reader, \
+                 cancellation: cancellation, requestTimeout: requestTimeout, lineLimit: lineLimit, limit: limit)\n      \
+                 .map((line) => _decode(() => {}));\n",
+                args.join(", "),
+                decode.replace('@', "_line(line)")
+            );
+            continue;
+        }
         let schema = success
             .as_ref()
             .and_then(|r| r.pointer("/content/application~1json/schema"))
@@ -905,16 +944,6 @@ fn calls(contract: &Value, models: &Models<'_>) -> anyhow::Result<String> {
             String::new()
         } else {
             format!("{{{}}}", args.join(", "))
-        };
-        let path_arg = if path_map.is_empty() {
-            String::new()
-        } else {
-            format!("path: {{{}}}, ", path_map.join(", "))
-        };
-        let query_arg = if query_map.is_empty() {
-            String::new()
-        } else {
-            format!("query: {{{}}}, ", query_map.join(", "))
         };
         doc(&mut out, "  ", op.get("summary").and_then(Value::as_str));
         let _ = writeln!(out, "  Future<{ret}> {id}({params}) async {{");
@@ -967,6 +996,29 @@ fn replies(contract: &Value, models: &Models<'_>) -> anyhow::Result<String> {
             let _ = writeln!(out, "    (Operation.{id}, {status}) => {decode},");
         }
     }
-    out.push_str("    _ => json,\n  };\n}\n");
+    out.push_str("    _ => json,\n  };\n}\n\n");
+    out.push_str(
+        "/// One line of the JSON-lines reply to [operation], decoded strictly into its generated model.\n\
+         Object? decodeStreamLine(Operation operation, Object? json) => switch (operation) {\n",
+    );
+    for (_path, _method, op) in each_operation(contract) {
+        let id = op["operationId"].as_str().unwrap_or_default();
+        let Some(responses) = op.get("responses").and_then(Value::as_object) else {
+            continue;
+        };
+        for (status, reply) in responses {
+            if !status.starts_with('2') {
+                continue;
+            }
+            if let Some(reference) = reply
+                .pointer("/content/application~1x-ndjson/schema/$ref")
+                .and_then(Value::as_str)
+            {
+                let decode = models.ref_decode(reference)?.1.replace('@', "json");
+                let _ = writeln!(out, "  Operation.{id} => {decode},");
+            }
+        }
+    }
+    out.push_str("  _ => throw FormatException('No JSON lines from $operation'),\n};\n");
     Ok(out)
 }

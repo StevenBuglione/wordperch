@@ -11,7 +11,7 @@ import 'voice_native.dart' if (dart.library.js_interop) 'voice_browser.dart';
 import 'api/operations.g.dart';
 export 'api/operations.g.dart';
 
-part 'task_events.dart';
+part 'json_lines.dart';
 
 typedef Json = Map<String, dynamic>;
 String operationId() {
