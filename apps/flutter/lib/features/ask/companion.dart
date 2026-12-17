@@ -1,3 +1,6 @@
+import 'phone_remote.dart';
+import 'remote_session.dart';
+export 'remote_session.dart';
 import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -9,42 +12,6 @@ import '../library/covers.dart';
 import '../../books.dart';
 
 import 'conversations.dart';
-
-/// Simulates the phone boundary. Only the exact previewed question can cross it.
-class RemoteSession {
-  String _draft = '';
-  String? _preview;
-  bool connected = false;
-  String get draft => _draft;
-  set draft(String value) {
-    if (_draft != value) _preview = null;
-    _draft = value;
-  }
-
-  String? get preview => _preview;
-  void review() {
-    if (connected && draft.trim().isNotEmpty) _preview = draft.trim();
-  }
-
-  String? consume() {
-    if (!connected || _preview == null || draft.trim() != _preview) return null;
-    final result = _preview;
-    clear();
-    return result;
-  }
-
-  void clear() {
-    _draft = '';
-    _preview = null;
-  }
-
-  void disconnect() {
-    connected = false;
-    clear();
-  }
-}
-
-enum RemoteView { invite, connected, consent, compose, confirm, passage, study }
 
 class Companion extends StatefulWidget {
   const Companion(this.d, this.start, {super.key});
@@ -101,7 +68,7 @@ class _Companion extends State<Companion> {
     void show(RemoteView v) => setState(() => view = v);
     void connect() {
       remote.connected = true;
-      show(tv ? RemoteView.connected : RemoteView.compose);
+      show(RemoteView.connected);
     }
 
     void leave() {
@@ -115,21 +82,30 @@ class _Companion extends State<Companion> {
       VoidCallback run, {
       bool primary = false,
     }) => action(name, icon, run, tv: tv, primary: primary, first: primary);
+    if (!tv && view != RemoteView.study) {
+      return PhoneRemote(
+        d,
+        view,
+        remote,
+        draft,
+        show: show,
+        disconnect: leave,
+        submit: submit,
+        talk: () => nav.go(Destination.sceneVoice),
+      );
+    }
     final items = <Widget>[
       ...switch (view) {
-        RemoteView.invite || RemoteView.consent => [
-          WpGlyph(Icons.devices_outlined, size: tv ? 80 : 40, color: gold),
+        RemoteView.invite ||
+        RemoteView.consent ||
+        RemoteView.passage ||
+        RemoteView.confirm => [
+          const WpGlyph(Icons.devices_outlined, size: 80, color: gold),
           gap(18),
-          text(
-            tv ? 'Ask from your phone' : 'Connect to Living Room TV?',
-            d.titleSize,
-            book: true,
-          ),
+          text('Ask from your phone', d.titleSize, book: true),
           gap(14),
           text(
-            tv
-                ? 'Open the app on your phone and choose Living Room TV. You decide when to speak or send a question.'
-                : 'Only questions you approve will appear on the TV. Your notes and drafts stay on this phone.',
+            'Open the app on your phone and choose Living Room TV. You decide when to speak or send a question.',
             d.sectionSize,
             height: 1.4,
           ),
@@ -139,17 +115,16 @@ class _Companion extends State<Companion> {
             runSpacing: 9,
             children: [
               button(
-                tv ? 'Preview phone connection' : 'Connect',
+                'Preview phone connection',
                 Icons.phonelink,
                 connect,
                 primary: true,
               ),
-              if (tv)
-                button(
-                  'Use remote instead',
-                  Icons.keyboard,
-                  () => show(RemoteView.compose),
-                ),
+              button(
+                'Use remote instead',
+                Icons.keyboard_outlined,
+                () => show(RemoteView.compose),
+              ),
             ],
           ),
         ],
@@ -185,7 +160,7 @@ class _Companion extends State<Companion> {
               ),
               button(
                 'Ask with remote',
-                Icons.keyboard,
+                Icons.keyboard_outlined,
                 () => show(RemoteView.compose),
               ),
             ],
@@ -217,75 +192,31 @@ class _Companion extends State<Companion> {
             ],
           ),
         ],
-        RemoteView.compose || RemoteView.confirm => [
-          text(
-            tv ? 'Ask with remote' : 'Living Room TV',
-            d.sectionSize,
-            bold: true,
+        RemoteView.compose => [
+          text('Ask with remote', d.sectionSize, bold: true),
+          gap(14),
+          TextField(
+            controller: draft,
+            style: type(31),
+            decoration: const InputDecoration(
+              labelText: 'Ask about this book',
+              filled: true,
+            ),
           ),
-          gap(14),
-          if (view == RemoteView.confirm) ...[
-            text('This is what everyone will see', d.meta, color: gold),
-            gap(10),
-            text(remote.preview ?? '', d.sectionSize, book: true),
-            gap(20),
-            Wrap(
-              spacing: 10,
-              runSpacing: 12,
-              children: [
-                button('Send to TV', Icons.send, () {
-                  final q = remote.consume();
-                  if (q != null) submit(q);
-                }, primary: true),
-                button('Edit', Icons.edit, () => show(RemoteView.compose)),
-              ],
-            ),
-          ] else ...[
-            TextField(
-              controller: draft,
-              decoration: const InputDecoration(
-                labelText: 'Ask about this book',
-                filled: true,
+          gap(20),
+          Wrap(
+            spacing: 14,
+            runSpacing: 9,
+            children: [
+              button('Ask', Icons.tv, () {
+                if (draft.text.trim().isNotEmpty) submit(draft.text.trim());
+              }, primary: true),
+              button(
+                question,
+                Icons.chat_bubble_outline,
+                () => draft.text = question,
               ),
-              onChanged: (s) => remote.draft = s,
-            ),
-            gap(20),
-            Wrap(
-              spacing: 14,
-              runSpacing: 9,
-              children: [
-                button(tv ? 'Ask' : 'Preview on TV', Icons.tv, () {
-                  if (tv) {
-                    if (draft.text.trim().isNotEmpty) submit(draft.text.trim());
-                    return;
-                  }
-                  remote.review();
-                  if (remote.preview != null) show(RemoteView.confirm);
-                }, primary: true),
-                button(question, Icons.chat_outlined, () {
-                  draft.text = question;
-                  remote.draft = question;
-                }),
-                if (!tv)
-                  button(
-                    'Read privately',
-                    Icons.menu_book,
-                    () => show(RemoteView.passage),
-                  ),
-              ],
-            ),
-          ],
-        ],
-        RemoteView.passage => [
-          text('Chapter 6 · The river gate', d.meta, color: gold),
-          gap(14),
-          text(quote, d.sectionSize, book: true, height: 1.45),
-          gap(22),
-          button(
-            'Back to remote',
-            Icons.chevron_left,
-            () => show(RemoteView.compose),
-            primary: true,
+            ],
           ),
         ],
       },

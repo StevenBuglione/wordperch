@@ -1,5 +1,4 @@
 import 'models.dart';
-import "../../catalog/samples.dart";
 import 'source_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -83,47 +82,6 @@ class AskPanels {
       AssistantPicker(d, all: all),
     );
     if (context.mounted) refresh();
-  }
-
-  void source() {
-    final t = store.latest;
-    final ids = t?.scope.matches ?? data.scope.matches;
-    final id = ids.isEmpty ? 0 : ids[(t?.event ?? 0).clamp(0, ids.length - 1)];
-    final lesson = t?.example == Example.bond && t!.event == 0;
-    sheet(
-      context,
-      id > 0
-          ? books[id].title
-          : lesson
-          ? 'Chapter 2  ·  The map'
-          : 'Chapter 6  ·  At the gate',
-      Column(
-        children: [
-          text(
-            id > 0
-                ? books[id].line
-                : lesson
-                ? moments.first.passage
-                : quote,
-            24,
-            book: true,
-            height: 1.45,
-          ),
-          gap(20),
-          option(context, 'Read in Focus', Icons.menu_book, () {
-            data.choose(
-              id < 0 ? 0 : id,
-              id > 0
-                  ? 0
-                  : lesson
-                  ? 1
-                  : 5,
-            );
-            nav.open(Scene.reader);
-          }),
-        ],
-      ),
-    );
   }
 
   void add() => sheet(

@@ -70,7 +70,13 @@ void main() {
         await click(t, 'Source The Last Light');
         await click(t, 'Compare the tides');
         await click(t, 'Source A World of Tides');
-        await click(t, 'Test me');
+        expect(
+          find.text(
+            '“As the Moon pulls on the ocean, the level of the water changes.”',
+          ),
+          findsOneWidget,
+        );
+        await click(t, 'Quiz me');
         await click(t, 'The River Gate');
         expect(find.textContaining('Try again.'), findsWidgets);
         await click(t, 'A World of Tides');

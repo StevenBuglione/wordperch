@@ -30,40 +30,77 @@ class ConversationHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final nav = context.read<AppNavigation>();
     final data = nav.data;
-    final id = data.contextBook;
-    final tv = d.couch, compactWeb = d.narrow;
+    final tv = d.couch;
+    final options = circle(
+      'Conversation options',
+      Icons.more_horiz,
+      () => nav.go(Destination.manageChat),
+      flat: true,
+    );
+    final books = _BookScope(d, scope, clear);
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (d.mobile || tv && answered)
+        if (tv && answered)
           Positioned(
             left: gutter,
             right: gutter,
             top: d.top + 7,
             child: between([
-              if (tv)
-                Row(
-                  children: [
-                    action(title, Icons.menu_book_outlined, scope, tv: true),
-                    gap(20),
-                    action('New chat', Icons.edit_outlined, newChat, tv: true),
-                  ],
-                )
-              else
-                circle(
-                  answered ? 'Back' : 'History',
-                  answered ? Icons.chevron_left : Icons.short_text,
-                  answered ? back : () => history(context, d),
-                ),
-              if (!tv)
-                action(data.model, null, models, arrow: true, flat: true),
-              if (tv)
-                action('Back', Icons.arrow_back, back, tv: true)
-              else
-                circle('New chat', Icons.edit_outlined, newChat, flat: true),
+              Row(
+                children: [
+                  action(title, Icons.menu_book_outlined, scope, tv: true),
+                  gap(20),
+                  action('New chat', Icons.edit_outlined, newChat, tv: true),
+                ],
+              ),
+              action('Back', Icons.arrow_back, back, tv: true),
             ]),
           ),
-        if (compactWeb)
+        if (d.mobile)
+          Positioned(
+            left: gutter,
+            right: gutter,
+            top: d.top + 7,
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    circle(
+                      answered ? 'Back' : 'History',
+                      answered ? Icons.chevron_left : Icons.short_text,
+                      answered ? back : () => history(context, d),
+                    ),
+                    if (d.short && answered && !data.scope.free)
+                      Expanded(flex: 3, child: books)
+                    else
+                      const Spacer(),
+                    Flexible(
+                      flex: d.short ? 2 : 4,
+                      child: action(
+                        data.model,
+                        null,
+                        models,
+                        arrow: true,
+                        flat: true,
+                      ),
+                    ),
+                    const Spacer(),
+                    circle(
+                      'New chat',
+                      Icons.edit_outlined,
+                      newChat,
+                      flat: true,
+                    ),
+                    options,
+                  ],
+                ),
+                if (answered && !d.short && !data.scope.free)
+                  Padding(padding: const EdgeInsets.only(top: 7), child: books),
+              ],
+            ),
+          ),
+        if (d.narrow)
           Positioned(
             left: gutter,
             top: d.header,
@@ -84,53 +121,95 @@ class ConversationHeader extends StatelessWidget {
           Positioned(
             left: gutter,
             right: gutter,
-            top: d.header + (compactWeb ? 48 : 0),
+            top: d.header + (d.narrow ? 48 : 0),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 780),
-                child: Row(
-                  children: [
-                    if (id != null)
-                      Press(
-                        'Reading context',
-                        scope,
-                        Row(
-                          children: [
-                            Jacket(id < 0 ? 0 : id, 28),
-                            gap(10),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                text(title, 16, bold: true),
-                                text(
-                                  id < 0
-                                      ? 'Up to your place in each book'
-                                      : limitOf(data, id),
-                                  14,
-                                  color: muted,
-                                ),
-                              ],
-                            ),
-                            const WpGlyph(Icons.expand_more, size: 18),
-                          ],
+                constraints: const BoxConstraints(maxWidth: 716),
+                child: SizedBox(
+                  height: d.h <= 650 ? 48 : 66,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: books,
                         ),
                       ),
-                    if (id != null)
-                      circle('Clear context', Icons.close, clear, flat: true),
-                    const Spacer(),
-                    circle(
-                      'Conversation options',
-                      Icons.more_horiz,
-                      () => context.read<AppNavigation>().go(
-                        Destination.manageChat,
-                      ),
-                      flat: true,
-                    ),
-                  ],
+                      options,
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
+      ],
+    );
+  }
+}
+
+class _BookScope extends StatelessWidget {
+  const _BookScope(this.d, this.choose, this.clear);
+  final Display d;
+  final VoidCallback choose, clear;
+  @override
+  Widget build(BuildContext context) {
+    final data = context.read<AppNavigation>().data;
+    final scope = data.scope;
+    final id = scope.book;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Press(
+            'Reading context',
+            choose,
+            Container(
+              constraints: const BoxConstraints(minHeight: 46),
+              padding: const EdgeInsets.symmetric(horizontal: 9),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  if (id != null && id >= 0)
+                    Jacket(id, 28)
+                  else
+                    WpGlyph(
+                      scope.library
+                          ? Icons.library_books_outlined
+                          : Icons.menu_book,
+                      size: 17,
+                      color: gold,
+                    ),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        text(
+                          scope.free ? 'Choose books' : scope.label,
+                          17,
+                          lines: 1,
+                        ),
+                        if (!d.mobile && id != null)
+                          text(
+                            id < 0
+                                ? 'Up to your place in each book'
+                                : limitOf(data, id),
+                            14,
+                            color: muted,
+                            lines: 1,
+                          ),
+                      ],
+                    ),
+                  ),
+                  const WpGlyph(Icons.expand_more, size: 15, color: muted),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (!scope.free)
+          circle('Clear context', Icons.close, clear, flat: true),
       ],
     );
   }
