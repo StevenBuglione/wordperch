@@ -121,12 +121,14 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
 }
 
 /// `WORDPERCH_KOTLIN_OFF` for the Kotlin child: what the environment already switches off, plus the runners Rust runs
-/// instead while it answers the account routes.
+/// instead while it answers its routes: providers' sessions, and the active library's catalogue syncs.
 fn kotlin_off(rust_routes: bool) -> Option<String> {
     let set = std::env::var("WORDPERCH_KOTLIN_OFF").unwrap_or_default();
     let mut names: Vec<&str> = set.split(',').map(str::trim).filter(|n| !n.is_empty()).collect();
-    if rust_routes && !names.contains(&"provider-sessions") {
-        names.push("provider-sessions");
+    for runner in ["provider-sessions", "catalog-sync-runs"] {
+        if rust_routes && !names.contains(&runner) {
+            names.push(runner);
+        }
     }
     (!names.is_empty()).then(|| names.join(","))
 }

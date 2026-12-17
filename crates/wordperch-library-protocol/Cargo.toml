@@ -1,6 +1,6 @@
 [package]
 name = "wordperch-library-protocol"
-description = "Client for the native WordPerch Library Protocol (`contracts/library/v1.openapi.json`)."
+description = "The library contract's shapes, and the client for the native WordPerch Library Protocol."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

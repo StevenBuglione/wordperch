@@ -22,8 +22,10 @@ unicode-normalization = "0.1.25"
 wordperch-accounts = { path = "../wordperch-accounts" }
 wordperch-crypto = { path = "../wordperch-crypto" }
 wordperch-domain = { path = "../wordperch-domain" }
+wordperch-library-protocol = { path = "../wordperch-library-protocol" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
 tempfile = "3"
+wordperch-accounts = { path = "../wordperch-accounts" }
 wordperch-store = { path = "../wordperch-store" }

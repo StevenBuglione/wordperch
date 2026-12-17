@@ -11,6 +11,7 @@
 mod account;
 mod admission;
 mod annotations;
+mod catalog_sync;
 mod display;
 mod export;
 mod failure;
@@ -201,9 +202,11 @@ impl Api {
         Some(client)
     }
 
-    /// Starts the background work that comes with the routes: the identity-provider round (Kotlin's is off).
+    /// Starts the background work that comes with the routes: the identity-provider round and the active library's
+    /// catalogue syncs (Kotlin's are off).
     pub(crate) fn start(self: &Arc<Self>) {
         oidc::spawn_rounds(self);
+        catalog_sync::spawn(self);
     }
 
     /// Whether `request` names a route Rust has taken over and carries no `Authorization` header.

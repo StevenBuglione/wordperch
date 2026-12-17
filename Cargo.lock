@@ -2472,11 +2472,14 @@ dependencies = [
  "wordperch-accounts",
  "wordperch-crypto",
  "wordperch-domain",
+ "wordperch-jobs",
  "wordperch-kavita",
  "wordperch-library",
+ "wordperch-library-protocol",
  "wordperch-reading",
  "wordperch-store",
  "workspace-hack",
+ "zeroize",
 ]
 
 [[package]]
@@ -2490,6 +2493,7 @@ dependencies = [
 name = "wordperch-jobs"
 version = "0.0.0"
 dependencies = [
+ "rusqlite",
  "workspace-hack",
 ]
 
@@ -2504,6 +2508,8 @@ dependencies = [
  "thiserror",
  "tokio",
  "webpki-roots",
+ "wordperch-domain",
+ "wordperch-library-protocol",
  "workspace-hack",
 ]
 
@@ -2523,6 +2529,7 @@ dependencies = [
  "wordperch-accounts",
  "wordperch-crypto",
  "wordperch-domain",
+ "wordperch-library-protocol",
  "wordperch-store",
  "workspace-hack",
 ]

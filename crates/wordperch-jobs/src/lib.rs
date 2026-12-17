@@ -1,4 +1,143 @@
-//! The durable job queue and background schedules.
+//! The durable job queue and background schedules (Kotlin `jobs/Jobs.kt`): the statements a runner uses to claim a
+//! queued job, report its progress, finish it and put back one it stopped, on the shared `server_job` table.
+//!
+//! The front door runs some kinds' jobs for the queue Kotlin keeps (S14): Kotlin still queues, lists and controls
+//! them. Each statement here is Kotlin's own, narrowed to the jobs the caller runs: one kind, with subjects that
+//! start with a prefix.
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
+
+use rusqlite::{Connection, OptionalExtension as _, params};
+
+/// A run that dies this many times fails instead of going back in the queue (`Jobs.MAX_ATTEMPTS`).
+pub const MAX_ATTEMPTS: i64 = 5;
+
+/// One run of a job, under the token that proves it is still this run (`JobRun`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Run {
+    pub id: String,
+    pub subject: String,
+    pub principal: Option<String>,
+    pub checkpoint: Option<String>,
+    pub done: i64,
+    pub token: String,
+}
+
+/// The jobs a runner takes: one kind, and subjects that start with `prefix`.
+#[derive(Debug, Clone, Copy)]
+pub struct Share<'a> {
+    pub kind: &'a str,
+    pub prefix: &'a str,
+}
+
+impl Share<'_> {
+    const WHERE: &'static str = "kind=?1 AND substr(subject, 1, length(?2))=?2";
+}
+
+/// Whether a job of `share` waits to run, read without a write.
+pub fn waiting(db: &Connection, share: Share<'_>) -> rusqlite::Result<bool> {
+    Ok(db
+        .query_row(
+            &format!(
+                "SELECT 1 FROM server_job WHERE state='queued' AND {} LIMIT 1",
+                Share::WHERE
+            ),
+            params![share.kind, share.prefix],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
+/// Takes the first waiting job of `share` under `token`, as `Jobs.claim` does.
+pub fn claim(db: &Connection, share: Share<'_>, token: &str, now: i64) -> rusqlite::Result<Option<Run>> {
+    let row = db
+        .query_row(
+            &format!(
+                "SELECT id, subject, principal_id, checkpoint, done FROM server_job WHERE state='queued' AND {}
+                 ORDER BY position, created_at LIMIT 1",
+                Share::WHERE
+            ),
+            params![share.kind, share.prefix],
+            |r| Ok((r.get::<_, String>(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+        )
+        .optional()?;
+    let Some((id, subject, principal, checkpoint, done)) = row else {
+        return Ok(None);
+    };
+    db.execute(
+        "UPDATE server_job SET state='running', run_token=?, started_at=?, run_done=done, attempts=attempts+1, failure=NULL
+         WHERE id=? AND state='queued'",
+        params![token, now, id],
+    )?;
+    Ok(Some(Run {
+        id,
+        subject,
+        principal,
+        checkpoint,
+        done,
+        token: token.to_owned(),
+    }))
+}
+
+/// Records progress; false once the run was paused, cancelled or replaced (`Jobs.report`).
+pub fn report(
+    db: &Connection,
+    run: &Run,
+    done: i64,
+    total: Option<i64>,
+    checkpoint: Option<&str>,
+) -> rusqlite::Result<bool> {
+    Ok(db.execute(
+        "UPDATE server_job SET done=?, total=coalesce(?, total), checkpoint=coalesce(?, checkpoint)
+         WHERE id=? AND run_token=? AND state='running'",
+        params![done.max(0), total, checkpoint, run.id, run.token],
+    )? == 1)
+}
+
+/// Ends the run as `done` or `failed` with `failure` (`Jobs.finish`).
+pub fn finish(db: &Connection, run: &Run, state: &str, failure: Option<&str>, now: i64) -> rusqlite::Result<()> {
+    db.execute(
+        "UPDATE server_job SET state=?, failure=?, finished_at=?, run_token=NULL,
+             done=CASE WHEN ?='done' AND total IS NOT NULL THEN total ELSE done END
+         WHERE id=? AND run_token=?",
+        params![state, failure, now, state, run.id, run.token],
+    )?;
+    Ok(())
+}
+
+/// Puts back a run that stopped without the owner asking, not counted as an attempt (`Jobs.release`).
+pub fn release(db: &Connection, run: &Run) -> rusqlite::Result<()> {
+    db.execute(
+        "UPDATE server_job SET state='queued', run_token=NULL, attempts=max(attempts - 1, 0) WHERE id=? AND run_token=? AND state='running'",
+        params![run.id, run.token],
+    )?;
+    Ok(())
+}
+
+/// What a runner that died mid-run left running of `share` goes back in the queue, unless it keeps dying there
+/// (`Jobs.recover`, for these jobs only). Returns how many.
+pub fn recover(db: &Connection, share: Share<'_>, now: i64) -> rusqlite::Result<usize> {
+    db.execute(
+        &format!(
+            "UPDATE server_job SET run_token=NULL,
+                 state=CASE WHEN attempts >= ?3 THEN 'failed' ELSE 'queued' END,
+                 failure=CASE WHEN attempts >= ?3 THEN 'interrupted_repeatedly' END,
+                 finished_at=CASE WHEN attempts >= ?3 THEN ?4 END
+             WHERE state='running' AND {}",
+            Share::WHERE
+        ),
+        params![share.kind, share.prefix, MAX_ATTEMPTS, now],
+    )
+}
+
+/// The state of the open job on `subject`: queued, running or paused (`Jobs.openState`).
+pub fn open_state(db: &Connection, kind: &str, subject: &str) -> rusqlite::Result<Option<String>> {
+    db.query_row(
+        "SELECT state FROM server_job WHERE kind=? AND subject=? AND state IN ('queued','running','paused')",
+        params![kind, subject],
+        |r| r.get(0),
+    )
+    .optional()
+}

@@ -1,0 +1,153 @@
+//! A catalogue sync's statements against the real schema, every migration applied in order as Flyway applies them.
+#![allow(
+    clippy::unwrap_used,
+    reason = "the shared helpers fail the test the way a test would"
+)]
+
+use rusqlite::Connection;
+use wordperch_library::catalog::sync;
+use wordperch_library_protocol::{BookListing, Person, SeriesListing};
+use wordperch_store::{DATABASE_FILE, Store, migrations};
+
+fn store() -> (tempfile::TempDir, Store) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(DATABASE_FILE);
+    let db = Connection::open(&path).unwrap();
+    for migration in migrations() {
+        if migration.transactional {
+            db.execute_batch(&format!("BEGIN;\n{}\nCOMMIT;", migration.sql))
+                .unwrap();
+        } else {
+            db.execute_batch(migration.sql).unwrap();
+        }
+    }
+    db.execute_batch(
+        "INSERT OR IGNORE INTO installation(singleton,id) VALUES (1,'test-installation');
+         INSERT INTO library_connection(id, generation, base_url) VALUES('c1', 1, 'http://kavita.test');
+         INSERT INTO library_active_source VALUES(1, 'c1');
+         INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active) VALUES('ann','c1',1,'Ann',x'01',1);",
+    )
+    .unwrap();
+    drop(db);
+    (dir, Store::open(&path).unwrap())
+}
+
+fn series(id: &str, name: &str, revision: &str) -> SeriesListing {
+    SeriesListing {
+        id: id.into(),
+        section: "1".into(),
+        name: name.into(),
+        sort_name: None,
+        created_at: "2024-01-01T00:00:00".into(),
+        revision: revision.into(),
+        word_count: 10,
+        pages: 5,
+        pages_read: 2,
+        last_read_at: Some("2024-02-01T00:00:00".into()),
+    }
+}
+
+fn book(id: &str, number: Option<f64>, writer: &str) -> BookListing {
+    BookListing {
+        id: id.into(),
+        number,
+        volume_name: None,
+        title: None,
+        title_name: None,
+        range: None,
+        special: false,
+        pages: 5,
+        pages_read: 1,
+        last_read_at: None,
+        summary: Some("<p>Summary: ".to_owned() + &"A long and winding tale. ".repeat(4) + "</p>"),
+        writers: vec![Person {
+            id: "7".into(),
+            name: Some(writer.into()),
+        }],
+        genres: vec!["fantasy".into(), "Fantasy".into(), "#tag".into()],
+        age_rating: 0,
+        release_date: Some("1999-05-01".into()),
+        language: Some(" en ".into()),
+        isbn: Some("9780306406157".into()),
+        word_count: 3,
+        formats: vec![".epub".into()],
+        created_at: None,
+        tags: vec![],
+    }
+}
+
+fn rows(db: &Connection, sql: &str) -> Vec<String> {
+    db.prepare(sql)
+        .unwrap()
+        .query_map([], |r| r.get::<_, String>(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+#[test]
+fn a_sync_stores_series_books_and_its_end() {
+    let (_dir, store) = store();
+    let listed = vec![
+        series("1", "(1999) Dune--The Heir", "2024-03-01"),
+        series("2", "The Hobbit", "2024-03-02"),
+    ];
+    store
+        .write(|tx| -> wordperch_accounts::Result<()> {
+            sync::begin(tx, "ann", "c1", 100)?;
+            let stale = sync::store_listed(tx, "ann", "c1", &listed, 1_000)?;
+            assert_eq!(stale, vec!["1".to_owned(), "2".to_owned()]);
+            sync::totals(tx, "ann", "c1", 2, 0)?;
+            sync::store_books(
+                tx,
+                "ann",
+                "c1",
+                &listed[0],
+                &[book("10", Some(1.0), "Frank"), book("11", None, "Frank")],
+                101,
+            )?;
+            sync::store_books(tx, "ann", "c1", &listed[1], &[book("20", Some(1.0), "Tolkien")], 101)?;
+            sync::done(tx, "ann", "c1", 2)?;
+            sync::finish(tx, "ann", "c1", 1_000, false, &["1".to_owned()], 102)?;
+            Ok(())
+        })
+        .unwrap();
+    store
+        .read(|db| -> wordperch_accounts::Result<()> {
+            assert_eq!(
+                rows(db, "SELECT name || '|' || sort_name || '|' || detail_changed_at || '|' || author FROM catalog_series ORDER BY upstream_id"),
+                ["Dune: The Heir|dune: the heir|7:2024-03-01|Frank", "The Hobbit|hobbit|7:2024-03-02|Tolkien"]
+            );
+            assert_eq!(
+                rows(db, "SELECT upstream_chapter || '|' || title || '|' || genres || '|' || release_year || '|' || language || '|' || format || '|' || substr(summary,1,10) FROM catalog_book ORDER BY upstream_series, position"),
+                [
+                    "10|Dune: The Heir 1|[\"Fantasy\"]|1999|en|epub|A long and",
+                    "11|Dune: The Heir 2|[\"Fantasy\"]|1999|en|epub|A long and",
+                    "0|The Hobbit|[\"Fantasy\"]|1999|en|epub|A long and",
+                ]
+            );
+            assert_eq!(
+                rows(db, "SELECT upstream_series || '/' || upstream_chapter || '|' || pages_read FROM catalog_progress ORDER BY 1"),
+                ["1/0|2", "1/10|1", "1/11|1", "2/0|2"]
+            );
+            let state = sync::state(db, "ann", "c1")?.unwrap();
+            assert_eq!((state.finished_at, state.series_total, state.series_done), (Some(102), 2, 2));
+            // Within one library a shared ISBN links nothing: each book is a work of its own.
+            assert_eq!(rows(db, "SELECT count(DISTINCT book_id) || '' FROM catalog_book"), ["3"]);
+            Ok(())
+        })
+        .unwrap();
+    // A second sync with nothing changed reads nothing again.
+    store
+        .write(|tx| -> wordperch_accounts::Result<()> {
+            sync::begin(tx, "ann", "c1", 200)?;
+            let mut moved = listed.clone();
+            moved[1].pages_read = 3;
+            assert_eq!(
+                sync::store_listed(tx, "ann", "c1", &moved, 2_000)?,
+                Vec::<String>::new()
+            );
+            Ok(())
+        })
+        .unwrap();
+}

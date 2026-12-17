@@ -20,6 +20,7 @@ pub mod owner;
 pub mod permissions;
 pub mod provider_sessions;
 pub mod reader;
+pub mod upstream;
 pub mod vault;
 
 use std::time::{SystemTime, UNIX_EPOCH};

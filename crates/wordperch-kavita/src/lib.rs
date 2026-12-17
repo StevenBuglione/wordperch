@@ -2,6 +2,7 @@
 //! `plugins/kavita/.../Kavita.kt`). Pinned to Kavita 0.9.1.4, as the Kotlin provider is. Every failure is one of the
 //! library contract's codes, so the HTTP layer answers exactly as Kotlin's `LibraryFailure` handler does.
 
+mod catalog;
 pub mod setup;
 mod time;
 
@@ -15,6 +16,8 @@ use rustls::pki_types::CertificateDer;
 use rustls::pki_types::pem::PemObject as _;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+
+pub use catalog::Page;
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;

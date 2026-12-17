@@ -17,6 +17,8 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 webpki-roots.workspace = true
+wordperch-domain = { path = "../wordperch-domain" }
+wordperch-library-protocol = { path = "../wordperch-library-protocol" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]

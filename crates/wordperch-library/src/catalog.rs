@@ -1,5 +1,8 @@
 //! What the catalogue says about a book, for the stores that name one (Kotlin `ReaderAccountStore.title`).
 
+pub mod sync;
+pub mod text;
+
 use rusqlite::{Connection, OptionalExtension as _};
 
 /// A book's title, or the words Kotlin shows for a book the catalogue no longer has.

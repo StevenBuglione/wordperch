@@ -10,6 +10,8 @@ use workspace_hack as _;
 
 pub mod bookmarks;
 pub mod catalog;
+pub mod copies;
+pub mod events;
 pub mod fonts;
 pub mod highlights;
 pub mod inbox;
