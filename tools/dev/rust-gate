@@ -26,7 +26,9 @@ step() { printf '\n== %s\n' "$*"; }
 if [[ ${1:-} == conformance ]]; then
   # The suite and comparison runner, built with the shipping toolchain, against disposable servers: the Kotlin server
   # alone and behind the Rust front door, on copies of one install, must answer and write alike.
-  step conformance-build; cargo build --release --locked --package wordperch-conformance --package wordperch-server
+  # The content helper sits next to the server, as the server package installs it: PDFs and comics need it.
+  step conformance-build; cargo build --release --locked --package wordperch-conformance --package wordperch-server \
+    --package wordperch-content-helper
   step conformance
   WORDPERCH_CONFORMANCE=$CARGO_TARGET_DIR/release/wordperch-conformance WORDPERCH_RUST_SERVER=$CARGO_TARGET_DIR/release/wordperch \
     exec python3 tests/integration/conformance.py --compare kotlin,rust --oidc

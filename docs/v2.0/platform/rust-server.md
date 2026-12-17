@@ -303,7 +303,7 @@ Slices 1 to 5 can be built in parallel after P. Slice 6 needs all of them.
 - **PDF gets `wp-pdf-text-2`.** PDFBox can't run on pdfium, so PDF text gets a new text version, even where it comes out the same, and its layout and words files a new version in their names (`layout-2.json`, `words-<n>-2.json`), next to Kotlin's `-1` files. A book prepared as `-1` is carried to `-2` by the edition map, as any new edition is.
 - **One preparer.** Kotlin must stop preparing in the same build that hands preparing to Rust. Kotlin's callers that still prepare (Ask, study, the metadata job, OPDS) ask Rust then, so two processes never prepare, evict or prefetch one book, and a PDF never flips between `-1` and `-2`.
 - **Rollback keeps notes.** A rollback to Kotlin must never move or lose a note, highlight or place. See [PDF text and pages](#pdf-text-and-pages-slice-5) for how `-2` is stored so that it holds.
-- **Kavita's original.** `Kavita::download` streams `Download/chapter` to a file the caller names, hashing as it writes, at most `MAX_ORIGINAL_BYTES` (512 MiB). 401 and 403 are `download_denied`, 404 `book_not_found`, more than the limit `epub_size_limit`, no bytes or a length other than `Content-Length` `incomplete_epub`, and anything else `upstream_unavailable`. As with Kotlin's Ktor client, whose request timeout runs until the body is read, the whole download must arrive within 8 seconds. No route uses it before slice 6.
+- **Kavita's original.** `Kavita::download` streams `Download/chapter` to a file the caller names, hashing as it writes, at most `MAX_ORIGINAL_BYTES` (512 MiB). 401 and 403 are `download_denied`, 404 `book_not_found`, more than the limit `epub_size_limit`, no bytes or a length other than `Content-Length` `incomplete_epub`, and anything else `upstream_unavailable`. As with Kotlin's Ktor client, whose request timeout runs until the body is read, the whole download must arrive within 8 seconds.
 
 #### Reader fonts (slice 1)
 
@@ -431,7 +431,7 @@ Slices 1 to 5 can be built in parallel after P. Slice 6 needs all of them.
   All 50 KEPUB and FB2 vectors convert to the same files. Of the 177 vectors that reach format sniffing, all sniff as Kotlin does. Every EPUB vector still matches.
 - **Inputs that don't match.**
   - A document in a Java charset with no decoder here (the 51 above) is `invalid_fb2` or `invalid_epub` in Rust, where Kotlin reads it.
-  - Two Kotlin failures are not reader failures. A KEPUB with two entries of one name fails in `ZipOutputStream`. A Kindle header cut short before its record offset (78 to 81 bytes), or whose offset is within 14 of `Int.MAX_VALUE`, fails with an index exception. Rust answers both as `Failure::Io` with code `io`. Slice 6 must answer them as Kotlin's route does for an unexpected exception.
+  - Two Kotlin failures are not reader failures. A KEPUB with two entries of one name fails in `ZipOutputStream`. A Kindle header cut short before its record offset (78 to 81 bytes), or whose offset is within 14 of `Int.MAX_VALUE`, fails with an index exception. Rust answers both as `Failure::Io` with code `io`. Slice 6 answers them as Kotlin's route does for an unexpected exception: a 500.
 - **API for slice 6.**
   - `ebooks::format(path)` gives `Option<Format>` or a `Failure`: `unsupported_kindle_book` or `unsupported_ebook_drm`.
   - `ebooks::convert(original, format, target)` writes the EPUB through a temporary file and a rename, as Kotlin does. `ebooks::converted` gives the bytes.
@@ -466,6 +466,69 @@ Slices 1 to 5 can be built in parallel after P. Slice 6 needs all of them.
   - `comic::render(&helper, path, page, width, extracted, output)` draws a page into a file and gives a `DrawnPage`.
   - `ComicError::code` gives Kotlin's error codes.
   - `TEXT_VERSION` and `PAGES_VERSION` name the files.
+
+#### One build: preparing and every route (slice 6)
+
+- **Routes Rust answers.** `POST /books/{id}/prepare`, and for an edition `GET markup`, `GET image`, `GET pages`, `GET pages/{page}`, `GET pages/{page}/words`, with the paired TV's `display/editions/...` twins, `POST content-link` and `GET content`. A note, draft or bookmark on a book with no edition yet now prepares the book in Rust instead of going to Kotlin. Each route refuses in Kotlin's order and sends the private headers once or twice as Kotlin does. Layout and markup replies carry what Ktor's `json()` writes and the stored files leave out: a layout's `comic`, `direction`, `series` and `number`, and a mark's `level`, `note`, `image` and `alt`, as `false` or `null`. The code is in `crates/wordperch-http/src/api/prepare/`.
+- **Preparing** (`prepare/mod.rs`, `access.rs`, `format.rs`) ports `prepareForGrant`:
+  - the reader's access, a loan's lender and borrower, and `download_denied`;
+  - the hour-long verified copy (S12) with its background check every 10 seconds;
+  - the reading order (`Kavita::reading_order`, `Series/volumes`);
+  - `Kavita::download` to a temporary file, then the 32 MiB limit;
+  - a prepared digest's edition reused without reading the file again (EPUB, KEPUB, FB2: `prepared::REUSABLE_TEXT_VERSIONS`);
+  - reading through `format::read`, the one interface every format plugs into, detected in Kotlin's order (`Pdf.isPdf`, `Comic.kind`, `Ebooks.format`):
+    - `Pdf`, through the helper;
+    - `Comic`, a CBZ or CB7 in process and a CBR through the helper, with a 7z or RAR comic's pages unpacked to `pages/<sha>/src`. Only a comic may pass 32 MiB;
+    - `Ebook`, a KEPUB or FB2 read through `converted/<sha>.epub`;
+    - `Refused`, which holds a Kindle book's refusal until after the size check, as Kotlin's order has it;
+    - `Epub`, everything else, refused as Kotlin refuses it;
+  - the original kept under `originals/<sha>.epub` with `offline_original`, and the edition, resources, blocks and metadata in one transaction with `NoteCarryOver`'s carry-over and `carryPlaces` (`wordperch_reading::prepared`);
+  - the offline copy while Kavita is down, the next book prepared ahead, and eviction within the owner's cap (S13), all in this process alone.
+- **Every format.** No book is handed back to Kotlin. A comic's `wp-comic-1` edition is read alike by both servers, so its layout is Kotlin's `layout-1.json` and its pages are `<page>-<width>-2.jpg`, with `comic::PAGES_VERSION` in the tag, as Kotlin now draws them. Its markup has no marks, and it has no words or EPUB pictures. Its original downloads as `.cbz`, `.cb7` or `.cbr` with Kotlin's type.
+- **`pdf_pages`.** The front door runs every `pdf_pages` job, a PDF's or a comic's (`prepare/pages.rs`). It runs one lane, claimed with `wordperch_jobs`, and puts back only its own kind at start. It draws each page with progress and a checkpoint, and fails a job with `original_missing` as Kotlin does. A page drawn on demand queues the rest once a day at most (`wants`, `submit_unless_finished`).
+- **Kotlin stops preparing.** Two runner switches, both set by the front door while it answers its routes:
+  - `originals`: `prepareForGrant` asks `POST /internal/prepare` (`frontdoor/RustPrepare.kt`) and rethrows its answer as Kotlin's own failure. Every Kotlin caller goes through it: a TV's open, a book's next issue, note reviews, the OPDS original, the chapter-summary job, study plans, imports and the X-ray. Kotlin also skips its start-up eviction and never evicts. The switch refuses to start without `WORDPERCH_FRONT_DOOR_URL` (a loopback `http://host:port`) and the internal secret. An unreachable front door is an error, never a reason to prepare in Kotlin.
+  - `pdf-pages-runs`: Kotlin neither claims nor puts back `pdf_pages` jobs (`KotlinRunners.elsewhere`), and queues none itself.
+- **`POST /internal/prepare`.** It is served on its own loopback listener, which the front door binds before it starts Kotlin and names in `WORDPERCH_FRONT_DOOR_URL`. It never runs on the public port, and the front door still answers `/internal/` there with 404. It needs `X-WordPerch-Internal`, compared in constant time; without it the answer is 404. The body is the grant Kotlin checked: `reader`, `name`, `fence` (Base64), the session or TV verifier (Base64) or neither for a reader found without one, `keyLibraries`, `book` and `next`. The answer is `{"copy": ReadingCopy}`, `{"reader": code}`, `{"library": code}`, or `{"error": …}` for a failure of the server's own. That includes a front door that can't reach the library itself (no key, no client for its address). Kotlin treats any other answer as an error too, and never prepares the book itself.
+- **The original.** `content` keeps Kotlin's single-range `PartialContent`: a 206 for one range (several are merged into the one covering them), a 416 for a range outside the file, the whole file when `If-Range` names another tag, and `Accept-Ranges`, `ETag` and `Content-Disposition` as Ktor writes them. A one-time link lives in the process that issued it (S11). A ticket the front door doesn't know goes to Kotlin, which refuses it as before. A KEPUB, FB2 or comic downloads as it came, with its own type and extension.
+- **What stays in Kotlin, and why.** Routes reached with an API key (`Authorization` or a `wpk_` cookie) go to Kotlin, as in M4 and M5. Kotlin prepares nothing for them, and asks `/internal/prepare`. So a client using a key can't read `-2` pages, which Kotlin refuses with `edition_requires_prepare`. It reads a comic's pages from the same files, which either server may have drawn: the same picture at the same size. A `wp-pdf-text-1` edition's markup, images, layout, pages and words answer `edition_requires_prepare` in Rust, as Kotlin answers for `-2`, so the reader prepares again and opens the front door's edition. Display opening, next issue, note reviews, OPDS, study and the metadata job stay in Kotlin (M7, M8) and prepare through `/internal/prepare`.
+- **Rollback duties.**
+  - Rust writes every `-2` checkpoint, from a reader or a TV, through to the `-1` edition of the same file while one exists (`prepared::write_through`, mapped with `EditionMap.place`, revision raised). `crates/wordperch-reading/tests/prepared.rs` covers it, and that nothing is written for another file or a format other than `-2`.
+  - Drawn pages carry the text version in their names and ETags (`"<sha>-<page>-<width>-2"`), so Kotlin's `-1` page is never served for `-2`, nor the other way round.
+  - Rust's own edition choices mirror Kotlin's guard (notes, bookmarks, summaries, Inbox, offline copy): an edition whose pages Rust reads comes before a `-1` one.
+  - `PdfRollbackTest` adds a book the Rust server prepared first. With no `-1` edition to write through to, the rolled-back build makes its own `-1` edition, newer by row, and carries the note and place onto it on the same words. The `-2` rows and files are left untouched.
+- **Comparison masks.**
+  - The `-2` reading differs from Kotlin's `-1` only where pdfium differs from PDFBox. The comparison (`compare::pdf_text`) masks exactly that, and only in the scenarios named `a PDF…`: `textVersion` and `reading_edition.text_version` for the two PDF versions, a drawn page's bytes and its ETag's version suffix, and the `x`, `y`, `w` and `h` of word boxes.
+  - A comic's drawn page is the same picture at the same size, but Java's JPEG writer and the helper's give different bytes. `compare::comic_page` masks only those bytes, in the scenarios named `a comic…`.
+
+  Text, offsets, page sizes, statuses and every other header are compared.
+- **Conformance.** `suite/prepare.rs` runs late, as it leaves the book with an edition of each format. The stand-in's `POST /stand-in/download` switches what the book downloads as. A server keeps the file it verified for an hour and checks it in the background, so each scenario first opens the book, unrecorded, until the server reads the new file. The scenarios cover:
+  - refusals: no sign-in, a cross-site origin, an unknown book;
+  - Kavita's 404 and 403, an empty answer, an EPUB over 32 MiB, and a damaged CBR;
+  - a text PDF prepared first by a TV's open (a Kotlin route, so through `/internal/prepare`), then by the reader on the same edition, which is `-2` behind the front door;
+  - its layout, pages with tags and 304s, words and markup, for the reader and the TV, with each refusal, and its `pdf_pages` job drawn to the end;
+  - the original by one-time link and by session, with ranges, `If-Range` and a 416;
+  - KEPUB, FB2 and FB2 in a zip, each its own edition read through its EPUB, and both Kindle refusals;
+  - the repository's CBZ, CB7 and CBR, each with its layout, drawn pages with tags and a 304, empty words and marks, refusals, and its original;
+  - a prepared EPUB reused, with its markup refusals;
+  - the offline copy while the library is down.
+
+- **Limits.**
+  - The conformance suite can't make eviction run: the smallest cap the owner can set is 1 GB. `originals_are_evicted_least_recently_read_first` covers the rows, the start-up reconcile and the race with a read, and the front door runs it after each preparation and at start.
+  - Where the front door can't reach the library itself (no key file, no client for the library's address), it prepares nothing, and nor does Kotlin. Before this build, Kotlin prepared such a book. Every other library route of the front door hands such a request to Kotlin, as before.
+  - Kotlin's `pdf_pages` jobs, PDF or comic, are queued and run only by the front door. A job Kotlin queued before the switch is run by the front door.
+
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | Kotlin alone (`--server kotlin --oidc`) | 103 of 103 scenarios, fresh install 2 of 2, 0 contract problems |
+  | `--compare kotlin,rust --oidc` | 2,675 exchanges, 0 differences, 0 contract problems; fresh pair 28 exchanges, 0 differences. Repeated: the same |
+  | The same with `WORDPERCH_RUST_ROUTES=off` | 2,675 exchanges, 0 differences; fresh pair 0 differences |
+  | Kotlin child stopped with `SIGSTOP` | The front door prepares a PDF (`-2`) and a CBR, and answers their layout, pages, words, markup, the original and a one-time link |
+  | Kotlin prepares nothing with `originals` set | `FrontDoorTest`: the session or TV verifier goes to the front door and no edition or original is written; an unknown answer and an unreachable front door fail without preparing |
+  | Rollback | `PdfRollbackTest` passes, including a book the front door prepared first |
+  | `tools/dev/rust-gate` and `rust-gate conformance` (release builds, which now build the content helper too) | Pass; 2,675 exchanges, 0 differences |
 
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 

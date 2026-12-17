@@ -231,6 +231,6 @@ An update does these steps in order:
 
 With `--server rust`, the release holds `rust`, a Nix output registered as a garbage-collector root; `kotlin`, the Kotlin server it runs as its child, taken from the previous release, or built from the same commit with `--kotlin build` (needed whenever the ported routes rely on a Kotlin hook or switch that the previous Kotlin server doesn't have, as from M4 on); and `server/bin/wordperch`, a script that starts the one with the other, so the Preview's own launcher doesn't change. `--server keep` carries all three forward, and `rollback` returns to a Kotlin-only release like any other.
 
-To run the front door yourself, build it with `tools/dev/cargo build -p wordperch-server` and point it at an unpacked Kotlin server: `WORDPERCH_KOTLIN_SERVER=…/bin/wordperch target/debug/wordperch`, with the same `WORDPERCH_*` settings you would give Kotlin. `tests/integration/serve.py --server rust` does this against a disposable install.
+To run the front door yourself, build it with `tools/dev/cargo build -p wordperch-server -p wordperch-content-helper` (the helper sits next to the server; PDFs and comics need it) and point it at an unpacked Kotlin server: `WORDPERCH_KOTLIN_SERVER=…/bin/wordperch target/debug/wordperch`, with the same `WORDPERCH_*` settings you would give Kotlin. `tests/integration/serve.py --server rust` does this against a disposable install.
 
 It never touches the household install or the regular TV app. Private material stays in the Preview folder, along with its machine settings in `preview.env`.

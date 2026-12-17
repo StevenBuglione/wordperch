@@ -102,7 +102,7 @@ A phone's word on its TV, the TV's reports of what it shows and the phone's requ
 - the `pdf_pages` job kind (S14);
 - `POST /api/v2/editions/{edition}/content-link` with `GET …/content` (S11).
 
-No hook.
+They moved together in slice 6. Kotlin's `originals` switch sends every book it would prepare to the front door's `POST /internal/prepare`, so the verified copies (S12) and the originals' locks, prefetching and eviction (S13) live in the front door alone, and Kotlin never evicts. Its `pdf-pages-runs` switch leaves every `pdf_pages` job to the front door, which puts back only that kind's runs at start (S14). One-time content links stay in the process that issued them (S11). A ticket the front door doesn't know goes to Kotlin, which refuses it as before, so a link is never redeemed twice. The front door reads every format, comics included, so Kotlin never prepares a book while the switch is set.
 
 ### Background services (M7)
 
@@ -179,7 +179,9 @@ These need no hook, but the Rust port must know about them:
      - `home-editions`: the hourly Home edition build, and the build after the owner turns the model on. Home still saves the rules' edition for a day it lacks (S17);
      - `ai-sweep`: the sweep that fails every queued or running AI task when Kotlin first opens them (S20);
      - `device-code`: the one-minute device-code refresh sweep. A request Kotlin serves still refreshes a token that is due (S25);
-     - `sign-in-wall`: recording opened covers on the sign-in wall. The front door records the covers both processes serve (N5-1).
+     - `sign-in-wall`: recording opened covers on the sign-in wall. The front door records the covers both processes serve (N5-1);
+     - `originals`: preparing books (S12, S13). Every `prepareForGrant` asks the front door's `POST /internal/prepare` at `WORDPERCH_FRONT_DOOR_URL`, a loopback listener of its own that needs the internal secret. Kotlin neither evicts nor prefetches. The switch refuses to start without the address and the secret;
+     - `pdf-pages-runs`: drawing a PDF's pages ahead. The front door runs every `pdf_pages` job, and Kotlin queues none (S14).
 
    `PRAGMA data_version` doesn't replace the hooks: it is per connection, and Kotlin's own pooled connections change it too.
 2. **Turn a runner off in the same Preview build that starts it in Rust.** A loop must never run in both processes, even briefly.
