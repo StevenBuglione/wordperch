@@ -40,6 +40,7 @@ The port is gradual, behind a Rust front door.
   - It answers `POST /internal/invalidate` only to a caller that has the secret.
   - `WORDPERCH_KOTLIN_OFF` turns off each named background runner.
   - Rust calls the hook from M4, when it first writes data that Kotlin caches. Until then nothing calls it.
+  - The front door answers every `/internal/` path with 404 itself, so the hook is never reachable from outside.
 - **Equivalence.** `conformance.py --compare kotlin,rust` finds no difference in replies or database writes, and every reply header on the front door's routes matches, with one exception. On `HEAD`, which Kotlin answers with an empty 404 or 405, hyper adds `Content-Length: 0`. This is valid HTTP, and no client sends `HEAD`.
 
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.

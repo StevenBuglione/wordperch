@@ -7,6 +7,8 @@
 //! has. So a request with an `Authorization` header always goes to Kotlin, whose API-key check runs on every path;
 //! so does a reader file whose type Rust hasn't been checked against.
 //!
+//! `/internal/` paths are Kotlin's hooks for this process alone and are never passed on.
+//!
 //! What Rust answers in milestone M3:
 //! - `GET /health/live`;
 //! - `GET {base}/api/v2/release` and `GET {base}/release-notes`;
@@ -62,6 +64,10 @@ struct Shared {
 }
 
 async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
+    // Kotlin's loopback-only hooks, which only this process may call; refused as an unknown path is.
+    if request.uri().path().starts_with("/internal/") {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     if request.method() == Method::GET && !request.headers().contains_key(header::AUTHORIZATION) {
         let path = request.uri().path();
         if path == "/health/live" {
@@ -95,4 +101,32 @@ fn json(status: StatusCode, body: String) -> Response {
         .headers_mut()
         .insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
     response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tower::ServiceExt as _;
+
+    #[tokio::test]
+    async fn never_passes_internal_hooks_on() {
+        // Nothing listens on the upstream port and it is never ready, so a request passed on would wait, not 404.
+        let (_ready, waiting) = tokio::sync::watch::channel(false);
+        let app = router(FrontDoor {
+            base: String::new(),
+            web: PathBuf::from("/nonexistent"),
+            release: Release {
+                version: "0.1.0".into(),
+                build: 0,
+                changelog: None,
+            },
+            upstream: Upstream::new(9, waiting),
+        });
+        let request = Request::post("/internal/invalidate")
+            .header("x-wordperch-internal", "x")
+            .body(Body::empty())
+            .unwrap();
+        let response = app.oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
 }
