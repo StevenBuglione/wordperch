@@ -10,6 +10,7 @@ use rusqlite::types::ValueRef;
 use rusqlite::{Connection, OpenFlags};
 use serde_json::{Map, Value};
 
+use crate::client::fnv;
 use crate::compare::{Difference, Ids, clip, normalize};
 
 /// Tables that record how the server ran, not what it stored.
@@ -84,12 +85,6 @@ fn value(cell: ValueRef<'_>) -> Value {
         }
         ValueRef::Blob(b) => Value::String(format!("<blob {} bytes {:016x}>", b.len(), fnv(b))),
     }
-}
-
-fn fnv(bytes: &[u8]) -> u64 {
-    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| {
-        (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3)
-    })
 }
 
 /// Differences between two dumps, at most `limit` rows reported per table.
