@@ -1,3 +1,7 @@
+import 'conversation_frame.dart';
+import 'package:flutter/services.dart';
+import 'citation.dart';
+import 'source_panel.dart';
 import 'panels.dart';
 import 'conversation_header.dart';
 import 'source_picker.dart';
@@ -42,6 +46,54 @@ class Ask extends StatefulWidget {
 class _AskState extends State<Ask> {
   final draft = TextEditingController();
   Session get data => widget.data;
+  LocalHistoryEntry? _sourceEntry;
+  Citation? _citation;
+  void _closeSource() => _sourceEntry?.remove();
+  void _read(Citation citation) {
+    final d = widget.d;
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        transitionDuration: motion(context, 240),
+        reverseTransitionDuration: motion(context, 180),
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
+        pageBuilder: (reader, _, _) => CitationReader(d, citation, () {
+          final turn =
+              store.latest ??
+              Turn.sample(Example.why, ReadingScope.from(0), data.model, []);
+          sheet(
+            reader,
+            'Notebook',
+            KeepAnswer(turn, () {
+              Navigator.of(reader).pop();
+              widget.open(Scene.notes);
+            }),
+          );
+        }),
+      ),
+    );
+  }
+
+  void _source() {
+    final d = widget.d;
+    final citation = Citation.forTurn(store.latest, data.scope);
+    if (!d.wide && !d.couch) {
+      SourcePanel.present(context, d, citation, () => _read(citation));
+      return;
+    }
+    if (_sourceEntry == null) {
+      final route = ModalRoute.of(context)!;
+      _sourceEntry = LocalHistoryEntry(
+        onRemove: () {
+          _sourceEntry = null;
+          if (mounted) setState(() => _citation = null);
+        },
+      );
+      route.addLocalHistoryEntry(_sourceEntry!);
+    }
+    setState(() => _citation = citation);
+  }
+
   bool voice = false;
   bool saved = false;
   @override
@@ -61,7 +113,7 @@ class _AskState extends State<Ask> {
         case Destination.sceneCatalog:
           menus.models(true);
         case Destination.sceneSource:
-          menus.source();
+          _source();
         case Destination.sceneAdd:
           menus.add();
         case Destination.sceneNote:
@@ -125,6 +177,7 @@ class _AskState extends State<Ask> {
   }
 
   void advance(Example type, {ReadingScope? scope, String? prompt}) {
+    _closeSource();
     store.advance(
       type,
       scope ?? data.scope,
@@ -181,7 +234,10 @@ class _AskState extends State<Ask> {
     final t = context.watch<Conversations>().latest;
     final complex =
         answered && t != null && t.example != null && t.example != Example.why;
-    final split = complex && d.wide && t.example!.interactive;
+    final showSource = _citation != null;
+    final reserve = showSource && !tv
+        ? d.w * .36 + (d.w < 1100 ? 16 : 28)
+        : 0.0;
     final id = data.contextBook;
     final title = id == null
         ? 'What’s on your mind?'
@@ -195,20 +251,9 @@ class _AskState extends State<Ask> {
         : answered
         ? title
         : limitOf(data, id);
-    final gutter = d.short
-        ? d.side + 16
-        : tv
-        ? 120.0
-        : 18.0;
-    final typed = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final dock = (typed
-        ? 10.0
-        : d.short
-        ? d.bottom
-        : d.footer + 8);
-    final compact = d.mobile || answered;
-    final pad = tv ? 72.0 : 18.0;
+    final gutter = chatInset(d, answered);
     void newChat() {
+      _closeSource();
       context.read<Conversations>().start();
       data.contextBook = null;
       widget.open(Scene.ask);
@@ -233,11 +278,10 @@ class _AskState extends State<Ask> {
         ],
       ),
     );
-    final compactWeb = d.narrow;
     final menus = panels;
     final models = menus.models,
         add = menus.add,
-        source = menus.source,
+        source = _source,
         scope = menus.scope;
     final composer = Composer(
       d,
@@ -248,25 +292,6 @@ class _AskState extends State<Ask> {
       send,
       answered,
     );
-    final answer = complex
-        ? AnswerWorkspace(
-            d,
-            t,
-            advance,
-            source,
-            save,
-            () => context.read<AppNavigation>().go(Destination.page, id: 0),
-            widget.back,
-            key: ObjectKey(t),
-          )
-        : AskAnswer(
-            d,
-            contextName,
-            scope,
-            source,
-            () => advance(Example.bond),
-            save,
-          );
     final welcome = AskWelcome(
       d,
       title,
@@ -279,78 +304,57 @@ class _AskState extends State<Ask> {
       send,
     );
 
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: ConversationHeader(
-            d,
-            gutter,
-            title,
-            answered,
-            scope,
-            models,
-            newChat,
-            () => setState(() => data.contextBook = null),
-            widget.back,
-          ),
-        ),
-        Positioned.fill(
-          top:
-              d.header +
-              (answered && !d.mobile && !tv
-                  ? compactWeb
-                        ? 122
-                        : 65
-                  : 2),
-          bottom: compact ? dock + (tv ? 104 : 64) : d.bottom + 10,
-          left: gutter,
-          right: gutter,
-          child: complex
-              ? Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: tv
-                        ? 34
-                        : d.wide
-                        ? 46
-                        : 0,
-                  ),
-                  child: answer,
-                )
-              : Align(
-                  alignment: answered && !tv && (d.wide || d.mobile)
-                      ? Alignment.topCenter
-                      : Alignment.center,
-                  child: SingleChildScrollView(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: tv
-                            ? 1260
-                            : answered && d.split
-                            ? 660
-                            : 720,
-                      ),
-                      child: answered ? answer : welcome,
-                    ),
-                  ),
+    Widget frame(Widget answer) => ConversationFrame(
+      d,
+      answered: answered,
+      hasScope: !data.scope.free,
+      header: ConversationHeader(
+        d,
+        gutter,
+        title,
+        answered,
+        scope,
+        models,
+        newChat,
+        () => setState(() => data.contextBook = null),
+        showSource ? _closeSource : widget.back,
+      ),
+      composer: !tv && (d.mobile || answered) ? composer : null,
+      body: tv && showSource
+          ? null
+          : complex
+          ? Padding(
+              padding: EdgeInsets.symmetric(horizontal: tv ? 34 : 0),
+              child: answer,
+            )
+          : Align(
+              alignment: answered && !tv && (d.wide || d.mobile)
+                  ? Alignment.topCenter
+                  : Alignment.center,
+              child: SingleChildScrollView(
+                padding: EdgeInsets.symmetric(
+                  vertical: !answered
+                      ? 0
+                      : tv
+                      ? 8
+                      : d.short
+                      ? 4
+                      : 16,
                 ),
-        ),
-        if (compact && !tv)
-          Positioned(
-            bottom: dock,
-            left: gutter,
-            right: d.short && !typed
-                ? d.side + 245
-                : split
-                ? d.w * .53
-                : gutter,
-            child: Center(child: composer),
-          ),
-        if (tv && answered && !(t?.example?.recapStep ?? false))
-          Positioned(
-            bottom: pad,
-            left: 0,
-            right: 0,
-            child: Row(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: tv
+                        ? 1260
+                        : answered && d.split
+                        ? 716
+                        : 720,
+                  ),
+                  child: answered ? answer : welcome,
+                ),
+              ),
+            ),
+      remote: tv && answered && !showSource && !(t?.example?.recapStep ?? false)
+          ? Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 action(
@@ -365,7 +369,7 @@ class _AskState extends State<Ask> {
                 if (!complex)
                   action(
                     'Show connections',
-                    Icons.hub_outlined,
+                    Icons.people_outline,
                     () => advance(Example.bond),
                     tv: true,
                   ),
@@ -374,18 +378,75 @@ class _AskState extends State<Ask> {
                 gap(22),
                 action('Type', Icons.keyboard_outlined, typeOnTv, tv: true),
               ],
-            ),
+            )
+          : null,
+    );
+    final chat = complex
+        ? AnswerWorkspace(
+            d,
+            t,
+            advance,
+            source,
+            save,
+            () => context.read<AppNavigation>().go(Destination.page, id: 0),
+            widget.back,
+            frame: frame,
+            showingSource: showSource,
+            key: ObjectKey(t),
+          )
+        : frame(AskAnswer(d, source, () => advance(Example.bond), save));
+    return CallbackShortcuts(
+      bindings: {
+        if (showSource) ...{
+          const SingleActivator(LogicalKeyboardKey.escape): _closeSource,
+          const SingleActivator(LogicalKeyboardKey.goBack): _closeSource,
+        },
+      },
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          AnimatedPositioned(
+            duration: motion(context, 220),
+            curve: curve,
+            top: 0,
+            bottom: 0,
+            left: 0,
+            right: reserve,
+            child: chat,
           ),
-        if (voice)
-          Positioned.fill(
-            child: VoiceSample(
-              d,
-              () => setState(() => voice = false),
-              () => send(data.scope.free ? Example.free.prompt : question),
-              prompt: data.scope.free ? Example.free.prompt : question,
+          if (_citation case final citation?)
+            Positioned(
+              right: tv ? 0 : gutter,
+              top: tv ? 0 : d.header,
+              bottom: tv ? 0 : d.bottom + (d.h < 700 ? 5 : 22),
+              width: tv ? d.w : d.w * .36,
+              child: DecoratedBox(
+                decoration: tv
+                    ? const BoxDecoration()
+                    : pane(
+                        radius: 24,
+                        fill: const Color(0x0cffffff),
+                        line: const Color(0x14ffffff),
+                      ),
+                child: SourcePanel(
+                  d,
+                  citation,
+                  _closeSource,
+                  () => _read(citation),
+                ),
+              ),
             ),
-          ),
-      ],
+          if (voice)
+            Positioned.fill(
+              child: VoiceSample(
+                d,
+                () => setState(() => voice = false),
+                () => send(data.scope.free ? Example.free.prompt : question),
+                prompt: data.scope.free ? Example.free.prompt : question,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
