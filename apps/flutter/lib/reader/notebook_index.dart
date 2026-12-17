@@ -29,7 +29,21 @@ class NotebookIndex extends ChangeNotifier {
   StreamSubscription<void>? _notesEvents, _gradeEvents;
   NotebookIndex(this.repository) {
     _gradeEvents = repository.reviews?.events.listen((_) => notifyListeners());
-    _notesEvents = repository.notes.queue?.events.listen((_) => _project());
+    final queue = repository.notes.queue;
+    if (queue == null) return;
+    var previous = queue.waiting.length;
+    _notesEvents = queue.events.listen((_) {
+      final count = queue.waiting.length;
+      final sent = count < previous;
+      previous = count;
+      if (sent) {
+        // Reconcile revisions and newly added notes once the queue drains.
+        reset();
+        unawaited(load(all: true));
+      } else {
+        _project();
+      }
+    });
   }
   final Notebook repository;
   late final pins = NotePins(
@@ -150,7 +164,8 @@ class NotebookIndex extends ChangeNotifier {
   void reset() {
     _generation++;
     _exhaust = false;
-    _remote.clear();
+    // Hold the last page until its replacement arrives. Keep its passage
+    // anchors if the server becomes unreachable during reconciliation.
     _cursor = null;
     loading = false;
     more = true;
@@ -175,7 +190,10 @@ class NotebookIndex extends ChangeNotifier {
       do {
         final page = await repository.page(_cursor);
         if (generation != _generation) return;
-        if (_cursor == null) forms = page.forms;
+        if (_cursor == null) {
+          _remote.clear();
+          forms = page.forms;
+        }
         for (final n in page.entries) {
           _remote[n['id'] as String] = n;
         }
@@ -184,7 +202,10 @@ class NotebookIndex extends ChangeNotifier {
         if (more) _project();
       } while (more && (_exhaust || filtering) && generation == _generation);
     } catch (e) {
-      if (generation == _generation) error = e;
+      if (generation == _generation) {
+        if (e is! ApiFailure || !e.unavailable) _remote.clear();
+        error = e;
+      }
     } finally {
       if (generation == _generation) {
         loading = false;

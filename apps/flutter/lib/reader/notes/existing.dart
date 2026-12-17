@@ -99,7 +99,11 @@ Future<Json?> editExistingNote(
       ),
     ),
   );
-  if (saved == true && context.mounted) session.refresh();
+  if (saved == true &&
+      context.mounted &&
+      notes.queue?.contains(original.id) != true) {
+    session.refresh();
+  }
 
   return next;
 }

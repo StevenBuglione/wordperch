@@ -80,6 +80,10 @@ void main() {
         await t.pumpAndSettle();
       }
       expect(t.testTextInput.isVisible, isTrue);
+      expect(
+        t.getSemantics(find.byType(TextField)).label,
+        contains('Server address'),
+      );
       await t.enterText(find.byType(TextField), 'bad host');
       await t.testTextInput.receiveAction(TextInputAction.done);
       await t.pumpAndSettle();

@@ -20,10 +20,10 @@ APP = "com.wordperch.app"
 
 
 class Device:
-    def __init__(self, adb, wp, tv, *, household=False):
+    def __init__(self, adb, wp, preview, *, household=False):
         self.adb = adb
         self.wp = wp
-        self.app = APP + (".preview" if tv and not household else "")
+        self.app = APP + (".preview" if preview and not household else "")
         self.captures = NATIVE / ("tv-household" if household else "emulator")
         port = "tcp:" + wp.origin.split(":")[-1]
         adb("reverse", "--no-rebind", port, port)
@@ -52,7 +52,7 @@ class Device:
                 time.sleep(.3)
                 continue
             for node in tree.iter("node"):
-                for value in (node.get("text"), node.get("content-desc")):
+                for value in (node.get("text"), node.get("content-desc"), node.get("hint")):
                     if value and (value == label if not pattern else re.fullmatch(pattern, value)):
                         return value, node
         raise AssertionError("Did not reach " + label)
@@ -60,7 +60,9 @@ class Device:
     def tap(self, label, pattern=None):
         _, node = self.wait(label, pattern)
         x, y, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
-        self.shell("input", "tap", (x + right) // 2, (y + bottom) // 2)
+        center = ((x + right) // 2, (y + bottom) // 2)
+        self.shell("input", "tap", *center)
+        return center
 
     def keys(self, *buttons):
         for button in buttons:

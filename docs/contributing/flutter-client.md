@@ -590,6 +590,8 @@ tools/dev/flutter-native android
 tools/dev/flutter-native emulator
 tools/dev/flutter-native emulator-upgrade
 tools/dev/lock emulator-phone -- python3 tests/integration/flutter_native.py upgrade
+tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_editor.py phone
+tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_editor.py tablet
 tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv
 ```
 
@@ -613,6 +615,12 @@ tools/dev/lock emulator-tv -- python3 tests/integration/flutter_tv_update.py
 The first test signs the APK under an ephemeral identity and exercises the app from an empty device. The second builds the Kotlin household variant with an isolated Android user directory. It signs both Kotlin builds and the Flutter APK under one temporary key for a different fresh Android TV emulator. No command uses a paired TV or installs an app for the owner.
 
 On the API 36 x86-64 TV emulator, the release at 65934cf6 passed pairing and revocation, the remote and companion controls, Focus and Listen, search and returning from a highlight. In a separate run, Kotlin 200 paired with a synthetic account. Flutter 201 reused the same display and UID without a second approval, turned a page and resumed after restart. Kotlin 202 required a fresh pairing on rollback, as expected after transfer to protected storage. The server retained the same position. The complete build, signing, upgrade and rollback sequence passed in a single run. The same sequence passed again using the 29.4 MB x86-64 Flutter TV release. To reproduce the smaller build, run `tools/dev/flutter-native tv-household x86_64` and append `--single-abi` to the TV update test above. Approval of a real TV upgrade and validation of its installed signing identity are separate from these tests.
+
+### Interrupted Notebook edits
+
+The Android editor checks use disposable API 36 Pixel 6 and Pixel Tablet profiles, a loopback server, synthetic passages and the preview APK. Type two lines across a rotation using both the accessible field and AppFlowy. Verify the displayed paragraphs, stored text and UTF-16 quote length. Remove the emulator’s connection to the fixture, edit a note and check the reader-scoped queue and waiting status. Stop the app, reconnect and verify exactly one revision with unchanged passage anchors. Synthetic screenshots stay in the ignored `apps/flutter/build/native/editor` directory. ADB input and Flutter key events cannot qualify a physical keyboard or a screen reader.
+
+On the web, `tests/integration/flutter_queues.py` also checks the saved edit, sync count and comparison prompt after a competing change. Keep the last loaded entries visible through a temporary connection failure. Reconcile the server copy when the queue shrinks, and clear remote rows on an authorization failure.
 
 ### Android release startup
 
