@@ -20,9 +20,8 @@ import java.time.Duration
  * the loopback address `WORDPERCH_FRONT_DOOR_URL` names, with the internal secret. So one process downloads, reads and
  * writes every edition, and this one never makes a `wp-pdf-text-1` edition the front door would have made `-2`.
  *
- * The front door answers with the reading copy, or the failure this process rethrows as its own. Until the front
- * door reads comics (#266), it answers [Answer.Kotlin] for a comic, or a file only this process tells apart, which
- * this process then prepares as before.
+ * The front door answers with the reading copy, or the failure this process rethrows as its own. It reads every
+ * format this process reads; any other answer is an error, never a reason to prepare the book here.
  */
 internal class RustPrepare(private val base: URI, private val secret: String, private val client: HttpClient = defaultClient) {
     /** The grant this process checked, as the front door rebuilds it, and the book. */
@@ -48,8 +47,6 @@ internal class RustPrepare(private val base: URI, private val secret: String, pr
         data class Reader(val reason: String) : Answer
         /** A `LibraryFailure`'s reason. */
         data class Library(val reason: String) : Answer
-        /** A format only this process reads yet. */
-        data object Kotlin : Answer
     }
 
     /** Asks the front door to prepare [ask]'s book. Anything but an answer it gave is an error: never prepared here. */
@@ -79,7 +76,6 @@ internal class RustPrepare(private val base: URI, private val secret: String, pr
                 body["copy"] is JsonObject -> Answer.Copy(body["copy"] as JsonObject)
                 text("reader") != null -> Answer.Reader(text("reader")!!)
                 text("library") != null -> Answer.Library(text("library")!!)
-                body.containsKey("kotlin") -> Answer.Kotlin
                 else -> error("The front door could not prepare a book: ${text("error") ?: "no answer"}.")
             }
         }

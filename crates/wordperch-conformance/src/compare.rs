@@ -15,6 +15,9 @@
 //!   (`suite::prepare::PDF`): the text version, the drawn page's bytes and its tag's version suffix, and the
 //!   word boxes' four coordinates. Every text, offset, page size, status and other header is still compared, and in
 //!   the database only `reading_edition.text_version` of a PDF edition is masked.
+//! - a comic's drawn pages ([`comic_page`]): both servers draw the same picture at the same size, but Java's JPEG
+//!   writer and the content helper's give different bytes. Only a drawn page's bytes are masked, and only in the
+//!   comic scenarios (`suite::prepare::COMIC`); its status, tag and every other header are compared.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -488,7 +491,12 @@ fn scenario_exchanges(
         });
     };
     let pdf = scenario.starts_with(crate::suite::prepare::PDF);
-    let masked = |e: &&Exchange| if pdf { pdf_text(e) } else { (*e).clone() };
+    let comic = scenario.starts_with(crate::suite::prepare::COMIC);
+    let masked = |e: &&Exchange| match (pdf, comic) {
+        (true, _) => pdf_text(e),
+        (_, true) => comic_page(e),
+        _ => (*e).clone(),
+    };
     let (a, b): (Vec<Exchange>, Vec<Exchange>) = (a.iter().map(masked).collect(), b.iter().map(masked).collect());
     for (x, y) in a.iter().zip(&b) {
         let target_a = normalize_text(&mask_cursor(&x.target), ids_a);
@@ -574,6 +582,17 @@ pub fn pdf_text(exchange: &Exchange) -> Exchange {
     }
     if let Some(body) = &mut out.body {
         mask_pdf(body, words);
+    }
+    out
+}
+
+/// `.../pages/{page}`, a drawn page, with its bytes masked (see the module).
+pub fn comic_page(exchange: &Exchange) -> Exchange {
+    let mut out = exchange.clone();
+    let path = exchange.target.split('?').next().unwrap_or_default();
+    let segments: Vec<&str> = path.split('/').collect();
+    if segments.len() >= 2 && segments[segments.len() - 2] == "pages" {
+        out.raw = out.raw.map(|(_, _)| (0, 0));
     }
     out
 }

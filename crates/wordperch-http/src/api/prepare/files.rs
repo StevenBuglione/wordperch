@@ -35,6 +35,11 @@ impl Dirs {
         self.staging.join("pages").join(sha)
     }
 
+    /// Where a 7z or RAR comic's pages are kept, unpacked once (`pageCache(digest).resolve("src")`).
+    pub(in crate::api) fn extracted(&self, sha: &str) -> PathBuf {
+        self.pages(sha).join("src")
+    }
+
     /// The EPUB made from a KEPUB or FB2 original (`convertedCopy`).
     pub(in crate::api) fn converted(&self, sha: &str) -> PathBuf {
         self.staging.join("converted").join(format!("{sha}.epub"))

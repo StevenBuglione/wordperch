@@ -3,18 +3,16 @@
 //! its blocks, the book's metadata and, for a book read page by page, its layout, and [`Format::reusable`] says
 //! whether an edition prepared from the same file may stand for it without reading it again.
 //!
-//! EPUB, PDF, KEPUB and FB2 are read here; a KEPUB or FB2 is read through the EPUB made from it, kept in
-//! `converted/` (#126). The comics reader (#125) plugs in as a further variant of [`Format`] with its detection in
-//! [`detect`]. Until it does, a file that may be one, or anything else that is none of these, is
-//! [`Format::Unported`]: Kotlin prepares it, as it did before (the front door hands the request back, and
-//! `/internal/prepare` tells Kotlin to prepare it itself).
+//! Every format the Kotlin server reads is read here: EPUB, PDF, a comic (CBZ, CB7, CBR, #125), and a KEPUB or FB2
+//! read through the EPUB made from it, kept in `converted/` (#126). A file that is none of them is read as an EPUB,
+//! as Kotlin reads it, and refused as one.
 
 use std::path::Path;
 
 use sha2::{Digest as _, Sha256};
 use wordperch_content::blocks::{self, Block, hex};
 use wordperch_content::helper::Helper;
-use wordperch_content::{ebooks, epub, pdf};
+use wordperch_content::{comic, ebooks, epub, pdf};
 use wordperch_reading::prepared::{REUSABLE_TEXT_VERSIONS, Section};
 
 /// The largest original read as text (`MAX_EPUB_BYTES`); only a comic may be larger.
@@ -28,21 +26,22 @@ pub(super) enum Format {
     /// A PDF, read through the content helper: text by outline chapter or page groups, or a scan's pages
     /// (`wp-pdf-text-2`).
     Pdf,
+    /// A comic: a run of pages, sized from their pictures and drawn by the content helper (`wp-comic-1`).
+    Comic(comic::Kind),
     /// A KEPUB or an FB2, read through the EPUB made from it (`wp-kepub-1`, `wp-fb2-1`).
     Ebook(ebooks::Format),
     /// A book `Ebooks.format` refuses when it is prepared: a Kindle book's code, or `io` for a file Kotlin fails on
     /// with an unexpected exception.
     Refused(&'static str),
-    /// A comic or anything else Kotlin tells apart: not read here yet.
-    Unported,
 }
 
 impl Format {
     /// The text version an edition read this way has.
     pub(super) fn text_version(self) -> &'static str {
         match self {
-            Self::Epub | Self::Refused(_) | Self::Unported => epub::TEXT_VERSION,
+            Self::Epub | Self::Refused(_) => epub::TEXT_VERSION,
             Self::Pdf => pdf::TEXT_VERSION,
+            Self::Comic(_) => comic::TEXT_VERSION,
             Self::Ebook(format) => format.text_version(),
         }
     }
@@ -55,7 +54,7 @@ impl Format {
 
     /// Whether a file of this format may be larger than [`MAX_EPUB_BYTES`]: only a comic.
     pub(super) fn large(self) -> bool {
-        matches!(self, Self::Unported)
+        matches!(self, Self::Comic(_))
     }
 }
 
@@ -65,8 +64,6 @@ impl Format {
 pub(super) enum Unread {
     Reader(&'static str),
     Internal(String),
-    /// A format Kotlin reads and this server doesn't yet.
-    Unported,
 }
 
 /// What a file is, from its first bytes (`Pdf.isPdf`, then `Comic.kind`, then `Ebooks.format`), as preparing it
@@ -78,21 +75,14 @@ pub(super) fn detect(path: &Path) -> std::io::Result<Format> {
     if pdf::is_pdf(&head) {
         return Ok(Format::Pdf);
     }
-    match ebooks::format(path) {
-        Ok(Some(format)) => return Ok(Format::Ebook(format)),
-        Ok(None) => {}
-        Err(failure) => return Ok(Format::Refused(failure.code())),
+    if let Some(kind) = comic::kind(path) {
+        return Ok(Format::Comic(kind));
     }
-    if !head.starts_with(b"PK\x03\x04") {
-        return Ok(Format::Unported);
-    }
-    let Ok(zip) = wordperch_content::zip::ZipFile::open(path) else {
-        return Ok(Format::Unported);
-    };
-    if zip.entry("META-INF/container.xml").is_none() && zip.entry("mimetype").is_none() {
-        return Ok(Format::Unported);
-    }
-    Ok(Format::Epub)
+    Ok(match ebooks::format(path) {
+        Ok(Some(format)) => Format::Ebook(format),
+        Ok(None) => Format::Epub,
+        Err(failure) => Format::Refused(failure.code()),
+    })
 }
 
 /// What a kept original is, as reading it sees it (`runCatching { Ebooks.format(path) }.getOrNull()`): a book
@@ -127,17 +117,25 @@ fn sha256(text: &str) -> String {
     hex(&Sha256::digest(text.as_bytes()))
 }
 
-/// Reads `path` as `format` (`Epub.readPublication`, `Pdf.read`); a KEPUB or FB2 is converted to `converted`
-/// first (`Ebooks.convert`) and read from there.
-pub(super) fn read(format: Format, path: &Path, converted: &Path, helper: Option<&Helper>) -> Result<Read, Unread> {
+/// Where reading a book keeps what it makes: the EPUB made from a KEPUB or FB2, and a 7z or RAR comic's pages.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Made<'a> {
+    pub(super) converted: &'a Path,
+    /// `pages/<sha>/src`, made when a comic is read.
+    pub(super) extracted: &'a Path,
+}
+
+/// Reads `path` as `format` (`Epub.readPublication`, `Pdf.read`, `Comic.read`); a KEPUB or FB2 is converted to
+/// `made.converted` first (`Ebooks.convert`) and read from there.
+pub(super) fn read(format: Format, path: &Path, made: Made<'_>, helper: Option<&Helper>) -> Result<Read, Unread> {
     match format {
-        Format::Unported => Err(Unread::Unported),
         Format::Refused("io") => Err(Unread::Internal("the book could not be read".into())),
         Format::Refused(code) => Err(Unread::Reader(code)),
         Format::Ebook(ebook) => {
-            ebooks::convert(path, ebook, converted).map_err(|e| ebook_failure(&e))?;
-            read(Format::Epub, converted, converted, helper)
+            ebooks::convert(path, ebook, made.converted).map_err(|e| ebook_failure(&e))?;
+            read(Format::Epub, made.converted, made, helper)
         }
+        Format::Comic(_) => read_comic(path, made.extracted, helper),
         Format::Epub => {
             let publication = epub::extract(path).map_err(|e| Unread::Reader(e.code()))?;
             let blocks = blocks::reading_blocks(publication.texts());
@@ -178,6 +176,40 @@ pub(super) fn read(format: Format, path: &Path, converted: &Path, helper: Option
                 layout,
             })
         }
+    }
+}
+
+/// `Comic.read`: each page a section with no text, and the pages as the layout.
+fn read_comic(path: &Path, extracted: &Path, helper: Option<&Helper>) -> Result<Read, Unread> {
+    let helper = helper.ok_or_else(|| Unread::Internal("no content helper".into()))?;
+    std::fs::create_dir_all(extracted).map_err(|e| Unread::Internal(e.to_string()))?;
+    let book = comic::read(helper, path, Some(extracted)).map_err(|e| comic_failure(&e))?;
+    let resources = book.resources();
+    let blocks = blocks::reading_blocks(resources.iter().map(|r| (r.href.as_str(), r.text.as_str())));
+    let sections = resources
+        .into_iter()
+        .map(|r| Section {
+            sha256: sha256(&r.text),
+            href: r.href,
+            text: r.text,
+        })
+        .collect();
+    Ok(Read {
+        sections,
+        blocks,
+        metadata: book.metadata().to_json(),
+        layout: Some((book.layout_json(), "comic")),
+    })
+}
+
+/// A comic's refusal as the reader is told it; anything else the helper says is the server's own.
+pub(super) fn comic_failure(error: &comic::ComicError) -> Unread {
+    match error.code() {
+        "invalid_comic" => Unread::Reader("invalid_comic"),
+        "comic_page_limit" => Unread::Reader("comic_page_limit"),
+        "unsupported_comic_archive" => Unread::Reader("unsupported_comic_archive"),
+        "page_not_found" => Unread::Reader("page_not_found"),
+        other => Unread::Internal(format!("the content helper refused: {other}")),
     }
 }
 

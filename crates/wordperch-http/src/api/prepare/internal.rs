@@ -8,7 +8,7 @@
 //! of their key, and the session or paired TV it came from, or neither for a reader found without one (a job, an
 //! app's key); an API key's chosen libraries narrow what is reached, as Kotlin's `keyLibraries` do. The answer is
 //! the reading copy, or the failure Kotlin rethrows as its own: `reader` for a `ReaderFailure`, `library` for a
-//! `LibraryFailure`, or `kotlin` for a book in a format only Kotlin reads yet, which Kotlin then prepares itself.
+//! `LibraryFailure`, or `error` for a failure of the server's own. Kotlin never prepares the book itself.
 
 use std::sync::Arc;
 
@@ -83,7 +83,9 @@ fn failed(stop: Stop) -> Response {
     let value = match stop {
         Stop::Fail(Error::Failure(code)) => json!({ "reader": code }),
         Stop::Library(code) => json!({ "library": code }),
-        Stop::Forward => json!({ "kotlin": true }),
+        // The front door can't reach the library itself (no key, no client for its address): Kotlin never prepares
+        // a book while `originals` is set, so this is the server's own failure.
+        Stop::Forward => json!({ "error": "the front door can't reach the library" }),
         Stop::Fail(error) => json!({ "error": error.to_string() }),
         Stop::Reply(reply) => json!({ "error": format!("unexpected reply {}", reply.status()) }),
     };

@@ -551,15 +551,14 @@ class FrontDoorTest {
         }
     }
 
-    /** Until the front door reads comics, it hands a comic back, and this process prepares it. */
-    @Test fun aFormatOnlyThisProcessReadsIsPreparedHere() = runBlocking {
+    /** An answer the front door doesn't give, such as the "kotlin" of a build before it read comics, prepares nothing here. */
+    @Test fun anAnswerItDoesNotKnowPreparesNothingHere() = runBlocking {
         frontDoor({ """{"kotlin":true}""" }) { front ->
             val root = directory.newFolder().toPath()
             IntelligenceFixture(root, rustPrepare = front).use { f ->
                 f.epub = epub()
-                val prepared = f.library.prepare(f.reader, "book")
-                assertEquals("wp-epub-text-1", prepared.textVersion)
-                assertTrue(java.nio.file.Files.isRegularFile(root.resolve("staging/originals/${prepared.sourceSha256}.epub")))
+                assertFailsWith<IllegalStateException> { f.library.prepare(f.reader, "book") }
+                assertTrue(java.nio.file.Files.notExists(root.resolve("staging/originals")))
             }
         }
     }

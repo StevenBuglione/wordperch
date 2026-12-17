@@ -40,7 +40,7 @@ use super::account::Stop;
 use super::book::{WHOLE_SERIES, refused};
 use super::catalog::Reader;
 use access::Readable;
-use format::{Format, Unread};
+use format::Unread;
 
 /// How long a book's checked file stands for it while its series is unchanged (`VERIFIED_SECONDS`).
 const VERIFIED_SECONDS: i64 = 3600;
@@ -392,7 +392,6 @@ async fn settle(
         Ok(staged) => Ok(staged),
         Err(Unread::Reader(code)) => Err(refused(code)),
         Err(Unread::Internal(why)) => Err(internal(why)),
-        Err(Unread::Unported) => Err(Stop::Forward),
     }
 }
 
@@ -407,9 +406,6 @@ fn read_file(
 ) -> Result<Staged, Unread> {
     let io = |e: std::io::Error| Unread::Internal(e.to_string());
     let format = format::detect(path).map_err(io)?;
-    if format == Format::Unported {
-        return Err(Unread::Unported);
-    }
     let size = std::fs::metadata(path).map_err(io)?.len();
     if !format.large() && size > format::MAX_EPUB_BYTES {
         return Err(Unread::Reader("epub_size_limit"));
@@ -434,7 +430,11 @@ fn read_file(
             reused: false,
         });
     }
-    let read = format::read(format, path, &state.dirs.converted(digest), state.helper.as_ref())?;
+    let made = format::Made {
+        converted: &state.dirs.converted(digest),
+        extracted: &state.dirs.extracted(digest),
+    };
+    let read = format::read(format, path, made, state.helper.as_ref())?;
     std::fs::create_dir_all(state.dirs.originals()).map_err(io)?;
     files::sync(path).map_err(io)?;
     {
@@ -551,7 +551,12 @@ async fn offline_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Opt
         })
         .await?;
     let Some(mut copy) = copy else { return Ok(None) };
-    if copy.text_version == wordperch_content::pdf::TEXT_VERSION {
+    if [
+        wordperch_content::pdf::TEXT_VERSION,
+        wordperch_content::comic::TEXT_VERSION,
+    ]
+    .contains(&copy.text_version.as_str())
+    {
         copy.layout = pages::layout(api, &copy.source_sha256)
             .await
             .ok()

@@ -50,8 +50,9 @@ fn range(header: &str, size: u64) -> Option<Asked> {
             (size.saturating_sub(last), size.saturating_sub(1))
         } else {
             let start = from.parse::<u64>().ok()?;
+            // An open range starting past the end is outside the file, not malformed.
             let end = if to.is_empty() {
-                size.saturating_sub(1)
+                u64::MAX
             } else {
                 to.parse::<u64>().ok()?
             };
@@ -147,6 +148,7 @@ mod tests {
         assert_eq!(range("bytes=95-200", 100), Some(Asked::Span(95, 99)));
         assert_eq!(range("bytes=0-1,5-9", 100), Some(Asked::Span(0, 9)));
         assert_eq!(range("bytes=200-300", 100), Some(Asked::Outside));
+        assert_eq!(range("bytes=99999999-", 100), Some(Asked::Outside));
         assert_eq!(range("items=0-1", 100), None);
         assert_eq!(range("bytes=5-1", 100), None);
     }

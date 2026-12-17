@@ -5,8 +5,8 @@
 //!
 //! Each refuses in Kotlin's order, with the private headers once or twice as Kotlin sends them. An edition whose
 //! pages only Kotlin reads (`wp-pdf-text-1`) answers `edition_requires_prepare`, as Kotlin answers for the front
-//! door's `wp-pdf-text-2`, so the reader prepares the book again and opens this server's own edition. Until the
-//! comics reader is wired (#266), a comic's edition, and an original Kotlin alone tells apart, goes to Kotlin.
+//! door's `wp-pdf-text-2`, so the reader prepares the book again and opens this server's own edition. A comic's
+//! `wp-comic-1` edition is read alike by both servers, and served here.
 
 use std::sync::Arc;
 
@@ -18,7 +18,7 @@ use axum::response::{IntoResponse as _, Response};
 use rusqlite::OptionalExtension as _;
 use serde_json::json;
 use wordperch_accounts::{Error, now};
-use wordperch_content::{ebooks, epub, pdf};
+use wordperch_content::{comic, ebooks, epub, pdf};
 use wordperch_domain::kotlin;
 
 use super::format::{self, Format, Unread};
@@ -117,7 +117,6 @@ fn unread(stop: Unread) -> Stop {
     match stop {
         Unread::Reader(code) => refused(code),
         Unread::Internal(why) => super::internal(why),
-        Unread::Unported => Stop::Forward,
     }
 }
 
@@ -154,10 +153,8 @@ async fn prepared_file(api: &Arc<Api>, reader: Reader, edition: &str) -> Result<
     if !wordperch_library::offline::is_digest(&digest) {
         return Err(Stop::Fail(Error::Internal("an edition's digest is malformed")));
     }
-    match version.as_str() {
-        v if v == pdf::KOTLIN_TEXT_VERSION => return Err(refused("edition_requires_prepare")),
-        "wp-comic-1" => return Err(Stop::Forward),
-        _ => {}
+    if version == pdf::KOTLIN_TEXT_VERSION {
+        return Err(refused("edition_requires_prepare"));
     }
     if !files::is_file(&api.prepare.dirs.original(&digest)) {
         return Err(refused("edition_requires_prepare"));
@@ -220,8 +217,60 @@ fn readable(api: &Api, digest: &str, kind: Format) -> Result<std::path::PathBuf,
     Ok(target)
 }
 
-/// `Pdf.markup` or `Epub.markup`, as the reply's JSON.
+/// A chapter's markup as Ktor answers it: every field of every mark, a null for one it lacks
+/// (`ContentNegotiation`'s `json()` writes defaults and nulls), where the stored form leaves them out.
+#[derive(serde::Deserialize, serde::Serialize)]
+struct MarkupReply {
+    href: String,
+    marks: Vec<MarkReply>,
+}
+
+#[derive(serde::Deserialize, serde::Serialize)]
+struct MarkReply {
+    start: i64,
+    end: i64,
+    kind: String,
+    level: Option<i64>,
+    note: Option<String>,
+    image: Option<String>,
+    alt: Option<String>,
+}
+
+/// A book's layout as Ktor answers it (`PdfLayout`): a PDF's with `comic` false and no direction, series or
+/// number, as nulls. The text, widths and pages are kept as written.
+#[derive(serde::Deserialize, serde::Serialize)]
+struct LayoutReply<'a> {
+    #[serde(borrow)]
+    text: &'a serde_json::value::RawValue,
+    #[serde(borrow)]
+    widths: &'a serde_json::value::RawValue,
+    #[serde(borrow)]
+    pages: &'a serde_json::value::RawValue,
+    #[serde(default)]
+    comic: bool,
+    direction: Option<String>,
+    series: Option<String>,
+    number: Option<String>,
+}
+
+/// The stored layout `json` as the route answers it ([`LayoutReply`]).
+fn layout_reply(json: &str) -> Result<String, Unread> {
+    let reply: LayoutReply<'_> = serde_json::from_str(json).map_err(|e| Unread::Internal(e.to_string()))?;
+    serde_json::to_string(&reply).map_err(|e| Unread::Internal(e.to_string()))
+}
+
+/// A chapter's markup, written as it is stored, as the route answers it ([`MarkupReply`]).
+fn markup_reply(json: &str) -> Result<String, Unread> {
+    let reply: MarkupReply = serde_json::from_str(json).map_err(|e| Unread::Internal(e.to_string()))?;
+    serde_json::to_string(&reply).map_err(|e| Unread::Internal(e.to_string()))
+}
+
+/// `Pdf.markup` or `Epub.markup`, as the reply's JSON. A comic is no EPUB, so it has no marks.
 fn chapter_markup(api: &Api, digest: &str, href: &str) -> Result<String, Unread> {
+    markup_reply(&stored_markup(api, digest, href)?)
+}
+
+fn stored_markup(api: &Api, digest: &str, href: &str) -> Result<String, Unread> {
     let original = api.prepare.dirs.original(digest);
     let kind = format::kept(&original).map_err(|e| Unread::Internal(e.to_string()))?;
     match kind {
@@ -238,7 +287,7 @@ fn chapter_markup(api: &Api, digest: &str, href: &str) -> Result<String, Unread>
             let marks = epub::markup(&readable(api, digest, kind)?, href);
             Ok(epub::ChapterMarkup { href, marks: &marks }.to_json())
         }
-        Format::Unported => Err(Unread::Unported),
+        Format::Comic(_) => Ok(comic::ComicBook::markup_json(href)),
     }
 }
 
@@ -262,7 +311,6 @@ async fn image(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) ->
     let found = tokio::task::spawn_blocking(move || {
         let original = state.prepare.dirs.original(&digest);
         match format::kept(&original) {
-            Ok(Format::Unported) => Err(Stop::Forward),
             Ok(kind) => Ok(epub::image(&readable(&state, &digest, kind).map_err(unread)?, &entry)),
             Err(e) => Err(super::internal(e)),
         }
@@ -283,7 +331,7 @@ async fn layout(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) -
     let reader = signed(api, token, display).await?;
     let prepared = prepared_file(api, reader, &edition).await?;
     let layout = pages::layout(api, &prepared.digest).await.map_err(unread)?;
-    Ok(json_body(layout.json.clone()))
+    Ok(json_body(layout_reply(&layout.json).map_err(unread)?))
 }
 
 /// Kotlin's `toIntOrNull()` for a page or a width; anything else is `invalid_page_request`.
@@ -314,7 +362,7 @@ async fn page_image(
         .ok()
         .filter(|p| (1..=layout.pages.len()).contains(p))
         .ok_or_else(|| refused("page_not_found"))?;
-    let tag = pages::tag(&prepared.digest, page, width);
+    let tag = layout.tag(&prepared.digest, page, width);
     let known = parts.headers.get(header::IF_NONE_MATCH).and_then(|v| v.to_str().ok());
     if known == Some(tag.as_str()) {
         return Ok(page_reply(StatusCode::NOT_MODIFIED, &tag, None));
@@ -383,15 +431,19 @@ struct Original {
     pdf: bool,
     /// A KEPUB or FB2, downloaded as it came rather than as the EPUB made from it.
     ebook: Option<ebooks::Format>,
+    comic: Option<comic::Kind>,
     title: Option<String>,
 }
 
 impl Original {
     fn media_type(&self) -> &'static str {
-        match self.ebook {
-            Some(ebook) => ebook.content_type(),
-            None if self.pdf => "application/pdf",
-            None => "application/epub+zip",
+        match (self.ebook, self.comic) {
+            (Some(ebook), _) => ebook.content_type(),
+            (None, Some(comic::Kind::Zip)) => "application/vnd.comicbook+zip",
+            (None, Some(comic::Kind::SevenZip)) => "application/x-cb7",
+            (None, Some(comic::Kind::Rar)) => "application/vnd.comicbook-rar",
+            (None, None) if self.pdf => "application/pdf",
+            (None, None) => "application/epub+zip",
         }
     }
 
@@ -421,10 +473,13 @@ impl Original {
         } else {
             "book"
         };
-        let extension = match self.ebook {
-            Some(ebook) => ebook.extension(),
-            None if self.pdf => ".pdf",
-            None => ".epub",
+        let extension = match (self.ebook, self.comic) {
+            (Some(ebook), _) => ebook.extension(),
+            (None, Some(comic::Kind::Zip)) => ".cbz",
+            (None, Some(comic::Kind::SevenZip)) => ".cb7",
+            (None, Some(comic::Kind::Rar)) => ".cbr",
+            (None, None) if self.pdf => ".pdf",
+            (None, None) => ".epub",
         };
         format!("{name}{extension}")
     }
@@ -477,9 +532,6 @@ async fn original_for(api: &Arc<Api>, reader: &Reader, edition: &str) -> Result<
         lock(&api.prepare.verified).retain(|_, v| v.digest != digest);
         return Err(refused("edition_requires_prepare"));
     };
-    if kind == Format::Unported {
-        return Err(Stop::Forward);
-    }
     Ok(Original {
         path: api.prepare.dirs.original(&digest),
         digest,
@@ -487,6 +539,10 @@ async fn original_for(api: &Arc<Api>, reader: &Reader, edition: &str) -> Result<
         pdf: kind == Format::Pdf,
         ebook: match kind {
             Format::Ebook(ebook) => Some(ebook),
+            _ => None,
+        },
+        comic: match kind {
+            Format::Comic(kind) => Some(kind),
             _ => None,
         },
         title,

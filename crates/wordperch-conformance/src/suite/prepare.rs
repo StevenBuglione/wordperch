@@ -1,14 +1,16 @@
 //! Preparing a book and reading its file (M6, #266): Kavita's refusals and limits, a PDF read in its own layout
 //! (prepared first by a TV's open, which stays in Kotlin and goes through the front door's `/internal/prepare`), its
-//! pages, words and drawing job, the original by one-time link and by session with ranges, reusing a prepared EPUB,
-//! and the copy kept for reading while the library is down.
+//! pages, words and drawing job, the original by one-time link and by session with ranges, KEPUB and FB2 read
+//! through the EPUB made from them, comics of every archive read page by page, reusing a prepared EPUB, and the copy
+//! kept for reading while the library is down.
 //!
 //! The stand-in's `POST /stand-in/download` chooses what downloading the book gives; each scenario puts the EPUB
 //! back however it ends. They run late, as they leave the book with more editions than the other scenarios expect.
 //! A server reuses the file it verified for an hour and checks it behind the reader's back, so after each switch
 //! [`settle`] opens the book, unrecorded, until the server has noticed the new file. Where the front door reads a
 //! PDF as `wp-pdf-text-2` and Kotlin as `wp-pdf-text-1`, the comparison masks only what that changes
-//! (`compare::pdf_text`), in the scenarios named [`PDF`].
+//! (`compare::pdf_text`), in the scenarios named [`PDF`]. A comic's drawn pages differ only in their JPEG bytes
+//! (`compare::comic_page`), in the scenarios named [`COMIC`].
 
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
@@ -20,6 +22,8 @@ use crate::client::{As, NO_ORIGIN, Reply};
 
 /// The name every PDF scenario starts with: the comparison's PDF masks apply to these only.
 pub const PDF: &str = "a PDF";
+/// The name every comic scenario starts with: the comparison's comic mask applies to these only.
+pub const COMIC: &str = "a comic";
 
 pub(super) fn scenarios() -> Vec<Scenario> {
     vec![
@@ -39,6 +43,10 @@ pub(super) fn scenarios() -> Vec<Scenario> {
         Scenario {
             name: "a KEPUB or FB2 reads through the EPUB made from it",
             run: ebooks,
+        },
+        Scenario {
+            name: "a comic of each archive reads page by page",
+            run: comics,
         },
         Scenario {
             name: "a prepared EPUB is reused, its chapters and original read",
@@ -80,8 +88,9 @@ fn switch(kavita: &str, mode: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Opens the book without recording until it is prepared as `version` (a text version, or `pdf` for either PDF
-/// version): the server's verified copy of the previous file is dropped by its check behind the reader's back.
+/// Opens the book without recording until it is prepared as `version` (a text version, the file's digest, or `pdf`
+/// for either PDF version): the server's verified copy of the previous file is dropped by its check behind the
+/// reader's back.
 fn settle(cx: &Context<'_>, version: &str) -> anyhow::Result<()> {
     let quiet = cx.client.unrecorded()?;
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
@@ -93,13 +102,16 @@ fn settle(cx: &Context<'_>, version: &str) -> anyhow::Result<()> {
             None,
             &[],
         )?;
-        let got = reply
-            .body
-            .as_ref()
-            .and_then(|b| b["textVersion"].as_str())
-            .unwrap_or_default()
-            .to_owned();
-        if got == version || (version == "pdf" && got.starts_with("wp-pdf-text-")) {
+        let field = |name: &str| {
+            reply
+                .body
+                .as_ref()
+                .and_then(|b| b[name].as_str())
+                .unwrap_or_default()
+                .to_owned()
+        };
+        let (got, digest) = (field("textVersion"), field("sourceSha256"));
+        if got == version || digest == version || (version == "pdf" && got.starts_with("wp-pdf-text-")) {
             return Ok(());
         }
         ensure!(
@@ -148,6 +160,7 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         ("denied", 403, "download_denied"),
         ("empty", 422, "incomplete_epub"),
         ("oversized", 422, "epub_size_limit"),
+        ("damaged-comic", 422, "invalid_comic"),
     ] {
         let _download = Download::set(&cx.descriptor.kavita, mode)?;
         let reply = prepare(cx)?;
@@ -377,6 +390,110 @@ fn ebooks(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Each repository comic: prepared as `wp-comic-1` in its own layout, its pages drawn and tagged, no words or
+/// marks, no pictures as an EPUB's, and the original downloaded as the archive it is.
+fn comics(cx: &Context<'_>) -> anyhow::Result<()> {
+    for (mode, digest, pages, media) in [
+        (
+            "cbz",
+            "392b63e9ba836cdd232dfed998966add8a45df8f8cf17015f16ad6bfb221d528",
+            10,
+            "application/vnd.comicbook+zip",
+        ),
+        (
+            "cb7",
+            "7c980a15bdae6bc62634d3b1159b332f8852899108d594220e84d28b985b5eb8",
+            4,
+            "application/x-cb7",
+        ),
+        (
+            "cbr",
+            "1509289c67926f7cf569dcbac5c389769a0143f766713b4358bd22e202c7e743",
+            5,
+            "application/vnd.comicbook-rar",
+        ),
+    ] {
+        let _download = Download::set(&cx.descriptor.kavita, mode)?;
+        settle(cx, digest)?;
+        let copy = prepare(cx)?.expect(200)?;
+        let copy = copy.json()?;
+        ensure!(
+            text(copy, "textVersion")? == "wp-comic-1" && text(copy, "layout")? == "comic",
+            "{mode}: {copy}"
+        );
+        let edition = text(copy, "editionId")?;
+        comic_pages(cx, &edition, pages)?;
+        let original = cx
+            .client
+            .get(cx.reader(), &format!("/api/v2/editions/{edition}/content"))?
+            .expect(200)?;
+        ensure!(
+            original.header_values("content-type").first() == Some(&media),
+            "{mode}: {:?}",
+            original.header_values("content-type")
+        );
+    }
+    // Every comic's pages are drawn ahead by the same job kind as a PDF's, at both widths read.
+    cx.client
+        .wait_for(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/jobs", 120, |reply| {
+            reply.body.as_ref().is_some_and(|b| {
+                b["jobs"].as_array().is_some_and(|jobs| {
+                    let pages = jobs.iter().filter(|j| j["kind"] == "pdf_pages");
+                    pages.clone().count() >= 8 && pages.into_iter().all(|j| j["state"] == "done")
+                })
+            })
+        })
+        .context("the comics' pages were not drawn ahead")
+}
+
+/// A comic's layout, a page drawn with its tag and a 304, the words and marks it has none of, and the refusals.
+fn comic_pages(cx: &Context<'_>, edition: &str, count: usize) -> anyhow::Result<()> {
+    let pages = format!("/api/v2/editions/{edition}/pages");
+    let layout = cx.client.get(cx.reader(), &pages)?.expect(200)?;
+    let listed = layout.json()?["pages"].as_array().map_or(0, Vec::len);
+    ensure!(listed == count, "{count} pages, {listed} listed");
+    let page = cx
+        .client
+        .get(cx.reader(), &format!("{pages}/1?width=480"))?
+        .expect(200)?;
+    let tag = page
+        .header_values("etag")
+        .first()
+        .map(|t| (*t).to_owned())
+        .context("no ETag")?;
+    cx.client
+        .send(
+            Method::GET,
+            cx.reader(),
+            &format!("{pages}/1?width=480"),
+            None,
+            &[("If-None-Match", &tag)],
+        )?
+        .expect(304)?;
+    cx.client
+        .get(cx.reader(), &format!("{pages}/{count}?width=720"))?
+        .expect(200)?;
+    cx.client.get(cx.reader(), &format!("{pages}/1/words"))?.expect(200)?;
+    refused(
+        &cx.client
+            .get(cx.reader(), &format!("{pages}/{}?width=480", count + 1))?,
+        404,
+        "page_not_found",
+    )?;
+    cx.client
+        .get(
+            cx.reader(),
+            &format!("/api/v2/editions/{edition}/markup?href=comic-page-0001"),
+        )?
+        .expect(200)?;
+    refused(
+        &cx.client
+            .get(cx.reader(), &format!("/api/v2/editions/{edition}/image?path=001.jpg"))?,
+        404,
+        "image_not_found",
+    )
+}
+
 fn epub(cx: &Context<'_>) -> anyhow::Result<()> {
     settle(cx, "wp-epub-text-1")?;
     let first = prepare(cx)?.expect(200)?;
@@ -428,7 +545,7 @@ fn epub(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(
         &cx.client
             .get(cx.reader(), &format!("/api/v2/editions/{edition}/pages"))?,
-        400,
+        422,
         "not_a_pdf",
     )?;
     original(cx, &edition)

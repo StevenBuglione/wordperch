@@ -1379,7 +1379,7 @@ internal class Library(
     }
 
     private suspend fun prepareForGrant(grant: Grant, id: String, next: Boolean = true): ReadingCopy {
-        rustPrepare?.let { front -> preparedByFrontDoor(front, grant, id, next)?.let { return it } }
+        rustPrepare?.let { front -> return preparedByFrontDoor(front, grant, id, next) }
         val staged = try { withReadableBook(grant, id, order = true) { source, row, _, account ->
             if (!account.canDownload) throw ReaderFailure("download_denied")
             // Resuming a book (#77): while the catalog's revision of its series is the one its file was fetched at, and
@@ -1533,10 +1533,10 @@ internal class Library(
     }
 
     /**
-     * Book [id] prepared by the front door for [grant] (#266), or null for a format only this process reads yet. Its
-     * failures are this process's own, so every caller answers as before.
+     * Book [id] prepared by the front door for [grant] (#266), in every format. Its failures are this process's own,
+     * so every caller answers as before.
      */
-    private suspend fun preparedByFrontDoor(front: wordperch.server.frontdoor.RustPrepare, grant: Grant, id: String, next: Boolean): ReadingCopy? {
+    private suspend fun preparedByFrontDoor(front: wordperch.server.frontdoor.RustPrepare, grant: Grant, id: String, next: Boolean): ReadingCopy {
         val encode = java.util.Base64.getEncoder()
         val ask = wordperch.server.frontdoor.RustPrepare.Ask(
             reader = grant.id, name = grant.name, fence = encode.encodeToString(grant.fence),
@@ -1547,7 +1547,6 @@ internal class Library(
             is wordperch.server.frontdoor.RustPrepare.Answer.Copy -> frontDoorJson.decodeFromJsonElement(ReadingCopy.serializer(), answer.copy)
             is wordperch.server.frontdoor.RustPrepare.Answer.Reader -> throw ReaderFailure(answer.reason)
             is wordperch.server.frontdoor.RustPrepare.Answer.Library -> throw LibraryFailure(answer.reason)
-            wordperch.server.frontdoor.RustPrepare.Answer.Kotlin -> null
         }
     }
 

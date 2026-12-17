@@ -391,6 +391,9 @@ pub struct ReadingMark {
 pub enum ReadingMarkKind {
     #[serde(rename = "heading")]
     Heading,
+    /// An epigraph that opens a chapter, as an EPUB marks it or an FB2 gives it.
+    #[serde(rename = "epigraph")]
+    Epigraph,
     #[serde(rename = "em")]
     Em,
     #[serde(rename = "strong")]

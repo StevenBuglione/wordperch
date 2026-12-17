@@ -11545,6 +11545,7 @@ final class ReadingManifest {
 
 enum ReadingMarkKind {
   heading('heading'),
+  epigraph('epigraph'),
   em('em'),
   strong('strong'),
   note('note'),

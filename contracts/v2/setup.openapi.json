@@ -12279,7 +12279,7 @@
         "properties": {
           "start": {"type": "integer"},
           "end": {"type": "integer"},
-          "kind": {"type": "string", "enum": ["heading", "em", "strong", "note", "figure"]},
+          "kind": {"type": "string", "enum": ["heading", "epigraph", "em", "strong", "note", "figure"]},
           "level": {"type": ["integer", "null"]},
           "note": {"type": ["string", "null"]},
           "image": {"type": ["string", "null"]},

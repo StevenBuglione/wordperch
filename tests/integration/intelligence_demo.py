@@ -208,6 +208,11 @@ DOWNLOADS = {
     "fb2zip": lambda: (200, "application/zip", (ROOT / "tests/fixtures/ebooks/lighthouse.fb2.zip").read_bytes()),
     "kindle": lambda: (200, "application/octet-stream", (ROOT / "tests/fixtures/ebooks/locked.azw3").read_bytes()),
     "plain-kindle": lambda: (200, "application/octet-stream", (ROOT / "tests/fixtures/ebooks/plain.azw3").read_bytes()),
+    "cbz": lambda: (200, "application/zip", (ROOT / "tests/fixtures/comics/sky-harbor-1.cbz").read_bytes()),
+    "cb7": lambda: (200, "application/x-7z-compressed", (ROOT / "tests/fixtures/comics/sky-harbor-2.cb7").read_bytes()),
+    "cbr": lambda: (200, "application/vnd.rar", (ROOT / "tests/fixtures/comics/lantern-alley-1.cbr").read_bytes()),
+    "damaged-comic": lambda: (200, "application/vnd.rar",
+                              (ROOT / "tests/fixtures/formats/corpus/comics/truncated.cbr").read_bytes()),
 }
 
 
