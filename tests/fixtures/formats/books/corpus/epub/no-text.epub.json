@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/no-text.epub",
+  "sha256": "0dcaa0b9e76673dd5465cf5d315556bf76c1e0089deba70dd20ea047c4638ad4",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "unsupported_epub"
+}

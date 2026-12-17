@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/encrypted.epub",
+  "sha256": "11aa7e803d1322dd57f5e2dbfdfa7716b90a90ad7c6293001491cdc5a1524776",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "unsupported_epub_encryption"
+}

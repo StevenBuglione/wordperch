@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/duplicate-entry.epub",
+  "sha256": "086f6e87c70ed540eda8abaa913d15f3179f8c1aedae0c18c98cfaef788690d7",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

@@ -1,0 +1,7 @@
+{
+  "input": "ebooks/locked.azw3",
+  "sha256": "fd195e6c7cbd352edecf144eff27ca131d4f5cfe2f0566cae0c0e3364e97ab78",
+  "pdf": false,
+  "comic": null,
+  "error": "unsupported_ebook_drm"
+}

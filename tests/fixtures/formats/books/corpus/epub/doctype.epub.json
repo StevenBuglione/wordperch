@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/doctype.epub",
+  "sha256": "3ef61ca7c3e74731ae16c4527e9446b5ca01437ff8e6a4ec96c624103b40458b",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

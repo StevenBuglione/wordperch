@@ -1,0 +1,23 @@
+{
+  "input": "pdf/scanned.pdf",
+  "sha256": "f03199ebcba15d0fe41ff0730b6d48e81131a1e5c57671f4ca3bd9ca793b2712",
+  "pdf": true,
+  "comic": null,
+  "ebook": null,
+  "textVersion": "wp-pdf-text-1",
+  "resources": [
+    {"href":"pdf-page-0001","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"href":"pdf-page-0002","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+  ],
+  "blocks": [
+    {"id":"e910fd284a6fde1ee213fde5740458b9b6c4c345a7a432b435822b2f21f16e7a","href":"pdf-page-0001","spineIndex":0,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"id":"e79b4b65995d8a2948f8c71cfa27c7e8ec37b08ede84662efb820d578b3260a7","href":"pdf-page-0002","spineIndex":1,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+  ],
+  "metadata": "{\"title\":\"Harbor Survey (scanned)\",\"creators\":[],\"languages\":[],\"publisher\":null}",
+  "markup": {
+    "pdf-page-0001": "{\"href\":\"pdf-page-0001\",\"marks\":[]}",
+    "pdf-page-0002": "{\"href\":\"pdf-page-0002\",\"marks\":[]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "layout": "{\"text\":false,\"widths\":[480,720,1080,1440,2160],\"pages\":[{\"width\":612.0,\"height\":792.0,\"href\":\"pdf-page-0001\",\"offset\":0},{\"width\":612.0,\"height\":792.0,\"href\":\"pdf-page-0002\",\"offset\":0}]}"
+}

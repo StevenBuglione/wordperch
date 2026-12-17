@@ -92,6 +92,12 @@ tasks.test {
     val writeReadingRules = providers.gradleProperty("wordperch.test.writeReadingRules")
     writeReadingRules.orNull?.let { systemProperty("wordperch.test.writeReadingRules", it) }
     outputs.upToDateWhen { !writeReadingRules.isPresent }
+    // FormatVectorsTest checks the book-format vectors for the Rust server; `-Pwordperch.test.writeFormatVectors=true` writes them.
+    for (books in listOf("formats", "ebooks", "comics", "pdf", "fonts"))
+        inputs.dir(rootProject.file("tests/fixtures/$books")).withPropertyName("formatVectors-$books").withPathSensitivity(PathSensitivity.RELATIVE)
+    val writeFormatVectors = providers.gradleProperty("wordperch.test.writeFormatVectors")
+    writeFormatVectors.orNull?.let { systemProperty("wordperch.test.writeFormatVectors", it) }
+    outputs.upToDateWhen { !writeFormatVectors.isPresent }
     // Claude's live parity check (#175) runs only when every part is named: the engine sockets, and static builds of
     // tools/dev/opencode's egress proxy, volume helper and stand-in Claude. It uses no account.
     // OpenCode's live check (#157) also needs the relay, OpenCode's program, its C library and a free-only lab key.

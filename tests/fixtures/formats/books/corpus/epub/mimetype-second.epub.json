@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/mimetype-second.epub",
+  "sha256": "0136f44fb14bfe77d3b3603d0de32e9c8336f1f220ca15ee5f7affd6e206104f",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "unsupported_epub"
+}

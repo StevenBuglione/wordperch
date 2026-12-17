@@ -1,0 +1,36 @@
+{
+  "input": "corpus/ebooks/untidy.fb2",
+  "sha256": "e7bf31a245bb5bf4c627c3f84cf5b290007189624ff7c85f7238542e94026ca3",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2",
+  "textVersion": "wp-fb2-1",
+  "resources": [
+    {"href":"text/chapter-001.xhtml","text":"Main\n\nOuter\n\nText with stress and a note1.\n\nInner\n\nNested & deeper.","utf16Length":67,"textSha256":"bd11253f0f1e21802b337c516bceb762d9938780a29189696216ea04220913ec"},
+    {"href":"text/notes.xhtml","text":"1\n\nThe note.","utf16Length":12,"textSha256":"016ca99b5ebc60be0573613c35862cab0d46437ad42112d70de321ff54d30f1b"}
+  ],
+  "blocks": [
+    {"id":"a305470daea527ddc24511e5123fe4387abf90460f78d427e7b6e887a1387e18","href":"text/chapter-001.xhtml","spineIndex":0,"start":0,"end":67,"sha256":"bd11253f0f1e21802b337c516bceb762d9938780a29189696216ea04220913ec"},
+    {"id":"6e1667d193aeedbd18ac8575d82e0252c2533f90e3213c47b1d8e612ccb018cd","href":"text/notes.xhtml","spineIndex":1,"start":0,"end":12,"sha256":"016ca99b5ebc60be0573613c35862cab0d46437ad42112d70de321ff54d30f1b"}
+  ],
+  "metadata": "{\"title\":\"Odd FB2\",\"creators\":[\"Ada Field\"],\"languages\":[\"en-GB\"],\"publisher\":null}",
+  "markup": {
+    "text/chapter-001.xhtml": "{\"href\":\"text/chapter-001.xhtml\",\"marks\":[{\"start\":0,\"end\":4,\"kind\":\"heading\",\"level\":1},{\"start\":6,\"end\":11,\"kind\":\"heading\",\"level\":2},{\"start\":23,\"end\":29,\"kind\":\"em\"},{\"start\":40,\"end\":41,\"kind\":\"note\",\"note\":\"1 The note.\"},{\"start\":44,\"end\":49,\"kind\":\"heading\",\"level\":3},{\"start\":67,\"end\":67,\"kind\":\"figure\",\"image\":\"OEBPS/images/image-001-pic.png\"}]}",
+    "text/notes.xhtml": "{\"href\":\"text/notes.xhtml\",\"marks\":[{\"start\":0,\"end\":1,\"kind\":\"heading\",\"level\":3}]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/nav.xhtml": null,
+    "OEBPS/text/chapter-001.xhtml": null,
+    "OEBPS/text/notes.xhtml": null,
+    "OEBPS/images/image-001-pic.png": {
+      "type": "image/png",
+      "length": 79,
+      "sha256": "84a2a0f5178bcee8a84163a293c1768771f3bfedec0fbe3099662ff806c8460f"
+    },
+    "missing.png": null
+  }
+}

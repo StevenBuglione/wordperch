@@ -1,0 +1,8 @@
+{
+  "input": "ebooks/broken.fb2",
+  "sha256": "7f19cf7e4258d51760e5a28c8d397a5d79b1c4310b68c702c116f05497f3caa8",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2",
+  "error": "invalid_fb2"
+}

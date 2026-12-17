@@ -1,0 +1,43 @@
+{
+  "input": "corpus/epub/quirks.epub",
+  "sha256": "2f104de03103feb4cbc03941df9acea1481ed893e2df3b7d109aca4972af649b",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "textVersion": "wp-epub-text-1",
+  "resources": [
+    {"href":"chapter one.xhtml","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"href":"café.xhtml","text":"﻿Chapter\n\nTwo & entities\n\nEuro € amp & no-semi © copy ¬it; nul � far � surrogate ? end.\n\nSpaces: nbsp line ideonext﻿bom tab here\n\nBreak\n\nruns\n\nand\n\nonetwo\n\nfostercell\n\nA\n\nB\n\nafter textarea</body>ignored?</html>trailing text</body></html>","utf16Length":238,"textSha256":"2b35e70f940c70c5ffdaef7d63288d74c1003b98cf33372d09c4e26f85f21ccd"},
+    {"href":"a+b.xhtml","text":"Three\n\nA short opening quotation.\n\nProse with emphasis, italic, strong and a note1 and 2.\n\nHere is the second note, inside its own paragraph, long enough to stand alone.\n\nUnder the picture.\n\nPictures that leave the book.\n\nCited and plain.","utf16Length":238,"textSha256":"022865dc31d7c9d12d30671d145c967dcf5c058508a9188624acf4aae3983a8b"},
+    {"href":"notes.xhtml","text":"The first note says that the tide turned twice.","utf16Length":47,"textSha256":"e5f53000e9105c9d67eb2bc311c539b94c43e2070cc6c1dcc9c02c6da3998b1f"}
+  ],
+  "blocks": [
+    {"id":"f7fe3a0062cd50a329ac266e036b5c9de3b0a34bbdb1f9c91105efe3cf210f17","href":"chapter one.xhtml","spineIndex":0,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"id":"72f43864b7dc80051b9cf7986133b08ca250a893bd09ea419725ba8df45ec93c","href":"café.xhtml","spineIndex":1,"start":0,"end":238,"sha256":"2b35e70f940c70c5ffdaef7d63288d74c1003b98cf33372d09c4e26f85f21ccd"},
+    {"id":"f22e3f6cbd1c125b517b4396f5ccf05fcc5c768c9bf73e70b898b9e5e2b32e6f","href":"a+b.xhtml","spineIndex":2,"start":0,"end":238,"sha256":"022865dc31d7c9d12d30671d145c967dcf5c058508a9188624acf4aae3983a8b"},
+    {"id":"64850a920d7a8fc6ad090e2321a9b0504d2900701c58479d16916b49f9fdcf06","href":"notes.xhtml","spineIndex":3,"start":0,"end":47,"sha256":"e5f53000e9105c9d67eb2bc311c539b94c43e2070cc6c1dcc9c02c6da3998b1f"}
+  ],
+  "metadata": "{\"title\":\"Quirks\",\"creators\":[\"A. Writer\"],\"languages\":[\"en\"],\"publisher\":\"Fixture Press\"}",
+  "markup": {
+    "chapter one.xhtml": "{\"href\":\"chapter one.xhtml\",\"marks\":[]}",
+    "café.xhtml": "{\"href\":\"café.xhtml\",\"marks\":[{\"start\":10,\"end\":24,\"kind\":\"heading\",\"level\":2},{\"start\":149,\"end\":152,\"kind\":\"strong\"}]}",
+    "a+b.xhtml": "{\"href\":\"a+b.xhtml\",\"marks\":[{\"start\":0,\"end\":5,\"kind\":\"heading\",\"level\":1},{\"start\":7,\"end\":33,\"kind\":\"epigraph\"},{\"start\":46,\"end\":54,\"kind\":\"em\"},{\"start\":56,\"end\":62,\"kind\":\"em\"},{\"start\":64,\"end\":70,\"kind\":\"strong\"},{\"start\":81,\"end\":82,\"kind\":\"note\",\"note\":\"The first note says that the tide turned twice.\"},{\"start\":87,\"end\":88,\"kind\":\"note\",\"note\":\"Here is the second note, inside its own paragraph, long enough to stand alone.\"},{\"start\":171,\"end\":171,\"kind\":\"figure\",\"image\":\"OEBPS/images/a b.png\",\"alt\":\"A flat square\"},{\"start\":191,\"end\":191,\"kind\":\"figure\",\"image\":\"outside.png\"},{\"start\":222,\"end\":227,\"kind\":\"em\"}]}",
+    "notes.xhtml": "{\"href\":\"notes.xhtml\",\"marks\":[]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/chapter one.xhtml": null,
+    "OEBPS/café.xhtml": null,
+    "OEBPS/a+b.xhtml": null,
+    "OEBPS/notes.xhtml": null,
+    "OEBPS/images/a b.png": {
+      "type": "image/png",
+      "length": 105,
+      "sha256": "1194d5c103a03711109f3eaeb7f18f52cf55e0c327de5d39977816f4955d5071"
+    },
+    "missing.png": null
+  }
+}

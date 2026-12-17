@@ -1,0 +1,45 @@
+{
+  "input": "ebooks/lighthouse.fb2.zip",
+  "sha256": "c8f808331a987643d766b5c5b7889600c24d2085b2ea14fa3c7986dc42573b5e",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2_ZIP",
+  "textVersion": "wp-fb2-1",
+  "resources": [
+    {"href":"text/chapter-001.xhtml","text":"The Lighthouse Keeper's Year\n\nEvery light is a promise to someone you will never meet.\n\nA keeper's saying\n\nWinter\n\nThe lamp needed oil every four hours, and the keeper never missed a turn.[1]\n\nSnow came sideways off the sea and stuck to the glass like wet paper.\n\nThe storm\n\nOn the longest night the wind took a shutter clean off its hinges and the lamp burned on.","utf16Length":364,"textSha256":"f948b322905729ddc4d46566249e476fd4d73d2a1b75fd01ad3d5301213f1111"},
+    {"href":"text/chapter-002.xhtml","text":"Spring\n\nand the boats\n\nThe fishing boats came back one by one, each sounding its horn as it passed the rocks.\n\nThe keeper's tally\n\nOne for the morning,\n\ntwo for the tide,\n\nthree for the sailors\n\nsafe inside.\n\nMonth · Ships\n\nMarch · 12\n\nRendered in the old ledger's hand: «свет», the word for light.","utf16Length":298,"textSha256":"1f8da848c867d35172bbe343a0f02e8556d7148351904f9524087b394b8f992a"},
+    {"href":"text/notes.xhtml","text":"Notes\n\n1\n\nOil lamps were replaced by electric ones much later.","utf16Length":62,"textSha256":"a3f5588259ffaac72f410476b27b68a7761552c3de6f0952e6d1fba5369124e3"}
+  ],
+  "blocks": [
+    {"id":"6e7a8f9cdbb423bc547ad349743a519c0600f232f622801dc0ee7fab5cd254fb","href":"text/chapter-001.xhtml","spineIndex":0,"start":0,"end":364,"sha256":"f948b322905729ddc4d46566249e476fd4d73d2a1b75fd01ad3d5301213f1111"},
+    {"id":"59e2d8de4f16a8073566bdb98b983dab5c4e69085743e18e20e3977db842e899","href":"text/chapter-002.xhtml","spineIndex":1,"start":0,"end":298,"sha256":"1f8da848c867d35172bbe343a0f02e8556d7148351904f9524087b394b8f992a"},
+    {"id":"232fa45be68b871eec5bcba9a832db7467cee8611b362e5d204c4a367f57d4c0","href":"text/notes.xhtml","spineIndex":2,"start":0,"end":62,"sha256":"a3f5588259ffaac72f410476b27b68a7761552c3de6f0952e6d1fba5369124e3"}
+  ],
+  "metadata": "{\"title\":\"The Lighthouse Keeper's Year\",\"creators\":[\"Ilse K. Varga\",\"Fixture\"],\"languages\":[\"en\"],\"publisher\":\"WordPerch Fixtures\"}",
+  "markup": {
+    "text/chapter-001.xhtml": "{\"href\":\"text/chapter-001.xhtml\",\"marks\":[{\"start\":0,\"end\":28,\"kind\":\"heading\",\"level\":1},{\"start\":30,\"end\":86,\"kind\":\"epigraph\"},{\"start\":88,\"end\":105,\"kind\":\"epigraph\"},{\"start\":107,\"end\":113,\"kind\":\"heading\",\"level\":2},{\"start\":141,\"end\":145,\"kind\":\"em\"},{\"start\":188,\"end\":191,\"kind\":\"note\",\"note\":\"1 Oil lamps were replaced by electric ones much later.\"},{\"start\":252,\"end\":261,\"kind\":\"strong\"},{\"start\":264,\"end\":273,\"kind\":\"heading\",\"level\":3},{\"start\":275,\"end\":275,\"kind\":\"figure\",\"image\":\"OEBPS/images/image-002-lamppng.png\"}]}",
+    "text/chapter-002.xhtml": "{\"href\":\"text/chapter-002.xhtml\",\"marks\":[{\"start\":0,\"end\":6,\"kind\":\"heading\",\"level\":1},{\"start\":8,\"end\":21,\"kind\":\"heading\",\"level\":1},{\"start\":111,\"end\":129,\"kind\":\"heading\",\"level\":2}]}",
+    "text/notes.xhtml": "{\"href\":\"text/notes.xhtml\",\"marks\":[{\"start\":0,\"end\":5,\"kind\":\"heading\",\"level\":1},{\"start\":7,\"end\":8,\"kind\":\"heading\",\"level\":3}]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/nav.xhtml": null,
+    "OEBPS/text/chapter-001.xhtml": null,
+    "OEBPS/text/chapter-002.xhtml": null,
+    "OEBPS/text/notes.xhtml": null,
+    "OEBPS/images/image-001-coverpng.png": {
+      "type": "image/png",
+      "length": 152,
+      "sha256": "7e8dc1347b4bfb8763b65653269ef5f255673767b44bf0dde0f628fe1cf634b8"
+    },
+    "OEBPS/images/image-002-lamppng.png": {
+      "type": "image/png",
+      "length": 83,
+      "sha256": "481e678a3ff9b68ee4424916b0623c8588d50fd091eb0611ae451565657209e5"
+    },
+    "missing.png": null
+  }
+}

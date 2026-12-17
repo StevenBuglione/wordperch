@@ -1,0 +1,47 @@
+{
+  "input": "comics/sky-harbor-1.cbz",
+  "sha256": "392b63e9ba836cdd232dfed998966add8a45df8f8cf17015f16ad6bfb221d528",
+  "pdf": false,
+  "comic": "ZIP",
+  "ebook": null,
+  "textVersion": "wp-comic-1",
+  "resources": [
+    {"href":"comic-page-0001","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"href":"comic-page-0002","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"href":"comic-page-0003","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"href":"comic-page-0004","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"href":"comic-page-0005","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"href":"comic-page-0006","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"href":"comic-page-0007","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"href":"comic-page-0008","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"href":"comic-page-0009","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"href":"comic-page-0010","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+  ],
+  "blocks": [
+    {"id":"d96ed249bc68544521f606a2c23188373dad278b92a9e2f046b65ca066976ac0","href":"comic-page-0001","spineIndex":0,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"id":"db20a84cb04dd905730284580c0b0733e0ed03701f4db97580f312d9f9081ce7","href":"comic-page-0002","spineIndex":1,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"id":"29fa066cfb7cfd77bb0840b7d6bfa706a82d4edd6e5e343e33e5667e0cf2ab1e","href":"comic-page-0003","spineIndex":2,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"id":"11fb7ab2460116aa9b50c80d2ce46df67659031b8c493d76f67ca358556cd0a4","href":"comic-page-0004","spineIndex":3,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"id":"a7db6044ce32bb3a6161a428057248806b04b858c00e13c5cecb1e3c117f5a8c","href":"comic-page-0005","spineIndex":4,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"id":"29f465ae1b8e8667ddebe2353bea3209e94c0d1ae02e30cfc1648ae81552ce16","href":"comic-page-0006","spineIndex":5,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"id":"c46e0bc7842f6f213a93842be371f4bc93e3ec3352e410fa3d5a96d0c6bfbb89","href":"comic-page-0007","spineIndex":6,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"id":"fd75718012b975e45b838740978db9f5c92638d5d669d360c98792493ca05b3b","href":"comic-page-0008","spineIndex":7,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"id":"ff6dc101d712ea5520b1b6c24f67b5d29522ce55324225202661611679d7f21f","href":"comic-page-0009","spineIndex":8,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"id":"9b197e90193b310e6405ecf3be38caa5d4ca0914724c289386d8e30494f4af4d","href":"comic-page-0010","spineIndex":9,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+  ],
+  "metadata": "{\"title\":\"Sky Harbor #1\",\"creators\":[\"WordPerch Fixtures\"],\"languages\":[\"en\"],\"publisher\":null}",
+  "markup": {
+    "comic-page-0001": "{\"href\":\"comic-page-0001\",\"marks\":[]}",
+    "comic-page-0002": "{\"href\":\"comic-page-0002\",\"marks\":[]}",
+    "comic-page-0003": "{\"href\":\"comic-page-0003\",\"marks\":[]}",
+    "comic-page-0004": "{\"href\":\"comic-page-0004\",\"marks\":[]}",
+    "comic-page-0005": "{\"href\":\"comic-page-0005\",\"marks\":[]}",
+    "comic-page-0006": "{\"href\":\"comic-page-0006\",\"marks\":[]}",
+    "comic-page-0007": "{\"href\":\"comic-page-0007\",\"marks\":[]}",
+    "comic-page-0008": "{\"href\":\"comic-page-0008\",\"marks\":[]}",
+    "comic-page-0009": "{\"href\":\"comic-page-0009\",\"marks\":[]}",
+    "comic-page-0010": "{\"href\":\"comic-page-0010\",\"marks\":[]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "layout": "{\"text\":false,\"widths\":[480,720,1080,1440,2160],\"pages\":[{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0001\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0002\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0003\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0004\",\"offset\":0},{\"width\":960.0,\"height\":720.0,\"href\":\"comic-page-0005\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0006\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0007\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0008\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0009\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0010\",\"offset\":0}],\"comic\":true,\"direction\":\"ltr\",\"series\":\"Sky Harbor\",\"number\":\"1\"}"
+}

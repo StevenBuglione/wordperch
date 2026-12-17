@@ -1,0 +1,7 @@
+{
+  "input": "ebooks/plain.azw3",
+  "sha256": "2e16ea21bacfdafee1dd7ea3518aa3db59d2af7283ccac43fb89fc3bbf975a29",
+  "pdf": false,
+  "comic": null,
+  "error": "unsupported_kindle_book"
+}

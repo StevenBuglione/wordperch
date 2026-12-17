@@ -1,0 +1,44 @@
+{
+  "input": "ebooks/orchard.epub",
+  "sha256": "fa1110cef6f6a0eae40d183bfa5e76d3a83fe20a21b9281349a8d5c0cc2cd404",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "textVersion": "wp-epub-text-1",
+  "resources": [
+    {"href":"text/chapter-1.xhtml","text":"The gate\n\nMara found the orchard gate open on the first cold morning of the year.\n\nThe apples had gone, but the trees still smelled of them, sweet and faintly sour.","utf16Length":164,"textSha256":"2169df6120e4bb9e7a0b6187843166431c43f0bf3dc2d4a559c08619296e0425"},
+    {"href":"text/chapter-2.xhtml","text":"The well\n\nAt the centre of the orchard stood a well with a roof of grey slate.1\n\nShe dropped a pebble and counted to four before it answered.","utf16Length":141,"textSha256":"da4d6cc3b64bb93bab3d163d07d3e497760f35db5cb98886b64271a2be287ddf"},
+    {"href":"text/chapter-3.xhtml","text":"The ladder\n\nA ladder leaned against the oldest tree, its rungs worn pale by many hands.\n\nFrom the top she could see the river, and the bridge, and the road home.","utf16Length":161,"textSha256":"08f658931bfe79f991b159d7abe9735523faa00c712874ae2235696fdad70ec1"},
+    {"href":"text/notes.xhtml","text":"The slate came from the quarry beyond the hill.","utf16Length":47,"textSha256":"a89e7ab8f1d448b94b592967f9b717fff4e6efaa2e7bd1e7d2bc4053de641f01"}
+  ],
+  "blocks": [
+    {"id":"6e82b9dfdca1036f5d9c1597d5b1938c8e370d045e09fa270ff268ba9398720d","href":"text/chapter-1.xhtml","spineIndex":0,"start":0,"end":164,"sha256":"2169df6120e4bb9e7a0b6187843166431c43f0bf3dc2d4a559c08619296e0425"},
+    {"id":"3b1270634c9238563db945734fe26252fd42dea0129f849b3a7a36367554998d","href":"text/chapter-2.xhtml","spineIndex":1,"start":0,"end":141,"sha256":"da4d6cc3b64bb93bab3d163d07d3e497760f35db5cb98886b64271a2be287ddf"},
+    {"id":"19cd5c44513db7094e67abbc8738408c1ab64dd8f61d37b2f9c5a724a414c945","href":"text/chapter-3.xhtml","spineIndex":2,"start":0,"end":161,"sha256":"08f658931bfe79f991b159d7abe9735523faa00c712874ae2235696fdad70ec1"},
+    {"id":"3d96b1506887cb2bebeb78746521c8dd690f0e87d089042aa4a28f878d86a55e","href":"text/notes.xhtml","spineIndex":3,"start":0,"end":47,"sha256":"a89e7ab8f1d448b94b592967f9b717fff4e6efaa2e7bd1e7d2bc4053de641f01"}
+  ],
+  "metadata": "{\"title\":\"The Quiet Orchard\",\"creators\":[\"WordPerch Fixtures\"],\"languages\":[\"en\"],\"publisher\":null}",
+  "markup": {
+    "text/chapter-1.xhtml": "{\"href\":\"text/chapter-1.xhtml\",\"marks\":[{\"start\":0,\"end\":8,\"kind\":\"heading\",\"level\":1}]}",
+    "text/chapter-2.xhtml": "{\"href\":\"text/chapter-2.xhtml\",\"marks\":[{\"start\":0,\"end\":8,\"kind\":\"heading\",\"level\":1},{\"start\":78,\"end\":79,\"kind\":\"note\",\"note\":\"The slate came from the quarry beyond the hill.\"},{\"start\":141,\"end\":141,\"kind\":\"figure\",\"image\":\"OEBPS/images/well.png\",\"alt\":\"A stone well\"}]}",
+    "text/chapter-3.xhtml": "{\"href\":\"text/chapter-3.xhtml\",\"marks\":[{\"start\":0,\"end\":10,\"kind\":\"heading\",\"level\":1}]}",
+    "text/notes.xhtml": "{\"href\":\"text/notes.xhtml\",\"marks\":[]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/nav.xhtml": null,
+    "OEBPS/text/chapter-1.xhtml": null,
+    "OEBPS/text/chapter-2.xhtml": null,
+    "OEBPS/text/chapter-3.xhtml": null,
+    "OEBPS/text/notes.xhtml": null,
+    "OEBPS/images/well.png": {
+      "type": "image/png",
+      "length": 100,
+      "sha256": "6e4c87ae33f6ea1d895bb6fb6998fd43f03ba27f24cef1f4fe8462fb76b8a1ec"
+    },
+    "missing.png": null
+  }
+}

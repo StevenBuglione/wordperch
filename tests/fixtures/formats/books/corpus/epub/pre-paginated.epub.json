@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/pre-paginated.epub",
+  "sha256": "91689f960c911eb5a8ab329985b563a7c811b99635413a6ca080c69cdd6fd471",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "unsupported_epub"
+}

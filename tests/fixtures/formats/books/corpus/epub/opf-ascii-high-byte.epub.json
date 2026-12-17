@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/opf-ascii-high-byte.epub",
+  "sha256": "8fb8566eab128f99bf715883892969f6aca6c6bff26b3b8f3edbee6a5f56aaea",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/bad-utf8-chapter.epub",
+  "sha256": "692226651702290ec8c5dde11f5b900997a6fb2187cc2fff35be7b9bfddc3d93",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

@@ -1,0 +1,309 @@
+{
+  "zip/bad-crc.zip": {
+    "entries": [
+      {"name":"stored.txt","size":69,"compressedSize":69,"method":0,"directory":false},
+      {"name":"deflated.txt","size":69,"compressedSize":71,"method":8,"directory":false}
+    ],
+    "lookups": [
+      ["stored.txt",{"name":"stored.txt","size":69,"length":69,"sha256":"159e346662b3208df24e9f1196d6b63c33a563a828541610a112b004c1afcdc9"}],
+      ["stored.txt/",null],
+      ["deflated.txt",{"name":"deflated.txt","size":69,"length":69,"sha256":"159e346662b3208df24e9f1196d6b63c33a563a828541610a112b004c1afcdc9"}],
+      ["deflated.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/bad-local-signature.zip": {
+    "entries": [
+      {"name":"a.txt","size":69,"compressedSize":71,"method":8,"directory":false},
+      {"name":"b.txt","size":4,"compressedSize":4,"method":0,"directory":false}
+    ],
+    "lookups": [
+      ["a.txt",{"name":"a.txt","size":69,"readError":"ZipFile invalid LOC header (bad signature)"}],
+      ["a.txt/",null],
+      ["b.txt",{"name":"b.txt","size":4,"length":4,"sha256":"d14a58bae804a2b80b5b76a010239c88ffca1fc7951a90f8e9131beda1e23c1b"}],
+      ["b.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/bad-name.zip": {
+    "error": "invalid CEN header (bad entry name)"
+  },
+  "zip/comment.zip": {
+    "entries": [
+      {"name":"a.txt","size":69,"compressedSize":71,"method":8,"directory":false}
+    ],
+    "lookups": [
+      ["a.txt",{"name":"a.txt","size":69,"length":69,"sha256":"159e346662b3208df24e9f1196d6b63c33a563a828541610a112b004c1afcdc9"}],
+      ["a.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/count-high.zip": {
+    "entries": [
+      {"name":"a.txt","size":1,"compressedSize":1,"method":0,"directory":false}
+    ],
+    "lookups": [
+      ["a.txt",{"name":"a.txt","size":1,"length":1,"sha256":"6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"}],
+      ["a.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/count-low.zip": {
+    "entries": [
+      {"name":"a.txt","size":1,"compressedSize":1,"method":0,"directory":false},
+      {"name":"b.txt","size":1,"compressedSize":1,"method":0,"directory":false},
+      {"name":"c.txt","size":1,"compressedSize":1,"method":0,"directory":false}
+    ],
+    "lookups": [
+      ["a.txt",{"name":"a.txt","size":1,"length":1,"sha256":"6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"}],
+      ["a.txt/",null],
+      ["b.txt",{"name":"b.txt","size":1,"length":1,"sha256":"d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"}],
+      ["b.txt/",null],
+      ["c.txt",{"name":"c.txt","size":1,"length":1,"sha256":"4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"}],
+      ["c.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/deflate-bad-block.zip": {
+    "entries": [
+      {"name":"a.txt","size":69,"compressedSize":71,"method":8,"directory":false}
+    ],
+    "lookups": [
+      ["a.txt",{"name":"a.txt","size":69,"readError":"invalid block type"}],
+      ["a.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/deflate-empty.zip": {
+    "entries": [
+      {"name":"a.txt","size":0,"compressedSize":0,"method":8,"directory":false}
+    ],
+    "lookups": [
+      ["a.txt",{"name":"a.txt","size":0,"readError":"Unexpected end of ZLIB input stream"}],
+      ["a.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/deflate-eob-dropped.zip": {
+    "entries": [
+      {"name":"a.txt","size":52,"compressedSize":54,"method":8,"directory":false}
+    ],
+    "lookups": [
+      ["a.txt",{"name":"a.txt","size":52,"length":52,"sha256":"c90ac455edd0b9bf71eec5de172778b8ba52886647f0bacf0d7d5b48c30c3423"}],
+      ["a.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/deflate-trailing.zip": {
+    "entries": [
+      {"name":"a.txt","size":69,"compressedSize":76,"method":8,"directory":false}
+    ],
+    "lookups": [
+      ["a.txt",{"name":"a.txt","size":69,"length":69,"sha256":"159e346662b3208df24e9f1196d6b63c33a563a828541610a112b004c1afcdc9"}],
+      ["a.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/deflate-truncated.zip": {
+    "entries": [
+      {"name":"a.txt","size":69,"compressedSize":35,"method":8,"directory":false}
+    ],
+    "lookups": [
+      ["a.txt",{"name":"a.txt","size":69,"readError":"Unexpected end of ZLIB input stream"}],
+      ["a.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/descriptor.zip": {
+    "entries": [
+      {"name":"a.txt","size":69,"compressedSize":71,"method":8,"directory":false},
+      {"name":"b.txt","size":6,"compressedSize":6,"method":0,"directory":false}
+    ],
+    "lookups": [
+      ["a.txt",{"name":"a.txt","size":69,"length":69,"sha256":"159e346662b3208df24e9f1196d6b63c33a563a828541610a112b004c1afcdc9"}],
+      ["a.txt/",null],
+      ["b.txt",{"name":"b.txt","size":6,"length":6,"sha256":"87b04e58961f9a99d853d4046a0b5b793e7c3e4bbd21f5aca8fb17c20cdb1d8b"}],
+      ["b.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/directory-short.zip": {
+    "error": "invalid CEN header (bad signature)"
+  },
+  "zip/duplicates.zip": {
+    "entries": [
+      {"name":"a.txt","size":10,"compressedSize":10,"method":0,"directory":false},
+      {"name":"only/","size":0,"compressedSize":0,"method":0,"directory":true},
+      {"name":"a.txt","size":11,"compressedSize":13,"method":8,"directory":false},
+      {"name":"both","size":6,"compressedSize":6,"method":0,"directory":false},
+      {"name":"both/","size":0,"compressedSize":0,"method":0,"directory":true},
+      {"name":"trail/","size":0,"compressedSize":0,"method":0,"directory":true},
+      {"name":"trail//","size":6,"compressedSize":6,"method":0,"directory":true}
+    ],
+    "lookups": [
+      ["a.txt",{"name":"a.txt","size":11,"length":11,"sha256":"a74d3700526794fa0961294d8afdf1351b59d626ae08ce8a54184cdbad9578a0"}],
+      ["a.txt/",null],
+      ["only/",{"name":"only/","size":0,"length":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}],
+      ["only",{"name":"only/","size":0,"length":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}],
+      ["only//",null],
+      ["both",{"name":"both","size":6,"length":6,"sha256":"7365d029861e32c521f8089b00a6fb32daf0615025b69b599d1ce53501b845c2"}],
+      ["both/",{"name":"both/","size":0,"length":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}],
+      ["both//",null],
+      ["trail/",{"name":"trail/","size":0,"length":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}],
+      ["trail",{"name":"trail/","size":0,"length":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}],
+      ["trail//",{"name":"trail//","size":6,"length":6,"sha256":"2ce06a9e7f8c3e6bf85a6067d0b220fb0ad03de983053942a90c43e73ec76f89"}],
+      ["trail///",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/empty.bin": {
+    "error": "zip file is empty"
+  },
+  "zip/encrypted.zip": {
+    "error": "invalid CEN header (encrypted entry)"
+  },
+  "zip/local-header-differs.zip": {
+    "entries": [
+      {"name":"a.txt","size":69,"compressedSize":71,"method":8,"directory":false}
+    ],
+    "lookups": [
+      ["a.txt",{"name":"a.txt","size":69,"length":69,"sha256":"159e346662b3208df24e9f1196d6b63c33a563a828541610a112b004c1afcdc9"}],
+      ["a.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/method-bzip2.zip": {
+    "error": "invalid CEN header (bad compression method: 12)"
+  },
+  "zip/names-utf8.zip": {
+    "entries": [
+      {"name":"café/été.txt","size":7,"compressedSize":7,"method":0,"directory":false},
+      {"name":"日本.txt","size":7,"compressedSize":7,"method":0,"directory":false},
+      {"name":"plain.txt","size":5,"compressedSize":5,"method":0,"directory":false}
+    ],
+    "lookups": [
+      ["café/été.txt",{"name":"café/été.txt","size":7,"length":7,"sha256":"d6c1e6b75f9eeb9daa6b3ee74035b87afdde1a286bf3bb9391d51d21cad4f150"}],
+      ["café/été.txt/",null],
+      ["日本.txt",{"name":"日本.txt","size":7,"length":7,"sha256":"05216cc6e3f8efa4b974a06d4f607ac5127ac4c1042dea3bf1c06028b380089a"}],
+      ["日本.txt/",null],
+      ["plain.txt",{"name":"plain.txt","size":5,"length":5,"sha256":"c543ece81605c7d202121c62080a0db4020fc2c75bfac35d101d7f3e93c93949"}],
+      ["plain.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/not-a-zip.txt": {
+    "error": "zip END header not found"
+  },
+  "zip/only-end.zip": {
+    "entries": [],
+    "lookups": [
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/plain.zip": {
+    "entries": [
+      {"name":"mimetype","size":20,"compressedSize":20,"method":0,"directory":false},
+      {"name":"a.txt","size":69,"compressedSize":71,"method":8,"directory":false},
+      {"name":"dir/","size":0,"compressedSize":0,"method":0,"directory":true},
+      {"name":"dir/b.txt","size":6,"compressedSize":6,"method":0,"directory":false}
+    ],
+    "lookups": [
+      ["mimetype",{"name":"mimetype","size":20,"length":20,"sha256":"e468e350d1143eb648f60c7b0bd6031101ec0544a361ca74ecef256ac901f48b"}],
+      ["mimetype/",null],
+      ["a.txt",{"name":"a.txt","size":69,"length":69,"sha256":"159e346662b3208df24e9f1196d6b63c33a563a828541610a112b004c1afcdc9"}],
+      ["a.txt/",null],
+      ["dir/",{"name":"dir/","size":0,"length":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}],
+      ["dir",{"name":"dir/","size":0,"length":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}],
+      ["dir//",null],
+      ["dir/b.txt",{"name":"dir/b.txt","size":6,"length":6,"sha256":"16367aacb67a4a017c8da8ab95682ccb390863780f7114dda0a0e0c55644c7c4"}],
+      ["dir/b.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/prefixed-absolute.zip": {
+    "entries": [
+      {"name":"a.txt","size":69,"compressedSize":71,"method":8,"directory":false}
+    ],
+    "lookups": [
+      ["a.txt",{"name":"a.txt","size":69,"length":69,"sha256":"159e346662b3208df24e9f1196d6b63c33a563a828541610a112b004c1afcdc9"}],
+      ["a.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/prefixed.zip": {
+    "entries": [
+      {"name":"a.txt","size":69,"compressedSize":71,"method":8,"directory":false},
+      {"name":"b.txt","size":3,"compressedSize":3,"method":0,"directory":false}
+    ],
+    "lookups": [
+      ["a.txt",{"name":"a.txt","size":69,"length":69,"sha256":"159e346662b3208df24e9f1196d6b63c33a563a828541610a112b004c1afcdc9"}],
+      ["a.txt/",null],
+      ["b.txt",{"name":"b.txt","size":3,"length":3,"sha256":"3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"}],
+      ["b.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/stored-size-mismatch.zip": {
+    "entries": [
+      {"name":"a.txt","size":5,"compressedSize":12,"method":0,"directory":false},
+      {"name":"b.txt","size":4,"compressedSize":4,"method":0,"directory":false}
+    ],
+    "lookups": [
+      ["a.txt",{"name":"a.txt","size":5,"length":12,"sha256":"56f683cf7d00919ab8fae9b103002a72047b56a69d883c36f7829f07ba021337"}],
+      ["a.txt/",null],
+      ["b.txt",{"name":"b.txt","size":4,"length":4,"sha256":"c6c1c9a9c8543f1e4cd980064cf1625eeb61a90703b2464fff039f21682508b3"}],
+      ["b.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/surrogate-name.zip": {
+    "error": "invalid CEN header (bad entry name)"
+  },
+  "zip/trailing-garbage.zip": {
+    "entries": [
+      {"name":"a.txt","size":69,"compressedSize":71,"method":8,"directory":false}
+    ],
+    "lookups": [
+      ["a.txt",{"name":"a.txt","size":69,"length":69,"sha256":"159e346662b3208df24e9f1196d6b63c33a563a828541610a112b004c1afcdc9"}],
+      ["a.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  },
+  "zip/zip64-bad-extra.zip": {
+    "error": "Invalid CEN header (invalid zip64 extra data field size)"
+  },
+  "zip/zip64.zip": {
+    "entries": [
+      {"name":"a.txt","size":69,"compressedSize":71,"method":8,"directory":false},
+      {"name":"b.txt","size":3,"compressedSize":3,"method":0,"directory":false}
+    ],
+    "lookups": [
+      ["a.txt",{"name":"a.txt","size":69,"length":69,"sha256":"159e346662b3208df24e9f1196d6b63c33a563a828541610a112b004c1afcdc9"}],
+      ["a.txt/",null],
+      ["b.txt",{"name":"b.txt","size":3,"length":3,"sha256":"3fc4ccfe745870e2c0d99f71f30ff0656c8dedd41cc1d7d3d376b0dbe685e2f3"}],
+      ["b.txt/",null],
+      ["missing",null],
+      ["",null]
+    ]
+  }
+}

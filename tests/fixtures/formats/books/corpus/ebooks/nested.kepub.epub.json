@@ -1,0 +1,26 @@
+{
+  "input": "corpus/ebooks/nested.kepub.epub",
+  "sha256": "c4c8aa46b30aacdfa681d3938aaa0626615e4645449c0783f0dc1b57a119380d",
+  "pdf": false,
+  "comic": null,
+  "ebook": "KEPUB",
+  "textVersion": "wp-kepub-1",
+  "resources": [
+    {"href":"c.xhtml","text":"First nested sentence. Upper kept\n\nIn a div.\n\n� stray byte","utf16Length":58,"textSha256":"6d41f24b4eb60831c46559d66018dcc119d11187dcf696bd91567e9345ca0de1"}
+  ],
+  "blocks": [
+    {"id":"95bf48eb89337737262835168ebd97d5fcf785d4d63890cb59f3ffbb450059ef","href":"c.xhtml","spineIndex":0,"start":0,"end":58,"sha256":"6d41f24b4eb60831c46559d66018dcc119d11187dcf696bd91567e9345ca0de1"}
+  ],
+  "metadata": "{\"title\":\"Quirks\",\"creators\":[\"A. Writer\"],\"languages\":[\"en\"],\"publisher\":\"Fixture Press\"}",
+  "markup": {
+    "c.xhtml": "{\"href\":\"c.xhtml\",\"marks\":[]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/c.xhtml": null,
+    "missing.png": null
+  }
+}

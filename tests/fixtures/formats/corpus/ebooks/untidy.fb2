@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><book-title>  Odd	FB2  </book-title><author><first-name>Ada</first-name><last-name>Field</last-name></author><lang>en-GB</lang></title-info></description><body><title><p>Main</p></title><section><title><p>Outer</p></title><p>Text with <emphasis>stress</emphasis> and a note<a l:href="#n1" type="note">1</a>.</p><section><title><p>Inner</p></title><p>Nested &amp; deeper.</p><image l:href="#pic"/></section></section></body><body name="notes"><section id="n1"><title><p>1</p></title><p>The note.</p></section></body><binary id="pic" content-type="image/png">iVBORw0KGgoAAAANSUh
+ EUgAAAAIAAAACCAIAAA
+ D91JpzAAAAFklEQVR4A
+ WPgOhHFdSKKgetEFNeJ
+ KAAfngSxuPbdXgAAAAB
+ JRU5ErkJggg*!</binary></FictionBook>
