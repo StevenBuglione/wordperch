@@ -1,3 +1,4 @@
+import 'turn_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/navigation.dart';
@@ -9,18 +10,9 @@ import '../accounts/profile.dart';
 import 'conversations.dart';
 
 class AskAnswer extends StatelessWidget {
-  const AskAnswer(
-    this.d,
-    this.contextName,
-    this.scope,
-    this.source,
-    this.links,
-    this.save, {
-    super.key,
-  });
+  const AskAnswer(this.d, this.source, this.links, this.save, {super.key});
   final Display d;
-  final String contextName;
-  final VoidCallback scope, source, links, save;
+  final VoidCallback source, links, save;
   @override
   Widget build(BuildContext context) {
     final tv = d.couch;
@@ -36,60 +28,41 @@ class AskAnswer extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (d.mobile)
-          Center(
-            child: action(
-              contextName,
-              Icons.menu_book_outlined,
-              scope,
-              flat: true,
-              arrow: true,
-            ),
-          ),
         if (!tv && previous.length > 1)
           for (final turn in previous.take(previous.length - 1)) ...[
-            Align(
-              alignment: Alignment.centerRight,
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: pane(radius: 25),
-                child: text(turn.prompt, 17),
-              ),
-            ),
+            ReaderQuestion(d, turn.prompt),
             gap(14),
-            text(turn.answer, d.mobile ? 18 : 21, height: 1.38),
+            text(turn.answer, d.split ? 20 : 17, height: 1.45),
             gap(28),
           ],
-        Align(
-          alignment: tv ? Alignment.centerLeft : Alignment.centerRight,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: tv ? null : pane(radius: 25),
-            child: text(data.prompt, tv ? 35 : 17, color: tv ? muted : white),
-          ),
+        ReaderQuestion(d, data.prompt),
+        gap(
+          tv
+              ? 28
+              : d.short
+              ? 6
+              : 15,
         ),
-        gap(14),
         text(
           data.answer,
           tv
-              ? 46
-              : d.mobile
-              ? 18
-              : 21,
-          height: 1.38,
+              ? 45
+              : d.split
+              ? 20
+              : 17,
+          height: tv ? 1.28 : 1.45,
           book: tv,
         ),
-        gap(8),
+        gap(5),
         if (!tv && id != null) ...[
-          action(
+          TurnLink(
             id == 0 ? 'Chapter 6  ·  The river gate' : 'Read passage',
             Icons.menu_book_outlined,
             source,
-            flat: true,
-            tint: gold,
           ),
-          if (id == 0 && personal)
+          if (id == 0 && personal && !d.short)
             Container(
+              margin: const EdgeInsets.only(top: 10),
               padding: const EdgeInsets.only(left: 14),
               decoration: const BoxDecoration(
                 border: Border(left: BorderSide(color: gold, width: 2)),
@@ -99,33 +72,43 @@ class AskAnswer extends StatelessWidget {
                 children: [
                   text('Your note from Chapter 3', 14, color: muted),
                   gap(5),
-                  text(insight, 21, book: true),
+                  Text(
+                    insight,
+                    style: type(
+                      d.wide ? 23 : 19,
+                      book: true,
+                    ).copyWith(fontStyle: FontStyle.italic),
+                  ),
                 ],
               ),
             ),
-          gap(18),
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            children: [
-              if (id == 0)
-                action(
-                  'Show connections',
-                  Icons.hub_outlined,
-                  links,
-                  primary: true,
+          gap(15),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            primary: false,
+            child: Row(
+              spacing: 10,
+              children: [
+                if (id == 0)
+                  TurnAction(
+                    d,
+                    'Show connections',
+                    Icons.people_outline,
+                    links,
+                  ),
+                TurnAction(
+                  d,
+                  'Save to Notebook',
+                  Icons.bookmark_border,
+                  save,
+                  primary: id != 0,
                 ),
-              action(
-                'Save to Notebook',
-                Icons.bookmark_border,
-                save,
-                flat: true,
-              ),
-            ],
+              ],
+            ),
           ),
           action(
             '${turn?.model ?? data.model}   ·   Sources & steps',
-            Icons.expand_more,
+            Icons.chevron_right,
             () => nav.go(Destination.trace),
             flat: true,
           ),

@@ -1,3 +1,4 @@
+import 'passage_pair.dart';
 import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -41,29 +42,23 @@ class AnswerFigure extends StatelessWidget {
   );
   @override
   Widget build(BuildContext context) {
+    if (turn.example == Example.compare) {
+      return PassagePair(d, turn.event, focus);
+    }
     final data = context.read<AppNavigation>().data;
     final selected = turn.event;
     final shots = turn.scope.matches;
-    final ids = turn.example == Example.compare || turn.example == Example.quiz
-        ? [0, 3]
-        : shots;
+    final ids = turn.example == Example.quiz ? [0, 3] : shots;
     final id = ids.isEmpty ? 0 : ids[selected.clamp(0, ids.length - 1)];
     final hasRead = data.reading.started(id) || data.reading.finished(id);
-    final quiz = turn.example == Example.quiz,
-        compare = turn.example == Example.compare;
+    final quiz = turn.example == Example.quiz;
     final branch = turn.example == Example.whatIf;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: switch (turn.example) {
-        Example.compare || Example.discover || Example.quiz => [
-          heading(
-            quiz
-                ? 'Your answer'
-                : compare
-                ? 'Two passages'
-                : 'Sources',
-          ),
+        Example.discover || Example.quiz => [
+          heading(quiz ? 'Your answer' : 'Sources'),
           for (final (i, book) in ids.indexed)
             Press(
               quiz ? books[book].title : 'Source ${books[book].title}',
@@ -100,25 +95,13 @@ class AnswerFigure extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (compare)
-                            text(
-                              i == 0 ? 'The deadline' : 'The cause',
-                              body,
-                              bold: true,
-                            ),
                           text(
                             books[book].title,
                             body,
                             color: !quiz && selected == i ? gold : white,
                           ),
                           if (!quiz)
-                            text(
-                              compare
-                                  ? 'Chapter ${i == 0 ? 2 : 1}'
-                                  : limitOf(data, book),
-                              body * .82,
-                              color: muted,
-                            ),
+                            text(limitOf(data, book), body * .82, color: muted),
                         ],
                       ),
                     ),
@@ -149,18 +132,12 @@ class AnswerFigure extends StatelessWidget {
             ),
             gap(7),
             text(
-              compare
-                  ? (id == 0
-                        ? '“One hour for each line.”'
-                        : '“As the Moon pulls on the ocean, the level of the water changes.”')
-                  : hasRead
-                  ? '“${books[id].line}”'
-                  : books[id].summary,
+              hasRead ? '“${books[id].line}”' : books[id].summary,
               body * 1.16,
               book: true,
               height: 1.35,
             ),
-            if (!compare && ids.length > 1)
+            if (ids.length > 1)
               Align(
                 alignment: Alignment.centerLeft,
                 child: action(
