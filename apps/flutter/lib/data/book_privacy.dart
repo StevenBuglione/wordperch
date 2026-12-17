@@ -1,4 +1,6 @@
 import 'api.dart';
+import 'api/calls.g.dart';
+import 'api/models.g.dart' as wire;
 
 typedef PrivacyState = ({bool blocked, int revision});
 
@@ -12,14 +14,12 @@ class BookPrivacy {
 
   Future<PrivacyState> read() async {
     _guard();
-    final state = await api.get(
-      Operation.readerIntelligence,
-      query: {'book': book},
-      reader: reader,
-    );
+    final state = await ApiCalls(
+      api,
+    ).readerIntelligence(book: book, reader: reader);
     return (
-      revision: state['bookRevision'] as int? ?? 0,
-      blocked: state['bookPrivate'] as bool? ?? false,
+      revision: state.bookRevision ?? 0,
+      blocked: state.bookPrivate ?? false,
     );
   }
 
@@ -28,14 +28,12 @@ class BookPrivacy {
   Future<PrivacyState> toggle(PrivacyState previous) async {
     _guard();
     final next = !previous.blocked;
-    final reply = await api.get(
-      Operation.changeBookPrivacy,
+    final reply = await ApiCalls(api).changeBookPrivacy(
+      id: book,
       reader: reader,
-      path: {'id': book},
-      body: {'revision': previous.revision, 'private': next},
+      body: wire.BookPrivacy(revision: previous.revision, private: next),
     );
-    if (reply['revision'] != previous.revision + 1 ||
-        reply['private'] != next) {
+    if (reply.revision != previous.revision + 1 || reply.private != next) {
       throw const ApiFailure(502, 'invalid_privacy_receipt');
     }
     return (revision: previous.revision + 1, blocked: next);
