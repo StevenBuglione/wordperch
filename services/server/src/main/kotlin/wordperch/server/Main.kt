@@ -301,11 +301,15 @@ private fun run(args: Array<String>) {
     fun gated(routes: wordperch.server.providers.AccountRoutes) =
         routes.also { r -> r.signIns.allowed = { wordperch.server.admin.ServerSettings.aiAllowed(store, it) } }
     // The chat's model menu lists OpenRouter's public catalogue (#241); it needs no key and sends nothing about a reader.
-    wordperch.server.intelligence.AiModelCatalog.openRouter = wordperch.server.intelligence.OpenRouterModels()
+    val models = wordperch.server.intelligence.OpenRouterModels.address(env)
+    wordperch.server.intelligence.AiModelCatalog.openRouter = wordperch.server.intelligence.OpenRouterModels(
+        fetch = { wordperch.server.intelligence.OpenRouterModels.download(models) })
+    // Tests only (#268): a stand-in for OpenRouter's API (key checks, receipts), so comparisons run offline.
+    val openRouterBase = openRouterBase(env)
     // Readers' OpenRouter keys run only through OpenCode in the agent runtime (#157).
     val openCode = { router: wordperch.server.providers.OpenRouterProvider, forReader: wordperch.server.providers.ReaderRoute ->
         agentHost.openCode(router, forReader) }
-    val listed = gated(wordperch.server.providers.AccountRoutes.fromEnvironment(env, vault, claude = claude,
+    val listed = gated(wordperch.server.providers.AccountRoutes.fromEnvironment(env, vault, openRouterBase, claude = claude,
         codex = { v -> agentHost.codex(v) }, operator = { wordperch.server.admin.ServerSettings.codexOperator(store) },
         readers = wordperch.server.providers.AccountRoutes.Readers(store, openCode),
         speaker = { wordperch.server.admin.ServerSettings.codexVoice(store) },
@@ -314,7 +318,7 @@ private fun run(args: Array<String>) {
     setup.envAccounts = listed
     if (listed.signIns.offers("openrouter")) setup.accounts = listed
     else {
-        setup.ownerAccounts = { gated(listed + wordperch.server.providers.AccountRoutes.fromSettings(store, vault, openCode = openCode)) }
+        setup.ownerAccounts = { gated(listed + wordperch.server.providers.AccountRoutes.fromSettings(store, vault, openRouterBase, openCode = openCode)) }
         setup.refreshAccounts()
     }
     try {
@@ -331,6 +335,13 @@ private fun run(args: Array<String>) {
         setup.active?.close()
     }
 }
+
+/**
+ * OpenRouter's API for key checks and receipts: its own, or for tests only (#268) `WORDPERCH_OPENROUTER_BASE`, a
+ * stand-in on https or on this machine (as `OpenRouterProvider` requires). Null is OpenRouter's own.
+ */
+internal fun openRouterBase(env: Map<String, String>): java.net.URI? =
+    env["WORDPERCH_OPENROUTER_BASE"]?.trim()?.takeIf(String::isNotEmpty)?.let { java.net.URI(it.removeSuffix("/")) }
 
 /**
  * The agent runtime every agent program shares: the engine, the readers' volume key, the helper image, each program's

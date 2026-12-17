@@ -11,7 +11,8 @@ Two listeners share one record:
   services and webhooks. A server refuses to post to loopback even when the owner allows their home network, so
   this one listens where WORDPERCH_PUSH_ALLOW_PRIVATE and WORDPERCH_AUTOMATION_ALLOW_PRIVATE let it reach.
 - `local`, on 127.0.0.1, plays the services the owner configures: the relay (WORDPERCH_PUSH_RELAY may be loopback)
-  and Readwise. It also serves the control interface.
+  and Readwise, and OpenRouter under /openrouter/ (tests/integration/router.py answers it). It also serves the control
+interface.
 
 Over HTTP below {local}/control (what crates/wordperch-conformance does):
     GET  /control/requests?prefix=/push/   every recorded request whose path starts with the prefix, oldest first:
@@ -30,6 +31,8 @@ from urllib.parse import parse_qs, urlsplit
 import json
 import socket
 import time
+
+import router
 
 RELAY_SECRET = "relay-secret-for-tests-only-" + "0" * 16
 
@@ -91,11 +94,14 @@ class Receivers:
             "WORDPERCH_PUSH_ROUND_SECONDS": "2",
             "WORDPERCH_AUTOMATION_ALLOW_PRIVATE": "true",
             "WORDPERCH_AUTOMATION_READWISE_URL": f"{self.local_origin}/readwise/",
+            "WORDPERCH_OPENROUTER_BASE": f"{self.local_origin}{router.PREFIX}",
+            "WORDPERCH_OPENROUTER_MODELS_URL": f"{self.local_origin}{router.PREFIX}/models",
         }
 
     def describe(self):
         return {"control": f"{self.local_origin}/control", "outside": self.outside_origin,
-                "local": self.local_origin, "relay_secret": self.relay_secret}
+                "local": self.local_origin, "relay_secret": self.relay_secret,
+                "openrouter": f"{self.local_origin}{router.PREFIX}"}
 
     def answer(self, path, status, body="", headers=None, count=1):
         with self.lock:
@@ -110,11 +116,13 @@ class Receivers:
             self.seen = [r for r in self.seen if not r["path"].startswith(prefix)]
             self.answers = {p: a for p, a in self.answers.items() if not p.startswith(prefix)}
 
-    def _next_answer(self, path):
+    def _next_answer(self, path, method="GET", headers=()):
         with self.lock:
             queued = self.answers.get(path)
             if queued:
                 return queued.pop(0)
+        if (routed := router.answer(method, path, headers)) is not None:
+            return routed
         return (201 if path.startswith("/push/") else 200), "", {}
 
     def _handler(self, listener):
@@ -164,7 +172,7 @@ class Receivers:
                           "body": b64encode(body).decode(), "at": time.time()}
                 with receivers.lock:
                     receivers.seen.append(record)
-                status, text, headers = receivers._next_answer(self.path)
+                status, text, headers = receivers._next_answer(self.path, self.command, record["headers"])
                 self._reply(status, text.encode(), headers)
 
             do_GET = do_POST = do_PUT = do_DELETE = do_PATCH = _any

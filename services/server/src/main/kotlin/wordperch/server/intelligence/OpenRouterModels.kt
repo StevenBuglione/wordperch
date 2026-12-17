@@ -26,7 +26,7 @@ import java.time.Duration
  * most every [fresh] and kept when a later fetch fails; with no list at all the selector shows the reader's one route.
  */
 internal class OpenRouterModels(
-    private val fetch: () -> String? = ::download,
+    private val fetch: () -> String? = { download(PUBLIC) },
     private val clock: Clock = Clock.systemUTC(),
     private val fresh: Duration = Duration.ofHours(6),
 ) {
@@ -49,10 +49,26 @@ internal class OpenRouterModels(
         private val MILLION = BigDecimal(1_000_000)
         private val LINK = Regex("""\[([^\]]+)]\([^)]*\)""")
 
-        private fun download(): String? {
+        /** OpenRouter's public list. */
+        val PUBLIC: URI = URI("https://openrouter.ai/api/v1/models")
+
+        /**
+         * Where the list is fetched: OpenRouter's own, or for tests only (#268) `WORDPERCH_OPENROUTER_MODELS_URL`, a
+         * stand-in on https or on this machine, so a comparison of two servers never reaches the network.
+         */
+        fun address(env: Map<String, String>): URI {
+            val set = env["WORDPERCH_OPENROUTER_MODELS_URL"]?.trim()?.takeIf(String::isNotEmpty) ?: return PUBLIC
+            val uri = URI(set)
+            require(uri.scheme == "https" || uri.scheme == "http" && uri.host in setOf("127.0.0.1", "localhost", "[::1]", "::1")) {
+                "WORDPERCH_OPENROUTER_MODELS_URL must be https, or http on this machine."
+            }
+            return uri
+        }
+
+        fun download(address: URI): String? {
             val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(10)).followRedirects(HttpClient.Redirect.NEVER).build()
-            val request = HttpRequest.newBuilder(URI("https://openrouter.ai/api/v1/models")).timeout(Duration.ofSeconds(20))
+            val request = HttpRequest.newBuilder(address).timeout(Duration.ofSeconds(20))
                 .header("Accept", "application/json").GET().build()
             val response = http.send(request, HttpResponse.BodyHandlers.ofString())
             return response.body().takeIf { response.statusCode() == 200 && it.length < 8_000_000 }

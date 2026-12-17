@@ -41,8 +41,9 @@ where `control` is the stand-in's URL for choosing the next user and minting log
 
 Every server posts what it sends on its own (push messages, the relay's wake-ups, automations) to the stand-ins of
 tests/integration/receivers.py, and runs its push round every two seconds. The descriptor's
-    "receivers": {"control", "outside", "local", "relay_secret"}
-says where they listen. The prepared install already has its VAPID key, so both servers of a pair push with one key.
+    "receivers": {"control", "outside", "local", "relay_secret", "openrouter"}
+says where they listen. `openrouter` is tests/integration/router.py's stand-in for OpenRouter's API, which every server
+reaches through WORDPERCH_OPENROUTER_BASE and WORDPERCH_OPENROUTER_MODELS_URL, so nothing reaches openrouter.ai. The prepared install already has its VAPID key, so both servers of a pair push with one key.
 """
 from argparse import ArgumentParser
 from hashlib import sha256

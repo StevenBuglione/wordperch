@@ -8,3 +8,4 @@
 use workspace_hack as _;
 
 pub mod assistant;
+pub mod openrouter;

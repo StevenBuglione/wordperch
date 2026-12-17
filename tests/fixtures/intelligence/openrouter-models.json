@@ -1,0 +1,488 @@
+{
+ "data": [
+  {
+   "id": "synthetic/lantern-small:free",
+   "name": "Lantern Small (free)",
+   "description": "A small model for **quick** answers. Second sentence here.",
+   "context_length": 32768,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   },
+   "pricing": {
+    "prompt": "0",
+    "completion": "0"
+   },
+   "supported_parameters": [
+    "tools"
+   ]
+  },
+  {
+   "id": "synthetic/lantern-large",
+   "name": "Lantern Large",
+   "description": "Reads [long books](https://example.test/lantern) well. It also reasons!",
+   "context_length": 200000,
+   "architecture": {
+    "input_modalities": [
+     "text",
+     "image"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   },
+   "pricing": {
+    "prompt": "0.000003",
+    "completion": "0.000015"
+   },
+   "supported_parameters": [
+    "reasoning",
+    "tools",
+    "include_reasoning"
+   ]
+  },
+  {
+   "id": "synthetic/ferry-mini",
+   "name": "ferry mini",
+   "description": "Cheap and quick? Yes.",
+   "context_length": 8192,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   },
+   "pricing": {
+    "prompt": "0.0000001",
+    "completion": "0.0000004"
+   }
+  },
+  {
+   "id": "synthetic/ferry-tiny",
+   "name": "Ferry Tiny",
+   "description": "Sub-cent prices.",
+   "context_length": 4096,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   },
+   "pricing": {
+    "prompt": "0.00000000125",
+    "completion": "0.0000000055"
+   }
+  },
+  {
+   "id": "synthetic/round-up",
+   "name": "Round Up",
+   "description": "Rounds half up.",
+   "context_length": 4096,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   },
+   "pricing": {
+    "prompt": "0.0000012345",
+    "completion": "0.0000099995"
+   }
+  },
+  {
+   "id": "synthetic/exact-one",
+   "name": "Exact One",
+   "description": "One dollar per million.",
+   "context_length": 4096,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   },
+   "pricing": {
+    "prompt": "0.000001",
+    "completion": "0.00001"
+   }
+  },
+  {
+   "id": "synthetic/varies",
+   "name": "Router (varies)",
+   "description": "A router whose price varies.",
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   },
+   "pricing": {
+    "prompt": "-1",
+    "completion": "-1"
+   }
+  },
+  {
+   "id": "synthetic/no-price",
+   "name": "No Price",
+   "description": "Has no pricing at all.",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "synthetic/half-price",
+   "name": "Half Price",
+   "description": "Only a prompt price.",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   },
+   "pricing": {
+    "prompt": "0.000002"
+   }
+  },
+  {
+   "id": "synthetic/painter",
+   "name": "Painter",
+   "description": "Makes images, not text.",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "image"
+    ]
+   },
+   "pricing": {
+    "prompt": "0.00001",
+    "completion": "0.00001"
+   }
+  },
+  {
+   "id": "synthetic/speaker",
+   "name": "Speaker",
+   "description": "Text and audio out.",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text",
+     "audio"
+    ]
+   },
+   "pricing": {
+    "prompt": "0.00001",
+    "completion": "0.00001"
+   }
+  },
+  {
+   "id": "synthetic/no-architecture",
+   "name": "No Architecture",
+   "description": "Missing architecture means text.",
+   "context_length": 1000,
+   "pricing": {
+    "prompt": "0",
+    "completion": "0"
+   }
+  },
+  {
+   "id": "synthetic/empty-outputs",
+   "name": "Empty Outputs",
+   "description": "An empty output list counts as text.",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": []
+   },
+   "pricing": {
+    "prompt": "0",
+    "completion": "0"
+   }
+  },
+  {
+   "id": "synthetic/long-description",
+   "name": "Long Description",
+   "description": "This description runs on and on without stopping for a very long time so that it is longer than one hundred and forty characters in total before any end",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "synthetic/multi-line",
+   "name": "Multi Line",
+   "description": "First line\nstill the first sentence. Then another.",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "synthetic/blank-description",
+   "name": "Blank Description",
+   "description": "   ",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "synthetic/no-name",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "synthetic/zero-context",
+   "name": "Zero Context",
+   "description": "Context of zero is left out.",
+   "context_length": 0,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "synthetic/string-context",
+   "name": "String Context",
+   "description": "A context that is a string.",
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   },
+   "context_length_note": "ignored"
+  },
+  {
+   "id": "synthetic/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "Long Id",
+   "description": "Id of 200 characters.",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "synthetic/yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+   "name": "Too Long Id",
+   "description": "Id of 201 characters is dropped.",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "ab",
+   "name": "Short Id",
+   "description": "Two characters is too short.",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "synthetic/bad id",
+   "name": "Bad Id",
+   "description": "A space is refused.",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "synthetic/ünïcödé-model",
+   "name": "Ünïcödé Model",
+   "description": "Unicode letters are allowed in ids.",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "synthetic/emoji-📚",
+   "name": "Emoji Id",
+   "description": "A surrogate pair is not a letter.",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "synthetic/long-name",
+   "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN📚📚",
+   "description": "A name cut inside a surrogate pair.",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "synthetic/lantern-large",
+   "name": "Duplicate Lantern",
+   "description": "The second copy of an id is dropped.",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   }
+  },
+  {
+   "id": "synthetic/Zebra",
+   "name": "zebra",
+   "description": "Sorted by lower case.",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   },
+   "pricing": {
+    "prompt": "0.000001",
+    "completion": "0.000001"
+   }
+  },
+  {
+   "id": "synthetic/apple:free",
+   "name": "Apple (free) ",
+   "description": "Free sorts first.",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   },
+   "pricing": {
+    "prompt": "0",
+    "completion": "0"
+   }
+  },
+  {
+   "id": "synthetic/Éclair",
+   "name": "Éclair",
+   "description": "Accents sort by code point.",
+   "context_length": 1000,
+   "architecture": {
+    "input_modalities": [
+     "text"
+    ],
+    "output_modalities": [
+     "text"
+    ]
+   },
+   "pricing": {
+    "prompt": "0.000001",
+    "completion": "0.000001"
+   }
+  },
+  {
+   "id": 12345,
+   "name": "Numeric Id"
+  },
+  {
+   "name": "No Id"
+  },
+  "not an object"
+ ]
+}

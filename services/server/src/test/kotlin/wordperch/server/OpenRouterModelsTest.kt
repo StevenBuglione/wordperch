@@ -39,6 +39,19 @@ class OpenRouterModelsTest {
         assertNull(models[1].price, "a router whose price varies shows none")
     }
 
+    /** Tests only (#268): the list may come from a stand-in on this machine, so a comparison never reaches the network. */
+    @Test fun theListAddressIsOpenRoutersOwnUnlessAStandInOnThisMachineIsNamed() {
+        assertEquals(OpenRouterModels.PUBLIC, OpenRouterModels.address(emptyMap()))
+        assertEquals(OpenRouterModels.PUBLIC, OpenRouterModels.address(mapOf("WORDPERCH_OPENROUTER_MODELS_URL" to " ")))
+        val local = "http://127.0.0.1:4100/openrouter/api/v1/models"
+        assertEquals(java.net.URI(local), OpenRouterModels.address(mapOf("WORDPERCH_OPENROUTER_MODELS_URL" to local)))
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            OpenRouterModels.address(mapOf("WORDPERCH_OPENROUTER_MODELS_URL" to "http://router.test/models"))
+        }
+        assertEquals(java.net.URI("http://127.0.0.1:9/api/v1"), openRouterBase(mapOf("WORDPERCH_OPENROUTER_BASE" to "http://127.0.0.1:9/api/v1/")))
+        assertNull(openRouterBase(emptyMap()))
+    }
+
     @Test fun theListIsKeptWhenOpenRouterStopsAnswering() {
         var now = Instant.parse("2026-12-14T00:00:00Z")
         val clock = object : Clock() {

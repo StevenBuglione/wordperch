@@ -64,6 +64,9 @@ pub struct Receivers {
     pub local: String,
     /// The secret the servers' relay client sends.
     pub relay_secret: String,
+    /// The stand-in for OpenRouter's API (`tests/integration/router.py`), which the servers reach through
+    /// `WORDPERCH_OPENROUTER_BASE`; `{openrouter}/models` is the public list (`WORDPERCH_OPENROUTER_MODELS_URL`).
+    pub openrouter: String,
 }
 
 /// The fresh install's servers, in the same order as [`Descriptor::servers`], and its owner's session cookie.
