@@ -1,5 +1,9 @@
 import 'package:wordperch_playground/data/word_lookup.dart';
 import 'package:wordperch_playground/data/browse.dart';
+import 'package:wordperch_playground/data/discovery.dart';
+import 'package:wordperch_playground/data/api/calls.g.dart';
+import 'package:wordperch_playground/data/api/models.g.dart'
+    show ExportOptions, ExportOptionsFormat;
 import 'package:wordperch_playground/data/activity.dart';
 import 'package:wordperch_playground/data/reader_account.dart';
 import 'package:wordperch_playground/data/bookmarks.dart';
@@ -76,6 +80,9 @@ Future<void> main(List<String> args) async {
     );
     check((await browse.change(id, 'next', true))['next'] == true, 'read next');
     await browse.change(id, 'next', false);
+    stage = 'home';
+    final home = await Discovery.load(api);
+    check(home.canRead && home.titles.any((b) => b.id == id), 'home');
     stage = 'manifest';
     final editions = Editions(api);
     final copy = await editions.prepare(id);
@@ -125,6 +132,18 @@ Future<void> main(List<String> args) async {
     await w.confirm(60);
     await w.stop();
     await progress.reach();
+    stage = 'chapter completion';
+    check((await progress.complete(href, 'page')).contains(href), 'completed');
+    stage = 'export';
+    final exports = ApiCalls(api);
+    await exports.readerExportLink(body: const ExportOptions());
+    await exports.readerExportLink(
+      body: ExportOptions(
+        format: ExportOptionsFormat.json,
+        notes: false,
+        book: id,
+      ),
+    );
     stage = 'reader preferences';
     final account = ReaderAccount(api);
     final pref = await account.preferences();
@@ -319,6 +338,11 @@ Future<void> verifyPairing(Api reader, Uri server, String book) async {
     final href = e.chapters.single;
     final story = await editions.chapter(e, href);
     check(story.contains('lantern'), 'TV chapter');
+    check((await Discovery.load(display)).canRead, 'TV home');
+    check(
+      (await Progress(display, e.id, id).complete(href, 'tv')).contains(href),
+      'TV chapter completion',
+    );
     final browse = Browse(display);
     await browse.search('Lantern');
     for (final kind in GroupType.values) {
