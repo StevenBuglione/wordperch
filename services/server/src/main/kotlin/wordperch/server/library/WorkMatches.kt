@@ -56,6 +56,11 @@ internal object WorkMatches {
         val libraries = all.groupBy({ it.work }, { it.connection }).mapValues { it.value.toSet() }
         fun book(work: String) = first[work]?.let { MatchBook(work, it.title, names[it.connection] ?: it.connection, it.writers) }
             ?: MatchBook(work, "", "")
+        // The library a copy joined: the work's first library in the owner's order other than the copy's own.
+        val ordered = all.sortedBy { order[it.connection] ?: Int.MAX_VALUE }
+        fun joinedTo(work: String, connection: String) =
+            ordered.firstOrNull { it.work == work && it.connection != connection }?.let { names[it.connection] ?: it.connection }
+                ?: book(work).library
         val decided = db.prepareStatement("SELECT work_a, work_b, decision, decided_by, decided_at FROM work_link_decision ORDER BY decided_at DESC").use { st ->
             st.executeQuery().use { r -> buildList { while (r.next()) add(Decision(book(r.getString(1)), book(r.getString(2)), r.getString(3), r.getString(4), r.getLong(5))) } }
         }
@@ -85,7 +90,7 @@ internal object WorkMatches {
                 buildList {
                     while (r.next()) {
                         val work = r.getString(1)
-                        add(AutoLink(work, r.getString(2), r.getString(6), names[r.getString(3)] ?: r.getString(3), book(work).library, r.getString(4), r.getLong(5)))
+                        add(AutoLink(work, r.getString(2), r.getString(6), names[r.getString(3)] ?: r.getString(3), joinedTo(work, r.getString(3)), r.getString(4), r.getLong(5)))
                     }
                 }
             }

@@ -161,6 +161,14 @@ def package_web(src, dest, env):
     shutil.copytree(src / "apps/flutter/build/reader", dest / "web", symlinks=True)
 
 
+def java_env():
+    """apksigner is a Java program: give it the JDK 17 that tools/dev/gradlew uses, unless JAVA_HOME is set."""
+    home = os.environ.get("JAVA_HOME")
+    if not home:
+        home = run("nix", "build", "--no-link", "--print-out-paths", "nixpkgs#jdk17", capture=True).splitlines()[-1]
+    return {**os.environ, "JAVA_HOME": home, "PATH": f"{home}/bin:{os.environ.get('PATH', '')}"}
+
+
 def package_tv(src, dest, env, number):
     key, password = PRIVATE / "review.p12", PRIVATE / "review.pass"
     if not key.is_file() or not password.is_file():
@@ -168,9 +176,10 @@ def package_tv(src, dest, env, number):
     run("tools/dev/flutter-native", "tv-household", "armeabi-v7a", cwd=src, env=env)
     tools = src / BUILD_TOOLS
     apk = dest / "preview.apk"
+    java = java_env()
     run(tools / "apksigner", "sign", "--ks", key, "--ks-pass", f"file:{password}", "--out", apk,
-        src / "apps/flutter/build/native/tv-household/armeabi-v7a/reader.apk", cwd=src)
-    run(tools / "apksigner", "verify", apk, cwd=src)
+        src / "apps/flutter/build/native/tv-household/armeabi-v7a/reader.apk", cwd=src, env=java)
+    run(tools / "apksigner", "verify", apk, cwd=src, env=java)
     info = run(tools / "aapt", "dump", "badging", apk, cwd=src, capture=True)
     (dest / "preview-info").write_text(info + "\n")
     check_badging(info, number)
@@ -295,7 +304,7 @@ def verify(check_checkout):
 
 def check_env():
     config = settings()
-    env = os.environ.copy()
+    env = java_env()  # the TV install verifies the APK with apksigner
     env["WORDPERCH_PREVIEW_ROOT"] = str(ROOT)
     if config.get("PREVIEW_DEV_STACK"):
         env["WORDPERCH_PREVIEW_DEV_STACK"] = config["PREVIEW_DEV_STACK"]
@@ -358,14 +367,37 @@ def update(arg):
     baseline(number, commit)
     old = switch(number)
     verify(False)
+    # Install the TV app before the checks, so a failed web check never leaves the TV behind the server.
+    if arg.tv:
+        update_tv(number, old)
     if arg.no_checks:
         say("checks skipped (--no-checks)")
         return
-    check("web", [])
-    if arg.tv:
-        update_tv(number, old)
-    check("tv", ["restart", "navigate"])
+    finish_checks(number)
+
+
+def finish_checks(number):
+    failed = []
+    for kind, options in (("web", []), ("tv", ["restart", "navigate"])):
+        try:
+            check(kind, options)
+        except SystemExit:
+            failed.append(kind)
+    if failed:
+        fail(f"build {number} is live, but the {' and '.join(failed)} checks failed; rerun them with "
+             "`tools/release/preview check`, or `tools/release/preview rollback`")
     say(f"build {number} is live and verified")
+
+
+def install_tv(_):
+    """Install the current build's TV app, when an update stopped before it reached the TV."""
+    number = current_build()
+    earlier = [b for b in releases() if b < number]
+    if not earlier:
+        fail("there is no earlier build to update the TV from")
+    update_tv(number, earlier[-1])
+    check("tv", ["restart", "navigate"])
+    say(f"the TV has build {number}")
 
 
 def status(_):
@@ -408,11 +440,12 @@ def main():
     c.add_argument("kind", choices=("web", "tv"))
     c.add_argument("options", nargs="*")
     sub.add_parser("rollback")
+    sub.add_parser("install-tv", help="install the current build's TV app after an update stopped before the TV")
     arg = parser.parse_args()
     if not (ROOT / "current").is_symlink():
         fail(f"no Preview at {ROOT}")
     {"status": status, "update": update, "verify": lambda a: verify(a.checkout),
-     "check": lambda a: check(a.kind, a.options), "rollback": rollback}[arg.command](arg)
+     "check": lambda a: check(a.kind, a.options), "rollback": rollback, "install-tv": install_tv}[arg.command](arg)
 
 
 if __name__ == "__main__":
