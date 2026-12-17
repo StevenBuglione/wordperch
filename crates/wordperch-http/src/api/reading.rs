@@ -59,6 +59,8 @@ pub(super) enum Route {
     Writer(super::writer::Route),
     /// Shared reading with a TV (slice 8).
     Shared(super::shared::Route),
+    /// Preparing a book and reading its file (M6).
+    Files(super::prepare::routes::Route),
 }
 
 /// A recovery code's step.
@@ -77,12 +79,18 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if let Some(route) = super::shared::route(method, local) {
         return Some(Route::Shared(route));
     }
+    if let Some(route) = super::prepare::routes::book_route(method, local) {
+        return Some(Route::Files(route));
+    }
     let (display, rest) = match local.strip_prefix("display/") {
         Some(rest) => (true, rest),
         None => (false, local),
     };
     let (edition, action) = rest.strip_prefix("editions/")?.split_once('/')?;
     let edition = super::segment(edition)?;
+    if let Some(route) = super::prepare::routes::edition_route(method, display, &edition, action) {
+        return Some(Route::Files(route));
+    }
     if let Some(route) = super::edition::route(method, display, &edition, action) {
         return Some(Route::Stored(route));
     }
@@ -116,6 +124,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Stored(route) => return super::edition::serve(api, request, route).await,
         Route::Tv(route) => return super::tv::serve(api, request, route).await,
         Route::Shared(route) => return super::shared::serve(api, request, route).await,
+        Route::Files(route) => return super::prepare::routes::serve(api, request, route).await,
         route => route,
     };
     let (parts, body) = request.into_parts();
@@ -144,7 +153,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
             (private, super::writer::serve(api, &mut call, route).await)
         }
         // Served above.
-        Route::Stored(_) | Route::Tv(_) | Route::Shared(_) => return Err(call.back()),
+        Route::Stored(_) | Route::Tv(_) | Route::Shared(_) | Route::Files(_) => return Err(call.back()),
     };
     finish(call, private, result)
 }
@@ -521,6 +530,11 @@ async fn reach(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) ->
 
 /// The `href` query parameter as Ktor reads it; a query it would read in its own way goes to Kotlin.
 pub(super) fn href(parts: &Parts) -> Result<Option<String>, Stop> {
+    param(parts, "href")
+}
+
+/// The first query parameter `wanted` as Ktor reads it; a query it would read in its own way goes to Kotlin.
+pub(super) fn param(parts: &Parts, wanted: &str) -> Result<Option<String>, Stop> {
     let mut found = None;
     for pair in parts
         .uri
@@ -536,7 +550,7 @@ pub(super) fn href(parts: &Parts) -> Result<Option<String>, Stop> {
                 .map(std::borrow::Cow::into_owned)
                 .map_err(|_| Stop::Forward)
         };
-        if decode(name)? == "href" && found.is_none() {
+        if decode(name)? == wanted && found.is_none() {
             found = Some(decode(value)?);
         }
     }

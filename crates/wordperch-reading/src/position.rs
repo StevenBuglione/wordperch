@@ -142,6 +142,7 @@ pub fn save(
                     saved.revision
                 ],
             )?;
+            crate::prepared::write_through(db, user, edition)?;
             Saved::Saved(saved)
         }
     })
@@ -185,6 +186,7 @@ pub fn save_tv(
             saved_by = excluded.saved_by",
         params![user, edition, href, safe, saved_by],
     )?;
+    crate::prepared::write_through(db, user, edition)?;
     let saved = checkpoint(db, user, edition)?.unwrap_or(Checkpoint {
         href: href.to_owned(),
         offset: safe,

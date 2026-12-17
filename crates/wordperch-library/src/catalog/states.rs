@@ -89,7 +89,7 @@ pub fn summaries(db: &Connection, principal: &str, books: &[String]) -> rusqlite
             LEFT JOIN edition_metadata m ON m.edition_id = e.id
             LEFT JOIN reading_checkpoint c ON c.edition_id = e.id AND c.principal_id = ?
             WHERE e.series_id = ?
-            ORDER BY (c.revision IS NOT NULL) DESC, e.rowid DESC
+            ORDER BY (e.text_version = 'wp-pdf-text-1'), (c.revision IS NOT NULL) DESC, e.rowid DESC
             LIMIT 1
         ",
                 params![principal, book],

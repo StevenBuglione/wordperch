@@ -416,7 +416,7 @@ pub fn newest_edition(db: &Connection, book: &str, principal: &str) -> rusqlite:
     let latest = db
         .query_row(
             "SELECT c.edition_id FROM reading_checkpoint c JOIN reading_edition e ON e.id=c.edition_id
-             WHERE c.principal_id=? AND e.series_id=? ORDER BY c.saved_at DESC LIMIT 1",
+             WHERE c.principal_id=? AND e.series_id=? ORDER BY (e.text_version = 'wp-pdf-text-1'), c.saved_at DESC LIMIT 1",
             [principal, book],
             |r| r.get(0),
         )
@@ -425,7 +425,7 @@ pub fn newest_edition(db: &Connection, book: &str, principal: &str) -> rusqlite:
         return Ok(latest);
     }
     db.query_row(
-        "SELECT id FROM reading_edition WHERE series_id=? ORDER BY rowid DESC LIMIT 1",
+        "SELECT e.id FROM reading_edition e WHERE e.series_id=? ORDER BY (e.text_version = 'wp-pdf-text-1'), e.rowid DESC LIMIT 1",
         [book],
         |r| r.get(0),
     )
@@ -634,7 +634,7 @@ pub fn edition_for(db: &Connection, principal: &str, book: &str) -> rusqlite::Re
          LEFT JOIN edition_metadata m ON m.edition_id = e.id
          LEFT JOIN reading_checkpoint c ON c.edition_id = e.id AND c.principal_id = ?
          WHERE e.series_id = ?
-         ORDER BY (c.revision IS NOT NULL) DESC, e.rowid DESC
+         ORDER BY (e.text_version = 'wp-pdf-text-1'), (c.revision IS NOT NULL) DESC, e.rowid DESC
          LIMIT 1",
         [principal, book],
         |r| r.get(0),

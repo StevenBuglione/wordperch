@@ -127,6 +127,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
 }
 
 /// The reader a request signs in, as reaching their library needs them.
+#[derive(Clone)]
 pub(super) struct Reader {
     pub(super) grant: Grant,
     pub(super) linked: Linked,
@@ -136,6 +137,9 @@ pub(super) struct Reader {
     /// A reader found with no session, as background work finds them (`grantForSchedule`): `grant` names them and
     /// holds their key's fence, and nothing else of it is read.
     pub(super) scheduled: bool,
+    /// The libraries an API key was limited to (#149), for a grant Kotlin hands over (`keyLibraries`): only these
+    /// are reached. `None` for every other grant.
+    pub(super) key_libraries: Option<Vec<String>>,
 }
 
 /// Kotlin's `grant(token)` (renewing the session) or `displayGrant(token)`.
@@ -163,6 +167,7 @@ pub(super) async fn reader(api: &Arc<Api>, token: Option<String>, display: bool)
                     connection,
                     device,
                     scheduled: false,
+                    key_libraries: None,
                 })
             })
         })
@@ -191,6 +196,7 @@ pub(super) async fn scheduled(api: &Arc<Api>, principal: &str) -> Result<Reader,
                     connection,
                     device: None,
                     scheduled: true,
+                    key_libraries: None,
                 })
             })
         })
@@ -362,6 +368,9 @@ async fn reach(
         })
         .await?;
     listed.retain(|(id, _)| query::parse(id).is_some_and(|raw| allowed.iter().any(|a| a == raw)));
+    if let Some(chosen) = &reader.key_libraries {
+        listed.retain(|(id, _)| chosen.contains(id));
+    }
     Ok((listed, account.can_download && download, account.age_limit))
 }
 

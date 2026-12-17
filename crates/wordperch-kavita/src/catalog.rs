@@ -499,6 +499,57 @@ impl Kavita {
     }
 }
 
+impl Kavita {
+    /// The IDs of a series' books in reading order (`readingOrder`: `Kavita.files`, `Series/volumes`): numbered
+    /// volumes by number, then loose chapters and specials, each volume's chapters as Kavita lists them, every ID once.
+    ///
+    /// # Errors
+    /// `upstream_not_found` for an ID Kavita can't have, else the contract's code for what went wrong.
+    pub async fn reading_order(&self, key: &str, series: &str) -> Result<Vec<String>, Failure> {
+        let series = id(series)?;
+        let volumes: Vec<Volume> = reply(
+            self.http
+                .get(format!("{}?seriesId={series}", self.endpoint("Series/volumes")))
+                .header("x-api-key", key)
+                .send()
+                .await,
+        )
+        .await?;
+        Ok(volume_order(volumes))
+    }
+}
+
+/// `KavitaVolume`, as much of it as the reading order needs.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Volume {
+    chapters: Vec<VolumeChapter>,
+    #[serde(default)]
+    min_number: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct VolumeChapter {
+    id: i32,
+}
+
+/// `sortedWith(compareBy({ minNumber == null || <= 0 || >= 100000 }, { minNumber ?: 0 }))`, flattened, distinct.
+fn volume_order(mut volumes: Vec<Volume>) -> Vec<String> {
+    let loose = |n: Option<f64>| n.is_none_or(|n| n <= 0.0 || n >= 100_000.0);
+    volumes.sort_by(|a, b| {
+        loose(a.min_number)
+            .cmp(&loose(b.min_number))
+            .then(a.min_number.unwrap_or(0.0).total_cmp(&b.min_number.unwrap_or(0.0)))
+    });
+    let mut seen = std::collections::HashSet::new();
+    volumes
+        .into_iter()
+        .flat_map(|v| v.chapters)
+        .filter(|c| seen.insert(c.id))
+        .map(|c| c.id.to_string())
+        .collect()
+}
+
 /// One series as `Series/{id}` reports it (`KavitaSeries`, mapped by `seriesDetail` to the contract's `SeriesRef`): its
 /// IDs as text and its name as a reader would write it ([`crate::setup::book_title`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -698,6 +749,16 @@ mod tests {
         for bad in ["0", "-1", "", "x", "99999999999", "1.0"] {
             assert_eq!(id(bad), Err(Failure("upstream_not_found")), "{bad}");
         }
+    }
+
+    #[test]
+    fn the_reading_order_puts_numbered_volumes_first_and_names_each_book_once() {
+        let volumes: Vec<Volume> = serde_json::from_str(
+            r#"[{"minNumber":0,"chapters":[{"id":9}]},{"minNumber":2,"chapters":[{"id":4},{"id":5}]},
+                {"minNumber":100000,"chapters":[{"id":7}]},{"minNumber":1,"chapters":[{"id":3},{"id":4}]},{"chapters":[{"id":8}]}]"#,
+        )
+        .unwrap();
+        assert_eq!(volume_order(volumes), ["3", "4", "5", "9", "8", "7"]);
     }
 
     #[test]

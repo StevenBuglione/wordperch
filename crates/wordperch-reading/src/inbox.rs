@@ -409,7 +409,7 @@ pub fn chapters(db: &Connection, principal: &str, book: &str) -> Result<Option<(
         .query_row(
             "SELECT e.id FROM reading_edition e
              LEFT JOIN reading_checkpoint c ON c.edition_id = e.id AND c.principal_id = ?
-             WHERE e.series_id = ? ORDER BY (c.revision IS NOT NULL) DESC, e.rowid DESC LIMIT 1",
+             WHERE e.series_id = ? ORDER BY (e.text_version = 'wp-pdf-text-1'), (c.revision IS NOT NULL) DESC, e.rowid DESC LIMIT 1",
             [principal, book],
             |r| r.get(0),
         )

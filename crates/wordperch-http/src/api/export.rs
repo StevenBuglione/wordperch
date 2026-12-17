@@ -137,7 +137,7 @@ async fn by_ticket(api: &Arc<Api>, ticket: &str) -> Result<export::File, Stop> {
 
 /// Ktor's `ContentDisposition.Attachment.withParameter(FileName, name).toString()`, as Netty writes it: the name
 /// quoted when it holds a separator or is empty, each UTF-16 unit as one byte (Latin-1, `?` above it).
-fn disposition(name: &str) -> Result<HeaderValue, ()> {
+pub(super) fn disposition(name: &str) -> Result<HeaderValue, ()> {
     const SEPARATORS: &[char] = &[
         '\t', '\n', '\r', ' ', '"', '(', ')', ',', '/', ':', ';', '<', '=', '>', '?', '@', '[', '\\', ']', '{', '}',
     ];

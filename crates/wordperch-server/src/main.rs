@@ -134,7 +134,13 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
 fn kotlin_off(rust_routes: bool) -> Option<String> {
     let set = std::env::var("WORDPERCH_KOTLIN_OFF").unwrap_or_default();
     let mut names: Vec<&str> = set.split(',').map(str::trim).filter(|n| !n.is_empty()).collect();
-    for runner in ["provider-sessions", "catalog-sync-runs", "sign-in-wall"] {
+    for runner in [
+        "provider-sessions",
+        "catalog-sync-runs",
+        "sign-in-wall",
+        "originals",
+        "pdf-pages-runs",
+    ] {
         if rust_routes && !names.contains(&runner) {
             names.push(runner);
         }
@@ -177,9 +183,19 @@ async fn serve(mut settings: Settings) -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind(settings.bind)
         .await
         .with_context(|| format!("could not listen on {}", settings.bind))?;
+    // Kotlin's calls to Rust (`/internal/prepare`) arrive on a loopback port of their own.
+    let internal = match settings.api {
+        Some(_) => Some(std::net::TcpListener::bind(("127.0.0.1", 0)).context("could not listen on loopback")?),
+        None => None,
+    };
+    let front_door = internal
+        .as_ref()
+        .map(|l| l.local_addr().map(|a| format!("http://{a}")))
+        .transpose()?;
     let child = kotlin::Kotlin {
         program: settings.kotlin,
         port: free_port()?,
+        front_door,
         public_port: settings.bind.port(),
         boot_id,
         secret: random_hex(32)?,
@@ -201,6 +217,7 @@ async fn serve(mut settings: Settings) -> anyhow::Result<()> {
         release,
         upstream,
         api: settings.api,
+        internal,
     });
     tracing::info!(address = %settings.bind, "WordPerch is listening");
     let (closing_tx, mut closing) = watch::channel(false);

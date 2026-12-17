@@ -215,6 +215,7 @@ pub(super) async fn phone(api: &Arc<Api>, session: Vec<u8>) -> Result<Reader, St
                 connection,
                 device: None,
                 scheduled: false,
+                key_libraries: None,
             })
         })
         .await?)

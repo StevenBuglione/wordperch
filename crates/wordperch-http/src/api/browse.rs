@@ -1125,6 +1125,43 @@ pub(super) async fn preview(api: &Arc<Api>, call: &mut super::account::Call) -> 
     Ok(ok(&json!({"books": page.total.unwrap_or(0), "sample": sample})))
 }
 
+/// `nextInSeries`: the book after `book` in its series, from the catalogue, when the reader may see it; `None` at
+/// the series' end, for a book alone in its series, or when anything fails.
+pub(super) async fn next_in_series(api: &Arc<Api>, reader: &Reader, book: &str) -> Option<String> {
+    let (b, c) = (book.to_owned(), reader.connection.clone());
+    let listed = api
+        .db(move |store| store.read(|db| Ok(query::book(db, &c, &b)?)))
+        .await
+        .ok()??;
+    if listed.series_books <= 1 {
+        return None;
+    }
+    let (_, view, is_ready) = view(api, reader).await.ok()?;
+    if !is_ready {
+        return None;
+    }
+    let series = listed.upstream_series.clone();
+    let rows = api
+        .db(move |store| {
+            store.read(|db| {
+                let found = view.books(
+                    db,
+                    &Query {
+                        series: Some(series),
+                        sort: "series".into(),
+                        limit: 500,
+                        ..Query::default()
+                    },
+                )?;
+                Ok(found.rows.into_iter().map(|row| row.id).collect::<Vec<_>>())
+            })
+        })
+        .await
+        .ok()?;
+    let at = rows.iter().position(|id| id == book)?;
+    rows.get(at + 1).cloned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

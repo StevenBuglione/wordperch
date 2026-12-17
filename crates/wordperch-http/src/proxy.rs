@@ -72,6 +72,11 @@ impl Upstream {
         self
     }
 
+    /// The secret Kotlin's internal calls carry, both ways.
+    pub(crate) fn internal_secret(&self) -> Option<&str> {
+        self.secret.as_deref()
+    }
+
     /// Asks Kotlin to drop memory another process's write made stale (`POST /internal/invalidate`), trying a few
     /// times. Whether Kotlin confirmed it.
     pub(crate) async fn invalidate(&self, body: &serde_json::Value) -> bool {

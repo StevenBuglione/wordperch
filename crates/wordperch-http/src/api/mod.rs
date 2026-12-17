@@ -27,6 +27,7 @@ mod limit;
 mod lists;
 mod oidc;
 mod owner;
+mod prepare;
 mod reading;
 mod sessions;
 mod setup;
@@ -104,6 +105,8 @@ pub struct Api {
     /// Kotlin's `accessWritten`: when this process last confirmed each reader's offline access to a book, by
     /// `principal\nwork` (S9).
     access_written: std::sync::Mutex<std::collections::HashMap<String, i64>>,
+    /// Preparing books: the files fetched and verified, the originals kept, pages drawn and one-time links (M6).
+    prepare: prepare::State,
 }
 
 /// Which of Rust's routes a request names, with its path parameter.
@@ -184,6 +187,7 @@ fn segment(raw: &str) -> Option<String> {
 
 impl Api {
     pub(crate) fn new(config: ApiConfig, base: String, upstream: Upstream) -> Self {
+        let config_assets = config.assets.clone();
         let served = Arc::new(AtomicBool::new(false));
         let mut ready = upstream.ready_signal();
         let reset = served.clone();
@@ -215,6 +219,7 @@ impl Api {
             library_setup: tokio::sync::Mutex::new(()),
             format_checked,
             access_written: std::sync::Mutex::default(),
+            prepare: prepare::State::new(config_assets),
         }
     }
 
@@ -246,6 +251,13 @@ impl Api {
     pub(crate) fn start(self: &Arc<Self>) {
         oidc::spawn_rounds(self);
         catalog_sync::spawn(self);
+        prepare::start(self);
+    }
+
+    /// The loopback router for Kotlin's calls to the front door (`/internal/prepare`), with the secret they carry.
+    pub(crate) fn internal(self: &Arc<Self>) -> Option<axum::Router> {
+        let secret = self.upstream.internal_secret()?;
+        Some(prepare::internal::router(self.clone(), secret.to_owned()))
     }
 
     /// Whether `request` names a route Rust has taken over and carries no `Authorization` header.

@@ -32,6 +32,9 @@ pub(crate) struct Kotlin {
     /// `WORDPERCH_KOTLIN_OFF`: the background runners Rust runs instead (`provider-sessions`, `catalog-sync-runs` and
     /// `sign-in-wall` while Rust answers its routes), or `None` to leave the variable as the environment has it.
     pub(crate) off: Option<String>,
+    /// Where Kotlin reaches the front door's own hooks (`WORDPERCH_FRONT_DOOR_URL`): set while Rust answers its
+    /// routes, so Kotlin's `originals` switch sends every book it would prepare there.
+    pub(crate) front_door: Option<String>,
 }
 
 impl Kotlin {
@@ -46,6 +49,9 @@ impl Kotlin {
             .kill_on_drop(true);
         if let Some(off) = &self.off {
             command.env("WORDPERCH_KOTLIN_OFF", off);
+        }
+        if let Some(front_door) = &self.front_door {
+            command.env("WORDPERCH_FRONT_DOOR_URL", front_door);
         }
         if std::env::var_os("WORDPERCH_LOCAL_PORT").is_none() {
             command.env("WORDPERCH_LOCAL_PORT", self.public_port.to_string());

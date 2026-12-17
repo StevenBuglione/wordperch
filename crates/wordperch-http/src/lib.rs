@@ -49,6 +49,8 @@ pub struct FrontDoor {
     pub upstream: Upstream,
     /// The account routes Rust answers, or `None` to pass them all to Kotlin.
     pub api: Option<api::ApiConfig>,
+    /// A loopback listener for Kotlin's calls to Rust (`/internal/prepare`), served while Rust answers its routes.
+    pub internal: Option<std::net::TcpListener>,
 }
 
 /// The front door as an axum router: one handler that answers or passes on every request.
@@ -58,6 +60,9 @@ pub fn router(front: FrontDoor) -> Router {
         api: front.api.map(|config| {
             let api = Arc::new(api::Api::new(config, front.base.clone(), front.upstream.clone()));
             api.start();
+            if let (Some(listener), Some(internal)) = (front.internal, api.internal()) {
+                serve_internal(listener, internal);
+            }
             api
         }),
         base: front.base,
@@ -74,6 +79,23 @@ struct Shared {
     reader: reader::Reader,
     upstream: Upstream,
     api: Option<Arc<api::Api>>,
+}
+
+/// Serves Kotlin's calls to Rust on their own loopback listener, never the public one.
+fn serve_internal(listener: std::net::TcpListener, router: Router) {
+    tokio::spawn(async move {
+        let listener = listener
+            .set_nonblocking(true)
+            .and_then(|()| tokio::net::TcpListener::from_std(listener));
+        match listener {
+            Ok(listener) => {
+                if let Err(error) = axum::serve(listener, router).await {
+                    tracing::error!(%error, "The internal listener stopped");
+                }
+            }
+            Err(error) => tracing::error!(%error, "The internal listener could not start"),
+        }
+    });
 }
 
 async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
@@ -156,6 +178,7 @@ mod tests {
             },
             upstream: Upstream::new(9, waiting),
             api: None,
+            internal: None,
         });
         let request = Request::post("/internal/invalidate")
             .header("x-wordperch-internal", "x")

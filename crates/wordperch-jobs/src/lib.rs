@@ -171,3 +171,43 @@ pub fn submit(
     )?;
     Ok(id.to_owned())
 }
+
+/// Whether a job of `kind` on `subject` finished, failed or was cancelled at `since` or later (`finishedSince`).
+fn finished_since(db: &Connection, kind: &str, subject: &str, since: i64) -> rusqlite::Result<bool> {
+    Ok(db
+        .query_row(
+            "SELECT 1 FROM server_job WHERE kind=? AND subject=? AND finished_at >= ? LIMIT 1",
+            params![kind, subject, since],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
+/// Whether [`submit_unless_finished`] would queue a job: none on `subject` is open, and none ended in the last
+/// `within` seconds (`Jobs.wants`).
+pub fn wants(db: &Connection, kind: &str, subject: &str, within: i64, now: i64) -> rusqlite::Result<bool> {
+    Ok(open_state(db, kind, subject)?.is_none() && !finished_since(db, kind, subject, now - within)?)
+}
+
+/// [`submit`] with `unlessFinishedWithin`: nothing is queued, and `None` answered, when a job on `subject` ended in
+/// the last `within` seconds and none is open.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Kotlin's `submit` with its `unlessFinishedWithin`"
+)]
+pub fn submit_unless_finished(
+    db: &Connection,
+    id: &str,
+    kind: &str,
+    subject: &str,
+    title: &str,
+    principal: Option<&str>,
+    within: i64,
+    now: i64,
+) -> rusqlite::Result<Option<String>> {
+    if open_state(db, kind, subject)?.is_none() && finished_since(db, kind, subject, now - within)? {
+        return Ok(None);
+    }
+    submit(db, id, kind, subject, title, principal, now).map(Some)
+}

@@ -18,6 +18,7 @@ pub mod feedback;
 pub mod inbox;
 pub mod marks;
 pub mod position;
+pub mod prepared;
 pub mod remote;
 pub mod shared;
 pub mod stats;

@@ -31,7 +31,7 @@ use super::account::Stop;
 use super::catalog::{Reader, Upstream, current, library_failed, with_upstream_and};
 
 /// The chapter key of a series' only book (`WHOLE_SERIES`): such a book stands for its whole series.
-const WHOLE_SERIES: &str = "0";
+pub(super) const WHOLE_SERIES: &str = "0";
 
 /// How long a confirmation of offline access holds before the next one is written (`rememberAccess`).
 const REMEMBER_SECONDS: i64 = 600;
@@ -54,12 +54,12 @@ pub(super) struct Opened {
     pub(super) live: Option<ProgressLocator>,
 }
 
-fn refused(code: &'static str) -> Stop {
+pub(super) fn refused(code: &'static str) -> Stop {
     Stop::Fail(Error::Failure(code))
 }
 
 /// `CopyHidden` with no other copy to try: this reader can't open the book through the active library.
-fn hidden() -> Stop {
+pub(super) fn hidden() -> Stop {
     refused("book_not_found")
 }
 
@@ -100,7 +100,7 @@ pub(super) async fn checked_edition(
 }
 
 /// Whether the reader holds a loan of this book, which Kotlin reads through the lender's access.
-fn lent(db: &Connection, principal: &str, book: &str) -> wordperch_accounts::Result<bool> {
+pub(super) fn lent(db: &Connection, principal: &str, book: &str) -> wordperch_accounts::Result<bool> {
     Ok(db
         .query_row(
             "SELECT 1 FROM book_loan WHERE borrower_id=? AND book_id=? AND ended_at IS NULL",
@@ -174,7 +174,7 @@ async fn readable_book(api: &Arc<Api>, reader: &Reader, book: &str, live: bool) 
 /// `ownBook` for the active library's copy, then `ownCopy`'s checks, the action `access` asks for and `ownCopy`'s
 /// closing `stillCurrent`.
 async fn own_book(api: &Arc<Api>, reader: &Reader, book: &str, access: Access) -> Result<Opened, Stop> {
-    let Own { upstream, title, .. } = own_copy(api, reader, book).await?;
+    let (Own { upstream, title, .. }, _) = own_copy(api, reader, book, false).await?;
     let live = match access {
         Access::Open => None,
         Access::Read { live } => {
@@ -195,12 +195,15 @@ async fn own_book(api: &Arc<Api>, reader: &Reader, book: &str, access: Access) -
 
 /// What `ownCopy` hands its action: the reader's Kavita account, the copy's series and the book's chapter in it
 /// (`WHOLE_SERIES` for the series' only book), and the book's title.
-struct Own {
-    upstream: Upstream,
-    series: Series,
-    chapter: String,
-    title: String,
+pub(super) struct Own {
+    pub(super) upstream: Upstream,
+    pub(super) series: Series,
+    pub(super) chapter: String,
+    pub(super) title: String,
 }
+
+/// A series' books in reading order, asked for alongside the reader's account when the caller will need them.
+pub(super) type Order = Option<Result<Vec<String>, Failure>>;
 
 /// Kotlin's `withBook` with the cover as its action (`cover`, `displayCover`): the book's own cover when it is one of
 /// several in its series, else the series' cover, asked once the reader may open the book. Kavita refusing the
@@ -211,12 +214,15 @@ pub(super) async fn book_cover(api: &Arc<Api>, reader: &Reader, book: &str) -> R
         return Err(Stop::Forward);
     }
     open_loan(api, reader, book).await?;
-    let Own {
-        upstream,
-        series,
-        chapter,
-        ..
-    } = own_copy(api, reader, book).await?;
+    let (
+        Own {
+            upstream,
+            series,
+            chapter,
+            ..
+        },
+        _,
+    ) = own_copy(api, reader, book, false).await?;
     let chapter = (chapter != WHOLE_SERIES).then_some(chapter.as_str());
     let cover = match upstream.kavita.cover(&upstream.key, &series.id, chapter).await {
         Ok(cover) => cover,
@@ -228,7 +234,8 @@ pub(super) async fn book_cover(api: &Arc<Api>, reader: &Reader, book: &str) -> R
 }
 
 /// `ownBook` for the active library's copy, then `ownCopy` up to its action: the reader may open the book there.
-async fn own_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Own, Stop> {
+/// With `order`, the series' books in reading order are asked for in the same round trip.
+pub(super) async fn own_copy(api: &Arc<Api>, reader: &Reader, book: &str, order: bool) -> Result<(Own, Order), Stop> {
     let (b, c) = (book.to_owned(), reader.connection.clone());
     let found = api
         .db(move |store| {
@@ -246,13 +253,16 @@ async fn own_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Own, St
         .await?;
     let (copy, listed) = found.ok_or_else(hidden)?;
     let series = copy.series.clone();
-    let reached = with_upstream_and(
-        api,
-        reader,
-        |kavita, key| async move { kavita.series(&key, &series).await },
-    )
+    let reached = with_upstream_and(api, reader, |kavita, key| async move {
+        if order {
+            let (detail, files) = tokio::join!(kavita.series(&key, &series), kavita.reading_order(&key, &series));
+            (detail, Some(files))
+        } else {
+            (kavita.series(&key, &series).await, None)
+        }
+    })
     .await;
-    let (upstream, detail) = match reached {
+    let (upstream, (detail, files)) = match reached {
         Err(Stop::Library("upstream_not_found")) => return Err(hidden()),
         other => other?,
     };
@@ -268,12 +278,15 @@ async fn own_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Own, St
         return Err(hidden());
     }
     let title = listed.map_or_else(|| detail.name.clone(), |l| l.title);
-    Ok(Own {
-        upstream,
-        series: detail,
-        chapter: copy.chapter,
-        title,
-    })
+    Ok((
+        Own {
+            upstream,
+            series: detail,
+            chapter: copy.chapter,
+            title,
+        },
+        files,
+    ))
 }
 
 /// The copy's series as Kavita answered: some of Kavita's per-item checks refuse a current key, so a refusal or a
@@ -310,7 +323,7 @@ async fn live_place(api: &Arc<Api>, upstream: &Upstream, connection: &str, book:
 
 /// `rememberAccess`: the library confirmed the reader may read `work`; written at most every ten minutes per reader
 /// and book by this process, as Kotlin's own memory does (S9: either server writing it is as good).
-async fn remember(api: &Arc<Api>, principal: &str, work: &str, title: &str) -> Result<(), Stop> {
+pub(super) async fn remember(api: &Arc<Api>, principal: &str, work: &str, title: &str) -> Result<(), Stop> {
     let now = now();
     let key = format!("{principal}\n{work}");
     let last = api
@@ -333,7 +346,7 @@ async fn remember(api: &Arc<Api>, principal: &str, work: &str, title: &str) -> R
 }
 
 /// `forgetAccess`: the library refused the reader `work`, so they may no longer read it offline.
-async fn forget(api: &Arc<Api>, principal: &str, work: &str) -> Result<(), Stop> {
+pub(super) async fn forget(api: &Arc<Api>, principal: &str, work: &str) -> Result<(), Stop> {
     api.access_written
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)

@@ -1,10 +1,9 @@
 //! A reader's own things in one book, behind the per-book access check (Kotlin `Library.withBook`): its notes,
 //! bookmarks, notes waiting for review and loans, and marking, starting over, correcting a finish, feedback about it
 //! and its Kavita reading lists (`content/CatalogRoutes.kt`, `display/DisplayRoutes.kt`, `library/AccountRoutes.kt`).
-//! Making a note, a TV's draft or a bookmark is here too, for a book that has an edition already.
+//! Making a note, a TV's draft or a bookmark is here too; a book with no edition yet is prepared first (M6).
 //!
-//! A book with no edition yet goes to Kotlin before anything is read or written: making one prepares the book first
-//! (M6). A book another reader lent this one goes to Kotlin as it does for the reading routes ([`with_book`]),
+//! A book another reader lent this one goes to Kotlin as it does for the reading routes ([`with_book`]),
 //! except for its loans, which are read from the database alone. Every route refuses in Kotlin's order, with the
 //! private headers once or twice as Kotlin sends them (see [`Private`]).
 
@@ -189,20 +188,6 @@ async fn book_bookmarks(api: &Arc<Api>, parts: &Parts, display: bool, book: Stri
     Ok(ok(&json!({ "bookmarks": listed })))
 }
 
-/// A note, draft or bookmark goes on the book's edition, which Kotlin makes when there is none (M6): such a book
-/// goes to Kotlin before anything is read or written for it.
-async fn edition_exists(api: &Arc<Api>, book: &str) -> Result<(), Stop> {
-    let b = book.to_owned();
-    if api
-        .db(move |store| store.read(|db| Ok(notes::has_edition(db, &b)?)))
-        .await?
-    {
-        Ok(())
-    } else {
-        Err(Stop::Forward)
-    }
-}
-
 /// `trustedMutation`, the library and a TV's cookie, then the body: all before the reply is private.
 async fn write_request<T: serde::de::DeserializeOwned>(
     api: &Arc<Api>,
@@ -218,13 +203,16 @@ async fn write_request<T: serde::de::DeserializeOwned>(
     Ok((token, input))
 }
 
-/// The reader's edition of `book` (`loadEditionSummaries`' choice); one gone since [`edition_exists`] looked is
-/// Kotlin's to make again.
+/// The reader's edition of `book` (`loadEditionSummaries`' choice), or the book prepared now when it has none.
 async fn edition(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<String, Stop> {
     let (p, b) = (reader.grant.id.clone(), book.to_owned());
-    api.db(move |store| store.read(|db| Ok(notes::edition_for(db, &p, &b)?)))
-        .await?
-        .ok_or(Stop::Forward)
+    let found = api
+        .db(move |store| store.read(|db| Ok(notes::edition_for(db, &p, &b)?)))
+        .await?;
+    match found {
+        Some(edition) => Ok(edition),
+        None => Ok(super::prepare::prepare(api, reader, book, true).await?.edition_id),
+    }
 }
 
 /// The note's place, checked against the edition's own text, with the server's chapter for it.
@@ -240,7 +228,6 @@ fn placed(db: &Connection, edition: &str, input: &notes::Input) -> wordperch_acc
 
 /// `POST /books/{id}/notes` and its TV twin: a highlight, with the reader's words if any.
 async fn add_note(api: &Arc<Api>, call: &mut Call, display: bool, book: String) -> Result<Response, Stop> {
-    edition_exists(api, &book).await?;
     let (token, input): (_, notes::Input) = write_request(api, call, display, 16_000).await?;
     notes::validate(&input)?;
     let reader = reader(api, token, display).await?;
@@ -262,7 +249,6 @@ async fn add_note(api: &Arc<Api>, call: &mut Call, display: bool, book: String) 
 
 /// `POST /display/books/{id}/note-drafts`: a note the TV heard, kept for the reader to finish on another device.
 async fn add_draft(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Response, Stop> {
-    edition_exists(api, &book).await?;
     let (token, input): (_, notes::Input) = write_request(api, call, true, 16_000).await?;
     notes::validate(&input)?;
     if input.id.is_none() {
@@ -290,7 +276,6 @@ async fn add_draft(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Resp
 
 /// `POST /books/{id}/bookmarks` and its TV twin: a place in the book's own text, or how far down a scanned page.
 async fn add_bookmark(api: &Arc<Api>, call: &mut Call, display: bool, book: String) -> Result<Response, Stop> {
-    edition_exists(api, &book).await?;
     let (token, input): (_, bookmarks::Input) = write_request(api, call, display, 4_000).await?;
     bookmarks::validate(&input)?;
     let reader = reader(api, token, display).await?;
