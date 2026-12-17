@@ -1,5 +1,6 @@
 """Exercise both Android note editors against a disposable reader and a new AVD."""
 import argparse
+import base64
 import json
 from pathlib import Path
 import re
@@ -96,6 +97,23 @@ class Editor(Device):
         raw = prefs.findtext("string[@name='notes.waiting." + who + "']")
         return json.loads(raw) if raw else []
 
+    def select_all(self):
+        # adb input keycombination drops the Ctrl modifier in Flutter on API 36.
+        # Use Android's virtual USB keyboard in this disposable AVD instead.
+        commands = [
+            dict(command="register", name="Notebook fixture", vid=1234, pid=5678, bus="usb",
+                 configuration=[dict(type="UI_SET_EVBIT", data=["EV_KEY"]),
+                                dict(type="UI_SET_KEYBIT", data=["KEY_LEFTCTRL", "KEY_A", "KEY_Q"])]),
+            dict(command="delay", duration=1200),
+        ]
+        for key, down in (("KEY_LEFTCTRL", 1), ("KEY_A", 1), ("KEY_A", 0), ("KEY_LEFTCTRL", 0)):
+            commands.append(dict(command="inject", events=["EV_KEY", key, down, "EV_SYN", "SYN_REPORT", 0]))
+            commands.append(dict(command="delay", duration=120))
+        payload = "\n".join(json.dumps(dict(id=1, **c)) for c in commands)
+        data = base64.b64encode(payload.encode()).decode()
+        self.shell("echo", data, "|", "base64", "-d", "|", "uinput", "-")
+        time.sleep(.5)
+
     def offline(self, original):
         self.rotate(0)
         self.tap("Edit note")
@@ -104,11 +122,20 @@ class Editor(Device):
         current, _ = self.wait(first, re.escape(first) + "|" + re.escape(original["body"]))
         if current == first:
             self.wait(last)
-        # Type at the initial caret. Both paragraphs must survive reconnect.
-        prefix = "Edited "
-        expected = prefix + original["body"]
-        self.shell("input", "text", prefix.replace(" ", "%s"))
-        self.wait(prefix + current)
+        # Exercise Select All on the existing AppFlowy paragraphs with the
+        # Android keyboard open. A composing word must not absorb the shortcut.
+        self.select_all()
+        self.capture("select-all")
+        self.keys("DEL")
+        self.shell("input", "text", "Edited%soffline")
+        self.keys("ENTER")
+        self.shell("input", "text", "Second%sthought")
+        expected = "Edited offline\nSecond thought"
+        if current == first:
+            self.wait("Edited offline")
+            self.wait("Second thought")
+        else:
+            self.wait(expected)
         port = "tcp:" + self.wp.origin.split(":")[-1]
         self.adb("reverse", "--remove", port)
         try:
