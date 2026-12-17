@@ -82,6 +82,11 @@ tasks.test {
         jvmArgumentProviders += CommandLineArgumentProvider { listOf("-Dfixture.$name=${configuration.singleFile}") }
     }
     systemProperty("wordperch.projectRoot", rootProject.projectDir.absolutePath)
+    // CryptoVectorsTest checks the Rust crate's fixture; `-Pwordperch.test.writeCryptoVectors=true` makes its Kotlin part again.
+    inputs.dir(rootProject.file("tests/fixtures/crypto")).withPropertyName("cryptoVectors").withPathSensitivity(PathSensitivity.RELATIVE)
+    val writeCryptoVectors = providers.gradleProperty("wordperch.test.writeCryptoVectors")
+    writeCryptoVectors.orNull?.let { systemProperty("wordperch.test.writeCryptoVectors", it) }
+    outputs.upToDateWhen { !writeCryptoVectors.isPresent }
     // Claude's live parity check (#175) runs only when every part is named: the engine sockets, and static builds of
     // tools/dev/opencode's egress proxy, volume helper and stand-in Claude. It uses no account.
     // OpenCode's live check (#157) also needs the relay, OpenCode's program, its C library and a free-only lab key.
