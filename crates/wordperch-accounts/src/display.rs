@@ -47,23 +47,6 @@ fn failure(code: &'static str) -> Error {
     Error::Failure(code)
 }
 
-/// A random version 4 UUID, written as Java's `UUID.toString()` writes one.
-fn uuid() -> Result<String> {
-    let mut b = [0_u8; 16];
-    getrandom::fill(&mut b).map_err(|e| Error::Random(e.to_string()))?;
-    b[6] = (b[6] & 0x0f) | 0x40;
-    b[8] = (b[8] & 0x3f) | 0x80;
-    let hex = wordperch_crypto::tokens::to_hex(&b);
-    Ok(format!(
-        "{}-{}-{}-{}-{}",
-        &hex[..8],
-        &hex[8..12],
-        &hex[12..16],
-        &hex[16..20],
-        &hex[20..]
-    ))
-}
-
 /// A new pairing for a TV called `name`.
 pub fn create(db: &Transaction<'_>, name: &str, now: i64) -> Result<Code> {
     prune(db, now)?;
@@ -71,7 +54,7 @@ pub fn create(db: &Transaction<'_>, name: &str, now: i64) -> Result<Code> {
     if pending >= 200 {
         return Err(failure("display_pairing_limit"));
     }
-    let id = uuid()?;
+    let id = crate::uuid()?;
     let proof = secret_token()?;
     for _ in 0..5 {
         let code = wordperch_crypto::tokens::pairing_code().map_err(|e| Error::Random(e.to_string()))?;
@@ -277,7 +260,7 @@ fn prune(db: &Connection, now: i64) -> Result<()> {
 mod tests {
     #[test]
     fn uuids_look_like_java() {
-        let id = super::uuid().unwrap();
+        let id = crate::uuid().unwrap();
         let shape = regex_lite(&id);
         assert!(shape, "{id}");
     }

@@ -9,6 +9,7 @@
 use workspace_hack as _;
 
 pub mod display;
+pub mod keys;
 pub mod owner;
 pub mod permissions;
 pub mod reader;
@@ -56,4 +57,21 @@ pub fn token_shaped(token: &str) -> bool {
 
 pub(crate) fn secret_token() -> Result<String> {
     wordperch_crypto::tokens::secret_token().map_err(|e| Error::Random(e.to_string()))
+}
+
+/// A random version 4 UUID, written as Java's `UUID.toString()` writes one.
+pub(crate) fn uuid() -> Result<String> {
+    let mut b = [0_u8; 16];
+    getrandom::fill(&mut b).map_err(|e| Error::Random(e.to_string()))?;
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    let hex = wordperch_crypto::tokens::to_hex(&b);
+    Ok(format!(
+        "{}-{}-{}-{}-{}",
+        &hex[..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..]
+    ))
 }

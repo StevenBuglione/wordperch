@@ -38,14 +38,9 @@ pub(crate) fn private_json<T: Serialize>(status: StatusCode, value: &T) -> Respo
     response
 }
 
-/// Kotlin's `call.error(status, code)`: private, with `{"code": …}`. A 429 carries the private headers twice:
-/// Kotlin's status handler for 429 adds them again to a reply that already has them.
+/// Kotlin's `call.error(status, code)`: private, with `{"code": …}`.
 pub(crate) fn error(status: StatusCode, code: &str) -> Response {
-    let mut reply = private_json(status, &serde_json::json!({ "code": code }));
-    if status == StatusCode::TOO_MANY_REQUESTS {
-        private(reply.headers_mut());
-    }
-    reply
+    private_json(status, &serde_json::json!({ "code": code }))
 }
 
 /// An unhandled exception in Kotlin: 500 with its message as plain text.

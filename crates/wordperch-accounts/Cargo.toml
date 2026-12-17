@@ -17,6 +17,7 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 wordperch-crypto = { path = "../wordperch-crypto" }
+wordperch-domain = { path = "../wordperch-domain" }
 wordperch-store = { path = "../wordperch-store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 

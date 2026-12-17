@@ -160,7 +160,7 @@ class FrontDoorTest {
             assertEquals(HttpStatusCode.BadRequest, it.status); assertTrue("\"reader_required\"" in it.bodyAsText())
         }
         // One session's study work: study alone, no book, a verifier in standard Base64.
-        val verifier = "A".repeat(42) + "+/="
+        val verifier = "A".repeat(41) + "+/="
         for (body in listOf("""{"scopes":["study","catalog"],"reader":"one","session":"$verifier"}""",
                 """{"scopes":["study"],"reader":"one","book":"b","session":"$verifier"}""",
                 """{"scopes":["study"],"reader":"one","session":"short="}""")) {

@@ -10,6 +10,7 @@
 
 mod display;
 mod failure;
+mod keys;
 mod limit;
 mod sessions;
 mod setup;
@@ -67,6 +68,11 @@ enum Route {
     DisplayDisconnect,
     DevicesList,
     DeviceRevoke(String),
+    AdminKeys,
+    AdminKeyCreate,
+    AdminKeyRevoke(String),
+    ReaderKeyCreate,
+    ReaderKeyRevoke(String),
 }
 
 impl Route {
@@ -153,6 +159,11 @@ impl Api {
             Route::DisplayDisconnect => Ok(display::disconnect(self, request).await),
             Route::DevicesList => display::list(self, request).await,
             Route::DeviceRevoke(id) => display::revoke(self, request, id).await,
+            Route::AdminKeys => Ok(keys::admin_list(self, request).await),
+            Route::AdminKeyCreate => Ok(keys::admin_create(self, request).await),
+            Route::AdminKeyRevoke(id) => Ok(keys::admin_revoke(self, request, id).await),
+            Route::ReaderKeyCreate => keys::reader_create(self, request).await,
+            Route::ReaderKeyRevoke(id) => keys::reader_revoke(self, request, id).await,
         }?;
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),
@@ -173,6 +184,15 @@ impl Api {
             (&Method::GET, "display") => Route::DisplayCurrent,
             (&Method::DELETE, "display") => Route::DisplayDisconnect,
             (&Method::GET, "devices") => Route::DevicesList,
+            (&Method::GET, "admin/keys") => Route::AdminKeys,
+            (&Method::POST, "admin/keys") => Route::AdminKeyCreate,
+            (&Method::POST, "me/keys") => Route::ReaderKeyCreate,
+            (&Method::DELETE, key) if key.starts_with("admin/keys/") => {
+                Route::AdminKeyRevoke(segment(key.strip_prefix("admin/keys/")?)?)
+            }
+            (&Method::DELETE, key) if key.starts_with("me/keys/") => {
+                Route::ReaderKeyRevoke(segment(key.strip_prefix("me/keys/")?)?)
+            }
             (&Method::POST, pairing) if pairing.starts_with("pairings/") => {
                 let (id, action) = pairing.strip_prefix("pairings/")?.split_once('/')?;
                 let id = segment(id)?;
