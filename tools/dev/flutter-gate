@@ -10,14 +10,20 @@ fi
 export CI=true FLUTTER_SUPPRESS_ANALYTICS=true
 log=$(mktemp)
 trap 'rm -f -- "$log"' EXIT
-tools/dev/gradlew --no-daemon --continue check \
+# Print how long each check took, so a slow gate shows where the time went.
+timed() {
+  local start=$SECONDS
+  "$@"
+  printf '== flutter-gate: %s took %ss\n' "$*" $((SECONDS - start))
+}
+timed tools/dev/gradlew --no-daemon --continue check \
   :services:server:distZip "$@" | tee "$log"
 grep -q '^BUILD SUCCESSFUL' "$log"
-tools/dev/rust-gate
-tools/dev/flutter-review check
-tools/dev/flutter-reader
-tools/dev/flutter-native android
-tools/dev/rust-gate conformance
+timed tools/dev/rust-gate
+timed tools/dev/flutter-review check
+timed tools/dev/flutter-reader
+timed tools/dev/flutter-native android
+timed tools/dev/rust-gate conformance
 for file in apps/flutter/build/{reader/main.dart.js,native/android/reader.apk}; do
   if [[ ! -s $file || ! $file -nt $log ]]; then
     echo "Missing or stale Flutter output: $file" >&2

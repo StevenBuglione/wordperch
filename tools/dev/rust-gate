@@ -22,7 +22,14 @@ config=${XDG_CONFIG_HOME:-$HOME/.config}/wordperch/rust.env
 root=${RUST_BUILD_ROOT:-${XDG_CACHE_HOME:-$HOME/.cache}/wordperch/rust}
 export CARGO_BUILD_BUILD_DIR=$root/build/gate-$(pwd | sha256sum | cut -c1-12)
 export CARGO_TARGET_DIR=$root/gate-target CARGO_TERM_COLOR=never CARGO_INCREMENTAL=0
-step() { printf '\n== %s\n' "$*"; }
+# Each step names itself and how long the one before it took, so a slow gate shows where the time went.
+started=$SECONDS last=$SECONDS last_step=
+step() {
+  [[ -n $last_step ]] && printf '== %s took %ss\n' "$last_step" $((SECONDS - last))
+  last=$SECONDS last_step=$*
+  printf '\n== %s\n' "$*"
+}
+trap '[[ -n $last_step ]] && printf "== %s took %ss (rust-gate %ss in all)\n" "$last_step" $((SECONDS - last)) $((SECONDS - started))' EXIT
 if [[ ${1:-} == conformance ]]; then
   # The suite and comparison runner, built with the shipping toolchain, against disposable servers: the Kotlin server
   # alone and behind the Rust front door, on copies of one install, must answer and write alike.
