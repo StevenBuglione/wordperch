@@ -188,6 +188,14 @@ def run(arg):
     subprocess.run([*SSH, target, f"mkdir -p {shlex.quote(where)}"], check=True)
     subprocess.run(["rsync", "-a", "--from0", "--files-from=-", "-e", " ".join(SSH), "./", f"{target}:{where}/"],
                    cwd=REPO, input=files, check=True)
+    # rsync only adds and updates files. Remove the ones a later revision deleted, or a reused builder
+    # directory keeps building them (a deleted Gradle script plugin still breaks the build there).
+    gone = subprocess.run(["git", "log", "--diff-filter=D", "--name-only", "-z", "--format="], cwd=REPO,
+                          capture_output=True, check=True).stdout
+    stale = sorted(set(gone.split(b"\0")) - set(files.split(b"\0")) - {b""})
+    if stale:
+        remove = "xargs -0 -r sh -c 'for p; do [ -d \"$p\" ] || rm -f -- \"$p\"; done' sh"
+        subprocess.run([*SSH, target, f"cd {shlex.quote(where)} && {remove}"], input=b"\0".join(stale), check=True)
     env = " ".join(f"{k}={shlex.quote(str(v))}" for k, v in m.get("env", {}).items())
     code = execute(arg.machine, m, f"cd {shlex.quote(where)} && {env + ' ' if env else ''}{shlex.join(command)}")
     for path in arg.back:
