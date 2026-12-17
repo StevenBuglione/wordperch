@@ -1,5 +1,5 @@
 import '../data/api.dart';
-import '../data/discovery.dart' show items;
+import '../data/api/models.g.dart' as wire;
 
 const readingTasks = {
   'explain': 'Explain',
@@ -16,14 +16,14 @@ final freeModelId = RegExp(
 /// Mirrors shared/core study/providers/Capabilities.kt. A familiar label or
 /// task alone never makes a personal account eligible for Automatic.
 class ReadingModel {
-  ReadingModel(Json v)
-    : id = v['id'] as String,
-      label = v['label'] as String,
-      service = v['service'] as String,
-      destination = v['destination'] as String,
-      billing = v['billing'] as String? ?? 'local',
-      ready = (v['status'] ?? 'ready') == 'ready',
-      tasks = (v['tasks'] as List).cast<String>();
+  ReadingModel(wire.ModelOption v)
+    : id = v.id,
+      label = v.label,
+      service = v.service,
+      destination = v.destination,
+      billing = v.billing ?? 'local',
+      ready = (v.status ?? 'ready') == 'ready',
+      tasks = v.tasks;
   final String id, label, service, destination, billing;
   final bool ready;
   final List<String> tasks;
@@ -50,33 +50,33 @@ class ReadingModel {
 }
 
 class ModelSettings {
-  ModelSettings(Json value)
-    : revision = value['revision'] as int? ?? 0,
-      settings = value['settings'] as Json? ?? const {},
-      models = items(value, 'models').map(ReadingModel.new).toList(),
-      automatic = value['automaticModelId'] as String?,
-      reviews = items(value, 'reviews'),
-      usage = value['usage'] as Json?,
-      recent = items(value, 'recent'),
-      localState = value['localState'] as String? ?? 'unconfigured';
+  /// Decodes a reply of the reader's intelligence settings strictly.
+  ModelSettings(Json value) : this.from(wire.IntelligenceState.fromJson(value));
+  ModelSettings.from(wire.IntelligenceState value)
+    : revision = value.revision ?? 0,
+      settings = value.settings ?? const wire.IntelligencePreferences(),
+      models = [...?value.models?.map(ReadingModel.new)],
+      automatic = value.automaticModelId,
+      reviews = value.reviews ?? const [],
+      usage = value.usage,
+      recent = value.recent ?? const [],
+      localState = value.localState ?? 'unconfigured';
   final int revision;
-  final Json settings;
+  final wire.IntelligencePreferences settings;
   final List<ReadingModel> models;
   final String? automatic;
   final String localState;
-  final List<Json> reviews, recent;
-  final Json? usage;
-  bool get freeOnly => settings['openRouterFreeOnly'] != false;
-  String? get freeModel => settings['openRouterFreeModel'] as String?;
-  bool get accepted => settings['openRouterFreeAcceptedAt'] is int;
-  String get defaultModel => settings['defaultModel'] as String? ?? 'auto';
+  final List<wire.ModelReview> reviews;
+  final List<wire.ModelReceipt> recent;
+  final wire.UsageSummary? usage;
+  bool get freeOnly => settings.openRouterFreeOnly;
+  String? get freeModel => settings.openRouterFreeModel;
+  bool get accepted => settings.openRouterFreeAcceptedAt != null;
+  String get defaultModel => settings.defaultModel ?? 'auto';
   String? get autoId => automatic ?? models.firstOrNull?.id;
-  bool get rankFavorites => settings['rankFavorites'] == true;
-  List<String> get favorites =>
-      (settings['favorites'] as List? ?? const []).cast<String>();
-  Map<String, String> get tasks =>
-      (settings['tasks'] as Json? ?? const <String, dynamic>{})
-          .cast<String, String>();
+  bool get rankFavorites => settings.rankFavorites;
+  List<String> get favorites => settings.favorites ?? const [];
+  Map<String, String> get tasks => settings.tasks ?? const {};
   ReadingModel? find(String? id) => models.where((m) => m.id == id).firstOrNull;
   String label(String id) => switch (id) {
     'auto' => 'Automatic',

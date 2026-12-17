@@ -189,7 +189,10 @@ void main() {
       await remote.save(s, {'openRouterFreeModel': 'p-1/a.b:free'});
       expect(inputs.single, {
         'revision': 9,
-        'settings': {...s.settings, 'openRouterFreeModel': 'p-1/a.b:free'},
+        'settings': {
+          ...s.settings.toJson(),
+          'openRouterFreeModel': 'p-1/a.b:free',
+        },
       });
     },
   );

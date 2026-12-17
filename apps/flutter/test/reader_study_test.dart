@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/api/models.g.dart' show ModelOption;
 import 'package:wordperch_playground/data/study.dart';
 import 'package:wordperch_playground/data/study_frames.dart';
 import 'package:wordperch_playground/domain/reading_models.dart';
@@ -388,7 +389,7 @@ void main() {
           input,
           StudyPlan(route),
           StudyPage.read(answer),
-          ReadingModel(other),
+          ReadingModel(ModelOption.fromJson(other)),
           confirm: (plan) async {
             expect(plan.paid, true);
             prompted = true;

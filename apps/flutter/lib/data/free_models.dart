@@ -1,4 +1,6 @@
 import 'api.dart';
+import 'api/calls.g.dart';
+import 'api/models.g.dart';
 
 /// The same revisioned reader preferences that the Kotlin client uses.
 /// A display may observe agreement, but never write it.
@@ -15,13 +17,14 @@ class FreeModels {
     queryParameters: {'terms': 'openrouter'},
   );
 
-  Future<Json> _read() => api.get(Operation.readerIntelligence, reader: reader);
+  Future<IntelligenceState> _read() =>
+      ApiCalls(api).readerIntelligence(reader: reader);
 
   Future<bool> approved() async {
     try {
-      final settings = (await _read())['settings'] as Json;
-      return settings['openRouterFreeOnly'] == false ||
-          settings['openRouterFreeAcceptedAt'] is int;
+      final settings = (await _read()).settings!;
+      return !settings.openRouterFreeOnly ||
+          settings.openRouterFreeAcceptedAt != null;
     } catch (_) {
       return false;
     }
@@ -32,23 +35,22 @@ class FreeModels {
   Future<void> _update(bool accepted) async {
     if (api.isDisplay) throw const ApiFailure(403, 'reader_only');
     final current = await _read();
-    final settings = current['settings'] as Json;
-    if (settings['openRouterFreeOnly'] == false ||
-        (settings['openRouterFreeAcceptedAt'] != null) == accepted) {
+    final settings = current.settings!;
+    if (!settings.openRouterFreeOnly ||
+        (settings.openRouterFreeAcceptedAt != null) == accepted) {
       return;
     }
-    await api.call(
-      Operation.changeReaderIntelligence,
+    await ApiCalls(api).changeReaderIntelligence(
       reader: reader,
-      body: {
-        'revision': current['revision'] as int,
-        'settings': {
-          ...settings,
+      body: IntelligenceChange(
+        revision: current.revision!,
+        settings: IntelligencePreferences.fromJson({
+          ...settings.toJson(),
           'openRouterFreeAcceptedAt': accepted
               ? DateTime.now().millisecondsSinceEpoch ~/ 1000
               : null,
-        },
-      },
+        }),
+      ),
     );
   }
 }

@@ -1,5 +1,4 @@
-import '../data/api.dart';
-import '../data/discovery.dart' show items;
+import '../data/api/models.g.dart' as wire;
 import 'reading_models.dart';
 
 String groupedCount(int n) => n.toString().replaceAllMapped(
@@ -27,22 +26,22 @@ String receiptMoney(int amount, String unit) {
 }
 
 class ModelReceipt {
-  ModelReceipt(Json row)
-    : id = row['id'] as String,
-      task = row['task'] as String,
-      model = row['model'] as String,
-      destination = row['destination'] as String,
-      state = row['state'] as String,
-      time = row['time'] as int,
-      provider = row['provider'] as String?,
-      charge = row['charge'] as String? ?? 'none',
-      input = row['inputTokens'] as int?,
-      output = row['outputTokens'] as int?,
-      cost = row['cost'] as int?,
-      currency = row['currency'] as String?,
-      resolution = row['resolution'] as String?,
-      requestedModel = row['requestedModel'] as String?,
-      compares = row['compares'] as String?;
+  ModelReceipt(wire.ModelReceipt row)
+    : id = row.id,
+      task = row.task,
+      model = row.model,
+      destination = row.destination,
+      state = row.state,
+      time = row.time,
+      provider = row.provider,
+      charge = row.charge?.wire ?? 'none',
+      input = row.inputTokens,
+      output = row.outputTokens,
+      cost = row.cost,
+      currency = row.currency,
+      resolution = row.resolution?.wire,
+      requestedModel = row.requestedModel,
+      compares = row.compares;
   final String id, task, model, destination, state, charge;
   final int time;
   final int? input, output, cost;
@@ -131,20 +130,21 @@ class ModelReceipt {
 }
 
 class UsageSummary {
-  UsageSummary(Json v)
-    : day = v['day'] as int? ?? 0,
-      month = v['month'] as int? ?? 0,
-      daily = v['limits']?['daily'] as int?,
-      monthly = v['limits']?['monthly'] as int?,
-      unpriced = v['unpriced'] as int? ?? 0,
-      spend = items(v, 'spend'),
-      costs = items(v, 'costs');
+  UsageSummary(wire.UsageSummary v)
+    : day = v.day ?? 0,
+      month = v.month ?? 0,
+      daily = v.limits?.daily,
+      monthly = v.limits?.monthly,
+      unpriced = v.unpriced ?? 0,
+      spend = v.spend ?? const [],
+      costs = v.costs ?? const [];
   final int day, month, unpriced;
   final int? daily, monthly;
-  final List<Json> spend, costs;
+  final List<wire.UsageSpend> spend;
+  final List<wire.UsageSummaryCostsItem> costs;
   String get reported => [
     for (final row in costs)
-      '${row['estimated'] == true ? 'About ' : ''}${receiptMoney(row['amount'] as int, row['currency'] as String)}',
+      '${row.estimated == true ? 'About ' : ''}${receiptMoney(row.amount, row.currency)}',
   ].join(', ');
   String? get limitNote {
     final windows = [(day, daily, '24 hours'), (month, monthly, '30 days')];
@@ -154,9 +154,7 @@ class UsageSummary {
       }
     }
     for (final v in spend) {
-      final used = v['spent'] as int,
-          request = v['perTask'] as int,
-          limit = v['daily'] as int;
+      final used = v.spent, request = v.perTask, limit = v.daily;
       if (used + request > limit) {
         return 'Another request could exceed your daily spending limit.';
       }

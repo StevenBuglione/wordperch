@@ -1,4 +1,6 @@
 import 'api.dart';
+import 'api/calls.g.dart';
+import 'api/models.g.dart' show IntelligenceChange, IntelligencePreferences;
 import '../domain/reading_models.dart';
 export '../domain/reading_models.dart';
 
@@ -6,8 +8,8 @@ class ReadingModels {
   const ReadingModels(this.api, this.reader);
   final Api api;
   final String reader;
-  Future<ModelSettings> read() async => ModelSettings(
-    await api.get(Operation.readerIntelligence, reader: reader),
+  Future<ModelSettings> read() async => ModelSettings.from(
+    await ApiCalls(api).readerIntelligence(reader: reader),
   );
   Future<ModelSettings> save(
     ModelSettings current,
@@ -20,13 +22,16 @@ class ReadingModels {
       throw const ApiFailure(400, 'invalid_free_model');
     }
     final next = reset
-        ? {'defaultModel': 'source'}
-        : {...current.settings, ...changes};
-    final response = await api.call(
-      Operation.changeReaderIntelligence,
-      reader: reader,
-      body: {'revision': current.revision, 'settings': next},
+        ? const IntelligencePreferences(defaultModel: 'source')
+        : IntelligencePreferences.fromJson({
+            ...current.settings.toJson(),
+            ...changes,
+          });
+    return ModelSettings.from(
+      await ApiCalls(api).changeReaderIntelligence(
+        reader: reader,
+        body: IntelligenceChange(revision: current.revision, settings: next),
+      ),
     );
-    return ModelSettings(response.object);
   }
 }

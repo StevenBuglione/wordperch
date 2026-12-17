@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/api/models.g.dart' as wire;
 import 'package:wordperch_playground/data/model_usage.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/components.dart';
@@ -19,6 +20,9 @@ const plan = <String, dynamic>{
   'time': 1000000000,
   'charge': 'allowance',
 };
+ModelReceipt receipt(Json v) => ModelReceipt(wire.ModelReceipt.fromJson(v));
+UsageSummary usage(Json v) => UsageSummary(wire.UsageSummary.fromJson(v));
+
 void main() {
   test('precision and carry match the receipt display', () {
     expect(receiptMoney(1, 'USD'), r'less than $0.0001');
@@ -31,12 +35,12 @@ void main() {
   test(
     'unknown cost, estimates, plan allowance, outcome and comparison remain independent',
     () {
-      final original = ModelReceipt(plan);
+      final original = receipt(plan);
       expect(original.planTime, '2001-09-09 01:46 UTC');
       expect(original.uncertain, isTrue);
       expect(original.review, isTrue);
       expect(original.payment, 'Plan allowance, not confirmed');
-      final next = ModelReceipt({
+      final next = receipt({
         ...plan,
         'id': 'def',
         'model': 'B',
@@ -49,7 +53,7 @@ void main() {
       expect(original.comparison([original, next]), contains('B'));
       expect(next.comparison([original, next]), contains('Synthetic model'));
       expect(
-        ModelReceipt({
+        receipt({
           ...plan,
           'charge': 'estimate',
           'currency': 'USD',
@@ -57,41 +61,44 @@ void main() {
         }).payment,
         r'About $0.01 (estimate)',
       );
-      expect(
-        ModelReceipt({...plan, 'state': 'refused'}).payment,
-        'Not charged',
-      );
-      final marked = ModelReceipt({...plan, 'resolution': 'not_charged'});
+      expect(receipt({...plan, 'state': 'refused'}).payment, 'Not charged');
+      final marked = receipt({...plan, 'resolution': 'not_charged'});
       expect(marked.review || marked.uncertain, isFalse);
       expect(marked.outcome, 'Outcome unknown');
     },
   );
   test('reading windows, warnings and provider reservations', () {
     expect(
-      UsageSummary({
+      usage({
         'day': 7,
         'limits': {'daily': 10},
       }).limitNote,
       isNull,
     );
     expect(
-      UsageSummary({
+      usage({
         'day': 8,
         'limits': {'daily': 10},
       }).limitNote,
       contains('8 of 10'),
     );
     expect(
-      UsageSummary({
+      usage({
         'month': 10,
         'limits': {'monthly': 10},
       }).limitNote,
       contains('30 days'),
     );
     expect(
-      UsageSummary({
+      usage({
         'spend': [
-          {'perTask': 20000, 'spent': 88000, 'daily': 100000},
+          {
+            'provider': 'openrouter',
+            'currency': 'USD',
+            'perTask': 20000,
+            'spent': 88000,
+            'daily': 100000,
+          },
         ],
       }).limitNote,
       contains('exceed'),
@@ -108,16 +115,16 @@ void main() {
         return ok(plan);
       },
     );
-    final usage = ModelUsage(api, 'r');
-    await usage.check(ModelReceipt(plan));
-    await usage.check(ModelReceipt(plan), notCharged: true);
+    final store = ModelUsage(api, 'r');
+    await store.check(receipt(plan));
+    await store.check(receipt(plan), notCharged: true);
     for (final row in [
       {...plan, 'state': 'completed'},
       {...plan, 'id': '../id'},
       {...plan, 'charge': 'none'},
     ]) {
       await expectLater(
-        usage.check(ModelReceipt(row), notCharged: true),
+        store.check(receipt(row), notCharged: true),
         throwsA(isA<ApiFailure>()),
       );
     }
@@ -158,7 +165,7 @@ void main() {
                 children: [
                   UsageSection(
                     store,
-                    UsageSummary({
+                    usage({
                       'day': 3,
                       'month': 13,
                       'limits': {'daily': 20},
@@ -167,7 +174,7 @@ void main() {
                         {'amount': 122, 'currency': 'USD'},
                       ],
                     }),
-                    [ModelReceipt(plan)],
+                    [receipt(plan)],
                     reload: () {},
                   ),
                 ],
@@ -180,7 +187,7 @@ void main() {
         expect(find.text('Usage'), findsNothing);
         await expectLater(store.list(), throwsA(isA<ApiFailure>()));
         await expectLater(
-          store.check(ModelReceipt(plan)),
+          store.check(receipt(plan)),
           throwsA(isA<ApiFailure>()),
         );
         expect(calls, 0);

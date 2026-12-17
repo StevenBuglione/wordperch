@@ -14,30 +14,24 @@ typedef Advice = ({ReadingModel model, int useful, int cold, int warm});
 /// Same reviewed Explain pack as shared/core/study/ModelReview.kt. Comparing
 /// unlike cohorts, stale models or ambiguous scores would mislead the reader.
 Map<Priority, Advice> suggestions(ModelSettings state) {
-  final rows = state.reviews.where((r) => r['task'] == 'explain').toList();
+  final rows = state.reviews.where((r) => r.task == 'explain').toList();
   if (rows.length < 2 || rows.length > 8) return {};
-  final cohort = rows.first['cohort'];
-  if (cohort is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(cohort)) {
-    return {};
-  }
+  final cohort = rows.first.cohort;
+  if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(cohort)) return {};
   final options = <String, Advice>{};
   for (final row in rows) {
-    final id = row['modelId'],
-        useful = row['useful'],
-        cold = row['coldP95Ms'],
-        warm = row['warmP95Ms'];
-    if (row['pack'] != 'explain-v1' ||
-        row['cohort'] != cohort ||
-        row['answerable'] != 17 ||
-        row['abstained'] != 7 ||
-        useful is! int ||
+    final id = row.modelId,
+        useful = row.useful,
+        cold = row.coldP95Ms,
+        warm = row.warmP95Ms;
+    if (row.pack != 'explain-v1' ||
+        row.cohort != cohort ||
+        row.answerable != 17 ||
+        row.abstained != 7 ||
         useful < 16 ||
         useful > 17 ||
-        cold is! int ||
         cold <= 0 ||
-        warm is! int ||
         warm <= 0 ||
-        id is! String ||
         options.containsKey(id)) {
       return {};
     }
