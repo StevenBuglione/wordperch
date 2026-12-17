@@ -37,6 +37,7 @@ import wordperch.server.study.*
 import io.ktor.http.CacheControl
 import io.ktor.http.ContentType
 import io.ktor.http.Cookie
+import io.ktor.http.content.EntityTagVersion
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
@@ -48,6 +49,7 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.http.content.CompressedFileType
 import io.ktor.server.http.content.staticFiles
 import io.ktor.server.http.content.LocalPathContent
+import io.ktor.server.plugins.conditionalheaders.ConditionalHeaders
 import io.ktor.server.plugins.partialcontent.PartialContent
 import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
@@ -79,9 +81,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.io.readByteArray
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.File
+import java.io.OutputStream
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.DigestInputStream
+import java.security.MessageDigest
 import java.sql.SQLException
 import java.time.Instant
 import kotlin.io.path.Path
@@ -592,19 +598,38 @@ internal fun Application.wordperch(
                         else -> null
                     }
                 }
+                // Flutter keeps fixed asset names across builds. Revalidate by
+                // content even if the worker is blocked or a rollback restores older files.
+                etag { resource -> (resource as? File)?.readerTag() }
                 // A fresh loader points to immutable, content-hashed Wasm files.
                 cacheControl { file ->
                     when {
                         hashedAsset.matches(file.name) -> listOf(CacheControl.MaxAge(31_536_000, visibility = CacheControl.Visibility.Public), immutable)
-                        file.name == "index.html" || file.extension in setOf("js", "wasm", "json", "bin", "mjs") -> listOf(CacheControl.NoCache(null))
+                        file.readerName().needsRevalidation() -> listOf(CacheControl.NoCache(null))
                         else -> listOf(CacheControl.MaxAge(86_400, visibility = CacheControl.Visibility.Public))
                     }
                 }
-            }
+            }.install(ConditionalHeaders)
         }
     }
 }
 
+
+// Do not memoize by file name, size and mtime. All three can survive a
+// switch of the current release link. Hash each encoded representation
+// separately, including the loader and worker that select a release.
+private fun File.readerTag(): EntityTagVersion? {
+    val asset = readerName()
+    if (hashedAsset.matches(asset) || !asset.needsRevalidation()) return null
+    val digest = MessageDigest.getInstance("SHA-256")
+    DigestInputStream(inputStream(), digest).use { it.transferTo(OutputStream.nullOutputStream()) }
+    return EntityTagVersion(digest.digest().toHexString())
+}
+
+private fun File.readerName() = name.removeSuffix(".gz")
+
+private val revalidatedExtensions = setOf("js", "wasm", "json", "bin", "mjs")
+private fun String.needsRevalidation() = this == "index.html" || substringAfterLast('.') in revalidatedExtensions
 
 /** A build output named by its content hash, such as `6c56c39d16176f79727d.wasm`. */
 private val hashedAsset = Regex("^[0-9a-f]{16,}\\.[a-z0-9.]+$")

@@ -11,6 +11,7 @@ from math import ceil
 import os
 import shutil
 import statistics
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from flutter_shipping import shipping_web
@@ -33,6 +34,18 @@ def verify_assets(origin):
         if asset.endswith(".wasm"):
             assert headers.get_content_type() == "application/wasm"
         assert len(wire) < len(plain) and gzip.decompress(wire) == plain
+        first, zipped = headers["ETag"], compressed_headers["ETag"]
+        assert first and zipped and first != zipped
+        for encoding, tag in (("identity", first), ("gzip", zipped)):
+            conditional = Request(origin + "/reader/" + asset, headers={
+                "Accept-Encoding": encoding, "If-None-Match": tag,
+            })
+            try:
+                response = urlopen(conditional, timeout=10)
+            except HTTPError as error:
+                response = error  # urllib also represents 304 as HTTPError.
+            with response:
+                assert response.status == 304 and not response.read(), (asset, encoding, response.status)
         print(asset, len(plain), "bytes,", len(wire), "on the wire", flush=True)
 
 
