@@ -213,9 +213,11 @@ def install(number, previous):
     old = shell("pm", "path", APP).removeprefix("package:")
     assert re.fullmatch(r"/data/app/[a-zA-Z0-9_=./~-]+/base\.apk", old)
     installed = shell("sha256sum", old).split()[0]
-    expected = {sha256((ROOT / "releases" / str(b) / "preview.apk").read_bytes()).hexdigest()
-                for b in (previous, number) if (ROOT / "releases" / str(b) / "preview.apk").is_file()}
-    assert installed in expected, "the TV has a Preview app this install did not make"
+    # Any earlier Preview build counts, not just the previous one: an update the TV refused (screen off, in use)
+    # leaves it a build or more behind, and Android itself refuses to go back to a lower versionCode.
+    expected = {sha256(release.read_bytes()).hexdigest() for release in (ROOT / "releases").glob("*/preview.apk")
+                if release.parent.name.isdigit() and int(release.parent.name) <= number}
+    assert installed in expected, "the TV has a Preview app this tool did not make"
     if installed == sha256(apk.read_bytes()).hexdigest():
         print("The TV already has build", number, flush=True)
         return
