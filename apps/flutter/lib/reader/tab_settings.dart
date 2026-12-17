@@ -24,7 +24,10 @@ class TabSettings extends StatelessWidget {
     Widget toggle(String field, String label) => SwitchListTile(
       value: prefs.enabled(
         field,
-        fallback: field != 'libraryTabs' && (field != 'labels' || !phone),
+        fallback:
+            field != 'resume' &&
+            field != 'libraryTabs' &&
+            (field != 'labels' || !phone),
       ),
       title: Text(label),
       onChanged: (v) => save(field, v),
@@ -84,7 +87,7 @@ class TabSettings extends StatelessWidget {
           ),
           if (phone) ...[
             toggle('resume', words.settingsResumeTab),
-            if (prefs.enabled('resume') && chats)
+            if (prefs.enabled('resume', fallback: false) && chats)
               toggle('ask', words.settingsAskBesideResume),
           ] else ...[
             toggle('libraryTabs', words.settingsSeriesAuthorsTabs),

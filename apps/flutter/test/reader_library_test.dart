@@ -138,7 +138,7 @@ void main() {
       expect(pages.last.path.contains('/display/'), d.couch);
       expect(find.byType(TextField), findsNothing);
       expect(button('Lists'), findsNothing);
-      expect(find.text('123'), findsOneWidget);
+      expect(find.text('123'), findsNothing);
       expect(find.textContaining('8 of 17 series'), findsOneWidget);
       expect(button('A winter lantern'), findsOneWidget);
       expect(
@@ -146,9 +146,13 @@ void main() {
           of: find.byType(CoverGrid),
           matching: find.text('Arden Vale'),
         ),
-        findsOneWidget,
+        findsNothing,
       );
-      await click(t, 'Reading');
+      await t.tap(find.byTooltip('More filters'));
+      await t.pumpAndSettle();
+      expect(find.text('123'), findsOneWidget);
+      await t.tap(find.text('Reading'));
+      await t.pumpAndSettle();
       expect(pages.last.queryParameters['status'], 'reading');
       await t.tap(find.byTooltip('Sort by Recently added'));
       await t.pumpAndSettle();
@@ -158,8 +162,10 @@ void main() {
       await t.pumpAndSettle();
       expect(pages.last.queryParameters, containsPair('sort', 'title'));
       expect(pages.last.queryParameters, containsPair('status', 'reading'));
-      if (d.mobile && !d.short) await click(t, 'More filters');
-      await click(t, 'Not started');
+      await t.tap(find.byTooltip('More filters'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Not started'));
+      await t.pumpAndSettle();
       expect(pages.last.queryParameters, containsPair('status', 'unread'));
       await click(t, 'Search');
       await t.enterText(find.byType(TextField), 'winter');

@@ -81,6 +81,13 @@ class AskWorkspace extends StatelessWidget {
                     else
                       const Spacer(),
                     ?activityButton,
+                    circle(
+                      words.aiNewChat,
+                      Icons.edit_square,
+                      () => open(null),
+                      flat: true,
+                      size: d.couch ? 64 : 44,
+                    ),
                   ],
                 ),
               ),

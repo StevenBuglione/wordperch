@@ -79,7 +79,7 @@ class NoteDetail extends StatelessWidget {
       split: split,
     );
     return ColoredBox(
-      color: t.canvas,
+      color: split ? Colors.transparent : t.canvas,
       child: LayoutBuilder(
         builder: (context, box) {
           final tiny = box.maxHeight < 120;

@@ -26,7 +26,7 @@ def alternate(build):
     shutil.copytree(FLUTTER / "build/reader", build)
     for asset in ("sw.js", "index.html"):
         shutil.copyfile(FLUTTER / "web_reader" / asset, build / asset)
-    script = build / "main.dart.js"
+    script = build / "startup.js"
     script.write_bytes(b"window.alternateRelease = true;\n" + script.read_bytes())
     subprocess.run([sys.executable, FLUTTER / "tool/offline_shell.py", build], check=True)
 
@@ -70,7 +70,7 @@ def verify(browser, previous):
             ctx.add_cookies([dict(name=name, value=value, url=wp.origin, httpOnly=True)])
             downloads = []
             ctx.on("request", lambda r: downloads.append(r.url)
-                   if r.service_worker and r.url.endswith(("main.dart.js", "canvaskit.wasm")) else None)
+                   if r.service_worker and r.url.endswith(("main.dart.js", ".wasm", ".mjs")) else None)
             page = ctx.new_page()
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)[:120]))
@@ -98,7 +98,7 @@ def verify(browser, previous):
                         names.filter(n => n.startsWith('wordperch-flutter-shell-')).length === 1 &&
                         names.includes('wordperch-flutter-shell-' + release) &&
                         (await (await caches.open('wordperch-flutter-shell-' + release)).match(
-                          new URL('main.dart.js',location.href))) !== undefined;
+                          new URL('startup.js',location.href))) !== undefined;
                     }"""):
                         if time.monotonic() >= deadline:
                             status = page.evaluate("""async () => {
@@ -116,6 +116,19 @@ def verify(browser, previous):
                         page.wait_for_timeout(100)
                     expected = sorted(name for name in release["browser_files"]()
                                       if name not in ("reader/", "reader/sw.js")) + ["reader/index.html"]
+                    engine = page.evaluate("""() => new URL(
+                      navigator.serviceWorker.controller.scriptURL).searchParams.get('engine')""")
+                    assert engine in {"skwasm", "skwasm_heavy", "canvaskit", "chromium/canvaskit",
+                                      "webparagraph/canvaskit"}, (label, engine)
+                    wasm = engine.startswith("skwasm")
+                    expected = [
+                        name for name in expected
+                        if (not name.startswith("reader/canvaskit/") or
+                            name.startswith(f"reader/canvaskit/{engine}."))
+                        and not (wasm and name.startswith("reader/main.dart.js"))
+                        and not (not wasm and name.endswith((".wasm", ".mjs"))
+                                 and not name.startswith("reader/canvaskit/"))
+                    ]
                     cached = page.evaluate("""async () => {
                       const id = document.querySelector('meta[name="wordperch-shell"]').content;
                       const cache = await caches.open('wordperch-flutter-shell-' + id);
@@ -128,7 +141,7 @@ def verify(browser, previous):
                         # for a network fetch forwarded by the worker.
                         assert not downloads, (label, [u.rsplit("/", 1)[-1] for u in downloads])
                         sizes = page.evaluate("""() => performance.getEntriesByType('resource')
-                          .filter(e => /main[.]dart[.]js|canvaskit[.]wasm/.test(e.name))
+                          .filter(e => /main[.]dart[.]js|[.]wasm$/.test(e.name))
                           .map(e => e.transferSize)""")
                         assert len(sizes) >= 2 and max(sizes) < 1024, (label, sizes)
                 else:

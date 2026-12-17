@@ -141,7 +141,11 @@ class NoteCover extends StatelessWidget {
                   ),
                 )
               : Image(
-                  image: s.data!,
+                  image: ResizeImage(
+                    s.data!,
+                    width: (width * MediaQuery.devicePixelRatioOf(c)).ceil(),
+                    policy: ResizeImagePolicy.fit,
+                  ),
                   fit: BoxFit.cover,
                   excludeFromSemantics: true,
                 ),

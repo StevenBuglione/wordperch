@@ -36,7 +36,8 @@ globalThis.wordperchAlerts = {
     if (!isSecureContext || !navigator.serviceWorker || !('PushManager' in window)
         || !this.supported || Notification.permission !== 'granted') return null;
     try {
-      const reg = await navigator.serviceWorker.register('sw.js', {scope: './'});
+      const reg = await navigator.serviceWorker.getRegistration('./') ??
+        await navigator.serviceWorker.register('sw.js', {scope: './'});
       await navigator.serviceWorker.ready;
       const raw = atob(key.replace(/-/g, '+').replace(/_/g, '/'));
       const bytes = Uint8Array.from(raw, c => c.charCodeAt(0));

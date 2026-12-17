@@ -10,7 +10,7 @@ import '../../presets.dart';
 import 'covers.dart';
 import 'library_page.dart';
 import 'reading_list.dart';
-import 'rail.dart';
+import '../../ui/rail.dart';
 
 class Home extends StatefulWidget {
   const Home(this.d, {super.key, this.mix = false});

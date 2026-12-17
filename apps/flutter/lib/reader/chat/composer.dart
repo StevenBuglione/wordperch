@@ -27,11 +27,13 @@ class ChatComposer extends StatefulWidget {
     required this.models,
     required this.send,
     this.pick,
+    this.modelInHeader = false,
     super.key,
   });
   final AskController controller;
   final VoidCallback models, send;
   final VoidCallback? pick;
+  final bool modelInHeader;
   @override
   State<ChatComposer> createState() => _ChatComposerState();
 }
@@ -95,7 +97,13 @@ class _ChatComposerState extends State<ChatComposer> {
             border: InputBorder.none,
             isDense: true,
             hint: ExcludeSemantics(
-              child: Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: Text(
+                widget.modelInHeader && chat.messages.isEmpty
+                    ? "Ask anything"
+                    : hint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             hintMaxLines: 1,
             contentPadding: EdgeInsets.symmetric(
@@ -108,23 +116,6 @@ class _ChatComposerState extends State<ChatComposer> {
     );
   }
 
-  Widget model(bool tv) => TextButton(
-    onPressed: chat.busy ? null : widget.models,
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child: text(
-            chat.selected?.chip ?? 'Choose a model',
-            tv ? 26 : 15,
-            lines: 1,
-            bold: true,
-          ),
-        ),
-        WpGlyph(Icons.expand_more, size: tv ? 26 : 18),
-      ],
-    ),
-  );
   Widget scope(String label, bool tv) => Container(
     padding: EdgeInsets.only(
       left: tv ? 20 : 10,
@@ -173,7 +164,7 @@ class _ChatComposerState extends State<ChatComposer> {
     return LayoutBuilder(
       builder: (c, box) {
         final cramped = box.maxHeight < 112;
-        final inline = box.maxWidth >= 620 || cramped;
+        final inline = widget.modelInHeader || box.maxWidth >= 620 || cramped;
         final canPick = widget.pick != null && !chat.busy;
         final pick = canPick
             ? circle(
@@ -242,12 +233,13 @@ class _ChatComposerState extends State<ChatComposer> {
                         children: [
                           ?pick,
                           Expanded(child: editor),
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: box.maxWidth * .28,
+                          if (!widget.modelInHeader)
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: box.maxWidth * .28,
+                              ),
+                              child: ChatModel(chat, widget.models, tv: tv),
                             ),
-                            child: model(tv),
-                          ),
                           actions,
                         ],
                       )
@@ -267,7 +259,7 @@ class _ChatComposerState extends State<ChatComposer> {
                               Flexible(
                                 child: Align(
                                   alignment: Alignment.centerLeft,
-                                  child: model(false),
+                                  child: ChatModel(chat, widget.models),
                                 ),
                               ),
                               actions,
@@ -282,4 +274,29 @@ class _ChatComposerState extends State<ChatComposer> {
       },
     );
   }
+}
+
+class ChatModel extends StatelessWidget {
+  const ChatModel(this.chat, this.models, {this.tv = false, super.key});
+  final AskController chat;
+  final VoidCallback models;
+  final bool tv;
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: chat.busy ? null : models,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: text(
+            chat.selected?.chip ?? context.words.aiChooseModel,
+            tv ? 26 : 15,
+            lines: 1,
+            bold: true,
+          ),
+        ),
+        WpGlyph(Icons.expand_more, size: tv ? 26 : 18),
+      ],
+    ),
+  );
 }

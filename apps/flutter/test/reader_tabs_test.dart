@@ -135,7 +135,15 @@ void main() {
         t.view.physicalSize = Size(d.w, d.h);
         t.view.devicePixelRatio = 1;
         addTearDown(t.view.reset);
-        await t.pumpWidget(ReaderApplication(fixture(ask: false, tv: d.couch)));
+        await t.pumpWidget(
+          ReaderApplication(
+            fixture(ask: false, tv: d.couch),
+            style: await stored({
+              'welcomed': '1',
+              Personalization.key: '{"resume":true}',
+            }),
+          ),
+        );
         await t.pumpAndSettle();
         expect(button('Chats'), findsNothing);
         expect(button('Ask'), findsNothing);

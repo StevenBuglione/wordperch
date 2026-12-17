@@ -27,7 +27,7 @@ import 'library_session.dart';
 import 'note_history.dart';
 import 'note_suggestions.dart';
 import 'notes/passage_review.dart';
-import 'owner_page.dart';
+import 'owner_page.dart' if (dart.library.js_interop) 'owner_web.dart';
 import 'pairing.dart';
 import 'shelves.dart';
 

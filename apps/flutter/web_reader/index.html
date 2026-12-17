@@ -69,7 +69,7 @@
   <dialog id="recovery" role="alertdialog" aria-labelledby="problem" aria-describedby="detail" oncancel="event.preventDefault()">
     <h1 id="problem">WordPerch couldn’t open</h1>
     <p id="detail">Check your connection and try again. If this keeps happening, close other tabs and reopen WordPerch.</p>
-    <button id="retry" type="button" onclick="location.reload()">Try again</button>
+    <button id="retry" onclick="try{sessionStorage.setItem('wordperch.compatible','1')}catch(e){}location.reload()" type="button">Try again</button>
   </dialog>
   <script src="offline.js"></script>
   <script src="books.js"></script>

@@ -16,6 +16,12 @@ REQUIRED = {
     "brand/apple-touch-icon.png", "brand/app-192.png", "brand/app-512.png", "brand/maskable-512.png",
 }
 COMPRESSED = {".js", ".wasm", ".ttf", ".otf"}
+EXTRA_COMPRESSED = {".mjs", ".json", ".bin", ".webmanifest"}
+
+
+def compressed(paths):
+    # Older rollback artifacts shipped without compressed manifests.
+    return COMPRESSED | EXTRA_COMPRESSED if "main.dart.wasm" in paths else COMPRESSED
 
 
 def assets(root):
@@ -34,6 +40,14 @@ def assets(root):
             name = f"canvaskit/{variant}/canvaskit.{extension}"
             if (root / name).is_file():
                 paths.add(name)
+    if (root / "main.dart.wasm").is_file() or (root / "main.dart.mjs").is_file():
+        paths.update(("main.dart.wasm", "main.dart.mjs"))
+        for engine in ("skwasm", "skwasm_heavy"):
+            paths.update(f"canvaskit/{engine}.{ext}" for ext in ("js", "wasm"))
+    # Only generated application chunks may join the offline shell.
+    for path in root.iterdir():
+        if re.fullmatch(r"main[.]dart[.]js_[0-9]+[.]part[.]js|module[0-9]+[.]wasm", path.name):
+            paths.add(path.name)
     for name in paths:
         path = root / name
         if not re.fullmatch(r"[A-Za-z0-9_./-]+", name) or not path.is_file() or not path.stat().st_size:
@@ -76,7 +90,7 @@ def verify(root):
             or f"const PATHS = {json.dumps(pins(root, paths))};" not in worker):
         raise ValueError("Flutter reader, cached assets and worker do not match")
     for name in paths:
-        if Path(name).suffix in COMPRESSED and not (root / (name + ".gz")).is_file():
+        if Path(name).suffix in compressed(paths) and not (root / (name + ".gz")).is_file():
             raise ValueError(f"Missing compressed Flutter reader asset: {name}")
     return paths
 
@@ -93,7 +107,7 @@ def seal(root):
     for name in paths:
         path = root / name
         # Keep both encodings for the existing Ktor preCompressed route.
-        if path.suffix in COMPRESSED:
+        if path.suffix in compressed(paths):
             raw = path.read_bytes()
             archive = path.with_name(path.name + ".gz")
             archive.write_bytes(gzip.compress(raw, compresslevel=9, mtime=0))

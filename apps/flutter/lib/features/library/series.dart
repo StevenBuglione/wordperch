@@ -6,7 +6,7 @@ import '../../books.dart';
 import '../../kit.dart';
 import '../../presets.dart';
 import 'covers.dart';
-import 'rail.dart';
+import '../../ui/rail.dart';
 import 'reading_list.dart';
 
 class SeriesPage extends StatefulWidget {

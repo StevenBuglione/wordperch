@@ -19,6 +19,8 @@ class BookHeading extends StatelessWidget {
     required this.listen,
     required this.more,
     required this.showChapters,
+    required this.writer,
+    this.series,
     required this.tab,
     super.key,
   });
@@ -26,6 +28,8 @@ class BookHeading extends StatelessWidget {
   final Details detail;
   final VoidCallback read, listen, more, showChapters;
   final int tab;
+  final ValueChanged<String>? writer;
+  final VoidCallback? series;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +38,6 @@ class BookHeading extends StatelessWidget {
     final w = context.words;
     final actions = _BookControls(session, detail, read, listen, more);
     final centered = !d.wide && !d.short;
-    final narrow = d.w < 900;
     final tv = d.couch;
     final author = book.author ?? detail.writers.firstOrNull;
     final facts = detail.facts(context);
@@ -60,183 +63,204 @@ class BookHeading extends StatelessWidget {
         ),
       );
     }
-    final double size = tv
-        ? (book.title.length > 20 ? 58 : 74)
+    final size = tv
+        ? 89.0
         : d.short
-        ? 34
-        : centered
-        ? (d.mobile ? 40 : 46)
-        : narrow
-        ? 43
-        : 52;
-    final series = detail.seriesLine(w);
-    final meta = Column(
+        ? 33.0
+        : d.wide
+        ? d.w * .046
+        : d.split
+        ? 61.0
+        : 40.0;
+    final seriesLine = detail.seriesLine(w, short: true);
+    final width = d.wide || d.short ? d.w * .47 : d.w - 40;
+    final height = d.detailHeight.clamp(128.0, 480.0);
+    final titleWidth = centered
+        ? width
+        : (d.w - height * .704) / 2 - d.inset - 16;
+    Widget link(String label, Widget content, VoidCallback? open) =>
+        open == null
+        ? content
+        : Press(
+            label,
+            open,
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: 44),
+              child: Align(
+                alignment: centered ? Alignment.center : Alignment.centerLeft,
+                widthFactor: 1,
+                child: content,
+              ),
+            ),
+            radius: 8,
+          );
+    final title = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: centered
           ? CrossAxisAlignment.center
           : CrossAxisAlignment.start,
-      spacing: tv
-          ? 22
-          : d.mobile
-          ? 8
-          : 12,
       children: [
-        if (!tv && detail.starting)
-          text(
-            w.libraryBookBeforeYouBegin,
-            d.mobile ? 13 : 14,
-            color: muted,
-            bold: true,
+        if (seriesLine != null)
+          link(
+            seriesLine,
+            text(
+              seriesLine.toUpperCase(),
+              tv
+                  ? 23
+                  : d.split
+                  ? 15
+                  : 12,
+              tracking: 1.5,
+              bold: true,
+              lines: 1,
+            ),
+            series,
           ),
         Semantics(
           header: true,
-          child: text(
-            book.title,
-            size,
-            bold: tv,
-            book: true,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: text(
+              book.title,
+              size,
+              book: true,
+              tracking: -size * .025,
+              height: 1.07,
+              weight: FontWeight.w500,
+            ),
+          ),
+        ),
+        if (facts.isNotEmpty) ...[
+          gap(tv ? 11 : 6),
+          text(
+            facts,
+            tv
+                ? 27
+                : d.mobile
+                ? 14
+                : 16,
+            color: muted,
             lines: 2,
             align: centered ? TextAlign.center : TextAlign.start,
-            height: 1,
-          ),
-        ),
-        if (author != null && !d.wide)
-          text(
-            d.mobile ? author : [w.libraryBookBy(author), ?series].join(' · '),
-            tv
-                ? 30
-                : d.mobile
-                ? 15
-                : 19,
-            lines: 1,
-          ),
-        if (!d.mobile) ...[
-          if (facts.isNotEmpty && !d.wide)
-            text(facts, tv ? 24 : 15, lines: 1, color: muted),
-          if ((tv || tab != 2) && detail.about['summary'] is String)
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: tv ? 760 : 520),
-              child: text(
-                detail.about['summary'] as String,
-                tv ? 26 : 16,
-                height: 1.38,
-                lines: detail.starting ? 3 : 4,
-              ),
-            ),
-          if (detail.starting)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: BeforeReading(detail),
-            ),
-          Padding(
-            padding: EdgeInsets.only(top: tv ? 8 : 10),
-            child: actions,
           ),
         ],
-        if (book.percent > 0) BookProgress(detail),
-        if (book.loan case final loan?) LoanLine(loan),
-        if (d.short)
-          Padding(padding: const EdgeInsets.only(top: 8), child: actions),
       ],
     );
-    if (d.mobile) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (centered) ...[
-              gap(22),
-              Center(child: cover(d.detailHeight.clamp(170.0, 300.0))),
-              gap(18),
-              meta,
-            ] else
-              Padding(
-                padding: const EdgeInsets.fromLTRB(58, 16, 8, 0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 24,
-                  children: [
-                    cover(194),
-                    Flexible(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 380),
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: meta,
+    final by = Column(
+      crossAxisAlignment: centered
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (author != null)
+          link(
+            w.libraryBookBy(author),
+            text(
+              [w.libraryBookBy(author), if (writer != null) '›'].join('  '),
+              tv
+                  ? 29
+                  : d.mobile
+                  ? 15
+                  : 18,
+              lines: 2,
+              color: muted,
+              align: centered ? TextAlign.center : TextAlign.end,
+            ),
+            writer == null ? null : () => writer!(author),
+          ),
+        if (book.percent > 0) BookProgress(detail),
+        if (book.loan case final loan?) LoanLine(loan),
+      ],
+    );
+    final summary = (tv || tab != 2) && detail.about['summary'] is String
+        ? Padding(
+            padding: EdgeInsets.only(
+              top: d.short ? 10 : 17,
+              bottom: d.short ? 10 : 18,
+            ),
+            child: text(
+              detail.about['summary'] as String,
+              tv
+                  ? 28
+                  : d.split
+                  ? 19
+                  : 17,
+              height: 1.38,
+              lines: centered ? 4 : 3,
+            ),
+          )
+        : gap(14);
+    final edge = d.mobile ? 20.0 : d.inset;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: edge),
+      child: Column(
+        children: [
+          if (centered) ...[
+            gap(d.mobile ? 36 : d.detailTop),
+            cover(height),
+            gap(20),
+            title,
+            by,
+            gap(18),
+            actions,
+            summary,
+          ] else
+            Stack(
+              alignment: Alignment.topCenter,
+              children: [
+                Padding(
+                  padding: EdgeInsets.only(top: d.detailTop),
+                  child: cover(height),
+                ),
+                Padding(
+                  padding: EdgeInsets.only(
+                    top:
+                        d.h *
+                        (tv
+                            ? .415
+                            : d.short
+                            ? .33
+                            : d.h <= 650
+                            ? .32
+                            : .41),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      SizedBox(
+                        width: width,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              width: titleWidth.clamp(96.0, width),
+                              child: title,
+                            ),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: d.short || d.h < 700
+                                    ? titleWidth.clamp(96.0, width)
+                                    : width,
+                              ),
+                              child: summary,
+                            ),
+                            actions,
+                          ],
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            if (detail.starting) ...[gap(24), BeforeReading(detail)],
-            if (centered) ...[gap(detail.starting ? 16 : 24), actions],
-          ],
-        ),
-      );
-    }
-    final height = d.detailHeight.clamp(190.0, 480.0);
-    final top = d.detailTop;
-    if (!d.wide) {
-      return Padding(
-        padding: EdgeInsets.fromLTRB(28, top, 28, 16),
-        child: Column(children: [cover(height), gap(22), meta]),
-      );
-    }
-    // Keep the jacket on the viewport axis, even with a long title or
-    // missing byline. The two text columns can grow down independently.
-    final edge = d.inset;
-    final margin = (d.w - height * .704) / 2 - edge - (tv ? 42 : 26);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(edge, top, edge, tv ? 36 : 24),
-      child: Stack(
-        alignment: Alignment.topCenter,
-        children: [
-          cover(height),
-          Padding(
-            padding: EdgeInsets.only(top: height * .30),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                SizedBox(width: margin, child: meta),
-                SizedBox(
-                  width: margin,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    spacing: tv ? 16 : 9,
-                    children: [
-                      if (author != null)
-                        text(
-                          w.libraryBookBy(author),
-                          tv ? 32 : 22,
-                          lines: 2,
-                          bold: true,
-                          align: TextAlign.end,
+                      gap(16),
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(top: height * .2),
+                          child: by,
                         ),
-                      if (series != null)
-                        text(
-                          series,
-                          tv ? 28 : 18,
-                          lines: 2,
-                          align: TextAlign.end,
-                        ),
-                      if (facts.isNotEmpty)
-                        text(
-                          facts,
-                          tv ? 24 : 16,
-                          color: muted,
-                          lines: 3,
-                          align: TextAlign.end,
-                        ),
+                      ),
                     ],
                   ),
                 ),
               ],
             ),
-          ),
+          if (detail.starting) ...[gap(16), BeforeReading(detail)],
         ],
       ),
     );

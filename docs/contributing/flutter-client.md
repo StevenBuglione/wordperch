@@ -72,6 +72,23 @@ Both packaging scripts take the version from `gradle/wordperch-version.txt`. Set
 
 ## Mobile browser startup
 
+Build with `tools/dev/flutter-reader`. This creates a release Wasm application and a JavaScript fallback with local renderers, icons and fonts. The pinned SDK supports deferred administration on JavaScript. The script enables Wasm deferred loading when the installed SDK advertises that option. The AppFlowy browser probe needs `package:web` for Wasm. Only the temporary build has this adapter. Check the upstream probe and remove the adapter once the pinned package supports Wasm directly.
+
+The [Flutter loader](https://docs.flutter.dev/platform-integration/web/initialization) checks graphics and WasmGC support. The reader also gates WebKit on the exception instructions required by Dart and excludes Safari versions before 26.2. See [Flutter WebAssembly support](https://docs.flutter.dev/platform-integration/web/wasm). A manual retry selects CanvasKit for the tab without touching the account, saved books or reading position.
+
+Enable worker rendering on the private HTTPS host. Scope isolation to the reader and its worker assets. In Caddy, place the following inside the authorized route before proxying, adjusting the public path if needed.
+
+```caddyfile
+header /preview/reader/* {
+    Cross-Origin-Opener-Policy same-origin
+    Cross-Origin-Embedder-Policy require-corp
+}
+```
+
+Keep the reader, API and authenticated covers on the same origin. Check `crossOriginIsolated`, the loaded engine and the network transfer after reopening. A first frame precedes offline installation. The worker caches integrity-checked public assets for the selected renderer. When resource timing is unavailable it keeps both variants. Each online navigation checks the HTML release marker. Fixed script and module names revalidate with ETags. The server serves precompressed versions of large scripts, manifests, fonts and Wasm modules. Keep engine names revalidating across SDK changes.
+
+Run `tests/integration/flutter_startup.py --engine webkit` to check compressed and uncompressed delivery. Use `tests/integration/flutter_shell_update.py` for upgrades and rollback. Check `tests/integration/flutter_history.py` on both targets since JavaScript history entries can become floating point numbers in Dart Wasm.
+
 After `tools/dev/flutter-reader`, run `python3 -I tests/integration/browser_startup.py --flutter` with Playwright WebKit and repeat with `--chromium`. Set `CHROME_BIN` to the system Chromium executable when comparing with the original reader on a host without headless WebGL 2. Omit `--flutter` for that comparison.
 
 The Flutter host uses the existing light, dark and contrast preferences while it loads. It respects reduced motion. The recovery dialog covers missing WebAssembly, a lost graphics context and failed downloads of the guard, bootstrap or main script. A slow load can complete while the reader waits. A failed load requires an explicit retry. The test checks accessible focus, saved storage and painted pixels at phone sizes. An unrelated error after startup must leave the active book alone.
@@ -84,13 +101,13 @@ Opening a book normally prefers the reader’s previous mode for that book (`rea
 
 ## Library and Home
 
-Home uses the server’s featured book even without a checkpoint. Only a book already in progress becomes implicit reading context. A phone shows the account, Inbox and Ask actions above the cover. Tablets and wider displays keep a centered tab bar. Series and Authors retain their own search state across width changes. On TV, Down from the selected Home tab goes to the primary reading action. Down from the selected Notebook tab reaches Highlights.
+Home keeps the server’s featured book centered. Resume opens the last reading mode and Details opens the book. Continue reading and Recently added have their own cover rails. A saved shelf order wins over the default order. Search and the account menu sit above the cover on phones. Inbox is in the account menu. Turn on the mobile resume strip in Personalize if you want it in the library. Tablets and wider displays keep the tab bar at the top. On TV, Down from the selected Home tab goes to the primary reading action. Down from the selected Notebook tab reaches Highlights.
 
 Settings → Personalize uses the existing device-local `appearance.v1` object. The navigation options control the initial tab, labels, order, Series and Authors, the mobile resume strip and the Ask shortcut. Reordering keeps hidden destinations in place. A change preserves unrelated player and Notebook fields. No part of this device preference belongs in a server update.
 
 Run `python3 tests/integration/flutter_home.py --screens <new-local-directory>` after building both browser distributions. It captures both versions using identical synthetic input on eleven phone, tablet and web layouts. It requires Chromium with WebGL 2. Keep captures out of Git. Check the twelfth layout separately with the Android TV emulator, since an ordinary browser at TV resolution still displays the web reader.
 
-Library shows the server’s counts for All, Reading, Not started and Finished. Saved and Lists appear when the reader has entries. Shelves stays available to personal devices and appears on a TV with visible shelves. A book’s progress has its own accessibility node so the cover remains a button. The compact layout uses the Search icon to leave room for the scrollable filters.
+Library uses a cover grid. Sort and Search remain visible. More filters opens reading status, counts, saved items, lists, shelves, series and authors as available. Series and Authors retain their search state across width changes. A book’s progress has its own accessibility node so the cover remains a button. The app requests display-sized decodes for covers and a smaller image for the ambient background. The request to Kavita still uses the existing authorized cover route. The public shell contains no book images.
 
 Run `tests/integration/flutter_home.py --library --screens <new-directory>` to compare the two production grids with the same synthetic library. `test/reader_library_test.dart` exercises all 12 layouts, duplicate IDs, unavailable lists, sorting and search.
 
@@ -102,7 +119,7 @@ Run `python3 tests/integration/flutter_shelves.py` with the release browser buil
 
 ### Book details
 
-The phone uses a centered cover or a landscape title row. Choosing Notebook or Details collapses this into a compact heading. Larger layouts show the title and reading actions beside the cover. Chapter cards start two chapters before the current one. The current chapter’s progress includes front matter in its calculation. The separate Listen shortcut opens paused and leaves the saved mode unchanged. A paired TV shows a book guide when available. Borrowed books cannot be downloaded.
+Details keeps the cover centered and places the summary, author and available series on the same page. The title sits below the cover on a portrait phone and beside it on large screens. Choosing Notebook or Details on a phone collapses the header. The chapter rail opens at the current chapter and includes every numbered chapter. Front matter counts toward progress. Listen opens paused and leaves the saved mode unchanged. A paired TV shows a book guide when available. Borrowed books cannot be downloaded.
 
 Run `tests/integration/flutter_home.py --details --screens <new-directory>` with both browser distributions for paired synthetic captures. The Flutter widget checks in `test/reader_book_test.dart` exercise all twelve layouts, including opening a passage from a note and saving its offset. The browser speech test checks the temporary Listen shortcut separately from changing the saved reading mode.
 
@@ -114,7 +131,7 @@ The last page exposes the existing completion and Look back controls. Only the s
 
 ## Chats
 
-The shipping reader and frozen Playground have different entry points. Chats in the reader groups saved conversations by pin and date. The Playground keeps its Ask design. Starting a new chat opens an empty draft. Opening a reader link never submits its question. The context chip uses the current book and chapter or the thread’s last saved book context. Removing it leaves the previous messages intact. The paired display keeps the context in a single row with the input and model picker. Use the remote to select the field, then submit from the keyboard.
+Ask opens with an empty draft. A book in progress can appear as a suggestion. Selecting it adds the book and checkpoint to the draft. Catch me up and Who’s who prepare editable questions with that scope. Sending is a separate action. Removing the book keeps the draft. Chats groups saved conversations by pin and date. The phone model selector sits above the single-row composer. On a wide display it sits inside the composer. The paired display uses its remote and on-screen keyboard. Opening a reader link never submits a question.
 
 In the reader, Ask opens a sheet below 840 logical pixels and docks on wider screens. The native tablet docks on the leading edge. The browser docks on the trailing edge. An existing `ask.pane` preference can reopen the floating layout. The book, chat and draft stay mounted as the reader resizes, minimizes and expands the conversation. TV offers Ask about this page in the reading controls and opens a full chat without selection.
 

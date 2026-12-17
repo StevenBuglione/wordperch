@@ -211,6 +211,7 @@ Widget action(
   String name,
   IconData? icon,
   VoidCallback run, {
+  String? caption,
   bool primary = false,
   bool only = false,
   bool flat = false,
@@ -269,7 +270,7 @@ Widget action(
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: text(
-                      name,
+                      caption ?? name,
                       tv ? 25 : 16,
                       color: ink,
                       weight: FontWeight.w500,

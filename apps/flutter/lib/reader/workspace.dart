@@ -1,3 +1,4 @@
+import 'artwork.dart';
 import '../ui/wp_glyph.dart';
 import 'search/library_search.dart';
 import '../data/browse.dart';
@@ -719,7 +720,7 @@ class _Workspace extends State<Workspace> {
         d.mobile &&
         !d.short &&
         !resumeHidden &&
-        prefs.enabled('resume') &&
+        prefs.enabled('resume', fallback: false) &&
         (selected == Destination.library && query == null ||
             selected == Destination.home && scrolled);
     final nav = PrimaryBar(
@@ -755,16 +756,6 @@ class _Workspace extends State<Workspace> {
           : null,
     );
     final account = AccountBadge(widget.reader.name, profile);
-    final inbox = circle(
-      context.words.appTabInbox,
-      Icons.notifications_none_rounded,
-      () => showPage<void>(
-        context,
-        Inbox(session, open),
-        location: const ReaderLocation(['inbox'], 'Inbox'),
-      ),
-      size: d.couch ? 62 : 44,
-    );
     final activity = ActivityButton(session, openChat);
     final body = IndexedStack(
       key: pageStack,
@@ -780,23 +771,22 @@ class _Workspace extends State<Workspace> {
     final controls = Row(
       mainAxisSize: MainAxisSize.min,
       spacing: d.couch ? 16 : 8,
-      children: [activity, if (d.mobile || d.w >= 720) inbox, account],
+      children: [
+        activity,
+        if (d.mobile)
+          circle(
+            context.words.appTabSearch,
+            Icons.search,
+            () => selectLink(const ReaderLocation(['search'])),
+          ),
+        account,
+      ],
     );
     final phone = Stack(
       fit: StackFit.expand,
       children: [
         body,
         if (selected == Destination.home && !scrolled) ...[
-          if (!d.short)
-            Positioned(
-              top: 8,
-              left: 16,
-              child: circle(
-                context.words.appTabSearch,
-                Icons.search,
-                () => selectLink(const ReaderLocation(['search'])),
-              ),
-            ),
           if (!d.short)
             Positioned(top: 8, right: 16, child: controls)
           else
@@ -807,7 +797,6 @@ class _Workspace extends State<Workspace> {
                 spacing: 8,
                 children: [
                   account,
-                  inbox,
                   activity,
                   circle(
                     context.words.appTabSearch,
@@ -820,87 +809,118 @@ class _Workspace extends State<Workspace> {
         ],
       ],
     );
-    return PopScope(
-      canPop: selected == Destination.home,
-      onPopInvokedWithResult: (popped, _) {
-        if (popped) return;
-        if (selected == Destination.ask && showingHistory) {
-          showHistory(false);
-          return;
-        }
-        if (selected == Destination.library && query != null) {
-          leaveSearch();
-          return;
-        }
-        if (selected == Destination.notebook && highlights) {
-          if (highlightView.currentState?.clear() != true) setHighlights(false);
-          return;
-        }
-        if (selected == Destination.notebook &&
-            notebookKey.currentState?.back() == true) {
-          return;
-        }
-        tab(Destination.home);
-      },
-      child: d.short
-          ? Row(
-              children: [
-                if (!expandedNote) ...[gap(6), nav],
-                Expanded(child: phone),
-              ],
-            )
-          : Column(
-              children: [
-                if (!d.mobile && !expandedNote)
-                  SizedBox(
-                    height: d.couch ? 102 : 78,
-                    child: LayoutBuilder(
-                      builder: (context, box) {
-                        final wide = d.w >= 960;
-                        final room = d.couch
-                            ? 320.0
-                            : wide
-                            ? 108.0
-                            : (d.w < 720 ? 64.0 : 108.0);
-                        return Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: d.couch
-                                ? 64
-                                : wide
-                                ? 36
-                                : 16,
-                          ),
-                          child: Row(
-                            children: [
-                              if (wide) gap(room),
-                              Expanded(
-                                child: Align(
-                                  alignment: wide
-                                      ? Alignment.center
-                                      : Alignment.centerLeft,
-                                  child: nav,
-                                ),
-                              ),
-                              SizedBox(
-                                width: room,
-                                child: Align(
-                                  alignment: Alignment.centerRight,
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: controls,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (selected == Destination.home ||
+            selected == Destination.ask ||
+            selected == Destination.notebook ||
+            selected == Destination.library)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ListenableBuilder(
+                listenable: session,
+                builder: (_, _) => FutureBuilder(
+                  future: session.home,
+                  builder: (_, snapshot) => BookLight(
+                    session,
+                    snapshot.data?.featured,
+                    const SizedBox.expand(),
+                    dim: selected == Destination.home
+                        ? .32
+                        : selected == Destination.ask
+                        ? .55
+                        : .78,
                   ),
-                Expanded(child: d.mobile ? phone : body),
-                if (d.mobile && !expandedNote) nav,
-              ],
+                ),
+              ),
             ),
+          ),
+        PopScope(
+          canPop: selected == Destination.home,
+          onPopInvokedWithResult: (popped, _) {
+            if (popped) return;
+            if (selected == Destination.ask && showingHistory) {
+              showHistory(false);
+              return;
+            }
+            if (selected == Destination.library && query != null) {
+              leaveSearch();
+              return;
+            }
+            if (selected == Destination.notebook && highlights) {
+              if (highlightView.currentState?.clear() != true) {
+                setHighlights(false);
+              }
+              return;
+            }
+            if (selected == Destination.notebook &&
+                notebookKey.currentState?.back() == true) {
+              return;
+            }
+            tab(Destination.home);
+          },
+          child: d.short
+              ? Row(
+                  children: [
+                    if (!expandedNote) ...[gap(6), nav],
+                    Expanded(child: phone),
+                  ],
+                )
+              : Column(
+                  children: [
+                    if (!d.mobile && !expandedNote)
+                      SizedBox(
+                        height: d.couch ? 102 : 78,
+                        child: LayoutBuilder(
+                          builder: (context, box) {
+                            final wide = d.w >= 960;
+                            final room = d.couch
+                                ? 320.0
+                                : wide
+                                ? 108.0
+                                : (d.w < 720 ? 64.0 : 108.0);
+                            return Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: d.couch
+                                    ? 64
+                                    : wide
+                                    ? 36
+                                    : 16,
+                              ),
+                              child: Row(
+                                children: [
+                                  if (wide) gap(room),
+                                  Expanded(
+                                    child: Align(
+                                      alignment: wide
+                                          ? Alignment.center
+                                          : Alignment.centerLeft,
+                                      child: nav,
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    width: room,
+                                    child: Align(
+                                      alignment: Alignment.centerRight,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: controls,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    Expanded(child: d.mobile ? phone : body),
+                    if (d.mobile && !expandedNote) nav,
+                  ],
+                ),
+        ),
+      ],
     );
   }
 }

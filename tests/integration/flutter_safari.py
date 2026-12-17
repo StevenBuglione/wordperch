@@ -15,7 +15,8 @@ from runpy import run_path
 
 WEB = BUILD / "reader"
 OUT = BUILD / "safari-check"
-CODE = {"/reader/main.dart.js", "/reader/flutter_bootstrap.js"}
+APPLICATION = {"/reader/main.dart.js", "/reader/main.dart.wasm"}
+CODE = APPLICATION | {"/reader/flutter_bootstrap.js"}
 
 
 class Fixture(SimpleHTTPRequestHandler):
@@ -97,7 +98,8 @@ def exercise(server, runtime, kind, name, root):
             print(name, stage, "received", len(server.requested), "distinct requests", flush=True)
             assert "/api/v2/auth/methods" in server.requested
             if stage == "fresh":
-                assert CODE.issubset(server.requested) and "/reader/sw.js" in server.requested
+                assert APPLICATION & server.requested
+                assert {"/reader/flutter_bootstrap.js", "/reader/sw.js"} <= server.requested
             else:
                 assert "/reader/index.html" in server.requested
             # A request alone does not prove Safari presented the first frame.

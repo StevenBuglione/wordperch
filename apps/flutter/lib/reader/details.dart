@@ -197,26 +197,9 @@ class _BookDetails extends State<BookDetails> {
             listen: () => widget.listen(v.book),
             more: menu,
             showChapters: () => select(0),
+            writer: session.offline ? null : author,
+            series: session.offline ? null : showSeries,
           ),
-          if ((selected == 0 || d.couch) && series.isNotEmpty) ...[
-            gap(d.mobile ? 24 : 28),
-            BookShelf(
-              session,
-              (
-                title: context.words.libraryBookSeriesBooks(
-                  series.length,
-                  v.series['name'],
-                  series.length,
-                ),
-                builtIn: null,
-                books: series,
-                reason: null,
-              ),
-              widget.open,
-              seeAll: showSeries,
-              seriesBook: v.book.id,
-            ),
-          ],
           gap(
             d.mobile
                 ? 14
@@ -224,23 +207,13 @@ class _BookDetails extends State<BookDetails> {
                 ? 22
                 : 26,
           ),
-          BookTabs(v, selected, select, inset),
-          gap(
-            d.mobile
-                ? 12
-                : d.couch
-                ? 20
-                : 16,
-          ),
+          if (selected != 0) ...[BookTabs(v, selected, select, inset), gap(16)],
           if (selected == 0)
             BookChapters(
               v,
-              d.mobile
-                  ? inset
-                  : d.couch
-                  ? 96
-                  : 64,
+              inset,
               (href) => widget.read(v.book, href),
+              heading: BookTabs(v, selected, select, 0),
             )
           else if (selected == 1)
             column(
@@ -282,6 +255,25 @@ class _BookDetails extends State<BookDetails> {
                 ],
               ),
             ),
+          if ((selected == 0 || d.couch) && series.isNotEmpty) ...[
+            gap(d.mobile ? 24 : 28),
+            BookShelf(
+              session,
+              (
+                title: context.words.libraryBookSeriesBooks(
+                  series.length,
+                  v.series['name'],
+                  series.length,
+                ),
+                builtIn: null,
+                books: series,
+                reason: null,
+              ),
+              widget.open,
+              seeAll: showSeries,
+              seriesBook: v.book.id,
+            ),
+          ],
           if (!session.offline)
             Padding(
               padding: EdgeInsets.all(inset),

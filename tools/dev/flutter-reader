@@ -35,7 +35,18 @@ fi
 (
   cd "$stage"
   flutter pub get --enforce-lockfile
-  flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run --target="lib/$entry.dart" \
+  options=(--no-wasm-dry-run)
+  if [[ $output == reader ]]; then
+    python3 ../../tool/web_editor.py
+    options=(--wasm)
+    # Stable 3.47 bundles deferred imports in the Wasm target. Newer
+    # toolchains can split both targets. Keep the JS fallback in either case.
+    flags="$(flutter build web -h -v)"
+    if [[ $flags == *enable-wasm-deferred-loading* ]]; then
+      options+=(--enable-wasm-deferred-loading)
+    fi
+  fi
+  flutter build web --release --no-pub --no-web-resources-cdn "${options[@]}" --target="lib/$entry.dart" \
     --dart-define="WORDPERCH_VERSION=$version" --dart-define="WORDPERCH_BUILD=$number"
   for file in index.html main.dart.js flutter_bootstrap.js canvaskit/canvaskit.wasm assets/AssetManifest.bin.json; do
     test -s "build/web/$file"
@@ -45,6 +56,8 @@ fi
 )
 if [[ $output == reader ]]; then
   ! grep -Fq wpVoice "$stage/build/web/main.dart.js" || exit 1
+  test -s "$stage/build/web/main.dart.wasm"
+  test -s "$stage/build/web/main.dart.mjs"
   python3 tool/offline_shell.py "$stage/build/web"
 else
   grep -Fq wpVoice "$stage/build/web/main.dart.js"
