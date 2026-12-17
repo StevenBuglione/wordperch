@@ -1,3 +1,4 @@
+import 'paper.dart' show BlockKind;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/navigation.dart';
@@ -16,12 +17,13 @@ class DocumentView extends StatefulWidget {
     this.insert, {
     super.key,
     required this.large,
+    this.showRelated = true,
     required this.focus,
     required this.jump,
   });
   final Note note;
   final Display d;
-  final bool large;
+  final bool large, showRelated;
   final ValueChanged<Note> select;
   final VoidCallback insert;
   final FocusNode focus;
@@ -88,7 +90,7 @@ class _DocumentView extends State<DocumentView> {
       large: widget.large,
       focus: widget.focus,
       header: _Title(note, widget.focus, !d.split),
-      footer: _Related(note, open, widget.insert),
+      footer: _Related(note, open, widget.insert, widget.showRelated),
     );
   }
 }
@@ -185,7 +187,8 @@ class _Header extends State<_Title> {
 }
 
 class _Related extends StatelessWidget {
-  const _Related(this.note, this.open, this.insert);
+  const _Related(this.note, this.open, this.insert, this.showRelated);
+  final bool showRelated;
   final Note note;
   final ValueChanged<String> open;
   final VoidCallback insert;
@@ -193,8 +196,11 @@ class _Related extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: note.manuscript,
     builder: (c, _) {
-      final data = context.read<AppNavigation>().data;
-      final links = note.related(data.notes);
+      final links = note.links.where((n) => !n.dismissed);
+      final embedded = note.manuscript.content.parts.any(
+        (part) =>
+            part.kind == BlockKind.link || part.kind == BlockKind.research,
+      );
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -205,10 +211,10 @@ class _Related extends StatelessWidget {
               insert,
               flat: true,
             )
-          else if (links.isNotEmpty) ...[
+          else if (showRelated && !embedded && links.isNotEmpty) ...[
             gap(18),
             text('Related', 16, color: muted),
-            for (final other in links.where((n) => !n.dismissed))
+            for (final other in links)
               Press(
                 other.name,
                 () => open(other.id),

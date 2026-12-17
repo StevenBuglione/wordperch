@@ -32,6 +32,8 @@ void main() {
     final note = t.widget<DocumentView>(find.byType(DocumentView)).note;
     expect(find.text('Linked here'), findsOneWidget);
     expect(button('Open A promise kept'), findsOneWidget);
+    expect(find.text('Related'), findsNothing);
+    expect(button('Link a note'), findsOneWidget);
     final before = note.current;
     await click(t, 'Pin above my writing');
     expect(note.pins.value.single.words, note.source);
@@ -43,6 +45,13 @@ void main() {
     await click(t, 'Unpin passage');
     expect(note.current, inserted);
     expect(note.pins.value, isEmpty);
+    expect(find.text('Related'), findsNothing);
+    await click(t, 'Previous note');
+    expect(
+      t.widget<DocumentView>(find.byType(DocumentView)).note.name,
+      'A promise kept',
+    );
+    expect(button('Previous note'), findsNothing);
   });
   testWidgets('a narrow editor switches pins, a wide one shows both', (
     t,
