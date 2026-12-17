@@ -2,6 +2,7 @@ import 'offline/saved_copy.dart';
 import 'dart:typed_data';
 import '../domain/print_layout.dart';
 import 'api.dart';
+import 'api/calls.g.dart';
 import 'catalog.dart';
 
 class PrintPages {
@@ -69,19 +70,13 @@ class PrintPages {
   }
 
   Future<List<PrintedWord>> _readWords(int index, String href) async {
-    final data = await api.get(Operation.readerPdfWords, path: path(index));
-    if (data['href'] != href) throw const ApiFailure(409, 'edition_changed');
+    final data = await ApiCalls(
+      api,
+    ).readerPdfWords(edition: edition, page: '${index + 1}');
+    if (data.href != href) throw const ApiFailure(409, 'edition_changed');
     return [
-      for (final w in (data['words'] as List).cast<Json>())
-        PrintedWord(
-          w['start'] as int,
-          w['end'] as int,
-          (w['x'] as num).toDouble(),
-          (w['y'] as num).toDouble(),
-          (w['w'] as num).toDouble(),
-          (w['h'] as num).toDouble(),
-          w['text'] as String,
-        ),
+      for (final w in data.words)
+        PrintedWord(w.start, w.end, w.x, w.y, w.w, w.h, w.text),
     ];
   }
 
