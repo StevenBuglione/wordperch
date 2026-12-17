@@ -163,7 +163,7 @@ class Editing {
           option(
             context,
             'Link to character',
-            Icons.person_outline,
+            Icons.people_outline,
             () => sheet(
               context,
               'The River Gate',
@@ -187,7 +187,12 @@ class Editing {
               ),
             ),
           ),
-        option(context, 'Research view', Icons.hub_outlined, addResearch),
+        option(
+          context,
+          'Research view',
+          Icons.auto_awesome_outlined,
+          addResearch,
+        ),
         option(
           context,
           'Study outline',
@@ -202,7 +207,7 @@ class Editing {
         option(
           context,
           'Paragraph',
-          Icons.subject,
+          Icons.format_quote,
           () => insert([Piece(BlockKind.paragraph)], write: true),
         ),
         option(
@@ -241,7 +246,7 @@ class Editing {
               }),
           ],
         ),
-        option(context, 'Select across paragraphs', Icons.select_all, () {
+        option(context, 'Select across paragraphs', Icons.text_fields, () {
           final first = buffer.nodes.indexWhere((n) => n.delta != null);
           final last = buffer.nodes.lastIndexWhere((n) => n.delta != null);
           if (first >= 0) buffer.select(first, last);
@@ -269,7 +274,7 @@ class Editing {
         option(
           context,
           'Sources and links',
-          Icons.account_tree_outlined,
+          Icons.link,
           () => openTool(DeskTool.links),
         ),
         option(

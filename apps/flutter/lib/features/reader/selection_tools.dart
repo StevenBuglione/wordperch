@@ -85,7 +85,7 @@ class _Selection extends StatelessWidget {
             d,
             'Explore the harbour map',
             () => nav.go(Destination.figure),
-            icon: Icons.map_outlined,
+            icon: Icons.visibility_outlined,
           ),
         ],
         ToolRow(
@@ -105,63 +105,77 @@ class _XRay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = context.read<AppNavigation>(), s = n.data;
+    final words = s.text.split(' ');
+    final at = s.word.clamp(0, words.length - 1);
+    final place = words
+        .sublist((at - 5).clamp(0, at), (at + 7).clamp(at, words.length))
+        .join(' ');
+    Widget quote(String label, String line) => Container(
+      margin: const EdgeInsets.symmetric(vertical: 10),
+      padding: EdgeInsets.only(left: d.space, right: 6),
+      decoration: const BoxDecoration(
+        border: Border(left: BorderSide(width: 3, color: gold)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          text(label, d.caption, color: gold, weight: FontWeight.w500),
+          gap(d.space * .27),
+          text(line, d.copy * 1.19, book: true, height: 1.4),
+        ],
+      ),
+    );
+    Widget heading(String title) =>
+        text(title, d.caption, weight: FontWeight.w500, color: gold);
     return ToolPage(
       d,
       'X-Ray',
       s.book == 0 ? chapters[s.chapter] : s.current.title,
-      'Through Chapter ${s.chapter + 1}',
+      s.book == 0 ? 'Through Chapter ${s.chapter + 1}' : 'Sample passage',
       book: s.book,
-      lead: Text(
-        s.text.split(' ').take(7).join(' '),
-        style: type(d.meta, book: true),
-      ),
+      lead: Press('Your place', n.back, quote('Your place', place), radius: 20),
       controls: [
-        if (s.book == 0 && s.chapter >= 1) ...[
-          text('People', d.meta, bold: true, color: gold),
-          for (final (i, person) in people.indexed)
-            if (i != 1 || s.chapter >= 5)
-              ToolRow(
-                d,
-                person.name,
-                () => n.go(Destination.sceneBio, id: i),
-                icon: [
-                  Icons.explore_outlined,
-                  Icons.account_balance_outlined,
-                  Icons.map_outlined,
-                ][i],
-                subtitle: person.role,
-                first: i == 0,
-              ),
+        if (s.book == 0 && s.chapter == 6) ...[
+          heading('People'),
+          for (final i in [0, 1, 2]) PersonLink(d, i),
           ToolRow(
             d,
             'How they’re connected',
-            () => n.go(Destination.sceneBond, id: s.chapter >= 5 ? 0 : 2),
+            () => n.go(Destination.sceneBond, id: 0),
             icon: Icons.people_outline,
           ),
-          text('Places & objects', d.meta, bold: true, color: gold),
+          heading('Places & objects'),
           ToolRow(
             d,
             'The harbour map',
             () => n.go(Destination.figure),
             subtitle: 'A map that tells time',
-            icon: Icons.map_outlined,
+            icon: Icons.place_outlined,
           ),
-          if (s.chapter >= 6)
-            ToolRow(
-              d,
-              'The gate key',
-              () => n.go(Destination.mentions),
-              subtitle: 'A promise kept',
-              icon: Icons.lock_outline,
-            ),
+          ToolRow(
+            d,
+            'The gate key',
+            () => n.go(Destination.mentions),
+            subtitle: 'A promise kept',
+            icon: Icons.lock_outline,
+          ),
         ] else ...[
-          text('No character entries in this sample yet.', d.meta),
+          heading('In this passage'),
+          if (s.book == 0 && s.chapter >= 1) ...[
+            quote(
+              'Mara',
+              'She learned to read the lines on the harbour map from her mother.',
+            ),
+            quote('The harbour map', 'The lines mark the passing hours.'),
+          ] else
+            text('No character entries in this sample yet.', d.meta),
           action(
             'Return to reading',
             Icons.menu_book,
             n.back,
             tv: d.couch,
             primary: true,
+            first: d.couch,
           ),
         ],
       ],

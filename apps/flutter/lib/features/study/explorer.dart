@@ -1,3 +1,5 @@
+import '../../ui/person_badge.dart';
+import 'person_link.dart';
 import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -6,10 +8,14 @@ import '../../app/navigation.dart';
 import '../../catalog/explorer.dart';
 import '../../catalog/samples.dart';
 import '../../kit.dart';
+import '../../books.dart' show books, excerpts;
 import '../../presets.dart';
 import '../../ui/tool_page.dart';
 import '../library/covers.dart';
 import '../library/reading_list.dart';
+import '../ideas/discovery.dart';
+
+part 'explorer_frame.dart';
 
 const explorerRoutes = {
   Destination.sceneExplore,
@@ -24,11 +30,6 @@ const explorerRoutes = {
   Destination.sceneLife,
   Destination.sceneLore,
 };
-const _badges = [
-  Icons.explore_outlined,
-  Icons.account_balance_outlined,
-  Icons.map_outlined,
-];
 const _topics = ['Trust', 'Family'];
 
 class Explorer extends StatelessWidget {
@@ -46,7 +47,6 @@ class Explorer extends StatelessWidget {
         ? r.at(0).chapter + 1
         : 1;
     final i = id % 3;
-    final p = people[i];
     final subtitle = 'Through Chapter $chapter';
     final peoplePages = {Destination.scenePeople, Destination.sceneExplore};
     if (peoplePages.contains(route)) return _Index(d, chapter);
@@ -96,7 +96,7 @@ class Explorer extends StatelessWidget {
         'Story guide   ·   $subtitle',
         title,
         description,
-        controls: [_Source(d, source), _PersonRow(d, who)],
+        controls: [_Source(d, source), PersonLink(d, who)],
       );
     }
     if (route == Destination.sceneInquiry) {
@@ -112,7 +112,7 @@ class Explorer extends StatelessWidget {
           _Source(d, source),
           text('Follow up', d.sectionSize, bold: true),
           _Inquiry(d, (id + 3) % 6),
-          _PersonRow(d, i),
+          PersonLink(d, i),
           ToolRow(d, 'Ask a follow-up', () {
             n.data.contextBook = 0;
             n.open(Scene.ask);
@@ -124,42 +124,7 @@ class Explorer extends StatelessWidget {
         route == Destination.sceneConnections) {
       return _Relationship(d, chapter, i);
     }
-    final events = [if (i != 1) 0, if (i == 1) 1, if (chapter >= 7) 2];
-    return ToolPage(
-      d,
-      'Book explorer   ·   $subtitle',
-      p.name,
-      p.role,
-      icon: _badges[i],
-      actions: [
-        circle(
-          'Browse all',
-          Icons.people_outline,
-          () => n.go(Destination.sceneExplore, id: 0),
-        ),
-      ],
-      controls: [
-        text(
-          chapter >= 7 ? lives[i] : moments[events.first].detail,
-          d.meta * 1.13,
-          height: 1.46,
-        ),
-        gap(4),
-        text('Timeline', d.sectionSize, bold: true),
-        for (final event in events) _Source(d, event),
-        ToolRow(
-          d,
-          'Relationships',
-          () => n.go(Destination.sceneBond, id: i),
-          icon: Icons.account_tree_outlined,
-        ),
-        if (chapter == 7) ...[
-          text('Explore', d.sectionSize, bold: true),
-          _Inquiry(d, i),
-          _Inquiry(d, i + 3),
-        ],
-      ],
-    );
+    return _Biography(d, i, chapter);
   }
 }
 
@@ -177,16 +142,17 @@ class _IndexState extends State<_Index> {
   @override
   Widget build(BuildContext context) {
     final d = widget.d, n = context.read<AppNavigation>();
+    final searching = query.trim().isNotEmpty;
     bool match(String v) =>
         v.toLowerCase().contains(query.toLowerCase().trim());
     final results = <Widget>[
       for (final (i, p) in people.indexed)
-        if (category == 0 &&
-            match(p.name) &&
+        if ((searching || category == 0) &&
+            match('${p.name} ${p.role}') &&
             widget.chapter >= (i == 1 ? 6 : 2))
-          _PersonRow(d, i),
+          PersonLink(d, i),
       for (final (i, lore) in entries.indexed)
-        if (category == (i == 0 ? 1 : 2) &&
+        if ((searching || category == (i == 0 ? 1 : 2)) &&
             match(lore.$1) &&
             moments[lore.$3].chapter <= widget.chapter)
           ToolRow(
@@ -196,42 +162,80 @@ class _IndexState extends State<_Index> {
             icon: i == 0 ? Icons.location_on_outlined : Icons.key_outlined,
           ),
     ];
-    return ToolPage(
+    return _ExplorerFrame(
       d,
-      'The River Gate',
-      'Book explorer',
-      'Through Chapter ${widget.chapter}',
-      icon: Icons.explore_outlined,
-      controls: [
-        if (!d.couch)
-          TextField(
-            onChanged: (s) => setState(() => query = s),
-            decoration: const InputDecoration(
-              hintText: 'Find a person, place or object',
-              prefixIcon: WpGlyph(Icons.search),
-            ),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          text(
+            'The River Gate    ·    Through Chapter ${widget.chapter}',
+            d.caption,
+            color: gold,
           ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final (i, label) in ['People', 'Places', 'Objects'].indexed)
-                action(
-                  label,
-                  null,
-                  () => setState(() => category = i),
-                  flat: true,
-                  tint: category == i ? gold : muted,
-                  tv: d.couch,
+          gap(d.space * .48),
+          text('Book explorer', d.headline, book: true),
+          gap(d.space * .48),
+          if (!d.couch)
+            TextField(
+              onChanged: (s) => setState(() => query = s),
+              decoration: InputDecoration(
+                hintText: 'Find a person, place or object',
+                prefixIcon: const WpGlyph(Icons.search),
+                filled: true,
+                fillColor: glass,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide.none,
                 ),
-            ],
-          ),
-        ),
-        if (results.isEmpty)
-          text('No matches through this chapter.', d.meta, color: muted)
-        else
-          ...results,
-      ],
+              ),
+            ),
+          if (!searching)
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: d.space * .8),
+              child: Wrap(
+                spacing: d.space * .55,
+                runSpacing: 8,
+                children: [
+                  for (final (i, label) in [
+                    'People',
+                    'Places',
+                    'Objects',
+                  ].indexed)
+                    Press(
+                      label,
+                      () => setState(() => category = i),
+                      Container(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: d.space * .84,
+                          vertical: d.space * .59,
+                        ),
+                        decoration: pane(fill: category == i ? white : glass),
+                        child: Text(
+                          label,
+                          style: type(
+                            d.copy,
+                            color: category == i ? base : white,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            )
+          else
+            gap(d.space),
+          if (results.isEmpty)
+            text(
+              'No matches through Chapter ${widget.chapter}.',
+              d.copy,
+              color: muted,
+            )
+          else
+            ...results,
+        ],
+      ),
+      browsing: true,
     );
   }
 }
@@ -247,21 +251,6 @@ class _Source extends StatelessWidget {
     () => context.read<AppNavigation>().go(Destination.scenePassage, id: id),
     icon: Icons.format_quote,
     subtitle: 'Chapter ${moments[id].chapter} · View passage',
-  );
-}
-
-class _PersonRow extends StatelessWidget {
-  const _PersonRow(this.d, this.i);
-  final Display d;
-  final int i;
-  @override
-  Widget build(BuildContext context) => ToolRow(
-    d,
-    people[i].name,
-    () => context.read<AppNavigation>().go(Destination.sceneBio, id: i),
-    icon: _badges[i],
-    subtitle: people[i].role,
-    first: i == 0,
   );
 }
 
@@ -344,14 +333,13 @@ class _Node extends StatelessWidget {
     () => context.read<AppNavigation>().go(Destination.sceneBio, id: id),
     Column(
       children: [
-        CircleAvatar(
-          radius: d.couch
-              ? 66
+        PersonBadge(
+          StoryMark.from(people[id].mark),
+          d.couch
+              ? 132
               : d.split
-              ? 50
-              : 38,
-          backgroundColor: glass,
-          child: WpGlyph(_badges[id], color: gold, size: d.meta * 2),
+              ? 100
+              : 76,
         ),
         gap(8),
         text(people[id].name, d.meta * 1.2, book: true),

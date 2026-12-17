@@ -1,3 +1,4 @@
+import '../study/person_link.dart';
 import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';

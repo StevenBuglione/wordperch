@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/app/route_host.dart';
 import 'package:wordperch_playground/catalog/stops.dart';
 import 'package:wordperch_playground/catalog/tours.dart';
-import 'package:wordperch_playground/main.dart';
+import 'package:wordperch_playground/playground.dart';
 import 'package:wordperch_playground/presets.dart';
 
 /// Opt-in full semantic audit. Each destination starts with a fresh session.

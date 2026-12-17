@@ -110,7 +110,10 @@ void main() {
     expect(find.text('Her', findRichText: true), findsOneWidget);
     await click(t, 'X-Ray');
     expect(button('Jory'), findsNothing);
-    await click(t, 'Back');
+    expect(button('How they’re connected'), findsNothing);
+    expect(find.text('The lines mark the passing hours.'), findsOneWidget);
+    await click(t, 'Your place');
+    expect(find.text('Her', findRichText: true), findsOneWidget);
     await click(t, 'Chapters');
     await click(t, 'Bookmarks & notes');
     await click(t, 'Return to Chapter 7');
