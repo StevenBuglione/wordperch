@@ -41,7 +41,12 @@ class Journal {
   final trail = <Note>[];
   void follow(Note old, Note next) {
     if (old != next) {
-      trail.add(old);
+      final index = trail.indexOf(next);
+      if (index < 0) {
+        trail.add(old);
+      } else {
+        trail.removeRange(index, trail.length);
+      }
       opened(next);
     }
   }
