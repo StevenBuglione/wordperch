@@ -20,10 +20,12 @@ export CARGO_BUILD_BUILD_DIR=$root/build/gate-$(pwd | sha256sum | cut -c1-12)
 export CARGO_TARGET_DIR=$root/gate-target CARGO_TERM_COLOR=never CARGO_INCREMENTAL=0
 step() { printf '\n== %s\n' "$*"; }
 if [[ ${1:-} == conformance ]]; then
-  # The suite and comparison runner, built with the shipping toolchain, against disposable servers.
-  step conformance-build; cargo build --release --locked --package wordperch-conformance
+  # The suite and comparison runner, built with the shipping toolchain, against disposable servers: the Kotlin server
+  # alone and behind the Rust front door, on copies of one install, must answer and write alike.
+  step conformance-build; cargo build --release --locked --package wordperch-conformance --package wordperch-server
   step conformance
-  WORDPERCH_CONFORMANCE=$CARGO_TARGET_DIR/release/wordperch-conformance exec python3 tests/integration/conformance.py --compare kotlin,kotlin
+  WORDPERCH_CONFORMANCE=$CARGO_TARGET_DIR/release/wordperch-conformance WORDPERCH_RUST_SERVER=$CARGO_TARGET_DIR/release/wordperch \
+    exec python3 tests/integration/conformance.py --compare kotlin,rust
 fi
 step format;        cargo fmt --all --check
 step boundaries;    cargo xtask deps-check

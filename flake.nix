@@ -56,6 +56,7 @@
               ./crates
               ./xtask
               ./gradle/wordperch-version.txt
+              (pkgs.lib.fileset.maybeMissing ./CHANGELOG.md)
             ];
           };
           common = {

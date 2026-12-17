@@ -12,8 +12,15 @@ workspace = true
 
 [dependencies]
 anyhow.workspace = true
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 clap.workspace = true
+getrandom = "0.4"
 mimalloc.workspace = true
+nix = { version = "0.30", default-features = false, features = ["signal"] }
+tokio = { version = "1", features = ["macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "env-filter", "fmt", "std"] }
+wordperch-http = { path = "../wordperch-http" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [[bin]]

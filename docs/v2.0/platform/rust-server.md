@@ -23,6 +23,25 @@ The port is gradual, behind a Rust front door.
 - **Performance.** The Kotlin server's start-up, memory and latency under a reader's load are recorded in [rust-baseline.md](rust-baseline.md), measured with `tests/integration/conformance.py --load`; each milestone is compared with it.
 - **The switchover (M10).** The Kotlin child is removed when nothing is passed through any more.
 
+### The front door (M3)
+
+`wordperch` without a command serves; any command (`backup …`, `admin …`, `agents check`, `relay`) replaces the process with the Kotlin server running it, until M10. `WORDPERCH_KOTLIN_SERVER` names the Kotlin distribution's `bin/wordperch`. Rust reads the same `WORDPERCH_*` settings as Kotlin: bind address, port, base path and web folder.
+
+- **What Rust answers.** Rust answers a request only when it can answer exactly as Kotlin does; everything else goes to Kotlin unchanged.
+  - Rust answers only `GET` requests without an `Authorization` header, because Kotlin's API-key check runs on every path.
+  - `/health/live`, `{base}/api/v2/release` and `{base}/release-notes`. The changelog renderer is a line-for-line port.
+  - `{base}/reader/…` for files that exist: Kotlin's content types, `Cache-Control`, SHA-256 ETags, gzip copies and 304 replies.
+  - A missing file, a folder, a path with `..` or a dot segment, or an unknown file type goes to Kotlin, which answers 404 as before.
+- **What still goes to Kotlin.** `/health/ready` still goes to Kotlin, because readiness is about the database Kotlin migrates.
+- **Pass-through.** A passed request keeps its method, path, query, `Host`, `Origin`, cookies and body; only hop-by-hop headers are dropped. Replies stream chunk by chunk, so NDJSON pings arrive when Kotlin sends them. A WebSocket upgrade is passed on, and the two connections are then joined byte for byte.
+- **The child.** The Kotlin child listens on a free loopback port. It keeps the public port as `WORDPERCH_LOCAL_PORT`, so the origins it trusts don't change. While it starts or restarts, requests wait for it for up to 60 seconds. If it exits, it is started again after a pause that doubles from one second to 30. On `SIGTERM`, Rust stops accepting connections, drains them for up to ten seconds, sends the child `SIGTERM` and kills it if it is still running after 30 seconds.
+- **Shared boot ID and invalidate hook.** Rust makes a new boot ID and internal secret at each start and passes them to the child as `WORDPERCH_BOOT_ID` and `WORDPERCH_INTERNAL_SECRET`.
+  - Kotlin uses the boot ID for every lease it owns (S10).
+  - It answers `POST /internal/invalidate` only to a caller that has the secret.
+  - `WORDPERCH_KOTLIN_OFF` turns off each named background runner.
+  - Rust calls the hook from M4, when it first writes data that Kotlin caches. Until then nothing calls it.
+- **Equivalence.** `conformance.py --compare kotlin,rust` finds no difference in replies or database writes, and every reply header on the front door's routes matches, with one exception. On `HEAD`, which Kotlin answers with an empty 404 or 405, hyper adds `Content-Length: 0`. This is valid HTTP, and no client sends `HEAD`.
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |

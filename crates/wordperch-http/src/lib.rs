@@ -1,4 +1,98 @@
-//! The axum adapter: routers per area, sign-in extractors, error mapping, rate limits, reader static files and streams. The only library crate that uses axum.
+//! WordPerch's HTTP front door.
+//!
+//! Until the switchover, the Rust server answers the requests it implements and passes every other request,
+//! streams and WebSockets included, unchanged to the Kotlin server it runs as a child (see
+//! `docs/v2.0/platform/rust-server.md`). The rule for each request is simple and conservative: Rust answers only
+//! what it can answer exactly as Kotlin would, and anything else goes to Kotlin, which then answers as it always
+//! has. So a request with an `Authorization` header always goes to Kotlin, whose API-key check runs on every path;
+//! so does a reader file whose type Rust hasn't been checked against.
+//!
+//! What Rust answers in milestone M3:
+//! - `GET /health/live`;
+//! - `GET {base}/api/v2/release` and `GET {base}/release-notes`;
+//! - `GET {base}/reader/...` for files that exist, with Kotlin's types, caching, ETags and precompressed files.
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
+
+mod proxy;
+mod reader;
+mod release;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use axum::Router;
+use axum::body::Body;
+use axum::extract::{Request, State};
+use axum::http::{HeaderValue, Method, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+
+pub use proxy::Upstream;
+pub use release::Release;
+
+/// What the front door needs to answer.
+#[derive(Debug)]
+pub struct FrontDoor {
+    /// `WORDPERCH_BASE_PATH`: empty, or a path such as `/wordperch` that every route but health sits under.
+    pub base: String,
+    /// `WORDPERCH_WEB_DIR`: the built web reader.
+    pub web: PathBuf,
+    pub release: Release,
+    pub upstream: Upstream,
+}
+
+/// The front door as an axum router: one handler that answers or passes on every request.
+pub fn router(front: FrontDoor) -> Router {
+    let state = Arc::new(Shared {
+        reader: reader::Reader::new(front.web),
+        base: front.base,
+        release: front.release,
+        upstream: front.upstream,
+    });
+    Router::new().fallback(serve).with_state(state)
+}
+
+#[derive(Debug)]
+struct Shared {
+    base: String,
+    release: Release,
+    reader: reader::Reader,
+    upstream: Upstream,
+}
+
+async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
+    if request.method() == Method::GET && !request.headers().contains_key(header::AUTHORIZATION) {
+        let path = request.uri().path();
+        if path == "/health/live" {
+            return json(StatusCode::OK, r#"{"status":"ok"}"#.to_owned());
+        }
+        if let Some(local) = path.strip_prefix(state.base.as_str()) {
+            if local == "/api/v2/release" {
+                let mut response = json(StatusCode::OK, state.release.json());
+                response
+                    .headers_mut()
+                    .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+                return response;
+            }
+            if local == "/release-notes" {
+                return state.release.notes_response();
+            }
+            if let Some(file) = local.strip_prefix("/reader/")
+                && let Some(response) = state.reader.serve(file, request.headers()).await
+            {
+                return response;
+            }
+        }
+    }
+    state.upstream.forward(request).await
+}
+
+/// A JSON reply, written as Kotlin's Ktor writes one.
+fn json(status: StatusCode, body: String) -> Response {
+    let mut response = (status, Body::from(body)).into_response();
+    response
+        .headers_mut()
+        .insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
+    response
+}

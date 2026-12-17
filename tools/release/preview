@@ -13,7 +13,9 @@ Flutter reader (web PWA) and the WordPerch Preview app on the paired BRAVIA TV.
   1. stages the source with the Preview identity (package com.wordperch.app.preview, "WordPerch Preview");
   2. builds the web reader and the signed ARMv7 TV app with build number N (default: the next number);
      a part not requested is copied unchanged from the current build;
-  3. reuses the current server unchanged (--server keep), or the Rust server from `nix build` (--server rust);
+  3. reuses the current server unchanged (--server keep), or puts the Rust front door from `nix build` in front of
+     the current Kotlin server (--server rust): releases/N/rust is the Nix output, releases/N/kotlin the Kotlin
+     server it runs as its child, and releases/N/server/bin/wordperch the script that starts them;
   4. records the artifact hashes and source trees in baseline-N;
   5. stops the Preview, backs up its database with the current server, verifies the backup, switches
      `current` to releases/N and starts it again, rolling back automatically if it does not come up;
@@ -194,14 +196,41 @@ def check_badging(info, number):
         fail("the TV app is not the ARMv7 build")
 
 
+# The release's `server/bin/wordperch`, which the Preview's bin/run starts, when the Rust front door serves: it runs
+# the Kotlin server kept beside it as its child until every route has moved (docs/v2.0/platform/rust-server.md).
+FRONT_DOOR = """#!/bin/sh
+# The Rust front door, running the Kotlin server in ../kotlin as its child. Written by tools/release/preview.
+release="$(cd "$(dirname "$0")/../.." && pwd -P)"
+export WORDPERCH_KOTLIN_SERVER="$release/kotlin/bin/wordperch"
+exec "$release/rust/bin/wordperch" "$@"
+"""
+
+
+def keep_store_path(link, target):
+    """Points `link` at a Nix store path and registers it as a garbage-collector root, as `nix build` does."""
+    run("nix-store", "--add-root", link, "--realise", target, capture=True)
+
+
 def package_server(dest, mode, previous):
-    if mode == "keep":
+    rust = previous / "rust"
+    # The Kotlin server: the previous release's child, or the server it ran on its own.
+    kotlin = previous / "kotlin" if (previous / "kotlin").is_dir() else previous / "server"
+    if mode == "keep" and not rust.is_symlink():
         shutil.copytree(previous / "server", dest / "server", symlinks=True)
         return "reused from build " + previous.name
-    # A Nix build output, kept alive by the out-link inside the release (an indirect GC root).
-    flake = run(REPO / "tools/dev/rust-flake", "source", capture=True)
-    run("nix", "build", "--out-link", dest / "server", f"{flake}#wordperch-server")
-    return "Rust server " + os.readlink(dest / "server")
+    shutil.copytree(kotlin, dest / "kotlin", symlinks=True)
+    if mode == "keep":
+        keep_store_path(dest / "rust", os.readlink(rust))
+    else:
+        # A Nix build output, kept alive by the out-link inside the release (an indirect GC root).
+        flake = run(REPO / "tools/dev/rust-flake", "source", capture=True)
+        run("nix", "build", "--out-link", dest / "rust", f"{flake}#wordperch-server")
+    (dest / "server/bin").mkdir(parents=True)
+    script = dest / "server/bin/wordperch"
+    script.write_text(FRONT_DOOR)
+    script.chmod(0o700)
+    origin = "reused from build " + previous.name if mode == "keep" else "built"
+    return f"Rust front door {os.readlink(dest / 'rust')} ({origin}) with the Kotlin server from build {previous.name}"
 
 
 def baseline(number, commit):

@@ -136,7 +136,7 @@ python3 tests/integration/conformance.py --load 30 --workers 8   # latency, thro
 The Kotlin server needs a JDK (`nix shell nixpkgs#jdk17 -c ...` on the workstation).
 
 - **Servers.** `tests/integration/serve.py` prepares the same synthetic install as `flutter_contract.py` (the Kavita stand-in, an owner, a reader, a prepared book), always on Kotlin so both sides start from one set of migrations. It stops that server, copies the state with SQLite's backup API, starts each requested server on its own copy, and writes a descriptor with their origins, databases, process ids and start-up times. Use it directly to drive servers from another tool.
-- **Comparison.** `--compare` runs each scenario on both servers in turn, then compares their replies request by request and their databases table by table. Identifiers made during the run are numbered in order of first appearance; identifiers from the shared copy stay as they are. Times are replaced by keys and columns that name a time, and encrypted or random values are compared by presence only. Flyway's history and FTS shadow tables are skipped. The main gate runs `--compare kotlin,kotlin` through `tools/dev/rust-gate conformance`, which keeps the comparison free of false differences; from M3 it compares Kotlin with Rust.
+- **Comparison.** `--compare` runs each scenario on both servers in turn, then compares their replies request by request and their databases table by table. Identifiers made during the run are numbered in order of first appearance; identifiers from the shared copy stay as they are. Times are replaced by keys and columns that name a time, and encrypted or random values are compared by presence only. Flyway's history and FTS shadow tables are skipped. The main gate runs `--compare kotlin,rust` through `tools/dev/rust-gate conformance`: the Kotlin server alone against the Rust front door with its Kotlin child.
 - **Load.** `--load` cycles a reader's read routes from several workers after one warm-up pass and reports each route's p50, p95 and p99, requests per second, start-up time, and the resident memory of the server's whole process tree (the Rust front door and its Kotlin child count as one). The Kotlin baseline is in [rust-baseline.md](../v2.0/platform/rust-baseline.md).
 - **Contract coverage.** Kotlin's `ContractCoverageTest` also checks nulls: Ktor writes every property, so a schema must allow `null` wherever the Kotlin property is nullable. Schemas named differently from their Kotlin class (`Home` is `DisplayCinemaHome`) are matched by their set of properties.
 
@@ -147,7 +147,7 @@ The Kotlin server needs a JDK (`nix shell nixpkgs#jdk17 -c ...` on the workstati
 ```sh
 tools/release/preview status
 tools/release/preview update --web --tv            # next build from HEAD, which must be on origin/main
-tools/release/preview update --server rust         # from M3: the Rust server in front of the Kotlin one
+tools/release/preview update --server rust         # from M3: the Rust front door in front of the Kotlin server
 tools/release/preview verify --checkout
 tools/release/preview check web chromium webkit
 tools/release/preview check tv restart navigate
@@ -164,5 +164,9 @@ An update does these steps in order:
 6. Starts the Preview again, rolling back by itself if it doesn't come up.
 7. Updates the TV app in place, under the `bravia` lock. The TV refuses while its screen is off or another app is in use. The web checks still run, and `install-tv` finishes the step later.
 8. Checks both browsers and the TV. Every check runs even if one fails, and any failure is reported at the end. The build stays live: rerun the check, or roll back.
+
+With `--server rust`, the release holds `rust`, a Nix output registered as a garbage-collector root; `kotlin`, the Kotlin server it runs as its child, taken from the previous release; and `server/bin/wordperch`, a script that starts the one with the other, so the Preview's own launcher doesn't change. `--server keep` carries all three forward, and `rollback` returns to a Kotlin-only release like any other.
+
+To run the front door yourself, build it with `tools/dev/cargo build -p wordperch-server` and point it at an unpacked Kotlin server: `WORDPERCH_KOTLIN_SERVER=…/bin/wordperch target/debug/wordperch`, with the same `WORDPERCH_*` settings you would give Kotlin. `tests/integration/serve.py --server rust` does this against a disposable install.
 
 It never touches the household install or the regular TV app. Private material stays in the Preview folder, along with its machine settings in `preview.env`.

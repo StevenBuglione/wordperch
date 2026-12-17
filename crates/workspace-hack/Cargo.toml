@@ -17,20 +17,78 @@ publish = false
 
 ### BEGIN HAKARI SECTION
 [dependencies]
+futures-core = { version = "0.3" }
+futures-sink = { version = "0.3" }
+futures-task = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { version = "0.3", default-features = false, features = ["io", "sink"] }
 hashbrown = { version = "0.17" }
 memchr = { version = "2" }
+once_cell = { version = "1" }
+regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa", "perf", "std", "unicode"] }
+regex-syntax = { version = "0.8" }
 serde = { version = "1", features = ["alloc", "derive"] }
+serde_core = { version = "1", features = ["alloc"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+slab = { version = "0.4", default-features = false, features = ["std"] }
+smallvec = { version = "1", default-features = false, features = ["const_new"] }
+sync_wrapper = { version = "1", default-features = false, features = ["futures"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 
 [build-dependencies]
+futures-core = { version = "0.3" }
+futures-sink = { version = "0.3" }
+futures-task = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { version = "0.3", default-features = false, features = ["io", "sink"] }
 hashbrown = { version = "0.17" }
 memchr = { version = "2" }
-proc-macro2 = { version = "1" }
-quote = { version = "1" }
+once_cell = { version = "1" }
+regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa", "perf", "std", "unicode"] }
+regex-syntax = { version = "0.8" }
 serde = { version = "1", features = ["alloc", "derive"] }
+serde_core = { version = "1", features = ["alloc"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
-syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["extra-traits", "fold", "full", "visit"] }
+slab = { version = "0.4", default-features = false, features = ["std"] }
+smallvec = { version = "1", default-features = false, features = ["const_new"] }
+syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
 syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["full"] }
+sync_wrapper = { version = "1", default-features = false, features = ["futures"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+
+[target.x86_64-unknown-linux-gnu.dependencies]
+bitflags = { version = "2", default-features = false, features = ["std"] }
+futures-channel = { version = "0.3", features = ["sink"] }
+hyper = { version = "1", features = ["client", "http1", "server"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "http1", "server", "service"] }
+libc = { version = "0.2", features = ["extra_traits"] }
+tower = { version = "0.5", default-features = false, features = ["make", "retry", "timeout"] }
+tracing = { version = "0.1" }
+
+[target.x86_64-unknown-linux-gnu.build-dependencies]
+bitflags = { version = "2", default-features = false, features = ["std"] }
+futures-channel = { version = "0.3", features = ["sink"] }
+hyper = { version = "1", features = ["client", "http1", "server"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "http1", "server", "service"] }
+libc = { version = "0.2", features = ["extra_traits"] }
+tower = { version = "0.5", default-features = false, features = ["make", "retry", "timeout"] }
+tracing = { version = "0.1" }
+
+[target.aarch64-unknown-linux-gnu.dependencies]
+bitflags = { version = "2", default-features = false, features = ["std"] }
+futures-channel = { version = "0.3", features = ["sink"] }
+hyper = { version = "1", features = ["client", "http1", "server"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "http1", "server", "service"] }
+libc = { version = "0.2", features = ["extra_traits"] }
+tower = { version = "0.5", default-features = false, features = ["make", "retry", "timeout"] }
+tracing = { version = "0.1" }
+
+[target.aarch64-unknown-linux-gnu.build-dependencies]
+bitflags = { version = "2", default-features = false, features = ["std"] }
+futures-channel = { version = "0.3", features = ["sink"] }
+hyper = { version = "1", features = ["client", "http1", "server"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "http1", "server", "service"] }
+libc = { version = "0.2", features = ["extra_traits"] }
+tower = { version = "0.5", default-features = false, features = ["make", "retry", "timeout"] }
+tracing = { version = "0.1" }
 
 ### END HAKARI SECTION
 
