@@ -759,6 +759,9 @@ fn marks(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 fn feedback(cx: &Context<'_>) -> anyhow::Result<()> {
+    // Both servers keep whole seconds, and an Inbox item is unread only when it is newer than the reader's last
+    // look (the scenario before marks it seen). Start in a new second, so the owner's replies always count as unread.
+    next_second();
     let sent = |body: Value| -> anyhow::Result<String> {
         let reply = cx
             .client
@@ -870,4 +873,14 @@ fn feedback_refusals(cx: &Context<'_>, owner: &str, one: &str, idea: &str) -> an
         )?;
     }
     Ok(())
+}
+
+/// Waits for the wall clock's next whole second.
+fn next_second() {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    std::thread::sleep(std::time::Duration::from_nanos(
+        1_000_000_000 - u64::from(now.subsec_nanos()) + 20_000_000,
+    ));
 }
