@@ -11,15 +11,13 @@ import tempfile
 import time
 
 from android_emulator import ROOT, emulator_app
+from flutter_shipping import RELEASE, gradle, shipping
 
 APP = "com.wordperch.app"
-BUILDS = {
-    "kotlin": ROOT / "apps/android/build/outputs/apk/release/android-release-unsigned.apk",
-    "flutter": ROOT / "apps/flutter/build/native/android/reader.apk",
-}
+FLUTTER = ROOT / "apps/flutter/build/native/android/reader.apk"
 
 
-def prepare(directory, builds=BUILDS):
+def prepare(directory, builds):
     sdk = Path(os.environ.get("ANDROID_HOME", ROOT / ".android-sdk/libexec/android-sdk"))
     signer = sdk / "build-tools/36.0.0/apksigner"
     # Generated solely for the lifetime of this test. Never sign with the owner's identity.
@@ -81,13 +79,15 @@ def run():
                         help="Also time the single-architecture x86_64 release on the same emulator")
     options = parser.parse_args()
     screens = options.screens
-    builds = BUILDS.copy()
-    if options.compare_abi:
-        builds["flutter-x64"] = BUILDS["flutter"].parent / "x86_64/reader.apk"
     if screens:
         screens.mkdir(parents=True)
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
+        kotlin = shipping(directory)
+        gradle(kotlin, ":apps:android:assembleRelease")
+        builds = {"kotlin": kotlin / RELEASE, "flutter": FLUTTER}
+        if options.compare_abi:
+            builds["flutter-x64"] = FLUTTER.parent / "x86_64/reader.apk"
         prepare(directory, builds)
         with emulator_app(directory, tv=False, apk=directory / "kotlin.apk") as adb:
             measure(adb, "kotlin", screens, builds["kotlin"])

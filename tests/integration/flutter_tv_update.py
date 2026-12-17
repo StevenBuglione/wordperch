@@ -1,40 +1,31 @@
 """Exercise a signed TV replacement with a synthetic display, temporary keys and no physical TV."""
 import argparse
 from pathlib import Path
-import os
 import re
 import shutil
-import subprocess
 import tempfile
 import time
 from urllib.parse import urlsplit
 
-from android_emulator import ROOT, emulator_app
+from android_emulator import emulator_app
 from flutter_android_startup import prepare
 from flutter_android_update import Replacement
 from flutter_contract import reading_server
 from flutter_native import NATIVE
+from flutter_shipping import HOUSEHOLD, gradle, shipping
 from tv_study import Remote
 
 
 def packages(folder, single_abi):
-    # Kotlin's household variant is release-mode with the Android debug signing
-    # configuration. Give Gradle a disposable Android user directory, then sign
-    # all replacements under the same one-time certificate.
-    source = ROOT / "apps/android/build/outputs/apk/household/android-household.apk"
-    gradle = "tools/dev/gradlew" if Path("/etc/NIXOS").exists() else "./gradlew"
-    android = folder / "sdk-home"
-    android.mkdir()
+    kotlin = shipping(folder)
     release = NATIVE / "tv-household"
     if single_abi:
         release /= "x86_64"
     builds = {"flutter": release / "reader.apk"}
     for version, name in [(200, "original"), (202, "rollback")]:
-        subprocess.run([gradle, "--console=plain", f"-PwordperchBuild={version}",
-                        ":apps:android:assembleHousehold", "--no-build-cache"],
-                       cwd=ROOT, env=dict(os.environ, ANDROID_USER_HOME=str(android)), check=True)
+        gradle(kotlin, ":apps:android:assembleHousehold", version=version)
         builds[name] = folder / (name + "-source.apk")
-        shutil.copy2(source, builds[name])
+        shutil.copy2(kotlin / HOUSEHOLD, builds[name])
     prepare(folder, builds)
 
 
@@ -60,14 +51,16 @@ def verify(folder):
         time.sleep(.6)
         client.keys("BACK")
         client.wait("Continue reading")
-        client.launch()
-        client.wait("Continue reading")
-        displays, _ = wp.request("devices", session=reader)
-        assert [item["id"] for item in displays] == [original["id"]]
         edition, _ = wp.request(f"books/{book}/prepare", method="POST", session=reader)
         url = f"editions/{edition['editionId']}/progress"
         position, _ = wp.request(url, session=reader)
         assert position["offset"] > 0
+        print("Confirmed a saved page on the server before stopping the process", flush=True)
+        client.launch()
+        client.wait("Continue reading")
+        displays, _ = wp.request("devices", session=reader)
+        assert [item["id"] for item in displays] == [original["id"]]
+        assert wp.request(url, session=reader)[0] == position
         print("Flutter 201 reused the display, turned a page and resumed after restart", flush=True)
         client.launch(folder / "rollback.apk")
         assert client.check(202) == identity

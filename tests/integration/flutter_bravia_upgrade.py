@@ -6,47 +6,25 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-from tarfile import open as open_tar
-from tempfile import TemporaryDirectory, TemporaryFile
+from tempfile import TemporaryDirectory
 
 from flutter_android_startup import prepare
 from flutter_bravia import APP, PREVIEW, SDK, flutter_source, isolate, require, run
+from flutter_shipping import HOUSEHOLD, gradle, shipping
 
-ROOT = Path(__file__).resolve().parents[2]
-# The last shipping reference used here predates the Flutter PRs. Read it
-# from git so this test still runs after the Android Compose host is removed.
-SHIPPING = "db864662113a2885e69f3836181da25b6b8e7a00"
 VERSIONS = (200, 201, 202, 203)
 
 
-def kotlin_source(directory):
-    source = directory / "shipping"
-    source.mkdir()
-    with TemporaryFile() as stream:
-        subprocess.run(["git", "archive", "--format=tar", SHIPPING], check=True, cwd=ROOT, stdout=stream)
-        stream.seek(0)
-        with open_tar(fileobj=stream) as archive:
-            archive.extractall(source, filter="data")
-    isolate(source / "apps/android/build.gradle.kts")
-    if (ROOT / ".android-sdk").is_dir():
-        (source / ".android-sdk").symlink_to((ROOT / ".android-sdk").resolve(), target_is_directory=True)
-    return source
-
-
 def packages(directory):
-    kotlin = kotlin_source(directory)
+    kotlin = shipping(directory)
+    isolate(kotlin / "apps/android/build.gradle.kts")
     flutter = flutter_source(directory)
-    android_home = directory / "android-home"
-    android_home.mkdir()
     unsigned = {}
     for version in (200, 202, 201, 203):
         target = directory / f"unsigned-{version}.apk"
         if version in (200, 202):
-            gradle = "tools/dev/gradlew" if Path("/etc/NIXOS").exists() else "./gradlew"
-            subprocess.run([gradle, "--no-daemon", "--console=plain", f"-PwordperchBuild={version}",
-                            ":apps:android:assembleHousehold"], cwd=kotlin, check=True,
-                           env=dict(os.environ, ANDROID_USER_HOME=str(android_home)))
-            source = kotlin / "apps/android/build/outputs/apk/household/android-household.apk"
+            gradle(kotlin, ":apps:android:assembleHousehold", version=version)
+            source = kotlin / HOUSEHOLD
         else:
             subprocess.run(["tools/dev/flutter-native", "tv-household"], cwd=flutter, check=True,
                            env=dict(os.environ, WORDPERCH_BUILD_NUMBER=str(version)))

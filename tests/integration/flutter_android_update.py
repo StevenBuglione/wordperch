@@ -8,9 +8,10 @@ import subprocess
 import tempfile
 from xml.etree import ElementTree
 
-from android_emulator import APK, ROOT, emulator_app
-from flutter_android_startup import APP, BUILDS, prepare
+from android_emulator import ROOT, emulator_app
+from flutter_android_startup import APP, FLUTTER, prepare
 from flutter_native import Device
+from flutter_shipping import DEBUG, RELEASE, gradle, shipping
 
 PREFS = {"ui.language": "es", "a11y.solid": "on", "reader.focusWpm": "400",
          "reader.mode.fixture.lantern": "focus", "reader.hyphens": "on", "reader.indent": "medium"}
@@ -25,15 +26,14 @@ def build(directory):
         packages[name] = directory / (name + "-source.apk")
         shutil.copyfile(source, packages[name])
 
+    kotlin = shipping(directory)
     for version, name, debug in ((200, "kotlin", "seed"), (202, "rollback", "inspect")):
-        gradle = "tools/dev/gradlew" if Path("/etc/NIXOS").exists() else "./gradlew"
-        subprocess.run([gradle, f"-PwordperchBuild={version}", ":apps:android:assembleDebug",
-                        ":apps:android:assembleRelease"], cwd=ROOT, check=True)
-        stage(name, BUILDS["kotlin"])
-        stage(debug, APK)
+        gradle(kotlin, ":apps:android:assembleDebug", ":apps:android:assembleRelease", version=version)
+        stage(name, kotlin / RELEASE)
+        stage(debug, kotlin / DEBUG)
     subprocess.run(["tools/dev/flutter-native", "android"], cwd=ROOT, check=True,
                    env=dict(os.environ, WORDPERCH_BUILD_NUMBER="201"))
-    packages["flutter"] = BUILDS["flutter"]
+    packages["flutter"] = FLUTTER
     prepare(directory, packages)
 
 

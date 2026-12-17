@@ -11,6 +11,7 @@ import shutil
 
 from playwright.sync_api import expect, sync_playwright
 
+from flutter_shipping import shipping_web
 from flutter_reader import accessible, button, reading_server
 
 SIZES = {
@@ -82,10 +83,10 @@ def inspect_focus(page, folder, engine, preset, width, height, phone, *, enter, 
         expect(button(page, "Play")).to_be_in_viewport()
 
 
-def inspect(browser, flutter, folder, *, phone, details, library, reader, search, notebook, focus):
+def inspect(browser, flutter, folder, *, previous, phone, details, library, reader, search, notebook, focus):
     engine = "flutter" if flutter else "kotlin"
     errors = []
-    with reading_server(flutter=flutter) as (wp, book):
+    with reading_server(flutter=True, web_root=None if flutter else previous) as (wp, book):
         _, session = wp.request("auth/kavita", body={"key": "synthetic-reader"})
         name, value = session.split("=", 1)
         sizes = [(name, size) for name, size in SIZES.items()
@@ -165,14 +166,15 @@ def inspect(browser, flutter, folder, *, phone, details, library, reader, search
 
 def run(folder, details=False, library=False, reader=False, search=False, notebook=False, focus=False):
     folder.mkdir(parents=True, exist_ok=False)
-    with sync_playwright() as pw:
+    with shipping_web() as previous, sync_playwright() as pw:
         with pw.chromium.launch(
             executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
             args=["--disable-background-networking", "--enable-unsafe-swiftshader"],
         ) as browser:
             for flutter in (False, True):
                 for phone in (True, False):
-                    inspect(browser, flutter, folder, phone=phone, details=details, library=library, reader=reader, search=search, notebook=notebook, focus=focus)
+                    inspect(browser, flutter, folder, previous=previous, phone=phone, details=details,
+                            library=library, reader=reader, search=search, notebook=notebook, focus=focus)
 
 
 if __name__ == "__main__":

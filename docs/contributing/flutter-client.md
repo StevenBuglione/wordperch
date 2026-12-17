@@ -384,7 +384,7 @@ Run `python3 tests/integration/flutter_listen.py` against the release browser bu
 
 In Page mode the title and chapter stay above the text. Tap the page or use the reading-mode target on the chapter track for the shared controls. The outside 22% of each side turns a paged spread. The mode switch follows Kotlin’s Focus, Listen, Page order. Drag the timeline to seek within this chapter. Tap it to check progress. More includes Find, the current bookmark and X-Ray when available. The regular library route can also open the book or Notebook after saving. A conflict or interrupted save keeps the existing choice of how to leave.
 
-Use `python3 tests/integration/flutter_home.py --reader --screens <new-directory>` with both browser distributions. Compare reading and controls at each phone, tablet and desktop size. The check inspects mode order and position, the lower actions and dismissal. Use the separate display session for TV. `flutter_pane.py` substitutes a clipboard in the fixture page, verifies the selected word, then exercises the in-book conversation and a highlight. `flutter_markup.py` checks the footnote button separately from the passage and the progress indicator.
+Use `python3 tests/integration/flutter_home.py --reader --screens <new-directory>` with the Flutter reader built. The test builds the historical distribution. Compare reading and controls at each phone, tablet and desktop size. The check inspects mode order and position, the lower actions and dismissal. Use the separate display session for TV. `flutter_pane.py` substitutes a clipboard in the fixture page, verifies the selected word, then exercises the in-book conversation and a highlight. `flutter_markup.py` checks the footnote button separately from the passage and the progress indicator.
 
 In Focus on phone, tablet and web, the mode switch and centered playback controls appear around a fixed recognition point. Tap the word or press Space to play or pause. Left and Right move by sentence within a chapter. The chapter track previews a word before seeking. Tap the speed to cycle through allowed values, drag it vertically to preview and release to commit, or swipe on the right edge to change speed during playback. Display controls the typeface, group size and theme. More controls speed, read-aloud and punctuation pauses. Speech uses the existing device speaker only during playback. Android touch exploration presents sentences.
 
@@ -431,12 +431,15 @@ The client checks edition identity, contiguous block boundaries and the digest o
 
 ## Verify locally
 
+For browser and Android comparisons, [the reference builder](../../tests/integration/flutter_shipping.py) extracts the shipping UI from [db864662](https://github.com/StevenBuglione/wordperch/commit/db864662113a2885e69f3836181da25b6b8e7a00) into a temporary directory. Keep that commit reachable locally. A shallow clone missing it must fetch history before running a comparison. These tests build with the archived Gradle wrapper, a disposable Android home and no build cache. They do not accept previously built Kotlin packages from the checkout. Ordinary Flutter checks only need the current Flutter reader and Kotlin server.
+
 Use the pinned Flutter SDK from `tools/dev/flutter-review` on PATH, with a JDK for the server probe. From the repository root run
 
 ```sh
 tools/dev/flutter-review check
 ./tools/verify fixture-parity
-tools/dev/gradlew :services:server:distZip :apps:web-kmp:verifyWebDistribution
+tools/dev/gradlew -Pwordperch.serverOnly=true :services:server:distZip
+tools/dev/flutter-reader
 python3 tests/integration/flutter_contract.py
 ```
 
@@ -467,12 +470,12 @@ Run `node --test tests/integration/app_assets.test.mjs` and `python3 tests/integ
 
 ### Browser startup and rollback
 
-Build both distributions, then run `python3 tests/integration/flutter_startup.py --compare` to measure the signed-in Home control, the click into Page and resource transfer in fresh and reused browser contexts. The service worker is disabled for these samples to isolate the HTTP cache. Use `--engine firefox` or `--engine webkit` without `--compare` for the Flutter startup path. These loopback timings include browser automation overhead. They do not measure device frame times.
+Build the Flutter reader and run `python3 tests/integration/flutter_startup.py --compare` to measure the signed-in Home control, the click into Page and resource transfer in fresh and reused browser contexts. The service worker is disabled for these samples to isolate the HTTP cache. Use `--engine firefox` or `--engine webkit` without `--compare` for the Flutter startup path. These loopback timings include browser automation overhead. They do not measure device frame times.
 
 Use an isolated home for the browser release rehearsal. The test creates one automatically. It needs a JDK, Chromium and Playwright WebKit in the same test environment as `flutter_reader.py`.
 
 ```sh
-tools/dev/gradlew :services:server:installDist :services:server:distZip :apps:web-kmp:verifyWebDistribution
+tools/dev/gradlew -Pwordperch.serverOnly=true :services:server:installDist :services:server:distZip
 tools/dev/flutter-reader
 python3 -m unittest discover -s tests/integration -p test_household.py
 python3 tests/integration/flutter_shell_update.py
@@ -586,12 +589,11 @@ The default mobile entry point delegates to `lib/native_main.dart`. The Web Play
 tools/dev/flutter-native android
 tools/dev/flutter-native emulator
 tools/dev/flutter-native emulator-upgrade
-tools/dev/gradlew :apps:android:assembleDebug
 tools/dev/lock emulator-phone -- python3 tests/integration/flutter_native.py upgrade
 tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv
 ```
 
-Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The upgrade APK deliberately uses the existing ID and debug key. Use that variant only on a disposable emulator. It must never be distributed. The test upgrades a Kotlin debug installation in place, restarts, rolls back, signs in again, then upgrades again. The phone fixture enables Reduce transparency before first launch because rendering the old Kotlin glass shader with SwiftShader crashed the API 36 emulator during rollback. It verifies the saved-book file and preference index before and after rollback, that the setting survives and that the Kotlin Home screen offers Start Focus after rollback. Full-transparency device checks remain separate. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
+Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The upgrade APK uses the existing ID. The rehearsal signs temporary copies of both debug packages with a single disposable key. Use that variant only on a disposable emulator. It must never be distributed. The test upgrades a Kotlin debug installation in place, restarts, rolls back, signs in again, then upgrades again. The phone fixture enables Reduce transparency before first launch because rendering the old Kotlin glass shader with SwiftShader crashed the API 36 emulator during rollback. It verifies the saved-book file and preference index before and after rollback, that the setting survives and that the Kotlin Home screen offers Start Focus after rollback. Full-transparency device checks remain separate. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
 
 ### Signed Android replacement and rollback
 
@@ -614,7 +616,7 @@ On the API 36 x86-64 TV emulator, the release at 65934cf6 passed pairing and rev
 
 ### Android release startup
 
-Build `tools/dev/gradlew :apps:android:assembleRelease` and `tools/dev/flutter-native android`, then run `tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_startup.py` with a JDK. This signs temporary copies with a disposable identity. On the same new API 36 emulator the check starts each client with an empty installation, checks the server field, discards the first launch and samples five process cold starts. Each sample reads Android's TotalTime and the process's proportional set size (PSS) three seconds later. It measures the initial Activity draw. Sign-in, usability, real GPU behavior and frame pacing are separate checks. Append `--screens <new-local-directory>` for final Kotlin and Flutter screenshots from the empty fixture.
+Build `tools/dev/flutter-native android`, then run `tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_startup.py` with a JDK. This signs temporary copies with a disposable identity. On the same new API 36 emulator the check starts each client with an empty installation, checks the server field, discards the first launch and samples five process cold starts. Each sample reads Android's TotalTime and the process's proportional set size (PSS) three seconds later. It measures the initial Activity draw. Sign-in, usability, real GPU behavior and frame pacing are separate checks. Append `--screens <new-local-directory>` for final Kotlin and Flutter screenshots from the empty fixture.
 
 Baseline after c9aeb2b3 using the Pixel 6 profile, x86-64 SwiftShader, Kotlin 0.1.0 (200) and Flutter 0.1.0 (201).
 

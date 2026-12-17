@@ -12,12 +12,12 @@ import sys
 import time
 from tempfile import TemporaryDirectory
 
+from flutter_shipping import shipping_web
 from flutter_reader import accessible, button, reading_server, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[2]
 FLUTTER = ROOT / "apps/flutter"
-KOTLIN = ROOT / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
 
 
 def alternate(build):
@@ -31,7 +31,7 @@ def alternate(build):
     subprocess.run([sys.executable, FLUTTER / "tool/offline_shell.py", build], check=True)
 
 
-def verify(browser):
+def verify(browser, previous):
     with TemporaryDirectory() as folder:
         root = Path(folder)
         # Exercise the production staging and atomic current link on an
@@ -42,7 +42,7 @@ def verify(browser):
         release["BUILDS"].mkdir()
         apk = root / "placeholder.apk"
         apk.write_bytes(b"device package sentinel")
-        release["stage"](200, "0" * 40, ROOT / "services/server/build/install/wordperch", KOTLIN, apk)
+        release["stage"](200, "0" * 40, ROOT / "services/server/build/install/wordperch", previous, apk)
         kotlin = release["release"](200)
         first = release["stage_web"](200, "1" * 40, FLUTTER / "build/reader")
         alternate(root / "alternate")
@@ -163,11 +163,11 @@ def verify(browser):
 
 
 if __name__ == "__main__":
-    with sync_playwright() as pw:
+    with shipping_web() as previous, sync_playwright() as pw:
         with pw.chromium.launch(
             executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
             args=["--disable-background-networking", "--enable-unsafe-swiftshader"],
         ) as browser:
-            verify(browser)
+            verify(browser, previous)
         with pw.webkit.launch() as browser:
-            verify(browser)
+            verify(browser, previous)

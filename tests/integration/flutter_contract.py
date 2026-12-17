@@ -61,7 +61,7 @@ def reading_server(*, flutter=False, publication=None, owner=False, separate_lib
 
 def run():
     root = Path(__file__).resolve().parents[2]
-    with reading_server() as (wp, book):
+    with reading_server(flutter=True) as (wp, book):
         subprocess.run(["dart", "run", "tool/contract_probe.dart", wp.origin, book], cwd=root / "apps/flutter",
                        check=True, timeout=90)
 

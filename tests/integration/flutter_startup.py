@@ -5,6 +5,7 @@ caches. The service worker is disabled to isolate the server distribution.
 Run flutter_saved.py separately to exercise the installed offline shell.
 """
 import argparse
+from contextlib import nullcontext
 import gzip
 from math import ceil
 import os
@@ -12,6 +13,7 @@ import shutil
 import statistics
 from urllib.request import Request, urlopen
 
+from flutter_shipping import shipping_web
 from flutter_reader import accessible, button, reading_server, sync_playwright
 
 
@@ -67,9 +69,9 @@ def distribution(numbers):
     return f"median {statistics.median(values)}, p95 {values[ceil(len(values) * .95) - 1]}"
 
 
-def run(browser, flutter, repeats):
+def run(browser, flutter, repeats, previous=None):
     client = "Flutter" if flutter else "Kotlin"
-    with reading_server(flutter=flutter) as (wp, _):
+    with reading_server(flutter=True, web_root=previous) as (wp, _):
         if flutter:
             verify_assets(wp.origin)
         _, cookie = wp.request("auth/kavita", body={"key": "synthetic-reader"})
@@ -93,12 +95,12 @@ def run(browser, flutter, repeats):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=int, default=5)
-    parser.add_argument("--compare", action="store_true", help="Also run the built Kotlin distribution")
+    parser.add_argument("--compare", action="store_true", help="Build and run the pinned Kotlin distribution")
     parser.add_argument("--engine", choices=("chromium", "firefox", "webkit"), default="chromium")
     options = parser.parse_args()
     if options.runs < 1:
         parser.error("--runs must be positive")
-    with sync_playwright() as pw:
+    with (shipping_web() if options.compare else nullcontext()) as previous, sync_playwright() as pw:
         launch = {}
         if options.engine == "chromium":
             launch = dict(executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
@@ -106,5 +108,5 @@ if __name__ == "__main__":
         with getattr(pw, options.engine).launch(**launch) as browser:
             print(options.engine, browser.version, flush=True)
             if options.compare:
-                run(browser, False, options.runs)
+                run(browser, False, options.runs, previous)
             run(browser, True, options.runs)
