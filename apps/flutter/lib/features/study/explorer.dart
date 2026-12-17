@@ -15,7 +15,11 @@ import '../library/covers.dart';
 import '../library/reading_list.dart';
 import '../ideas/discovery.dart';
 
+import 'practice.dart' show StudyStage;
+
 part 'explorer_frame.dart';
+part 'cast_study.dart';
+part 'bond.dart';
 
 const explorerRoutes = {
   Destination.sceneExplore,
@@ -30,7 +34,6 @@ const explorerRoutes = {
   Destination.sceneLife,
   Destination.sceneLore,
 };
-const _topics = ['Trust', 'Family'];
 
 class Explorer extends StatelessWidget {
   const Explorer(this.d, this.route, this.id, {super.key});
@@ -48,8 +51,11 @@ class Explorer extends StatelessWidget {
         : 1;
     final i = id % 3;
     final subtitle = 'Through Chapter $chapter';
-    final peoplePages = {Destination.scenePeople, Destination.sceneExplore};
-    if (peoplePages.contains(route)) return _Index(d, chapter);
+    if (_castRoutes.contains(route)) {
+      if (chapter < 7) return _Index(d, chapter);
+      return _CastStudy(d, route, i);
+    }
+    if (route == Destination.sceneExplore) return _Index(d, chapter);
     if (route == Destination.scenePassage) {
       final m = moments[i];
       if (m.chapter > chapter) return _Index(d, chapter);
@@ -88,7 +94,7 @@ class Explorer extends StatelessWidget {
     if (chapter < (i == 1 ? 6 : 2) && route != Destination.sceneEntry) {
       return _Index(d, chapter);
     }
-    if (route == Destination.sceneEntry || route == Destination.sceneLore) {
+    if (route == Destination.sceneEntry) {
       final (title, description, source, who) = entries[i];
       if (moments[source].chapter > chapter) return _Index(d, chapter);
       return ToolPage(
@@ -120,8 +126,7 @@ class Explorer extends StatelessWidget {
         ],
       );
     }
-    if (route == Destination.sceneBond ||
-        route == Destination.sceneConnections) {
+    if (route == Destination.sceneBond) {
       return _Relationship(d, chapter, i);
     }
     return _Biography(d, i, chapter);
@@ -264,86 +269,5 @@ class _Inquiry extends StatelessWidget {
     inquiries[id].$1,
     () => context.read<AppNavigation>().go(Destination.sceneInquiry, id: id),
     icon: Icons.auto_awesome_outlined,
-  );
-}
-
-class _Relationship extends StatefulWidget {
-  const _Relationship(this.d, this.chapter, this.id);
-  final Display d;
-  final int chapter, id;
-  @override
-  State<_Relationship> createState() => _RelationshipState();
-}
-
-class _RelationshipState extends State<_Relationship> {
-  late bool family = widget.id == 2 || widget.chapter < 6;
-  bool later = false;
-  @override
-  Widget build(BuildContext context) {
-    final d = widget.d, other = family ? 2 : 1;
-    final source = later
-        ? 2
-        : family
-        ? 0
-        : 1;
-    return ToolPage(
-      d,
-      'Relationships',
-      _topics[family ? 1 : 0],
-      moments[source].detail,
-      lead: Row(
-        children: [
-          _Node(d, 0),
-          const Expanded(child: Divider(color: gold)),
-          _Node(d, other),
-        ],
-      ),
-      controls: [
-        if (widget.chapter >= 6)
-          ToolRow(
-            d,
-            family ? 'Explore trust' : 'Explore family',
-            () => setState(() {
-              family = !family;
-              later = false;
-            }),
-            icon: Icons.swap_horiz,
-          ),
-        if (widget.chapter == 7)
-          ToolRow(
-            d,
-            'Later evidence',
-            () => setState(() => later = !later),
-            checked: later,
-          ),
-        _Source(d, source),
-        if (widget.chapter == 7) _Inquiry(d, other),
-      ],
-    );
-  }
-}
-
-class _Node extends StatelessWidget {
-  const _Node(this.d, this.id);
-  final Display d;
-  final int id;
-  @override
-  Widget build(BuildContext context) => Press(
-    people[id].name,
-    () => context.read<AppNavigation>().go(Destination.sceneBio, id: id),
-    Column(
-      children: [
-        PersonBadge(
-          StoryMark.from(people[id].mark),
-          d.couch
-              ? 132
-              : d.split
-              ? 100
-              : 76,
-        ),
-        gap(8),
-        text(people[id].name, d.meta * 1.2, book: true),
-      ],
-    ),
   );
 }

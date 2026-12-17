@@ -2,10 +2,15 @@ part of 'explorer.dart';
 
 /// The header stays in place as the character, evidence or result list scrolls.
 class _ExplorerFrame extends StatelessWidget {
-  const _ExplorerFrame(this.d, this.content, {this.browsing = false});
+  const _ExplorerFrame(
+    this.d,
+    this.content, {
+    this.browsing = false,
+    this.split = false,
+  });
   final Display d;
   final Widget content;
-  final bool browsing;
+  final bool browsing, split;
 
   @override
   Widget build(BuildContext context) {
@@ -59,21 +64,28 @@ class _ExplorerFrame extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: browsing
-                          ? d.contentWidth
-                          : d.couch
-                          ? 1140
-                          : 700,
-                    ),
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.symmetric(vertical: d.space * .5),
-                      child: SizedBox(width: double.infinity, child: content),
-                    ),
-                  ),
-                ),
+                child: split
+                    ? content
+                    : Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: browsing
+                                ? d.contentWidth
+                                : d.couch
+                                ? 1140
+                                : 700,
+                          ),
+                          child: SingleChildScrollView(
+                            padding: EdgeInsets.symmetric(
+                              vertical: d.space * .5,
+                            ),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: content,
+                            ),
+                          ),
+                        ),
+                      ),
               ),
             ],
           ),
