@@ -198,6 +198,15 @@ void main() {
             expect(find.byTooltip('Note options'), findsNothing);
             expect(find.text('A good thought'), findsWidgets);
           } else {
+            if (d.w >= 845 && d.h >= 525) {
+              await t.tap(find.byTooltip('Hide notes'));
+              await t.pumpAndSettle();
+              expect(button('Chapter 2 The Lantern'), findsNothing);
+              expect(button('Edit note'), findsOneWidget);
+              await t.tap(find.byTooltip('Show notes'));
+              await t.pumpAndSettle();
+              expect(button('Chapter 2 The Lantern'), findsOneWidget);
+            }
             await click(t, 'Edit note');
             expect(find.byTooltip('Note options'), findsOneWidget);
             if (d.split) {

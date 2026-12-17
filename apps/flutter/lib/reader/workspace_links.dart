@@ -157,13 +157,11 @@ class WorkspaceLinks {
         case 'ask':
           if (!session.reader.canAsk) return;
           final CatalogBook? book;
-          if (route.key == 'ask') {
-            book = id == null
-                ? (await session.home).askBook
-                : CatalogBook.fromJson(
-                    (await session.catalog.details(id))['book'] as Json,
-                  );
-            if (id != null && book?.id != id) return;
+          if (route.key == 'ask' && id != null) {
+            book = CatalogBook.fromJson(
+              (await session.catalog.details(id))['book'] as Json,
+            );
+            if (book.id != id) return;
           } else {
             book = null;
           }

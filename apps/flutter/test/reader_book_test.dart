@@ -162,7 +162,12 @@ void main() {
       } else if (d.short) {
         expect(cover.right, lessThan(primary.left));
       } else {
-        expect(cover.left, greaterThan(primary.right));
+        expect(cover.center.dx, closeTo(d.w / 2, 1));
+        if (d.wide) {
+          expect(primary.right, lessThan(cover.left));
+        } else {
+          expect(cover.bottom, lessThan(primary.top));
+        }
         expect(find.text('X-Ray'), findsOneWidget);
       }
       expect(

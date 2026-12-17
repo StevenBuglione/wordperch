@@ -33,13 +33,16 @@ void main() {
         await t.pump(const Duration(milliseconds: 370));
         await t.pumpAndSettle();
         expect(button('Ask'), findsOneWidget);
+        expect(button('Focus'), findsNothing);
+        expect(button('X-Ray'), findsOneWidget);
+        await click(t, 'Reading mode');
         expect(button('Focus'), findsOneWidget);
         expect(button('Listen'), findsOneWidget);
         expect(button('More'), findsOneWidget);
         final focus = t.getCenter(button('Focus')),
             listen = t.getCenter(button('Listen')),
             page = t.getCenter(button('Page'));
-        expect(focus.dy, lessThan(60));
+        expect(focus.dy, greaterThan(d.h * .48));
         expect(listen.dx, closeTo(d.w / 2, 1));
         expect(focus.dx, lessThan(listen.dx));
         expect(page.dx, greaterThan(listen.dx));

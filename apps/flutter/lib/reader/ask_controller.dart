@@ -118,8 +118,21 @@ class AskController extends ChangeNotifier {
   bool busy = false;
   bool get responding => thread?['liveTask'] != null;
   bool includeBook = true;
+  // Only change context before creating a thread. Keep its draft and model.
+  void selectBook(CatalogBook? next) {
+    if (busy || thread != null || origin != null || _closed) return;
+    book = next;
+    includeBook = true;
+    _last = null;
+    _publish();
+  }
+
   void removeBook() {
     if (busy || remote.api.isDisplay) return;
+    if (thread == null && origin == null) {
+      selectBook(null);
+      return;
+    }
     includeBook = false;
     _publish();
   }

@@ -31,8 +31,8 @@ import '../data/access.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
 import 'ask.dart';
-import 'chat/chats.dart';
-import '../data/conversations.dart';
+import 'chat/ask_workspace.dart';
+
 import 'components.dart';
 import 'details.dart';
 import 'library_grid.dart';
@@ -168,6 +168,34 @@ class _Workspace extends State<Workspace> {
   }
 
   int libraryEpoch = 0;
+  bool showingHistory = false;
+  String? activeChat;
+
+  void showHistory(bool show) {
+    setState(() => showingHistory = show);
+    routes?.root(address(Destination.ask));
+  }
+
+  void rememberChat(String id) {
+    activeChat = id;
+    if (selected == Destination.ask && !showingHistory) {
+      routes?.root(address(selected));
+    }
+  }
+
+  bool fromHome = false;
+  bool browsed = false;
+
+  void leaveSearch() {
+    if (!fromHome) {
+      selectLink(const ReaderLocation(['library'], 'Library'));
+      return;
+    }
+    query = null;
+    fromHome = false;
+    tab(Destination.home);
+  }
+
   void selectLink(ReaderLocation link) {
     switch (link.key) {
       case 'authors':
@@ -176,6 +204,7 @@ class _Workspace extends State<Workspace> {
       case 'library':
       case 'search':
         if (link.key == 'search' || query != null) {
+          if (query == null) fromHome = selected == Destination.home;
           query = link.key == 'search' ? link.id ?? '' : null;
           libraryEpoch++;
         }
@@ -190,38 +219,17 @@ class _Workspace extends State<Workspace> {
   }
 
   void askLink(ReaderLocation link, CatalogBook? book) {
-    if (link.key == 'chats') {
+    if (link.key == 'chats' || book == null) {
+      showingHistory = link.key == 'chats';
       tab(Destination.ask, reopen: true);
-      if (link.id != null) openChat(link.id);
+      if (showingHistory && link.id != null) openChat(link.id);
       return;
     }
     tab(Destination.home);
-    final words = context.words;
     final draft = link.parts.length > 2 ? link.parts.skip(2).join(':') : null;
     showPage<void>(
       context,
-      book == null
-          ? Subpage(
-              words.studyAsk,
-              ListView(
-                padding: const EdgeInsets.all(28),
-                children: [
-                  text(words.studyAskOpenBook, 28, book: true),
-                  gap(12),
-                  text(words.studyAskOpenBookDetail, 18),
-                  gap(20),
-                  action(
-                    words.studyGoToLibrary,
-                    Icons.local_library_outlined,
-                    () {
-                      Navigator.pop(context);
-                      tab(Destination.library);
-                    },
-                  ),
-                ],
-              ),
-            )
-          : BookAskPage(session, book, draft),
+      BookAskPage(session, book, draft),
       location: link.public,
     );
   }
@@ -267,7 +275,12 @@ class _Workspace extends State<Workspace> {
     Destination.notebook => ReaderLocation([
       highlights ? 'highlights' : 'notebook',
     ], 'Notebook'),
-    Destination.ask => const ReaderLocation(['chats'], 'Chats'),
+    Destination.ask =>
+      showingHistory
+          ? const ReaderLocation(['chats'], 'Chats')
+          : activeChat == null
+          ? const ReaderLocation(['ask'], 'Ask')
+          : ReaderLocation(['chats', activeChat!], 'Ask'),
   };
 
   @override
@@ -407,6 +420,7 @@ class _Workspace extends State<Workspace> {
     if (!session.api.isDisplay) FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       if (selected != next) resumeHidden = false;
+      if (next == Destination.library && query == null) browsed = true;
       selected = next;
       used.add(next);
     });
@@ -594,47 +608,65 @@ class _Workspace extends State<Workspace> {
         resume: displayOf(context).couch ? resume : null,
       ),
     ),
-    Destination.library =>
-      query == null
-          ? LibraryGrid(
-              session,
-              open,
-              read: read,
-              search: () => selectLink(ReaderLocation(['search'])),
-            )
-          : LibrarySearch(
-              session,
-              open,
-              key: ValueKey(libraryEpoch),
-              initial: query!,
-              close: () => selectLink(ReaderLocation(['library'])),
-              change: (term) {
-                query = term;
-                if (selected == Destination.library) {
-                  routes?.root(address(selected));
-                }
-              },
-              last: lastBook,
-              ask: (book, question) => openChat(
-                null,
-                book: book,
-                question: question,
-                askNow: question != null,
-              ),
-              visit: (book, href, quote, person) => read(
-                book,
-                href,
-                session.api.isDisplay && href != null && quote != null
-                    ? ReaderCitation(book.id, href, quote)
-                    : null,
-                false,
-                person,
+    Destination.library => IndexedStack(
+      index: query == null ? 0 : 1,
+      children: [
+        // Retain the selected shelf, order and scroll offset under Search.
+        // A direct search link need not fetch a second catalogue.
+        if (browsed || query == null)
+          ExcludeFocus(
+            excluding: query != null,
+            child: TickerMode(
+              enabled: query == null,
+              child: LibraryGrid(
+                session,
+                open,
+                read: read,
+                search: () => selectLink(ReaderLocation(['search'])),
               ),
             ),
-    Destination.ask => Chats(
-      Conversations(session.api, session.reader.id),
+          )
+        else
+          const SizedBox.shrink(),
+        if (query != null)
+          LibrarySearch(
+            session,
+            open,
+            key: ValueKey(libraryEpoch),
+            initial: query!,
+            back: leaveSearch,
+            close: () => selectLink(ReaderLocation(['library'])),
+            change: (term) {
+              query = term;
+              if (selected == Destination.library) {
+                routes?.root(address(selected));
+              }
+            },
+            last: lastBook,
+            ask: (book, question) => openChat(
+              null,
+              book: book,
+              question: question,
+              askNow: question != null,
+            ),
+            visit: (book, href, quote, person) => read(
+              book,
+              href,
+              session.api.isDisplay && href != null && quote != null
+                  ? ReaderCitation(book.id, href, quote)
+                  : null,
+              false,
+              person,
+            ),
+          ),
+      ],
+    ),
+    Destination.ask => AskWorkspace(
+      session,
       active: selected == Destination.ask,
-      feed: session.activity,
+      history: showingHistory,
+      toggleHistory: showHistory,
+      onThread: rememberChat,
       open: openChat,
       activityButton: displayOf(context).mobile || displayOf(context).narrow
           ? ActivityButton(session, openChat)
@@ -703,8 +735,14 @@ class _Workspace extends State<Workspace> {
       homeTab: homeTab,
       notebookTab: notebookTab,
       chats: chats,
-      ask: !d.mobile && chats && prefs.enabled('ask')
-          ? NavigationAsk(askFromBar)
+      ask: !d.mobile && selected == Destination.home
+          ? circle(
+              context.words.appTabSearch,
+              Icons.search,
+              () => selectLink(const ReaderLocation(['search'])),
+              size: d.couch ? 62 : 44,
+              flat: true,
+            )
           : null,
       resume: showResume
           ? ResumeStrip(
@@ -749,8 +787,16 @@ class _Workspace extends State<Workspace> {
       children: [
         body,
         if (selected == Destination.home && !scrolled) ...[
-          if (chats && !d.short)
-            Positioned(top: 8, left: 16, child: NavigationAsk(askFromBar)),
+          if (!d.short)
+            Positioned(
+              top: 8,
+              left: 16,
+              child: circle(
+                context.words.appTabSearch,
+                Icons.search,
+                () => selectLink(const ReaderLocation(['search'])),
+              ),
+            ),
           if (!d.short)
             Positioned(top: 8, right: 16, child: controls)
           else
@@ -763,7 +809,11 @@ class _Workspace extends State<Workspace> {
                   account,
                   inbox,
                   activity,
-                  if (chats) NavigationAsk(askFromBar),
+                  circle(
+                    context.words.appTabSearch,
+                    Icons.search,
+                    () => selectLink(const ReaderLocation(['search'])),
+                  ),
                 ],
               ),
             ),
@@ -774,8 +824,12 @@ class _Workspace extends State<Workspace> {
       canPop: selected == Destination.home,
       onPopInvokedWithResult: (popped, _) {
         if (popped) return;
+        if (selected == Destination.ask && showingHistory) {
+          showHistory(false);
+          return;
+        }
         if (selected == Destination.library && query != null) {
-          selectLink(const ReaderLocation(['library'], 'Library'));
+          leaveSearch();
           return;
         }
         if (selected == Destination.notebook && highlights) {

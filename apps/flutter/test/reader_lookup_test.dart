@@ -16,14 +16,10 @@ Future<void> xray(WidgetTester t) async {
     await t.sendKeyEvent(LogicalKeyboardKey.select);
     await t.pumpAndSettle();
   }
-  if (button('X-Ray').evaluate().isNotEmpty) {
-    await click(t, 'X-Ray');
-  } else {
+  if (button('X-Ray').evaluate().isEmpty) {
     await click(t, 'Reading mode');
-    await click(t, 'More');
-    await t.tap(find.text('X-Ray'));
-    await t.pumpAndSettle();
   }
+  await click(t, 'X-Ray');
 }
 
 void main() {
@@ -245,6 +241,7 @@ void main() {
     await t.pumpAndSettle();
     await click(t, 'Continue reading');
     await click(t, 'Reading mode');
+    expect(button('X-Ray'), findsNothing);
     await click(t, 'More');
     expect(find.text('X-Ray'), findsNothing);
     await t.binding.handlePopRoute();

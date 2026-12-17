@@ -1,4 +1,3 @@
-import 'page_icons.dart';
 import 'package:flutter/material.dart';
 import '../data/catalog.dart';
 import '../kit.dart';
@@ -102,99 +101,6 @@ class PageHeading extends StatelessWidget {
               ),
               radius: 10,
             ),
-    );
-  }
-}
-
-class PageActions extends StatelessWidget {
-  const PageActions({
-    required this.ask,
-    required this.account,
-    required this.hide,
-    required this.contents,
-    required this.talk,
-    required this.below,
-    required this.slim,
-    super.key,
-  });
-  final VoidCallback? ask;
-  final Future<String?> account;
-  final VoidCallback contents, hide;
-  final ValueChanged<String> talk;
-  final bool below, slim;
-  void open(VoidCallback run) {
-    hide();
-    run();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final words = context.words;
-    return FutureBuilder<String?>(
-      future: ask == null ? null : account,
-      builder: (context, data) {
-        final id = data.data;
-        final options = <(String, PageIcon, VoidCallback)>[
-          (words.readerContents, PageIcon.list, () => open(contents)),
-          if (ask != null) (words.readerAsk, PageIcon.mic, () => open(ask!)),
-          if (id != null && ask != null)
-            (words.readerTalk, PageIcon.audioLines, () => open(() => talk(id))),
-        ];
-        Widget button((String, PageIcon, VoidCallback) option) => Press(
-          option.$1,
-          option.$3,
-          Container(
-            height: slim ? 44 : 48,
-            alignment: below ? Alignment.center : null,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(30),
-              color: Colors.white.withValues(alpha: .06),
-            ),
-            padding: EdgeInsets.symmetric(horizontal: below ? 8 : 16),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                option.$2.glyph(Colors.white, size: 18),
-                gap(8),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: text(option.$1, 14, bold: true),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-        if (!below) {
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (i, v) in options.indexed) ...[
-                if (i > 0) gap(10),
-                button(v),
-              ],
-            ],
-          );
-        }
-        return LayoutBuilder(
-          builder: (context, box) {
-            final width =
-                (box.maxWidth - (options.length - 1) * 10) / options.length;
-            return Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                for (final v in options)
-                  SizedBox(
-                    width: width < 106 ? box.maxWidth : width,
-                    child: button(v),
-                  ),
-              ],
-            );
-          },
-        );
-      },
     );
   }
 }

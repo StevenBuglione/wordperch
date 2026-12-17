@@ -53,15 +53,8 @@ void main() {
         expect(start.bottom, lessThan(d.h));
         expect(find.text('Recently added'), findsNothing);
         expect(button(d.mobile ? 'Details' : 'About the book'), findsOneWidget);
-        if (d.mobile && !d.short) {
-          expect(cover.center.dx, closeTo(d.w / 2, 1));
-          expect(cover.height, 246);
-          expect(cover.bottom, lessThan(start.top));
-        } else if (d.short) {
-          expect(cover.right, lessThan(start.left));
-        } else {
-          expect(cover.left, greaterThan(start.right));
-        }
+        expect(cover.center.dx, closeTo(d.w / 2 + (d.short ? 37 : 0), 1));
+        expect(cover.bottom, lessThan(start.top));
         await t.tap(button('Start reading'));
         await t.pumpAndSettle();
         expect(

@@ -19,14 +19,15 @@ class ListenView extends StatefulWidget {
     this.session,
     this.book,
     this.close,
-    this.mode, {
+    this.dock, {
     super.key,
   });
   final ReadingSession reader;
   final CatalogBook book;
   final LibrarySession session;
   String get title => book.title;
-  final VoidCallback close, mode;
+  final VoidCallback close;
+  final Widget dock;
   @override
   State<ListenView> createState() => _ListenView();
 }
@@ -201,15 +202,10 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
                             ],
                           ),
                         ),
-                        circle(
-                          context.words.clientReadingMode,
-                          Icons.headphones,
-                          () {
-                            p.pause();
-                            widget.mode();
-                          },
-                          flat: true,
-                        ),
+                        if (d.short)
+                          Expanded(flex: 2, child: widget.dock)
+                        else
+                          const SizedBox(width: 44),
                       ],
                     ),
                   Expanded(
@@ -291,6 +287,10 @@ class _ListenView extends State<ListenView> with WidgetsBindingObserver {
                         ],
                       ),
                     ),
+                  if (!d.short && shown && p.remaining == 0) ...[
+                    gap(6),
+                    widget.dock,
+                  ],
                   if (!shown)
                     LinearProgressIndicator(
                       value: p.position,

@@ -102,7 +102,9 @@ void main() {
       expect(r.look.linger, isFalse);
       await t.tapAt(const Offset(15, 405));
       await t.pumpAndSettle();
-      await click(t, 'Page');
+      await click(t, 'Reading mode');
+      await t.tap(find.text('Page').last);
+      await t.pumpAndSettle();
       expect(r.focus, isFalse);
       expect(button('Reading mode'), findsOneWidget);
       await t.pumpWidget(const SizedBox());

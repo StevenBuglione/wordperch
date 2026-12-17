@@ -10,7 +10,7 @@ import '../i18n/language.dart';
 import '../library_session.dart';
 import '../page_heading.dart';
 import '../page_icons.dart';
-import '../page_modes.dart';
+
 import '../page_timeline.dart';
 import '../reading_session.dart';
 import 'menu.dart';
@@ -27,6 +27,7 @@ class FocusFrame extends StatefulWidget {
     this.r, {
     required this.close,
     required this.busy,
+    required this.dock,
     super.key,
   });
   final LibrarySession session;
@@ -34,6 +35,7 @@ class FocusFrame extends StatefulWidget {
   final ReadingSession r;
   final VoidCallback close;
   final bool busy;
+  final Widget dock;
   @override
   State<FocusFrame> createState() => _FocusFrameState();
 }
@@ -110,7 +112,7 @@ class _FocusFrameState extends State<FocusFrame> {
           final header = Row(
             children: [
               pageButton(w.clientCloseBook, PageIcon.chevronLeft, widget.close),
-              Expanded(child: PageModes(r, () {})),
+              if (short) Expanded(child: widget.dock) else const Spacer(),
               pageButton(
                 w.readerChromeMore,
                 PageIcon.ellipsis,
@@ -211,6 +213,7 @@ class _FocusFrameState extends State<FocusFrame> {
                   onPreview: (v) => preview.value = v,
                 ),
                 if (stacked) ...[gap(slim ? 6 : 16), transport],
+                if (!short) ...[gap(slim ? 4 : 10), widget.dock],
               ],
             ),
           );

@@ -14,13 +14,13 @@ class Chats extends StatefulWidget {
     this.remote, {
     required this.active,
     this.feed,
-    this.activityButton,
+    this.close,
     required this.open,
     super.key,
   });
   final Conversations remote;
   final TaskFeed? feed;
-  final Widget? activityButton;
+  final VoidCallback? close;
   final bool active;
   final Future<void> Function(String?) open;
   @override
@@ -150,7 +150,9 @@ class _ChatsState extends State<Chats> {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context), tv = d.couch;
-    final pad = tv
+    final pad = widget.close != null
+        ? (tv ? 28.0 : 16.0)
+        : tv
         ? 90.0
         : d.mobile
         ? 16.0
@@ -183,7 +185,9 @@ class _ChatsState extends State<Chats> {
                       child: text(
                         context.words.appTabChats,
                         tv
-                            ? 58
+                            ? 42
+                            : widget.close != null
+                            ? 24
                             : d.mobile
                             ? 34
                             : 40,
@@ -192,21 +196,20 @@ class _ChatsState extends State<Chats> {
                       ),
                     ),
                   ),
-                  ?widget.activityButton,
-                  if (widget.activityButton != null &&
-                      widget.feed?.activity.visible == true &&
-                      MediaQuery.sizeOf(context).width < 390)
+                  circle(
+                    context.words.aiNewChat,
+                    Icons.edit_outlined,
+                    () => open(null),
+                    flat: true,
+                    size: tv ? 62 : 44,
+                  ),
+                  if (widget.close case final close?)
                     circle(
-                      context.words.aiNewChat,
-                      Icons.edit_outlined,
-                      () => open(null),
-                    )
-                  else
-                    action(
-                      context.words.aiNewChat,
-                      Icons.edit_outlined,
-                      () => open(null),
-                      tv: tv,
+                      context.words.commonClose,
+                      Icons.close,
+                      close,
+                      flat: true,
+                      size: tv ? 62 : 44,
                     ),
                 ],
               ),

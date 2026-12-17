@@ -1,0 +1,121 @@
+import 'package:flutter/material.dart';
+import '../kit.dart';
+import '../ui/wp_glyph.dart';
+import 'i18n/language.dart';
+import 'reading_session.dart';
+import 'page_modes.dart';
+
+/// A common dock for pages, paused Focus and narration. The clock and
+/// playback transport stay outside the pill, centered on the word or text.
+class ReadingDock extends StatefulWidget {
+  const ReadingDock(
+    this.reader, {
+    super.key,
+    required this.contents,
+    this.ask,
+    this.xray,
+    this.talk,
+    this.chooseMode,
+    this.close,
+    this.initiallyChoosing = false,
+  });
+  final ReadingSession reader;
+  final VoidCallback contents;
+  final VoidCallback? ask, xray, talk, chooseMode, close;
+  final bool initiallyChoosing;
+  @override
+  State<ReadingDock> createState() => _ReadingDock();
+}
+
+class _ReadingDock extends State<ReadingDock> {
+  late bool choosing = widget.initiallyChoosing;
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.reader, w = context.words, tones = Tones.of(context);
+    final active = r.listening
+        ? w.settingsListen
+        : r.focus
+        ? w.settingsFocus
+        : w.settingsPage;
+    final items = <(String, IconData, VoidCallback)>[
+      if (widget.xray case final xray?)
+        (w.settingsXray, Icons.auto_awesome_outlined, xray),
+      (w.readerContents, Icons.list, widget.contents),
+      if (widget.ask case final ask?)
+        (w.readerAsk, Icons.chat_bubble_outline_rounded, ask),
+      if (widget.talk case final talk?) (w.readerTalk, Icons.graphic_eq, talk),
+    ];
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth >= 540;
+        final pill = Container(
+          decoration: pane(
+            fill: Color.alphaBlend(tones.control, tones.canvas),
+            line: tones.ink.withValues(alpha: .15),
+          ),
+          padding: EdgeInsets.symmetric(horizontal: wide ? 12 : 5, vertical: 5),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: wide ? 10 : 2,
+            children: [
+              Press(
+                w.clientReadingMode,
+                widget.chooseMode ?? () => setState(() => choosing = !choosing),
+                Container(
+                  height: 44,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: pane(fill: tones.control),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      text(active, 15, bold: true, lines: 1),
+                      gap(4),
+                      WpGlyph(
+                        choosing ? Icons.expand_less : Icons.expand_more,
+                        size: 17,
+                        color: tones.secondary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              for (final item in items)
+                if (wide && item.$2 == Icons.auto_awesome_outlined)
+                  Press(
+                    item.$1,
+                    item.$3,
+                    SizedBox(
+                      height: 44,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          WpGlyph(item.$2, size: 20),
+                          gap(7),
+                          text(item.$1, 15, bold: true),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  circle(item.$1, item.$2, item.$3, flat: true),
+            ],
+          ),
+        );
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (choosing) ...[
+              PageModes(r, () {
+                setState(() => choosing = false);
+                widget.close?.call();
+              }),
+              gap(6),
+            ],
+            FittedBox(fit: BoxFit.scaleDown, child: pill),
+          ],
+        );
+      },
+    );
+  }
+}

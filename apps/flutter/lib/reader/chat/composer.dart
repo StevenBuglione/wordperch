@@ -1,3 +1,4 @@
+import '../speech_prompt.dart';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
@@ -25,10 +26,12 @@ class ChatComposer extends StatefulWidget {
     this.controller, {
     required this.models,
     required this.send,
+    this.pick,
     super.key,
   });
   final AskController controller;
   final VoidCallback models, send;
+  final VoidCallback? pick;
   @override
   State<ChatComposer> createState() => _ChatComposerState();
 }
@@ -134,10 +137,14 @@ class _ChatComposerState extends State<ChatComposer> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(child: text(label, tv ? 24 : 14, lines: 1)),
-        if (!tv)
+        if (!tv || widget.pick != null)
           IconButton(
             tooltip: 'Don’t include $label',
-            onPressed: chat.busy ? null : chat.removeBook,
+            onPressed: chat.busy
+                ? null
+                : tv
+                ? () => chat.selectBook(null)
+                : chat.removeBook,
             icon: const WpGlyph(Icons.close, size: 17),
           ),
       ],
@@ -165,75 +172,112 @@ class _ChatComposerState extends State<ChatComposer> {
           );
     return LayoutBuilder(
       builder: (c, box) {
-        final short = box.maxHeight < 215;
-        return DecoratedBox(
-          decoration: pane(
-            radius: tv ? 40 : 24,
-            fill: Tones.of(context).raised,
+        final cramped = box.maxHeight < 112;
+        final inline = box.maxWidth >= 620 || cramped;
+        final canPick = widget.pick != null && !chat.busy;
+        final pick = canPick
+            ? circle(
+                context.words.notesChooseBook,
+                Icons.add_rounded,
+                widget.pick!,
+                size: tv ? 62 : 44,
+                flat: true,
+              )
+            : null;
+        final mic = SpeechPrompt(context.words.settingsSpeakQuestion, (words) {
+          if (chat.busy || chat.responding) return;
+          final draft = chat.draft;
+          final prefix = draft.text.trimRight();
+          final line = prefix.isEmpty ? words : '$prefix $words';
+          draft.value = TextEditingValue(
+            text: line,
+            selection: TextSelection.collapsed(offset: line.length),
+          );
+        }, tv: tv);
+        final actions = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!cramped &&
+                box.maxWidth >= 292 &&
+                !chat.responding &&
+                !chat.busy)
+              mic,
+            if (!tv || chat.responding) send,
+          ],
+        );
+        final editor = ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight:
+                (box.maxHeight -
+                        (label == null
+                            ? 0
+                            : tv
+                            ? 106
+                            : 56) -
+                        (inline ? 10 : 44))
+                    .clamp(36.0, 156.0),
           ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: tv ? 10 : 14,
-              vertical: short ? 3 : 10,
+          child: field(tv, cramped),
+        );
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (label != null && !cramped && box.maxHeight >= (tv ? 190 : 148))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Align(widthFactor: 1, child: scope(label, tv)),
+              ),
+            Flexible(
+              child: Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: tv ? 12 : 6,
+                  vertical: cramped ? 1 : 5,
+                ),
+                decoration: pane(
+                  radius: tv ? 40 : 29,
+                  fill: Tones.of(context).raised,
+                ),
+                child: inline
+                    ? Row(
+                        children: [
+                          ?pick,
+                          Expanded(child: editor),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: box.maxWidth * .28,
+                            ),
+                            child: model(tv),
+                          ),
+                          actions,
+                        ],
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Row(
+                              children: [
+                                ?pick,
+                                Expanded(child: editor),
+                              ],
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: model(false),
+                                ),
+                              ),
+                              actions,
+                            ],
+                          ),
+                        ],
+                      ),
+              ),
             ),
-            child: tv
-                ? Row(
-                    spacing: 12,
-                    children: [
-                      if (label != null) Flexible(child: scope(label, true)),
-                      if (chat.responding)
-                        action(
-                          context.words.aiStop,
-                          Icons.stop_rounded,
-                          chat.stop,
-                          tv: true,
-                        ),
-                      Expanded(flex: 2, child: field(true, false)),
-                      Flexible(child: model(true)),
-                    ],
-                  )
-                : short
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (label != null && box.maxHeight >= 112)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: scope(label, false),
-                        ),
-                      Row(
-                        children: [
-                          Flexible(child: model(false)),
-                          Expanded(flex: 2, child: field(false, true)),
-                          send,
-                        ],
-                      ),
-                    ],
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 6,
-                    children: [
-                      if (label != null) scope(label, false),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxHeight:
-                              (box.maxHeight - (label == null ? 86 : 142))
-                                  .clamp(38.0, 190.0),
-                        ),
-                        child: field(false, false),
-                      ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Flexible(child: model(false)),
-                          send,
-                        ],
-                      ),
-                    ],
-                  ),
-          ),
+          ],
         );
       },
     );

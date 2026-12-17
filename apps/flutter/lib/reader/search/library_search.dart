@@ -24,6 +24,7 @@ class LibrarySearch extends StatefulWidget {
     this.open, {
     required this.initial,
     required this.close,
+    required this.back,
     required this.change,
     required this.visit,
     required this.ask,
@@ -41,7 +42,7 @@ class LibrarySearch extends StatefulWidget {
   visit;
   final void Function(CatalogBook? book, String? question) ask;
   final CatalogBook? last;
-  final VoidCallback close;
+  final VoidCallback close, back;
   final ValueChanged<String> change;
   final String initial;
   @override
@@ -316,34 +317,66 @@ class _LibrarySearch extends State<LibrarySearch> {
         slivers: [
           SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.only(top: d.mobile ? 50 : 18, bottom: 14),
-              child: TextField(
-                controller: input,
-                autocorrect: false,
-                style: type(16, color: Tones.of(context).ink),
-                inputFormatters: [LengthLimitingTextInputFormatter(100)],
-                textInputAction: TextInputAction.search,
-                onChanged: changed,
-                onSubmitted: (v) => changed(v, now: true),
-                decoration: InputDecoration(
-                  hintText: w.librarySearchPlaceholder,
-                  filled: true,
-                  isDense: true,
-                  fillColor: Tones.of(context).ink.withValues(alpha: .06),
-                  prefixIcon: const WpGlyph(Icons.search, size: 20),
-                  prefixIconConstraints: const BoxConstraints(
-                    minHeight: 44,
-                    minWidth: 44,
+              padding: EdgeInsets.only(top: d.mobile ? 12 : 18, bottom: 14),
+              child: Row(
+                spacing: 8,
+                children: [
+                  circle(
+                    w.commonBack,
+                    Icons.arrow_back_ios_new,
+                    widget.back,
+                    flat: true,
                   ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    vertical: 10,
-                    horizontal: 16,
+                  Expanded(
+                    child: TweenAnimationBuilder<double>(
+                      duration: motion(context, 235),
+                      curve: curve,
+                      tween: Tween(begin: d.mobile ? 1.0 : .32, end: 1),
+                      builder: (context, fraction, child) => Align(
+                        alignment: Alignment.centerLeft,
+                        child: FractionallySizedBox(
+                          widthFactor: fraction,
+                          child: child,
+                        ),
+                      ),
+                      child: TextField(
+                        autofocus: !d.mobile && widget.initial.isEmpty,
+                        controller: input,
+                        autocorrect: false,
+                        style: type(16, color: Tones.of(context).ink),
+                        inputFormatters: [
+                          LengthLimitingTextInputFormatter(100),
+                        ],
+                        textInputAction: TextInputAction.search,
+                        onChanged: changed,
+                        onSubmitted: (v) => changed(v, now: true),
+                        decoration: InputDecoration(
+                          hintText: d.mobile
+                              ? w.appTabSearch
+                              : w.librarySearchPlaceholder,
+                          filled: true,
+                          isDense: true,
+                          fillColor: Tones.of(
+                            context,
+                          ).ink.withValues(alpha: .06),
+                          prefixIcon: const WpGlyph(Icons.search, size: 20),
+                          prefixIconConstraints: const BoxConstraints(
+                            minHeight: 44,
+                            minWidth: 44,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 10,
+                            horizontal: 16,
+                          ),
+                          border: const OutlineInputBorder(
+                            borderSide: BorderSide.none,
+                            borderRadius: BorderRadius.all(Radius.circular(24)),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                  border: const OutlineInputBorder(
-                    borderSide: BorderSide.none,
-                    borderRadius: BorderRadius.all(Radius.circular(24)),
-                  ),
-                ),
+                ],
               ),
             ),
           ),

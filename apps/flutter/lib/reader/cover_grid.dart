@@ -1,3 +1,4 @@
+import '../ui/browse_layout.dart';
 import 'i18n/language.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -27,11 +28,9 @@ class CoverGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context);
-    final (minimum, spacing, rowGap, track) = d.couch
-        ? (248.0, 40.0, 44.0, 5.0)
-        : d.mobile
-        ? (94.0, 14.0, 22.0, 3.0)
-        : (144.0, 30.0, 30.0, 3.0);
+    final spacing = d.spacing;
+    final rowGap = spacing * 1.3;
+    final track = d.couch ? 5.0 : 3.0;
     final caption =
         MediaQuery.textScalerOf(context).scale(
               d.couch
@@ -54,11 +53,15 @@ class CoverGrid extends StatelessWidget {
           final width = box.crossAxisExtent;
           if (width == lastWidth && grid != null) return grid!;
           lastWidth = width;
-          final columns = math.max(
-            1,
-            ((width + spacing) / (minimum + spacing)).floor(),
+          // An embedded pane can be narrower than the display preset.
+          final columns = math.min(
+            d.columns,
+            math.max(
+              1,
+              ((width + spacing) / ((d.mobile ? 82 : 116) + spacing)).floor(),
+            ),
           );
-          final h = (width - (columns - 1) * spacing) / columns * 1.43;
+          final h = (width - (columns - 1) * spacing) / columns / .68;
           return grid = SliverGrid.builder(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,

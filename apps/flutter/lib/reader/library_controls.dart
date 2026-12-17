@@ -1,3 +1,5 @@
+import '../ui/browse_layout.dart';
+import 'device_style.dart';
 import '../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import '../data/browse.dart';
@@ -36,8 +38,7 @@ class LibraryControls extends StatelessWidget {
         selected != 'lists' &&
         selected != 'shelves' &&
         (selected != 'saved' || (counts['saved'] ?? 0) > 1);
-    final narrow =
-        d.w < 375 || MediaQuery.textScalerOf(context).scale(1) > 1.28;
+    final narrow = d.mobile || MediaQuery.textScalerOf(context).scale(1) > 1.28;
     final sortButton = PopupMenuButton<String>(
       tooltip: w.librarySortBy(sortTitle),
       onSelected: order,
@@ -49,7 +50,7 @@ class LibraryControls extends StatelessWidget {
             child: Text(e.value),
           ),
       ],
-      borderRadius: BorderRadius.circular(48),
+      borderRadius: BorderRadius.circular(22),
       child: ExcludeSemantics(
         child: Container(
           padding: EdgeInsets.symmetric(horizontal: tv ? 26 : 14),
@@ -100,7 +101,7 @@ class LibraryControls extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              text(label, 18, bold: true, color: muted),
+              text(label, tv ? 24 : 17, bold: true, color: muted),
               const WpGlyph(Icons.chevron_right, size: 16),
             ],
           ),
@@ -130,12 +131,31 @@ class LibraryControls extends StatelessWidget {
       groupButton(GroupType.author),
     ];
     if (!d.mobile) {
-      return Row(
-        spacing: tv ? 20 : 12,
+      final pinned =
+          StyleScope.of(
+            context,
+          )?.settings.chrome.enabled('libraryTabs', fallback: false) ??
+          false;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: filters),
-          searchButton,
-          if (showSort) sortButton,
+          if (!pinned)
+            Wrap(
+              spacing: d.couch ? 32 : 22,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                text(w.libraryLibrary, d.titleSize, book: true),
+                ...groups,
+              ],
+            ),
+          Row(
+            spacing: tv ? 20 : 12,
+            children: [
+              Expanded(child: filters),
+              searchButton,
+              if (showSort) sortButton,
+            ],
+          ),
         ],
       );
     }
@@ -152,18 +172,15 @@ class LibraryControls extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   child: Semantics(
                     header: true,
-                    child: text(
-                      w.libraryLibrary,
-                      d.short ? 26 : 34,
-                      bold: true,
-                    ),
+                    child: text(w.libraryLibrary, d.titleSize, book: true),
                   ),
                 ),
               ),
             ),
             if (inline) ...[...groups, gap(8)],
+            gap(10),
             searchButton,
-            if (showSort) sortButton,
+            if (showSort) ...[gap(8), sortButton],
           ],
         ),
         if (!inline) ...[
@@ -264,11 +281,9 @@ class _FilterState extends State<_Filters> {
                               horizontal: tv ? 24 : 14,
                               vertical: tv ? 14 : 7,
                             ),
-                            decoration: pane(
-                              fill: tones.ink.withValues(
-                                alpha: widget.selected == id ? .15 : .06,
-                              ),
-                            ),
+                            decoration: widget.selected == id
+                                ? pane(fill: tones.ink.withValues(alpha: .12))
+                                : null,
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               spacing: 6,
@@ -277,6 +292,9 @@ class _FilterState extends State<_Filters> {
                                   name,
                                   tv ? 26 : 15,
                                   bold: widget.selected == id,
+                                  color: widget.selected == id
+                                      ? tones.ink
+                                      : tones.secondary,
                                 ),
                                 if (count != null)
                                   text('$count', tv ? 24 : 14, color: muted),

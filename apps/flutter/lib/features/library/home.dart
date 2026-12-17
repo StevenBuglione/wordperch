@@ -1,3 +1,4 @@
+import '../../ui/cover_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/navigation.dart';
@@ -84,23 +85,9 @@ class _CoverHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nav = context.read<AppNavigation>();
-    final tv = d.couch, tiny = d.h <= 640;
-    final width = tv
-        ? 216.0
-        : d.short
-        ? 108.0
-        : d.wide
-        ? (d.h * .222).clamp(146.0, 255.0)
-        : d.split
-        ? 266.0
-        : (d.w * .46).clamp(0.0, 192.0);
-    final space = tv
-        ? 14.0
-        : d.short
-        ? 4.0
-        : d.wide
-        ? 10.0
-        : 13.0;
+    final tv = d.couch;
+    final width = d.homeWidth;
+    final space = d.homeGap;
     final caption = id == 0
         ? 'Chapter ${chapter + 1}  ·  ${chapters[chapter]}'
         : '${books[id].author}  ·  Chapter ${chapter + 1}';
@@ -123,13 +110,7 @@ class _CoverHero extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: text(
                 books[id].title,
-                tv
-                    ? 64
-                    : tiny
-                    ? 29
-                    : d.split
-                    ? 45
-                    : 34,
+                d.homeTitle,
                 book: true,
                 tracking: -.6,
                 height: 1.09,
