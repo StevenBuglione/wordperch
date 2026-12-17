@@ -25,14 +25,16 @@ class JournalIndex extends StatefulWidget {
 class _Index extends State<JournalIndex> {
   Journal get journal => widget.data.journal;
   late final field = TextEditingController(text: journal.query);
-  late bool find = journal.query.isNotEmpty;
+  bool get showSearch =>
+      journal.query.isNotEmpty || journal.filter.shelf == Shelf.group;
+  late bool find = showSearch;
   bool selecting = false;
   void refresh() {
     setState(() {
       if (field.text != journal.query) {
         field.text = journal.query;
-        find = field.text.isNotEmpty;
       }
+      find = showSearch;
       selecting = journal.selected.isNotEmpty;
     });
   }
@@ -103,7 +105,14 @@ class _Index extends State<JournalIndex> {
             controller: field,
             autofocus: journal.query.isEmpty,
             decoration: InputDecoration(
-              hintText: 'Search notes',
+              hintText: 'Search notes and passages',
+              prefixIcon: const Icon(Icons.search, size: 20),
+              filled: true,
+              fillColor: glass,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(20),
+                borderSide: BorderSide.none,
+              ),
               suffixIcon: journal.query.isNotEmpty
                   ? IconButton(
                       tooltip: 'Save search',
@@ -113,6 +122,11 @@ class _Index extends State<JournalIndex> {
                   : null,
             ),
             onChanged: (v) => setState(() => journal.search(v)),
+          ),
+        if (journal.filtering && !d.short)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: action('All notes', Icons.chevron_left, reset, flat: true),
           ),
         if (!d.short && !find && !selecting) ...[
           gap(14),
@@ -169,13 +183,13 @@ class _Index extends State<JournalIndex> {
           children: [
             Expanded(
               child: Press(
-                'All notes',
+                'Choose collection',
                 menu.scopes,
                 DisclosureLabel(journal.label, 17, color: gold),
               ),
             ),
             text('${items.length}', 14, color: muted),
-            if (journal.filtering)
+            if (journal.filtering && d.short)
               circle(
                 'Reset filters',
                 Icons.filter_alt_off_outlined,
@@ -253,21 +267,23 @@ class _Index extends State<JournalIndex> {
                   },
                 ),
         ),
-        const Divider(height: 1, color: glass),
-        between([
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: action(
-                'Review cards',
-                Icons.history,
-                widget.practice,
-                flat: true,
+        if (!find) ...[
+          const Divider(height: 1, color: glass),
+          between([
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: action(
+                  'Review cards',
+                  Icons.history,
+                  widget.practice,
+                  flat: true,
+                ),
               ),
             ),
-          ),
-          text('${widget.data.deck.due.length} due  ›', 15, color: gold),
-        ]),
+            text('${widget.data.deck.due.length} due  ›', 15, color: gold),
+          ]),
+        ],
       ],
     );
   }

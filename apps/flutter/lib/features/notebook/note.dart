@@ -2,6 +2,7 @@ import 'manuscript.dart';
 import 'paper.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 
 enum OutputFormat {
   markdown('Markdown'),
@@ -13,6 +14,8 @@ enum OutputFormat {
 }
 
 typedef Draft = ({String title, String text, String document});
+
+typedef DraftPassage = ({int book, int chapter, String words});
 
 class Note {
   Note(
@@ -80,6 +83,21 @@ class Note {
   String get name => title.text.trim().isEmpty ? 'Untitled' : title.text.trim();
   final int book, chapter;
   final String source;
+  final _pins = ValueNotifier<List<DraftPassage>>(const []);
+  ValueListenable<List<DraftPassage>> get pins => _pins;
+  void pin(DraftPassage passage) {
+    if (_pins.value.length == 2 ||
+        _pins.value.contains(passage) ||
+        passage.words.trim().isEmpty) {
+      return;
+    }
+    _pins.value = List.unmodifiable([..._pins.value, passage]);
+  }
+
+  void unpin(DraftPassage passage) {
+    _pins.value = List.unmodifiable(_pins.value.where((p) => p != passage));
+  }
+
   bool comparison = false;
   bool favorite = false, dismissed = false, synced = false;
   late Draft _snapshot;
@@ -163,6 +181,7 @@ class Note {
   }
 
   void dispose() {
+    _pins.dispose();
     _manuscript?.dispose();
     title.dispose();
     body.dispose();
