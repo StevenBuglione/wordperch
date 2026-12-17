@@ -1,6 +1,9 @@
 import 'api.dart';
+import 'api/models.g.dart'
+    show ShelfBooksChange, ShelfOrder, ShelfPreview, UpNextOrder;
 import 'browse.dart';
 import 'catalog.dart';
+import 'decode.dart';
 import 'discovery.dart';
 
 /// WordPerch collections and Kavita reading lists have separate APIs and
@@ -21,19 +24,19 @@ class ShelfRepository {
     await api.call(Operation.removeReaderShelf, path: {'id': id});
   }
 
-  Future<int> preview(Json rules, int wpm) async =>
-      (await api.get(
-            Operation.previewReaderShelf,
-            query: {'wpm': '$wpm'},
-            body: rules,
-          ))['books']
-          as int;
+  Future<int> preview(Json rules, int wpm) async => (await api.call(
+    Operation.previewReaderShelf,
+    query: {'wpm': '$wpm'},
+    body: rules,
+  )).decode(ShelfPreview.fromJson).books;
   Future<Json> change(String id, String book, {bool remove = false}) => api.get(
     Operation.changeReaderShelfBooks,
     path: {'id': id},
-    body: {
-      if (remove) 'remove': [book] else 'add': [book],
-    },
+    body:
+        (remove
+                ? ShelfBooksChange(remove: [book])
+                : ShelfBooksChange(add: [book]))
+            .toJson(),
   );
   Future<void> order(
     List<String> ids, {
@@ -48,7 +51,9 @@ class ShelfRepository {
     await api.call(
       op,
       path: {'id': ?shelf},
-      body: {(upNext ? 'books' : 'ids'): ids},
+      body: upNext
+          ? UpNextOrder(books: ids).toJson()
+          : ShelfOrder(ids: ids).toJson(),
     );
   }
 
