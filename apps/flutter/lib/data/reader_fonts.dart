@@ -57,11 +57,7 @@ class ReaderFonts {
     if (bytes.length > FontCatalog.maxFileBytes) {
       throw const ApiFailure(413, 'font_too_large');
     }
-    await api.call(
-      Operation.addReaderFont,
-      query: {'name': ''},
-      fontFile: bytes,
-    );
+    await ApiCalls(api).addReaderFont(name_: '', bytes: bytes);
     await refresh();
   }
 

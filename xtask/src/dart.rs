@@ -856,7 +856,12 @@ fn calls(contract: &Value, models: &Models<'_>) -> anyhow::Result<String> {
                 }
                 None => {
                     args.push("required Uint8List bytes".into());
-                    body_arg = "archive: bytes, ".into();
+                    // Api.call takes a reader font as fontFile and refuses it as an archive.
+                    body_arg = if id == "addReaderFont" {
+                        "fontFile: bytes, ".into()
+                    } else {
+                        "archive: bytes, ".into()
+                    };
                 }
             }
         }

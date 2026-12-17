@@ -253,7 +253,7 @@ final class ApiCalls {
   }
 
   Future<ReaderFont> addReaderFont({String? name_, required Uint8List bytes, String? reader}) async {
-    final reply = await api.call(Operation.addReaderFont, query: {'name': ?name_}, archive: bytes, reader: reader);
+    final reply = await api.call(Operation.addReaderFont, query: {'name': ?name_}, fontFile: bytes, reader: reader);
     return _decode(() => ReaderFont.fromJson(_json(reply) as Json));
   }
 
