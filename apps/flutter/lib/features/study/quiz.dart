@@ -346,6 +346,7 @@ class _CoachState extends State<_Coach> {
               decoration: InputDecoration(
                 hintText: 'Ask a follow-up',
                 suffixIcon: IconButton(
+                  tooltip: 'Send follow-up',
                   onPressed: () => send(draft.text),
                   icon: const WpGlyph(Icons.arrow_upward),
                 ),
