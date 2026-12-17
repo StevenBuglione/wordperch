@@ -5,12 +5,65 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/reader/artwork.dart';
 import 'package:wordperch_playground/reader/cover_grid.dart';
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
 import 'review_test.dart' show button;
 
 void main() {
+  testWidgets(
+    'scroll reuses visible tiles while resize recomputes their size',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(1440, 900);
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        ReaderApplication(
+          fixture(
+            intercept: (request) async {
+              if (!request.url.path.endsWith('/books')) return null;
+              return http.Response(
+                jsonEncode({
+                  'libraries': ['Stories'],
+                  'books': [
+                    for (int i = 0; i < 60; i++)
+                      {
+                        'id': 'book$i',
+                        'title': 'Volume $i',
+                        'library': 'Stories',
+                        'status': 'unread',
+                      },
+                  ],
+                  'counts': {'all': 60},
+                }),
+                200,
+              );
+            },
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      await click(t, 'Library');
+      final tile = find.descendant(
+        of: find.byType(CoverGrid),
+        matching: find.byWidgetPredicate(
+          (w) => w is BookCover && w.book.id == 'book1',
+        ),
+      );
+      final initial = t.widget<BookCover>(tile);
+      final y = t.getTopLeft(tile).dy;
+      await t.drag(tile, const Offset(0, -86));
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(tile).dy, lessThan(y));
+      expect(t.widget<BookCover>(tile), same(initial));
+      t.view.physicalSize = const Size(1000, 820);
+      await t.pumpAndSettle();
+      expect(t.widget<BookCover>(tile).height, isNot(initial.height));
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   for (final d in Display.values) {
     testWidgets('${d.name} catalogue status, sorting and search return', (
       t,
