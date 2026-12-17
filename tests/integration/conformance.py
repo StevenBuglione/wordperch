@@ -5,6 +5,8 @@
     python3 tests/integration/conformance.py --compare kotlin,rust   # both, compared reply by reply and row by row
     python3 tests/integration/conformance.py --load 30 --workers 8   # performance numbers, as JSON
 
+The servers run with reader admission closed, as a household does (--reader-admission open to change it).
+
 It starts the servers with tests/integration/serve.py (synthetic library, Kavita stand-in, no real account), runs
 crates/wordperch-conformance against them and stops them. The suite only speaks HTTP; the comparison also reads
 the two copies' databases. The main gate runs `--compare kotlin,kotlin` through `tools/dev/rust-gate conformance`,
@@ -38,6 +40,8 @@ def main():
     parser.add_argument("--compare", help="two kinds to compare, for example kotlin,rust")
     parser.add_argument("--load", type=int, metavar="SECONDS", help="measure the server under load instead")
     parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--reader-admission", choices=("open", "closed"), default="closed",
+                        help="closed (the default, as a household runs) needs an invitation for a new Kavita account")
     arg = parser.parse_args()
     if arg.compare and arg.load:
         parser.error("--compare and --load are separate runs")
@@ -51,6 +55,7 @@ def main():
         descriptor = Path(tmp) / "servers.json"
         serve = [sys.executable, str(ROOT / "tests/integration/serve.py"), "--out", str(descriptor)]
         serve += ["--pair", arg.compare] if arg.compare else ["--server", arg.server]
+        serve += ["--reader-admission", arg.reader_admission]
         server = subprocess.Popen(serve, stdin=subprocess.PIPE, cwd=ROOT)
         try:
             deadline = time.monotonic() + 600

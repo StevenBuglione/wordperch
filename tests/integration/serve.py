@@ -11,15 +11,27 @@ With --pair, the prepared state is copied (SQLite's backup API, plus the key, as
 server is started on the copy, so both begin from identical data with the same sessions. The descriptor lists
 both. This is how crates/wordperch-conformance compares the Kotlin and Rust servers (#262).
 
+Each server's own CLI (`admin recover`, run against its own copy before it starts) issues it a recovery code, so a
+scenario can recover the owner on each. The prepared state also holds an invitation for the Kavita account `lapsed`
+that expired an hour earlier. With --reader-admission closed the servers run without
+WORDPERCH_ALLOW_READER_ADMISSION, so a new Kavita account needs an invitation; the install is prepared the same way.
+Apart from their ports, state folders and recovery codes, the servers of a pair are identical.
+
 The descriptor (JSON):
-    {"servers": [{"name", "kind", "origin", "database", "pid", "startup_ms"}...], "owner_cookie", "reader_cookie",
-     "book", "kavita"}
-startup_ms runs from starting the process to its first ready health check.
+    {"servers": [{"name", "kind", "origin", "database", "pid", "startup_ms", "recovery_code"}...],
+     "owner_cookie", "reader_cookie", "book", "kavita",
+     "kavita_accounts": {"reader": {"key", "username", "password"}, "other": {...}},
+     "reader_admission": "open" | "closed", "expired_invitation"}
+startup_ms runs from starting the process to its first ready health check. `reader` is the prepared reader's Kavita
+account; `other` is a second account that is not a reader yet. Kavita's login trades either's username and
+password for its key.
 Cookies are `name=value` pairs. Everything is disposable and synthetic; no real account is involved.
 """
 from argparse import ArgumentParser
+from hashlib import sha256
 from pathlib import Path
 import json
+import secrets
 import os
 import shutil
 import signal
@@ -32,7 +44,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flutter_contract import reading_server  # noqa: E402
-from intelligence_demo import ROOT, stop  # noqa: E402
+from intelligence_demo import KAVITA_ACCOUNTS, ROOT, stop  # noqa: E402
 from kavita_contract import WordPerch  # noqa: E402
 
 KINDS = ("kotlin", "rust")
@@ -83,11 +95,23 @@ def copy_state(source: Path, target: Path):
     shutil.copy2(source / "key", target / "key")
 
 
+def expired_invitation(state: Path):
+    """Adds an invitation for the Kavita account `lapsed` that expired an hour ago, and returns its code."""
+    code = secrets.token_urlsafe(32)
+    with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
+        (connection,) = db.execute("SELECT connection_id FROM library_active_source").fetchone()
+        db.execute("INSERT INTO reader_invitation VALUES(?,?,?,?)",
+                   (sha256(code.encode()).digest(), connection, "lapsed", int(time.time()) - 3600))
+    return code
+
+
 def main():
     parser = ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", required=True, type=Path, help="where to write the descriptor")
     parser.add_argument("--server", choices=KINDS, default=os.environ.get("WORDPERCH_TEST_SERVER", "kotlin"))
     parser.add_argument("--pair", help="two kinds to compare, for example kotlin,rust or kotlin,kotlin")
+    parser.add_argument("--reader-admission", choices=("open", "closed"), default="open",
+                        help="whether a new Kavita account may sign in without an invitation (default: open)")
     arg = parser.parse_args()
     kinds = arg.pair.split(",") if arg.pair else [arg.server]
     if len(kinds) not in (1, 2) or any(k not in KINDS for k in kinds):
@@ -103,8 +127,11 @@ def main():
     # so their start-up times compare.
     os.environ.pop("WORDPERCH_TEST_SERVER", None)
     with reading_server(flutter=True, owner=True) as (wp, book, _):
-        tmp, env, kavita = wp.state, wp.env, wp.env["WORDPERCH_KAVITA_URL"]
+        tmp, env, kavita = wp.state, dict(wp.env), wp.env["WORDPERCH_KAVITA_URL"]
         stop(wp.process)
+        if arg.reader_admission == "closed":
+            env.pop("WORDPERCH_ALLOW_READER_ADMISSION", None)
+        lapsed = expired_invitation(tmp)
         plans = []
         for index, kind in enumerate(kinds):
             if index == 0:
@@ -121,6 +148,8 @@ def main():
         try:
             for index, (kind, state, port, run_env) in enumerate(plans):
                 executable, run_env = server_for(kind, wp.server, run_env)
+                recovery = subprocess.check_output([executable, "admin", "recover"], env=run_env,
+                                                   stderr=subprocess.DEVNULL, text=True).strip()
                 started = time.monotonic()
                 process = subprocess.Popen([executable], env=run_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 processes.append(process)
@@ -128,10 +157,12 @@ def main():
                 other.origin = f"http://127.0.0.1:{port}"
                 ready(other, process)
                 startup_ms = round((time.monotonic() - started) * 1000)
-                servers.append(dict(describe(kind, other.origin, state, index), pid=process.pid, startup_ms=startup_ms))
+                servers.append(dict(describe(kind, other.origin, state, index), pid=process.pid, startup_ms=startup_ms,
+                                    recovery_code=recovery))
             arg.out.write_text(json.dumps({
                 "servers": servers, "owner_cookie": wp.owner_session, "reader_cookie": wp.reader_session,
-                "book": book, "kavita": kavita}, indent=2) + "\n")
+                "book": book, "kavita": kavita, "kavita_accounts": KAVITA_ACCOUNTS,
+                "reader_admission": arg.reader_admission, "expired_invitation": lapsed}, indent=2) + "\n")
             print(f"serve: {', '.join(s['name'] + ' ' + s['origin'] for s in servers)}; descriptor {arg.out}", flush=True)
             done.wait()
         finally:
