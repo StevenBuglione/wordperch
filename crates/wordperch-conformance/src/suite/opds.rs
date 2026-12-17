@@ -273,8 +273,11 @@ fn downloads(cx: &Context<'_>) -> anyhow::Result<()> {
         404,
         "book_not_found",
     )?;
+    // Checked unrecorded: the reader's revoked passwords (`study`'s) were made in the same second, so their order
+    // follows their random IDs. The download's row is compared with the database.
     let listed = cx
         .client
+        .unrecorded()?
         .get(As::Cookie(cx.reader), "/api/v2/me/reading-apps")?
         .expect(200)?;
     let mine = &listed.json()?["passwords"][0];
