@@ -21,8 +21,12 @@ config=${XDG_CONFIG_HOME:-$HOME/.config}/wordperch/rust.env
 # shellcheck disable=SC1090
 [[ -f $config ]] && . "$config"
 root=${RUST_BUILD_ROOT:-${XDG_CACHE_HOME:-$HOME/.cache}/wordperch/rust}
-export CARGO_BUILD_BUILD_DIR=$root/build/gate-$(pwd | sha256sum | cut -c1-12)
-export CARGO_TARGET_DIR=$root/gate-target CARGO_TERM_COLOR=never CARGO_INCREMENTAL=0
+# One folder per worktree, binaries included: gates in two worktrees at once must not replace each other's server
+# mid-run. The .worktree marker lets `tools/dev/cargo prune` delete it once the worktree is gone.
+gate=$root/build/gate-$(pwd | sha256sum | cut -c1-12)
+mkdir -p "$gate"
+[[ $(cat "$gate/.worktree" 2>/dev/null) == "$PWD" ]] || printf '%s\n' "$PWD" >"$gate/.worktree"
+export CARGO_BUILD_BUILD_DIR=$gate CARGO_TARGET_DIR=$gate/target CARGO_TERM_COLOR=never CARGO_INCREMENTAL=0
 # Each step names itself and how long the one before it took, so a slow gate shows where the time went.
 started=$SECONDS last=$SECONDS last_step=
 step() {
