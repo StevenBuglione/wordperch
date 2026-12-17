@@ -17,7 +17,7 @@ use rustls::pki_types::pem::PemObject as _;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-pub use catalog::Page;
+pub use catalog::{Page, ReadingList, ReadingListItem};
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;

@@ -120,12 +120,52 @@ pub fn key(
     Ok(secret)
 }
 
+/// The reader a session or paired TV signs in, as reaching their library needs them (`grantForDigest` and
+/// `displayGrant` read these with the grant); `fence` is the grant's.
+pub fn of_grant(db: &Connection, grant: &crate::reader::Grant) -> Result<Linked> {
+    db.query_row(
+        "SELECT upstream_id, upstream_created_utc, key_in_vault FROM library_reader WHERE id=?",
+        [&grant.id],
+        |row| {
+            Ok(Linked {
+                id: grant.id.clone(),
+                upstream_id: row.get(0)?,
+                name: grant.name.clone(),
+                fence: grant.fence.clone(),
+                created: row.get(1)?,
+                in_vault: row.get::<_, i64>(2)? == 1,
+            })
+        },
+    )
+    .optional()?
+    .ok_or(Error::Failure("sign_in_required"))
+}
+
 /// Keeps the Kavita account's creation time the first time it is read; `upstream_identity_changed` when another
 /// account's is already kept, `sign_in_required` when the reader was signed out meanwhile.
 pub fn keep_created(tx: &Transaction<'_>, linked: &Linked, connection: &str, created: &str) -> Result<()> {
     if !still_current(tx, linked, connection)? {
         return Err(Error::Failure("sign_in_required"));
     }
+    keep(tx, linked, created)
+}
+
+/// [`keep_created`] for a reader's request: their session or paired TV must still be the one that asked.
+pub fn keep_created_for(
+    tx: &Transaction<'_>,
+    grant: &crate::reader::Grant,
+    linked: &Linked,
+    connection: &str,
+    created: &str,
+    now: i64,
+) -> Result<()> {
+    if !crate::reader::still_current(tx, grant, connection, now)? {
+        return Err(Error::Failure("sign_in_required"));
+    }
+    keep(tx, linked, created)
+}
+
+fn keep(tx: &Transaction<'_>, linked: &Linked, created: &str) -> Result<()> {
     let kept = tx.execute(
         "UPDATE library_reader SET upstream_created_utc=?
          WHERE id=? AND (upstream_created_utc IS NULL OR upstream_created_utc=?)",

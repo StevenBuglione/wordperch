@@ -30,6 +30,32 @@ fn one(db: &Connection, sql: &str, args: &[&str]) -> rusqlite::Result<Option<Cop
     .optional()
 }
 
+/// A work's copy in a library, the one still there and linked first (`Copies.of`).
+pub fn of(db: &Connection, connection: &str, work: &str) -> rusqlite::Result<Option<Copy>> {
+    one(
+        db,
+        &format!(
+            "SELECT {COLUMNS} FROM library_copy WHERE connection_id=? AND work_id=? ORDER BY missing_since IS NOT NULL, linked_at, id LIMIT 1"
+        ),
+        &[connection, work],
+    )
+}
+
+/// Every copy in a library (`Copies.all`).
+pub fn all(db: &Connection, connection: &str) -> rusqlite::Result<Vec<Copy>> {
+    db.prepare(&format!("SELECT {COLUMNS} FROM library_copy WHERE connection_id=?"))?
+        .query_map([connection], |r| {
+            Ok(Copy {
+                id: r.get(0)?,
+                work: r.get(1)?,
+                series: r.get(2)?,
+                chapter: r.get(3)?,
+                connection: r.get(4)?,
+            })
+        })?
+        .collect()
+}
+
 /// The copy at this place in a library (`Copies.at`).
 pub fn at(db: &Connection, connection: &str, series: &str, chapter: &str) -> rusqlite::Result<Option<Copy>> {
     one(

@@ -98,6 +98,50 @@ struct CatalogSeries {
     latest_read_date: Option<String>,
 }
 
+/// One of the reader's reading lists (`KavitaReadingList`).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadingList {
+    pub id: i32,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub item_count: i32,
+    #[serde(default)]
+    pub promoted: bool,
+}
+
+/// One book or series on a reading list (`KavitaReadingListItem`).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadingListItem {
+    pub id: i32,
+    #[serde(default)]
+    pub order: i32,
+    pub chapter_id: i32,
+    pub series_id: i32,
+}
+
+/// `KavitaMetadata`, as far as WordPerch reads it here; its lists are read to check their shape.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Metadata {
+    #[allow(dead_code, reason = "read, as Kotlin's decoder checks its type")]
+    #[serde(default)]
+    summary: Option<String>,
+    #[allow(dead_code, reason = "read, as Kotlin's decoder checks its type")]
+    #[serde(default)]
+    genres: Vec<Obj<Named>>,
+    #[allow(dead_code, reason = "read, as Kotlin's decoder checks its type")]
+    #[serde(default)]
+    release_year: i32,
+    #[allow(dead_code, reason = "read, as Kotlin's decoder checks its type")]
+    #[serde(default)]
+    writers: Vec<Obj<Named>>,
+    #[serde(default)]
+    total_count: i32,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Pagination {
@@ -306,6 +350,62 @@ impl Kavita {
             rows: rows.into_iter().map(|Obj(r)| listing(r)).collect(),
             more,
         })
+    }
+
+    /// The reader's reading lists, promoted ones included, unsorted (`Kavita.readingLists`).
+    ///
+    /// # Errors
+    /// The contract's code for what went wrong.
+    pub async fn reading_lists(&self, key: &str) -> Result<Vec<ReadingList>, Failure> {
+        let listed: Vec<Obj<ReadingList>> = reply(
+            self.http
+                .post(format!(
+                    "{}?includePromoted=true&sortByLastModified=false",
+                    self.endpoint("ReadingList/lists")
+                ))
+                .header("x-api-key", key)
+                .header(reqwest::header::CONTENT_TYPE, "application/json")
+                .body("{}")
+                .send()
+                .await,
+        )
+        .await?;
+        Ok(listed.into_iter().map(|Obj(l)| l).collect())
+    }
+
+    /// The items of reading list `list` (`Kavita.readingListItems`).
+    ///
+    /// # Errors
+    /// `upstream_not_found` for an ID Kavita can't have, else the contract's code for what went wrong.
+    pub async fn reading_list_items(&self, key: &str, list: &str) -> Result<Vec<ReadingListItem>, Failure> {
+        let list = id(list)?;
+        let items: Vec<Obj<ReadingListItem>> = reply(
+            self.http
+                .get(format!("{}?readingListId={list}", self.endpoint("ReadingList/items")))
+                .header("x-api-key", key)
+                .send()
+                .await,
+        )
+        .await?;
+        Ok(items.into_iter().map(|Obj(i)| i).collect())
+    }
+
+    /// A series' expected number of books from its metadata, such as a comic's `ComicInfo` Count; `None` when
+    /// Kavita doesn't know it (`Kavita.metadata` and `seriesMetadata(...).totalCount`).
+    ///
+    /// # Errors
+    /// `upstream_not_found` for an ID Kavita can't have, else the contract's code for what went wrong.
+    pub async fn series_total(&self, key: &str, series: &str) -> Result<Option<i32>, Failure> {
+        let series = id(series)?;
+        let Obj(metadata): Obj<Metadata> = reply(
+            self.http
+                .get(format!("{}?seriesId={series}", self.endpoint("Series/metadata")))
+                .header("x-api-key", key)
+                .send()
+                .await,
+        )
+        .await?;
+        Ok(Some(metadata.total_count).filter(|n| *n > 0))
     }
 
     /// Every book in a series, in reading order, with the metadata Kavita read from each file (`books`).

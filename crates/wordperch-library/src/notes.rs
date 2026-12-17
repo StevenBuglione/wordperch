@@ -536,3 +536,41 @@ pub fn leave(db: &Connection, principal: &str, note: &str) -> Result<()> {
     db.execute("UPDATE reader_note SET placement='left' WHERE id=?", [note])?;
     Ok(())
 }
+
+/// A note started on a paired TV, to finish on another device (`NoteDraft`, every field written).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Draft {
+    pub id: String,
+    pub book_id: String,
+    pub href: String,
+    pub start: i32,
+    pub end: i32,
+    pub quote: String,
+    pub body: String,
+    pub chapter: Option<i32>,
+    pub from_device: Option<String>,
+    pub created_at: i64,
+}
+
+/// The reader's newest 50 drafts, newest first (`ReaderNoteStore.drafts`).
+pub fn drafts(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Draft>> {
+    db.prepare(
+        "SELECT id, book_id, href, start_offset, end_offset, quote, body, chapter, from_device, created_at FROM note_draft WHERE principal_id=? ORDER BY created_at DESC LIMIT 50",
+    )?
+    .query_map([principal], |r| {
+        Ok(Draft {
+            id: r.get(0)?,
+            book_id: r.get(1)?,
+            href: r.get(2)?,
+            start: r.get(3)?,
+            end: r.get(4)?,
+            quote: r.get(5)?,
+            body: r.get(6)?,
+            chapter: r.get(7)?,
+            from_device: r.get(8)?,
+            created_at: r.get(9)?,
+        })
+    })?
+    .collect()
+}

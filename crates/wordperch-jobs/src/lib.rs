@@ -141,3 +141,33 @@ pub fn open_state(db: &Connection, kind: &str, subject: &str) -> rusqlite::Resul
     )
     .optional()
 }
+
+/// Queues a job on `subject` unless one there is already queued, running or paused (`Jobs.submit` with no
+/// `unlessFinishedWithin`), in Kotlin's statements: the open job's ID, or `id` once queued last. `db` should be a
+/// transaction, as Kotlin's is.
+pub fn submit(
+    db: &Connection,
+    id: &str,
+    kind: &str,
+    subject: &str,
+    title: &str,
+    principal: Option<&str>,
+    now: i64,
+) -> rusqlite::Result<String> {
+    let open: Option<(String, String)> = db
+        .query_row(
+            "SELECT id, state FROM server_job WHERE kind=? AND subject=? AND state IN ('queued','running','paused')",
+            params![kind, subject],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+    if let Some((open, _)) = open {
+        return Ok(open);
+    }
+    db.execute(
+        "INSERT INTO server_job(id, kind, subject, principal_id, title, state, position, created_at)
+                VALUES(?,?,?,?,?,'queued',(SELECT coalesce(max(position), 0) + 1 FROM server_job),?)",
+        params![id, kind, subject, principal, title, now],
+    )?;
+    Ok(id.to_owned())
+}

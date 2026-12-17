@@ -2,8 +2,7 @@
 //! two notes on the same or neighbouring passages, file a note under the chapter its passage is in, or add a tag the
 //! reader already uses to a note that mentions it.
 //!
-//! Listing suggestions stays in Kotlin (it needs the reader's Kavita libraries); skipping one and accepting a batch
-//! are here. Accepting works the suggestions out again over all the reader's notes, so it must find exactly what
+//! Listing them (for the books the reader can see), skipping one and accepting a batch are here. Accepting works the suggestions out again over all the reader's notes, so it must find exactly what
 //! Kotlin finds: a suggestion's ID is a name-based UUID of its evidence, and text is read as Kotlin reads it (UTF-16
 //! characters, Java's letters, ASCII-only case folding).
 
@@ -72,6 +71,7 @@ struct Candidate {
     edition: String,
     other: Option<Note>,
     value: Option<String>,
+    reason: String,
 }
 
 /// `UUID.nameUUIDFromBytes` of the reader and the evidence, joined with `|`.
@@ -178,11 +178,26 @@ fn placed(db: &Connection, principal: &str) -> rusqlite::Result<Vec<(Note, Strin
     .collect()
 }
 
-/// Every suggestion the reader's notes give now, as Kotlin's `candidates(db, principal, null)` finds them.
-fn candidates(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Candidate>> {
+/// The books the reader's placed notes are in, each once, in the notes' order.
+pub fn noted_books(db: &Connection, principal: &str) -> rusqlite::Result<Vec<String>> {
+    let mut books: Vec<String> = Vec::new();
+    for (note, _) in placed(db, principal)? {
+        if !books.contains(&note.book_id) {
+            books.push(note.book_id);
+        }
+    }
+    Ok(books)
+}
+
+/// Every suggestion the reader's notes give now, in `books` when given (Kotlin `candidates`).
+fn candidates<S: std::hash::BuildHasher>(
+    db: &Connection,
+    principal: &str,
+    books: Option<&HashSet<String, S>>,
+) -> rusqlite::Result<Vec<Candidate>> {
     let all: Vec<(Note, String)> = placed(db, principal)?
         .into_iter()
-        .filter(|(n, _)| !studied(&n.body))
+        .filter(|(n, _)| books.is_none_or(|b| b.contains(&n.book_id)) && !studied(&n.body))
         .collect();
     let mut out = Vec::new();
     let mut used: HashSet<String> = HashSet::new();
@@ -246,6 +261,12 @@ fn merges(
                 continue;
             }
             let revisions = (a.revision.to_string(), b.revision.to_string());
+            let place = a.chapter.map_or_else(String::new, |c| format!(" in Chapter {c}"));
+            let reason = if b.start < a.end {
+                format!("Both notes are on the same passage{place}.")
+            } else {
+                format!("These notes are on passages that follow each other{place}.")
+            };
             out.push(Candidate {
                 id: id_of(principal, &["merge", &a.id, &revisions.0, &b.id, &revisions.1]),
                 kind: Kind::Merge,
@@ -253,6 +274,7 @@ fn merges(
                 edition: a_edition.clone(),
                 other: Some(b.clone()),
                 value: None,
+                reason,
             });
             used.insert(a.id.clone());
             used.insert(b.id.clone());
@@ -287,6 +309,10 @@ fn files(
             continue;
         }
         let value = chapter.to_string();
+        let reason = match n.chapter {
+            None => format!("This note isn't filed under a chapter yet; its passage is in Chapter {chapter}."),
+            Some(filed) => format!("Its passage is in Chapter {chapter}, not Chapter {filed}."),
+        };
         out.push(Candidate {
             id: id_of(principal, &["file", &n.id, &n.revision.to_string(), &value]),
             kind: Kind::File,
@@ -294,6 +320,7 @@ fn files(
             edition: edition.clone(),
             other: None,
             value: Some(value),
+            reason,
         });
         used.insert(n.id.clone());
     }
@@ -327,7 +354,11 @@ fn tagging(principal: &str, all: &[(Note, String)], used: &HashSet<String>, out:
                 best = Some(entry);
             }
         }
-        let Some((tag, _)) = best else { continue };
+        let Some((tag, count)) = best else { continue };
+        let reason = format!(
+            "It mentions \u{201c}{}\u{201d}, and {count} of your notes are tagged #{tag}.",
+            tag.replace('-', " ")
+        );
         out.push(Candidate {
             id: id_of(principal, &["tag", &n.id, &n.revision.to_string(), tag]),
             kind: Kind::Tag,
@@ -335,6 +366,7 @@ fn tagging(principal: &str, all: &[(Note, String)], used: &HashSet<String>, out:
             edition: edition.clone(),
             other: None,
             value: Some(tag.clone()),
+            reason,
         });
     }
 }
@@ -374,6 +406,92 @@ fn tagged(note: &Note, tag: &str) -> Note {
         body: kotlin::trim(&body).to_owned(),
         ..note.clone()
     }
+}
+
+/// A suggestion as the notebook shows it (`NoteSuggestion`, every field written).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Suggestion {
+    pub id: String,
+    pub kind: &'static str,
+    pub book_id: String,
+    pub note: Note,
+    pub other: Option<Note>,
+    pub value: Option<String>,
+    pub after: Note,
+    pub reason: String,
+}
+
+impl Kind {
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Merge => "merge",
+            Self::File => "file",
+            Self::Tag => "tag",
+        }
+    }
+}
+
+/// The note as accepting `c` would leave it (Kotlin `after`).
+fn after(db: &Connection, c: &Candidate) -> rusqlite::Result<Note> {
+    Ok(match (c.kind, &c.other, &c.value) {
+        (Kind::Merge, Some(other), _) => merged(db, &c.note, other, &c.edition)?,
+        (Kind::File, _, Some(chapter)) => Note {
+            chapter: chapter.parse().ok(),
+            ..c.note.clone()
+        },
+        (_, _, value) => tagged(&c.note, value.as_deref().unwrap_or_default()),
+    })
+}
+
+/// The open suggestions for the reader's notebook, in `books` when given (`NoteSuggestionStore.suggestions`): a
+/// full pass also retires open ones whose evidence changed, and each one shown is recorded as open.
+pub fn list<S: std::hash::BuildHasher>(
+    db: &Connection,
+    principal: &str,
+    books: Option<&HashSet<String, S>>,
+    now: i64,
+) -> Result<Vec<Suggestion>> {
+    let found = candidates(db, principal, books)?;
+    let decided: HashSet<String> = db
+        .prepare("SELECT id FROM note_suggestion WHERE principal_id=? AND status<>'open'")?
+        .query_map([principal], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    let ids: HashSet<&str> = found.iter().map(|c| c.id.as_str()).collect();
+    let open: Vec<String> = db
+        .prepare("SELECT id FROM note_suggestion WHERE principal_id=? AND status='open'")?
+        .query_map([principal], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    if books.is_none() {
+        for old in open.iter().filter(|old| !ids.contains(old.as_str())) {
+            db.execute(
+                "UPDATE note_suggestion SET status='stale', decided_at=? WHERE id=?",
+                params![now, old],
+            )?;
+        }
+    }
+    let shown: Vec<&Candidate> = found.iter().filter(|c| !decided.contains(&c.id)).collect();
+    for c in &shown {
+        db.execute(
+            "INSERT OR IGNORE INTO note_suggestion(id, principal_id, kind, note_id, other_id, value, status, created_at) VALUES(?,?,?,?,?,?,'open',?)",
+            params![c.id, principal, c.kind.name(), c.note.id, c.other.as_ref().map(|o| &o.id), c.value, now],
+        )?;
+    }
+    shown
+        .into_iter()
+        .map(|c| {
+            Ok(Suggestion {
+                id: c.id.clone(),
+                kind: c.kind.name(),
+                book_id: c.note.book_id.clone(),
+                note: c.note.clone(),
+                other: c.other.clone(),
+                value: c.value.clone(),
+                after: after(db, c)?,
+                reason: c.reason.clone(),
+            })
+        })
+        .collect()
 }
 
 /// Skips a suggestion; it stays away until one of its notes changes.
@@ -429,7 +547,7 @@ pub fn accept(db: &Connection, principal: &str, request: &Accept, now: i64) -> R
         return Err(Error::Failure("suggestion_not_found"));
     }
     let already = |id: &str| known.get(id).is_some_and(|s| s == "accepted");
-    let current = candidates(db, principal)?;
+    let current = candidates::<std::hash::RandomState>(db, principal, None)?;
     let find = |id: &str| current.iter().rev().find(|c| c.id == id);
     let mut take: Vec<&Candidate> = wanted
         .iter()
