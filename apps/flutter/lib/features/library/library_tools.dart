@@ -242,15 +242,18 @@ class LibraryTools extends StatelessWidget {
     return ToolPage(
       d,
       'Home',
-      'Make it yours',
-      'Choose which shelves appear on Home.',
-      lead: c.covers([0, 3, 1]),
+      'Your shelves',
+      'Keep reading progress in place as your recommendations change.',
+      lead: d.wide
+          ? const Icon(Icons.local_library_outlined, color: gold, size: 42)
+          : const SizedBox.shrink(),
       controls: [
         ToolRow(
           d,
-          'New edition',
+          'Next selection',
           () => prefs.update(() => prefs.themed = !prefs.themed),
-          subtitle: prefs.themed ? 'Stories after dark' : 'Recently added',
+          subtitle: prefs.themed ? 'Worlds after dark' : 'Recently added',
+          icon: Icons.auto_awesome_outlined,
         ),
         ToolRow(
           d,
@@ -273,7 +276,15 @@ class LibraryTools extends StatelessWidget {
           () => prefs.update(() => prefs.collections = !prefs.collections),
           checked: prefs.collections,
         ),
-        c.button('See Home', () => c.nav.open(Scene.home), Icons.home_outlined),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: action(
+            'See Home',
+            Icons.home_outlined,
+            () => c.nav.open(Scene.home),
+            tv: d.couch,
+          ),
+        ),
       ],
     );
   }

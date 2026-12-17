@@ -32,7 +32,14 @@ class AppChrome extends StatelessWidget {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          if (tab == Branch.ask || tab == Branch.notes)
+          if (tab == Branch.ask ||
+              (tab == Branch.notes &&
+                  !const {
+                    Destination.books,
+                    Destination.editor,
+                    Destination.outline,
+                    Destination.block,
+                  }.contains(visit.target)))
             Light(
               tab == Branch.ask ? visit.id : 0,
               dim: answer

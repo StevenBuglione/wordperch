@@ -19,18 +19,26 @@ class AskPanels {
   Conversations get store => context.read<Conversations>();
   AppNavigation get nav => context.read<AppNavigation>();
   Session get data => nav.data;
-  void scope([PickKind kind = PickKind.books]) => sheet(
-    context,
-    switch (kind) {
+  void scope([PickKind kind = PickKind.books]) {
+    final picker = SourcePicker(d, kind, (v) {
+      data.scope = v;
+      refresh();
+    });
+    if (d.couch && kind == PickKind.books) {
+      showGeneralDialog<void>(
+        context: context,
+        transitionDuration: motion(context, 180),
+        pageBuilder: (_, _, _) => picker,
+      );
+      return;
+    }
+    sheet(context, switch (kind) {
       PickKind.books => 'Choose books',
       PickKind.clips => 'Notes & highlights',
       PickKind.passages => 'Passages',
-    },
-    SourcePicker(d, kind, (v) {
-      data.scope = v;
-      refresh();
-    }),
-  );
+    }, picker);
+  }
+
   Future<void> models([bool all = false]) async {
     await sheet(
       context,

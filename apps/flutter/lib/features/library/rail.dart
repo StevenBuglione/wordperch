@@ -16,10 +16,13 @@ class Rail extends StatefulWidget {
     this.size,
     this.height,
     this.initial = 0,
+    this.shelf = false,
+    this.audio = false,
   });
   final Display d;
   final String title;
   final int count, initial;
+  final bool shelf, audio;
   final String? more;
   final VoidCallback? open;
   final double? size, height;
@@ -41,7 +44,13 @@ class _RailState extends State<Rail> {
           : d.short
           ? 96
           : 108);
-  double get spacing => d.split ? 20 : 12;
+  double get spacing => widget.shelf
+      ? d.shelfGap * (widget.audio ? 1 : .83)
+      : d.split
+      ? 20
+      : 12;
+  double get inset => widget.shelf ? d.shelfInset : 2;
+  double get viewport => d.w - 2 * (widget.shelf ? inset : d.gutter);
   late final scroll = ScrollController(
     initialScrollOffset:
         (widget.initial * (w + spacing) - (d.w - d.gutter * 2 - w) / 2).clamp(
@@ -56,7 +65,10 @@ class _RailState extends State<Rail> {
   }
 
   void move(int sign) {
-    final next = (scroll.offset + sign * (w + spacing) * 3).clamp(
+    if (!scroll.hasClients) return;
+    final step = w + spacing;
+    final page = (viewport / step).floor().clamp(1, widget.count);
+    final next = (scroll.offset + sign * step * page).clamp(
       0.0,
       scroll.position.maxScrollExtent,
     );
@@ -71,56 +83,103 @@ class _RailState extends State<Rail> {
     }
   }
 
+  Widget arrow(bool right) {
+    final label = 'Scroll ${widget.title} ${right ? 'right' : 'left'}';
+    final remaining = scroll.hasClients && scroll.position.hasContentDimensions
+        ? right
+              ? scroll.position.extentAfter
+              : scroll.position.extentBefore
+        : right
+        ? 1
+        : 0;
+    final icon = right ? Icons.chevron_right : Icons.chevron_left;
+    final face = Center(
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: pane(),
+        child: Icon(icon, size: 19),
+      ),
+    );
+    return SizedBox.square(
+      dimension: 44,
+      child: remaining > .5
+          ? Press(label, () => move(right ? 1 : -1), face)
+          : Semantics(
+              label: label,
+              button: true,
+              enabled: false,
+              child: Opacity(opacity: .36, child: face),
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final pad = d.couch ? 22.0 : 15.0;
+    final pad = widget.shelf
+        ? d.shelfGap * (widget.audio ? .52 : .54)
+        : d.couch
+        ? 22.0
+        : 15.0;
     final arrows =
-        d.wide && !d.couch && widget.count * (w + spacing) > d.w - d.gutter * 2;
+        (d.name == 'web' || d.narrow) &&
+        widget.count * (w + spacing) - spacing > viewport;
     if (widget.count == 0) return const SizedBox.shrink();
     return Padding(
-      padding: EdgeInsets.only(top: d.couch ? 18 : 8),
+      padding: EdgeInsets.only(
+        top: widget.shelf
+            ? 0
+            : d.couch
+            ? 18
+            : 8,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: text(
-                  widget.title,
-                  d.couch
-                      ? 36
-                      : d.wide
-                      ? 27
-                      : 21,
-                  bold: true,
-                  lines: 1,
-                ),
+          Padding(
+            padding: widget.shelf
+                ? EdgeInsets.symmetric(horizontal: inset, vertical: 5)
+                : EdgeInsets.zero,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: widget.shelf
+                    ? d.couch
+                          ? 68
+                          : 44
+                    : 0,
               ),
-              if (widget.more != null)
-                action(
-                  widget.more!,
-                  null,
-                  widget.open!,
-                  flat: true,
-                  tint: muted,
-                  tv: d.couch,
-                ),
-              if (arrows) ...[
-                circle(
-                  'Previous covers',
-                  Icons.chevron_left,
-                  () => move(-1),
-                  size: 36,
-                ),
-                gap(8),
-                circle(
-                  'More covers',
-                  Icons.chevron_right,
-                  () => move(1),
-                  size: 36,
-                ),
-              ],
-            ],
+              child: Row(
+                children: [
+                  Expanded(
+                    child: text(
+                      widget.title,
+                      d.couch
+                          ? 37
+                          : d.mobile
+                          ? 21
+                          : 26,
+                      bold: true,
+                      lines: 1,
+                    ),
+                  ),
+                  if (widget.more != null)
+                    action(
+                      widget.more!,
+                      null,
+                      widget.open!,
+                      flat: true,
+                      tint: muted,
+                      tv: d.couch,
+                    ),
+                  if (arrows)
+                    ListenableBuilder(
+                      listenable: scroll,
+                      builder: (_, _) =>
+                          Row(children: [arrow(false), gap(3), arrow(true)]),
+                    ),
+                ],
+              ),
+            ),
           ),
           SizedBox(
             height: (widget.height ?? w / .68) + 2 * pad,
@@ -128,7 +187,7 @@ class _RailState extends State<Rail> {
               controller: scroll,
               key: PageStorageKey(widget.title),
               scrollDirection: Axis.horizontal,
-              padding: EdgeInsets.symmetric(horizontal: 2, vertical: pad),
+              padding: EdgeInsets.symmetric(horizontal: inset, vertical: pad),
               itemCount: widget.count,
               separatorBuilder: (_, _) => gap(spacing),
               itemBuilder: (_, index) =>

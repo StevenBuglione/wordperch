@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordperch_playground/app/destination.dart';
 import 'package:wordperch_playground/app/route_host.dart';
@@ -7,9 +8,71 @@ import 'package:wordperch_playground/features/ask/companion.dart';
 import 'package:wordperch_playground/playground.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'library_test.dart' show visit, click;
-import 'review_test.dart' show button;
+import 'review_test.dart' show button, checkpoint;
 
 void main() {
+  testWidgets('TV opens the remote book grid with My library focused', (
+    t,
+  ) async {
+    await checkpoint(t, Display.tv, 'ask-17');
+    final grid = t.widget<GridView>(find.byType(GridView).last);
+    expect(
+      (grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount)
+          .crossAxisCount,
+      6,
+    );
+    expect(find.text('Search title or author'), findsNothing);
+    await t.sendKeyEvent(LogicalKeyboardKey.select);
+    await t.pumpAndSettle();
+    expect(find.byType(GridView), findsNothing);
+    expect(find.text('My library'), findsWidgets);
+  });
+
+  testWidgets(
+    'TV selects two books using remote keys and confirms the selection',
+    (t) async {
+      await checkpoint(t, Display.tv, 'ask-17');
+      Future<void> key(LogicalKeyboardKey event) async {
+        await t.sendKeyEvent(event);
+        await t.pumpAndSettle();
+      }
+
+      await key(LogicalKeyboardKey.arrowRight);
+      await key(LogicalKeyboardKey.select);
+      expect(button('Select one book'), findsOneWidget);
+      await key(LogicalKeyboardKey.arrowDown);
+      await key(LogicalKeyboardKey.select);
+      expect(button('Use this book'), findsOneWidget);
+      await key(LogicalKeyboardKey.arrowLeft);
+      await key(LogicalKeyboardKey.select);
+      expect(button('Use 2 books'), findsOneWidget);
+      await key(LogicalKeyboardKey.arrowRight);
+      await key(LogicalKeyboardKey.arrowUp);
+      await key(LogicalKeyboardKey.select);
+      expect(find.byType(GridView), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a passage picker follows the reading list and attaches in one tap',
+    (t) async {
+      await checkpoint(t, Display.phone, 'ask-48');
+      expect(button('The River Gate · Ch. 7'), findsOneWidget);
+      expect(button('The Last Light · Ch. 1'), findsOneWidget);
+      expect(button('A World of Tides · Ch. 1'), findsOneWidget);
+      expect(button('Signal Fire · Ch. 1'), findsOneWidget);
+      expect(button('The River Gate · Ch. 1'), findsNothing);
+      await t.enterText(find.byType(TextField).last, 'tide lines');
+      await t.pumpAndSettle();
+      expect(button('The Last Light · Ch. 1'), findsNothing);
+      await click(t, 'The River Gate · Ch. 7');
+      expect(find.text('Search passages'), findsNothing);
+      expect(find.textContaining('The River Gate · Ch. 7'), findsWidgets);
+      await click(t, 'Remove The River Gate · Ch. 7');
+      expect(find.textContaining('The River Gate · Ch. 7'), findsNothing);
+    },
+  );
+
   test('only approved question can cross the remote boundary, once', () {
     final s = RemoteSession()
       ..draft = 'Private'

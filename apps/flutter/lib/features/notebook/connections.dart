@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../kit.dart';
 import '../../books.dart';
 import 'references.dart';
+import 'pinned_passages.dart';
 import 'paper.dart';
 import 'editing.dart';
 import 'journal_menu.dart';
@@ -46,6 +47,16 @@ class _Connections extends State<Connections> {
   Widget build(BuildContext context) {
     final related = note.related(journal.notes);
     final target = other;
+    final outgoing = note.references.toSet();
+    final linked = related.where(
+      (n) =>
+          !n.dismissed && (note.links.contains(n) || outgoing.contains(n.id)),
+    );
+    final incoming = related.where(
+      (n) =>
+          !n.dismissed &&
+          (n.links.contains(note) || n.references.contains(note.id)),
+    );
     final sources = note.manuscript.content.parts.where(
       (p) => p.kind == BlockKind.passage,
     );
@@ -128,6 +139,11 @@ class _Connections extends State<Connections> {
             ),
             gap(9),
             text(note.source, 18, book: true),
+            PinAction(note, (
+              book: note.book,
+              chapter: note.chapter,
+              words: note.source,
+            )),
             action('Insert at cursor', Icons.add, () {
               note.manuscript.insert([
                 excerpt(note.book, note.chapter, note.source),
@@ -142,20 +158,28 @@ class _Connections extends State<Connections> {
               color: gold,
             ),
             text(p.content, 18, book: true),
+            PinAction(note, (
+              book: p.meta['book'] as int,
+              chapter: p.meta['chapter'] as int,
+              words: p.content,
+            )),
             gap(14),
           ],
-          text('Linked here', 15, color: gold),
+          if (linked.isNotEmpty) _Links('Linked notes', linked, widget.follow),
+          if (incoming.isNotEmpty)
+            _Links('Linked here', incoming, widget.follow, preview: true),
           if (related.isEmpty)
             text('Choose a note below to make a connection.', 15, color: muted),
         ],
-        for (final page in related)
-          action(
-            page.name,
-            Icons.link,
-            () => widget.follow(page),
-            flat: true,
-            arrow: true,
-          ),
+        if (target != null)
+          for (final page in related.where((p) => !p.dismissed))
+            action(
+              page.name,
+              Icons.link,
+              () => widget.follow(page),
+              flat: true,
+              arrow: true,
+            ),
         action('Compare with', Icons.add, compare, flat: true),
         if (related.isNotEmpty)
           action('Insert comparison', Icons.hub_outlined, () {
@@ -174,4 +198,51 @@ class _Connections extends State<Connections> {
       ],
     );
   }
+}
+
+class _Links extends StatelessWidget {
+  const _Links(this.heading, this.pages, this.follow, {this.preview = false});
+  final String heading;
+  final Iterable<Note> pages;
+  final ValueChanged<Note> follow;
+  final bool preview;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      text(heading, 15, color: gold),
+      for (final page in pages)
+        Press(
+          'Open ${page.name}',
+          () => follow(page),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              children: [
+                Jacket(page.book, 34),
+                gap(13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      text(page.name, 16, lines: 1),
+                      text(
+                        '${books[page.book].title} · Ch. ${page.chapter}',
+                        14,
+                        color: muted,
+                        lines: 1,
+                      ),
+                      if (preview)
+                        text(page.body.text, 14, lines: 1, color: muted),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          radius: 10,
+        ),
+    ],
+  );
 }
