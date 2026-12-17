@@ -43,5 +43,17 @@
     "comic-page-0010": "{\"href\":\"comic-page-0010\",\"marks\":[]}",
     "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
   },
-  "layout": "{\"text\":false,\"widths\":[480,720,1080,1440,2160],\"pages\":[{\"width\":25.0,\"height\":35.0,\"href\":\"comic-page-0001\",\"offset\":0},{\"width\":26.0,\"height\":38.0,\"href\":\"comic-page-0002\",\"offset\":0},{\"width\":24.0,\"height\":36.0,\"href\":\"comic-page-0003\",\"offset\":0},{\"width\":22.0,\"height\":33.0,\"href\":\"comic-page-0004\",\"offset\":0},{\"width\":20.0,\"height\":30.0,\"href\":\"comic-page-0005\",\"offset\":0},{\"width\":30.0,\"height\":40.0,\"href\":\"comic-page-0006\",\"offset\":0},{\"width\":21.0,\"height\":31.0,\"href\":\"comic-page-0007\",\"offset\":0},{\"width\":10.0,\"height\":12.0,\"href\":\"comic-page-0008\",\"offset\":0},{\"width\":9.0,\"height\":11.0,\"href\":\"comic-page-0009\",\"offset\":0},{\"width\":5.0,\"height\":7.0,\"href\":\"comic-page-0010\",\"offset\":0}],\"comic\":true,\"direction\":\"rtl\",\"series\":\"Odd Pages\",\"number\":\"7\"}"
+  "layout": "{\"text\":false,\"widths\":[480,720,1080,1440,2160],\"pages\":[{\"width\":25.0,\"height\":35.0,\"href\":\"comic-page-0001\",\"offset\":0},{\"width\":26.0,\"height\":38.0,\"href\":\"comic-page-0002\",\"offset\":0},{\"width\":24.0,\"height\":36.0,\"href\":\"comic-page-0003\",\"offset\":0},{\"width\":22.0,\"height\":33.0,\"href\":\"comic-page-0004\",\"offset\":0},{\"width\":20.0,\"height\":30.0,\"href\":\"comic-page-0005\",\"offset\":0},{\"width\":30.0,\"height\":40.0,\"href\":\"comic-page-0006\",\"offset\":0},{\"width\":21.0,\"height\":31.0,\"href\":\"comic-page-0007\",\"offset\":0},{\"width\":10.0,\"height\":12.0,\"href\":\"comic-page-0008\",\"offset\":0},{\"width\":9.0,\"height\":11.0,\"href\":\"comic-page-0009\",\"offset\":0},{\"width\":5.0,\"height\":7.0,\"href\":\"comic-page-0010\",\"offset\":0}],\"comic\":true,\"direction\":\"rtl\",\"series\":\"Odd Pages\",\"number\":\"7\"}",
+  "drawn": [
+    "25x35",
+    "26x38",
+    "24x36",
+    "22x33",
+    "20x30",
+    "30x40",
+    "21x31",
+    "10x12",
+    "9x11",
+    "5x7"
+  ]
 }

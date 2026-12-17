@@ -26,10 +26,12 @@ import wordperch.server.fonts.FontFiles
 import wordperch.server.library.EPUB_TEXT_VERSION
 import wordperch.server.library.PDF_TEXT_VERSION
 import wordperch.server.library.ReaderFailure
+import java.io.ByteArrayInputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.util.zip.ZipFile
+import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -42,6 +44,8 @@ import kotlin.test.assertTrue
  * This test fails when a committed file is not what Kotlin answers now. To write them again, run it with
  * `-Pwordperch.test.writeFormatVectors=true`, then `./tools/verify fixture-parity`.
  */
+private val PICTURES = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp")
+
 class FormatVectorsTest {
     @get:Rule val folder = TemporaryFolder()
 
@@ -59,6 +63,7 @@ class FormatVectorsTest {
     @Test fun base64() = check("java-base64.json", EbookRuleVectors.base64())
     @Test fun kepub() = check("kepub.json", EbookRuleVectors.kepub())
     @Test fun charsets() = check("java-charsets.json", EbookRuleVectors.charsets())
+    @Test fun images() = check("images.json", imageVectors())
 
     @Test fun books() {
         val inputs = listOf("ebooks", "comics", "pdf").flatMap { files(fixtures.resolve(it)) } +
@@ -92,7 +97,8 @@ class FormatVectorsTest {
             val ebook = if (isPdf || kind != null) null else Ebooks.format(path)
             put("ebook", ebook?.name)
             val pdf = if (isPdf) Pdf.read(path) else null
-            val comic = if (kind != null) Comic.read(path, Files.createDirectories(work.toPath().resolve("src"))) else null
+            val extracted = Files.createDirectories(work.toPath().resolve("src"))
+            val comic = if (kind != null) Comic.read(path, extracted) else null
             val converted = ebook?.let { format -> work.toPath().resolve("converted.epub").also { Ebooks.convert(path, format, it) } }
             val readable = converted ?: path
             // The converted EPUB's files (its zip is a cache, written its own way by each server).
@@ -127,6 +133,7 @@ class FormatVectorsTest {
             }
             val layout = pdf?.layout ?: comic?.layout
             if (layout != null) put("layout", Json.encodeToString(layout))
+            if (comic != null) putJsonArray("drawn") { for (page in comic.layout.pages.indices) add(drawn(path, page, extracted)) }
             if (pdf != null && pdf.layout.text) putJsonObject("words") {
                 for (page in pdf.layout.pages.indices) {
                     val words = Pdf.words(path, page)
@@ -138,6 +145,45 @@ class FormatVectorsTest {
         } catch (failure: java.io.IOException) {
             // Not a ReaderFailure: the archive itself can't be read or written (a KEPUB with two files of one name).
             put("error", "io")
+        }
+    }
+
+    /** Page [page] of a comic drawn 480 wide: its width and height, or why it isn't drawn. The JPEG is a cache. */
+    private fun drawn(path: Path, page: Int, extracted: Path): String = try {
+        ImageIO.read(ByteArrayInputStream(Comic.render(path, page, 480, extracted))).let { "${it.width}x${it.height}" }
+    } catch (failure: ReaderFailure) {
+        failure.reason
+    }
+
+    /**
+     * The loose pictures of the corpus and the pictures in the ZIP comics, each once, as stored and damaged at
+     * recorded places: the size ImageIO reads from a picture's header, which decides what a comic's pages are.
+     */
+    private fun imageVectors(): JsonObject = buildJsonObject {
+        val seen = mutableSetOf<String>()
+        val pictures = files(corpus.resolve("images")).map { name(it) to Files.readAllBytes(it) } +
+            (files(fixtures.resolve("comics")) + files(corpus.resolve("comics"))).filter { Comic.kind(it) == Comic.Kind.ZIP }.flatMap { path ->
+                ZipFile(path.toFile()).use { zip ->
+                    zip.entries().asSequence().filter { !it.isDirectory && it.name.substringAfterLast('.').lowercase() in PICTURES }
+                        .map { "${name(path)}!${it.name}" to zip.getInputStream(it).readBytes() }.toList()
+                }
+            }
+        val random = java.util.Random(266)
+        putJsonArray("images") {
+            for ((input, original) in pictures) {
+                if (!seen.add(sha256(original)) || original.isEmpty()) continue
+                val variants = listOf(emptyList<Pair<Int, Int>>()) + List(12) {
+                    List(1 + random.nextInt(4)) { random.nextInt(minOf(original.size, 64)) to random.nextInt(256) }
+                } + listOf(listOf(-1 to original.size / 2), listOf(-1 to minOf(original.size - 1, 30)))
+                for (damage in variants) addJsonObject {
+                    put("input", input)
+                    // [offset, byte] writes one byte; [-1, n] cuts the picture to its first n bytes.
+                    put("damage", JsonArray(damage.map { (at, value) -> buildJsonArray { add(at); add(value) } }))
+                    var bytes = original.copyOf()
+                    for ((at, value) in damage) if (at < 0) bytes = bytes.copyOf(value) else bytes[at] = value.toByte()
+                    put("size", Comic.size(bytes)?.let { (w, h) -> "${w.toInt()}x${h.toInt()}" })
+                }
+            }
         }
     }
 

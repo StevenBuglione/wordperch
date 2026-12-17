@@ -22,6 +22,8 @@ import org.apache.commons.compress.archivers.sevenz.SevenZFile
 
 /** The text version of a comic's reading copy: it has pages and no text (#125). */
 internal const val COMIC_TEXT_VERSION = "wp-comic-1"
+/** The version of a comic's drawn pages: 2 since each is the picture its layout lists (#266). */
+internal const val COMIC_PAGES_VERSION = 2
 /** Each page of a comic is a section with no text, `comic-page-0001` and on; the whole issue is one chapter. */
 internal fun comicPage(page: Int) = "comic-page-%04d".format(page + 1)
 internal val comicPageHref = Regex("comic-page-\\d{4,}")
@@ -155,11 +157,25 @@ internal object Comic {
         }
     }
 
-    /** The archive's pages in reading order. */
-    private fun pageNames(path: Path, kind: Kind): List<String> {
-        val names = mutableListOf<String>()
-        each(path, kind) { name, _ -> if (isPage(name)) names += name; true }
-        return names.sortedWith(naturalOrder)
+    /**
+     * The picture of page [page] (from 0) as [read] counts the pages: those ImageIO can size, in natural order, each
+     * the last entry with its name that ImageIO can size, whose size the layout has.
+     */
+    private fun pageBytes(path: Path, kind: Kind, page: Int, extracted: Path?): ByteArray {
+        fun kept(name: String) = extracted?.resolve(comicSourceName(name))?.takeIf { kind != Kind.ZIP && Files.isRegularFile(it) }
+        // A HashMap filled in the same order as [read]'s, so names the natural order calls equal sort the same way.
+        val readable = HashMap<String, Boolean>()
+        if (kind == Kind.ZIP) ZipFile(path.toFile()).use { zip ->
+            for (e in zip.entries()) if (!e.isDirectory && isPage(e.name) && zip.getInputStream(e).use(::size) != null) readable[e.name] = true
+        } else each(path, kind) { name, read ->
+            if (isPage(name) && (kept(name) != null || size(ByteArrayInputStream(read())) != null)) readable[name] = true
+            true
+        }
+        val name = readable.keys.sortedWith(naturalOrder).getOrNull(page) ?: throw ReaderFailure("page_not_found")
+        kept(name)?.let { return Files.readAllBytes(it) }
+        var bytes: ByteArray? = null
+        each(path, kind) { n, read -> if (n == name) read().takeIf { size(it) != null }?.let { bytes = it }; true }
+        return bytes ?: throw ReaderFailure("page_not_found")
     }
 
     /**
@@ -207,7 +223,9 @@ internal object Comic {
     }
 
     /** A picture's width and height, from its header, without drawing it. */
-    private fun size(bytes: ByteArray): Pair<Float, Float>? = ImageIO.createImageInputStream(ByteArrayInputStream(bytes))?.use { input ->
+    internal fun size(bytes: ByteArray): Pair<Float, Float>? = size(ByteArrayInputStream(bytes))
+
+    private fun size(stream: InputStream): Pair<Float, Float>? = ImageIO.createImageInputStream(stream)?.use { input ->
         val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: return null
         try {
             reader.input = input
@@ -243,11 +261,7 @@ internal object Comic {
      */
     fun render(path: Path, page: Int, width: Int, extracted: Path? = null): ByteArray = try {
         val kind = kind(path) ?: throw ReaderFailure("invalid_comic")
-        val name = pageNames(path, kind).getOrNull(page) ?: throw ReaderFailure("page_not_found")
-        var bytes: ByteArray? = extracted?.resolve(comicSourceName(name))?.takeIf { kind != Kind.ZIP && Files.isRegularFile(it) }
-            ?.let { Files.readAllBytes(it) }
-        if (bytes == null) each(path, kind) { n, read -> if (n == name) { bytes = read(); false } else true }
-        val image = decode(bytes ?: throw ReaderFailure("page_not_found"))
+        val image = decode(pageBytes(path, kind, page, extracted))
         val scale = minOf(1f, width.toFloat() / image.width, MAX_PAGE_PIXELS_HIGH.toFloat() / image.height)
         val drawn = scaled(image, maxOf(1, (image.width * scale).toInt()), maxOf(1, (image.height * scale).toInt()))
         val out = ByteArrayOutputStream()

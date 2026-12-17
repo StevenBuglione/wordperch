@@ -1,0 +1,8 @@
+{
+  "input": "corpus/comics/encrypted-entry.cbr",
+  "sha256": "d8b925f0066c08b1b6cc361fa1d278d388efd4b3680821d723291c6b5cd3be51",
+  "pdf": false,
+  "comic": "RAR",
+  "ebook": null,
+  "error": "unsupported_comic_archive"
+}

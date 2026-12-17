@@ -1,0 +1,8 @@
+{
+  "input": "corpus/comics/bad-crc.cbr",
+  "sha256": "8db6d92bdcf8704618505ae783aa8699982a812e160533a449504adfdb79a7a0",
+  "pdf": false,
+  "comic": "RAR",
+  "ebook": null,
+  "error": "invalid_comic"
+}

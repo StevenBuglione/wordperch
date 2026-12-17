@@ -992,11 +992,255 @@ def webp_lossless(width, height):
     return b"RIFF" + struct.pack("<I", 4 + 8 + len(vp8l)) + b"WEBP" + b"VP8L" + struct.pack("<I", len(vp8l)) + vp8l
 
 
-def comics():
+def png_header(width, height, depth=8, colour_type=2, interlace=0, length=13, compression=0):
+    """A PNG's signature and IHDR (with any field wrong), then the rest of a one-pixel-row picture."""
+    def chunk(kind, data, size=None):
+        size = len(data) if size is None else size
+        return struct.pack(">I", size) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    ihdr = struct.pack(">IIBBBBB", width, height, depth, colour_type, compression, 0, interlace)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr, length) + chunk(b"IEND", b"")
+
+
+def gif_blocks(screen, image, before=b"", table=False, version=b"89a", trailer_first=False):
+    """A GIF with extension blocks [before] its first image, a global colour table, or its trailer before it."""
+    flags = 0x80 if table else 0
+    head = b"GIF" + version + struct.pack("<HHBBB", *screen, flags, 0, 0) + (bytes(range(6)) if table else b"")
+    lzw = bytes([2, 2, 0x44, 0x01, 0])
+    picture = b"\x2c" + struct.pack("<HHHHB", 1, 2, *image, 0) + lzw
+    return head + (b"\x3b" + picture if trailer_first else before + picture + b"\x3b")
+
+
+def segment(marker, body):
+    return bytes([0xFF, marker]) + struct.pack(">H", len(body) + 2) + body
+
+
+def jpeg(width, height, components=1, sof=0xC0, precision=8, junk=b"", adobe=None, tables_first=False,
+         cut=None, extra=b""):
+    """A small JPEG of flat grey blocks: one Huffman code each for DC 0 and end of block, so it decodes."""
+    ids = [1, 2, 3, 4][:components]
+    dqt = segment(0xDB, b"\x00" + b"\x01" * 64)
+    dht = segment(0xC4, b"\x00" + b"\x01" + b"\x00" * 15 + b"\x00") + segment(0xC4, b"\x10" + b"\x01" + b"\x00" * 15 + b"\x00")
+    frame = segment(sof, struct.pack(">BHHB", precision, height, width, components)
+                    + b"".join(bytes([i, 0x11, 0]) for i in ids))
+    scan = segment(0xDA, bytes([components]) + b"".join(bytes([i, 0x00]) for i in ids) + b"\x00\x3f\x00")
+    blocks = ((width + 7) // 8) * ((height + 7) // 8) * components
+    bits = "00" * blocks
+    bits += "1" * (-len(bits) % 8)
+    data = bytes(int(bits[i:i + 8], 2) for i in range(0, len(bits), 8))
+    app = segment(0xEE, b"Adobe\x00\x64\x00\x00\x00\x00" + bytes([adobe])) if adobe is not None else b""
+    tables = b"\xff\xd8" + dqt + dht + b"\xff\xd9" if tables_first else b""
+    body = tables + b"\xff\xd8" + extra + app + junk + dqt + dht + frame + scan + data + b"\xff\xd9"
+    return body if cut is None else body[:cut]
+
+
+def bmp_any(width, height, header=40, bits=24, compression=0, palette=0, masks=None, size=None, offset=None):
+    """A BMP with any header version, depth, compression or palette; [size] and [offset] can lie."""
+    row = (width * bits + 31) // 32 * 4
+    pixels = bytes(row * abs(height))
+    if header == 12:
+        info = struct.pack("<IhhHH", 12, width, height, 1, bits)
+    else:
+        info = struct.pack("<IiiHHIIiiII", header, width, height, 1, bits, compression, len(pixels), 2835, 2835,
+                           palette, 0)
+        if header > 40 or masks is not None:
+            info += struct.pack("<III", *(masks or (0xF800, 0x07E0, 0x001F)))
+        info = info.ljust(header if header > 40 else len(info), b"\0")
+    entry_size = 3 if header == 12 else 4
+    table = bytes(range(entry_size)) * palette
+    start = 14 + len(info) + len(table) if offset is None else offset
+    total = start + len(pixels) if size is None else size
+    return b"BM" + struct.pack("<IHHI", total, 0, 0, start) + info + table + pixels
+
+
+def riff(*chunks):
+    body = b"".join(kind + struct.pack("<I", len(data)) + data + (b"\0" if len(data) % 2 else b"") for kind, data in chunks)
+    return b"RIFF" + struct.pack("<I", 4 + len(body)) + b"WEBP" + body
+
+
+def vp8(width, height, tail=16):
+    """A lossy WebP frame header: a key frame tag, the start code and the size, then [tail] bytes."""
+    return b"\x50\x02\x00\x9d\x01\x2a" + struct.pack("<HH", width, height) + bytes(tail)
+
+
+def vp8l(width, height, tail=8):
+    return b"\x2f" + struct.pack("<I", (width - 1) | ((height - 1) << 14)) + bytes(tail)
+
+
+def vp8x(width, height, flags=0):
+    return bytes([flags, 0, 0, 0]) + (width - 1).to_bytes(3, "little") + (height - 1).to_bytes(3, "little")
+
+
+def anmf(x, y, width, height, frame):
+    return ((x // 2).to_bytes(3, "little") + (y // 2).to_bytes(3, "little") + (width - 1).to_bytes(3, "little")
+            + (height - 1).to_bytes(3, "little") + (100).to_bytes(3, "little") + b"\0" + frame)
+
+
+def wbmp(width, height):
+    return b"\0\0" + bytes([width, height]) + bytes((width + 7) // 8 * height)
+
+
+def tiff_be(width, height):
+    entries = [(256, 4, 1, width), (257, 4, 1, height), (258, 3, 1, 8 << 16), (259, 3, 1, 1 << 16),
+               (262, 3, 1, 1 << 16), (273, 4, 1, 8), (277, 3, 1, 1 << 16), (279, 4, 1, width * height)]
+    ifd = struct.pack(">H", len(entries)) + b"".join(struct.pack(">HHII", *e) for e in entries) + b"\0\0\0\0"
+    return b"MM\0*" + struct.pack(">I", 8) + ifd
+
+
+def images():
+    """Loose pictures for each ImageIO rule the page sizes depend on, named as a comic would name them."""
+    gce = b"\x21\xf9\x04\x00\x0a\x00\x00\x00"
+    comment = b"\x21\xfe\x05hello\x00"
+    netscape = b"\x21\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00"
+    return [
+        ("png-interlaced.png", png_header(31, 17, interlace=1)),
+        ("png-bad-depth.png", png_header(31, 17, depth=3)),
+        ("png-palette-16.png", png_header(31, 17, depth=16, colour_type=3)),
+        ("png-ihdr-14.png", png_header(31, 17, length=14)),
+        ("png-zero-width.png", png_header(0, 17)),
+        ("png-compression-1.png", png_header(31, 17, compression=1)),
+        ("png-cut.png", png_header(31, 17)[:29]),
+        ("png-cut-short.png", png_header(31, 17)[:28]),
+        ("gif-extensions.gif", gif_blocks((50, 50), (13, 9), before=gce + comment + netscape)),
+        ("gif-table.gif", gif_blocks((50, 50), (14, 9), table=True, version=b"87a")),
+        ("gif-trailer-first.gif", gif_blocks((50, 50), (15, 9), trailer_first=True)),
+        ("gif-zero.gif", gif_blocks((50, 50), (0, 9))),
+        ("gif-plain-text.gif", gif_blocks((50, 50), (16, 9), before=b"\x21\x01\x0c" + bytes(12) + b"\x02ab\x00")),
+        ("jpeg-grey.jpg", jpeg(19, 23)),
+        ("jpeg-colour.jpg", jpeg(21, 25, components=3)),
+        ("jpeg-cmyk.jpg", jpeg(22, 26, components=4, adobe=2)),
+        ("jpeg-progressive.jpg", jpeg(23, 27, sof=0xC2)),
+        ("jpeg-12-bit.jpg", jpeg(24, 28, precision=12)),
+        ("jpeg-lossless.jpg", jpeg(25, 29, sof=0xC3)),
+        ("jpeg-junk.jpg", jpeg(26, 30, junk=b"junk")),
+        ("jpeg-tables-first.jpg", jpeg(27, 31, tables_first=True)),
+        ("jpeg-cut-in-scan.jpg", jpeg(28, 32, cut=-3)),
+        ("jpeg-icc.jpg", jpeg(29, 33, extra=segment(0xE2, b"ICC_PROFILE\x00\x01\x02" + bytes(20)))),
+        ("jpeg-icc-bad.jpg", jpeg(30, 34, extra=segment(0xE2, b"ICC_PROFILE\x00\x03\x02" + bytes(20)))),
+        ("jpeg-huge.jpg", jpeg(65501, 8)[:200]),
+        ("bmp-os2.bmp", bmp_any(7, 9, header=12)),
+        ("bmp-v4.bmp", bmp_any(8, 9, header=108, bits=32)),
+        ("bmp-v5.bmp", bmp_any(9, 9, header=124, bits=24)),
+        ("bmp-bitfields.bmp", bmp_any(10, 9, bits=16, compression=3, masks=(0xF800, 0x07E0, 0x001F))),
+        ("bmp-8-bit.bmp", bmp_any(11, 9, bits=8, palette=256)),
+        ("bmp-8-bit-no-palette.bmp", bmp_any(12, 9, bits=8)),
+        ("bmp-rle8.bmp", bmp_any(13, 9, bits=8, compression=1, palette=2)),
+        ("bmp-bad-compression.bmp", bmp_any(14, 9, compression=9)),
+        ("bmp-too-short.bmp", bmp_any(15, 9, size=60)),
+        ("bmp-bottom-up.bmp", bmp_any(16, 9)),
+        ("bmp-v3-56.bmp", bmp_any(17, 9, header=56, bits=32)),
+        ("bmp-bad-bits.bmp", bmp_any(18, 9, bits=7)),
+        ("webp-lossy.webp", riff((b"VP8 ", vp8(33, 21)))),
+        ("webp-lossy-scaled.webp", riff((b"VP8 ", vp8(34 | 0x4000, 21 | 0x8000)))),
+        ("webp-lossy-cut.webp", riff((b"VP8 ", vp8(35, 21, tail=0)))),
+        ("webp-lossless.webp", riff((b"VP8L", vp8l(36, 21)))),
+        ("webp-extended.webp", riff((b"VP8X", vp8x(37, 21)), (b"VP8 ", vp8(37, 21)))),
+        ("webp-animated.webp", riff((b"VP8X", vp8x(60, 60, 0x02)), (b"ANIM", bytes(6)),
+                                    (b"ANMF", anmf(4, 6, 38, 21, b"VP8L" + struct.pack("<I", 13) + vp8l(38, 21))))),
+        ("webp-icc-missing.webp", riff((b"VP8X", vp8x(39, 21, 0x20)), (b"VP8 ", vp8(39, 21)))),
+        ("webp-reserved.webp", riff((b"VP8X", vp8x(40, 21, 0x01)))),
+        ("webp-unknown.webp", riff((b"ABCD", bytes(10)))),
+        ("wbmp-named.bmp", wbmp(41, 21)),
+        ("tiff-big-endian.png", tiff_be(42, 21)),
+    ]
+
+
+def lzma2_stored(data):
+    """An LZMA2 stream of uncompressed chunks (which every LZMA2 decoder reads) and its end marker."""
+    out = b""
+    for i in range(0, len(data), 0x10000):
+        piece = data[i:i + 0x10000]
+        out += (b"\x01" if i == 0 else b"\x02") + struct.pack(">H", len(piece) - 1) + piece
+    return out + b"\x00"
+
+
+def seven_number(value):
+    for extra in range(8):
+        if value < (1 << (7 * (extra + 1))):
+            return bytes([((0xFF << (8 - extra)) & 0xFF) | (value >> (8 * extra))]) + value.to_bytes(8, "little")[:extra]
+    return b"\xff" + value.to_bytes(8, "little")
+
+
+def bits_vector(flags):
+    out = bytearray((len(flags) + 7) // 8)
+    for i, flag in enumerate(flags):
+        if flag:
+            out[i // 8] |= 0x80 >> (i % 8)
+    return bytes(out)
+
+
+def seven_solid(files, coder=b"\x21\x21\x01\x18", encode=lzma2_stored):
+    """A solid 7z: one folder holds every file with data; [files] are (name, bytes or None for a directory)."""
+    streams = [d for _, d in files if d]
+    packed = encode(b"".join(streams))
+    n = seven_number
+    header = b"\x01\x04\x06" + n(0) + n(1) + b"\x09" + n(len(packed)) + b"\x00"
+    header += b"\x07\x0b" + n(1) + b"\x00" + b"\x01" + coder + b"\x0c" + n(sum(map(len, streams))) + b"\x00"
+    header += b"\x08\x0d" + n(len(streams)) + b"\x09" + b"".join(n(len(d)) for d in streams[:-1])
+    header += b"\x0a\x01" + b"".join(struct.pack("<I", zlib.crc32(d) & 0xFFFFFFFF) for d in streams) + b"\x00\x00"
+    empty = [not d for _, d in files]
+    names = b"\x00" + b"".join(name.encode("utf-16-le") + b"\x00\x00" for name, _ in files)
+    props = b"\x0e" + n(len(bits_vector(empty))) + bits_vector(empty)
+    empty_files = [d is not None for _, d in files if not d]
+    props += b"\x0f" + n(len(bits_vector(empty_files))) + bits_vector(empty_files)
+    header += b"\x05" + n(len(files)) + props + b"\x11" + n(len(names)) + names + b"\x00\x00"
+    start = struct.pack("<QQI", len(packed), len(header), zlib.crc32(header) & 0xFFFFFFFF)
+    return b"7z\xbc\xaf\x27\x1c\x00\x04" + struct.pack("<I", zlib.crc32(start) & 0xFFFFFFFF) + start + packed + header
+
+
+def rar4(files, main_flags=0, cut=None):
+    """A RAR 4 archive of stored entries: (name, bytes or None for a folder, extra flags, CRC or None)."""
+    def block(kind, flags, body, data=b""):
+        head = struct.pack("<BHH", kind, flags, 7 + len(body)) + body
+        return struct.pack("<H", zlib.crc32(head) & 0xFFFF) + head + data
+    out = b"Rar!\x1a\x07\x00" + block(0x73, main_flags, struct.pack("<HI", 0, 0))
+    for name, data, flags, crc in files:
+        folder = data is None
+        data = data or b""
+        encoded = name.replace("/", "\\").encode("ascii")
+        crc = zlib.crc32(data) & 0xFFFFFFFF if crc is None else crc
+        body = struct.pack("<IIBIIBBHI", len(data), len(data), 0, crc, 0x00210000, 20, 0x30, len(encoded),
+                           0x10 if folder else 0x20) + encoded
+        out += block(0x74, 0x8000 | (0xE0 if folder else 0) | flags, body, data)
+    out += block(0x7B, 0x4000, b"")
+    return out if cut is None else out[:cut]
+
+
+def vint(value):
+    out = bytearray()
+    while True:
+        out.append((value & 0x7F) | (0x80 if value > 0x7F else 0))
+        value >>= 7
+        if not value:
+            return bytes(out)
+
+
+def rar5(files):
+    """A RAR 5 archive of stored entries, which junrar refuses for its version."""
+    def block(fields, data=b""):
+        body = b"".join(vint(f) if isinstance(f, int) else f for f in fields)
+        head = vint(len(body)) + body
+        return struct.pack("<I", zlib.crc32(head) & 0xFFFFFFFF) + head + data
+    out = b"Rar!\x1a\x07\x01\x00" + block([1, 0, 0])
+    for name, data in files:
+        encoded = name.encode("utf-8")
+        out += block([2, 0x02, len(data), 0x04, len(data), 0x20, struct.pack("<I", zlib.crc32(data) & 0xFFFFFFFF),
+                      0, 0, len(encoded), encoded], data)
+    return out + block([5, 0, 0])
+
+
+def comic_info(fields, head='<?xml version="1.0"?>'):
+    return (head + "<ComicInfo>" + "".join(f"<{k}>{v}</{k}>" for k, v in fields) + "</ComicInfo>").encode()
+
+
+def one_page(info, page=None):
+    return zip_bytes([entry("01.png", page or png(6, 8, (5, 5, 5)), method=0), entry("ComicInfo.xml", info, method=0)])
+
+
+def odd_comic():
     info = ('<?xml version="1.0"?><ComicInfo><Series>  Odd\n Pages </Series><Number>7</Number>'
             '<Writer>Ada Field, Bo Line</Writer><LanguageISO>en</LanguageISO><Manga>YesAndRightToLeft</Manga>'
             '</ComicInfo>').encode()
-    pages = [
+    return [
         ("page 10.png", png(30, 40, (200, 30, 30))),
         ("page 2.png", png(20, 30, (30, 200, 30))),
         ("Page 1a.png", png(24, 36, (30, 30, 200))),
@@ -1015,7 +1259,56 @@ def comics():
         ("notes.txt", b"Not a page."),
         ("ComicInfo.xml", info),
     ]
-    yield "comics/odd.cbz", zip_bytes([entry(name, data, method=0) for name, data in pages])
+
+
+def comics():
+    yield "comics/odd.cbz", zip_bytes([entry(name, data, method=0) for name, data in odd_comic()])
+    loose = images()
+    for name, data in loose:
+        yield "images/" + name, data
+    yield "comics/images.cbz", zip_bytes([entry(name, data, method=0) for name, data in loose])
+    # Of entries with one name, the page is the last picture ImageIO can size, wherever it is in the archive.
+    yield "comics/duplicates.cbz", zip_bytes([entry(n, d, method=0) for n, d in [
+        ("a.png", b"not a picture"), ("a.png", png(30, 15, (200, 0, 0))), ("b.png", png(10, 20, (0, 200, 0))),
+        ("a.png", png(14, 16, (0, 0, 200))), ("c.png", png(18, 22, (9, 9, 9))), ("c.png", b"broken")]])
+    names = [("Issue 3/", b""), ("Issue 3/Page 10.png", png(7, 10, (1, 1, 1))), ("Issue 3/page 9.PNG", png(7, 9, (2, 2, 2))),
+             ("Issue 3/page 09b.png", png(7, 11, (3, 3, 3))), ("issue 3/page 1.png", png(7, 12, (4, 4, 4))),
+             ("Issue 10/a.jpg", jpeg(7, 13)), ("Issue 2/a.JPEG", jpeg(7, 14)), ("cover.Png", png(7, 15, (5, 5, 5))),
+             ("Cover.png", png(7, 16, (6, 6, 6))), ("x١٢.png", png(7, 17, (7, 7, 7))), ("x3.png", png(7, 18, (8, 8, 8))),
+             ("line\nbreak.png", png(7, 19, (9, 9, 9))), ("thumbs/.png", png(7, 20, (1, 2, 3))),
+             ("a.png.txt", b"text"), ("Thumbs.db", b"\0\0"), ("dir/__MACOSX/x.png", png(7, 21, (1, 1, 2))),
+             ("ComicInfo.xml", comic_info([("Series", "First"), ("Number", "1")])),
+             ("extras/comicinfo.XML", comic_info([("Series", "Second"), ("Title", "The Second Word")]))]
+    yield "comics/names.cbz", zip_bytes([entry(n, d, method=0) for n, d in names])
+    yield "comics/info-utf16.cbz", one_page(b"\xff\xfe" + comic_info(
+        [("Series", "Wide Tide"), ("Number", "２")], '<?xml version="1.0" encoding="UTF-16"?>').decode().encode("utf-16-le"))
+    yield "comics/info-doctype.cbz", one_page(b'<?xml version="1.0"?><!DOCTYPE ComicInfo [<!ENTITY e "x">]>'
+                                              b'<ComicInfo><Series>Typed</Series></ComicInfo>')
+    yield "comics/info-broken.cbz", one_page(b"<ComicInfo><Series>Open</Series><Number>1</ComicInfo>")
+    yield "comics/info-writers.cbz", one_page(comic_info([("Writer", ", Second Writer"), ("Title", "Commas")]))
+    yield "comics/info-fields.cbz", one_page(comic_info([
+        ("Series", "Nested <b>bold</b> &amp; plain"), ("Number", "&#x31;&#x30;"), ("Title", "\t  "),
+        ("Manga", " YesAndRightToLeft\n"), ("LanguageISO", "en\x7f"), ("Writer", "W" * 257),
+        ("Summary", "<Series>Inner</Series>")]))
+    yield "comics/info-series-only.cbz", one_page(comic_info([("Series", "Alone"), ("Manga", "Yes")]))
+    yield "comics/info-prefix.cbz", one_page(b"<ComicInfo><x:Series>Prefixed</x:Series><Number>4</Number></ComicInfo>")
+    yield "comics/info-latin1.cbz", one_page('<?xml version="1.0" encoding="ISO-8859-1"?><ComicInfo><Series>Café'
+                                             '</Series></ComicInfo>'.encode("latin-1"))
+    yield "comics/info-bad-utf8.cbz", one_page(b"<ComicInfo><Series>Caf\xe9</Series></ComicInfo>")
+    solid = [("Pages/", None), ("Pages/page 10.png", png(9, 10, (1, 0, 0))), ("Pages/page 2.png", png(9, 11, (0, 1, 0))),
+             ("empty.png", b""), ("ComicInfo.xml", comic_info([("Series", "Solid"), ("Number", "3")])),
+             ("Pages/page 1.gif", gif((9, 12), (9, 12))), ("notes.txt", b"Not a page.")]
+    yield "comics/solid.cb7", seven_solid(solid)
+    yield "comics/ppmd.cb7", seven_solid(solid[:3], coder=b"\x23\x03\x04\x01\x05\x06\x00\x00\x00\x01", encode=bytes)
+    rar_pages = [("Book\\", None, 0, None), ("Book/page 10.png", png(8, 10, (1, 0, 0)), 0, None),
+                 ("Book/page 2.png", png(8, 11, (0, 1, 0)), 0, None), ("broken.png", b"broken", 0, None),
+                 ("ComicInfo.xml", comic_info([("Series", "Rar"), ("Number", "4")]), 0, None)]
+    yield "comics/nested.cbr", rar4(rar_pages)
+    yield "comics/encrypted-entry.cbr", rar4(rar_pages[:2] + [("secret.png", png(8, 12, (0, 0, 1)), 0x04, None)])
+    yield "comics/encrypted-headers.cbr", rar4(rar_pages[1:3], main_flags=0x80)
+    yield "comics/bad-crc.cbr", rar4(rar_pages[1:2] + [("page 3.png", png(8, 13, (1, 1, 1)), 0, 1234)])
+    yield "comics/truncated.cbr", rar4(rar_pages[1:3], cut=-40)
+    yield "comics/rar5.cbr", rar5([("page 1.png", png(8, 14, (2, 2, 2)))])
 
 
 # --- fonts, table by table, so any table can be odd ----------------------------------------------------------

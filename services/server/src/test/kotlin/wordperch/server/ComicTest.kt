@@ -108,6 +108,28 @@ class ComicTest {
         assertEquals(960, spread.width)
     }
 
+    @Test fun eachPageDrawnIsThePictureItsLayoutSizes() {
+        // The first "a.png" and the last "c.png" can't be read; the readable "a.png" is the last of three. Once, the
+        // pages drawn counted the unreadable pictures too, so page 1 drew the first "a.png" and failed (#266).
+        val corpus = Path.of(System.getProperty("wordperch.projectRoot")).resolve("tests/fixtures/formats/corpus/comics")
+        val book = Comic.read(corpus.resolve("duplicates.cbz"))
+        assertEquals(listOf(14f to 16f, 10f to 20f, 18f to 22f), book.layout.pages.map { it.width to it.height })
+        for ((i, page) in book.layout.pages.withIndex()) {
+            val drawn = ImageIO.read(ByteArrayInputStream(Comic.render(corpus.resolve("duplicates.cbz"), i, 1080)))
+            assertEquals(page.width to page.height, drawn.width.toFloat() to drawn.height.toFloat(), "page ${i + 1}")
+        }
+        assertEquals("page_not_found", assertFailsWith<ReaderFailure> { Comic.render(corpus.resolve("duplicates.cbz"), 3, 480) }.message)
+        // A 7z or RAR page comes from the picture [Comic.read] kept, or from the archive when it isn't there.
+        for (name in listOf("solid.cb7", "nested.cbr")) {
+            val extracted = Files.createDirectories(directory.root.toPath().resolve(name))
+            val pages = Comic.read(corpus.resolve(name), extracted).layout.pages
+            for (from in listOf(extracted, null)) for ((i, page) in pages.withIndex()) {
+                val drawn = ImageIO.read(ByteArrayInputStream(Comic.render(corpus.resolve(name), i, 1080, from)))
+                assertEquals(page.width to page.height, drawn.width.toFloat() to drawn.height.toFloat(), "$name page ${i + 1}")
+            }
+        }
+    }
+
     @Test fun comicInfoIsReadSafely() {
         val info = Comic.comicInfo("""<?xml version="1.0"?><ComicInfo><Series> Tide  Runners </Series><Number>007</Number><Manga>YesAndRightToLeft</Manga></ComicInfo>""".encodeToByteArray())
         assertEquals("Tide Runners", info.series)

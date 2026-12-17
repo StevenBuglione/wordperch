@@ -1,0 +1,8 @@
+{
+  "input": "corpus/comics/truncated.cbr",
+  "sha256": "2e8b3207b24fcc030f40b876e807a64c54a55ad7ecb522fe980d48f700c1a6b7",
+  "pdf": false,
+  "comic": "RAR",
+  "ebook": null,
+  "error": "invalid_comic"
+}

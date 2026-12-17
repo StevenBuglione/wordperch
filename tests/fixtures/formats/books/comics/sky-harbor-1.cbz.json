@@ -43,5 +43,17 @@
     "comic-page-0010": "{\"href\":\"comic-page-0010\",\"marks\":[]}",
     "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
   },
-  "layout": "{\"text\":false,\"widths\":[480,720,1080,1440,2160],\"pages\":[{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0001\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0002\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0003\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0004\",\"offset\":0},{\"width\":960.0,\"height\":720.0,\"href\":\"comic-page-0005\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0006\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0007\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0008\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0009\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0010\",\"offset\":0}],\"comic\":true,\"direction\":\"ltr\",\"series\":\"Sky Harbor\",\"number\":\"1\"}"
+  "layout": "{\"text\":false,\"widths\":[480,720,1080,1440,2160],\"pages\":[{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0001\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0002\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0003\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0004\",\"offset\":0},{\"width\":960.0,\"height\":720.0,\"href\":\"comic-page-0005\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0006\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0007\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0008\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0009\",\"offset\":0},{\"width\":480.0,\"height\":720.0,\"href\":\"comic-page-0010\",\"offset\":0}],\"comic\":true,\"direction\":\"ltr\",\"series\":\"Sky Harbor\",\"number\":\"1\"}",
+  "drawn": [
+    "480x720",
+    "480x720",
+    "480x720",
+    "480x720",
+    "480x360",
+    "480x720",
+    "480x720",
+    "480x720",
+    "480x720",
+    "480x720"
+  ]
 }

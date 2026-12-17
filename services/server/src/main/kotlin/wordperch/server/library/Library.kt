@@ -1668,7 +1668,7 @@ internal class Library(
             if (!withContext(Dispatchers.IO) { Files.isRegularFile(path, NOFOLLOW_LINKS) }) throw JobFailure("original_missing")
             val layout = layoutOf(digest, path)
             val pages = layout.pages.size
-            fun kept(page: Int) = pageCache(digest).resolve("$page-$width.${if (layout.text) "png" else "jpg"}")
+            fun kept(page: Int) = keptPage(digest, layout, page, width)
             var done = withContext(Dispatchers.IO) { (1..pages).count { Files.isRegularFile(kept(it)) } }
             job.progress(done.toLong(), pages.toLong())
             for (page in 1..pages) {
@@ -1692,6 +1692,13 @@ internal class Library(
         }
     }
 
+    /**
+     * Where page [page] drawn [width] wide is kept, and the version its tag carries. A comic's pages carry version 2:
+     * before it, a comic with a picture ImageIO can't size drew other pictures than its layout lists (#266).
+     */
+    private fun keptPage(digest: String, layout: PdfLayout, page: Int, width: Int): Path = pageCache(digest).resolve(
+        if (layout.comic) "$page-$width-$COMIC_PAGES_VERSION.jpg" else "$page-$width.${if (layout.text) "png" else "jpg"}")
+
     /** Draws page [page] (from 1) of a prepared PDF or comic, [width] pixels wide. */
     private fun drawPage(layout: PdfLayout, digest: String, path: Path, page: Int, width: Int): ByteArray =
         if (layout.comic) Comic.render(path, page - 1, width, pageCache(digest).resolve("src"))
@@ -1707,9 +1714,9 @@ internal class Library(
         val layout = layoutOf(digest, path)
         if (page !in 1..layout.pages.size) throw ReaderFailure("page_not_found")
         val type = if (layout.text) "image/png" else "image/jpeg"
-        val tag = "\"$digest-$page-$width-1\""
+        val tag = "\"$digest-$page-$width-${if (layout.comic) COMIC_PAGES_VERSION else 1}\""
         if (known == tag) return PageImage(tag, type, null)
-        val kept = pageCache(digest).resolve("$page-$width.${if (layout.text) "png" else "jpg"}")
+        val kept = keptPage(digest, layout, page, width)
         var drawn = false
         val bytes = withContext(Dispatchers.IO) {
             runCatching { Files.readAllBytes(kept) }.getOrNull() ?: pageGate.withPermit {

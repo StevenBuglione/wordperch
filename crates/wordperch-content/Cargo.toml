@@ -17,6 +17,8 @@ encoding_rs = "0.8.44"
 html5ever = "0.40.1"
 roxmltree = "0.21.2"
 serde.workspace = true
+# CB7 comics: 7z read in Rust. Only the coders Commons Compress 1.27.1 reads are used (no PPMd, BCJ2 or AES).
+sevenz-rust2 = { version = "0.28.0", default-features = false, features = ["bzip2", "deflate"] }
 serde_json.workspace = true
 sha2 = "0.11.3"
 tempfile = "3.27.0"

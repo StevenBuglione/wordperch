@@ -1,0 +1,8 @@
+{
+  "input": "corpus/comics/ppmd.cb7",
+  "sha256": "2b22222a9729b4f3a5ff4fa7d9762ab33cee6eaf015dffd0ae55e95608849469",
+  "pdf": false,
+  "comic": "SEVEN_ZIP",
+  "ebook": null,
+  "error": "invalid_comic"
+}

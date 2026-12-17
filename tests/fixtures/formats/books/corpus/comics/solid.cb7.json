@@ -1,0 +1,31 @@
+{
+  "input": "corpus/comics/solid.cb7",
+  "sha256": "4704368deee3fbad3c0f0956c8c103582b2c7818457db9e26ff706a85878d47d",
+  "pdf": false,
+  "comic": "SEVEN_ZIP",
+  "ebook": null,
+  "textVersion": "wp-comic-1",
+  "resources": [
+    {"href":"comic-page-0001","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"href":"comic-page-0002","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"href":"comic-page-0003","text":"","utf16Length":0,"textSha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+  ],
+  "blocks": [
+    {"id":"d96ed249bc68544521f606a2c23188373dad278b92a9e2f046b65ca066976ac0","href":"comic-page-0001","spineIndex":0,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"id":"db20a84cb04dd905730284580c0b0733e0ed03701f4db97580f312d9f9081ce7","href":"comic-page-0002","spineIndex":1,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+    {"id":"29fa066cfb7cfd77bb0840b7d6bfa706a82d4edd6e5e343e33e5667e0cf2ab1e","href":"comic-page-0003","spineIndex":2,"start":0,"end":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+  ],
+  "metadata": "{\"title\":\"Solid #3\",\"creators\":[],\"languages\":[],\"publisher\":null}",
+  "markup": {
+    "comic-page-0001": "{\"href\":\"comic-page-0001\",\"marks\":[]}",
+    "comic-page-0002": "{\"href\":\"comic-page-0002\",\"marks\":[]}",
+    "comic-page-0003": "{\"href\":\"comic-page-0003\",\"marks\":[]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "layout": "{\"text\":false,\"widths\":[480,720,1080,1440,2160],\"pages\":[{\"width\":9.0,\"height\":12.0,\"href\":\"comic-page-0001\",\"offset\":0},{\"width\":9.0,\"height\":11.0,\"href\":\"comic-page-0002\",\"offset\":0},{\"width\":9.0,\"height\":10.0,\"href\":\"comic-page-0003\",\"offset\":0}],\"comic\":true,\"direction\":\"ltr\",\"series\":\"Solid\",\"number\":\"3\"}",
+  "drawn": [
+    "9x12",
+    "9x11",
+    "9x10"
+  ]
+}

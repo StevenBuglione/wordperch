@@ -1,0 +1,8 @@
+{
+  "input": "corpus/comics/rar5.cbr",
+  "sha256": "8fdcf230ec4d54ae855992cc0d3bef9381b9e03f7e7b43005a94a0cfeb71581e",
+  "pdf": false,
+  "comic": "RAR",
+  "ebook": null,
+  "error": "unsupported_comic_archive"
+}
