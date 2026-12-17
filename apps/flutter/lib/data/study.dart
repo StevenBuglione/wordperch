@@ -8,6 +8,8 @@ import '../domain/study_page.dart';
 import '../domain/study_plan.dart';
 import '../domain/study_quality.dart';
 import 'api.dart';
+import 'api/calls.g.dart';
+import 'api/models.g.dart' as wire;
 import 'study_frames.dart';
 
 export '../domain/study_page.dart';
@@ -34,13 +36,16 @@ class Study {
   Future<Json> scopes() =>
       api.get(Operation.readerRecapScopes, path: _path, reader: reader);
   Future<String> save(StudyPlan plan, int block, String format) async {
-    final result = await api.get(
-      Operation.readerSaveParagraph,
+    final result = await ApiCalls(api).readerSaveParagraph(
       reader: reader,
-      path: _path,
-      body: {'operationId': plan.operation, 'block': block, 'format': format},
+      id: book,
+      body: wire.StudySave(
+        operationId: plan.operation,
+        block: block,
+        format: wire.StudySaveFormat.fromJson(format),
+      ),
     );
-    return result['noteId'] as String;
+    return result.noteId;
   }
 
   Future<StudyPage> restore(
@@ -245,13 +250,11 @@ class StudyRun {
             e.status != 0) {
           rethrow;
         }
-        final status = await _study.api.get(
-          Operation.readerStudyStatus,
-          path: {'id': id},
-          reader: _study.reader,
-        );
-        if (status['operation'] != id ||
-            !{'running', 'completed'}.contains(status['status'])) {
+        final status = await ApiCalls(
+          _study.api,
+        ).readerStudyStatus(id: id, reader: _study.reader);
+        if (status.operation != id ||
+            !{'running', 'completed'}.contains(status.status)) {
           rethrow;
         }
         page = await run();
