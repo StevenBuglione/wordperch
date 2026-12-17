@@ -39,9 +39,15 @@ tasks.withType<Test>().configureEach {
         systemProperty("wordperch.test", "true")
         systemProperty("wordperch.test.home", home.absolutePath)
         // Temporary files too: the SQLite driver unpacks its native library on every JVM start and tests create
-        // folders that outlive them. In the shared /tmp they built up by tens of gigabytes; here the next run wipes them.
-        val tmp = home.resolve("tmp")
+        // folders that outlive them, which built up by tens of gigabytes in the shared /tmp. Each test task gets its
+        // own folder there, wiped at the start of every run. It stays short and outside build/: Unix socket paths
+        // are limited to about 100 bytes, and some tests skip anything under a build folder.
+        val key = java.security.MessageDigest.getInstance("SHA-256").digest(home.absolutePath.toByteArray())
+            .joinToString("") { "%02x".format(it) }.take(12)
+        val tmp = File(System.getProperty("java.io.tmpdir"), "wpt-$key")
+        tmp.deleteRecursively()
         check(tmp.mkdirs() || tmp.isDirectory) { "Could not create $tmp" }
+        Files.setPosixFilePermissions(tmp.toPath(), PosixFilePermissions.fromString("rwx------"))
         systemProperty("java.io.tmpdir", tmp.absolutePath)
     }
 }
