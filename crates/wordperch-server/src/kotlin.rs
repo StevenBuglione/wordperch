@@ -29,8 +29,8 @@ pub(crate) struct Kotlin {
     pub(crate) public_port: u16,
     pub(crate) boot_id: String,
     pub(crate) secret: String,
-    /// `WORDPERCH_KOTLIN_OFF`: the background runners Rust runs instead (`provider-sessions` and `catalog-sync-runs`
-    /// while Rust answers its routes), or `None` to leave the variable as the environment has it.
+    /// `WORDPERCH_KOTLIN_OFF`: the background runners Rust runs instead (`provider-sessions`, `catalog-sync-runs` and
+    /// `sign-in-wall` while Rust answers its routes), or `None` to leave the variable as the environment has it.
     pub(crate) off: Option<String>,
 }
 

@@ -13,6 +13,7 @@ mod annotations;
 mod books;
 mod catalog;
 mod catalog_sync;
+mod covers;
 mod export;
 mod inbox;
 mod keys;
@@ -218,6 +219,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(leases::scenarios());
     all.extend(catalog::scenarios());
     all.extend(inbox::scenarios());
+    all.extend(covers::scenarios());
     all.extend(export::scenarios());
     all.extend(owner::scenarios());
     all.extend(library::scenarios());

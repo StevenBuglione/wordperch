@@ -151,7 +151,7 @@ These need no hook, but the Rust port must know about them:
 
 - **Book content.** Chapter markup, PDF layouts and EPUB formats (`library/Library.kt:1524, 1562, 1604`) are keyed by the file's digest, so they never go stale.
 - **Upstream data.** Kavita writers have a 6-hour timer (`library/Library.kt:272`). OpenRouter's model list also has a 6-hour timer (`intelligence/OpenRouterModels.kt:33-34`).
-- **The sign-in wall.** `library/Showcase.kt:20` loads `index.json` once at start. Two processes adding covers to the same folder can overwrite each other's slots. Move the cover-recording route with its wall routes.
+- **The sign-in wall (N5-1).** `library/Showcase.kt` loaded `index.json` once per library, so two processes adding covers to the same folder could overwrite each other's slots. Resolved in M5 slice 9: `Showcase` reads the files on every call, and with `sign-in-wall` switched off Kotlin never writes them. The front door records every cover either process serves, the ones it passes to Kotlin included.
 - **Small per-process values.**
   - Release information (`release/ReleaseRoutes.kt:21-31`);
   - model reviews (`providers/ModelReviews.kt:34`);
@@ -178,7 +178,8 @@ These need no hook, but the Rust port must know about them:
      - `automations`: the automation delivery round (S16);
      - `home-editions`: the hourly Home edition build, and the build after the owner turns the model on. Home still saves the rules' edition for a day it lacks (S17);
      - `ai-sweep`: the sweep that fails every queued or running AI task when Kotlin first opens them (S20);
-     - `device-code`: the one-minute device-code refresh sweep. A request Kotlin serves still refreshes a token that is due (S25).
+     - `device-code`: the one-minute device-code refresh sweep. A request Kotlin serves still refreshes a token that is due (S25);
+     - `sign-in-wall`: recording opened covers on the sign-in wall. The front door records the covers both processes serve (N5-1).
 
    `PRAGMA data_version` doesn't replace the hooks: it is per connection, and Kotlin's own pooled connections change it too.
 2. **Turn a runner off in the same Preview build that starts it in Rust.** A loop must never run in both processes, even briefly.

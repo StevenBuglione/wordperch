@@ -29,7 +29,7 @@ internal object BootId {
     val current: String by lazy { resolve(System.getenv()) }
 }
 
-/** The background work a single process must run (S3, S7, S14 to S17, S20, S25), by the name `WORDPERCH_KOTLIN_OFF` uses. */
+/** The background work a single process must run (S3, S7, S14 to S17, S20, S25, N5-1), by the name `WORDPERCH_KOTLIN_OFF` uses. */
 internal enum class KotlinRunner(val id: String) {
     /** The one-minute check of identity-provider sign-ins, which spends rotated refresh tokens (S3). */
     PROVIDER_SESSIONS("provider-sessions"),
@@ -52,6 +52,11 @@ internal enum class KotlinRunner(val id: String) {
     AI_SWEEP("ai-sweep"),
     /** The one-minute refresh of readers' device-code tokens (S25). */
     DEVICE_CODE("device-code"),
+    /**
+     * Putting the covers readers open on the sign-in wall (N5-1). The front door records every cover either process
+     * serves, so one process writes the wall's files; this one still reads them.
+     */
+    SIGN_IN_WALL("sign-in-wall"),
 }
 
 /** Which [KotlinRunner]s this process leaves to the front door. */

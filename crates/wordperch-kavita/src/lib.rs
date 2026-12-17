@@ -3,6 +3,7 @@
 //! library contract's codes, so the HTTP layer answers exactly as Kotlin's `LibraryFailure` handler does.
 
 mod catalog;
+mod cover;
 pub mod setup;
 mod time;
 
@@ -18,6 +19,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 pub use catalog::{Page, ReadingList, ReadingListItem, Series};
+pub use cover::{COVER_TYPES, Cover, MAX_COVER};
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;

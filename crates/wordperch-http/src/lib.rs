@@ -116,7 +116,16 @@ async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
         }
         _ => request,
     };
-    state.upstream.forward(request).await
+    // A cover Kotlin serves goes on the sign-in wall here: Kotlin leaves the wall to this process (N5-1).
+    let wall = state
+        .api
+        .as_ref()
+        .and_then(|api| Some((api, api.forwarded_cover(&request)?)));
+    let reply = state.upstream.forward(request).await;
+    match wall {
+        Some((api, book)) => api.keep_forwarded_cover(&book, reply).await,
+        None => reply,
+    }
 }
 
 /// A JSON reply, written as Kotlin's Ktor writes one.

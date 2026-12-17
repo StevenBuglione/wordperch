@@ -10,7 +10,8 @@
 //! reader is still signed in the same way ([`in_edition`]).
 //!
 //! Without an edition, [`with_book`] is Kotlin's plain `withBook`: the reader may open the book through the active
-//! library, with no download check, no offline confirmation and no reading on while Kavita is down.
+//! library, with no download check, no offline confirmation and no reading on while Kavita is down. [`book_cover`] is
+//! the same check with the cover as its action, asked of Kavita before the closing `stillCurrent`.
 //!
 //! A book another reader lent this one goes to Kotlin before anything is written for it: its access is the lender's
 //! (`withLoan`). [`opens_own`] is `opensOwn`, which lending asks of both readers. Kotlin's `ownBook` also tries the copies in other libraries (#187), but its build opens none
@@ -27,7 +28,7 @@ use wordperch_library::{copies, loans, offline};
 
 use super::Api;
 use super::account::Stop;
-use super::catalog::{Reader, Upstream, current, with_upstream_and};
+use super::catalog::{Reader, Upstream, current, library_failed, with_upstream_and};
 
 /// The chapter key of a series' only book (`WHOLE_SERIES`): such a book stands for its whole series.
 const WHOLE_SERIES: &str = "0";
@@ -173,6 +174,61 @@ async fn readable_book(api: &Arc<Api>, reader: &Reader, book: &str, live: bool) 
 /// `ownBook` for the active library's copy, then `ownCopy`'s checks, the action `access` asks for and `ownCopy`'s
 /// closing `stillCurrent`.
 async fn own_book(api: &Arc<Api>, reader: &Reader, book: &str, access: Access) -> Result<Opened, Stop> {
+    let Own { upstream, title, .. } = own_copy(api, reader, book).await?;
+    let live = match access {
+        Access::Open => None,
+        Access::Read { live } => {
+            if !upstream.can_download {
+                return Err(refused("download_denied"));
+            }
+            remember(api, &reader.grant.id, book, &title).await?;
+            if live {
+                live_place(api, &upstream, &reader.connection, book).await
+            } else {
+                None
+            }
+        }
+    };
+    current(api, reader).await?;
+    Ok(Opened { title, live })
+}
+
+/// What `ownCopy` hands its action: the reader's Kavita account, the copy's series and the book's chapter in it
+/// (`WHOLE_SERIES` for the series' only book), and the book's title.
+struct Own {
+    upstream: Upstream,
+    series: Series,
+    chapter: String,
+    title: String,
+}
+
+/// Kotlin's `withBook` with the cover as its action (`cover`, `displayCover`): the book's own cover when it is one of
+/// several in its series, else the series' cover, asked once the reader may open the book. Kavita refusing the
+/// reader's key signs them out; a cover Kavita doesn't have hides the book, as `ownCopy` takes `upstream_not_found`.
+pub(super) async fn book_cover(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<wordperch_kavita::Cover, Stop> {
+    let (p, b) = (reader.grant.id.clone(), book.to_owned());
+    if api.db(move |store| store.read(|db| lent(db, &p, &b))).await? {
+        return Err(Stop::Forward);
+    }
+    open_loan(api, reader, book).await?;
+    let Own {
+        upstream,
+        series,
+        chapter,
+        ..
+    } = own_copy(api, reader, book).await?;
+    let chapter = (chapter != WHOLE_SERIES).then_some(chapter.as_str());
+    let cover = match upstream.kavita.cover(&upstream.key, &series.id, chapter).await {
+        Ok(cover) => cover,
+        Err(Failure("upstream_not_found")) => return Err(hidden()),
+        Err(Failure(code)) => return Err(library_failed(api, reader, code).await),
+    };
+    current(api, reader).await?;
+    Ok(cover)
+}
+
+/// `ownBook` for the active library's copy, then `ownCopy` up to its action: the reader may open the book there.
+async fn own_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Own, Stop> {
     let (b, c) = (book.to_owned(), reader.connection.clone());
     let found = api
         .db(move |store| {
@@ -211,23 +267,13 @@ async fn own_book(api: &Arc<Api>, reader: &Reader, book: &str, access: Access) -
     {
         return Err(hidden());
     }
-    let title = listed.map_or(detail.name, |l| l.title);
-    let live = match access {
-        Access::Open => None,
-        Access::Read { live } => {
-            if !upstream.can_download {
-                return Err(refused("download_denied"));
-            }
-            remember(api, &reader.grant.id, book, &title).await?;
-            if live {
-                live_place(api, &upstream, &reader.connection, book).await
-            } else {
-                None
-            }
-        }
-    };
-    current(api, reader).await?;
-    Ok(Opened { title, live })
+    let title = listed.map_or_else(|| detail.name.clone(), |l| l.title);
+    Ok(Own {
+        upstream,
+        series: detail,
+        chapter: copy.chapter,
+        title,
+    })
 }
 
 /// The copy's series as Kavita answered: some of Kavita's per-item checks refuse a current key, so a refusal or a

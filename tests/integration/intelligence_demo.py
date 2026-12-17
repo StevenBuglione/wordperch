@@ -152,6 +152,35 @@ def catalog_reply(path):
     return None
 
 
+# A synthetic PNG, two pixels by three.
+PNG = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAFUlEQVQI12P8//8/AwMDEwMDA4ICADkbAwPRhX8nAAAAAElFTkSuQmCC")
+MIB = 1024 * 1024
+# The covers of some of the Archive's one-book series, by series, for the cover and sign-in wall scenarios: Kavita's
+# status, type and bytes. Every other Archive cover is the PNG with its series or book named after it.
+ARCHIVE_COVERS = {
+    10: (200, "image/jpeg", b"\xff\xd8\xff\xe0 synthetic jpeg"),
+    11: (200, "image/gif", b"GIF89a synthetic"),
+    12: (200, "image/webp;charset=binary", b"RIFF\x10\x00\x00\x00WEBP synthetic"),
+    13: (404, "application/json", b'"No cover"'),
+    14: (200, "image/svg+xml", b"<svg xmlns='http://www.w3.org/2000/svg'/>"),
+    15: (200, "image/png", PNG + bytes(2 * MIB + 1 - len(PNG))),
+    16: (500, "application/json", b'"Kavita failed"'),
+    17: (200, "image/png", b""),
+    18: (200, "image/png", PNG + bytes(2 * MIB - len(PNG))),
+    19: (403, "application/json", b'"Not yours"'),
+}
+
+
+def archive_cover(path):
+    """An Archive cover as Kavita answers it: (status, type, bytes)."""
+    route, _, query = path.partition("?")
+    params = dict(p.partition("=")[::2] for p in query.split("&") if p)
+    if route == "/api/Image/chapter-cover":
+        return 200, "image/png", PNG + f"chapter {params.get('chapterId')}".encode()
+    sid = int(params.get("seriesId", 0) or 0)
+    return ARCHIVE_COVERS.get(sid, (200, "image/png", PNG + f"series {sid}".encode()))
+
+
 class Books(BaseHTTPRequestHandler):
     # Keep connections alive across the authorization, markup and cover reads
     # that arrive together on return from a citation. Every reply has a length.
@@ -224,9 +253,10 @@ class Books(BaseHTTPRequestHandler):
         other = self.headers.get("x-api-key") == "synthetic-other"
         archive = other and getattr(self.server, "separate_libraries", False)
         if getattr(self.server, "separate_libraries", False) and self.path.startswith("/api/Image/"):
-            image = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAFUlEQVQI12P8//8/AwMDEwMDA4ICADkbAwPRhX8nAAAAAElFTkSuQmCC")
-            self.send_response(200)
-            self.send_header("Content-Type", "image/png")
+            status, kind, image = archive_cover(self.path) if archive and getattr(self.server, "catalog", False) \
+                else (200, "image/png", PNG)
+            self.send_response(status)
+            self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(image)))
             self.end_headers()
             self.wfile.write(image)

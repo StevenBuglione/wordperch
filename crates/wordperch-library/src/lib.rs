@@ -22,6 +22,7 @@ pub mod notebook;
 pub mod notes;
 pub mod offline;
 pub mod shelves;
+pub mod showcase;
 pub mod source;
 pub mod suggestions;
 pub mod works;

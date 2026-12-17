@@ -190,6 +190,14 @@ fn kotlin_reads(cx: &Context<'_>, reader: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// The sign-in wall as a fresh install shows it: empty, with no slot, before its library is connected and once it is
+/// served (its catalogue has no book to open a cover of).
+fn empty_wall(cx: &Context<'_>) -> anyhow::Result<()> {
+    let wall = cx.client.get(As::Nobody, "/api/v2/showcase")?.expect(200)?;
+    ensure!(wall.json()?["covers"] == json!([]), "{}", wall.json()?);
+    refused(&cx.client.get(As::Nobody, "/api/v2/showcase/0")?, 404, "book_not_found")
+}
+
 fn library_configured(cx: &Context<'_>) -> anyhow::Result<bool> {
     let reply = cx.client.get(As::Nobody, "/api/v2/capabilities")?.expect(200)?;
     match reply.json()?["libraryConfigured"].as_bool() {
@@ -200,6 +208,7 @@ fn library_configured(cx: &Context<'_>) -> anyhow::Result<bool> {
 
 fn connect_fresh(cx: &Context<'_>) -> anyhow::Result<()> {
     ensure!(!library_configured(cx)?, "a fresh install serves a library");
+    empty_wall(cx)?;
     let owner = cx.owner_cookie();
     let post = |path: &str, body: Value| cx.client.post(As::Cookie(&owner), path, &body);
     let kavita = &cx.descriptor.kavita;
@@ -226,6 +235,7 @@ fn connect_fresh(cx: &Context<'_>) -> anyhow::Result<()> {
     ensure!(library_configured(cx)?, "the connected library isn't served");
     let reader = sign_in(cx)?;
     kotlin_reads(cx, &reader)?;
+    empty_wall(cx)?;
     let setup = cx.client.get(As::Cookie(&owner), "/api/v2/admin/setup")?.expect(200)?;
     ensure!(setup.json()?["found"] == expected["found"], "{}", setup.json()?);
     cx.state.set("fresh reader", reader);
@@ -263,6 +273,7 @@ fn replace(cx: &Context<'_>) -> anyhow::Result<()> {
     // The reader comes back through the new source, and Kotlin serves it.
     let reader = sign_in(cx)?;
     kotlin_reads(cx, &reader)?;
+    empty_wall(cx)?;
     refused(
         &post(CONNECT, configuration(&cx.descriptor.kavita, ADMIN))?,
         409,

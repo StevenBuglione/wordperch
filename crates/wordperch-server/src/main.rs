@@ -92,6 +92,7 @@ impl Settings {
 /// The account routes' settings, read as Kotlin reads the same variables.
 fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Result<ApiConfig> {
     let state = std::path::absolute(var("WORDPERCH_STATE_DIR").unwrap_or_else(|| "data/state".into()))?;
+    let assets = std::path::absolute(var("WORDPERCH_ASSETS_DIR").unwrap_or_else(|| "data/assets".into()))?;
     // The Kotlin child is given the public port as its local port unless one is set (see kotlin.rs).
     let local: u16 = var("WORDPERCH_LOCAL_PORT")
         .map_or(Ok(port), |p| p.parse())
@@ -110,6 +111,7 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         .context("the identity provider's settings")?;
     Ok(ApiConfig {
         state,
+        assets,
         origins,
         identity,
         key_file: var("WORDPERCH_KEY_FILE").map(PathBuf::from),
@@ -127,11 +129,12 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
 }
 
 /// `WORDPERCH_KOTLIN_OFF` for the Kotlin child: what the environment already switches off, plus the runners Rust runs
-/// instead while it answers its routes: providers' sessions, and the active library's catalogue syncs.
+/// instead while it answers its routes: providers' sessions, the active library's catalogue syncs, and recording the
+/// covers readers open on the sign-in wall (N5-1: the front door records every cover either server serves).
 fn kotlin_off(rust_routes: bool) -> Option<String> {
     let set = std::env::var("WORDPERCH_KOTLIN_OFF").unwrap_or_default();
     let mut names: Vec<&str> = set.split(',').map(str::trim).filter(|n| !n.is_empty()).collect();
-    for runner in ["provider-sessions", "catalog-sync-runs"] {
+    for runner in ["provider-sessions", "catalog-sync-runs", "sign-in-wall"] {
         if rust_routes && !names.contains(&runner) {
             names.push(runner);
         }
@@ -251,6 +254,7 @@ mod tests {
     fn both_servers_share_one_boot_id() {
         let mut api = Some(ApiConfig {
             state: PathBuf::from("state"),
+            assets: PathBuf::from("assets"),
             origins: Vec::new(),
             identity: wordperch_accounts::identity::Environment::read(&|_| None, &[], "", "", 8785).unwrap(),
             key_file: None,

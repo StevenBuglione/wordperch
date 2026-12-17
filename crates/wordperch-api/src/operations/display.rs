@@ -2530,15 +2530,31 @@ pub(super) const PATHS: &[PathItem] = &[
             responses: &[
                 reply(
                     "200",
-                    "The file",
-                    &[Media {
-                        media_type: "application/octet-stream",
-                        schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
-                    }],
+                    "The book's cover, as the library serves it",
+                    &[
+                        Media {
+                            media_type: "image/jpeg",
+                            schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
+                        },
+                        Media {
+                            media_type: "image/png",
+                            schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
+                        },
+                        Media {
+                            media_type: "image/webp",
+                            schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
+                        },
+                        Media {
+                            media_type: "image/gif",
+                            schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
+                        },
+                    ],
                 ),
                 error("400"),
                 error("401"),
+                error("403"),
                 error("404"),
+                error("409"),
                 error("503"),
             ],
             display: Display::No,

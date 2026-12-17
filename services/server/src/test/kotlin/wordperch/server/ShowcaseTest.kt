@@ -47,4 +47,22 @@ class ShowcaseTest {
         assertEquals("image/png", again.cover(0)!!.type)
         assertNull(again.cover(1))
     }
+
+    /** Behind the front door one process writes the wall (N5-1): the other lists and serves what it wrote at once. */
+    @Test
+    fun aWallAnotherProcessWritesIsReadAtOnce() {
+        val dir = Files.createTempDirectory("showcase")
+        val reading = Showcase(dir, records = false)
+        assertEquals(emptyList(), reading.slots())
+        val writing = Showcase(dir)
+        writing.remember("a", png(1))
+        writing.remember("b", png(2))
+        assertEquals(listOf(0, 1), reading.slots())
+        assertContentEquals(png(2).bytes, reading.cover(1)!!.bytes)
+        reading.remember("c", png(3))
+        assertEquals(listOf(0, 1), writing.slots(), "a process that doesn't record the wall never writes it")
+        Files.delete(dir.resolve("index.json"))
+        assertEquals(emptyList(), reading.slots())
+        assertNull(reading.cover(0))
+    }
 }

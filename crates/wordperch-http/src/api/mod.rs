@@ -16,6 +16,7 @@ mod books;
 mod browse;
 mod catalog;
 mod catalog_sync;
+mod covers;
 mod display;
 mod edition;
 mod export;
@@ -51,6 +52,8 @@ use crate::proxy::Upstream;
 pub struct ApiConfig {
     /// `WORDPERCH_STATE_DIR`: the database lives here.
     pub state: PathBuf,
+    /// `WORDPERCH_ASSETS_DIR`: the sign-in wall's covers live under `showcase/` here.
+    pub assets: PathBuf,
     /// The origins writes must come from: `http://127.0.0.1:{local}`, `http://localhost:{local}` and
     /// `WORDPERCH_PUBLIC_ORIGIN`, as Kotlin's `WebConfig.origins`.
     pub origins: Vec<String>,
@@ -143,6 +146,7 @@ enum Route {
     Catalog(catalog::Route),
     Annotation(annotations::Route),
     Book(books::Route),
+    Cover(covers::Route),
     Reading(reading::Route),
     Owner(owner::Route),
     LibrarySetup(library_setup::Route),
@@ -321,6 +325,7 @@ impl Api {
             Route::Catalog(route) => catalog::serve(self, request, route).await,
             Route::Annotation(route) => annotations::serve(self, request, route).await,
             Route::Book(route) => books::serve(self, request, route).await,
+            Route::Cover(route) => covers::serve(self, request, route).await,
             Route::Reading(route) => reading::serve(self, request, route).await,
             Route::Owner(route) => owner::serve(self, request, route).await,
             Route::LibrarySetup(route) => library_setup::serve(self, request, route).await,
@@ -394,9 +399,10 @@ impl Api {
                 (Some(route), _, _) => Route::Reading(route),
                 (None, Some(route), _) => Route::Catalog(route),
                 (None, None, Some(route)) => Route::Annotation(route),
-                (None, None, None) => match books::route(method, local) {
-                    Some(route) => Route::Book(route),
-                    None => Route::Account(account::route(method, local)?),
+                (None, None, None) => match (books::route(method, local), covers::route(method, local)) {
+                    (Some(route), _) => Route::Book(route),
+                    (None, Some(route)) => Route::Cover(route),
+                    (None, None) => Route::Account(account::route(method, local)?),
                 },
             },
         })

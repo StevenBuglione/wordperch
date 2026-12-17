@@ -73,6 +73,8 @@ pub struct Reply {
     pub status: u16,
     pub body: Option<Value>,
     pub headers: HeaderMap,
+    /// A body that isn't JSON: its length and FNV-1a hash, as the comparison records it.
+    pub raw: Option<(usize, u64)>,
 }
 
 impl Reply {
@@ -344,19 +346,13 @@ impl Client {
         let response = request.send().with_context(|| format!("{name} {target}"))?;
         let status = response.status().as_u16();
         let headers = response.headers().clone();
-        let json = headers
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .is_some_and(|v| v.starts_with("application/json"));
+        let json = typed(&headers, "application/json");
         let bytes = response.bytes()?;
         let path = target.split('?').next().unwrap_or(target);
         if let Some(bucket) = bucket(&name, path) {
             self.track_window(bucket, status, &headers);
         }
-        let zip = headers
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .is_some_and(|v| v.starts_with("application/zip"));
+        let zip = typed(&headers, "application/zip");
         let body: Option<Value> = if json && !bytes.is_empty() && (record || self.record) {
             serde_json::from_slice(&bytes).ok()
         } else if zip {
@@ -364,10 +360,15 @@ impl Client {
         } else {
             None
         };
-        if !record {
-            return Ok(Reply { status, body, headers });
-        }
         let raw = (body.is_none() && !bytes.is_empty()).then(|| (bytes.len(), fnv(&bytes)));
+        if !record {
+            return Ok(Reply {
+                status,
+                body,
+                headers,
+                raw,
+            });
+        }
         let recorded = headers
             .iter()
             .filter(|(name, _)| COMPARED.contains(&name.as_str()))
@@ -403,7 +404,12 @@ impl Client {
                 raw,
                 problems,
             });
-        Ok(Reply { status, body, headers })
+        Ok(Reply {
+            status,
+            body,
+            headers,
+            raw,
+        })
     }
 
     /// A reply with the server's own origin in it (the OIDC callback address) is recorded with `<origin>` instead,
@@ -556,6 +562,14 @@ fn timed_numbers(text: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// Whether a reply's `Content-Type` starts with `kind`.
+fn typed(headers: &HeaderMap, kind: &str) -> bool {
+    headers
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with(kind))
 }
 
 /// FNV-1a, for comparing bodies that aren't JSON.
