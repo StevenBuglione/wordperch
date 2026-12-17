@@ -112,3 +112,20 @@ pub struct Profile {
     pub role: &'static str,
     pub permissions: ReaderPermissions,
 }
+
+/// Kotlin's `requireActiveSource`: the library the reader belongs to is still the active one.
+pub fn require_active(db: &Connection, connection: &str) -> Result<()> {
+    let active = db
+        .query_row(
+            "SELECT 1 FROM library_active_source WHERE singleton=1 AND connection_id=?",
+            [connection],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some();
+    if active {
+        Ok(())
+    } else {
+        Err(Error::Failure("source_changed"))
+    }
+}

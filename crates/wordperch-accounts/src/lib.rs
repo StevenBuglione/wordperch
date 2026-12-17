@@ -9,10 +9,14 @@
 use workspace_hack as _;
 
 pub mod display;
+pub mod household;
+pub mod invitations;
+pub mod kavita;
 pub mod keys;
 pub mod owner;
 pub mod permissions;
 pub mod reader;
+pub mod vault;
 
 use std::time::{SystemTime, UNIX_EPOCH};
 

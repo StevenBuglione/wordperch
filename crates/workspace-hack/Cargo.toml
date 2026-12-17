@@ -25,14 +25,16 @@ futures-util = { version = "0.3", default-features = false, features = ["io", "s
 hashbrown = { version = "0.17" }
 memchr = { version = "2" }
 once_cell = { version = "1" }
+percent-encoding = { version = "2" }
 regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa", "perf", "std", "unicode"] }
 regex-syntax = { version = "0.8" }
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider"] }
 serde = { version = "1", features = ["alloc", "derive"] }
 serde_core = { version = "1", features = ["alloc"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 slab = { version = "0.4", default-features = false, features = ["std"] }
 smallvec = { version = "1", default-features = false, features = ["const_new"] }
-sync_wrapper = { version = "1", default-features = false, features = ["futures"] }
+subtle = { version = "2" }
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 
 [build-dependencies]
@@ -44,16 +46,18 @@ futures-util = { version = "0.3", default-features = false, features = ["io", "s
 hashbrown = { version = "0.17" }
 memchr = { version = "2" }
 once_cell = { version = "1" }
+percent-encoding = { version = "2" }
 regex-automata = { version = "0.4", default-features = false, features = ["dfa-build", "dfa-onepass", "hybrid", "meta", "nfa", "perf", "std", "unicode"] }
 regex-syntax = { version = "0.8" }
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "rustls-no-provider"] }
 serde = { version = "1", features = ["alloc", "derive"] }
 serde_core = { version = "1", features = ["alloc"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 slab = { version = "0.4", default-features = false, features = ["std"] }
 smallvec = { version = "1", default-features = false, features = ["const_new"] }
+subtle = { version = "2" }
 syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", features = ["extra-traits", "fold", "full", "visit", "visit-mut"] }
 syn-f595c2ba2a3f28df = { package = "syn", version = "2", features = ["extra-traits", "full"] }
-sync_wrapper = { version = "1", default-features = false, features = ["futures"] }
 tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 
 [target.x86_64-unknown-linux-gnu.dependencies]
@@ -62,6 +66,8 @@ futures-channel = { version = "0.3", features = ["sink"] }
 hyper = { version = "1", features = ["client", "http1", "server"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "http1", "server", "service"] }
 libc = { version = "0.2", features = ["extra_traits"] }
+rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
+rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
 tower = { version = "0.5", default-features = false, features = ["make", "retry", "timeout"] }
 tracing = { version = "0.1" }
 
@@ -71,6 +77,8 @@ futures-channel = { version = "0.3", features = ["sink"] }
 hyper = { version = "1", features = ["client", "http1", "server"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "http1", "server", "service"] }
 libc = { version = "0.2", features = ["extra_traits"] }
+rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
+rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
 tower = { version = "0.5", default-features = false, features = ["make", "retry", "timeout"] }
 tracing = { version = "0.1" }
 
@@ -80,6 +88,8 @@ futures-channel = { version = "0.3", features = ["sink"] }
 hyper = { version = "1", features = ["client", "http1", "server"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "http1", "server", "service"] }
 libc = { version = "0.2", features = ["extra_traits"] }
+rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
+rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
 tower = { version = "0.5", default-features = false, features = ["make", "retry", "timeout"] }
 tracing = { version = "0.1" }
 
@@ -89,6 +99,8 @@ futures-channel = { version = "0.3", features = ["sink"] }
 hyper = { version = "1", features = ["client", "http1", "server"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "client-proxy", "http1", "server", "service"] }
 libc = { version = "0.2", features = ["extra_traits"] }
+rustls = { version = "0.23", default-features = false, features = ["logging", "ring", "std", "tls12"] }
+rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
 tower = { version = "0.5", default-features = false, features = ["make", "retry", "timeout"] }
 tracing = { version = "0.1" }
 

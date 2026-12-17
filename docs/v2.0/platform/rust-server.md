@@ -43,6 +43,25 @@ The port is gradual, behind a Rust front door.
   - The front door answers every `/internal/` path with 404 itself, so the hook is never reachable from outside.
 - **Equivalence.** `conformance.py --compare kotlin,rust` finds no difference in replies or database writes, and every reply header on the front door's routes matches, with one exception. On `HEAD`, which Kotlin answers with an empty 404 or 405, hyper adds `Content-Length: 0`. This is valid HTTP, and no client sends `HEAD`.
 
+### Accounts and sign-in (M4)
+
+From M4, Rust answers the account routes that only read and write WordPerch's own tables, plus Kavita sign-in. They live in `crates/wordperch-accounts` (the SQL, ported statement by statement) and `crates/wordperch-http/src/api` (the routes).
+
+- **Routes.**
+  - Setup and the owner's claim or recovery: `GET /setup`, `POST /setup/claim`, and the checklist, `GET` and `POST /admin/setup`.
+  - Sessions: `GET /me`, `POST /auth/logout` and `GET /capabilities`.
+  - Kavita sign-in, `POST /auth/kavita`, and the owner's invitations, `POST /admin/reader-invitations`.
+  - TV pairing and displays: the five `display-pairings` routes, `GET` and `DELETE /display`, `GET /devices` and `DELETE /devices/{id}`.
+  - API key management: `GET` and `POST /admin/keys`, `DELETE /admin/keys/{id}`, `POST /me/keys` and `DELETE /me/keys/{id}`. Listing a reader's keys needs their Kavita libraries, so `GET /me/keys` stays in Kotlin until M5.
+- **What still goes to Kotlin.** Rust takes one of these only on an exact method and path, and never with an `Authorization` header: checking and logging a script's key stays in Kotlin. `HEAD` always goes to Kotlin. A reader cookie that holds an API key (`wpk_…`) goes to Kotlin, which resolves it. `POST /auth/kavita` goes to Kotlin while password sign-in may be off, because that gate reads the OpenID Connect settings Kotlin holds, and while the installation key or the Kavita CA bundle won't load.
+- **"Library served".** Several routes answer 503 `reader_unavailable` when Kotlin serves no library, which depends on its key file, the library's address and its CA bundle. Rather than repeat those rules, Rust asks Kotlin's own `GET /api/v2/capabilities` on the loopback port. A yes is kept until the child restarts, because Kotlin never stops serving a library once it does. When Kotlin can't be asked, the request goes to Kotlin.
+- **Kavita.** `crates/wordperch-kavita` is the Kavita client: `GET /api/Account` and `POST /api/Account/login`, with Kotlin's timeouts (3 s to connect, 8 s in all), no redirects, no proxy and the same failure codes. HTTPS uses rustls with ring, because aws-lc's OpenSSL licence isn't allowed. A `WORDPERCH_KAVITA_CA_FILE` bundle is the only trust for an `https` Kavita; without one, Mozilla's roots are used. The account's creation time is parsed and written as Java's `Instant` does, so a stored value compares equal.
+- **The vault.** A Kavita key is kept in the reader's vault (`reader_credential`, sealed with their data key, which the installation key wraps), with the same handles, contexts and audit rows as `CredentialVault`.
+- **Rate limits.** Rust keeps its own installation-wide windows with Ktor's semantics and headers: `reader-sign-in` (15 a minute) and `display-pairing` (180 a minute). The four study polls that share Kotlin's `display-pairing` bucket stay in Kotlin, so the two windows are counted apart: a household gets slightly more room, never less.
+- **Keeping Kotlin's caches right.** Signing a reader out ends the study answers Kotlin cached for that session: Rust calls `POST /internal/invalidate` with `{"scopes":["study"],"reader":…,"session":…}`, where `session` is the session's verifier in Base64.
+- **Turning it off.** `WORDPERCH_RUST_ROUTES=off` gives every route back to Kotlin; `on`, the default, keeps them in Rust.
+- **Equivalence.** `conformance.py --compare kotlin,rust --oidc` covers each route's refusals in Kotlin's order, its headers (a private header sent twice must be sent twice) and the database rows it leaves.
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |

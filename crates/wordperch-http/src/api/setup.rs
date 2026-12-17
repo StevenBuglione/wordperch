@@ -10,7 +10,7 @@ use wordperch_accounts::owner::{self, Claim};
 use wordperch_domain::kotlin;
 
 use super::Api;
-use super::support::{Cookie, body, error, failure, private_json, text};
+use super::support::{Cookie, body, cookie_first, error, failure, private_json, text};
 
 /// `GET /api/v2/setup/status`.
 pub(super) async fn status(api: &Arc<Api>) -> Result<Response, Request> {
@@ -64,7 +64,7 @@ pub(super) async fn claim(api: &Arc<Api>, request: Request) -> Response {
         .await;
     match result {
         Ok(Claim::Success(session)) => {
-            let mut reply = private_json(StatusCode::CREATED, &serde_json::json!({ "state": "owner_ready" }));
+            let reply = private_json(StatusCode::CREATED, &serde_json::json!({ "state": "owner_ready" }));
             let cookie = Cookie {
                 name: "wordperch-owner",
                 value: &session,
@@ -74,21 +74,7 @@ pub(super) async fn claim(api: &Arc<Api>, request: Request) -> Response {
                 secure: origin.starts_with("https:"),
                 same_site: "Strict",
             };
-            reply.headers_mut().insert(header::SET_COOKIE, cookie.header());
-            // Ktor writes the cookie before the private headers.
-            let headers = std::mem::take(reply.headers_mut());
-            let order = [
-                header::SET_COOKIE,
-                header::CACHE_CONTROL,
-                header::X_CONTENT_TYPE_OPTIONS,
-                header::CONTENT_TYPE,
-            ];
-            for name in order {
-                for value in headers.get_all(&name) {
-                    reply.headers_mut().append(name.clone(), value.clone());
-                }
-            }
-            reply
+            cookie_first(reply, &cookie)
         }
         Ok(Claim::Invalid) => error(StatusCode::UNAUTHORIZED, "claim_invalid_or_expired"),
         Ok(Claim::Unavailable) => error(StatusCode::CONFLICT, "owner_exists"),

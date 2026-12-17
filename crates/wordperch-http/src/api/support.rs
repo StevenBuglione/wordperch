@@ -43,6 +43,35 @@ pub(crate) fn error(status: StatusCode, code: &str) -> Response {
     private_json(status, &serde_json::json!({ "code": code }))
 }
 
+/// Kotlin's `LibraryFailure` handler: the provider refused the key or credentials (401), access (403), or anything
+/// else went wrong upstream (503).
+pub(crate) fn library_failure(code: &'static str) -> Response {
+    let status = match code {
+        "upstream_key_rejected" | "upstream_credentials_rejected" => StatusCode::UNAUTHORIZED,
+        "upstream_access_denied" => StatusCode::FORBIDDEN,
+        _ => StatusCode::SERVICE_UNAVAILABLE,
+    };
+    error(status, code)
+}
+
+/// `reply` with `cookie` set first, as Ktor writes a cookie appended before the private headers.
+pub(crate) fn cookie_first(mut reply: Response, cookie: &Cookie<'_>) -> Response {
+    reply.headers_mut().insert(header::SET_COOKIE, cookie.header());
+    let headers = std::mem::take(reply.headers_mut());
+    let order = [
+        header::SET_COOKIE,
+        header::CACHE_CONTROL,
+        header::X_CONTENT_TYPE_OPTIONS,
+        header::CONTENT_TYPE,
+    ];
+    for name in order {
+        for value in headers.get_all(&name) {
+            reply.headers_mut().append(name.clone(), value.clone());
+        }
+    }
+    reply
+}
+
 /// An unhandled exception in Kotlin: 500 with its message as plain text.
 pub(crate) fn internal(message: &str) -> Response {
     let mut response = (StatusCode::INTERNAL_SERVER_ERROR, Body::from(message.to_owned())).into_response();

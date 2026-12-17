@@ -8,6 +8,7 @@
 // A request given back for Kotlin is moved once, so its size in `Err` costs nothing worth boxing.
 #![allow(clippy::result_large_err)]
 
+mod admission;
 mod display;
 mod failure;
 mod keys;
@@ -35,6 +36,12 @@ pub struct ApiConfig {
     /// The origins writes must come from: `http://127.0.0.1:{local}`, `http://localhost:{local}` and
     /// `WORDPERCH_PUBLIC_ORIGIN`, as Kotlin's `WebConfig.origins`.
     pub origins: Vec<String>,
+    /// `WORDPERCH_KEY_FILE`: the installation key that wraps readers' vaults.
+    pub key_file: Option<PathBuf>,
+    /// `WORDPERCH_KAVITA_CA_FILE`: the only CAs an `https` Kavita is trusted with.
+    pub kavita_ca: Option<PathBuf>,
+    /// `WORDPERCH_ALLOW_READER_ADMISSION=true`: any Kavita account may join without an invitation.
+    pub admit_readers: bool,
 }
 
 /// The routes Rust answers, and what they share.
@@ -46,6 +53,12 @@ pub struct Api {
     upstream: Upstream,
     /// `display-pairing`: 180 requests a minute for the whole installation.
     pairing: limit::Bucket,
+    /// `reader-sign-in`: 15 Kavita sign-ins a minute for the whole installation.
+    sign_in: limit::Bucket,
+    /// The installation key, once it has loaded.
+    aead: OnceLock<Arc<wordperch_crypto::tink::Aead>>,
+    /// The active library's Kavita client, for its base URL.
+    kavita: std::sync::Mutex<Option<(String, wordperch_kavita::Kavita)>>,
     /// Whether the running Kotlin child has served a library. Kotlin never stops serving one once it does (its
     /// `LibrarySetup.active` is only ever replaced), so a yes holds until the child restarts.
     served: Arc<AtomicBool>,
@@ -69,6 +82,10 @@ enum Route {
     DevicesList,
     DeviceRevoke(String),
     AdminKeys,
+    KavitaSignIn,
+    Invite,
+    SetupProgress,
+    SetupChange,
     AdminKeyCreate,
     AdminKeyRevoke(String),
     ReaderKeyCreate,
@@ -119,7 +136,33 @@ impl Api {
             upstream,
             served,
             pairing: limit::Bucket::new(180, 60),
+            sign_in: limit::Bucket::new(15, 60),
+            aead: OnceLock::new(),
+            kavita: std::sync::Mutex::new(None),
         }
+    }
+
+    /// The installation key, read once from `WORDPERCH_KEY_FILE`; `None` while it won't load.
+    fn aead(&self) -> Option<Arc<wordperch_crypto::tink::Aead>> {
+        if let Some(aead) = self.aead.get() {
+            return Some(aead.clone());
+        }
+        let aead = Arc::new(wordperch_crypto::tink::read_key(self.config.key_file.as_deref()?).ok()?);
+        Some(self.aead.get_or_init(|| aead).clone())
+    }
+
+    /// A client for the Kavita at `base`, kept while the active library stays there; `None` when the CA bundle is
+    /// unusable (Kotlin then serves no library either).
+    fn kavita(&self, base: &str) -> Option<wordperch_kavita::Kavita> {
+        let mut cached = self.kavita.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((at, client)) = cached.as_ref()
+            && at == base
+        {
+            return Some(client.clone());
+        }
+        let client = wordperch_kavita::Kavita::new(base, self.config.kavita_ca.as_deref()).ok()?;
+        *cached = Some((base.to_owned(), client.clone()));
+        Some(client)
     }
 
     /// Whether `request` names a route Rust has taken over and carries no `Authorization` header.
@@ -136,13 +179,23 @@ impl Api {
         let Some(route) = self.route(request.method(), request.uri().path()) else {
             return Err(request);
         };
-        let bucket = if route.paired() {
-            match self.pairing.spend() {
-                limit::Spend::Allowed(headers) => Some(headers),
-                limit::Spend::Refused(reply) => return Ok(reply),
+        let ready = if matches!(route, Route::KavitaSignIn) {
+            match admission::prepare(self).await {
+                Some(ready) => Some(ready),
+                None => return Err(request),
             }
         } else {
             None
+        };
+        let bucket = match (route.paired(), &ready) {
+            (true, _) => Some(&self.pairing),
+            (false, Some(_)) => Some(&self.sign_in),
+            (false, None) => None,
+        };
+        let bucket = match bucket.map(limit::Bucket::spend) {
+            Some(limit::Spend::Allowed(headers)) => Some(headers),
+            Some(limit::Spend::Refused(reply)) => return Ok(reply),
+            None => None,
         };
         let reply = match route {
             Route::SetupStatus => setup::status(self).await,
@@ -160,6 +213,13 @@ impl Api {
             Route::DevicesList => display::list(self, request).await,
             Route::DeviceRevoke(id) => display::revoke(self, request, id).await,
             Route::AdminKeys => Ok(keys::admin_list(self, request).await),
+            Route::KavitaSignIn => match ready {
+                Some(ready) => Ok(admission::sign_in(self, request, ready).await),
+                None => Err(request),
+            },
+            Route::Invite => admission::invite(self, request).await,
+            Route::SetupProgress => Ok(admission::setup_progress(self, request).await),
+            Route::SetupChange => Ok(admission::setup_change(self, request).await),
             Route::AdminKeyCreate => Ok(keys::admin_create(self, request).await),
             Route::AdminKeyRevoke(id) => Ok(keys::admin_revoke(self, request, id).await),
             Route::ReaderKeyCreate => keys::reader_create(self, request).await,
@@ -185,6 +245,10 @@ impl Api {
             (&Method::DELETE, "display") => Route::DisplayDisconnect,
             (&Method::GET, "devices") => Route::DevicesList,
             (&Method::GET, "admin/keys") => Route::AdminKeys,
+            (&Method::POST, "auth/kavita") => Route::KavitaSignIn,
+            (&Method::POST, "admin/reader-invitations") => Route::Invite,
+            (&Method::GET, "admin/setup") => Route::SetupProgress,
+            (&Method::POST, "admin/setup") => Route::SetupChange,
             (&Method::POST, "admin/keys") => Route::AdminKeyCreate,
             (&Method::POST, "me/keys") => Route::ReaderKeyCreate,
             (&Method::DELETE, key) if key.starts_with("admin/keys/") => {

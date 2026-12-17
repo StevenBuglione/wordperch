@@ -103,10 +103,27 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
     if !public.is_empty() {
         origins.push(public.to_owned());
     }
-    Ok(ApiConfig { state, origins })
+    let path = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let kavita_ca = std::env::var("WORDPERCH_KAVITA_CA_FILE")
+        .ok()
+        .filter(|v| !v.trim().is_empty())
+        .map(PathBuf::from);
+    Ok(ApiConfig {
+        state,
+        origins,
+        key_file: path("WORDPERCH_KEY_FILE"),
+        kavita_ca,
+        admit_readers: std::env::var("WORDPERCH_ALLOW_READER_ADMISSION").is_ok_and(|v| v == "true"),
+    })
 }
 
 fn main() -> anyhow::Result<()> {
+    // HTTPS clients use rustls with ring; aws-lc's OpenSSL licence isn't allowed (deny.toml).
+    #[expect(
+        deprecated,
+        reason = "ring has no post-quantum key exchange; aws-lc-rs isn't allowed"
+    )]
+    let _ = rustls::crypto::ring::default_provider().install_default();
     let cli = Cli::parse();
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_env("WORDPERCH_LOG").unwrap_or_else(|_| "info".into()))

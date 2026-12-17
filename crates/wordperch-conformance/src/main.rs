@@ -56,6 +56,12 @@ enum Command {
 }
 
 fn main() -> ExitCode {
+    // HTTPS clients use rustls with ring; aws-lc's OpenSSL licence isn't allowed (deny.toml).
+    #[expect(
+        deprecated,
+        reason = "ring has no post-quantum key exchange; aws-lc-rs isn't allowed"
+    )]
+    let _ = rustls::crypto::ring::default_provider().install_default();
     match run() {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,

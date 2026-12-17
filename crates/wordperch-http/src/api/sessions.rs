@@ -6,6 +6,7 @@ use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::Response;
 use wordperch_accounts::{owner, permissions, reader};
+use wordperch_store::Store;
 
 use super::Api;
 use super::support::{Cookie, cookie, error, failure, failure_after_private, private_json, query};
@@ -45,24 +46,7 @@ pub(super) async fn me(api: &Arc<Api>, request: Request) -> Result<Response, Req
             let now = wordperch_accounts::now();
             let reader = reader.filter(|_| served);
             if let Some(token) = reader {
-                let profile = (|| {
-                    let (grant, permissions) = store.read(|db| -> wordperch_accounts::Result<_> {
-                        let connection = reader::active_connection(db)?
-                            .ok_or(wordperch_accounts::Error::Failure("sign_in_required"))?;
-                        let grant = reader::grant(db, Some(&token), &connection, now)?;
-                        let permissions = permissions::read(db, &grant.id)?;
-                        Ok((grant, permissions))
-                    })?;
-                    if grant.renew {
-                        store.write(|tx| reader::renew(tx, &grant.digest, now))?;
-                    }
-                    Ok(reader::Profile {
-                        id: grant.id,
-                        name: grant.name,
-                        role: "reader",
-                        permissions,
-                    })
-                })();
+                let profile = reader_profile(store, &token, now);
                 return Ok(profile.map_or_else(Me::ReaderFailed, Me::Reader));
             }
             Ok(store
@@ -141,4 +125,25 @@ pub(super) async fn capabilities(api: &Arc<Api>, request: Request) -> Result<Res
         StatusCode::OK,
         &serde_json::json!({ "apiMajor": 2, "libraryConfigured": served, "displayMajor": 2 }),
     ))
+}
+
+/// The reader `token` signs in, with their permissions, renewing the session when it's due (Kotlin
+/// `Library.profile`).
+pub(super) fn reader_profile(store: &Store, token: &str, now: i64) -> wordperch_accounts::Result<reader::Profile> {
+    let (grant, permissions) = store.read(|db| -> wordperch_accounts::Result<_> {
+        let connection =
+            reader::active_connection(db)?.ok_or(wordperch_accounts::Error::Failure("sign_in_required"))?;
+        let grant = reader::grant(db, Some(token), &connection, now)?;
+        let permissions = permissions::read(db, &grant.id)?;
+        Ok((grant, permissions))
+    })?;
+    if grant.renew {
+        store.write(|tx| reader::renew(tx, &grant.digest, now))?;
+    }
+    Ok(reader::Profile {
+        id: grant.id,
+        name: grant.name,
+        role: "reader",
+        permissions,
+    })
 }

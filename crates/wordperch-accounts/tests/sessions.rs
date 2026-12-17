@@ -183,3 +183,143 @@ fn a_tv_pairs_once_and_replays_its_exchange() {
         "the replay window ended"
     );
 }
+
+fn library(store: &Store) {
+    store
+        .write(|tx| {
+            tx.execute_batch(
+                "INSERT INTO library_connection(id, generation, base_url) VALUES('c1', 1, 'http://kavita.test');
+                 INSERT INTO library_active_source VALUES(1, 'c1');",
+            )?;
+            Ok::<_, wordperch_accounts::Error>(())
+        })
+        .unwrap();
+}
+
+fn signed_in_owner(store: &Store, now: i64) -> String {
+    issue(store, false, now);
+    match store.write(|tx| owner::claim(tx, CODE, "Owner", now)).unwrap() {
+        Claim::Success(session) => session,
+        other => panic!("claim failed: {other:?}"),
+    }
+}
+
+#[test]
+fn invitations_admit_one_account_each() {
+    use wordperch_accounts::{Error, invitations, kavita, vault};
+    let (_dir, store) = store();
+    let now = 2_000_000;
+    library(&store);
+    let session = signed_in_owner(&store, now);
+    let invite = |name: &str, who: Option<&str>| store.write(|tx| invitations::invite(tx, who, "c1", name, now));
+    assert!(matches!(invite("someone", None), Err(Error::Failure("owner_required"))));
+    let first = invite("ada", Some(&session)).unwrap();
+    assert_eq!(first.expires_at, now + 3600);
+    // Inviting the same account again replaces its code.
+    let again = invite("ada", Some(&session)).unwrap();
+    assert_ne!(first.code, again.code);
+    // Ada's own counts: nineteen more make twenty outstanding.
+    for i in 0..19 {
+        invite(&format!("reader{i}"), Some(&session)).unwrap();
+    }
+    assert!(matches!(
+        invite("one-too-many", Some(&session)),
+        Err(Error::Failure("invitation_limit"))
+    ));
+
+    let key = wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap();
+    let account = kavita::Account {
+        id: "42",
+        name: "ada",
+        created: "2024-05-01T12:34:56Z",
+    };
+    let closed = kavita::Admission {
+        invitation: None,
+        owner: false,
+        open: false,
+    };
+    let sign_in = |code: Option<&str>, admission: kavita::Admission<'_>| {
+        store.write(|tx| {
+            kavita::sign_in(
+                tx,
+                &key,
+                "kavita-key-1",
+                &account,
+                kavita::Admission {
+                    invitation: code,
+                    ..admission
+                },
+                now,
+            )
+        })
+    };
+    assert!(matches!(
+        sign_in(None, closed),
+        Err(Error::Failure("reader_admission_closed"))
+    ));
+    assert!(matches!(
+        sign_in(Some(&first.code), closed),
+        Err(Error::Failure("invitation_invalid_or_expired"))
+    ));
+    let token = sign_in(Some(&again.code), closed).unwrap();
+    assert!(matches!(
+        sign_in(Some(&again.code), closed),
+        Err(Error::Failure("invitation_invalid_or_expired"))
+    ));
+    // Known now: the same account signs in again without an invitation, and its key is in the vault.
+    let second = sign_in(None, closed).unwrap();
+    assert_ne!(token, second);
+    let reader: String = store
+        .read(|db| {
+            Ok::<_, Error>(db.query_row("SELECT id FROM library_reader WHERE upstream_id='42'", [], |r| r.get(0))?)
+        })
+        .unwrap();
+    let kept = store
+        .read(|db| vault::peek(db, &key, &reader, vault::KAVITA, false, now))
+        .unwrap()
+        .unwrap();
+    assert_eq!(kept.as_str(), "kavita-key-1");
+    // Another account claiming the same Kavita id is refused.
+    let stranger = kavita::Account {
+        created: "2020-01-01T00:00:00Z",
+        ..account.clone()
+    };
+    let refused = store.write(|tx| kavita::sign_in(tx, &key, "kavita-key-2", &stranger, closed, now));
+    assert!(matches!(refused, Err(Error::Failure("upstream_identity_changed"))));
+}
+
+#[test]
+fn setup_tracks_the_household() {
+    use wordperch_accounts::household::{self, Change};
+    let (_dir, store) = store();
+    let states = |p: &household::Progress| p.steps.iter().map(|s| s.state).collect::<Vec<_>>();
+    let progress = store.read(household::progress).unwrap();
+    assert_eq!(states(&progress), ["done", "todo", "todo", "todo", "todo"]);
+    assert_eq!(progress.next, Some("library"));
+    let change = |step: Option<&str>, action: &str| {
+        let change = Change {
+            step: step.map(str::to_owned),
+            action: action.to_owned(),
+        };
+        store.write(|tx| household::change(tx, &change))
+    };
+    let skipped = change(Some("library"), "skip").unwrap();
+    assert_eq!(states(&skipped), ["done", "skipped", "skipped", "skipped", "skipped"]);
+    assert!(change(Some("owner"), "skip").is_err());
+    assert!(change(Some("invite"), "done").is_err());
+    library(&store);
+    let resumed = change(Some("library"), "resume").unwrap();
+    assert_eq!(states(&resumed), ["done", "done", "todo", "todo", "todo"]);
+    let seen = change(Some("preview"), "done").unwrap();
+    assert_eq!(seen.next, Some("invite"));
+    let stored: String = store
+        .read(|db| {
+            Ok::<_, wordperch_accounts::Error>(db.query_row(
+                "SELECT value FROM server_setting WHERE name='setup_progress'",
+                [],
+                |r| r.get(0),
+            )?)
+        })
+        .unwrap();
+    assert_eq!(stored, r#"{"skipped":[],"seen":["preview"],"dismissed":false}"#);
+}
