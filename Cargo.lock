@@ -2943,10 +2943,12 @@ name = "wordperch-conformance"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "base64",
  "clap",
  "jsonschema",
  "miniz_oxide 0.8.9",
  "reqwest",
+ "ring",
  "rusqlite",
  "rustls",
  "serde",
@@ -2999,9 +3001,11 @@ dependencies = [
  "getrandom 0.4.4",
  "hmac",
  "prost",
+ "ring",
  "serde_json",
  "sha2",
  "subtle",
+ "wordperch-domain",
  "workspace-hack",
  "zeroize",
 ]
@@ -3045,6 +3049,7 @@ dependencies = [
  "wordperch-kavita",
  "wordperch-library",
  "wordperch-library-protocol",
+ "wordperch-notify",
  "wordperch-opds",
  "wordperch-reading",
  "wordperch-store",
@@ -3132,7 +3137,20 @@ dependencies = [
 name = "wordperch-notify"
 version = "0.0.0"
 dependencies = [
+ "base64",
+ "reqwest",
+ "rusqlite",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tokio",
+ "webpki-roots",
+ "wordperch-accounts",
+ "wordperch-crypto",
+ "wordperch-domain",
+ "wordperch-reading",
  "workspace-hack",
+ "zeroize",
 ]
 
 [[package]]

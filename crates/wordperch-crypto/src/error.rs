@@ -16,6 +16,8 @@ pub enum Error {
     Encrypt,
     /// The operating system's random source failed.
     Random,
+    /// A Web Push message, key or VAPID token was refused; the text says which rule it broke.
+    Push(&'static str),
 }
 
 impl fmt::Display for Error {
@@ -27,6 +29,7 @@ impl fmt::Display for Error {
             Self::Decrypt => f.write_str("the ciphertext does not open with this key and associated data"),
             Self::Encrypt => f.write_str("the plaintext is too long to encrypt"),
             Self::Random => f.write_str("the operating system's random source failed"),
+            Self::Push(reason) => write!(f, "Web Push: {reason}"),
         }
     }
 }

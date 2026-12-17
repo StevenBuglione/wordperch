@@ -117,6 +117,8 @@ They moved together in slice 6. Kotlin's `originals` switch sends every book it 
 
 The study and metadata workers already claim rows with a fence and a lease, and the expiry sweep is safe to run twice. They need nothing.
 
+The push round and the VAPID key moved in slice 4 (#267). The front door sets Kotlin's `push` switch whenever it answers its own routes, so only one process runs the round (S15); `tests/integration/push_frozen.py` checks the front door sends each item once with the Kotlin child stopped. Rust makes a missing VAPID key's two halves in one transaction and reuses a pair Kotlin stored (S18).
+
 The `backup` kind moved in slice 2 (#267). Kotlin's `backup-runs` switch leaves every `backup` job to the front door, which puts back only that kind's runs at start (S14). Controls stay row changes, so either process stops the other's run at its next report. What a job offers depends on the kinds Kotlin registers, which the front door asks Kotlin about. Both processes prune finished jobs, which is the same delete.
 The database-only routes moved in M7's first slice (reading-app passwords, study notes and jobs, metadata batches, jobs, schedules, fields and bundles, curator and local-model grants) read and write rows only: Kotlin keeps none of them in memory, the OPDS sign-in reads each reading-app password from the database, and none of these routes is in a rate-limit bucket. Rust's copy of the expiry sweep (study and metadata halves) runs every minute beside Kotlin's; each step is a conditional update or delete, so running it in both processes changes nothing twice. They need no hook.
 

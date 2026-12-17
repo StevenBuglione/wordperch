@@ -38,6 +38,7 @@ import wordperch.server.library.Catalog
 import wordperch.server.library.HomeEditions
 import wordperch.server.library.LibraryKind
 import wordperch.server.library.LibrarySetup
+import wordperch.server.push.PushOptions
 import wordperch.server.library.NewLibrary
 import wordperch.server.library.SharedLibraries
 import wordperch.study.VoiceBookmarkStart
@@ -303,6 +304,45 @@ class FrontDoorTest {
         assertEquals(all, started(emptySet()))
         assertEquals(setOf(KotlinRunner.JOBS, KotlinRunner.AUTOMATIONS), started(setOf(KotlinRunner.PROVIDER_SESSIONS, KotlinRunner.PUSH)))
         assertEquals(emptySet(), started(all))
+    }
+
+    /**
+     * With `push` off this process runs no push round, so it sends nothing: the front door's round is the only one. A
+     * round's first step forgets devices whose sign-in ended, so a device row without one shows whether a round ran.
+     */
+    @Test fun withPushOffNoRoundRuns() {
+        fun devices(off: Set<KotlinRunner>): Int {
+            val root = directory.newFolder().toPath()
+            IntelligenceFixture(root).use { f ->
+                f.store.transaction { db ->
+                    db.createStatement().use {
+                        it.execute("""INSERT INTO push_device(principal_id,device_id,session_verifier,device_name,transport,endpoint,pushed_through,created_at,updated_at)
+                            VALUES('${f.reader}','device-0001',x'00','Phone','relay','token',1,1,${Clock.systemUTC().instant().epochSecond})""")
+                    }
+                }
+                fun count() = f.store.dataSource.connection.use { db ->
+                    db.createStatement().use { it.executeQuery("SELECT count(*) FROM push_device").use { r -> r.next(); r.getInt(1) } }
+                }
+                val setup = LibrarySetup(f.store, root.resolve("fixture.tink"), root.resolve("assets"), true, false, 100, null, shared = memory)
+                    .also { it.load() }
+                assertNotNull(setup.active, "The round runs only while a library is served")
+                var left = -1
+                testApplication {
+                    application {
+                        wordperch(f.store, WebConfig(setOf(origin), "", root), setup, off = off,
+                            push = PushOptions(null, false, "mailto:wordperch@localhost", roundMillis = 1_000))
+                    }
+                    startApplication()
+                    val deadline = System.nanoTime() + 3_000_000_000
+                    while (count() != 0 && System.nanoTime() < deadline) Thread.sleep(25)
+                    left = count()
+                }
+                setup.active?.close()
+                return left
+            }
+        }
+        assertEquals(1, devices(setOf(KotlinRunner.PUSH)), "With the switch no round runs")
+        assertEquals(0, devices(emptySet()), "Without it the round runs at start")
     }
 
     @Test fun withJobsOffTheQueueNeitherRecoversNorRuns() {

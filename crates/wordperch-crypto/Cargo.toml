@@ -16,8 +16,10 @@ base64 = "0.23"
 getrandom = "0.4"
 hmac = "0.13"
 prost = { version = "0.14", default-features = false, features = ["derive", "std"] }
+ring = "0.17"
 sha2 = "0.11"
 subtle = "2.6"
+wordperch-domain = { path = "../wordperch-domain" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 zeroize = "1.9"
 

@@ -267,6 +267,9 @@ private fun run(args: Array<String>) {
         relaySecret = env["WORDPERCH_PUSH_RELAY_SECRET"]?.takeIf(String::isNotBlank),
         subject = env["WORDPERCH_PUSH_CONTACT"]?.takeIf(String::isNotBlank)
             ?: externalOrigin.takeIf { it.startsWith("https://") } ?: "mailto:wordperch@localhost",
+        roundMillis = env["WORDPERCH_PUSH_ROUND_SECONDS"]?.let { seconds ->
+            requireNotNull(seconds.trim().toLongOrNull()?.takeIf { it in 1..60 }) { "WORDPERCH_PUSH_ROUND_SECONDS must be 1 to 60." } * 1_000
+        } ?: 60_000,
     )
     require(push.relay == null || push.relaySecret != null) { "Set WORDPERCH_PUSH_RELAY_SECRET, the secret the relay was started with." }
     // Readers' automations (#108). Markdown exports go only under the owner's folder, one folder per reader inside it;
@@ -434,7 +437,7 @@ internal fun Application.wordperch(
             } catch (e: Exception) {
                 System.err.println("Push delivery round failed: ${e.javaClass.simpleName}")
             }
-            delay(60_000)
+            delay(push.roundMillis)
         }
     }
     if (provider != null && setup != null) launch(Dispatchers.IO) {

@@ -21,7 +21,11 @@ import java.time.Duration
  * How this server delivers push: [relay] is the owner's opt-in relay for iPhone and iPad (null when off), [allowPrivate]
  * lets devices use a push server on the home network, and [subject] is how push services can reach the owner.
  */
-internal data class PushOptions(val relay: URI?, val allowPrivate: Boolean, val subject: String, val relaySecret: String? = null)
+internal data class PushOptions(
+    val relay: URI?, val allowPrivate: Boolean, val subject: String, val relaySecret: String? = null,
+    /** How often the push round runs: every minute, or WORDPERCH_PUSH_ROUND_SECONDS (1 to 60) in tests that watch one. */
+    val roundMillis: Long = 60_000,
+)
 
 /** What a device sends to be told about news while WordPerch is closed. */
 @Serializable

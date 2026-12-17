@@ -87,6 +87,10 @@ tasks.test {
     val writeCryptoVectors = providers.gradleProperty("wordperch.test.writeCryptoVectors")
     writeCryptoVectors.orNull?.let { systemProperty("wordperch.test.writeCryptoVectors", it) }
     outputs.upToDateWhen { !writeCryptoVectors.isPresent }
+    // Its Web Push part (webpush.json): `-Pwordperch.test.writePushVectors=true` makes the Kotlin part again.
+    val writePushVectors = providers.gradleProperty("wordperch.test.writePushVectors")
+    writePushVectors.orNull?.let { systemProperty("wordperch.test.writePushVectors", it) }
+    outputs.upToDateWhen { !writePushVectors.isPresent }
     // ReadingRuleVectorsTest checks the reading rules' vectors for the Rust server; `-Pwordperch.test.writeReadingRules=true` writes them.
     inputs.dir(rootProject.file("tests/fixtures/reading-rules")).withPropertyName("readingRules").withPathSensitivity(PathSensitivity.RELATIVE)
     val writeReadingRules = providers.gradleProperty("wordperch.test.writeReadingRules")

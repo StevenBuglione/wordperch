@@ -228,6 +228,31 @@ impl Client {
         }
     }
 
+    /// Records what a stand-in service received from the server (`suite::push`), as an exchange of its own: status
+    /// 0, `target` naming the service and path, and `body` what the scenario read from the request, with only its
+    /// random parts masked. Both servers of a comparison must send the same.
+    pub fn observe(&self, target: &str, body: Value) {
+        let scenario = self
+            .scenario
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        self.log
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(Exchange {
+                scenario,
+                method: "RECEIVED".into(),
+                target: target.to_owned(),
+                operation: None,
+                status: 0,
+                headers: Vec::new(),
+                body: Some(body),
+                raw: None,
+                problems: Vec::new(),
+            });
+    }
+
     pub fn begin(&self, scenario: &str) {
         scenario.clone_into(&mut self.scenario.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
     }

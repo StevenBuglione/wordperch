@@ -38,6 +38,11 @@ With --oidc, one OpenID Connect stand-in (tests/integration/oidc_provider.py) se
 is pointed at it as an owner does in Admin (PUT /api/v2/admin/sign-in). The descriptor then also has
     "oidc": {"issuer", "client_id", "client_secret", "name", "admin_group", "control"}
 where `control` is the stand-in's URL for choosing the next user and minting logout tokens.
+
+Every server posts what it sends on its own (push messages, the relay's wake-ups, automations) to the stand-ins of
+tests/integration/receivers.py, and runs its push round every two seconds. The descriptor's
+    "receivers": {"control", "outside", "local", "relay_secret"}
+says where they listen. The prepared install already has its VAPID key, so both servers of a pair push with one key.
 """
 from argparse import ArgumentParser
 from hashlib import sha256
@@ -59,6 +64,7 @@ from flutter_contract import reading_server  # noqa: E402
 from intelligence_demo import KAVITA_ACCOUNTS, ROOT, stop  # noqa: E402
 from kavita_contract import WordPerch  # noqa: E402
 from oidc_provider import TestProvider  # noqa: E402
+from receivers import Receivers  # noqa: E402
 
 KINDS = ("kotlin", "rust")
 
@@ -380,6 +386,8 @@ def main():
     # The other reader's libraries don't hold the book, so the reader can lend it to them.
     with reading_server(flutter=True, owner=True, separate_libraries=True, catalog=True) as (wp, book, _):
         tmp, env, kavita = wp.state, dict(wp.env), wp.env["WORDPERCH_KAVITA_URL"]
+        # The server's VAPID key, made once here so every copy pushes with the same one.
+        wp.request("me/push/config", session=wp.reader_session)
         stop(wp.process)
         if arg.reader_admission == "closed":
             env.pop("WORDPERCH_ALLOW_READER_ADMISSION", None)
@@ -387,6 +395,8 @@ def main():
         owner_libraries(tmp, book)
         seeded_jobs(tmp)
         study_rows(tmp)
+        receivers = Receivers().start()
+        env.update(receivers.env())
         fresh, fresh_env, fresh_owner = fresh_install(wp.server, env, tmp)
         plans, fresh_plans = plan(kinds, tmp, env), plan(kinds, fresh, fresh_env)
         processes = []
@@ -399,6 +409,7 @@ def main():
                 "book": book, "kavita": kavita, "kavita_accounts": KAVITA_ACCOUNTS,
                 "reader_admission": arg.reader_admission, "expired_invitation": lapsed,
                 "fresh": {"servers": fresh_servers, "owner_cookie": fresh_owner},
+                "receivers": receivers.describe(),
                 **({"oidc": provider.describe()} if provider else {})}, indent=2) + "\n")
             print(f"serve: {', '.join(s['name'] + ' ' + s['origin'] for s in servers + fresh_servers)}; descriptor {arg.out}",
                   flush=True)
@@ -408,6 +419,7 @@ def main():
                 stop(process)
             if provider:
                 provider.stop()
+            receivers.stop()
 
 
 def describe(kind, origin, state, index, label=""):

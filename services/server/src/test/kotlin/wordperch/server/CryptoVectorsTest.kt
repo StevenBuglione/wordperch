@@ -35,6 +35,8 @@ import wordperch.server.library.installSource
 import wordperch.server.library.memberLinkContext
 import wordperch.server.library.readKey
 import wordperch.server.plugins.PluginSignatures
+import wordperch.server.push.PushMessage
+import wordperch.server.push.WebPush
 import wordperch.server.vault.CredentialVault
 import wordperch.server.vault.VaultSlot
 import java.nio.file.Files
@@ -43,6 +45,9 @@ import java.nio.file.attribute.PosixFilePermissions
 import java.security.GeneralSecurityException
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.security.Signature
+import java.security.interfaces.ECPrivateKey
+import java.security.interfaces.ECPublicKey
 import java.util.Base64
 import java.util.HexFormat
 import kotlin.test.Test
@@ -85,6 +90,175 @@ class CryptoVectorsTest {
         checkAead(aead, rust.getValue("aead").jsonArray)
         checkVault(aead, rust.getValue("vault").jsonObject)
         checkRotation(rust.getValue("rotation").jsonObject, keyset = vectors.getValue("rotation").jsonObject.text("keyset"))
+    }
+
+    /**
+     * Web Push (`tests/fixtures/crypto/webpush.json`, #267): messages Kotlin encrypted with recorded throwaway sender keys
+     * and salts, which must encrypt to the same bytes again, VAPID tokens, topics, keys and decodings; and the `rust`
+     * section's messages and tokens, which Kotlin must open and verify. Every value is deterministic or checked by
+     * verifying, never by the bytes of a random signature, so a JDK update can't change the outcome.
+     */
+    @Test fun `the committed Web Push vectors match Kotlin`() {
+        if (System.getProperty("wordperch.test.writePushVectors") == "true") writePush()
+        val vectors = Json.parseToJsonElement(Files.readString(pushFixture)).jsonObject
+        for (entry in vectors.getValue("messages").jsonArray.map { it.jsonObject }) {
+            val sender = WebPush.keys(WebPush.unb64(entry.text("senderPublic")), WebPush.unb64(entry.text("senderPrivate")))
+            val body = WebPush.encrypt(WebPush.unb64(entry.text("plaintext")), WebPush.unb64(entry.text("uaPublic")),
+                WebPush.unb64(entry.text("auth")), sender, WebPush.unb64(entry.text("salt")))
+            assertEquals(entry.text("body"), WebPush.b64(body), entry.text("use"))
+            assertOpens(entry, entry.text("body"))
+        }
+        for (entry in vectors.getValue("contentKeys").jsonArray.map { it.jsonObject }) {
+            val (cek, nonce) = WebPush.contentKeys(WebPush.unb64(entry.text("shared")), WebPush.unb64(entry.text("auth")),
+                WebPush.unb64(entry.text("uaPublic")), WebPush.unb64(entry.text("asPublic")), WebPush.unb64(entry.text("salt")))
+            assertEquals(entry.text("cek"), WebPush.b64(cek)); assertEquals(entry.text("nonce"), WebPush.b64(nonce))
+        }
+        val vapid = vectors.getValue("vapid").jsonObject
+        val keys = WebPush.keys(WebPush.unb64(vapid.text("public")), WebPush.unb64(vapid.text("private")))
+        for (entry in vapid.getValue("tokens").jsonArray.map { it.jsonObject }) checkVapid(entry, keys)
+        for (entry in vectors.getValue("topics").jsonArray.map { it.jsonObject }) assertEquals(entry.text("topic"), pushTopic(entry.text("id")))
+        for (entry in vectors.getValue("publicKeys").jsonArray.map { it.jsonObject }) {
+            assertEquals(entry.getValue("valid").jsonPrimitive.boolean, runCatching { WebPush.publicKey(WebPush.unb64(entry.text("key"))) }.isSuccess, entry.text("key"))
+        }
+        for (entry in vectors.getValue("decodings").jsonArray.map { it.jsonObject }) {
+            val decoded = runCatching { WebPush.unb64(entry.text("text")) }.getOrNull()?.let(hex::formatHex)
+            assertEquals(entry["hex"]?.jsonPrimitive?.contentOrNullText(), decoded, entry.text("text"))
+        }
+        for (entry in vectors.getValue("pushMessages").jsonArray.map { it.jsonObject }) {
+            val message = Json.decodeFromString(PushMessage.serializer(), entry.text("json"))
+            assertEquals(entry.text("json"), pushJson.encodeToString(PushMessage.serializer(), message))
+        }
+        val rust = vectors["rust"]?.jsonObject
+            ?: fail("webpush.json has no `rust` section: make the Rust vectors again (docs/contributing/rust.md)")
+        for (entry in rust.getValue("messages").jsonArray.map { it.jsonObject }) assertOpens(entry, entry.text("body"))
+        for (entry in rust.getValue("tokens").jsonArray.map { it.jsonObject }) checkVapid(entry, keys)
+    }
+
+    private val pushFixture = Path.of(System.getProperty("wordperch.projectRoot")).resolve("tests/fixtures/crypto/webpush.json")
+    /** PushSender's message encoding. */
+    private val pushJson = Json { encodeDefaults = false }
+
+    private fun kotlinx.serialization.json.JsonPrimitive.contentOrNullText(): String? = if (this is kotlinx.serialization.json.JsonNull) null else content
+
+    /** The device's side: the recorded device keys open the message to the recorded plaintext. */
+    private fun assertOpens(entry: JsonObject, body: String) {
+        val device = WebPush.keys(WebPush.unb64(entry.text("uaPublic")), WebPush.unb64(entry.text("uaPrivate")))
+        assertEquals(entry.text("plaintext"), WebPush.b64(WebPush.decrypt(WebPush.unb64(body), device, WebPush.unb64(entry.text("auth")))))
+    }
+
+    /** A push service's side: the token's claims are the ones Kotlin writes and its signature verifies under the key it names. */
+    private fun checkVapid(entry: JsonObject, keys: java.security.KeyPair) {
+        val header = entry.text("header")
+        val made = WebPush.vapid(keys, entry.text("audience"), entry.text("subject"), entry.text("now").toLong())
+        val signed = { h: String -> h.substringAfter("vapid t=").substringBeforeLast(".") }
+        assertEquals(signed(made), signed(header))
+        assertEquals(made.substringAfter(", k="), header.substringAfter(", k="))
+        val raw = WebPush.unb64(header.substringAfter("vapid t=").substringBefore(", k=").substringAfterLast("."))
+        assertEquals(64, raw.size)
+        fun der(part: ByteArray): ByteArray { val v = java.math.BigInteger(1, part).toByteArray(); return byteArrayOf(2, v.size.toByte()) + v }
+        val body = der(raw.copyOfRange(0, 32)) + der(raw.copyOfRange(32, 64))
+        val signature = byteArrayOf(0x30, body.size.toByte()) + body
+        val key = WebPush.publicKey(WebPush.unb64(header.substringAfter(", k=")))
+        assertTrue(Signature.getInstance("SHA256withECDSA").run { initVerify(key); update(signed(header).encodeToByteArray()); verify(signature) }, header)
+    }
+
+    /** PushSender.topic. */
+    private fun pushTopic(id: String) = WebPush.b64(MessageDigest.getInstance("SHA-256").digest(id.encodeToByteArray())).take(32)
+
+    private fun writePush() {
+        val random = SecureRandom()
+        fun bytes(size: Int) = ByteArray(size).also(random::nextBytes)
+        fun raw(keys: java.security.KeyPair) = WebPush.raw(keys.public as ECPublicKey) to WebPush.raw(keys.private as ECPrivateKey)
+        val vapid = WebPush.newKeys()
+        val vectors = buildJsonObject {
+            put("note", "Every key here is a THROWAWAY made for this fixture by WordPerch's Kotlin code (push/WebPush.kt); the RFC 8291 " +
+                "example is the RFC's own. Made by CryptoVectorsTest; the `rust` section by the wordperch-crypto crate. See docs/contributing/rust.md.")
+            putJsonArray("messages") {
+                val rfc = WebPush.unb64("V2hlbiBJIGdyb3cgdXAsIEkgd2FudCB0byBiZSBhIHdhdGVybWVsb24")
+                addJsonObject {
+                    put("use", "RFC 8291 appendix A")
+                    put("plaintext", WebPush.b64(rfc))
+                    put("uaPublic", "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4")
+                    put("uaPrivate", "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94")
+                    put("auth", "BTBZMqHH6r4Tts7J_aSIgg")
+                    put("senderPublic", "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8")
+                    put("senderPrivate", "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw")
+                    put("salt", "DGv6ra1nlYgDCS1FRnbzlw")
+                    put("body", WebPush.b64(WebPush.encrypt(rfc, WebPush.unb64("BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"),
+                        WebPush.unb64("BTBZMqHH6r4Tts7J_aSIgg"), WebPush.keys(WebPush.unb64("BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8"),
+                        WebPush.unb64("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw")), WebPush.unb64("DGv6ra1nlYgDCS1FRnbzlw"))))
+                }
+                val test = pushJson.encodeToString(PushMessage.serializer(), PushMessage("test-1700000000", "test", "Alerts work on Pixel 8",
+                    "News from your server will arrive here, even while WordPerch is closed.", null, 1_700_000_000))
+                for ((use, plain) in listOf(
+                    "a test message" to test.encodeToByteArray(),
+                    "empty" to ByteArray(0),
+                    "the largest message" to bytes(WebPush.MAX_PLAINTEXT),
+                    "text that isn't ASCII" to "Dune ist da ✓ — „neu“".encodeToByteArray(),
+                )) addJsonObject {
+                    val (uaPublic, uaPrivate) = raw(WebPush.newKeys())
+                    val sender = WebPush.newKeys()
+                    val (senderPublic, senderPrivate) = raw(sender)
+                    val auth = bytes(16); val salt = bytes(16)
+                    put("use", use); put("plaintext", WebPush.b64(plain))
+                    put("uaPublic", WebPush.b64(uaPublic)); put("uaPrivate", WebPush.b64(uaPrivate)); put("auth", WebPush.b64(auth))
+                    put("senderPublic", WebPush.b64(senderPublic)); put("senderPrivate", WebPush.b64(senderPrivate)); put("salt", WebPush.b64(salt))
+                    put("body", WebPush.b64(WebPush.encrypt(plain, uaPublic, auth, sender, salt)))
+                }
+            }
+            putJsonArray("contentKeys") {
+                addJsonObject {
+                    val shared = bytes(32); val auth = bytes(16); val salt = bytes(16)
+                    val ua = WebPush.raw(WebPush.newKeys().public as ECPublicKey); val sender = WebPush.raw(WebPush.newKeys().public as ECPublicKey)
+                    val (cek, nonce) = WebPush.contentKeys(shared, auth, ua, sender, salt)
+                    put("shared", WebPush.b64(shared)); put("auth", WebPush.b64(auth)); put("uaPublic", WebPush.b64(ua))
+                    put("asPublic", WebPush.b64(sender)); put("salt", WebPush.b64(salt)); put("cek", WebPush.b64(cek)); put("nonce", WebPush.b64(nonce))
+                }
+            }
+            putJsonObject("vapid") {
+                val (public, private) = raw(vapid)
+                put("public", WebPush.b64(public)); put("private", WebPush.b64(private))
+                putJsonArray("tokens") {
+                    for ((audience, subject, now) in listOf(
+                        Triple("https://fcm.googleapis.com", "mailto:wordperch@localhost", 1_700_000_000L),
+                        Triple("http://192.168.1.20:8080", "https://books.example.org", 0L),
+                        Triple("https://push.example:4443", "mailto:\"Owner\" <owner@example.org>\u0001", 1_765_000_000L),
+                    )) addJsonObject {
+                        put("audience", audience); put("subject", subject); put("now", now.toString())
+                        put("header", WebPush.vapid(vapid, audience, subject, now))
+                    }
+                }
+            }
+            putJsonArray("topics") {
+                for (id in listOf("test-1700000000", "inbox-1700000123", "book:7f9c", "", "ünïcödé ✓"))
+                    addJsonObject { put("id", id); put("topic", pushTopic(id)) }
+            }
+            putJsonArray("publicKeys") {
+                val good = WebPush.raw(WebPush.newKeys().public as ECPublicKey)
+                val p = hex.parseHex("ffffffff00000001000000000000000000000000ffffffffffffffffffffffff")
+                fun key(bytes: ByteArray) = addJsonObject { put("key", WebPush.b64(bytes)); put("valid", runCatching { WebPush.publicKey(bytes) }.isSuccess) }
+                key(good)
+                key(good.copyOf().also { it[64] = (it[64].toInt() xor 1).toByte() })
+                key(good.copyOf().also { it[0] = 2 })
+                key(good.copyOf(64))
+                key(byteArrayOf(4) + p + good.copyOfRange(33, 65))
+                key(byteArrayOf(4) + ByteArray(32) + good.copyOfRange(33, 65))
+                key(ByteArray(65).also { it[0] = 4 })
+            }
+            putJsonArray("decodings") {
+                for (text in listOf("AQ", "AQ==", " AQ \n", "AR", "A", "A+", "A/", "-_8", "AQ=A", "", "\u2003AQ\u2003", "AQ\u001f"))
+                    addJsonObject { put("text", text); put("hex", runCatching { WebPush.unb64(text) }.getOrNull()?.let(hex::formatHex)) }
+            }
+            putJsonArray("pushMessages") {
+                for (message in listOf(
+                    PushMessage("test-1700000000", "test", "Alerts work on Pixel", "News from your server will arrive here, even while WordPerch is closed.", null, 1_700_000_000),
+                    PushMessage("book-7f9c", "book", "“Dune” is in your library", "Frank Herbert \"quoted\" \\ \u0007", "7f9c", 1_700_000_001),
+                    PushMessage("inbox-1700000002", "inbox", "4 new things in your Inbox", "</script> ✓", null, 1_700_000_002),
+                )) addJsonObject { put("json", pushJson.encodeToString(PushMessage.serializer(), message)) }
+            }
+        }
+        Files.createDirectories(pushFixture.parent)
+        Files.writeString(pushFixture, Json { prettyPrint = true; prettyPrintIndent = "  " }.encodeToString(JsonObject.serializer(), vectors) + "\n")
     }
 
     // Checks

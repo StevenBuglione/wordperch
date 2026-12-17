@@ -27,6 +27,7 @@ mod owner;
 mod pairing;
 pub mod prepare;
 mod principals;
+mod push;
 mod reading;
 mod recovery;
 mod settings;
@@ -237,6 +238,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(opds::scenarios());
     // Late: they leave the book with an edition of each format (see `prepare`).
     all.extend(prepare::scenarios());
+    all.extend(push::scenarios());
     // Last: they leave the reading-app and sign-in buckets empty for up to a minute.
     all.push(opds::limit_scenario());
     all.extend(limits::scenarios());

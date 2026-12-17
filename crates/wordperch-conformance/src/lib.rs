@@ -13,6 +13,7 @@ pub mod compare;
 pub mod contract;
 pub mod database;
 pub mod load;
+pub mod receivers;
 pub mod suite;
 
 use std::path::{Path, PathBuf};
@@ -47,6 +48,22 @@ pub struct Descriptor {
     /// One more server of each kind on a fresh install: claimed, with no library yet.
     #[serde(default)]
     pub fresh: Option<Fresh>,
+    /// The stand-ins for the services servers post to on their own (`tests/integration/receivers.py`).
+    #[serde(default)]
+    pub receivers: Option<Receivers>,
+}
+
+/// Where the stand-in push services, relay, webhooks and Readwise listen, and how to drive them.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Receivers {
+    /// The control interface: recorded requests and the answers to give.
+    pub control: String,
+    /// The listener on this machine's network address: push services and webhooks.
+    pub outside: String,
+    /// The loopback listener: the relay (`{local}/relay/`) and Readwise.
+    pub local: String,
+    /// The secret the servers' relay client sends.
+    pub relay_secret: String,
 }
 
 /// The fresh install's servers, in the same order as [`Descriptor::servers`], and its owner's session cookie.

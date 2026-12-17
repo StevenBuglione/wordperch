@@ -33,6 +33,7 @@ mod oidc;
 mod opds;
 mod owner;
 mod prepare;
+mod push;
 mod reading;
 mod reading_apps;
 mod sessions;
@@ -85,6 +86,10 @@ pub struct ApiConfig {
     /// servers check them against this one ID: a lease either takes holds for the other, and none survives a restart
     /// of the front door.
     pub boot: String,
+    /// How the server delivers push (`WORDPERCH_PUSH_*`), and how often the push round runs: every minute, or
+    /// `WORDPERCH_PUSH_ROUND_SECONDS` in tests.
+    pub push: wordperch_notify::sender::Options,
+    pub push_round: std::time::Duration,
 }
 
 /// The routes Rust answers, and what they share.
@@ -171,6 +176,7 @@ enum Route {
     Metadata(metadata::Route),
     ReadingApps(reading_apps::Route),
     Opds(opds::Route),
+    Push(push::Route),
 }
 
 impl Route {
@@ -283,6 +289,7 @@ impl Api {
         prepare::start(self);
         jobs::spawn(self);
         study::spawn_sweep(self);
+        push::spawn(self);
     }
 
     /// The loopback router for Kotlin's calls to the front door (`/internal/prepare`), with the secret they carry.
@@ -380,6 +387,7 @@ impl Api {
             Route::Metadata(route) => metadata::serve(self, request, route).await,
             Route::ReadingApps(route) => reading_apps::serve(self, request, route).await,
             Route::Opds(route) => opds::serve(self, request, route).await,
+            Route::Push(route) => push::serve(self, request, route).await,
         }?;
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),
@@ -446,6 +454,7 @@ impl Api {
             (method, local) if local.starts_with("admin/works/") || local.starts_with("admin/libraries") => {
                 Route::Owner(owner::route(method, local)?)
             }
+            (method, local) if local.starts_with("me/push/") => Route::Push(push::route(method, local)?),
             (method, local) if local.starts_with("admin/jobs") || local == "jobs" || local == "display/jobs" => {
                 Route::Jobs(jobs::route(method, local)?)
             }

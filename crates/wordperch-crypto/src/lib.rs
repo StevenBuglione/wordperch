@@ -10,8 +10,9 @@
 //! - [`vault`]: the per-reader credential vault's data keys and sealed secrets.
 //! - [`tokens`]: token verifiers, digests, HMAC signatures and random tokens.
 //!
-//! Still to come, with the routes that need them: Web Push encryption and VAPID signing (M7), and ed25519 plugin
-//! signatures (M9). The study-operation HMAC in `StudyOperations.kt` uses a key made fresh in each process, so it needs
+//! - [`webpush`]: Web Push message encryption and VAPID signing.
+//!
+//! Still to come, with the routes that need them: ed25519 plugin signatures (M9). The study-operation HMAC in `StudyOperations.kt` uses a key made fresh in each process, so it needs
 //! no compatibility.
 //!
 //! `tests/fixtures/crypto/vectors.json` holds vectors made by the Kotlin code with a throwaway key, and Rust-made
@@ -26,6 +27,7 @@ mod gcm;
 pub mod tink;
 pub mod tokens;
 pub mod vault;
+pub mod webpush;
 
 pub use error::Error;
 pub use tink::{Aead, Keyset};

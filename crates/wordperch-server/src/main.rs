@@ -131,13 +131,15 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         local_model: std::env::var("WORDPERCH_LOCAL_OLLAMA_MODEL").is_ok_and(|m| !m.trim().is_empty()),
         // Set once the front door makes this start's boot ID (see `serve`).
         boot: String::new(),
+        push: wordperch_http::PushOptions::read(&raw, public).map_err(anyhow::Error::msg)?,
+        push_round: wordperch_http::push_round_every(&raw).map_err(anyhow::Error::msg)?,
     })
 }
 
 /// `WORDPERCH_KOTLIN_OFF` for the Kotlin child: what the environment already switches off, plus the runners Rust runs
 /// instead while it answers its routes: providers' sessions, the active library's catalogue syncs, recording the
 /// covers readers open on the sign-in wall (N5-1: the front door records every cover either server serves), preparing
-/// books and drawing their pages, and backup jobs.
+/// books and drawing their pages, backup jobs, and the push round.
 fn kotlin_off(rust_routes: bool) -> Option<String> {
     let set = std::env::var("WORDPERCH_KOTLIN_OFF").unwrap_or_default();
     let mut names: Vec<&str> = set.split(',').map(str::trim).filter(|n| !n.is_empty()).collect();
@@ -148,6 +150,7 @@ fn kotlin_off(rust_routes: bool) -> Option<String> {
         "originals",
         "pdf-pages-runs",
         "backup-runs",
+        "push",
     ] {
         if rust_routes && !names.contains(&runner) {
             names.push(runner);
@@ -289,6 +292,8 @@ mod tests {
             catalog_syncs: true,
             local_model: false,
             boot: String::new(),
+            push: wordperch_http::PushOptions::read(&|_| None, "").unwrap(),
+            push_round: std::time::Duration::from_secs(60),
         });
         let boot = share_boot(&mut api).unwrap();
         assert_eq!(api.unwrap().boot, boot);
