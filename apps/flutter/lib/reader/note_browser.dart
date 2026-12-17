@@ -172,6 +172,8 @@ class NoteBrowser extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = displayOf(context), tv = d.couch, w = context.words;
+    final waiting = tv ? 0 : session.notes.queue?.waiting.length ?? 0;
+    final reviews = session.notebook.reviews?.storage.items.length ?? 0;
     final count = index.visible.length,
         multiple = index.catalog.sources.length > 1;
     Widget filter(String label, bool books, bool on) => Expanded(
@@ -251,7 +253,26 @@ class NoteBrowser extends StatelessWidget {
                 open,
                 session: session,
                 chosen: chosen,
-                leading: leading,
+                leading: waiting == 0 && reviews == 0
+                    ? leading
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (reviews > 0)
+                            text(
+                              w.notesReviewsWaiting(reviews, reviews),
+                              tv ? 23 : 14,
+                              color: muted,
+                            ),
+                          if (waiting > 0)
+                            text(
+                              w.notesNotesWaiting(waiting, waiting),
+                              14,
+                              color: muted,
+                            ),
+                          ?leading,
+                        ],
+                      ),
                 selected: split ? focus : null,
                 onHover: tv ? peek : null,
               ),

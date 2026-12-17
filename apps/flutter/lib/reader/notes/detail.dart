@@ -49,6 +49,7 @@ class NoteDetail extends StatelessWidget {
         tv = d.couch,
         t = Tones.of(context),
         w = context.words;
+    final queue = tv ? null : session.notes.queue;
     final pinned = index.pins.ids.contains(note.id);
     final split = back == null;
     final kind = note.entry.format != EntryFormat.note
@@ -146,6 +147,19 @@ class NoteDetail extends StatelessWidget {
                               color: muted,
                               lines: 1,
                             ),
+                            if (queue != null && queue.contains(note.id))
+                              Semantics(
+                                container: true,
+                                liveRegion: true,
+                                child: text(
+                                  queue.conflict(note.id) == null
+                                      ? w.notesWaitingToSync
+                                      : w.notesChangedElsewhere,
+                                  14,
+                                  color: muted,
+                                  lines: d.short ? 1 : 2,
+                                ),
+                              ),
                           ],
                         ),
                       ),

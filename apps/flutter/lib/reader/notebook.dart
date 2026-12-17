@@ -295,7 +295,9 @@ class NotebookPageState extends State<NotebookPage> {
       search.clear();
       index.narrow(NoteFilter.all, null);
       index.query('');
-      widget.session.refresh();
+      if (widget.session.notes.queue?.contains(id!) != true) {
+        widget.session.refresh();
+      }
       select({'id': id});
     }
   }

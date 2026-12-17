@@ -542,10 +542,18 @@ tools/dev/flutter-native emulator
 tools/dev/flutter-native emulator-upgrade
 tools/dev/gradlew :apps:android:assembleDebug
 tools/dev/lock emulator-phone -- python3 tests/integration/flutter_native.py upgrade
+tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_editor.py phone
+tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_editor.py tablet
 tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv
 ```
 
 Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The upgrade APK deliberately uses the existing ID and debug key. Use that variant only on a disposable emulator. It must never be distributed. The test upgrades a Kotlin debug installation in place, restarts, rolls back, signs in again, then upgrades again. The phone fixture enables Reduce transparency before first launch because rendering the old Kotlin glass shader with SwiftShader crashed the API 36 emulator during rollback. It verifies the saved-book file and preference index before and after rollback, that the setting survives and that the Kotlin Home screen offers Start Focus after rollback. Full-transparency device checks remain separate. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
+
+### Interrupted Notebook edits
+
+The Android editor checks use disposable API 36 Pixel 6 and Pixel Tablet profiles, a loopback server, synthetic passages and the preview APK. Type two lines across a rotation using both the accessible field and AppFlowy. Verify the displayed paragraphs, stored text and UTF-16 quote length. Remove the emulator’s connection to the fixture, edit a note and check the reader-scoped queue and waiting status. Stop the app, reconnect and verify exactly one revision with unchanged passage anchors. Synthetic screenshots stay in the ignored `apps/flutter/build/native/editor` directory. ADB input and Flutter key events cannot qualify a physical keyboard or a screen reader.
+
+On the web, `tests/integration/flutter_queues.py` also checks the saved edit, sync count and comparison prompt after a competing change. Keep the last loaded entries visible through a temporary connection failure. Reconcile the server copy when the queue shrinks, and clear remote rows on an authorization failure.
 
 ### Android release startup
 

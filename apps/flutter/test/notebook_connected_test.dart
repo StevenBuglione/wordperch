@@ -7,12 +7,14 @@ import 'package:http/testing.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/notes.dart';
 import 'package:wordperch_playground/data/notebook.dart';
+import 'package:wordperch_playground/data/offline/notes.dart';
 import 'package:wordperch_playground/domain/study_entry.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/application.dart';
 import 'package:wordperch_playground/reader/notebook_index.dart';
 import 'library_test.dart' show click;
 import 'reader_ui_test.dart' show fixture;
+import 'queue_fixture.dart';
 import 'review_test.dart' show button;
 
 const entry = <String, dynamic>{
@@ -31,6 +33,65 @@ const entry = <String, dynamic>{
   'revision': 1,
 };
 void main() {
+  test(
+    'offline edits keep the passage until sync, then refresh the reader index',
+    () async {
+      var code = 200;
+      var pages = 0;
+      var saved = {...entry};
+      final api = fixture(
+        intercept: (r) async {
+          if (!r.url.path.endsWith('/notebook')) return null;
+          pages++;
+          return http.Response(
+            jsonEncode({
+              'notes': [saved],
+            }),
+            code,
+          );
+        },
+      );
+      addTearDown(api.close);
+      final queue = NoteQueue(MemoryStore(), 'reader', () async => true, (
+        op,
+      ) async {
+        saved = {
+          ...saved,
+          'body': op['body'],
+          'revision': 2,
+          'bookTitle': 'Updated title',
+        };
+        return saved;
+      });
+      addTearDown(queue.dispose);
+      final notes = Annotations(api, 'reader')..queue = queue;
+      final index = NotebookIndex(Notebook(notes));
+      addTearDown(index.dispose);
+      await index.load();
+      code = 503;
+      await queue.change('test', 'n', 'Edited offline', 1, 'A good thought');
+      await Future<void>.delayed(Duration.zero);
+      expect(index.visible.single['body'], 'Edited offline');
+      expect(pages, 1);
+      index.reset();
+      await index.load();
+      expect(index.error, isA<ApiFailure>());
+      expect(index.visible.single['quote'], entry['quote']);
+      expect(index.visible.single['body'], 'Edited offline');
+      code = 200;
+      await queue.send();
+      await Future<void>.delayed(Duration.zero);
+      expect(pages, 3);
+      expect(index.error, isNull);
+      expect(index.visible.single['bookTitle'], 'Updated title');
+      expect(index.visible.single['revision'], 2);
+      code = 403;
+      index.reset();
+      await index.load();
+      expect(index.visible, isEmpty);
+    },
+  );
+
   test('study formats keep the Kotlin marker and multi-paragraph question', () {
     for (final raw in [
       'A note #flashcard',

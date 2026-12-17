@@ -24,9 +24,11 @@ def free_pair():
 
 
 @contextmanager
-def emulator_app(tmp, *, tv, apk=APK):
+def emulator_app(tmp, *, tv, apk=APK, tablet=False):
+    if tv and tablet:
+        raise ValueError("Choose one device class")
     image = "android-tv" if tv else "default"
-    profile = "tv_1080p" if tv else "pixel_6"
+    profile = "tv_1080p" if tv else "pixel_tablet" if tablet else "pixel_6"
     sdk = Path(os.environ.get("ANDROID_HOME", ROOT / ".android-sdk/libexec/android-sdk")).resolve()
     manager = next((sdk / "cmdline-tools").glob("*/bin/avdmanager"), None)
     if not manager or not apk.is_file():
