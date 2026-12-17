@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/access.dart';
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/api/models.g.dart'
+    show CredentialList;
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/vault.dart';
 import 'package:wordperch_playground/presets.dart';
@@ -26,14 +28,25 @@ const _model = {
   'title': 'Codex sign-in',
   'state': 'expired',
   'handle': 'opaque-sign-in',
+  'createdAt': 1,
+  'updatedAt': 1,
 };
 const _status = {
   'slots': [_library],
   'credentials': [
-    {..._library, 'handle': 'opaque-library', 'state': 'needs_relink'},
+    {
+      ..._library,
+      'handle': 'opaque-library',
+      'state': 'needs_relink',
+      'createdAt': 1,
+      'updatedAt': 1,
+    },
     {
       'kind': 'library',
       'provider': 'member-14',
+      'method': 'api_key',
+      'createdAt': 1,
+      'updatedAt': 1,
       'title': 'Other library',
       'handle': 'other',
       'state': 'linked',
@@ -43,7 +56,7 @@ const _status = {
 };
 void main() {
   test('Do not offer a second row for a provider or a shared credential', () {
-    final list = VaultList(_status);
+    final list = VaultList(CredentialList.fromJson(_status));
     expect(list.retired([]).single.title, 'Codex sign-in');
     expect(
       list.retired([
@@ -107,7 +120,9 @@ void main() {
           'role': 'reader',
         }),
       );
-      final retired = VaultList(_status).retired([]).single;
+      final retired = VaultList(
+        CredentialList.fromJson(_status),
+      ).retired([]).single;
       Future<void> mount(bool manage) async {
         await t.pumpWidget(
           MaterialApp(

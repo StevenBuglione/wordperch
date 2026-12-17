@@ -1,17 +1,18 @@
 import 'api.dart';
-import 'discovery.dart' show items;
+import 'api/calls.g.dart';
+import 'api/models.g.dart';
 
 /// The reader vault returns status only. Neither keys nor handles are
 /// presentation data. Display tokens can read status but cannot mutate.
 class VaultEntry {
-  VaultEntry._(Json v)
-    : _handle = v['handle'] as String,
-      kind = v['kind'] as String,
-      provider = v['provider'] as String,
-      title = v['title'] as String,
-      state = v['state'] as String,
-      lastUsed = v['lastUsedAt'] as int?,
-      label = v['label'] as String?;
+  VaultEntry._(CredentialStatus v)
+    : _handle = v.handle,
+      kind = v.kind.wire,
+      provider = v.provider,
+      title = v.title,
+      state = v.state.wire,
+      lastUsed = v.lastUsedAt,
+      label = v.label;
   final String _handle, kind, provider, title, state;
   final String? label;
   final int? lastUsed;
@@ -25,13 +26,13 @@ class VaultEntry {
 }
 
 class VaultList {
-  VaultList(Json data)
-    : _entries = items(data, 'credentials').map(VaultEntry._).toList(),
-      acceptsKavita = items(data, 'slots').any(
+  VaultList(CredentialList data)
+    : _entries = data.credentials.map(VaultEntry._).toList(),
+      acceptsKavita = data.slots.any(
         (s) =>
-            s['kind'] == 'library' &&
-            s['provider'] == 'kavita' &&
-            s['method'] == 'api_key',
+            s.kind == CredentialSlotKind.library &&
+            s.provider == 'kavita' &&
+            s.method == CredentialSlotMethod.apiKey,
       );
   final List<VaultEntry> _entries;
   final bool acceptsKavita;
@@ -56,17 +57,17 @@ class ReaderVault {
   final Api api;
   final String reader;
   Future<VaultList> list() async =>
-      VaultList(await api.get(Operation.listCredentials, reader: reader));
+      VaultList(await ApiCalls(api).listCredentials(reader: reader));
   Future<void> linkKavita(VaultList seen, String key) async {
     if (api.isDisplay || !seen.acceptsKavita) {
       throw const ApiFailure(403, 'reader_required');
     }
     if (key.trim().isEmpty) throw const ApiFailure(400, 'invalid_credential');
-    await api.call(
-      Operation.linkCredential,
+    await ApiCalls(api).linkCredential(
       reader: reader,
-      path: const {'kind': 'library', 'provider': 'kavita'},
-      body: {'secret': key.trim()},
+      kind: 'library',
+      provider: 'kavita',
+      body: CredentialInput(secret: key.trim()),
     );
   }
 
@@ -76,11 +77,7 @@ class ReaderVault {
         !RegExp(r'^[a-zA-Z0-9_-]{1,64}$').hasMatch(entry._handle)) {
       throw const ApiFailure(403, 'reader_required');
     }
-    await api.call(
-      Operation.removeCredential,
-      reader: reader,
-      path: {'handle': entry._handle},
-    );
+    await ApiCalls(api).removeCredential(reader: reader, handle: entry._handle);
     if (entry.kavita) await api.forgetRevokedSession();
   }
 }
