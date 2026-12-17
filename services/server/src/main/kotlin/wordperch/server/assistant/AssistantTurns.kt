@@ -112,10 +112,10 @@ import java.util.UUID
     val expiresAt: Long,
 )
 
-private val paceRegex = Regex("""(?i)\b(?:(?:set\s+pace|pace|wpm)\s*(?:to)?\s*(\d{2,4})|(\d{2,4})\s*wpm)\b""")
-private val chapterRegex = Regex("""(?i)\bchapter\s+(\d{1,3})\b""")
-private val ordinalWords = mapOf("first" to 1, "1st" to 1, "one" to 1, "1" to 1, "second" to 2, "2nd" to 2, "two" to 2, "2" to 2, "third" to 3, "3rd" to 3, "three" to 3, "3" to 3)
-private val ordinalRegex = Regex("""(?i)\b(?:the\s+)?(first|1st|one|second|2nd|two|third|3rd|three|[1-9])\b""")
+internal val paceRegex = Regex("""(?i)\b(?:(?:set\s+pace|pace|wpm)\s*(?:to)?\s*(\d{2,4})|(\d{2,4})\s*wpm)\b""")
+internal val chapterRegex = Regex("""(?i)\bchapter\s+(\d{1,3})\b""")
+internal val ordinalWords = mapOf("first" to 1, "1st" to 1, "one" to 1, "1" to 1, "second" to 2, "2nd" to 2, "two" to 2, "2" to 2, "third" to 3, "3rd" to 3, "three" to 3, "3" to 3)
+internal val ordinalRegex = Regex("""(?i)\b(?:the\s+)?(first|1st|one|second|2nd|two|third|3rd|three|[1-9])\b""")
 
 internal fun executeAssistantTurn(
     db: Connection,

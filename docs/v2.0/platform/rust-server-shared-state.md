@@ -142,6 +142,8 @@ The AI tasks that Home editions record (S20, S21) must follow whichever process 
 
 AI usage limits (`ai_operation`) are checked and recorded in one transaction. They need nothing.
 
+The reader's no-model Intelligence (slice 1: X-Ray's index, debriefs, recap scopes, the notes search, the assistant's rule-based turns and clearing the ask history) reads and writes rows only: pending choices and kept replies are `assistant_turn` rows, the search index is `note_search_fts`. Only `DELETE /api/v2/me/ask-history` touches Kotlin's memory, so the front door calls hook `study` with the reader before it deletes (S23). Kotlin's own clearing also deletes the unfinished `ai_operation` rows of the tickets it drops; the front door can't know them, so a run Kotlin has in flight keeps its row until it settles.
+
 The OpenUI parser (`wordperch-openui`, slice 4) keeps nothing: `ReadingUi`'s catalogue and forms are constants in both servers, and each program is read on its own. It needs no hook.
 
 ### Plugins (M9)

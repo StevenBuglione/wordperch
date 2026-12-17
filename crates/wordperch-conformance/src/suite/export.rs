@@ -129,6 +129,8 @@ fn export(cx: &Context<'_>) -> anyhow::Result<()> {
         "reading.csv",
         "chapters.csv",
         "goodreads.csv",
+        // The model runs `serve.py` seeds (`assistant_rows`).
+        "intelligence.json",
         "ask.json",
         "wordperch.json",
     ];
@@ -191,7 +193,14 @@ fn choices(cx: &Context<'_>) -> anyhow::Result<()> {
 
     let one = fetch(json!({"book": cx.book, "reading": false}))?;
     ensure!(
-        names(&one)? == ["README.txt", "notes.md", "ask.json", "wordperch.json"],
+        names(&one)?
+            == [
+                "README.txt",
+                "notes.md",
+                "intelligence.json",
+                "ask.json",
+                "wordperch.json"
+            ],
         "{:?}",
         names(&one)?
     );

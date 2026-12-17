@@ -204,7 +204,7 @@ async fn write_request<T: serde::de::DeserializeOwned>(
 }
 
 /// The reader's edition of `book` (`loadEditionSummaries`' choice), or the book prepared now when it has none.
-async fn edition(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<String, Stop> {
+pub(super) async fn edition(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<String, Stop> {
     let (p, b) = (reader.grant.id.clone(), book.to_owned());
     let found = api
         .db(move |store| store.read(|db| Ok(notes::edition_for(db, &p, &b)?)))

@@ -3073,6 +3073,7 @@ dependencies = [
 name = "wordperch-domain"
 version = "0.0.0"
 dependencies = [
+ "serde",
  "serde_json",
  "unicode-general-category",
  "workspace-hack",
@@ -3104,6 +3105,7 @@ dependencies = [
  "wordperch-content",
  "wordperch-crypto",
  "wordperch-domain",
+ "wordperch-intelligence",
  "wordperch-jobs",
  "wordperch-kavita",
  "wordperch-library",
@@ -3121,6 +3123,15 @@ dependencies = [
 name = "wordperch-intelligence"
 version = "0.0.0"
 dependencies = [
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "wordperch-accounts",
+ "wordperch-content",
+ "wordperch-domain",
+ "wordperch-library",
+ "wordperch-reading",
+ "wordperch-study",
  "workspace-hack",
 ]
 

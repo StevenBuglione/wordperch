@@ -30,6 +30,7 @@ tracing = "0.1"
 wordperch-accounts = { path = "../wordperch-accounts" }
 wordperch-content = { path = "../wordperch-content" }
 wordperch-crypto = { path = "../wordperch-crypto" }
+wordperch-intelligence = { path = "../wordperch-intelligence" }
 wordperch-domain = { path = "../wordperch-domain" }
 wordperch-jobs = { path = "../wordperch-jobs" }
 wordperch-kavita = { path = "../wordperch-kavita" }

@@ -127,6 +127,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 error("400"),
                 error("401"),
                 error("404"),
+                error("422"),
                 error("503"),
             ],
             display: Display::No,

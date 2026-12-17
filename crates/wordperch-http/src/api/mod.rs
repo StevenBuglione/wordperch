@@ -13,6 +13,7 @@
 mod account;
 mod admission;
 mod annotations;
+mod assistant;
 mod automations;
 mod book;
 mod books;
@@ -181,6 +182,7 @@ enum Route {
     Opds(opds::Route),
     Push(push::Route),
     Automations(automations::Route),
+    Assistant(assistant::Route),
 }
 
 impl Route {
@@ -394,6 +396,7 @@ impl Api {
             Route::Opds(route) => opds::serve(self, request, route).await,
             Route::Push(route) => push::serve(self, request, route).await,
             Route::Automations(route) => automations::serve(self, request, route).await,
+            Route::Assistant(route) => assistant::serve(self, request, route).await,
         }?;
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),
@@ -468,6 +471,9 @@ impl Api {
                 Route::Jobs(jobs::route(method, local)?)
             }
             (method, local) if study::route(method, local).is_some() => Route::Study(study::route(method, local)?),
+            (method, local) if assistant::route(method, local).is_some() => {
+                Route::Assistant(assistant::route(method, local)?)
+            }
             (method, local) if metadata::route(method, local).is_some() => {
                 Route::Metadata(metadata::route(method, local)?)
             }

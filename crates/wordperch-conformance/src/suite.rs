@@ -10,6 +10,7 @@
 
 mod admission;
 mod annotations;
+mod assistant;
 mod automations;
 mod books;
 mod catalog;
@@ -237,6 +238,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(study::scenarios());
     all.extend(metadata::scenarios());
     all.extend(opds::scenarios());
+    all.extend(assistant::scenarios());
     // Late: they leave the book with an edition of each format (see `prepare`).
     all.extend(prepare::scenarios());
     all.extend(push::scenarios());

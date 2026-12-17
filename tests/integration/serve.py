@@ -243,6 +243,61 @@ def study_rows(state: Path):
         metadata_rows(db, reader, edition, href, now)
 
 
+ASSISTANT = "5eed6000-0000-4000-8000-0000000000{:02d}".format
+
+
+def assistant_rows(state: Path):
+    """What the reader's no-model Intelligence reads and clears (#268), beside the study rows: the search index of the
+    two kept study notes, a third kept from past what they have read, an entry for a note that is gone and one filed
+    under another edition; two questions asked, a finished and an unfinished model run and a voice bookmark turn,
+    which clearing the ask history removes but for the unfinished run, and another reader's question it keeps; and
+    the assistant's turns: a choice that expired, one already answered and a reply kept for its operation."""
+    now, later = int(time.time()), int(time.time()) + 400 * 86400
+    with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
+        (reader,) = db.execute("SELECT id FROM library_reader").fetchone()
+        edition, href = db.execute("SELECT edition_id, href FROM confirmed_reading_range WHERE principal_id=?"
+                                   " LIMIT 1", (reader,)).fetchone()
+        (book,) = db.execute("SELECT series_id FROM reading_edition WHERE id=?", (edition,)).fetchone()
+        far = json.dumps({"question": "Where does the lantern go at last?", "quote": "Out.", "href": href,
+                          "start": 10 ** 6 - 4, "end": 10 ** 6}, separators=(",", ":"))
+        db.execute("INSERT INTO saved_study_note(id, principal_id, edition_id, href, source_job, content, created_at,"
+                   " original_reflection) VALUES(?, ?, ?, ?, 'display:seeded', ?, ?, '')", (ASSISTANT(1), reader, edition, href,
+                                                                               far, now - 450))
+        index = ((STUDY_NOTE(1), edition, "Why does the lantern stay lit (1)?", "A first thought."),
+                 (STUDY_NOTE(2), edition, "Why does the lantern stay lit (2)?", "Kept from the old notebook."),
+                 (ASSISTANT(1), edition, "Where does the lantern go at last?", ""),
+                 (ASSISTANT(2), edition, "A lantern note that was deleted", "Gone."),
+                 (STUDY_NOTE(2), ASSISTANT(3), "Why does the lantern stay lit elsewhere?", ""))
+        for note, where, question, reflection in index:
+            db.execute("INSERT INTO note_search_fts(note_id, principal_id, edition_id, href, question, quote, reflection)"
+                       " VALUES(?, ?, ?, ?, ?, 'The lamp burned.\nAll night.', ?)", (note, reader, where, href, question,
+                                                                                    reflection))
+        for n, who in ((10, reader), (11, reader), (12, "5eed6000-other-reader")):
+            db.execute("INSERT INTO ask_history(id, principal_id, book_id, question, up_to, created_at)"
+                       " VALUES(?, ?, ?, 'Who keeps the lantern?', 1, ?)", (ASSISTANT(n), who, book, now - 300 + n))
+        for n, finished in ((13, now - 280), (14, None)):
+            db.execute("INSERT INTO ai_operation(principal_id, id, book_id, task, model, destination, state, started_at,"
+                       " finished_at) VALUES(?, ?, ?, 'ask', 'removed', 'local', ?, ?, ?)",
+                       (reader, ASSISTANT(n), book, "completed" if finished else "started", now - 290, finished))
+        session = db.execute("SELECT verifier FROM reader_session WHERE reader_id=? LIMIT 1", (reader,)).fetchone()
+        if session:
+            db.execute("INSERT INTO voice_bookmark_turn(id, owner_session, principal_id, book_id, edition_id,"
+                       " policy_revision, boot, expires_at) VALUES(?, ?, ?, ?, ?, 1, 'boot', ?)",
+                       (ASSISTANT(15), session[0], reader, book, edition, later))
+        kept = json.dumps({"turnId": ASSISTANT(22), "assistantName": "Jeff", "intent": "noop",
+                           "reply": "Select a book or command to continue."}, separators=(",", ":"))
+        options = json.dumps([{"optionId": "a", "ordinal": 1, "label": "The Lantern"}], separators=(",", ":"))
+        turns = ((20, "open the lantern", "clarify_selection", options, now - 60, None),
+                 (21, "open the lantern", "clarify_selection", None, None, None),
+                 (22, "hello", "noop", None, None, "seeded-operation"))
+        for n, query, intent, pending, expires, operation in turns:
+            db.execute("INSERT INTO assistant_turn(id, principal_id, edition_id, href, utf16_offset, screen_revision,"
+                       " target_display_id, assistant_name, query_text, intent, pending_options_json,"
+                       " pending_expires_at, temporary_chapter_href, response_json, operation_id, created_at)"
+                       " VALUES(?, ?, NULL, '', 0, 3, NULL, 'Jeff', ?, ?, ?, ?, NULL, ?, ?, ?)",
+                       (ASSISTANT(n), reader, query, intent, pending, expires, kept, operation, now - 100 + n))
+
+
 METADATA = "5eed5000-0000-4000-8000-0000000000{:02d}".format
 
 
@@ -397,6 +452,7 @@ def main():
         owner_libraries(tmp, book)
         seeded_jobs(tmp)
         study_rows(tmp)
+        assistant_rows(tmp)
         receivers = Receivers().start()
         env.update(receivers.env())
         fresh, fresh_env, fresh_owner = fresh_install(wp.server, env, tmp)

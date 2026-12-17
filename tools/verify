@@ -7,14 +7,15 @@ if [ -f /etc/NIXOS ] && [ -d .android-sdk ]; then
 fi
 case "${1:-}" in
     fixture-parity)
-        # The shared vectors on the JVM and Wasm, the server's reading-rule, book-format, OPDS and OpenUI vectors, and
-        # the Rust ports of all of them, with the PDF helper's pdfium recordings. The synthetic corpora must be what
-        # tests/fixtures/formats.py and tests/fixtures/pdfs.py write.
+        # The shared vectors on the JVM and Wasm, the server's reading-rule, book-format, OPDS, OpenUI and assistant
+        # vectors, and the Rust ports of all of them, with the PDF helper's pdfium recordings. The synthetic corpora
+        # must be what tests/fixtures/formats.py and tests/fixtures/pdfs.py write.
         python3 -I tests/fixtures/formats.py --check
         python3 -I tests/fixtures/pdfs.py --check
         "$gradle" --console=plain :shared:core:desktopTest :shared:core:wasmJsNodeTest \
             :services:server:test --tests wordperch.server.ReadingRuleVectorsTest --tests wordperch.server.FormatVectorsTest \
-            --tests wordperch.server.OpdsVectorsTest --tests wordperch.server.OpenUiVectorsTest
+            --tests wordperch.server.OpdsVectorsTest --tests wordperch.server.OpenUiVectorsTest \
+            --tests wordperch.server.AssistantVectorsTest
         exec tools/dev/cargo nextest run --package wordperch-domain --package wordperch-content --package wordperch-content-helper \
             --package wordperch-opds --package wordperch-openui --package wordperch-http \
             -E 'not package(wordperch-http) | test(/^api::opds::/)'

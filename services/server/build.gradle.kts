@@ -96,6 +96,11 @@ tasks.test {
     val writeReadingRules = providers.gradleProperty("wordperch.test.writeReadingRules")
     writeReadingRules.orNull?.let { systemProperty("wordperch.test.writeReadingRules", it) }
     outputs.upToDateWhen { !writeReadingRules.isPresent }
+    // AssistantVectorsTest checks the reader's no-model Intelligence vectors; `-Pwordperch.test.writeAssistantVectors=true` writes them.
+    inputs.dir(rootProject.file("tests/fixtures/assistant")).withPropertyName("assistantVectors").withPathSensitivity(PathSensitivity.RELATIVE)
+    val writeAssistantVectors = providers.gradleProperty("wordperch.test.writeAssistantVectors")
+    writeAssistantVectors.orNull?.let { systemProperty("wordperch.test.writeAssistantVectors", it) }
+    outputs.upToDateWhen { !writeAssistantVectors.isPresent }
     // FormatVectorsTest checks the book-format vectors for the Rust server; `-Pwordperch.test.writeFormatVectors=true` writes them.
     for (books in listOf("formats", "ebooks", "comics", "pdf", "fonts"))
         inputs.dir(rootProject.file("tests/fixtures/$books")).withPropertyName("formatVectors-$books").withPathSensitivity(PathSensitivity.RELATIVE)
