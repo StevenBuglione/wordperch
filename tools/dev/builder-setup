@@ -17,7 +17,12 @@ daemon memory suits the machine.
 installs only the Rust gate's toolchain (tools/dev/rust-gate) into ~/wordperch-tools/rust: rustup from
 static.rust-lang.org, checked against its published SHA-256, the stable toolchain flake.nix pins, and
 cargo-nextest, cargo-deny and cargo-hakari at the versions the Nix shell uses. It is for builders whose
-Nix daemon can't download (their internet comes through tools/dev/remote's relay). Gradle fetches JDK 21 and the
+Nix daemon can't download (their internet comes through tools/dev/remote's relay).
+
+    python3 tools/dev/builder-setup --flutter
+
+installs only the pinned Flutter SDK (for tools/dev/flutter-gate) into ~/wordperch-tools/flutter, checked
+against the SHA-256 in Google's release index, with its web and Android artifacts. Gradle fetches JDK 21 and the
 build's dependencies on first use. Installing the SDK means accepting Google's Android SDK license,
 so the person who owns the machine has to agree: pass --accept-android-license only with their consent.
 Running it again skips what is already installed. See docs/contributing/parallel-work.md.
@@ -131,12 +136,51 @@ def rust():
     (PREFIX / "rust.sh").write_text(f"export RUSTUP_HOME={home}/rustup CARGO_HOME={home}/cargo\n"
                                     f"export WORDPERCH_RUST=rustup WORDPERCH_RUST_STABLE={stable}\n"
                                     f'export PATH="{cargo_bin}:$PATH"\n')
+    source_from_env("rust")
+    print(f"Rust {stable} ready in {home}")
+
+
+# The Flutter release docs/contributing/README.md names, from Google's release index (releases_linux.json).
+FLUTTER = ("3.47.4", "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.47.4-stable.tar.xz",
+           "5b45f0ceda99b9bebdc873e7e69f6450aeb4c30f454b505e2e62fc9255a907d3")
+
+
+def source_from_env(name):
+    """Make env.sh load PREFIX/<name>.sh when it exists."""
     env_sh = PREFIX / "env.sh"
-    line = f'[ -f "{PREFIX}/rust.sh" ] && . "{PREFIX}/rust.sh"\n'
+    line = f'[ -f "{PREFIX}/{name}.sh" ] && . "{PREFIX}/{name}.sh"\n'
     if line not in (env_sh.read_text() if env_sh.exists() else ""):
         with env_sh.open("a") as out:
             out.write(line)
-    print(f"Rust {stable} ready in {home}")
+
+
+def flutter():
+    """The pinned Flutter SDK in PREFIX/flutter, for tools/dev/flutter-gate, without root."""
+    version, url, digest = FLUTTER
+    if platform.machine() != "x86_64":
+        sys.exit("Google publishes the Linux Flutter SDK for x86_64 only.")
+    home = PREFIX / "flutter"
+    version_file = home / "version"
+    if not (version_file.exists() and version_file.read_text().strip() == version):
+        downloads = PREFIX / "downloads"
+        downloads.mkdir(parents=True, exist_ok=True)
+        archive = fetch(url, downloads / f"flutter-{version}.tar.xz", digest, "sha256")
+        unpack = PREFIX / "flutter.unpacking"
+        shutil.rmtree(unpack, ignore_errors=True)
+        unpack.mkdir()
+        with tarfile.open(archive) as tar:
+            tar.extractall(unpack, filter="tar")
+        shutil.rmtree(home, ignore_errors=True)
+        (unpack / "flutter").rename(home)
+        unpack.rmdir()
+        shutil.rmtree(downloads)
+    env = {**os.environ, "FLUTTER_SUPPRESS_ANALYTICS": "true", "CI": "true"}
+    subprocess.run([str(home / "bin/flutter"), "--disable-analytics"], env=env, check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([str(home / "bin/flutter"), "precache", "--no-ios", "--no-linux", "--no-windows", "--no-macos",
+                    "--no-fuchsia", "--web", "--android"], env=env, check=True)
+    (PREFIX / "flutter.sh").write_text(f'export FLUTTER_SUPPRESS_ANALYTICS=true\nexport PATH="{home}/bin:$PATH"\n')
+    source_from_env("flutter")
+    print(f"Flutter {version} ready in {home}")
 
 
 def main():
@@ -144,9 +188,12 @@ def main():
     parser.add_argument("--accept-android-license", action="store_true",
                         help="Accept Google's Android SDK license, with the machine owner's consent")
     parser.add_argument("--rust", action="store_true", help="Install only the Rust gate's toolchain")
+    parser.add_argument("--flutter", action="store_true", help="Install only the pinned Flutter SDK")
     arg = parser.parse_args()
     if arg.rust:
         return rust()
+    if arg.flutter:
+        return flutter()
     if not arg.accept_android_license:
         sys.exit("Installing the Android SDK accepts Google's license. Rerun with --accept-android-license "
                  "once the machine's owner agrees.")
@@ -177,7 +224,8 @@ def main():
     (PREFIX / "env.sh").write_text(f"export JAVA_HOME={java}\nexport ANDROID_HOME={sdk}\nexport ANDROID_SDK_ROOT={sdk}\n"
                                    f"export GRADLE_USER_HOME={gradle}\n"
                                    'export PATH="$JAVA_HOME/bin:$PATH"\n'
-                                   f'[ -f "{PREFIX}/rust.sh" ] && . "{PREFIX}/rust.sh"\n')
+                                   f'[ -f "{PREFIX}/rust.sh" ] && . "{PREFIX}/rust.sh"\n'
+                                   f'[ -f "{PREFIX}/flutter.sh" ] && . "{PREFIX}/flutter.sh"\n')
     shutil.rmtree(downloads)
     print(f"Ready: source {PREFIX}/env.sh (JDK 17 at {java}, Android SDK at {sdk})")
 
