@@ -90,7 +90,7 @@ class _AskState extends State<Ask> {
         case 'save':
           save();
         case 'history':
-          history(context, data, widget.open);
+          history(context, widget.d);
         default:
           break;
       }
