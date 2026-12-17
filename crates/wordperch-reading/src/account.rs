@@ -197,77 +197,10 @@ pub fn data(db: &Connection, principal: &str) -> rusqlite::Result<Data> {
     })
 }
 
-/// Kotlin's `kavitaTime`: an ISO instant, else a local date and time read as UTC, else 0.
+/// Kotlin's `kavitaTime`: an ISO instant, else a local date and time read as UTC, else 0
+/// ([`wordperch_domain::reading::kavita::kavita_time`]).
 pub fn kavita_time(value: &str) -> i64 {
-    if wordperch_domain::kotlin::is_blank(value) {
-        return 0;
-    }
-    instant(value)
-        .or_else(|| local(value.strip_suffix('Z').unwrap_or(value)).map(|(seconds, _)| seconds))
-        .unwrap_or(0)
-}
-
-/// `Instant.parse`: a local date and time with seconds, then `Z` or an offset.
-fn instant(value: &str) -> Option<i64> {
-    let split = value.rfind(['Z', '+', '-']).filter(|at| *at > 10)?;
-    let (local_part, zone) = value.split_at(split);
-    let (seconds, had_seconds) = local(local_part)?;
-    if !had_seconds {
-        return None;
-    }
-    let offset = wordperch_domain::java::offset(zone)?;
-    Some(seconds - i64::from(offset))
-}
-
-/// `LocalDateTime.parse`: `yyyy-MM-ddTHH:mm[:ss[.fraction]]`, as epoch seconds at UTC, and whether it had seconds.
-fn local(value: &str) -> Option<(i64, bool)> {
-    let (date, time) = value.split_once('T')?;
-    let number = |text: &str, digits: usize| -> Option<i64> {
-        (text.len() == digits && text.bytes().all(|b| b.is_ascii_digit())).then(|| text.parse().ok())?
-    };
-    let mut parts = date.split('-');
-    let (year, month, day) = (
-        number(parts.next()?, 4)?,
-        number(parts.next()?, 2)?,
-        number(parts.next()?, 2)?,
-    );
-    if parts.next().is_some() || !(1..=12).contains(&month) {
-        return None;
-    }
-    let month = u32::try_from(month).ok()?;
-    let day = u32::try_from(day).ok()?;
-    let length = match month {
-        2 if year % 4 == 0 && (year % 100 != 0 || year % 400 == 0) => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    };
-    if !(1..=length).contains(&day) {
-        return None;
-    }
-    let mut clock = time.splitn(3, ':');
-    let hour = number(clock.next()?, 2)?;
-    let minute = number(clock.next()?, 2)?;
-    let second = match clock.next() {
-        None => None,
-        Some(rest) => {
-            let (whole, fraction) = rest.split_once('.').unwrap_or((rest, ""));
-            if rest.contains('.')
-                && (fraction.is_empty() || fraction.len() > 9 || !fraction.bytes().all(|b| b.is_ascii_digit()))
-            {
-                return None;
-            }
-            Some(number(whole, 2)?)
-        }
-    };
-    if hour > 23 || minute > 59 || second.is_some_and(|s| s > 59) {
-        return None;
-    }
-    let days = wordperch_domain::java::epoch_day(year, month, day);
-    Some((
-        days * 86_400 + hour * 3600 + minute * 60 + second.unwrap_or(0),
-        second.is_some(),
-    ))
+    wordperch_domain::reading::kavita::kavita_time(Some(value))
 }
 
 /// One time the server's AI read part of a book for this reader, and why (`AiReadEntry`).

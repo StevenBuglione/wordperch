@@ -13,3 +13,6 @@ workspace = true
 [dependencies]
 unicode-general-category = "1.1"
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+serde_json.workspace = true

@@ -2443,6 +2443,7 @@ dependencies = [
 name = "wordperch-domain"
 version = "0.0.0"
 dependencies = [
+ "serde_json",
  "unicode-general-category",
  "workspace-hack",
 ]

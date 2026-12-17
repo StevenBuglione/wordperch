@@ -133,6 +133,24 @@ Slice 6 moves the active library's catalogue syncs. The sync's storage is in `wo
 - **Text rules.** Titles, sort keys, summaries, genres and series tags follow Java's regular expressions (ASCII `\s`, `\d`, `\w` and `(?i)`, Java 17's `\b`), UTF-16 lengths and Kotlin's `Char` tests per UTF-16 unit; a release year reads digits of any script, as `toIntOrNull` does.
 - **What still goes to Kotlin.** Every catalogue read. Each signed-in read calls `refresh`, whose freshness rules keep per-process memory (`formatChecked`), and the browse routes need the catalogue's query engine (full-text search, visibility, cursors); they move together in a later slice, on `with_upstream`. When it resumes a sync, Kotlin also refreshes the reader's other libraries; the runner leaves that to their next request, which changes nothing while production serves no other library.
 
+Slice 7 serves a reader's place, reading evidence and chapters. Its rules come first, as pure functions in `wordperch_domain::reading` over the rows a route reads. Golden vectors recorded from Kotlin pin each rule, and the Rust tests (`crates/wordperch-domain/tests/reading_rules.rs`) must give the same answers.
+
+| Module | Kotlin | Vectors |
+| --- | --- | --- |
+| `anchor`: `valid_offsets`, `anchor_quote` | `shared/core` `Anchor.kt` | `tests/fixtures/reading.json` `anchors`, `invalidOffsets` |
+| `coverage`: `merge_read_ranges`, `confirmed_prefix_end` | `shared/core` `Coverage.kt` | `reading.json` `coverage.vectors` |
+| `edition_map`: `locate`, `place`, `place_before`, `range`, `heading`, `section` | `shared/core` `EditionMap.kt` | `reading.json` `editions` |
+| `reach`: `ConfirmedReach` (the spoiler fence and its front-matter allowance), `place_ahead`, `read_to_place` | `reading/ReadingEvidence.kt` | `tests/fixtures/reading-rules/reach.json` |
+| `evidence`: `reading_dwell`, `writer_start`, `acknowledge`, `merged_range` (`saveRange`), `reading_time` (`ReadingStatsStore.record`) | `reading/ReadingEvidence.kt`, `reading/ReadingStatsStore.kt` | `reading-rules/evidence.json` |
+| `checkpoint`: `device_label`, `preconditions`, `decide_save`, `opening_checkpoint` | `reading/Checkpoint.kt`, `reading/ReadingRoutes.kt` | `reading-rules/checkpoint.json` |
+| `kavita`: `kavita_time`, `kavita_place`, `latest_place`, `furthest_place`, `anchor_offset`, `kavita_place_from` | `library/KavitaPlace.kt` | `reading-rules/kavita-place.json` |
+| `chapters`: `read_through`, `completed_chapters`, `complete_chapter` | `reading/ChapterCompletion.kt` | `reading-rules/chapters.json` |
+
+- **Making the vectors.** `ReadingRuleVectorsTest` seeds a scratch database for each case, asks the Kotlin code and rolls back. It fails when a committed file differs from what Kotlin answers. Run it with `-Pwordperch.test.writeReadingRules=true` to write the files again. `./tools/verify fixture-parity` runs it, the shared vectors on the JVM and Wasm, and the Rust tests.
+- **Kotlin's text rules, kept.** Offsets count UTF-16 units. `\S+` runs split only at ASCII whitespace, as Java's regular expressions do. `isBlank` and `trim` use Kotlin's whitespace. `kavita_time` follows `Instant.parse` and `LocalDateTime.parse` in full, including lowercase `t` and `z`, an empty fraction, `24:00:00`, a leap second and `±HH:MM[:SS]` offsets. `wordperch_reading::account::kavita_time` now calls it.
+- **The caller does the IO.** Each function takes the rows Kotlin reads and says what to write: `Save::Write` and the receipt, `Acknowledgement::Recorded` with the range and reading time, `Completion::changed` (which also decides the `chapter.completed` event). Section texts are read through a closure only when Kotlin would read them.
+- **Not ported yet.** Shared reading (`SharedReading.kt changeShared`) mixes its decisions with the checkpoint, evidence and receipt writes. It belongs to the S10 lease group (slice 8). The display word and command rules (`DisplayReader.kt`) go with slice 7e.
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |
