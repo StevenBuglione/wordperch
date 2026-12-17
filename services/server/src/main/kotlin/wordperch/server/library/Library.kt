@@ -267,7 +267,8 @@ internal class Library(
     private val relinked: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     /** Covers readers have opened, for the sign-in wall. */
     val showcase = Showcase(staging.resolve("showcase").resolve(connection))
-    private val sharedBoot = UUID.randomUUID().toString()
+    /** This process's boot ID, which marks its shared reading, reading evidence and voice bookmark leases live (S10). */
+    internal val sharedBoot = wordperch.server.frontdoor.BootId.current
     /** The first writer of each Kavita series, with when it was read, so lists can name authors of unopened books. */
     private val writers = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, String?>>()
     private val evidenceWriter = EvidenceWriter(sharedBoot)
@@ -3436,6 +3437,9 @@ internal class Library(
     private val studyCache = object : LinkedHashMap<String, CachedStudy>(24, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CachedStudy>?) = size > 48
     }
+
+    /** Drops [reader]'s study tickets and drafts, for [book] or all, after another process deleted their data (S23). */
+    internal fun forgetStudyMemory(reader: String, book: String?) { clearStudyMemory(reader, book) }
 
     private fun clearStudyMemory(reader: String, book: String? = null): List<String> {
         val removed = studyOperations.invalidate(reader, book)

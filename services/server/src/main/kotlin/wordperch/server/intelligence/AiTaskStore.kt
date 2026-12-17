@@ -54,7 +54,15 @@ import wordperch.study.AiTasks
  * The receipts (`ai_operation`), the job tables and the study tickets keep their own jobs (usage and limits, scheduling,
  * sealing). Nothing reads "what is running" from them any more.
  */
-internal class AiTaskStore(private val store: Store, private val clock: Clock = Clock.systemUTC()) {
+internal class AiTaskStore(
+    private val store: Store,
+    private val clock: Clock = Clock.systemUTC(),
+    /**
+     * Whether this process marks every queued or running task failed when it first opens the tasks. Off when the front
+     * door runs that sweep before starting this server (S20), so it doesn't fail the tasks the front door runs.
+     */
+    sweep: Boolean = wordperch.server.frontdoor.KotlinRunners.runs(wordperch.server.frontdoor.KotlinRunner.AI_SWEEP),
+) {
     private val json = Json { encodeDefaults = false; ignoreUnknownKeys = true }
     private val steps = ListSerializer(AiStep.serializer())
     private val live = ConcurrentHashMap<String, Handle>()
@@ -63,7 +71,7 @@ internal class AiTaskStore(private val store: Store, private val clock: Clock = 
 
     init {
         // Nothing from before this start can still be running: say so rather than leave it spinning.
-        store.transaction { db ->
+        if (sweep) store.transaction { db ->
             db.prepareStatement("""UPDATE ai_task SET status='failed',problem='server_restarted',finished_at=?
                 WHERE status IN ('queued','running')""").use { it.setLong(1, now()); it.executeUpdate() }
         }

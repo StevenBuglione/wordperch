@@ -23,7 +23,7 @@ private const val maxUnitsPerBatch = 2_048
 private const val fastestDwellMillis = 50
 private val visibleRuns = Regex("\\S+")
 
-internal class EvidenceWriter(private val serverEpoch: String = UUID.randomUUID().toString()) {
+internal class EvidenceWriter(private val serverEpoch: String = wordperch.server.frontdoor.BootId.current) {
     fun start(
         db: Connection, principal: String, session: ByteArray, edition: String, input: ReadingWriterInput, now: Long,
     ): ReadingWriter {

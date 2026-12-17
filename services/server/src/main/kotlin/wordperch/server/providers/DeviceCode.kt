@@ -142,8 +142,11 @@ internal class DeviceCodeAccounts(
     private val second: Long = 1000,
     /** Extra seconds, 0 to [REFRESH_JITTER], each token is refreshed early by, so readers' refreshes don't line up. */
     private val jitter: () -> Long = { Random.nextLong(0, REFRESH_JITTER + 1) },
-    /** Seconds between sweeps for tokens due a refresh; null runs none, and a test calls [refreshDue] itself. */
-    sweepEvery: Long? = 60,
+    /**
+     * Seconds between sweeps for tokens due a refresh; null runs none, and a test calls [refreshDue] itself. None runs
+     * when the front door refreshes them (S25), so a rotated refresh token is never used by two processes.
+     */
+    sweepEvery: Long? = sweepSeconds(wordperch.server.frontdoor.KotlinRunners.off),
 ) : ReaderAccounts {
     init {
         if (sweepEvery != null) poller.scheduleWithFixedDelay({ runCatching { refreshDue() } }, sweepEvery, sweepEvery, TimeUnit.SECONDS)
@@ -341,6 +344,10 @@ internal class DeviceCodeAccounts(
         /** Seconds before expiry a token is refreshed, plus up to [REFRESH_JITTER] more. */
         const val REFRESH_LEAD = 300L
         const val REFRESH_JITTER = 300L
+
+        /** The sweep's interval in seconds, or null when [off] leaves device-code refreshes to the front door. */
+        fun sweepSeconds(off: Set<wordperch.server.frontdoor.KotlinRunner>): Long? =
+            if (wordperch.server.frontdoor.KotlinRunner.DEVICE_CODE in off) null else 60
 
         fun defaultHttp(): HttpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NEVER).build()

@@ -250,6 +250,15 @@ internal class LibrarySetup(
         libraries()
     }
 
+    /**
+     * Serves the libraries as the database lists them now, after another process changed them: the front door's
+     * `library` hook (S5). The first library is opened again too, so a source another process replaced is served.
+     */
+    suspend fun rebuild() = lock.withLock {
+        if (withContext(Dispatchers.IO) { store.dataSource.connection.use(::activeSource) } == null) return@withLock
+        reload(withContext(Dispatchers.IO) { encryptionKey() })
+    }
+
     /** Serves the libraries as they are now listed: the first one unchanged, the others opened again in the owner's order. */
     private suspend fun reload(cipher: com.google.crypto.tink.Aead) = withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
         val source = store.dataSource.connection.use(::activeSource) ?: return@withContext

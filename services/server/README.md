@@ -32,3 +32,13 @@
 Preserve reader and edition scope across routes and storage. The [shared core](../../shared/core) defines the reading anchors and study types used by both sides of the API. Add a migration to [the schema history](src/main/resources/db/migration) for a persistent change. Keep applied migrations unchanged. Older libraries can contain imported vault notes and receipts. The notebook still reads those notes and account deletion must clean up their records.
 
 Run `./gradlew :services:server:test :services:server:installDist`. [Server tests](src/test/kotlin/wordperch/server) run on the JVM. The installed command is `services/server/build/install/wordperch/bin/wordperch`. Use the [sample stack](../../docs/contributing/README.md#run-a-sample-library) for a local browser and Kavita, or [Compose](../../deploy/README.md) for an isolated installation.
+
+## Behind the Rust front door
+
+From milestone M3 of the [Rust server](../../docs/v2.0/platform/rust-server.md), the Rust front door can run this server as its child on a loopback port, with both sharing one database. These variables are for the front door only. Each is off when unset, so a server started on its own behaves as before. A value that isn't valid stops the server before it starts. See [State the Kotlin server keeps in memory](../../docs/v2.0/platform/rust-server-shared-state.md#recommended-order-and-hooks) for why each exists.
+
+| Variable | Effect |
+| --- | --- |
+| `WORDPERCH_BOOT_ID` | The ID that marks this process's shared reading, reading evidence and voice bookmark leases as live, instead of a random one per start. 16 to 128 of `A-Z a-z 0-9 _ -`. [BootId](src/main/kotlin/wordperch/server/frontdoor/FrontDoor.kt) is its only source. |
+| `WORDPERCH_INTERNAL_SECRET` | Mounts `POST /internal/invalidate`, outside the base path and `/api/v2`. The request carries the secret in `X-WordPerch-Internal`; without it, with another one or with another method, the answer is `404`, as if the route didn't exist. The body is `{"scopes": [...], "reader": "...", "book": "..."}` with the scopes `identity`, `library`, `catalog`, `accounts`, `study` (needs `reader`) and `plugins`. The answer is `204`; `400` with `invalid_scope`, `invalid_request` or `reader_required`, before any scope applies; or `500` with `invalidate_failed` when a scope failed, after the others applied. 32 to 512 visible ASCII characters. See [InternalRoutes](src/main/kotlin/wordperch/server/frontdoor/InternalRoutes.kt). |
+| `WORDPERCH_KOTLIN_OFF` | A comma-separated list of background runners this process leaves to the front door: `provider-sessions`, `catalog-sync`, `jobs`, `push`, `automations`, `home-editions`, `ai-sweep` and `device-code`. |

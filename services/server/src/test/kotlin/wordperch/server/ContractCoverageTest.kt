@@ -60,6 +60,8 @@ class ContractCoverageTest {
         val served = all.mapNotNull { r ->
             val method = (r.selector as? HttpMethodRouteSelector)?.method?.value ?: return@mapNotNull null
             val p = path(r)
+            // Only the API is in the contract. The front door's POST /internal/invalidate (#263) is deliberately left
+            // out: it is mounted only with WORDPERCH_INTERNAL_SECRET, and the front door never passes /internal/ through.
             if (p.startsWith("/api/v2/")) "$method ${shape(p)}" else null
         }.toSet()
         assertTrue(served.size > 100, "found only ${served.size} of ${all.size} routes")

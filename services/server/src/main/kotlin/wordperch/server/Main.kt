@@ -33,6 +33,11 @@ import wordperch.server.providers.aiConsentRoutes
 import wordperch.server.providers.aiSignInRoutes
 import wordperch.server.reading.*
 import wordperch.server.study.*
+import wordperch.server.frontdoor.InternalSecret
+import wordperch.server.frontdoor.KotlinRunner
+import wordperch.server.frontdoor.KotlinRunners
+import wordperch.server.frontdoor.checkFrontDoor
+import wordperch.server.frontdoor.internalRoutes
 
 import io.ktor.http.CacheControl
 import io.ktor.http.ContentType
@@ -201,6 +206,8 @@ private fun run(args: Array<String>) {
         return
     }
 
+    // Behind the Rust front door (#263): its boot ID, its invalidate secret and the runners it runs instead.
+    checkFrontDoor(env)
     val externalOrigin = env["WORDPERCH_PUBLIC_ORIGIN"].orEmpty().trim().removeSuffix("/")
     val localPort = (env["WORDPERCH_LOCAL_PORT"] ?: "8785").toInt()
     val origins = setOf("http://127.0.0.1:$localPort", "http://localhost:$localPort") + listOfNotNull(externalOrigin.ifEmpty { null })
@@ -317,6 +324,7 @@ private fun run(args: Array<String>) {
                 oidc = oidc, agentImages = agentImages, agentEgress = agentEgress, agentRuns = agentRuns,
                 automationOptions = automationOptions, oidcAllowHttp = env["WORDPERCH_ALLOW_PRIVATE_HTTP"] == "true",
                 passwordSignInForced = env["WORDPERCH_PASSWORD_SIGN_IN"] == "on",
+                off = KotlinRunners.off, internalSecret = InternalSecret.resolve(env),
                 backups = env["WORDPERCH_BACKUP_DIR"]?.let { Path(it).toAbsolutePath().normalize() } ?: state.resolve("backups"))
         }.start(wait = true)
     } finally {
@@ -333,6 +341,16 @@ internal fun standaloneLoopback(env: Map<String, String>): Boolean =
         env["WORDPERCH_BASE_PATH"].isNullOrEmpty() &&
         (env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1") == "127.0.0.1" &&
         (env["WORDPERCH_LOCAL_PORT"] ?: "8785").toInt() == (env["WORDPERCH_PORT"] ?: "8785").toInt()
+
+/** The background runners this application started; the front door's switches (WORDPERCH_KOTLIN_OFF) leave some out. */
+internal val StartedRunners = io.ktor.util.AttributeKey<MutableSet<KotlinRunner>>("WordPerchStartedRunners")
+
+/** Whether this application starts [runner]: not when [off] names it. A runner it starts is recorded in [StartedRunners]. */
+internal fun Application.starts(runner: KotlinRunner, off: Set<KotlinRunner>): Boolean {
+    if (runner in off) return false
+    attributes.computeIfAbsent(StartedRunners) { java.util.concurrent.ConcurrentHashMap.newKeySet() }.add(runner)
+    return true
+}
 
 /** Managed Codex voice needs its own switch and an explicit loopback bind. */
 internal fun voiceTrial(env: Map<String, String>): Boolean =
@@ -359,12 +377,17 @@ internal fun Application.wordperch(
     oidcAllowHttp: Boolean = false,
     /** WORDPERCH_PASSWORD_SIGN_IN=on keeps password sign-in on, whatever the owner chose. */
     passwordSignInForced: Boolean = false,
+    /** WORDPERCH_KOTLIN_OFF: the background runners the Rust front door runs instead of this process (#263). */
+    off: Set<KotlinRunner> = KotlinRunners.off,
+    /** WORDPERCH_INTERNAL_SECRET: mounts POST /internal/invalidate for the Rust front door (#263). Null leaves it out. */
+    internalSecret: String? = null,
 ) {
-    // The job queue (#150): a restart resumes what the last process left running.
+    // The job queue (#150): a restart resumes what the last process left running. Behind the front door, it may run
+    // the queue instead (S14): then this process still records and controls jobs, and runs none.
     val jobs = wordperch.server.jobs.Jobs(store)
     jobs.register(wordperch.server.ops.BackupJobKind(store, backups))
     setup?.jobs = jobs
-    jobs.start()
+    if (starts(KotlinRunner.JOBS, off)) jobs.start()
     monitor.subscribe(io.ktor.server.application.ApplicationStopping) { jobs.close() }
     // The environment's provider wins; otherwise the owner's from Admin, rebuilt whenever they change it.
     val identity = wordperch.server.auth.IdentityProvider(store, oidc, providerSessions, { setup?.active },
@@ -372,7 +395,7 @@ internal fun Application.wordperch(
     val automations = if (setup == null) null else wordperch.server.automation.AutomationService(
         store, automationOptions, { reader, book -> setup.active?.automationBook(reader, book) }, { setup.active?.vaultKey }, plugins, automationClock)
     // Readers' automations deliver their events every few seconds; a failure waits for its retry time (#108).
-    if (automations != null) launch(Dispatchers.IO) {
+    if (automations != null && starts(KotlinRunner.AUTOMATIONS, off)) launch(Dispatchers.IO) {
         while (isActive) {
             try {
                 if (setup?.active != null) automations.round()
@@ -402,7 +425,7 @@ internal fun Application.wordperch(
         }
     }
     // Inbox news goes to devices that asked, once a minute; a failed round is tried again on the next.
-    if (setup != null) launch(Dispatchers.IO) {
+    if (setup != null && starts(KotlinRunner.PUSH, off)) launch(Dispatchers.IO) {
         while (isActive) {
             try {
                 setup.active?.pushRound(pushSender)
@@ -463,8 +486,9 @@ internal fun Application.wordperch(
             delay(1500)
         }
     }
-    // Identity-provider sign-ins end when the provider ends them; see ProviderSessions for the time bounds.
-    launch(Dispatchers.IO) {
+    // Identity-provider sign-ins end when the provider ends them; see ProviderSessions for the time bounds. Exactly one
+    // process may check them, since each check can spend a rotated refresh token (S3).
+    if (starts(KotlinRunner.PROVIDER_SESSIONS, off)) launch(Dispatchers.IO) {
         while (isActive) {
             delay(60_000)
             try {
@@ -532,6 +556,8 @@ internal fun Application.wordperch(
     enforceReaderPermissions(store, config.base)
     routing {
         get("/health/live") { call.respond(Health("ok")) }
+        // The front door's own route, outside the base path and the API; it never passes /internal/ through.
+        if (internalSecret != null) internalRoutes(ctx, internalSecret)
         get("/health/ready") {
             if (withContext(Dispatchers.IO) { store.healthy() }) call.respond(Health("ok"))
             else call.error(HttpStatusCode.ServiceUnavailable, "storage_unavailable")
