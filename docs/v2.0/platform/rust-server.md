@@ -82,8 +82,27 @@ M5 moves the library and reading in slices. The first slice takes the routes tha
   - Statistics for a zone named by region (`Europe/Paris`), which need a time-zone database; fixed offsets, `Z` and `UTC`/`GMT`/`UT` with an offset are answered in Rust.
   - A body that isn't UTF-8 or doesn't parse, so Kotlin's JSON reader and its 400 replies stay the reference.
 - **Shared plumbing.** `reader::signed_in` finds the reader of a session or a paired TV (`display_grant`), renewing a reader's session as Kotlin's `grant` does. `reader::account` runs the work once the grant is still current, on a read connection or in one transaction. In the routes, `account::token` checks the library and the cookie, and `act` runs the work. `Private` records whether Kotlin made the reply private before the step that failed, which decides whether a refusal carries the private headers once or twice.
-- **Loans** (`wordperch_library::loans`) are ported whole, but no route uses them yet. Every read first ends past-due loans: it tells both readers in their Inbox and takes back the borrower's offline access, so a read must run on the writer connection. Kotlin formats due dates in the server's own zone. `day` takes that zone's offset, and the slice that ports lending must supply it.
+- **Loans** (`wordperch_library::loans`) are ported whole; renewing and ending one are answered from the second slice. Every read first ends past-due loans: it tells both readers in their Inbox and takes back the borrower's offline access, so a read must run on the writer connection. Kotlin formats due dates in the server's own zone. `day` takes that zone's offset, and the slice that ports lending must supply it.
 - **Caches.** No table these routes write is cached in Kotlin, so they call no invalidation hook.
+
+The second slice takes a reader's notes, notebook, highlights, bookmarks and loans once they exist. Their storage is in `crates/wordperch-library` (`notes`, `suggestions`, `notebook`, `highlights`, `bookmarks`) and the routes in `crates/wordperch-http/src/api/annotations.rs`.
+
+- **Routes.**
+  - Notes: `PATCH` and `DELETE /notes/{note}`, `GET /notes/{note}/revisions`, `POST /notes/{note}/restore`, `/leave` and `/place`, and `DELETE /note-drafts/{draft}`.
+  - Suggestions: `POST /notes/suggestions/accept` and `POST /notes/suggestions/{id}/skip`.
+  - The notebook: `GET /notebook` and `POST /notebook/review`, each with its twin under `/display`.
+  - Highlights: `GET /highlights` and its twin, `POST /highlights/export-link` and `GET /highlights/export`.
+  - Bookmarks and loans: `DELETE /bookmarks/{id}` and its twin, `POST /loans/{id}/renew` and `DELETE /loans/{id}`.
+- **What still goes to Kotlin.**
+  - Making a note, bookmark or draft, and the per-book lists, which may prepare the book.
+  - Listing suggestions and drafts, and lending, which need the reader's Kavita libraries.
+  - A request signed in with an API key, a query Rust can't decode as Ktor does, and numbers written in another script.
+  - An export link Rust didn't issue. Rust keeps its own one-use links, five minutes each, in memory. A link Kotlin issued (to a script, say) is answered by Kotlin, and a link either server has used is refused by Kotlin. Kotlin forgets its links when the library restarts; Rust forgets its own only when the process restarts.
+- **Accepting suggestions** works the suggestions out again over all the reader's notes, so `suggestions` ports Kotlin's merge, file and tag rules exactly. A suggestion's ID is `UUID.nameUUIDFromBytes` of its evidence (`java::name_uuid`), and the notes a merge removes are listed in the order a Java `HashSet` iterates (`java::hash_set_order`).
+- **Text rules.** Kotlin counts lengths and offsets in UTF-16, folds case in its regular expressions for ASCII only, and asks `Char.isLetterOrDigit` of each UTF-16 unit. `wordperch_domain::kotlin` has these (`utf16_len`, `substring`, `compare`, `is_letter_or_digit`, `unit_is_letter_or_digit`, `lines`, `to_long`), with `from_units` writing a lone surrogate as `?` as the JVM's UTF-8 encoder does.
+- **Stored JSON.** A note kept in `reader_note_revision.absorbed` and an accept kept in `note_operation.result` are written as Kotlin's database JSON writes them: defaults left out (a null chapter or placement, revision 1, empty lists).
+- **Flashcards.** SQLite's triggers (V50) give a card its review row and renew it when the note changes; the store opens connections with foreign keys on, so a deleted note takes its review and grades with it.
+- **Caches.** No table these routes write is cached in Kotlin. Ending a loan takes back offline access, which Kotlin reads fresh.
 
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 

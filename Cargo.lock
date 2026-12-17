@@ -2412,6 +2412,7 @@ dependencies = [
 name = "wordperch-domain"
 version = "0.0.0"
 dependencies = [
+ "unicode-general-category",
  "workspace-hack",
 ]
 

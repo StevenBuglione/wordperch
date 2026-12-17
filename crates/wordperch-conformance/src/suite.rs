@@ -9,6 +9,7 @@
 //! [`Context::pace`] for room in the bucket's window, and the rate-limit scenario runs last.
 
 mod admission;
+mod annotations;
 mod keys;
 mod limits;
 mod pairing;
@@ -197,6 +198,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(admission::scenarios());
     all.extend(keys::scenarios());
     all.extend(settings::scenarios());
+    all.extend(annotations::scenarios());
     all.extend(oidc::scenarios());
     // Last: it leaves the sign-in bucket empty for up to a minute.
     all.extend(limits::scenarios());

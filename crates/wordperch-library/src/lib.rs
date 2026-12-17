@@ -1,4 +1,5 @@
-//! The library: catalog sync, library providers, editions, ingest, search, shelves, loans, offline copies, fonts and home.
+//! The library: catalog sync, library providers, editions, ingest, search, shelves, loans, offline copies, fonts,
+//! home, and a reader's notes, highlights, bookmarks and notebook.
 //!
 //! Each module ports one Kotlin store statement by statement, so both servers read and write the same rows. Every
 //! function is synchronous and takes the caller's connection or transaction; failures a reader sees are
@@ -7,11 +8,16 @@
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
 
+pub mod bookmarks;
 pub mod catalog;
 pub mod fonts;
+pub mod highlights;
 pub mod inbox;
 pub mod loans;
+pub mod notebook;
+pub mod notes;
 pub mod shelves;
+pub mod suggestions;
 
 use wordperch_accounts::{Error, Result};
 

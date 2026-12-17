@@ -2258,7 +2258,7 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.displayNextIssue, 200) => NextIssue.fromJson(json as Json),
     (Operation.displayBookNotes, 200) => ReaderNotes.fromJson(json as Json),
     (Operation.postDisplayBooksIdNotes, 200) => ReaderNote.fromJson(json as Json),
-    (Operation.postDisplayBooksIdNoteDrafts, 200) => NoteDraft.fromJson(json as Json),
+    (Operation.postDisplayBooksIdNoteDrafts, 201) => NoteDraft.fromJson(json as Json),
     (Operation.postDisplayBooksIdReadToPlace, 200) => ReadingReach.fromJson(json as Json),
     (Operation.postDisplayBooksIdOpen, 200) => DisplayBookOpen.fromJson(json as Json),
     (Operation.getDisplayEditionsEditionSection, 200) => DisplaySectionContent.fromJson(json as Json),

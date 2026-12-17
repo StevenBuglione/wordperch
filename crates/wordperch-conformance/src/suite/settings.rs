@@ -112,7 +112,7 @@ fn unpair(cx: &Context<'_>) -> anyhow::Result<()> {
 
 /// A write's refusals before its body is read: a page from elsewhere, a body that isn't JSON or is too long, and
 /// JSON that doesn't parse.
-fn body_refusals(
+pub(super) fn body_refusals(
     cx: &Context<'_>,
     who: As<'_>,
     method: &Method,
@@ -174,7 +174,7 @@ fn signed_out(cx: &Context<'_>, method: &Method, path: &str, body: Option<&Value
     Ok(())
 }
 
-fn send(cx: &Context<'_>, method: Method, who: As<'_>, path: &str, body: &Value) -> anyhow::Result<Reply> {
+pub(super) fn send(cx: &Context<'_>, method: Method, who: As<'_>, path: &str, body: &Value) -> anyhow::Result<Reply> {
     cx.client.send(method, who, path, Some(body), &[])
 }
 
@@ -876,7 +876,7 @@ fn feedback_refusals(cx: &Context<'_>, owner: &str, one: &str, idea: &str) -> an
 }
 
 /// Waits for the wall clock's next whole second.
-fn next_second() {
+pub(crate) fn next_second() {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default();

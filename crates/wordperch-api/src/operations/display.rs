@@ -676,7 +676,13 @@ pub(super) const PATHS: &[PathItem] = &[
                 schema: Schema::Json(r#"{"type": "string", "minLength": 36, "maxLength": 36}"#),
             }],
             body: None,
-            responses: &[reply("204", "Removed", &[]), error("401"), error("404"), error("503")],
+            responses: &[
+                reply("204", "Removed", &[]),
+                error("401"),
+                error("403"),
+                error("404"),
+                error("503"),
+            ],
             display: Display::No,
         }],
     },
@@ -1130,6 +1136,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 error("413"),
                 error("422"),
                 error("503"),
+                error("415"),
             ],
             display: Display::No,
         }],
@@ -2666,8 +2673,8 @@ pub(super) const PATHS: &[PathItem] = &[
             }),
             responses: &[
                 reply(
-                    "200",
-                    "OK",
+                    "201",
+                    "The draft, kept for the reader's phone",
                     &[Media {
                         media_type: "application/json",
                         schema: Schema::of::<t::NoteDraft>(),

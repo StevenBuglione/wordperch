@@ -335,6 +335,31 @@ fn headers(exchange: &Exchange, ids: &mut Ids) -> Vec<(String, Vec<String>)> {
     out
 }
 
+/// Random tokens inside free text (a one-use link's `ticket=…`) as `<token>`: runs of base64url characters that are
+/// exactly a token, whose `_` would otherwise split them.
+fn mask_tokens(text: &str) -> std::borrow::Cow<'_, str> {
+    let base64url = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    if !text.split(|c: char| !base64url(c)).any(is_token) {
+        return text.into();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut run = String::new();
+    let flush = |run: &mut String, out: &mut String| {
+        out.push_str(if is_token(run) { "<token>" } else { run });
+        run.clear();
+    };
+    for c in text.chars() {
+        if base64url(c) {
+            run.push(c);
+        } else {
+            flush(&mut run, &mut out);
+            out.push(c);
+        }
+    }
+    flush(&mut run, &mut out);
+    out.into()
+}
+
 /// Identifiers inside free text, split on the usual separators.
 pub fn normalize_text(text: &str, ids: &mut Ids) -> String {
     if is_identifier(text) {
@@ -343,6 +368,8 @@ pub fn normalize_text(text: &str, ids: &mut Ids) -> String {
     if looks_like_iso_time(text) && text.len() <= 35 {
         return "<time>".into();
     }
+    let masked = mask_tokens(text);
+    let text = masked.as_ref();
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     for token in tokens(text) {
@@ -515,6 +542,22 @@ mod tests {
 
     fn norm(value: &Value) -> Value {
         normalize(value, None, &mut ids())
+    }
+
+    #[test]
+    fn tokens_inside_text_are_masked() {
+        let mut ids = ids();
+        assert_eq!(
+            normalize_text(
+                "api/v2/highlights/export?ticket=gH6C6JVj4m9RU4RTUATII2DV7WZi8_ZMyDrSbeiE2eA",
+                &mut ids
+            ),
+            "api/v2/highlights/export?ticket=<token>"
+        );
+        assert_eq!(
+            normalize_text("invalid_highlight_query", &mut ids),
+            "invalid_highlight_query"
+        );
     }
 
     #[test]

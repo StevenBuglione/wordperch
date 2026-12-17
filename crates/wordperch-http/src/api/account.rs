@@ -123,9 +123,9 @@ fn with_id(method: &Method, rest: &str, display: bool) -> Option<Route> {
 }
 
 /// A request taken apart, so it can still go to Kotlin whole after Rust read its body.
-struct Call {
-    parts: Parts,
-    body: Body,
+pub(super) struct Call {
+    pub(super) parts: Parts,
+    pub(super) body: Body,
 }
 
 impl Call {
@@ -135,7 +135,7 @@ impl Call {
 
     /// Kotlin's `sourceRequest`: JSON only (415), at most `maximum` bytes (413). A body that isn't UTF-8 or doesn't
     /// parse goes to Kotlin, whose JSON reader and its 400 or 500 replies are the reference.
-    async fn json<T: DeserializeOwned>(&mut self, maximum: usize) -> Result<T, Stop> {
+    pub(super) async fn json<T: DeserializeOwned>(&mut self, maximum: usize) -> Result<T, Stop> {
         if !is_json(&self.parts.headers) {
             return Err(Stop::Reply(error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "expected_json")));
         }
@@ -149,12 +149,12 @@ impl Call {
     }
 }
 
-fn trusted(api: &Api, parts: &Parts) -> bool {
+pub(super) fn trusted(api: &Api, parts: &Parts) -> bool {
     api.trusted(parts.headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()))
 }
 
 /// Why a route stopped before its answer.
-enum Stop {
+pub(super) enum Stop {
     /// Kotlin answers: a case Rust leaves to it.
     Forward,
     /// A failure, answered as Kotlin's `StatusPages` would at this point of the route.
@@ -171,12 +171,12 @@ impl From<Error> for Stop {
 
 /// Whether the route made its reply private before the step that failed.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Private {
+pub(super) enum Private {
     Before,
     After,
 }
 
-fn finish(call: Call, private: Private, result: Result<Response, Stop>) -> Result<Response, Request> {
+pub(super) fn finish(call: Call, private: Private, result: Result<Response, Stop>) -> Result<Response, Request> {
     match result {
         Ok(reply) | Err(Stop::Reply(reply)) => Ok(reply),
         Err(Stop::Fail(e)) if private == Private::Before => Ok(failure_after_private(&e)),
@@ -187,7 +187,7 @@ fn finish(call: Call, private: Private, result: Result<Response, Stop>) -> Resul
 
 /// Kotlin's `active()` then `call.token()`: the library must be served (503 `reader_unavailable`), then a paired TV
 /// needs a well-formed display cookie (401). A reader's cookie holding an API key goes to Kotlin, which checks keys.
-async fn token(api: &Api, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
+pub(super) async fn token(api: &Api, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
     match api.library_served().await {
         None => return Err(Stop::Forward),
         Some(false) => return Err(Stop::Fail(Error::Failure("reader_unavailable"))),
@@ -209,7 +209,7 @@ async fn token(api: &Api, parts: &Parts, display: bool) -> Result<Option<String>
 
 /// Kotlin's `account(token, display, write) { db, grant -> … }`: the reader (renewing their session), then `block`
 /// once they're still signed in the same way.
-async fn act<T: Send + 'static>(
+pub(super) async fn act<T: Send + 'static>(
     api: &Arc<Api>,
     token: Option<String>,
     display: bool,
@@ -226,7 +226,7 @@ async fn act<T: Send + 'static>(
 }
 
 /// Kotlin's `takeIf { it.length in range } ?: throw ReaderFailure(code)` on a path parameter.
-fn id_in(id: &str, range: std::ops::RangeInclusive<usize>, code: &'static str) -> Result<(), Stop> {
+pub(super) fn id_in(id: &str, range: std::ops::RangeInclusive<usize>, code: &'static str) -> Result<(), Stop> {
     if range.contains(&kotlin::utf16_len(id)) {
         Ok(())
     } else {
@@ -235,22 +235,22 @@ fn id_in(id: &str, range: std::ops::RangeInclusive<usize>, code: &'static str) -
 }
 
 /// A refusal a route makes before its reply is private, so its headers appear once whatever the route does later.
-fn early(checked: Result<(), Stop>) -> Result<(), Stop> {
+pub(super) fn early(checked: Result<(), Stop>) -> Result<(), Stop> {
     match checked {
         Err(Stop::Fail(e)) => Err(Stop::Reply(failure(&e))),
         checked => checked,
     }
 }
 
-fn ok<T: Serialize>(value: &T) -> Response {
+pub(super) fn ok<T: Serialize>(value: &T) -> Response {
     private_json(StatusCode::OK, value)
 }
 
-fn no_content() -> Response {
+pub(super) fn no_content() -> Response {
     StatusCode::NO_CONTENT.into_response()
 }
 
-fn untrusted() -> Stop {
+pub(super) fn untrusted() -> Stop {
     Stop::Reply(error(StatusCode::FORBIDDEN, "untrusted_origin"))
 }
 
@@ -547,7 +547,7 @@ async fn owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
 }
 
 /// Kotlin's `active()` for the owner's routes.
-async fn library(api: &Api) -> Result<(), Stop> {
+pub(super) async fn library(api: &Api) -> Result<(), Stop> {
     match api.library_served().await {
         None => Err(Stop::Forward),
         Some(false) => Err(Stop::Fail(Error::Failure("reader_unavailable"))),

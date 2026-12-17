@@ -47,6 +47,7 @@ pub(super) const PATHS: &[PathItem] = &[
                 error("413"),
                 error("422"),
                 error("503"),
+                error("415"),
             ],
             display: Display::Twin("displayGradeCard"),
         }],

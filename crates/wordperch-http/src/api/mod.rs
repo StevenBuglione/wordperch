@@ -10,6 +10,7 @@
 
 mod account;
 mod admission;
+mod annotations;
 mod display;
 mod failure;
 mod keys;
@@ -107,6 +108,7 @@ enum Route {
     AdminPasswordSignIn,
     AdminGroups,
     Account(account::Route),
+    Annotation(annotations::Route),
 }
 
 impl Route {
@@ -267,6 +269,7 @@ impl Api {
             Route::AdminPasswordSignIn => sign_in::password(self, request).await,
             Route::AdminGroups => sign_in::groups(self, request).await,
             Route::Account(route) => account::serve(self, request, route).await,
+            Route::Annotation(route) => annotations::serve(self, request, route).await,
         }?;
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),
@@ -323,7 +326,10 @@ impl Api {
             (&Method::DELETE, device) if device.starts_with("devices/") => {
                 Route::DeviceRevoke(segment(device.strip_prefix("devices/")?)?)
             }
-            (method, local) => Route::Account(account::route(method, local)?),
+            (method, local) => match annotations::route(method, local) {
+                Some(route) => Route::Annotation(route),
+                None => Route::Account(account::route(method, local)?),
+            },
         })
     }
 

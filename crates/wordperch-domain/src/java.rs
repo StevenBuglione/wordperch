@@ -4,6 +4,8 @@
 //! - [`zone`] is the part of `ZoneId.of` that needs no time-zone database: `Z`, offsets such as `+01:00`, and
 //!   `UTC`, `GMT` or `UT` with or without an offset. A region such as `Europe/Paris` is [`Zone::Region`].
 //! - [`civil`] and [`epoch_day`] convert epoch days as `LocalDate` does.
+//! - [`string_hash`] and [`hash_set_order`] are `String.hashCode` and the order a `HashSet` of strings iterates in.
+//! - [`name_uuid`] is `UUID.nameUUIDFromBytes`: an MD5 name-based (version 3) UUID.
 
 /// Java's `Double.toString`: plain decimals from 10⁻³ up to 10⁷, `1.0E-4` style outside, always with a fraction.
 ///
@@ -208,9 +210,203 @@ pub fn day_of_week(day: i64) -> i64 {
     (day + 3).rem_euclid(7) + 1
 }
 
+/// `String.hashCode`: over UTF-16 code units, `31 * h + c` with wrapping.
+pub fn string_hash(text: &str) -> i32 {
+    text.encode_utf16()
+        .fold(0_i32, |h, unit| h.wrapping_mul(31).wrapping_add(i32::from(unit)))
+}
+
+/// The strings of a `HashSet<String>` filled in this order, as it iterates: by bucket, and within a bucket in the
+/// order they were added. A set holding more than three quarters of its buckets has doubled them, starting from 16.
+/// (A bucket of eight or more is a tree in Java and may iterate otherwise; strings this hashes never get there in
+/// practice.)
+pub fn hash_set_order<I: IntoIterator<Item = String>>(items: I) -> Vec<String> {
+    let mut unique: Vec<String> = Vec::new();
+    for item in items {
+        if !unique.contains(&item) {
+            unique.push(item);
+        }
+    }
+    let mut buckets = 16_usize;
+    while unique.len() * 4 > buckets * 3 {
+        buckets *= 2;
+    }
+    let bucket = |text: &str| {
+        let h = string_hash(text).cast_unsigned();
+        // `HashMap.hash`: the high half folded into the low one.
+        usize::try_from(h ^ (h >> 16)).unwrap_or_default() & (buckets - 1)
+    };
+    let mut ordered: Vec<(usize, usize, String)> = unique
+        .into_iter()
+        .enumerate()
+        .map(|(at, text)| (bucket(&text), at, text))
+        .collect();
+    ordered.sort_by_key(|(bucket, at, _)| (*bucket, *at));
+    ordered.into_iter().map(|(_, _, text)| text).collect()
+}
+
+/// Bytes as lower-case hexadecimal.
+fn hex(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    bytes.iter().fold(String::new(), |mut out, b| {
+        let _ = write!(out, "{b:02x}");
+        out
+    })
+}
+
+/// `UUID.nameUUIDFromBytes(bytes).toString()`.
+pub fn name_uuid(bytes: &[u8]) -> String {
+    let mut digest = md5(bytes);
+    digest[6] = (digest[6] & 0x0f) | 0x30;
+    digest[8] = (digest[8] & 0x3f) | 0x80;
+    let hex = hex(&digest);
+    format!(
+        "{}-{}-{}-{}-{}",
+        &hex[..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..]
+    )
+}
+
+const MD5_SHIFTS: [u32; 16] = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+
+const MD5_K: [u32; 64] = [
+    0xd76a_a478,
+    0xe8c7_b756,
+    0x2420_70db,
+    0xc1bd_ceee,
+    0xf57c_0faf,
+    0x4787_c62a,
+    0xa830_4613,
+    0xfd46_9501,
+    0x6980_98d8,
+    0x8b44_f7af,
+    0xffff_5bb1,
+    0x895c_d7be,
+    0x6b90_1122,
+    0xfd98_7193,
+    0xa679_438e,
+    0x49b4_0821,
+    0xf61e_2562,
+    0xc040_b340,
+    0x265e_5a51,
+    0xe9b6_c7aa,
+    0xd62f_105d,
+    0x0244_1453,
+    0xd8a1_e681,
+    0xe7d3_fbc8,
+    0x21e1_cde6,
+    0xc337_07d6,
+    0xf4d5_0d87,
+    0x455a_14ed,
+    0xa9e3_e905,
+    0xfcef_a3f8,
+    0x676f_02d9,
+    0x8d2a_4c8a,
+    0xfffa_3942,
+    0x8771_f681,
+    0x6d9d_6122,
+    0xfde5_380c,
+    0xa4be_ea44,
+    0x4bde_cfa9,
+    0xf6bb_4b60,
+    0xbebf_bc70,
+    0x289b_7ec6,
+    0xeaa1_27fa,
+    0xd4ef_3085,
+    0x0488_1d05,
+    0xd9d4_d039,
+    0xe6db_99e5,
+    0x1fa2_7cf8,
+    0xc4ac_5665,
+    0xf429_2244,
+    0x432a_ff97,
+    0xab94_23a7,
+    0xfc93_a039,
+    0x655b_59c3,
+    0x8f0c_cc92,
+    0xffef_f47d,
+    0x8584_5dd1,
+    0x6fa8_7e4f,
+    0xfe2c_e6e0,
+    0xa301_4314,
+    0x4e08_11a1,
+    0xf753_7e82,
+    0xbd3a_f235,
+    0x2ad7_d2bb,
+    0xeb86_d391,
+];
+
+/// MD5 (RFC 1321), which `nameUUIDFromBytes` uses; only for that, never for security.
+#[allow(clippy::many_single_char_names, reason = "the names RFC 1321 gives them")]
+fn md5(bytes: &[u8]) -> [u8; 16] {
+    let mut message = bytes.to_vec();
+    let bits = (bytes.len() as u64).wrapping_mul(8);
+    message.push(0x80);
+    while message.len() % 64 != 56 {
+        message.push(0);
+    }
+    message.extend_from_slice(&bits.to_le_bytes());
+    let mut state: [u32; 4] = [0x6745_2301, 0xefcd_ab89, 0x98ba_dcfe, 0x1032_5476];
+    for block in message.as_chunks::<64>().0 {
+        let words: Vec<u32> = block
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|w| u32::from_le_bytes(*w))
+            .collect();
+        let [mut a, mut b, mut c, mut d] = state;
+        for i in 0..64 {
+            let (f, g) = match i / 16 {
+                0 => ((b & c) | (!b & d), i),
+                1 => ((d & b) | (!d & c), (5 * i + 1) % 16),
+                2 => (b ^ c ^ d, (3 * i + 5) % 16),
+                _ => (c ^ (b | !d), (7 * i) % 16),
+            };
+            let rotated = a
+                .wrapping_add(f)
+                .wrapping_add(MD5_K[i])
+                .wrapping_add(words[g])
+                .rotate_left(MD5_SHIFTS[(i / 16) * 4 + i % 4]);
+            a = d;
+            d = c;
+            c = b;
+            b = b.wrapping_add(rotated);
+        }
+        for (s, v) in state.iter_mut().zip([a, b, c, d]) {
+            *s = s.wrapping_add(v);
+        }
+    }
+    let mut out = [0_u8; 16];
+    for (chunk, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(state) {
+        chunk.copy_from_slice(&word.to_le_bytes());
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_and_hashes_match_the_jvm() {
+        assert_eq!(name_uuid(b""), "d41d8cd9-8f00-3204-a980-0998ecf8427e");
+        assert_eq!(hex(&md5(b"abc")), "900150983cd24fb0d6963f7d28e17f72");
+        // Two blocks: the padding spills past the first.
+        assert_eq!(
+            hex(&md5(
+                b"12345678901234567890123456789012345678901234567890123456789012345678901234567890"
+            )),
+            "57edf4a22be3c955ac49da2e2107b67a"
+        );
+        assert_eq!(string_hash("hello"), 99_162_322);
+        assert_eq!(string_hash("polygenelubricants"), i32::MIN);
+        // Buckets by the low bits of the hash: "zz" (3904) is in bucket 0, "a" (97) in bucket 1.
+        let order = hash_set_order(["b", "a", "c", "zz", "a"].map(String::from));
+        assert_eq!(order, ["zz", "a", "b", "c"]);
+    }
 
     #[test]
     fn doubles_read_as_java_writes_them() {

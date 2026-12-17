@@ -134,7 +134,8 @@ def main():
     # Its server is then stopped, the state copied while nothing writes to it, and every server started the same way,
     # so their start-up times compare.
     os.environ.pop("WORDPERCH_TEST_SERVER", None)
-    with reading_server(flutter=True, owner=True) as (wp, book, _):
+    # The other reader's libraries don't hold the book, so the reader can lend it to them.
+    with reading_server(flutter=True, owner=True, separate_libraries=True) as (wp, book, _):
         tmp, env, kavita = wp.state, dict(wp.env), wp.env["WORDPERCH_KAVITA_URL"]
         stop(wp.process)
         if arg.reader_admission == "closed":
