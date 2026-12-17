@@ -65,6 +65,7 @@ void main() {
         if (i == 34) expect(button('Hint'), findsOneWidget);
         if (frame.couch && i == 36) {
           expect(find.text('One interpretation'), findsOneWidget);
+          expect(find.text('Chapter 6   ·   The River Gate'), findsOneWidget);
         }
         if (i == 35) expect(find.byType(StudyReview), findsOneWidget);
         if (frame.couch) {
