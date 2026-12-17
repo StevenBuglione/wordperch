@@ -11,6 +11,20 @@ import 'library_test.dart' show visit, click;
 import 'review_test.dart' show button, checkpoint;
 
 void main() {
+  testWidgets('Book scope centers on a tablet', (t) async {
+    await checkpoint(t, Display.tablet, 'ask-17');
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(
+      t.getCenter(find.byType(Dialog)).dx,
+      closeTo(Display.tablet.w / 2, 1),
+    );
+    await click(t, 'Cancel');
+    expect(find.byType(Dialog), findsNothing);
+  });
+  testWidgets('Book scope stays a bottom sheet on a phone', (t) async {
+    await checkpoint(t, Display.phone, 'ask-17');
+    expect(find.byType(BottomSheet), findsOneWidget);
+  });
   testWidgets(
     'TV history handoff stays on the private phone even before resize',
     (t) async {

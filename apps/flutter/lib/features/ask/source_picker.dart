@@ -102,6 +102,7 @@ class _Picker extends State<SourcePicker> {
               PickKind.clips => 'Search notes & highlights',
             },
             filled: true,
+            fillColor: const Color(0x14ffffff),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(25),
               borderSide: BorderSide.none,
@@ -135,7 +136,14 @@ class _Picker extends State<SourcePicker> {
           ),
           if (ids.isEmpty) text('No matching books', 17, color: muted),
           SizedBox(
-            height: (d.h * .49).clamp(134, 610),
+            height: d.split
+                ? (d.h -
+                          d.top -
+                          d.bottom -
+                          262 -
+                          MediaQuery.viewInsetsOf(context).bottom)
+                      .clamp(132.0, 518.0)
+                : (d.h * .49).clamp(134, 610),
             child: ListView.builder(
               primary: false,
               itemCount: ids.length,
@@ -148,7 +156,10 @@ class _Picker extends State<SourcePicker> {
                   b.title,
                   () => pick(id),
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
                     child: Row(
                       children: [
                         Jacket(id, d.couch ? 48 : 34),
@@ -157,7 +168,11 @@ class _Picker extends State<SourcePicker> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              text(b.title, d.couch ? 26 : 17),
+                              text(
+                                b.title,
+                                d.couch ? 26 : 17,
+                                weight: FontWeight.w500,
+                              ),
                               text(
                                 '${b.author} · ${limitOf(s, id)}',
                                 d.couch ? 21 : 14,

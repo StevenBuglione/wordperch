@@ -13,8 +13,12 @@ class StudyDeck {
     due.addAll([
       StudyCard(
         first,
-        'What did Jory choose to do?',
-        'He stayed past his watch without being asked.',
+        shared
+            ? 'Why did Jory stay at the gate?'
+            : 'What did Jory choose to do?',
+        shared
+            ? 'He stayed past his watch, keeping his promise to Mara.'
+            : 'He stayed past his watch without being asked.',
       ),
       StudyCard(
         second,
