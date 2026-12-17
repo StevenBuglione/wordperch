@@ -103,10 +103,35 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
     if !public.is_empty() {
         origins.push(public.to_owned());
     }
-    Ok(ApiConfig { state, origins })
+    let raw = |name: &str| std::env::var(name).ok();
+    let base = raw("WORDPERCH_BASE_PATH").unwrap_or_default();
+    let identity = wordperch_accounts::identity::Environment::read(&raw, &origins, public, &base, local)
+        .map_err(anyhow::Error::msg)
+        .context("the identity provider's settings")?;
+    Ok(ApiConfig {
+        state,
+        origins,
+        identity,
+        key_file: var("WORDPERCH_KEY_FILE").map(PathBuf::from),
+    })
+}
+
+/// `WORDPERCH_KOTLIN_OFF` for the Kotlin child: what the environment already switches off, plus the runners Rust runs
+/// instead while it answers the account routes.
+fn kotlin_off(rust_routes: bool) -> Option<String> {
+    let set = std::env::var("WORDPERCH_KOTLIN_OFF").unwrap_or_default();
+    let mut names: Vec<&str> = set.split(',').map(str::trim).filter(|n| !n.is_empty()).collect();
+    if rust_routes && !names.contains(&"provider-sessions") {
+        names.push("provider-sessions");
+    }
+    (!names.is_empty()).then(|| names.join(","))
 }
 
 fn main() -> anyhow::Result<()> {
+    // Every rustls connection uses ring: aws-lc-rs isn't allowed by cargo deny. Clients that bring their own TLS
+    // settings name it too; this covers those that don't.
+    #[expect(deprecated, reason = "ring is the provider the workspace allows")]
+    let _ = rustls::crypto::ring::default_provider().install_default();
     let cli = Cli::parse();
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_env("WORDPERCH_LOG").unwrap_or_else(|_| "info".into()))
@@ -132,6 +157,7 @@ async fn serve(settings: Settings) -> anyhow::Result<()> {
         public_port: settings.bind.port(),
         boot_id: random_hex(16)?,
         secret: random_hex(32)?,
+        off: kotlin_off(settings.api.is_some()),
     };
     let (ready_tx, ready) = watch::channel(false);
     let (stop_tx, stop) = watch::channel(false);

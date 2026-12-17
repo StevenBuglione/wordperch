@@ -1,5 +1,5 @@
-//! Accounts: the installation's owner, readers' sessions, display pairing, API keys and permissions, read and
-//! written in the shared SQLite database exactly as the Kotlin server does.
+//! Accounts: the installation's owner, readers' sessions, OpenID Connect sign-in, display pairing, API keys and
+//! permissions, read and written in the shared SQLite database exactly as the Kotlin server does.
 //!
 //! Every function here is synchronous and runs inside one [`wordperch_store::Store`] read or write; the HTTP layer
 //! calls them from blocking tasks. Failures a reader sees are [`Error::Failure`] codes, which the HTTP layer maps to
@@ -9,9 +9,13 @@
 use workspace_hack as _;
 
 pub mod display;
+pub mod identity;
 pub mod keys;
+pub mod oidc;
+pub mod oidc_sign_in;
 pub mod owner;
 pub mod permissions;
+pub mod provider_sessions;
 pub mod reader;
 
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -60,7 +64,7 @@ pub(crate) fn secret_token() -> Result<String> {
 }
 
 /// A random version 4 UUID, written as Java's `UUID.toString()` writes one.
-pub(crate) fn uuid() -> Result<String> {
+pub fn uuid() -> Result<String> {
     let mut b = [0_u8; 16];
     getrandom::fill(&mut b).map_err(|e| Error::Random(e.to_string()))?;
     b[6] = (b[6] & 0x0f) | 0x40;

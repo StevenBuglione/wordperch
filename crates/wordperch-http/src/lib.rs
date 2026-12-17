@@ -15,7 +15,8 @@
 //! - `GET {base}/reader/...` for files that exist, with Kotlin's types, caching, ETags and precompressed files.
 //!
 //! From milestone M4, the account routes in [`api`] when [`FrontDoor::api`] is set: setup and the owner's claim,
-//! `/me`, signing out and capabilities. They read and write the shared database once Kotlin has opened it.
+//! `/me`, signing out and capabilities, display pairing, API keys, and OpenID Connect sign-in with the owner's sign-in
+//! settings and the one-minute provider round. They read and write the shared database once Kotlin has opened it.
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
@@ -54,9 +55,11 @@ pub struct FrontDoor {
 pub fn router(front: FrontDoor) -> Router {
     let state = Arc::new(Shared {
         reader: reader::Reader::new(front.web),
-        api: front
-            .api
-            .map(|config| Arc::new(api::Api::new(config, front.base.clone(), front.upstream.clone()))),
+        api: front.api.map(|config| {
+            let api = Arc::new(api::Api::new(config, front.base.clone(), front.upstream.clone()));
+            api.start();
+            api
+        }),
         base: front.base,
         release: front.release,
         upstream: front.upstream,
