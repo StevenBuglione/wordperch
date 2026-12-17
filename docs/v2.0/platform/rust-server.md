@@ -616,10 +616,10 @@ The routes that only read and write rows answer in Rust. The storage code is in 
   | Check | Result |
   | --- | --- |
   | `OpdsVectorsTest` on the workstation (Nix JDK 17.0.20) and on venus (Temurin 17.0.21) | Pass |
-  | Kotlin alone (`--server kotlin --oidc`) | RESULT_KOTLIN |
-  | `--compare kotlin,rust --oidc` | RESULT_COMPARE |
-  | The same with `WORDPERCH_RUST_ROUTES=off` | RESULT_OFF |
-  | `tools/dev/rust-gate` | RESULT_GATE |
+  | Kotlin alone (`--server kotlin --oidc`) | 107 of 107 scenarios, 2722 exchanges, 0 contract problems; the fresh install 2 of 2, 28 exchanges |
+  | `--compare kotlin,rust --oidc` | 2722 exchanges, 0 differences, 0 contract problems; the fresh pair 28 exchanges, 0 differences |
+  | The same with `WORDPERCH_RUST_ROUTES=off` | 2722 exchanges, 0 differences, 0 contract problems; the fresh pair 28 exchanges, 0 differences |
+  | `tools/dev/rust-gate` | Pass, with `rust-gate conformance` on the release build |
 
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
