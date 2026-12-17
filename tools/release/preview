@@ -367,26 +367,34 @@ def update(arg):
     baseline(number, commit)
     old = switch(number)
     verify(False)
-    # Install the TV app before the checks, so a failed web check never leaves the TV behind the server.
+    # Install the TV app before the checks, so a failed web check never leaves the TV behind the server. The TV
+    # refuses while it is off or in use; the web checks still run, and `install-tv` finishes it later.
+    failed = []
     if arg.tv:
-        update_tv(number, old)
+        try:
+            update_tv(number, old)
+        except SystemExit:
+            failed.append("TV install")
     if arg.no_checks:
         say("checks skipped (--no-checks)")
-        return
-    finish_checks(number)
+    else:
+        failed += run_checks(skip_tv="TV install" in failed)
+    if failed:
+        fail(f"build {number} is live, but the {' and '.join(failed)} failed; rerun with `tools/release/preview "
+             "install-tv` or `check`, or `tools/release/preview rollback`")
+    say(f"build {number} is live and verified")
 
 
-def finish_checks(number):
+def run_checks(skip_tv=False):
     failed = []
     for kind, options in (("web", []), ("tv", ["restart", "navigate"])):
+        if kind == "tv" and skip_tv:
+            continue
         try:
             check(kind, options)
         except SystemExit:
-            failed.append(kind)
-    if failed:
-        fail(f"build {number} is live, but the {' and '.join(failed)} checks failed; rerun them with "
-             "`tools/release/preview check`, or `tools/release/preview rollback`")
-    say(f"build {number} is live and verified")
+            failed.append(f"{kind} check")
+    return failed
 
 
 def install_tv(_):

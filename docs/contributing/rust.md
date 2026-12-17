@@ -127,7 +127,7 @@ An update does these steps in order:
 4. Stops the Preview and takes a verified database backup.
 5. Switches `current`.
 6. Starts the Preview again, rolling back by itself if it doesn't come up.
-7. Updates the TV app in place, under the `bravia` lock.
+7. Updates the TV app in place, under the `bravia` lock. The TV refuses while its screen is off or another app is in use. The web checks still run, and `install-tv` finishes the step later.
 8. Checks both browsers and the TV. Every check runs even if one fails, and any failure is reported at the end. The build stays live: rerun the check, or roll back.
 
 It never touches the household install or the regular TV app. Private material stays in the Preview folder, along with its machine settings in `preview.env`.
