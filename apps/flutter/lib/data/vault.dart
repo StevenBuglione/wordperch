@@ -39,14 +39,14 @@ class VaultList {
   VaultEntry? get kavita => _entries.where((e) => e.kavita).firstOrNull;
 
   // The offered account can have a different name to its vault slot.
-  List<VaultEntry> retired(List<Json> accounts) => _entries
+  List<VaultEntry> retired(List<AiConnection> accounts) => _entries
       .where(
         (secret) =>
             secret.kind == 'intelligence' &&
             !accounts.any(
               (a) =>
-                  a['provider'] == secret.provider ||
-                  a['credential'] == 'intelligence/${secret.provider}',
+                  a.provider == secret.provider ||
+                  a.credential == 'intelligence/${secret.provider}',
             ),
       )
       .toList();

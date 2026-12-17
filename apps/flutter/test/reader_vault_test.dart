@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/access.dart';
 import 'package:wordperch_playground/data/api.dart';
 import 'package:wordperch_playground/data/api/models.g.dart'
-    show CredentialList;
+    show AiConnection, CredentialList;
 import 'package:wordperch_playground/data/catalog.dart';
 import 'package:wordperch_playground/data/vault.dart';
 import 'package:wordperch_playground/presets.dart';
@@ -54,20 +54,22 @@ const _status = {
     _model,
   ],
 };
+AiConnection connection(String provider, {String? credential}) =>
+    AiConnection.fromJson({
+      'provider': provider,
+      'label': provider,
+      'domain': 'example.test',
+      'state': 'connected',
+      'credential': ?credential,
+    });
+
 void main() {
   test('Do not offer a second row for a provider or a shared credential', () {
     final list = VaultList(CredentialList.fromJson(_status));
     expect(list.retired([]).single.title, 'Codex sign-in');
+    expect(list.retired([connection('codex')]), isEmpty);
     expect(
-      list.retired([
-        {'provider': 'codex'},
-      ]),
-      isEmpty,
-    );
-    expect(
-      list.retired([
-        {'provider': 'chatgpt', 'credential': 'intelligence/codex'},
-      ]),
+      list.retired([connection('chatgpt', credential: 'intelligence/codex')]),
       isEmpty,
     );
   });

@@ -1,21 +1,22 @@
 import '../data/api.dart';
+import '../data/api/models.g.dart' as wire;
 
 /// Values for the connection sheet come from the reader's account catalog.
 /// The server decides eligibility and credential type for each account.
 class AiAccount {
-  AiAccount(Json v)
-    : id = v['provider'] as String,
-      label = v['label'] as String,
-      domain = v['domain'] as String,
-      state = v['state'] as String,
-      method = v['method'] as String? ?? 'device_code',
-      reason = v['reason'] as String?,
-      cost = v['cost'] as String?,
-      privacy = v['dataHandling'] as String?,
-      lastUsed = v['lastUsedAt'] as int?,
-      harness = v['harness'] as String?,
-      monogram = v['monogram'] as String?,
-      tasks = (v['tasks'] as List? ?? const []).cast<String>() {
+  AiAccount(wire.AiConnection v)
+    : id = v.provider,
+      label = v.label,
+      domain = v.domain,
+      state = v.state.wire,
+      method = v.method?.wire ?? 'device_code',
+      reason = v.reason,
+      cost = v.cost,
+      privacy = v.dataHandling,
+      lastUsed = v.lastUsedAt,
+      harness = v.harness,
+      monogram = v.monogram,
+      tasks = v.tasks ?? const [] {
     if (!validProvider(id)) throw const ApiFailure(502, 'invalid_provider');
   }
   final String id, label, domain, state, method;
@@ -105,12 +106,12 @@ class SignInLink {
 }
 
 class SignInOffer {
-  SignInOffer(Json v)
-    : flow = v['flow'] as String,
-      domain = v['domain'] as String,
-      code = v['userCode'] as String?,
-      expires = v['expiresAt'] as int,
-      page = Uri.parse(v['authorizeUrl'] as String);
+  SignInOffer(wire.AiSignInStarted v)
+    : flow = v.flow,
+      domain = v.domain,
+      code = v.userCode,
+      expires = v.expiresAt,
+      page = Uri.parse(v.authorizeUrl);
   final String flow, domain;
   final String? code;
   final int expires;

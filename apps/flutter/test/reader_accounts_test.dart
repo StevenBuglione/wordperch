@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/ai_accounts.dart';
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/api/models.g.dart'
+    show AiConnection, AiSignInStarted;
 import 'package:wordperch_playground/presets.dart';
 import 'package:wordperch_playground/reader/components.dart';
 import 'package:wordperch_playground/reader/intelligence/sign_in.dart';
@@ -30,20 +32,22 @@ Json offer({bool device = false, int ttl = 60}) => {
   if (device) 'userCode': 'TEST-ONLY',
 };
 
+AiAccount aiAccount(Json v) => AiAccount(AiConnection.fromJson(v));
+
 void main() {
   test(
     'Only server-listed chat families, no account eligibility override',
     () async {
       final all = [
         for (final id in ['unrelated', 'openrouter', 'codex', 'claude'])
-          AiAccount({...provider, 'provider': id}),
+          aiAccount({...provider, 'provider': id}),
       ];
       expect(chatAccounts(all).map((v) => v.id), [
         'claude',
         'codex',
         'openrouter',
       ]);
-      final blocked = AiAccount({
+      final blocked = aiAccount({
         ...provider,
         'state': 'not_for_you',
         'reason': 'Owner only',
@@ -72,7 +76,9 @@ void main() {
         'https://reader@example.test',
       ]) {
         expect(
-          SignInOffer({...offer(), 'authorizeUrl': url}).validPage,
+          SignInOffer(
+            AiSignInStarted.fromJson({...offer(), 'authorizeUrl': url}),
+          ).validPage,
           isFalse,
         );
       }
@@ -102,7 +108,7 @@ void main() {
       );
       final c = SignInController(
         remote,
-        AiAccount(provider),
+        aiAccount(provider),
         'phone',
         qrOnly: false,
       );
@@ -113,7 +119,7 @@ void main() {
       expect(calls, ['POST', 'DELETE']);
       final second = SignInController(
         remote,
-        AiAccount(provider),
+        aiAccount(provider),
         'phone',
         qrOnly: false,
       );
@@ -127,7 +133,7 @@ void main() {
     'Key entry uses the same checked single-use flow, never URL parameters',
     (t) async {
       final calls = <http.Request>[];
-      final account = AiAccount({
+      final account = aiAccount({
         ...provider,
         'provider': 'openrouter',
         'method': 'api_key',
@@ -162,7 +168,7 @@ void main() {
       t.view.physicalSize = Size(d.w, d.h);
       addTearDown(t.view.reset);
       final requests = <http.Request>[];
-      final account = AiAccount({
+      final account = aiAccount({
         ...provider,
         'provider': 'codex',
         'label': 'ChatGPT',
@@ -185,6 +191,7 @@ void main() {
                 'connections': [
                   {...provider, 'provider': 'codex', 'state': 'connected'},
                 ],
+                'signInHere': false,
               });
             }
             return ok({'provider': 'codex', 'state': 'connected'});
