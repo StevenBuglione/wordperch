@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
 import '../api.dart';
+import '../api/calls.g.dart';
+import '../api/models.g.dart';
 import 'device.dart';
 
 String newPushId() {
@@ -24,31 +26,24 @@ class AlertRegistration {
     Json endpoint,
     int minutes,
   ) async {
-    await api.call(
-      Operation.pushRegister,
+    await ApiCalls(api).pushRegister(
       reader: reader,
-      path: {'device': id},
-      body: {
-        'name': device.name,
-        'form': device.form,
-        'utcOffsetMinutes': minutes,
-        'transport': endpoint['transport'],
-        'endpoint': endpoint['endpoint'],
-        'p256dh': ?endpoint['p256dh'],
-        'auth': ?endpoint['auth'],
-      },
+      device: id,
+      body: PushDeviceInput(
+        name_: device.name,
+        form: PushDeviceInputForm.fromJson(device.form),
+        utcOffsetMinutes: minutes,
+        transport: PushDeviceInputTransport.fromJson(endpoint['transport']),
+        endpoint: endpoint['endpoint'] as String,
+        p256dh: endpoint['p256dh'] as String?,
+        auth: endpoint['auth'] as String?,
+      ),
     );
   }
 
-  Future<void> remove(String id) async {
-    await api.call(Operation.pushRemove, reader: reader, path: {'device': id});
-  }
+  Future<void> remove(String id) =>
+      ApiCalls(api).pushRemove(reader: reader, device: id);
 
   Future<bool> test(String id) async =>
-      (await api.get(
-        Operation.pushTest,
-        reader: reader,
-        path: {'device': id},
-      ))['sent'] ==
-      true;
+      (await ApiCalls(api).pushTest(reader: reader, device: id)).sent;
 }
