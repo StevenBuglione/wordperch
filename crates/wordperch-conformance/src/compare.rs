@@ -18,6 +18,9 @@
 //! - a comic's drawn pages ([`comic_page`]): both servers draw the same picture at the same size, but Java's JPEG
 //!   writer and the content helper's give different bytes. Only a drawn page's bytes are masked, and only in the
 //!   comic scenarios (`suite::prepare::COMIC`); its status, tag and every other header are compared.
+//! - a backup that may still wait or already run ([`open_backup`]): the list an owner's request replies with is read
+//!   while the runner wakes, in either process. Only a `queued` or `running` backup's state, progress, estimate and
+//!   actions are masked, and only in the backup scenarios (`suite::jobs::BACKUP`); once it ends, all is compared.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -492,9 +495,11 @@ fn scenario_exchanges(
     };
     let pdf = scenario.starts_with(crate::suite::prepare::PDF);
     let comic = scenario.starts_with(crate::suite::prepare::COMIC);
-    let masked = |e: &&Exchange| match (pdf, comic) {
-        (true, _) => pdf_text(e),
-        (_, true) => comic_page(e),
+    let backup = scenario.starts_with(crate::suite::jobs::BACKUP);
+    let masked = |e: &&Exchange| match (pdf, comic, backup) {
+        (true, ..) => pdf_text(e),
+        (_, true, _) => comic_page(e),
+        (.., true) => open_backup(e),
         _ => (*e).clone(),
     };
     let (a, b): (Vec<Exchange>, Vec<Exchange>) = (a.iter().map(masked).collect(), b.iter().map(masked).collect());
@@ -582,6 +587,26 @@ pub fn pdf_text(exchange: &Exchange) -> Exchange {
     }
     if let Some(body) = &mut out.body {
         mask_pdf(body, words);
+    }
+    out
+}
+
+/// A list of jobs with each backup that waits or runs masked (see the module).
+pub fn open_backup(exchange: &Exchange) -> Exchange {
+    let mut out = exchange.clone();
+    if let Some(jobs) = out
+        .body
+        .as_mut()
+        .and_then(|b| b.get_mut("jobs"))
+        .and_then(Value::as_array_mut)
+    {
+        for job in jobs.iter_mut().filter(|j| j["kind"] == "backup") {
+            if matches!(job["state"].as_str(), Some("queued" | "running")) {
+                for key in ["state", "done", "total", "etaSeconds", "actions", "startedAt"] {
+                    job[key] = Value::String("<open>".into());
+                }
+            }
+        }
     }
     out
 }
@@ -873,6 +898,25 @@ mod tests {
                 &mut ids()
             )
             .is_empty()
+        );
+    }
+
+    #[test]
+    fn only_a_waiting_or_running_backup_is_masked() {
+        let listed = |state: &str, done: u64| {
+            let mut e = exchange(&[]);
+            e.body = Some(json!({"jobs": [
+                {"kind": "backup", "state": state, "done": done, "total": 1, "actions": []},
+                {"kind": "pdf_pages", "state": "running", "done": 3, "total": 9, "actions": ["pause"]},
+            ]}));
+            e
+        };
+        let (queued, running) = (open_backup(&listed("queued", 0)), open_backup(&listed("running", 1)));
+        assert_eq!(queued.body, running.body);
+        assert_eq!(queued.body.as_ref().unwrap()["jobs"][1]["done"], 3);
+        assert_ne!(
+            open_backup(&listed("done", 1)).body,
+            open_backup(&listed("failed", 1)).body
         );
     }
 }

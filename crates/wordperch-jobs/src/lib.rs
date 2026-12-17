@@ -1,9 +1,25 @@
-//! The durable job queue and background schedules (Kotlin `jobs/Jobs.kt`): the statements a runner uses to claim a
-//! queued job, report its progress, finish it and put back one it stopped, on the shared `server_job` table.
+//! The durable job queue and background schedules (Kotlin `jobs/Jobs.kt`), on the shared `server_job` table.
 //!
-//! The front door runs some kinds' jobs for the queue Kotlin keeps (S14): Kotlin still queues, lists and controls
-//! them. Each statement here is Kotlin's own, narrowed to the jobs the caller runs: one kind, with subjects that
-//! start with a prefix.
+//! - The queue's statements: a runner claims a queued job ([`claim`]), reports its progress ([`report`]), finishes
+//!   it ([`finish`]) or puts back one it stopped ([`release`]); at start it puts back what a dead process left running
+//!   ([`recover`]). Each is Kotlin's own, narrowed to the jobs the caller runs ([`Share`]: one kind, with subjects that
+//!   start with a prefix), so both processes can run kinds of one queue (S14).
+//! - Queuing: [`submit`], [`submit_unless_finished`], [`wants`], [`open_state`].
+//! - What the owner and readers see and do: [`view`] (the lists, actions, advice and estimates) and [`control`]
+//!   (pause, resume, cancel, reorder, and [`control::prune`]), against the table of [`kinds`] Kotlin registers.
+//! - The [`backup`] job.
+//!
+//! A run started by either process is stopped by the other only through the row: a pause or cancel clears its token,
+//! and the run sees that at its next report.
+
+pub mod backup;
+pub mod control;
+pub mod kinds;
+pub mod view;
+
+pub use control::{Action, Controlled, control, prune};
+pub use kinds::{Kind, Registered};
+pub use view::{ServerJob, ServerJobs, for_reader, list};
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;

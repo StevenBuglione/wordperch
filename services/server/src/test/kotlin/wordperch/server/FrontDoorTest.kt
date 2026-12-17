@@ -292,7 +292,7 @@ class FrontDoorTest {
         assertEquals(emptySet(), KotlinRunners.parse(" , "))
         assertEquals(KotlinRunner.entries.toSet(), KotlinRunners.parse(KotlinRunner.entries.joinToString(",") { it.id }))
         assertEquals(listOf("provider-sessions", "catalog-sync", "catalog-sync-runs", "jobs", "push", "automations", "home-editions",
-            "ai-sweep", "device-code", "sign-in-wall", "originals", "pdf-pages-runs"),
+            "ai-sweep", "device-code", "sign-in-wall", "originals", "pdf-pages-runs", "backup-runs"),
             KotlinRunner.entries.map { it.id })
         val failure = assertFailsWith<IllegalArgumentException> { KotlinRunners.parse("push,pushes") }
         assertTrue(KotlinRunners.VARIABLE in failure.message.orEmpty() && "pushes" in failure.message.orEmpty())
@@ -484,6 +484,50 @@ class FrontDoorTest {
         assertEquals(mapOf("catalog_sync" to KotlinRunners.ACTIVE_LIBRARY_SYNC, "pdf_pages" to "1"),
             KotlinRunners.elsewhere(setOf(KotlinRunner.CATALOG_SYNC_RUNS, KotlinRunner.PDF_PAGES_RUNS)))
         assertEquals(emptyMap(), KotlinRunners.elsewhere(setOf(KotlinRunner.ORIGINALS)))
+    }
+
+    /**
+     * With `backup-runs` off (#267) a backup the owner starts is queued here and never run: the front door runs it.
+     * A restart leaves a backup the front door is running alone. Without the switch the same queue writes one.
+     */
+    @Test fun withBackupRunsOffAQueuedBackupIsLeftForTheFrontDoor() {
+        assertEquals(mapOf("backup" to "1"), KotlinRunners.elsewhere(setOf(KotlinRunner.BACKUP_RUNS)))
+        val root = directory.newFolder().toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        val backups = root.resolve("backups")
+        fun state(id: String) = store.dataSource.connection.use { db ->
+            db.prepareStatement("SELECT state || ':' || coalesce(run_token,'') FROM server_job WHERE id=?").use {
+                it.setString(1, id); it.executeQuery().use { r -> r.next(); r.getString(1) }
+            }
+        }
+        fun written() = java.nio.file.Files.isDirectory(backups) && java.nio.file.Files.list(backups).use { it.count() } > 0
+        val queued = wordperch.server.jobs.Jobs(store, elsewhere = KotlinRunners.elsewhere(setOf(KotlinRunner.BACKUP_RUNS))).use { queue ->
+            queue.register(wordperch.server.ops.BackupJobKind(store, backups))
+            queue.start()
+            val id = assertNotNull(queue.submit("backup", "server", "Back up the server"))
+            Thread.sleep(1_500)
+            assertEquals("queued:", state(id), "This process doesn't run the backup")
+            assertFalse(written(), "Nor writes a folder")
+            id
+        }
+        // As the front door leaves it while it runs the backup: running under its token.
+        store.transaction { db ->
+            db.createStatement().use { it.executeUpdate("UPDATE server_job SET state='running', run_token='rust-token', attempts=1 WHERE id='$queued'") }
+        }
+        testApplication {
+            application { wordperch(store, WebConfig(setOf(origin), "", root), backups = backups, off = setOf(KotlinRunner.BACKUP_RUNS)) }
+            startApplication()
+            assertEquals("running:rust-token", state(queued), "A restart leaves the front door's backup running")
+        }
+        store.transaction { db -> db.createStatement().use { it.executeUpdate("UPDATE server_job SET state='queued', run_token=NULL WHERE id='$queued'") } }
+        wordperch.server.jobs.Jobs(store).use { queue ->
+            queue.register(wordperch.server.ops.BackupJobKind(store, backups))
+            queue.start()
+            val deadline = System.nanoTime() + 20_000_000_000
+            while (state(queued) != "done:" && System.nanoTime() < deadline) Thread.sleep(25)
+            assertEquals("done:", state(queued), "Without the switch this process runs it")
+            assertTrue(written())
+        }
     }
 
     // ---- Preparing books in the front door (#266) ----

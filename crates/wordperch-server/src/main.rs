@@ -109,9 +109,14 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
     let identity = wordperch_accounts::identity::Environment::read(&raw, &origins, public, &base, local)
         .map_err(anyhow::Error::msg)
         .context("the identity provider's settings")?;
+    let backups = match var("WORDPERCH_BACKUP_DIR") {
+        Some(dir) => std::path::absolute(dir)?,
+        None => state.join("backups"),
+    };
     Ok(ApiConfig {
         state,
         assets,
+        backups,
         origins,
         identity,
         key_file: var("WORDPERCH_KEY_FILE").map(PathBuf::from),
@@ -129,8 +134,9 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
 }
 
 /// `WORDPERCH_KOTLIN_OFF` for the Kotlin child: what the environment already switches off, plus the runners Rust runs
-/// instead while it answers its routes: providers' sessions, the active library's catalogue syncs, and recording the
-/// covers readers open on the sign-in wall (N5-1: the front door records every cover either server serves).
+/// instead while it answers its routes: providers' sessions, the active library's catalogue syncs, recording the
+/// covers readers open on the sign-in wall (N5-1: the front door records every cover either server serves), preparing
+/// books and drawing their pages, and backup jobs.
 fn kotlin_off(rust_routes: bool) -> Option<String> {
     let set = std::env::var("WORDPERCH_KOTLIN_OFF").unwrap_or_default();
     let mut names: Vec<&str> = set.split(',').map(str::trim).filter(|n| !n.is_empty()).collect();
@@ -140,6 +146,7 @@ fn kotlin_off(rust_routes: bool) -> Option<String> {
         "sign-in-wall",
         "originals",
         "pdf-pages-runs",
+        "backup-runs",
     ] {
         if rust_routes && !names.contains(&runner) {
             names.push(runner);
@@ -272,6 +279,7 @@ mod tests {
         let mut api = Some(ApiConfig {
             state: PathBuf::from("state"),
             assets: PathBuf::from("assets"),
+            backups: PathBuf::from("state/backups"),
             origins: Vec::new(),
             identity: wordperch_accounts::identity::Environment::read(&|_| None, &[], "", "", 8785).unwrap(),
             key_file: None,

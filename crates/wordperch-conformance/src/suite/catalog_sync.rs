@@ -50,7 +50,7 @@ fn new_reader(cx: &Context<'_>) -> anyhow::Result<()> {
         .expect(200)?;
     let open: Vec<&Value> = jobs.json()?["jobs"].as_array().map_or_else(Vec::new, |jobs| {
         jobs.iter()
-            .filter(|j| j["kind"] == "catalog_sync" && j["state"] != "done")
+            .filter(|j| j["kind"] == "catalog_sync" && j["state"] != "done" && !super::seeded(j))
             .collect()
     });
     ensure!(open.is_empty(), "a catalogue sync didn't finish: {open:?}");

@@ -1,0 +1,17 @@
+{
+    "format": 2,
+    "schema": 73,
+    "sha256": "6dc05391a626e4b93d6627cbd03ee9642b507634e732f3e8fb76113cf66b3066",
+    "bytes": 1601536,
+    "capturedAt": "2026-12-17T20:15:03.123456Z",
+    "originals": [
+        {
+            "sha256": "3f553d936200685cfcebe764402a16f4bd0b1ea7c7002ef7da1572b1f37e59bb",
+            "bytes": 22
+        },
+        {
+            "sha256": "403a3ed256e99e9fa0a375514ba2f2e30200b7fe57e6e556ae93aa439f96a0a1",
+            "bytes": 536870912
+        }
+    ]
+}

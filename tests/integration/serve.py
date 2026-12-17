@@ -14,8 +14,8 @@ both. This is how crates/wordperch-conformance compares the Kotlin and Rust serv
 
 Each server's own CLI (`admin recover`, run against its own copy before it starts) issues it a recovery code, so a
 scenario can recover the owner on each. The prepared state also holds an invitation for the Kavita account `lapsed`
-that expired an hour earlier, two libraries beside the first, and books for the owner's works view (see
-owner_libraries). With --reader-admission closed the servers run without
+that expired an hour earlier, two libraries beside the first, books for the owner's works view (see
+owner_libraries) and jobs for Admin → Jobs (seeded_jobs). With --reader-admission closed the servers run without
 WORDPERCH_ALLOW_READER_ADMISSION, so a new Kavita account needs an invitation; the install is prepared the same way.
 Apart from their ports, state folders and recovery codes, the servers of a pair are identical.
 
@@ -169,6 +169,28 @@ def owner_libraries(state: Path, book: str):
                            (home, series, f"p-{number}", writer, position))
 
 
+def seeded_jobs(state: Path):
+    """Adds jobs for Admin → Jobs (#267), titled `Seeded: …` so the other scenarios' waits pass them by: a failure of
+    each kind, for the server or the prepared reader, two days old for one Kotlin registers no kind for, and three
+    waiting jobs of that kind, which no server runs, to hold back, reorder and cancel."""
+    now = int(time.time())
+    with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
+        (reader,) = db.execute("SELECT id FROM library_reader").fetchone()
+        (position,) = db.execute("SELECT coalesce(max(position), 0) FROM server_job").fetchone()
+        rows = (("seeded-backup", "backup", "server", None, "failed", "backup_write_failed", now - 3600),
+                ("seeded-sync", "catalog_sync", "seeded/nobody", reader, "failed", "upstream_key_rejected", now - 3500),
+                ("seeded-pages", "pdf_pages", "0" * 64 + "/1080", reader, "failed", "original_missing", now - 3400),
+                ("seeded-other", "seeded", "stuck", None, "failed", "interrupted_repeatedly", now - 2 * 86400),
+                ("seeded-first", "seeded", "first", None, "queued", None, None),
+                ("seeded-second", "seeded", "second", reader, "paused", None, None),
+                ("seeded-third", "seeded", "third", None, "paused", None, None))
+        for offset, (job, kind, subject, principal, state_, failure, finished) in enumerate(rows, 1):
+            db.execute("INSERT INTO server_job(id, kind, subject, principal_id, title, state, position, failure, attempts,"
+                       " created_at, finished_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                       (job, kind, subject, principal, f"Seeded: {job[7:]}", state_, position + offset, failure,
+                        1 if failure else 0, now - 7200 + offset, finished))
+
+
 def fresh_install(kotlin, env, tmp: Path):
     """A claimed install with no library, as an owner has it before connecting Kavita: its state, environment and the
     owner's cookie. Prepared on Kotlin, which is stopped again."""
@@ -264,6 +286,7 @@ def main():
             env.pop("WORDPERCH_ALLOW_READER_ADMISSION", None)
         lapsed = expired_invitation(tmp)
         owner_libraries(tmp, book)
+        seeded_jobs(tmp)
         fresh, fresh_env, fresh_owner = fresh_install(wp.server, env, tmp)
         plans, fresh_plans = plan(kinds, tmp, env), plan(kinds, fresh, fresh_env)
         processes = []

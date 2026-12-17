@@ -21,6 +21,7 @@ mod display;
 mod edition;
 mod export;
 mod failure;
+mod jobs;
 mod keys;
 mod library_setup;
 mod limit;
@@ -55,6 +56,8 @@ pub struct ApiConfig {
     pub state: PathBuf,
     /// `WORDPERCH_ASSETS_DIR`: the sign-in wall's covers live under `showcase/` here.
     pub assets: PathBuf,
+    /// `WORDPERCH_BACKUP_DIR`, else `backups` in the state folder: where backup jobs write.
+    pub backups: PathBuf,
     /// The origins writes must come from: `http://127.0.0.1:{local}`, `http://localhost:{local}` and
     /// `WORDPERCH_PUBLIC_ORIGIN`, as Kotlin's `WebConfig.origins`.
     pub origins: Vec<String>,
@@ -153,6 +156,7 @@ enum Route {
     Reading(reading::Route),
     Owner(owner::Route),
     LibrarySetup(library_setup::Route),
+    Jobs(jobs::Route),
 }
 
 impl Route {
@@ -252,6 +256,7 @@ impl Api {
         oidc::spawn_rounds(self);
         catalog_sync::spawn(self);
         prepare::start(self);
+        jobs::spawn(self);
     }
 
     /// The loopback router for Kotlin's calls to the front door (`/internal/prepare`), with the secret they carry.
@@ -341,6 +346,7 @@ impl Api {
             Route::Reading(route) => reading::serve(self, request, route).await,
             Route::Owner(route) => owner::serve(self, request, route).await,
             Route::LibrarySetup(route) => library_setup::serve(self, request, route).await,
+            Route::Jobs(route) => jobs::serve(self, request, route).await,
         }?;
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),
@@ -402,6 +408,9 @@ impl Api {
             }
             (method, local) if local.starts_with("admin/works/") || local.starts_with("admin/libraries") => {
                 Route::Owner(owner::route(method, local)?)
+            }
+            (method, local) if local.starts_with("admin/jobs") || local == "jobs" || local == "display/jobs" => {
+                Route::Jobs(jobs::route(method, local)?)
             }
             (method, local) => match (
                 reading::route(method, local),

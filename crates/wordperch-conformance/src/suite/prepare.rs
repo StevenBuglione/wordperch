@@ -438,7 +438,7 @@ fn comics(cx: &Context<'_>) -> anyhow::Result<()> {
         .wait_for(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/jobs", 120, |reply| {
             reply.body.as_ref().is_some_and(|b| {
                 b["jobs"].as_array().is_some_and(|jobs| {
-                    let pages = jobs.iter().filter(|j| j["kind"] == "pdf_pages");
+                    let pages = jobs.iter().filter(|j| j["kind"] == "pdf_pages" && !super::seeded(j));
                     pages.clone().count() >= 8 && pages.into_iter().all(|j| j["state"] == "done")
                 })
             })

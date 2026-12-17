@@ -65,6 +65,11 @@ internal enum class KotlinRunner(val id: String) {
     ORIGINALS("originals"),
     /** Drawing a PDF's pages ahead of the reader (#150, #266): the front door runs every `pdf_pages` job. */
     PDF_PAGES_RUNS("pdf-pages-runs"),
+    /**
+     * Running backups the owner starts in Admin → Jobs (#150, #267): this process still queues, lists and controls
+     * `backup` jobs, but never claims one or puts back one left running; the front door runs them.
+     */
+    BACKUP_RUNS("backup-runs"),
 }
 
 /** Which [KotlinRunner]s this process leaves to the front door. */
@@ -99,6 +104,7 @@ internal object KotlinRunners {
             KotlinRunner.CATALOG_SYNC_RUNS in off -> put("catalog_sync", ACTIVE_LIBRARY_SYNC)
         }
         if (KotlinRunner.PDF_PAGES_RUNS in off) put(wordperch.server.library.PDF_PAGES_JOB, "1")
+        if (KotlinRunner.BACKUP_RUNS in off) put(wordperch.server.ops.BackupJobKind.ID, "1")
     }
 
     /** A `catalog_sync` job of the library readers sign in to: its subject is `<connection>/<principal>`. */

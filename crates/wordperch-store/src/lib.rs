@@ -9,6 +9,7 @@
 mod error;
 mod history;
 mod migration;
+pub mod snapshot;
 mod store;
 
 use std::path::Path;

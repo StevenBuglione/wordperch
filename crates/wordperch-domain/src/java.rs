@@ -371,10 +371,22 @@ pub fn local_date(day: i64) -> String {
 
 /// `Instant.ofEpochSecond(seconds).toString()`: `2026-12-17T09:05:00Z`, seconds always written.
 pub fn instant(seconds: i64) -> String {
+    instant_at(seconds, 0)
+}
+
+/// `Instant.ofEpochSecond(seconds, nanos).toString()`: the fraction, if any, in groups of three digits
+/// (`.120Z`, `.123456Z`, `.123456789Z`).
+pub fn instant_at(seconds: i64, nanos: u32) -> String {
     let day = seconds.div_euclid(86_400);
     let time = seconds.rem_euclid(86_400);
+    let fraction = match nanos {
+        0 => String::new(),
+        n if n % 1_000_000 == 0 => format!(".{:03}", n / 1_000_000),
+        n if n % 1_000 == 0 => format!(".{:06}", n / 1_000),
+        n => format!(".{n:09}"),
+    };
     format!(
-        "{}T{:02}:{:02}:{:02}Z",
+        "{}T{:02}:{:02}:{:02}{fraction}Z",
         local_date(day),
         time / 3600,
         time % 3600 / 60,
@@ -385,6 +397,14 @@ pub fn instant(seconds: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn instants_are_written_as_java_writes_them() {
+        assert_eq!(instant(0), "1970-01-01T00:00:00Z");
+        assert_eq!(instant_at(1_797_538_503, 120_000_000), "2026-12-17T20:15:03.120Z");
+        assert_eq!(instant_at(1_797_538_503, 123_456_000), "2026-12-17T20:15:03.123456Z");
+        assert_eq!(instant_at(1_797_538_503, 123_456_789), "2026-12-17T20:15:03.123456789Z");
+    }
 
     #[test]
     fn names_and_hashes_match_the_jvm() {

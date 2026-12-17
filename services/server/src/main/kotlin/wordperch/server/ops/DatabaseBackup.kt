@@ -56,10 +56,16 @@ internal fun backupDatabase(
         val originals = assets?.let { copyOriginals(file, it, staging) { copied -> step(1 + copied, 1 + count) } }.orEmpty()
         val info = DatabaseBackupManifest(if (assets == null) 1 else 2, inspectDatabase(file), fileDigest(file), Files.size(file),
             Instant.now().toString(), originals)
-        Files.writeString(staging.resolve(manifestName), json.encodeToString(info) + "\n")
+        Files.writeString(staging.resolve(manifestName), manifestText(info))
         Files.setPosixFilePermissions(staging.resolve(manifestName), ownerOnly)
         info
     }
+
+/** `manifest.json` as a snapshot holds it; the front door writes the same bytes (`tests/fixtures/store/backup-manifest-*.json`). */
+internal fun manifestText(info: DatabaseBackupManifest): String = json.encodeToString(info) + "\n"
+
+/** A snapshot's `manifest.json`, read as `backup verify` reads it. */
+internal fun readManifest(text: String): DatabaseBackupManifest = json.decodeFromString(text)
 
 internal fun verifyDatabaseBackup(source: Path): DatabaseBackupManifest {
     val file = source.resolve(databaseName)
@@ -68,7 +74,7 @@ internal fun verifyDatabaseBackup(source: Path): DatabaseBackupManifest {
         "The snapshot must contain a regular database and manifest."
     }
     require(Files.size(manifest) in 1..4_000_000) { "Invalid database backup manifest size." }
-    val info = json.decodeFromString<DatabaseBackupManifest>(Files.readString(manifest))
+    val info = readManifest(Files.readString(manifest))
     require(info.format in 1..2 && info.bytes > 0 && info.bytes == Files.size(file) && info.sha256 == fileDigest(file)) {
         "The database snapshot does not match its checksum manifest."
     }

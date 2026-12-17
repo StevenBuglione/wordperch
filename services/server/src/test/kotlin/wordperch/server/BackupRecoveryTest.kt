@@ -3,6 +3,8 @@ package wordperch.server
 import wordperch.server.install.Claim
 import wordperch.server.install.Store
 import wordperch.server.ops.backupDatabase
+import wordperch.server.ops.manifestText
+import wordperch.server.ops.readManifest
 import wordperch.server.ops.restoreDatabaseBackup
 import wordperch.server.ops.verifyDatabaseBackup
 import org.junit.Rule
@@ -77,4 +79,16 @@ class BackupRecoveryTest {
         assertTrue(Files.notExists(damagedRestore))
     }
 
+    /**
+     * The manifests the front door writes for a backup job (#267) are byte for byte what this server writes for the
+     * same values: `tests/fixtures/store/backup-manifest-*.json` read and written again here come out unchanged.
+     */
+    @Test
+    fun theBackupManifestVectorsAreWhatThisServerWrites() {
+        val fixtures = java.nio.file.Path.of(System.getProperty("wordperch.projectRoot")).resolve("tests/fixtures/store")
+        for (name in listOf("backup-manifest-1.json", "backup-manifest-2.json", "backup-manifest-2-none.json")) {
+            val text = Files.readString(fixtures.resolve(name))
+            assertEquals(text, manifestText(readManifest(text)), name)
+        }
+    }
 }

@@ -530,6 +530,50 @@ Slices 1 to 5 can be built in parallel after P. Slice 6 needs all of them.
   | Rollback | `PdfRollbackTest` passes, including a book the front door prepared first |
   | `tools/dev/rust-gate` and `rust-gate conformance` (release builds, which now build the content helper too) | Pass; 2,675 exchanges, 0 differences |
 
+### Background services (M7)
+
+#### Jobs and backups (slice 2)
+
+- **Routes Rust answers.** `GET /admin/jobs`, `POST /admin/jobs/backup`, `POST /admin/jobs/{id}/{action}`, `GET /jobs` and the paired TV's `GET /display/jobs` (`crates/wordperch-http/src/api/jobs.rs`). Each refuses in Kotlin's order, before the reply is private: the owner's session (with a trusted `Origin` for a POST), then `job_action_unknown` (404) for an action other than `pause`, `resume`, `cancel`, `up` and `down`, then `job_action_unavailable` (409). A reader's list needs a served library (`reader_unavailable`), as Kotlin's does.
+- **`wordperch-jobs` for later lanes.** Push, automations and the other loops use the same pieces:
+  - the queue's statements, narrowed to the kind a process runs (`Share`): `claim`, `report`, `finish`, `release`, `recover`, `waiting`, with `submit`, `submit_unless_finished`, `wants` and `open_state`;
+  - `view::list` and `view::for_reader`, Kotlin's `ServerJob` with its actions, advice and estimate;
+  - `control::control` (`Action`, `Controlled`) and `control::prune`;
+  - `kinds`, the table of the kinds Kotlin registers, with their lanes, whether they pause, and their advice. `Registered` says which exist now: `backup` always, `pdf_pages` once Kotlin serves a library, and `catalog_sync` too unless its syncs are off. A new kind goes in that table, with the same advice texts as Kotlin's.
+- **What a job offers depends on Kotlin's kinds.** Kotlin registers its catalogue and pages kinds only while it serves a library, and without one a running `pdf_pages` job can't pause and a failure gets the shared advice. Rust asks Kotlin whether it serves a library, as its other library routes do, and hands the request to Kotlin when it can't ask.
+- **A control changes only the row.** Pausing or cancelling a running job clears its run token. The run, in either process, sees that at its next report and stops. Rust's runner stops between a backup's steps, as Kotlin's does. Kotlin's queue notices a control made in Rust within its 5-second poll.
+- **Backups.** The front door runs every `backup` job (`wordperch_jobs::backup`), one at a time, as Kotlin's single lane does. Kotlin's `backup-runs` switch, set by the front door while it answers its routes, makes Kotlin neither claim nor put back a `backup` job (`KotlinRunners.elsewhere`), though it still queues, lists and controls them. The backup is Kotlin's `create-with-originals` folder, written by `wordperch_store::snapshot`:
+  - the backup directory (`WORDPERCH_BACKUP_DIR`, else `backups` in the state folder), made owner-only, with abandoned `.wordperch-snapshot-*` staging folders removed first;
+  - a new `wordperch-yyyyMMdd-HHmmss` folder in UTC, with `-2`, `-3` and so on when taken;
+  - SQLite's online backup, then each original the editions name (`originals/<sha>.epub`, up to 512 MiB, checked by digest), each a progress step;
+  - the integrity and foreign-key checks, the schema version and the manifest, written byte for byte as kotlinx writes it, then one rename into place and a verification.
+
+  A failure is recorded with Kotlin's reasons: `backup_write_failed` for a file error, `backup_check_failed` for a refused check, and `unexpected_error` for a database error. `tests/fixtures/store/backup-manifest-*.json` hold the manifests; `BackupRecoveryTest` checks Kotlin writes them, and the store's tests check Rust does.
+- **Pruning.** Both processes delete finished jobs after a week and failures after a month, at start and hourly. The delete is the same, so running it twice is harmless.
+- **What stays in Kotlin.** The `backup` CLI (`create`, `verify`, `restore`) until M10. The whole-queue `jobs` switch is unused: each kind moves with its own switch.
+- **Comparison mask.** The list an owner's request replies with is read while the runner wakes, in either process, so a new or resumed backup may still wait or already run. `compare::open_backup` masks only a `queued` or `running` backup's state, progress, estimate, actions and start, and only in the scenarios named `a backup…`.
+- **Conformance.** `serve.py` seeds jobs titled `Seeded: …`: a failure of each kind, one two days old of a kind no server runs, and three waiting jobs of that kind. The other scenarios' waits pass them by. `suite/jobs.rs` covers:
+  - refusals for nobody, a reader, a cross-site owner, an unknown action and an unavailable one, and the reader and TV routes signed out;
+  - each kind's advice, reordering, pausing, resuming a paused job and a failure, and cancelling;
+  - a reader's own jobs and the server's, without names or actions, and the same on their paired TV;
+  - a backup the owner starts and a failed one resumed, each run to the end.
+
+  Finished jobs list by when they ended, then by when they were made. So the scenarios end their jobs in a new second, newest first, and they run before `prepare`, whose pages jobs end in whichever second each server draws them; that way both servers list them alike.
+- **Limits.**
+  - Kotlin and Rust both fail a backup when an original is over 512 MiB. Comics can be larger.
+  - An estimate needs two seconds of progress, so the conformance suite can't see one. `wordperch-jobs`' tests cover it with the rest of `JobsTest`.
+
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | Kotlin alone (`--server kotlin --oidc`) | 107 of 107 scenarios, fresh install 2 of 2, 0 contract problems |
+  | `--compare kotlin,rust --oidc` | 2,721 exchanges, 0 differences, 0 contract problems; fresh pair 28 exchanges, 0 differences |
+  | The same with `WORDPERCH_RUST_ROUTES=off` | 2,721 exchanges, 0 differences; fresh pair 0 differences |
+  | `database_backup.py` with `WORDPERCH_TEST_SERVER=rust` | A backup the owner starts, and one queued while the Kotlin child is stopped (`SIGSTOP`), each verify and restore with Kotlin's `backup verify` and `backup restore`, and every table restore keeps equals the live one |
+  | Kotlin runs no backup with `backup-runs` set | `FrontDoorTest`: a queued backup stays queued, and one running in the front door isn't put back at start |
+  | `tools/dev/rust-gate`, `fixture-parity` | Pass |
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |

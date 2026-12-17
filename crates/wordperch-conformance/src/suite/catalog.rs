@@ -11,7 +11,7 @@ use serde_json::json;
 
 use super::annotations::pair_tv;
 use super::settings::{body_refusals, send};
-use super::{Context, Scenario, refused, text};
+use super::{Context, Scenario, refused, seeded, text};
 use crate::client::{As, Reply};
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
@@ -71,9 +71,10 @@ fn synced(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client
         .wait_for(As::Cookie(&cx.owner_cookie()), "/api/v2/admin/jobs", 60, |reply| {
             reply.json().is_ok_and(|jobs| {
-                jobs["jobs"]
-                    .as_array()
-                    .is_some_and(|jobs| jobs.iter().all(|j| j["kind"] != "catalog_sync" || j["state"] == "done"))
+                jobs["jobs"].as_array().is_some_and(|jobs| {
+                    jobs.iter()
+                        .all(|j| j["kind"] != "catalog_sync" || j["state"] == "done" || seeded(j))
+                })
             })
         })?;
     pair_tv(cx, As::Cookie(&other), "catalog-tv", "catalog-tv-id")

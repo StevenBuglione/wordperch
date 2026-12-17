@@ -202,6 +202,7 @@ The Kotlin server needs a JDK (`nix shell nixpkgs#jdk17 -c ...` on the workstati
   WORDPERCH_WRITE_STORE_FIXTURES=1 tools/dev/gradlew :services:server:test \
     --tests 'wordperch.server.install.FlywayHistoryFixtureTest' --rerun
   ```
+- **Backups.** `wordperch_store::snapshot` writes and verifies the backup folder Kotlin's `backup create-with-originals` writes. `tests/fixtures/store/backup-manifest-*.json` are manifests as Kotlin writes them, byte for byte. `BackupRecoveryTest` checks that Kotlin writes each one so, and the crate's tests check that Rust does.
 
 ## WordPerch Preview
 

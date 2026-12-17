@@ -16,6 +16,7 @@ mod catalog_sync;
 mod covers;
 mod export;
 mod inbox;
+pub mod jobs;
 mod keys;
 mod leases;
 mod library;
@@ -225,6 +226,9 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(owner::scenarios());
     all.extend(library::scenarios());
     all.extend(oidc::scenarios());
+    // Before `prepare`: the pages jobs it leaves end in whichever second each server draws them, so they would list
+    // in another order on each.
+    all.extend(jobs::scenarios());
     // Late: they leave the book with an edition of each format (see `prepare`).
     all.extend(prepare::scenarios());
     // Last: it leaves the sign-in bucket empty for up to a minute.
@@ -242,6 +246,11 @@ fn text(value: &Value, key: &str) -> anyhow::Result<String> {
         .as_str()
         .map(str::to_owned)
         .with_context(|| format!("no string {key} in {value}"))
+}
+
+/// A job `serve.py` seeded for Admin → Jobs (`suite::jobs`), which other scenarios' waits pass by.
+fn seeded(job: &Value) -> bool {
+    job["title"].as_str().is_some_and(|t| t.starts_with("Seeded: "))
 }
 
 /// Every refusal carries `{"code": "..."}`.

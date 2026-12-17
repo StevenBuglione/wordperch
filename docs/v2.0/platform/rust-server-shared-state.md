@@ -117,6 +117,8 @@ They moved together in slice 6. Kotlin's `originals` switch sends every book it 
 
 The study and metadata workers already claim rows with a fence and a lease, and the expiry sweep is safe to run twice. They need nothing.
 
+The `backup` kind moved in slice 2 (#267). Kotlin's `backup-runs` switch leaves every `backup` job to the front door, which puts back only that kind's runs at start (S14). Controls stay row changes, so either process stops the other's run at its next report. What a job offers depends on the kinds Kotlin registers, which the front door asks Kotlin about. Both processes prune finished jobs, which is the same delete.
+
 ### Intelligence (M8)
 
 **Move together in one build:**
@@ -182,6 +184,7 @@ These need no hook, but the Rust port must know about them:
      - `sign-in-wall`: recording opened covers on the sign-in wall. The front door records the covers both processes serve (N5-1);
      - `originals`: preparing books (S12, S13). Every `prepareForGrant` asks the front door's `POST /internal/prepare` at `WORDPERCH_FRONT_DOOR_URL`, a loopback listener of its own that needs the internal secret. Kotlin neither evicts nor prefetches. The switch refuses to start without the address and the secret;
      - `pdf-pages-runs`: drawing a PDF's pages ahead. The front door runs every `pdf_pages` job, and Kotlin queues none (S14).
+     - `backup-runs`: running backups. The front door runs every `backup` job; Kotlin still queues, lists and controls them (S14).
 
    `PRAGMA data_version` doesn't replace the hooks: it is per connection, and Kotlin's own pooled connections change it too.
 2. **Turn a runner off in the same Preview build that starts it in Rust.** A loop must never run in both processes, even briefly.
