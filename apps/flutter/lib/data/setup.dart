@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'api.dart';
+import 'api/models.g.dart'
+    show InviteReaderRequest, LibraryConfiguration, SetupChange;
 import 'access.dart';
 import 'catalog.dart';
 import 'discovery.dart';
@@ -101,7 +103,10 @@ class SetupSession extends ChangeNotifier {
   Future<void> connect(String host, String secret) => _run(() async {
     final result = await api.get(
       Operation.connectKavita,
-      body: {'origin': host.trim(), 'authKey': secret.trim()},
+      body: LibraryConfiguration(
+        origin: host.trim(),
+        authKey: secret.trim(),
+      ).toJson(),
     );
     if (closed) return;
     _key = secret.trim();
@@ -120,7 +125,7 @@ class SetupSession extends ChangeNotifier {
   Future<void> move(String action, [String? id]) => _run(() async {
     await api.call(
       Operation.changeSetup,
-      body: {'step': ?id, 'action': action},
+      body: SetupChange(step: id, action: action).toJson(),
     );
     if (!closed) {
       await _load(
@@ -135,7 +140,7 @@ class SetupSession extends ChangeNotifier {
   Future<void> invite(String name) => _run(() async {
     final result = await api.get(
       Operation.inviteReader,
-      body: {'upstreamName': name.trim()},
+      body: InviteReaderRequest(upstreamName: name.trim()).toJson(),
     );
     if (!closed) {
       invitation = result;
