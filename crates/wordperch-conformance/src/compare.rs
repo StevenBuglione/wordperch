@@ -80,11 +80,12 @@ pub fn identifiers<S: std::hash::BuildHasher>(value: &Value, out: &mut HashSet<S
             if is_identifier(text) {
                 out.insert(text.clone());
             }
-            out.extend(
-                text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
-                    .filter(|t| is_identifier(t))
-                    .map(str::to_owned),
-            );
+            for token in tokens(text) {
+                let (_, id) = split_uuid(token);
+                if is_identifier(id) {
+                    out.insert(id.to_owned());
+                }
+            }
         }
         Value::Array(items) => items.iter().for_each(|v| identifiers(v, out)),
         Value::Object(map) => map.values().for_each(|v| identifiers(v, out)),
@@ -92,7 +93,57 @@ pub fn identifiers<S: std::hash::BuildHasher>(value: &Value, out: &mut HashSet<S
     }
 }
 
+/// The words of `text` an identifier could be: runs of letters, digits and `-`, and `_` inside a prefixed random
+/// identifier (`shelf-…`, `font-…`), whose base64url may hold one.
+fn tokens(text: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut start = None;
+    for (i, c) in text.char_indices() {
+        let inside =
+            c.is_ascii_alphanumeric() || c == '-' || (c == '_' && start.is_some_and(|s| prefixed(&text[s..i])));
+        match (inside, start) {
+            (true, None) => start = Some(i),
+            (false, Some(s)) => {
+                out.push(&text[s..i]);
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    if let Some(s) = start {
+        out.push(&text[s..]);
+    }
+    out
+}
+
+/// A word that ends in a UUID after a `-` (`kept-<uuid>`, an Inbox item's ID) as the word with its `-`, and the
+/// UUID; any other token as nothing, and itself.
+fn split_uuid(token: &str) -> (&str, &str) {
+    match token.len().checked_sub(36) {
+        Some(at) if at > 1 && token.as_bytes()[at - 1] == b'-' && is_identifier(&token[at..]) => token.split_at(at),
+        _ => ("", token),
+    }
+}
+
+/// The prefixes of the random identifiers the server makes for shelves and fonts: 12 random bytes in base64url.
+const PREFIXED: &[&str] = &["shelf-", "font-"];
+
+fn prefixed(token: &str) -> bool {
+    PREFIXED.iter().any(|p| token.starts_with(p))
+}
+
 fn is_identifier(text: &str) -> bool {
+    let random = PREFIXED.iter().any(|p| {
+        text.strip_prefix(p).is_some_and(|rest| {
+            rest.len() == 16
+                && rest
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        })
+    });
+    if random {
+        return true;
+    }
     let uuid = text.len() == 36
         && text.bytes().enumerate().all(|(i, b)| {
             if matches!(i, 8 | 13 | 18 | 23) {
@@ -152,9 +203,19 @@ pub fn normalize(value: &Value, key: Option<&str>, ids: &mut Ids) -> Value {
         Value::String(text) => Value::String(normalize_text(text, ids)),
         Value::Array(items) => Value::Array(items.iter().map(|v| normalize(v, None, ids)).collect()),
         Value::Object(map) => {
+            // A named setting whose name is a time's (`inbox.seenAt`) holds a time as its value.
+            let timed = map.get("name").and_then(Value::as_str).is_some_and(is_time_name);
             let mut out = Map::new();
             for (k, v) in map {
-                out.insert(k.clone(), normalize(v, Some(k), ids));
+                let numeric = v.is_number()
+                    || v.as_str()
+                        .is_some_and(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit()));
+                let value = if timed && k == "value" && numeric {
+                    Value::String("<time>".into())
+                } else {
+                    normalize(v, Some(k), ids)
+                };
+                out.insert(k.clone(), value);
             }
             Value::Object(out)
         }
@@ -283,24 +344,21 @@ pub fn normalize_text(text: &str, ids: &mut Ids) -> String {
         return "<time>".into();
     }
     let mut out = String::with_capacity(text.len());
-    let mut token = String::new();
-    for c in text.chars().chain(std::iter::once('\0')) {
-        if c.is_ascii_alphanumeric() || c == '-' {
-            token.push(c);
-            continue;
-        }
-        if !token.is_empty() {
-            out.push_str(&if is_identifier(&token) {
-                ids.label(&token)
-            } else {
-                token.clone()
-            });
-            token.clear();
-        }
-        if c != '\0' {
-            out.push(c);
-        }
+    let mut rest = text;
+    for token in tokens(text) {
+        // Tokens come in order, so each is found after the previous one.
+        let at = rest.find(token).unwrap_or(0);
+        out.push_str(&rest[..at]);
+        let (prefix, id) = split_uuid(token);
+        out.push_str(prefix);
+        out.push_str(&if is_identifier(id) {
+            ids.label(id)
+        } else {
+            id.to_owned()
+        });
+        rest = &rest[at + token.len()..];
     }
+    out.push_str(rest);
     out
 }
 
@@ -457,6 +515,33 @@ mod tests {
 
     fn norm(value: &Value) -> Value {
         normalize(value, None, &mut ids())
+    }
+
+    #[test]
+    fn shelf_and_font_ids_are_identifiers() {
+        let mut ids = ids();
+        assert_eq!(
+            normalize_text("/api/v2/me/shelves/shelf-Ab_9-xYzAb_9-xYz/books", &mut ids),
+            "/api/v2/me/shelves/<id1>/books"
+        );
+        assert_eq!(normalize_text("font-0123456789abcdef", &mut ids), "<id2>");
+        assert_eq!(
+            normalize_text("kept-47d3e2e0-6515-4fc4-8434-397500031ae5", &mut ids),
+            "kept-<id3>"
+        );
+        // Shorter, or another prefix, stays: `invalid_shelf` is an error code.
+        assert_eq!(
+            normalize_text("shelf-not_found/invalid_shelf", &mut ids),
+            "shelf-not_found/invalid_shelf"
+        );
+        assert_eq!(
+            norm(&json!({"principal_id": "r", "name": "inbox.seenAt", "value": "1800000000"})),
+            json!({"principal_id": "r", "name": "inbox.seenAt", "value": "<time>"})
+        );
+        assert_eq!(
+            norm(&json!({"name": "ask.keepDays", "value": "90"})),
+            json!({"name": "ask.keepDays", "value": "90"})
+        );
     }
 
     #[test]

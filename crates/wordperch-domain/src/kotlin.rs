@@ -28,6 +28,29 @@ pub fn is_iso_control(c: char) -> bool {
     matches!(c, '\u{0}'..='\u{1F}' | '\u{7F}'..='\u{9F}')
 }
 
+/// Kotlin's `String.isBlank()`: empty, or only `Char.isWhitespace()` characters.
+pub fn is_blank(text: &str) -> bool {
+    text.chars().all(is_whitespace)
+}
+
+/// Kotlin's `String.take(n)`: the first `n` UTF-16 code units. A surrogate pair cut in half leaves its first half,
+/// which the JVM writes to SQLite as `?`; so does this.
+pub fn take(text: &str, n: usize) -> std::borrow::Cow<'_, str> {
+    let mut units = 0;
+    for (at, c) in text.char_indices() {
+        let width = c.len_utf16();
+        if units + width > n {
+            return if units < n {
+                std::borrow::Cow::Owned(format!("{}?", &text[..at]))
+            } else {
+                std::borrow::Cow::Borrowed(&text[..at])
+            };
+        }
+        units += width;
+    }
+    std::borrow::Cow::Borrowed(text)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -39,5 +62,9 @@ mod tests {
         // NEL is Rust whitespace but not Kotlin's.
         assert_eq!(trim("\u{85}name"), "\u{85}name");
         assert!(is_iso_control('\u{85}') && !is_iso_control('a'));
+        assert_eq!(take("ab😀c", 3), "ab?");
+        assert_eq!(take("ab😀c", 4), "ab😀");
+        assert_eq!(take("abc", 9), "abc");
+        assert!(is_blank(" \u{3000}") && !is_blank(" x"));
     }
 }

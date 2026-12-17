@@ -584,8 +584,11 @@
             "description": "The settings after the change",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderPreferences"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         },
@@ -632,7 +635,10 @@
           "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"}
+          "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"}
         }
       }
     },
@@ -740,9 +746,12 @@
             "description": "Shelf",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderShelf"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -780,9 +789,12 @@
             "description": "Shelf",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderShelf"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"}
         }
       },
@@ -810,8 +822,11 @@
         },
         "responses": {
           "204": {"description": "Ordered"},
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -852,10 +867,13 @@
             "description": "Shelf",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderShelf"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -873,9 +891,12 @@
         },
         "responses": {
           "204": {"description": "Ordered"},
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -954,9 +975,12 @@
             "description": "The reader's fonts",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderFonts"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"}
         }
       },
@@ -1158,7 +1182,11 @@
         },
         "responses": {
           "204": {"description": "Up next is in the new order"},
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         },
@@ -4310,8 +4338,11 @@
             "description": "The settings after the change",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderPreferences"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
@@ -4646,7 +4677,11 @@
         },
         "responses": {
           "204": {"description": "Up next is in the new order"},
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
@@ -6757,8 +6792,11 @@
         },
         "responses": {
           "204": {"description": "Marked"},
+          "400": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
@@ -6851,6 +6889,9 @@
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
+          "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -10685,7 +10726,7 @@
         "required": ["id", "kind", "title", "body", "at", "unread"],
         "properties": {
           "id": {"type": "string"},
-          "kind": {"type": "string", "enum": ["book", "books", "xray", "admin"]},
+          "kind": {"type": "string", "enum": ["book", "books", "xray", "admin", "reply", "loan", "draft"]},
           "title": {"type": "string"},
           "body": {"type": "string"},
           "bookId": {"type": ["string", "null"]},

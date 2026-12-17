@@ -100,7 +100,7 @@ pub fn due(db: &Transaction<'_>, now: i64, check_seconds: i64, confirmed_seconds
             id: row.get(0)?,
             subject: row.get(1)?,
             role: row.get(2)?,
-            sealed: crate::reader::bytes(row.get_ref(3)?),
+            sealed: crate::reader::column_bytes(row.get_ref(3)?),
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)

@@ -2441,6 +2441,8 @@ dependencies = [
  "wordperch-crypto",
  "wordperch-domain",
  "wordperch-kavita",
+ "wordperch-library",
+ "wordperch-reading",
  "wordperch-store",
  "workspace-hack",
 ]
@@ -2477,6 +2479,15 @@ dependencies = [
 name = "wordperch-library"
 version = "0.0.0"
 dependencies = [
+ "base64",
+ "getrandom 0.4.4",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "wordperch-accounts",
+ "wordperch-domain",
+ "wordperch-store",
  "workspace-hack",
 ]
 
@@ -2526,6 +2537,14 @@ dependencies = [
 name = "wordperch-reading"
 version = "0.0.0"
 dependencies = [
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "wordperch-accounts",
+ "wordperch-domain",
+ "wordperch-library",
+ "wordperch-store",
  "workspace-hack",
 ]
 

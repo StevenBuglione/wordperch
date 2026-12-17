@@ -1791,6 +1791,12 @@ pub enum InboxItemKind {
     Xray,
     #[serde(rename = "admin")]
     Admin,
+    #[serde(rename = "reply")]
+    Reply,
+    #[serde(rename = "loan")]
+    Loan,
+    #[serde(rename = "draft")]
+    Draft,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

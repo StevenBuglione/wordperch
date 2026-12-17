@@ -53,7 +53,7 @@ pub fn take(db: &Transaction<'_>, state: &str, binding: Option<&str>, now: i64) 
             [verifier(state).as_slice()],
             |row| {
                 Ok((
-                    reader::bytes(row.get_ref(0)?),
+                    reader::column_bytes(row.get_ref(0)?),
                     row.get::<_, String>(1)?,
                     row.get::<_, String>(2)?,
                     row.get::<_, Option<String>>(3)?,

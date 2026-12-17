@@ -12,7 +12,7 @@ use wordperch_domain::kotlin;
 use super::Api;
 use super::support::{body, cookie, error, failure, failure_after_private, private_json, text};
 
-const OWNER_COOKIE: &str = "wordperch-owner";
+pub(super) const OWNER_COOKIE: &str = "wordperch-owner";
 const READER_COOKIE: &str = "wordperch-reader";
 
 fn origin(request: &Request) -> Option<&str> {
@@ -45,7 +45,7 @@ fn reader_token(request: &Request) -> Option<String> {
 }
 
 /// Kotlin's `owner(ctx)`: a live owner session, else 403 `owner_required`.
-async fn owner_session(api: &Arc<Api>, token: Option<String>) -> Result<(), Response> {
+pub(super) async fn owner_session(api: &Arc<Api>, token: Option<String>) -> Result<(), Response> {
     let found = api
         .db(move |store| store.read(|db| owner::for_session(db, token.as_deref(), wordperch_accounts::now())))
         .await;

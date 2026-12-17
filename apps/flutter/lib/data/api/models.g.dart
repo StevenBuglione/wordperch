@@ -7454,7 +7454,10 @@ enum InboxItemKind {
   book('book'),
   books('books'),
   xray('xray'),
-  admin('admin');
+  admin('admin'),
+  reply('reply'),
+  loan('loan'),
+  draft('draft');
 
   const InboxItemKind(this.wire);
   final String wire;

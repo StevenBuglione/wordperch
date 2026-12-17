@@ -406,7 +406,7 @@ fn list(db: &Connection, name: &str) -> Result<Vec<String>> {
 fn secret(db: &Connection, name: &str) -> Result<Option<Vec<u8>>> {
     Ok(db
         .query_row("SELECT ciphertext FROM server_secret WHERE name=?", [name], |row| {
-            Ok(crate::reader::bytes(row.get_ref(0)?))
+            Ok(crate::reader::column_bytes(row.get_ref(0)?))
         })
         .optional()?)
 }

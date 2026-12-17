@@ -35,6 +35,7 @@ pub const COMPARED: &[&str] = &[
     "cache-control",
     "x-content-type-options",
     "content-type",
+    "etag",
     "content-security-policy",
     "location",
     "retry-after",

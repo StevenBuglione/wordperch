@@ -31,6 +31,8 @@ wordperch-accounts = { path = "../wordperch-accounts" }
 wordperch-crypto = { path = "../wordperch-crypto" }
 wordperch-domain = { path = "../wordperch-domain" }
 wordperch-kavita = { path = "../wordperch-kavita" }
+wordperch-library = { path = "../wordperch-library" }
+wordperch-reading = { path = "../wordperch-reading" }
 wordperch-store = { path = "../wordperch-store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 

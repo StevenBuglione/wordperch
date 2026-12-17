@@ -4,6 +4,7 @@
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde::Serialize;
 use wordperch_crypto::tokens::verifier;
+use wordperch_store::Store;
 
 use crate::permissions::ReaderPermissions;
 use crate::{Error, Result, token_shaped};
@@ -36,6 +37,8 @@ pub struct Grant {
     pub fence: Vec<u8>,
     /// Whether this use should move the session's end along.
     pub renew: bool,
+    /// A paired TV's grant: `digest` is the TV's verifier, and the grant is never renewed.
+    pub display: bool,
 }
 
 /// The reader for `token` in `connection`. An API key (`wpk_…`) is not handled here: the caller passes it to Kotlin.
@@ -50,33 +53,115 @@ pub fn grant(db: &Connection, token: Option<&str>, connection: &str, now: i64) -
          JOIN library_active_source a ON a.connection_id=r.connection_id
          WHERE s.verifier=? AND s.expiry>? AND r.active=1 AND a.connection_id=?",
         params![now + SESSION_SECONDS - 86_400, digest.as_slice(), now, connection],
-        |row| Ok(Grant { id: row.get(0)?, name: row.get(1)?, digest, renew: row.get(2)?, fence: bytes(row.get_ref(3)?) }),
+        |row| Ok(Grant { id: row.get(0)?, name: row.get(1)?, digest, renew: row.get(2)?, fence: column_bytes(row.get_ref(3)?), display: false }),
     )
     .optional()?
     .ok_or(Error::Failure("sign_in_required"))
 }
 
 /// A column's bytes as JDBC's `getBytes` reads them: a blob's or text's bytes, nothing for NULL.
-pub(crate) fn bytes(value: rusqlite::types::ValueRef<'_>) -> Vec<u8> {
+pub fn column_bytes(value: rusqlite::types::ValueRef<'_>) -> Vec<u8> {
     match value {
         rusqlite::types::ValueRef::Blob(b) | rusqlite::types::ValueRef::Text(b) => b.to_vec(),
         _ => Vec::new(),
     }
 }
 
+/// The reader a paired TV reads for (Kotlin `displayGrant`): the TV's session is live, its reader active and in
+/// `connection`. A TV's session is never renewed.
+pub fn display_grant(db: &Connection, token: Option<&str>, connection: &str, now: i64) -> Result<Grant> {
+    let Some(token) = token.filter(|t| token_shaped(t)) else {
+        return Err(Error::Failure("sign_in_required"));
+    };
+    let digest = verifier(token);
+    db.query_row(
+        "SELECT r.id, r.name, r.key_ciphertext FROM display_device d
+         JOIN library_reader r ON r.id = d.principal_id
+         JOIN library_active_source a ON a.connection_id = r.connection_id
+         WHERE d.verifier = ? AND d.expires_at > ? AND r.active = 1 AND a.connection_id = ?",
+        params![digest.as_slice(), now, connection],
+        |row| {
+            Ok(Grant {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                digest,
+                fence: column_bytes(row.get_ref(2)?),
+                renew: false,
+                display: true,
+            })
+        },
+    )
+    .optional()?
+    .ok_or(Error::Failure("sign_in_required"))
+}
+
 /// Whether the reader of `grant` is still signed in the same way inside a write: still active, in the active
-/// source, with the same key, and the session still live (Kotlin's `stillCurrent`).
+/// source, with the same key, and the session (or the paired TV) still live (Kotlin's `stillCurrent`).
 pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64) -> Result<bool> {
+    let live = if grant.display {
+        "EXISTS(SELECT 1 FROM display_device d WHERE d.principal_id=r.id AND d.verifier=? AND d.expires_at>?)"
+    } else {
+        "EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.verifier=? AND s.expiry>?)"
+    };
     Ok(db
         .query_row(
-            "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
-             WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=? AND
-             EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.verifier=? AND s.expiry>?)",
+            &format!(
+                "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
+                 WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=? AND {live}"
+            ),
             params![grant.id, grant.fence, connection, grant.digest.as_slice(), now],
             |_| Ok(()),
         )
         .optional()?
         .is_some())
+}
+
+/// Who a request acts for: the reader a session cookie signs in, renewing the session when it's due (Kotlin
+/// `grant`, through `grantForDigest`), or with `display`, the reader a paired TV reads for (`displayGrant`, never
+/// renewed). An API key in the reader cookie is not handled here: the caller passes it to Kotlin.
+pub fn signed_in(store: &Store, token: Option<&str>, display: bool, now: i64) -> Result<Grant> {
+    let grant = store.read(|db| {
+        let connection = active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
+        if display {
+            display_grant(db, token, &connection, now)
+        } else {
+            grant(db, token, &connection, now)
+        }
+    })?;
+    if grant.renew {
+        store.write(|tx| renew(tx, &grant.digest, now))?;
+    }
+    Ok(grant)
+}
+
+/// Runs `block` for the reader of `grant` once they are still signed in the same way, on a read connection or, with
+/// `write`, inside one transaction (Kotlin `account(token, display, write)` after its grant).
+pub fn account<T>(
+    store: &Store,
+    grant: &Grant,
+    write: bool,
+    now: i64,
+    block: impl FnOnce(&Connection) -> Result<T>,
+) -> Result<T> {
+    let current = |db: &Connection| -> Result<()> {
+        let connection = active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
+        if still_current(db, grant, &connection, now)? {
+            Ok(())
+        } else {
+            Err(Error::Failure("sign_in_required"))
+        }
+    };
+    if write {
+        store.write(|tx| {
+            current(tx)?;
+            block(tx)
+        })
+    } else {
+        store.read(|db| {
+            current(db)?;
+            block(db)
+        })
+    }
 }
 
 /// Moves a used session's end to [`SESSION_SECONDS`] from now, with Kotlin's conditions. Returns whether it did.

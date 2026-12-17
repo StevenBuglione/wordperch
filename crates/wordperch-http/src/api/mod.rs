@@ -8,6 +8,7 @@
 // A request given back for Kotlin is moved once, so its size in `Err` costs nothing worth boxing.
 #![allow(clippy::result_large_err)]
 
+mod account;
 mod admission;
 mod display;
 mod failure;
@@ -105,6 +106,7 @@ enum Route {
     AdminSignInRemove,
     AdminPasswordSignIn,
     AdminGroups,
+    Account(account::Route),
 }
 
 impl Route {
@@ -264,6 +266,7 @@ impl Api {
             Route::AdminSignInRemove => sign_in::remove(self, request).await,
             Route::AdminPasswordSignIn => sign_in::password(self, request).await,
             Route::AdminGroups => sign_in::groups(self, request).await,
+            Route::Account(route) => account::serve(self, request, route).await,
         }?;
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),
@@ -320,7 +323,7 @@ impl Api {
             (&Method::DELETE, device) if device.starts_with("devices/") => {
                 Route::DeviceRevoke(segment(device.strip_prefix("devices/")?)?)
             }
-            _ => return None,
+            (method, local) => Route::Account(account::route(method, local)?),
         })
     }
 

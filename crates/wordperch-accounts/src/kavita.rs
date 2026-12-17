@@ -52,7 +52,7 @@ pub fn sign_in(
                 Ok(Existing {
                     id: row.get(0)?,
                     created: row.get(1)?,
-                    fence: reader::bytes(row.get_ref(2)?),
+                    fence: reader::column_bytes(row.get_ref(2)?),
                     in_vault: row.get::<_, i64>(3)? == 1,
                 })
             },

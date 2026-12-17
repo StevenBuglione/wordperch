@@ -64,6 +64,27 @@ From M4, Rust answers the account routes that only read and write WordPerch's ow
 - **Turning it off.** `WORDPERCH_RUST_ROUTES=off` gives every route back to Kotlin; `on`, the default, keeps them in Rust.
 - **Equivalence.** `conformance.py --compare kotlin,rust --oidc` covers each route's refusals in Kotlin's order, its headers (a private header sent twice must be sent twice) and the database rows it leaves.
 
+### Library and reading (M5)
+
+M5 moves the library and reading in slices. The first slice takes the routes that only read and write a reader's own rows. The storage is in `crates/wordperch-library` (shelves, fonts, loans, the Inbox, book titles) and `crates/wordperch-reading` (settings, Your data, the AI read log, statistics and goals, marks, feedback). The routes are in `crates/wordperch-http/src/api/account.rs`.
+
+- **Routes.** Each has its paired-TV twin under `/display/me` where Kotlin has one.
+  - Settings: `GET` and `PUT /me/preferences`, `GET /me/data` and `GET /me/ai-log`.
+  - Statistics: `GET /me/stats` and `PUT /me/stats/goals`.
+  - Fonts: `GET /me/fonts`, `GET /me/fonts/{id}`, `PUT /me/fonts/{id}` and `DELETE /me/fonts/{id}`.
+  - Shelves: `GET`, `PUT` and `DELETE /me/shelves/{id}`, `POST /me/shelves`, `PUT /me/shelves/order`, `POST /me/shelves/{id}/books` and `PUT /me/shelves/{id}/books/order`.
+  - Marks and the Inbox: `GET /me/books/{id}/marks`, `PUT /me/up-next` and `POST /me/inbox/seen`.
+  - The owner's feedback: `GET /admin/feedback`, `PATCH /admin/feedback/{id}` and `POST /admin/feedback/{id}/reply`.
+- **What still goes to Kotlin.**
+  - Listing shelves and previewing a smart shelf, which need the reader's Kavita libraries and catalog.
+  - Adding a font, until its font checker is ported.
+  - Marking a book and sending feedback about one, which check the reader's access to the book.
+  - Statistics for a zone named by region (`Europe/Paris`), which need a time-zone database; fixed offsets, `Z` and `UTC`/`GMT`/`UT` with an offset are answered in Rust.
+  - A body that isn't UTF-8 or doesn't parse, so Kotlin's JSON reader and its 400 replies stay the reference.
+- **Shared plumbing.** `reader::signed_in` finds the reader of a session or a paired TV (`display_grant`), renewing a reader's session as Kotlin's `grant` does. `reader::account` runs the work once the grant is still current, on a read connection or in one transaction. In the routes, `account::token` checks the library and the cookie, and `act` runs the work. `Private` records whether Kotlin made the reply private before the step that failed, which decides whether a refusal carries the private headers once or twice.
+- **Loans** (`wordperch_library::loans`) are ported whole, but no route uses them yet. Every read first ends past-due loans: it tells both readers in their Inbox and takes back the borrower's offline access, so a read must run on the writer connection. Kotlin formats due dates in the server's own zone. `day` takes that zone's offset, and the slice that ports lending must supply it.
+- **Caches.** No table these routes write is cached in Kotlin, so they call no invalidation hook.
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |

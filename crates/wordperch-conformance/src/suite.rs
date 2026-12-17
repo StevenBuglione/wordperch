@@ -14,6 +14,7 @@ mod limits;
 mod pairing;
 mod principals;
 mod recovery;
+mod settings;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
@@ -195,6 +196,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(pairing::scenarios());
     all.extend(admission::scenarios());
     all.extend(keys::scenarios());
+    all.extend(settings::scenarios());
     all.extend(oidc::scenarios());
     // Last: it leaves the sign-in bucket empty for up to a minute.
     all.extend(limits::scenarios());

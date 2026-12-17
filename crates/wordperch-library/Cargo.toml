@@ -11,4 +11,15 @@ publish = false
 workspace = true
 
 [dependencies]
+base64 = "0.23"
+getrandom = "0.4"
+rusqlite.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+wordperch-accounts = { path = "../wordperch-accounts" }
+wordperch-domain = { path = "../wordperch-domain" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tempfile = "3"
+wordperch-store = { path = "../wordperch-store" }
