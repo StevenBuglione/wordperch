@@ -1,5 +1,8 @@
 import "package:uuid/uuid.dart";
 import 'api.dart';
+import 'api/calls.g.dart';
+import 'api/models.g.dart' as wire;
+import 'decode.dart';
 
 typedef Checkpoint = ({
   String href,
@@ -8,12 +11,12 @@ typedef Checkpoint = ({
   String? device,
   int? at,
 });
-Checkpoint checkpoint(Json d) => (
-  href: d['href'] as String,
-  offset: d['offset'] as int,
-  revision: d['revision'] as int,
-  device: d['savedBy'] as String?,
-  at: d['savedAt'] as int?,
+Checkpoint checkpoint(wire.Checkpoint d) => (
+  href: d.href,
+  offset: d.offset,
+  revision: d.revision,
+  device: d.savedBy,
+  at: d.savedAt,
 );
 
 Json encodePlace(Checkpoint value) => {
@@ -33,9 +36,14 @@ class Progress {
   final Api api;
   final String edition, reader;
   Map<String, String> get path => {'edition': edition};
+  ApiCalls get _calls => ApiCalls(api);
+
+  /// The generated call can't read the 204 the server sends for no place.
   Future<Checkpoint?> current() async {
     final response = await api.call(Operation.getCheckpoint, path: path);
-    return response.status == 204 ? null : checkpoint(response.object);
+    return response.status == 204
+        ? null
+        : checkpoint(response.decode(wire.Checkpoint.fromJson));
   }
 
   Future<SaveResult> save({
@@ -46,15 +54,15 @@ class Progress {
     String? key,
   }) async {
     if (api.isDisplay) {
-      final reply = await api.get(
-        Operation.putDisplayEditionsEditionProgress,
-        path: path,
-        body: {'href': href, 'offset': offset, 'expectedRevision': revision},
+      final reply = await _calls.putDisplayEditionsEditionProgress(
+        edition: edition,
+        body: wire.DisplayProgressSave(
+          href: href,
+          offset: offset,
+          expectedRevision: revision,
+        ),
       );
-      return (
-        moved: reply['saved'] != true,
-        current: checkpoint(reply['checkpoint'] as Json),
-      );
+      return (moved: !reply.saved, current: checkpoint(reply.checkpoint));
     }
     final result = await api.call(
       Operation.saveCheckpoint,
@@ -63,34 +71,42 @@ class Progress {
       idempotencyKey: key ?? operationId(),
       revision: revision,
       allow: {412},
-      body: {'href': href, 'offset': offset, 'device': ?device},
+      body: wire.CheckpointRequest(
+        href: href,
+        offset: offset,
+        device: device,
+      ).toJson(),
     );
     if (result.status == 412) {
-      final current = result.object['current'] as Json?;
+      final current = result.decode(wire.StaleCheckpoint.fromJson).current;
       return (
         moved: true,
         current: current == null ? null : checkpoint(current),
       );
     }
-    return (moved: false, current: checkpoint(result.object));
+    return (
+      moved: false,
+      current: checkpoint(result.decode(wire.Checkpoint.fromJson)),
+    );
   }
 
   Future<Writer> start(String href, int offset, int baseRevision) async {
-    final data = await api.get(
-      Operation.startReadingWriter,
-      path: path,
-      body: {'href': href, 'offset': offset, 'baseRevision': baseRevision},
+    final data = await _calls.startReadingWriter(
+      edition: edition,
+      body: wire.ReadingWriterInput(
+        href: href,
+        offset: offset,
+        baseRevision: baseRevision,
+      ),
     );
-    return Writer._(
-      api,
-      edition,
-      data['epoch'] as String,
-      data['offset'] as int,
-    );
+    return Writer._(api, edition, data.epoch, data.offset);
   }
 
-  Future<Json> reach() =>
-      api.get(Operation.getEditionsEditionReadRangesReach, path: path);
+  Future<wire.ReadingReach> reach() =>
+      _calls.getEditionsEditionReadRangesReach(edition: edition);
+
+  /// Hand-written: a display sends mode `tv`, which the server accepts but
+  /// the contract's ChapterCompleteInput.mode enum lacks.
   Future<Set<String>> complete(String href, String mode) async {
     final reply = await api.get(
       Operation.completeChapter,
@@ -124,17 +140,16 @@ class Writer {
     _busy = true;
     try {
       final next = _sequence + 1;
-      final response = await api.get(
-        Operation.acknowledgeReading,
-        path: {'edition': edition},
-        body: {
-          'epoch': epoch,
-          'sequence': next,
-          'end': offset,
-          'operationId': pending.id,
-        },
+      final response = await ApiCalls(api).acknowledgeReading(
+        edition: edition,
+        body: wire.ReadingBatch(
+          epoch: epoch,
+          sequence: next,
+          end: offset,
+          operationId: pending.id,
+        ),
       );
-      if (response['sequence'] != next || response['end'] != offset) {
+      if (response.sequence != next || response.end != offset) {
         throw const ApiFailure(409, 'range_conflict');
       }
       _sequence = next;
@@ -148,9 +163,6 @@ class Writer {
   Future<void> stop() async {
     if (_stopped) return;
     _stopped = true;
-    await api.call(
-      Operation.releaseReadingWriter,
-      path: {'edition': edition, 'epoch': epoch},
-    );
+    await ApiCalls(api).releaseReadingWriter(edition: edition, epoch: epoch);
   }
 }

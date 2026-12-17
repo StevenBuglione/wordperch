@@ -49,11 +49,11 @@ class ReaderLookup {
 
   Future<SearchReach?> reach() async {
     try {
-      final json = await progress.reach();
+      final reach = await progress.reach();
       return (
-        href: json['href'] as String?,
-        offset: json['offset'] as int? ?? 0,
-        done: json['done'] == true,
+        href: reach.href,
+        offset: reach.offset ?? 0,
+        done: reach.done == true,
       );
     } on ApiFailure catch (e) {
       if (e.unavailable) return null;

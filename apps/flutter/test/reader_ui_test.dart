@@ -265,9 +265,13 @@ Api fixture({
         'editions/e/read-ranges/writer' => {
           'epoch': 'sample',
           'offset': jsonDecode(r.body)['offset'],
+          'expiresAt': 1,
         },
         'editions/e/read-ranges/writer/sample' => <Json>[],
-        'editions/e/read-ranges' => jsonDecode(r.body),
+        'editions/e/read-ranges' => {
+          ...jsonDecode(r.body) as Json,
+          'expiresAt': 1,
+        },
         'editions/e/chapters/complete' => {
           'chapters': [
             {'href': jsonDecode(r.body)['href']},

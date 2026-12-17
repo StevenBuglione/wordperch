@@ -4,6 +4,7 @@ import '../api.dart';
 import '../catalog.dart';
 import '../progress.dart';
 import 'book_files.dart';
+import '../api/models.g.dart' as wire;
 
 class SavedEntry {
   SavedEntry(this.data);
@@ -26,8 +27,9 @@ class SavedCopy {
   String get id => data['bookId'] as String;
   String get edition => data['editionId'] as String;
   Json get manifest => data['manifest'] as Json;
-  Checkpoint? get place =>
-      data['place'] == null ? null : checkpoint(data['place'] as Json);
+  Checkpoint? get place => data['place'] == null
+      ? null
+      : checkpoint(wire.Checkpoint.fromJson(data['place'] as Json));
   bool get waiting => data['placeUnsent'] == true && place != null;
   Json? get layout => data['pages'] as Json?;
   String? text(String id) => (data['texts'] as Json)[id] as String?;

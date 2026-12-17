@@ -53,12 +53,16 @@ void main() {
         if (r.url.path.endsWith('/writer')) {
           starts.add(body['offset'] as int);
           return http.Response(
-            jsonEncode({'epoch': 'sample', 'offset': body['offset']}),
+            jsonEncode({
+              'epoch': 'sample',
+              'offset': body['offset'],
+              'expiresAt': 1,
+            }),
             200,
           );
         }
         ends.add(body['end'] as int);
-        return http.Response(r.body, 200);
+        return http.Response(jsonEncode({...body, 'expiresAt': 1}), 200);
       }),
     );
     addTearDown(api.close);

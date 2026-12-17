@@ -159,7 +159,7 @@ void main() {
         expect(r.headers['WordPerch-Reader'], 'reader');
         expect(r.headers['Idempotency-Key'], 'fixed');
         return http.Response(
-          '{"current":{"revision":5,"href":"b","offset":99}}',
+          '{"code":"checkpoint_changed","current":{"revision":5,"href":"b","offset":99}}',
           412,
         );
       });
@@ -178,12 +178,12 @@ void main() {
     final sent = <Json>[];
     final api = apiWith((r) async {
       if (r.url.path.endsWith('/writer')) {
-        return http.Response('{"epoch":"test","offset":0}', 200);
+        return http.Response('{"epoch":"test","offset":0,"expiresAt":1}', 200);
       }
       final body = jsonDecode(r.body) as Json;
       sent.add(body);
       if (sent.length == 1) throw http.ClientException('offline');
-      return http.Response(r.body, 200);
+      return http.Response(jsonEncode({...body, 'expiresAt': 1}), 200);
     });
     final w = await Progress(api, 'e', 'u').start('a', 0, 0);
     await expectLater(w.confirm(15), fails('network'));

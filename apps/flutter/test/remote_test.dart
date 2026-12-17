@@ -14,6 +14,7 @@ import 'package:wordperch_playground/reader/reading_session.dart';
 import 'package:wordperch_playground/reader/tv_places.dart';
 import 'package:wordperch_playground/presets.dart';
 import 'reader_ui_test.dart' show fixture;
+import 'package:wordperch_playground/data/api/models.g.dart' as wire;
 
 final book = CatalogBook.fromJson({
   'id': 'test',
@@ -168,7 +169,11 @@ void main() {
     expect(reader.offset, 506);
     expect(reader.journal.revision, 2);
     expect(
-      reader.ahead(checkpoint({'href': 'a', 'offset': 906, 'revision': 3})),
+      reader.ahead(
+        checkpoint(
+          wire.Checkpoint.fromJson({'href': 'a', 'offset': 906, 'revision': 3}),
+        ),
+      ),
       isFalse,
     );
     save.dispose();
