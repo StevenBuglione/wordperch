@@ -26,7 +26,9 @@ class Notebook extends StatefulWidget {
     this.present = true,
     this.panel,
     this.sample,
+    this.chrome,
   });
+  final Widget Function(Widget)? chrome;
   final Display d;
   final Destination? panel;
   final String? sample;
@@ -318,6 +320,37 @@ class _NotebookState extends State<Notebook> {
   @override
   Widget build(BuildContext context) {
     final d = widget.d;
+    if (review) {
+      final gutter =
+          d.side +
+          (d.couch
+              ? 20.0
+              : d.short
+              ? 8.0
+              : d.wide
+              ? (d.w < 1200 ? 38.0 : 64.0)
+              : d.split
+              ? 44.0
+              : 20.0);
+      return Scaffold(
+        backgroundColor: base,
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            Light(d.couch ? 0 : deck.current?.page.book ?? note.book, dim: .48),
+            Padding(
+              padding: EdgeInsets.fromLTRB(gutter, d.top, gutter, d.bottom),
+              child: _content(d),
+            ),
+          ],
+        ),
+      );
+    }
+    final content = _desk(d);
+    return widget.chrome?.call(content) ?? content;
+  }
+
+  Widget _desk(Display d) {
     final book = d.couch ? 0 : note.book;
     return Stack(
       fit: StackFit.expand,
@@ -343,16 +376,13 @@ class _NotebookState extends State<Notebook> {
 
   Widget _content(Display d) {
     if (review) {
-      return Padding(
-        padding: EdgeInsets.fromLTRB(d.inset, d.header, d.inset, d.footer + 8),
-        child: StudyReview(d, deck, () => setState(() => review = false), (n) {
-          setState(() {
-            review = false;
-            data.selected = n;
-          });
-          if (!d.split && !widget.blank) widget.open(Scene.blank);
-        }, ask),
-      );
+      return StudyReview(d, deck, () => setState(() => review = false), (n) {
+        setState(() {
+          review = false;
+          data.selected = n;
+        });
+        if (!d.split && !widget.blank) widget.open(Scene.blank);
+      }, ask);
     }
     if (d.couch) {
       return Center(

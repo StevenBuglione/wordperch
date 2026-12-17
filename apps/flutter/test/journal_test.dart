@@ -110,6 +110,8 @@ void main() {
       s.tvDeck.due.map((c) => c.question),
       isNot(contains('My private question')),
     );
+    expect(s.tvDeck.due.first.page, isNot(same(s.original)));
+    expect(s.tvDeck.due.last.page, isNot(same(s.original.links.first)));
     s.tvDeck.begin();
     s.tvDeck.rate(true);
     expect(s.deck.history, isEmpty);

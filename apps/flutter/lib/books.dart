@@ -127,7 +127,17 @@ class Session {
     ),
   ];
   late final deck = StudyDeck(original, original.links.first);
-  late final tvDeck = StudyDeck(original, original.links.first, shared: true);
+  // The TV must never read the editor's drafts, even after a source or
+  // backlink is changed. Give it the same independent samples as publicPrompt.
+  final _publicSamples = [
+    Note('A promise kept', '', 0, 6, quote),
+    Note('A map that tells time', '', 0, 7, passage),
+  ];
+  late final tvDeck = StudyDeck(
+    _publicSamples.first,
+    _publicSamples.last,
+    shared: true,
+  );
   late final Journal journal = Journal(books, notes..addAll(researchShelf()));
   Session() {
     original = notes.first;
@@ -193,7 +203,7 @@ class Session {
     }
     quiz.dispose();
     reading.dispose();
-    for (final note in notes) {
+    for (final note in [...notes, ..._publicSamples]) {
       note.dispose();
     }
   }

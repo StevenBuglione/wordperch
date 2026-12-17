@@ -31,6 +31,28 @@ class _Picker extends State<SourcePicker> {
   late final selected = context.read<AppNavigation>().data.scope.ids.toSet();
   String query = '';
   bool multiple = false;
+  Widget _shortcut(String title, IconData icon, VoidCallback onTap) => Press(
+    title,
+    onTap,
+    Container(
+      height: 54,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8,
+        children: [
+          WpGlyph(icon, size: 18, color: gold),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: text(title, 17, weight: FontWeight.w500),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final s = context.read<AppNavigation>().data;
@@ -102,6 +124,7 @@ class _Picker extends State<SourcePicker> {
               PickKind.clips => 'Search notes & highlights',
             },
             filled: true,
+            fillColor: const Color(0x14ffffff),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(25),
               borderSide: BorderSide.none,
@@ -114,28 +137,31 @@ class _Picker extends State<SourcePicker> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Flexible(
-                child: action(
+                child: _shortcut(
                   'No book',
                   scope.free ? Icons.check : Icons.chat_bubble_outline,
                   () => choose(const ReadingScope.free()),
-                  flat: true,
-                  tv: d.couch,
                 ),
               ),
               Flexible(
-                child: action(
+                child: _shortcut(
                   'My library',
                   scope.library ? Icons.check : Icons.library_books_outlined,
                   () => choose(const ReadingScope.all()),
-                  flat: true,
-                  tv: d.couch,
                 ),
               ),
             ],
           ),
           if (ids.isEmpty) text('No matching books', 17, color: muted),
           SizedBox(
-            height: (d.h * .49).clamp(134, 610),
+            height: d.split
+                ? (d.h -
+                          d.top -
+                          d.bottom -
+                          262 -
+                          MediaQuery.viewInsetsOf(context).bottom)
+                      .clamp(132.0, 518.0)
+                : (d.h * .49).clamp(134, 610),
             child: ListView.builder(
               primary: false,
               itemCount: ids.length,
@@ -148,7 +174,10 @@ class _Picker extends State<SourcePicker> {
                   b.title,
                   () => pick(id),
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
                     child: Row(
                       children: [
                         Jacket(id, d.couch ? 48 : 34),
@@ -157,7 +186,11 @@ class _Picker extends State<SourcePicker> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              text(b.title, d.couch ? 26 : 17),
+                              text(
+                                b.title,
+                                d.couch ? 26 : 17,
+                                weight: FontWeight.w500,
+                              ),
                               text(
                                 '${b.author} · ${limitOf(s, id)}',
                                 d.couch ? 21 : 14,
