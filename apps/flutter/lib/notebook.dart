@@ -64,11 +64,7 @@ class _NotebookState extends State<Notebook> {
   void follow(Note target) {
     if (target == note) return;
     final journal = data.journal;
-    if (journal.trail.lastOrNull == target) {
-      journal.trail.removeLast();
-    } else {
-      journal.follow(note, target);
-    }
+    journal.follow(note, target);
     note.checkpoint();
     setState(() {
       data.selected = target;
@@ -99,6 +95,7 @@ class _NotebookState extends State<Notebook> {
             widget.back();
           }
         },
+        link: editing.link,
         other: which == DeskTool.compare
             ? data.notes.firstWhere((n) => n.book == 3)
             : null,
@@ -147,12 +144,14 @@ class _NotebookState extends State<Notebook> {
   }
 
   void create() {
+    data.journal.trail.clear();
     data.create();
     widget.open(Scene.blank);
   }
 
   void select(Note n) {
     tool = null;
+    data.journal.trail.clear();
     data.journal.opened(n);
     note.checkpoint();
     setState(() => data.selected = n);
@@ -240,12 +239,20 @@ class _NotebookState extends State<Notebook> {
       children: [
         Row(
           children: [
-            circle(
-              compact ? 'Back to notes' : 'Toggle sidebar',
-              compact ? Icons.chevron_left : Icons.view_sidebar_outlined,
-              toggleRail,
-              flat: true,
-            ),
+            if (data.journal.trail.isNotEmpty)
+              circle(
+                'Previous note',
+                Icons.chevron_left,
+                () => follow(data.journal.trail.last),
+                flat: true,
+              ),
+            if (!compact || data.journal.trail.isEmpty)
+              circle(
+                compact ? 'Back to notes' : 'Toggle sidebar',
+                compact ? Icons.chevron_left : Icons.view_sidebar_outlined,
+                toggleRail,
+                flat: true,
+              ),
             Expanded(
               child: text(
                 widget.sample == 'offline'
@@ -293,6 +300,7 @@ class _NotebookState extends State<Notebook> {
             follow,
             blocks,
             large: large,
+            showRelated: tool != DeskTool.links,
             focus: bodyFocus,
             jump: jump,
             key: ObjectKey(note),

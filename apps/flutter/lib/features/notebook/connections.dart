@@ -15,11 +15,12 @@ class Connections extends StatefulWidget {
     this.collection, {
     super.key,
     this.other,
+    required this.link,
   });
   final Session data;
   final Note? other;
   final ValueChanged<Note> follow;
-  final VoidCallback close, collection;
+  final VoidCallback close, collection, link;
   @override
   State<Connections> createState() => _Connections();
 }
@@ -180,6 +181,8 @@ class _Connections extends State<Connections> {
               flat: true,
               arrow: true,
             ),
+        if (target == null)
+          action('Link a note', Icons.add, widget.link, flat: true, tint: gold),
         action('Compare with', Icons.add, compare, flat: true),
         if (related.isNotEmpty)
           action('Insert comparison', Icons.hub_outlined, () {
@@ -188,13 +191,6 @@ class _Connections extends State<Connections> {
             ]);
             widget.close();
           }, flat: true),
-        if (journal.trail.isNotEmpty)
-          action(
-            'Previous note',
-            Icons.arrow_back,
-            () => widget.follow(journal.trail.last),
-            flat: true,
-          ),
       ],
     );
   }
