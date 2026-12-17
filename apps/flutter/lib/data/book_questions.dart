@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'api.dart';
+import 'api/models.g.dart' show AskRequest;
 import '../domain/book_answer.dart';
 
 const passageQuestion =
@@ -16,7 +17,7 @@ class BookQuestions {
     if (note.isEmpty || note.length > 256) {
       throw const ApiFailure(400, 'invalid_question');
     }
-    return _send({'question': passageQuestion, 'noteId': note}, stop);
+    return _send(AskRequest(question: passageQuestion, noteId: note), stop);
   }
 
   Future<BookAnswer> ask(
@@ -26,27 +27,30 @@ class BookQuestions {
     String? previous,
     String? choice,
   }) {
-    return _send({
-      'question': question,
-      'previous': ?previous,
-      'choice': ?choice,
-      'operationId': operation,
-    }, stop);
+    return _send(
+      AskRequest(
+        question: question,
+        previous: previous,
+        choice: choice,
+        operationId: operation,
+      ),
+      stop,
+    );
   }
 
-  Future<BookAnswer> _send(Json body, Completer<void> stop) async {
+  Future<BookAnswer> _send(AskRequest body, Completer<void> stop) async {
     if (stop.isCompleted) throw const ApiFailure(0, 'cancelled');
     final result = await api.call(
       Operation.readerAsk,
       path: {'id': book},
       reader: reader,
-      body: body,
+      body: body.toJson(),
       cancellation: stop,
       requestTimeout: const Duration(seconds: 90),
     );
     if (stop.isCompleted) throw const ApiFailure(0, 'cancelled');
     try {
-      return BookAnswer.fromJson(result.object, body['question'] as String);
+      return BookAnswer.fromJson(result.object, body.question);
     } on TypeError {
       throw const ApiFailure(422, 'study_unchecked');
     } on FormatException {
