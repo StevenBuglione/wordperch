@@ -1,5 +1,7 @@
 import 'package:uuid/uuid.dart';
 import 'api.dart';
+import 'api/calls.g.dart';
+import 'api/models.g.dart' show RemoteCommandInput;
 import 'catalog.dart';
 import 'notes.dart';
 import 'pairing.dart';
@@ -68,10 +70,9 @@ class RemoteControl {
   const RemoteControl(this.api);
   final Api api;
   Future<void> command(String id, String action) async {
-    await api.call(
-      Operation.postDevicesIdCommands,
-      path: {'id': id},
-      body: {'action': action},
+    await ApiCalls(api).postDevicesIdCommands(
+      id: id,
+      body: RemoteCommandInput(action: action),
     );
   }
 
