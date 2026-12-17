@@ -99,9 +99,26 @@ The API contract is generated. Never edit `contracts/v2/setup.openapi.json` or `
 3. `tools/dev/rust-gate` checks both files byte for byte.
 
 The Dart client has three parts:
-- `operations.g.dart`: the `Operation` table, `forDisplay` and `operationFor`.
-- `models.g.dart`: an immutable class with strict `fromJson`/`toJson` for every schema.
-- `calls.g.dart`: `ApiCalls`, a typed method per operation, and `decodeReply`.
+- `operations.g.dart`: the `Operation` table, `forDisplay`, `operationFor` and the `WebSocketRoute` paths.
+- `models.g.dart`: an immutable class with strict `fromJson`/`toJson` for every schema. A tagged union (`oneOf` with a `discriminator`) becomes a sealed class whose `fromJson` picks the variant by its tag. The variants extend it and write their tag themselves.
+- `calls.g.dart`: `ApiCalls`, a typed method per operation, `decodeReply` and `decodeStreamLine`.
+
+**Streams.** An operation that replies `application/x-ndjson` gets a `Stream` of its item model. It reads the reply through `Api.lines` in `lib/data/json_lines.dart`, which stays hand-written transport policy. `Api.lines`:
+- splits UTF-8 lines and skips blank ones;
+- caps each line at 1 MiB, or `lineLimit`, and the whole reply at `limit`;
+- ends a read that stays silent for 90 seconds;
+- bounds the whole read with `requestTimeout`.
+
+Completing `cancellation`, or cancelling the subscription, aborts the request. A line that doesn't match the contract arrives as its own `ApiFailure(502, 'invalid_response')` error event, and the stream goes on. Each caller decides what such a line means. The AI task feed skips it. A study read treats it as an unchecked study. The server's keep-alive pings are ordinary `ping` events: the feed counts them as a sign that the connection is alive.
+
+**WebSockets.** OpenAPI can't describe a WebSocket, so the contract lists them under `x-wordperch-websockets`, by path. Each entry has:
+- an `id`;
+- a `summary`;
+- the `origin` rule;
+- `client` and `server`, references to tagged unions of the JSON text messages each side sends;
+- `binary`, what binary frames hold.
+
+Describe one with a `WebSocket` in `crates/wordperch-api/src/operations/`, and its messages as unions whose schema `wire::tagged` builds, as `types/voice.rs` does. `cargo xtask contract --equivalent` ignores the extension and the schemas only it uses.
 
 **Checking real replies.** `tests/integration/flutter_contract.py` records every JSON reply of the Dart probe against a disposable Kotlin server. `tool/wire_check.dart` then decodes each one with its generated model, so the contract stays true to what the server sends. Set `WORDPERCH_WIRE_LOG` to a file to record the replies of any integration script that uses `kavita_contract.WordPerch`.
 
