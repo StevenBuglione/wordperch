@@ -1,3 +1,4 @@
+import '../../ui/person_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../app/destination.dart';
@@ -10,6 +11,7 @@ import 'detail_header.dart';
 import 'home.dart';
 import 'covers.dart';
 import 'edition.dart';
+import 'rail.dart';
 import 'reading_list.dart';
 
 class Details extends StatefulWidget {
@@ -181,39 +183,71 @@ class _Credits extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nav = context.read<AppNavigation>();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        text(
-          e.known.isEmpty ? 'Author' : 'Characters & author',
-          d.sectionSize,
-          bold: true,
-        ),
-        gap(18),
-        Wrap(
-          spacing: 12,
-          runSpacing: 10,
-          children: [
-            for (final i in e.known)
-              action(
-                people[i].name,
-                [
-                  Icons.explore_outlined,
-                  Icons.door_back_door_outlined,
-                  Icons.map_outlined,
-                ][i],
-                () => nav.go(Destination.sceneBio, id: i),
-                tv: d.couch,
+    final width = d.couch
+        ? 246.0
+        : d.split
+        ? 148.0
+        : d.short
+        ? 106.0
+        : 100.0;
+    final known = e.known;
+    final spacing = d.couch ? 36.0 : 14.0;
+    return Rail(
+      d,
+      known.isEmpty ? 'Author' : 'Characters & author',
+      known.length + 1,
+      (index, w) {
+        final id = index < known.length ? known[index] : null;
+        final person = id == null ? null : people[id];
+        final mark = person == null
+            ? StoryMark.quill
+            : StoryMark.from(person.mark);
+        final label = person?.name ?? e.credit;
+        return Press(
+          label,
+          () => id == null
+              ? nav.go(Destination.author, id: e.id)
+              : nav.go(Destination.sceneBio, id: id),
+          Column(
+            children: [
+              PersonBadge(mark, w * .9),
+              gap(spacing * .65),
+              text(
+                label,
+                d.couch
+                    ? 30
+                    : d.split
+                    ? 18
+                    : 15,
+                weight: FontWeight.w500,
+                align: TextAlign.center,
+                lines: 2,
               ),
-            action(
-              e.credit,
-              Icons.edit_outlined,
-              () => nav.go(Destination.author, id: e.id),
-              tv: d.couch,
-            ),
-          ],
-        ),
-      ],
+              gap(3),
+              text(
+                mark.role,
+                d.couch
+                    ? 25
+                    : d.split
+                    ? 16
+                    : 13,
+                color: muted,
+                align: TextAlign.center,
+                lines: 1,
+              ),
+            ],
+          ),
+          radius: 16,
+        );
+      },
+      size: width,
+      height:
+          width * .9 +
+          (d.couch
+              ? 154
+              : d.split
+              ? 85
+              : 74),
     );
   }
 }

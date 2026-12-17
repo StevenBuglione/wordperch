@@ -38,6 +38,13 @@ void main() {
     }
   });
 
+  test('Notebook uses the same artwork as the insert and export sheets', () {
+    expect(WpGlyph.symbols[Icons.checklist], WpSymbol.circleCheck);
+    expect(WpGlyph.symbols[Icons.table_chart_outlined], WpSymbol.layoutGrid);
+    expect(WpGlyph.symbols[Icons.ios_share], WpSymbol.share);
+    expect(WpGlyph.symbols[Icons.highlight_outlined], WpSymbol.highlighter);
+  });
+
   testWidgets('Tab glyphs retain a square drawing area and accessible names', (
     tester,
   ) async {

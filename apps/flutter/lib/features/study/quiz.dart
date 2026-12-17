@@ -1,3 +1,4 @@
+import '../../ui/person_badge.dart';
 import '../../ui/wp_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -181,6 +182,15 @@ class _Answer extends StatelessWidget {
     final color = q.correct ? const Color(0xff86dfad) : gold;
     final label = q.card.choices[index];
     final person = q.step == 1;
+    final character = people.where((p) => p.name == label).firstOrNull;
+    final badge = PersonBadge(
+      StoryMark.from(character?.mark),
+      d.short
+          ? 46
+          : d.couch
+          ? 126
+          : 58,
+    );
     final tag = checked
         ? WpGlyph(
             q.correct ? Icons.check_circle_outline : Icons.replay,
@@ -199,12 +209,24 @@ class _Answer extends StatelessWidget {
     final tile = Container(
       alignment: Alignment.centerLeft,
       padding: EdgeInsets.symmetric(
-        horizontal: person && d.mobile
-            ? 6
+        horizontal: person
+            ? (d.short
+                  ? 6
+                  : d.couch
+                  ? 18
+                  : 8)
             : d.couch
             ? 28
             : 16,
-        vertical: d.couch ? 28 : 14,
+        vertical: person
+            ? (d.short
+                  ? 6
+                  : d.couch
+                  ? 18
+                  : 8)
+            : d.couch
+            ? 28
+            : 14,
       ),
       decoration: pane(
         fill: checked ? color.withValues(alpha: .13) : glass,
@@ -212,26 +234,32 @@ class _Answer extends StatelessWidget {
         radius: d.couch ? 24 : 17,
       ),
       child: person
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  tag,
-                  gap(8),
-                  WpGlyph(
-                    [
-                      Icons.explore_outlined,
-                      Icons.architecture,
-                      Icons.map_outlined,
-                    ][index],
-                    size: d.couch ? 80 : 38,
-                    color: gold,
-                  ),
-                  gap(6),
-                  title,
-                ],
-              ),
-            )
+          ? d.short
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      badge,
+                      gap(10),
+                      Flexible(child: title),
+                      if (checked) tag,
+                    ],
+                  )
+                : Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        badge,
+                        gap(10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (checked) ...[tag, gap(5)],
+                            Flexible(child: title),
+                          ],
+                        ),
+                      ],
+                    ),
+                  )
           : Row(
               children: [
                 tag,
