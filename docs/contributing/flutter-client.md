@@ -16,7 +16,7 @@ The check verifies the files in the image, opens the owner setup page under `/pr
 
 ## Disposable stock library
 
-Build the Kotlin server with `tools/dev/gradlew -Pwordperch.serverOnly=true :services:server:installDist` and the browser distribution with `tools/dev/flutter-reader`. Run the following from the repository root with Docker, Java 17 and Python Playwright available.
+Build the Kotlin server with `tools/dev/gradlew :services:server:installDist` and the browser distribution with `tools/dev/flutter-reader`. Run the following from the repository root with Docker, Java 17 and Python Playwright available.
 
 ```sh
 tools/verify household --flutter --subpath
@@ -438,7 +438,7 @@ Use the pinned Flutter SDK from `tools/dev/flutter-review` on PATH, with a JDK f
 ```sh
 tools/dev/flutter-review check
 ./tools/verify fixture-parity
-tools/dev/gradlew -Pwordperch.serverOnly=true :services:server:distZip
+tools/dev/gradlew :services:server:distZip
 tools/dev/flutter-reader
 python3 tests/integration/flutter_contract.py
 ```
@@ -487,7 +487,7 @@ A desktop pilot before revalidation reported 4,017,395 warm bytes for Flutter. W
 Use an isolated home for the browser release rehearsal. The test creates one automatically. It needs a JDK, Chromium and Playwright WebKit in the same test environment as `flutter_reader.py`.
 
 ```sh
-tools/dev/gradlew -Pwordperch.serverOnly=true :services:server:installDist :services:server:distZip
+tools/dev/gradlew :services:server:installDist :services:server:distZip
 tools/dev/flutter-reader
 python3 -m unittest discover -s tests/integration -p test_household.py
 python3 tests/integration/flutter_shell_update.py
@@ -769,18 +769,11 @@ Keep plugin migrations under review. The current AppFlowy dependency tree uses a
 
 ## Rehearsing the build without Compose
 
-Run `python3 tests/integration/flutter_retirement.py` from a committed checkout with the Android, Flutter, Linux, Node, ImageMagick, Docker and Playwright prerequisites. The Linux package requires Java, `secret-tool` and `xdg-open`. The NixOS packager supplies them. Install Chromium, WebKit and Firefox for the same Python environment. It exports HEAD to a temporary directory, excludes the Kotlin UI and four former hosts, and uses the same Gradle server-only project selection as the image. The rehearsal also strips the unused Compose plugin declarations from the exported copy. The seven Kotlin client modules are declared in `ui/clients.settings.gradle.kts`. Once that file is absent, the root Gradle project loads the server and shared contracts by default. The export retains the Kotlin service, connector, non-UI shared contracts, translations, account bridges, migrations and fixtures.
+Run `python3 tests/integration/flutter_retirement.py` from a committed checkout with the Android, Flutter, Linux, Node, ImageMagick, Docker and Playwright prerequisites. The Linux package requires Java, `secret-tool` and `xdg-open`. The NixOS packager supplies them. Install Chromium, WebKit and Firefox for the same Python environment. The test exports the committed tree unchanged to a temporary directory. It fails if the former UI modules, Compose convention plugin or old client lockfile reappear. The server, connector, shared contracts, translations, account bridges, migrations and fixtures must build from the export alone.
 
-The shared Wasm tests use `kotlin-js-store/server/package-lock.json` with `-Pwordperch.serverOnly=true`. The existing Compose client uses `kotlin-js-store/wasm/package-lock.json`. The export excludes the Compose lock and runs the shared reading fixtures on Node and the JVM. To check both dependency graphs without changing either lock, run the following from the repository root.
+Read the dependency audit in [the migration record](flutter-migration.md#source-retirement). The Kotlin reading fixtures still run on Node and the JVM. Their Wasm dependency lock lives at `kotlin-js-store/server/package-lock.json`. Verify with `tools/dev/gradlew :kotlinWasmStorePackageLock :shared:core:wasmJsNodeTest :shared:core:desktopTest`.
 
-```sh
-tools/dev/gradlew -Pwordperch.serverOnly=true :kotlinWasmStorePackageLock :shared:core:wasmJsNodeTest
-tools/dev/gradlew :kotlinWasmStorePackageLock
-```
-
-The export runs the full Python unit suite, including the project map, contributor links, release guards, and local Git tests. In the export only, the rehearsal drops the old XcodeGen target from Release Please. It checks that all remaining release targets exist, that Android and iOS use the build metadata supplied by Flutter, and that Conventional Commit checks work in a fresh repository. The working checkout retains the release target for the existing iOS app.
-
-The rehearsal checks brand assets and translations, runs the server, connector and shared tests, and packages the service and connector. It builds the web reader, Android release, isolated voice lab, browser approval window and Linux connector package with its native approval window. It checks the generated launcher without running it. It checks installation assets and offline queue coordination on three browser engines, then runs the Chromium and WebKit reader and stock Kavita checks.
+The suite also checks contributor links, release targets, the Android and iOS version fields and Conventional Commit hooks. The iOS project uses the Flutter build version directly.
 
 The Flutter release rehearsal invokes the same preflight code as the release tool, with a disposable home. It verifies the visible version, build comparison and release notes link. It requires both Chromium and WebKit for startup and graphics recovery, a painted Notebook merge preview, Skip, a lost receipt on Accept all, saved citations and narrated evidence. Each check must succeed before the next starts. The existing household build continues to select Kotlin while its web project remains in the archived commit. It also runs the Flutter private-book contract with a nested upstream URL. The original worktree and household installation stay untouched. This checks a clean source export with local tool caches. It does not claim independent network reproducibility or Apple hardware support.
 

@@ -106,7 +106,7 @@ def server_env(home, cfg):
     return {"HOME": str(srv / "home"), "PATH": "/run/current-system/sw/bin", "LANG": "C.UTF-8",
             "JAVA_HOME": cfg["java_home"], "WORDPERCH_STATE_DIR": str(srv / "db"),
             "WORDPERCH_ASSETS_DIR": str(srv / "assets"), "WORDPERCH_PLUGINS_DIR": str(srv / "plugins"),
-            "WORDPERCH_WEB_DIR": str(ROOT / "apps/web-kmp/build/dist/wasmJs/productionExecutable"),
+            "WORDPERCH_WEB_DIR": str(ROOT / "apps/flutter/build/reader"),
             "WORDPERCH_KEY_FILE": str(srv / "key"), "WORDPERCH_BIND_ADDRESS": "127.0.0.1",
             "WORDPERCH_PORT": str(cfg["port"]), "WORDPERCH_LOCAL_PORT": str(cfg["port"]),
             "WORDPERCH_ALLOW_READER_ADMISSION": "true", "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",

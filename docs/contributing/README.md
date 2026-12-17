@@ -38,12 +38,12 @@ Local `.dev-stack*` directories hold sample or private Playground state. The def
 Use Flutter 3.47.4, JDK 17, Python 3 and Docker. Go 1.26 builds the egress proxy that ships with the server; without it the server is built without the proxy. On the NixOS workstation, first run `nix-build tools/android/sdk.nix -o .android-sdk` and substitute `tools/dev/gradlew` for `./gradlew`. Use `nix shell nixpkgs#jdk17 -c python3 -I tools/dev/stack.py --flutter` to start the stack there.
 
 ```sh
-./gradlew -Pwordperch.serverOnly=true :services:server:installDist :plugins:open-library:jar
+./gradlew :services:server:installDist :plugins:open-library:jar
 tools/dev/flutter-reader
 python3 -I tools/dev/stack.py --flutter
 ```
 
-To compare with the original reader in a checkout that still includes it, remove `-Pwordperch.serverOnly=true`, add `:apps:web-kmp:verifyWebDistribution` to the Gradle command and start the stack without `--flutter`. Use separate disposable data for each run. After the original module is removed, the development stack, desktop packages, Kavita check and restore rehearsal select Flutter even if an old Kotlin build directory remains.
+Run the installed-client comparisons from [the pinned shipping revision](../../tests/integration/flutter_shipping.py) with disposable data. The development stack validates the Flutter reader even if a stale Kotlin bundle exists.
 
 Open [the sample reader](http://127.0.0.1:18791/reader/). The stack launches stock Kavita, loads original sample EPUBs, creates a test reader and starts WordPerch. It prints the path to a disposable `reader.key` under `.dev-stack-sample/`. Ctrl+C removes that run’s files. Use a separate `WORDPERCH_DEV_STATE` and `WORDPERCH_DEV_PORT` for a second instance. The script refuses port 18790 on a computer with a [household installation](../../deploy/household/README.md), and any port already in use.
 
@@ -69,7 +69,6 @@ Use [Conventional Commits and the beta release workflow](releases.md). GitHub Ac
 | Server and connector | `./gradlew :services:server:test :apps:connector:test` |
 | Reading fixtures and repository checks | `python3 -m unittest discover -s tests/integration` |
 | End-to-end household and browser | `./tools/verify household --flutter` after the sample build, with Docker, Python Playwright and Chromium available |
-| Kotlin reference Escape (while available) | Run `python3 -I tests/integration/escape_back.py` after `:apps:web-kmp:verifyWebDistribution :services:server:distZip`, with Python Playwright, WebKit and Chromium. One Escape from a book page, shelf, reader, sheet or menu must go back exactly one step. |
 | Backup and restore | Run `python3 -I tests/integration/database_backup.py` after `:services:server:installDist`. See [recovery procedures](../v2.0/WP-10-OPERATIONS.md). |
 
 For the household test, install Playwright in a Python virtual environment. Set `CHROME_BIN` to a Chromium executable or run `python -m playwright install chromium` in that environment. The test uses its own server and books. Use `./tools/verify household --flutter --private-ca --subpath` for the private TLS fixture or `./tools/verify household --flutter --same-origin-replacement` to exercise recovery after replacing the upstream server. For image tests, see [installation checks](../../deploy/README.md#reproduce-the-local-development-evidence).

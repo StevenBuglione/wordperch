@@ -30,7 +30,7 @@ COPY plugins/ plugins/
 COPY apps/connector/ apps/connector/
 COPY tools/dev/opencode/ tools/dev/opencode/
 RUN --mount=type=cache,target=/root/.gradle \
-    ./gradlew --no-daemon --console=plain -Pwordperch.serverOnly=true :services:server:installDist
+    ./gradlew --no-daemon --console=plain :services:server:installDist
 
 FROM docker.io/library/eclipse-temurin:17-jre-jammy@sha256:fd8fcfc0a08450cb9989b780d5c2d4e62d10d94bb7a0624e41d5431dc09fbaf9
 RUN groupadd --system --gid 10001 wordperch && useradd --system --uid 10001 --gid wordperch wordperch \

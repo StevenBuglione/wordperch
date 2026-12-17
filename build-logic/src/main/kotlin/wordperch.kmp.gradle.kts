@@ -1,6 +1,4 @@
-// A Kotlin Multiplatform library shared by the native apps: Android (phone, tablet, TV),
-// iPhone and iPad, plus a desktop JVM target that renders the kit and screens in tests, and a
-// WebAssembly target the browser app (apps/web-kmp) runs.
+// Kotlin targets for the retained API client and shared contract fixtures.
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
@@ -22,8 +20,6 @@ kotlin {
         namespace = "wordperch." + project.path.removePrefix(":").replace(':', '.').replace('-', '_')
         compileSdk { version = release(37) { minorApiLevel = 2 } }
         minSdk = 26
-        // Compose resources (the kit's fonts) ship as Android assets.
-        androidResources { enable = true }
     }
     sourceSets.commonTest.dependencies {
         implementation(kotlin("test"))

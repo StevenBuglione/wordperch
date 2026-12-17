@@ -6,12 +6,11 @@ starts the packaged WordPerch server on loopback port 18791 (WORDPERCH_DEV_PORT)
 and approves the Open Library plugin. Devices reach it through `adb reverse` or an SSH tunnel,
 so their requests come from the server's own loopback origin.
 
-  ./gradlew -Pwordperch.serverOnly=true :services:server:installDist :plugins:open-library:jar
+  ./gradlew :services:server:installDist :plugins:open-library:jar
   tools/dev/flutter-reader
   python3 -I tools/dev/stack.py --flutter  # runs until Ctrl-C, then removes everything
 
-The original Kotlin checkout can use :apps:web-kmp:verifyWebDistribution and omit --flutter.
-A checkout without that build module always uses the verified Flutter reader.
+The stack only serves the verified Flutter reader.
 
 With WORDPERCH_DEV_KAVITA=<origin> it starts only the server, for a Kavita you already run. The owner
 claims the server with the code in .dev-stack/claim.code, then connects that Kavita on the owner page
@@ -193,21 +192,15 @@ def fixture_container():
             '<rootfiles><rootfile full-path="EPUB/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
 
 
-def reader_build(root, flutter, *, recover=False):
-    # Gradle output can outlive the source tree after switching branches.
-    flutter = flutter or not (root / "apps/web-kmp/build.gradle.kts").is_file()
-    web = root / ("apps/flutter/build/reader" if flutter else "apps/web-kmp/build/dist/wasmJs/productionExecutable")
+def reader_build(root, *, recover=False):
+    web = root / "apps/flutter/build/reader"
     if recover:
         return web  # The owner command runs without serving the reader.
-    if flutter:
-        verify = runpy.run_path(str(root / "apps/flutter/tool/offline_shell.py"))["verify"]
-        try:
-            verify(web)
-        except (OSError, ValueError) as error:
-            sys.exit(f"Run tools/dev/flutter-reader first. {error}")
-        return web
-    if not (web / "wordperch.js").is_file():
-        sys.exit("Build the reader with ./gradlew :apps:web-kmp:verifyWebDistribution")
+    verify = runpy.run_path(str(root / "apps/flutter/tool/offline_shell.py"))["verify"]
+    try:
+        verify(web)
+    except (OSError, ValueError) as error:
+        sys.exit(f"Run tools/dev/flutter-reader first. {error}")
     return web
 
 
@@ -253,7 +246,7 @@ def external(executable, kavita, web):
 
 def main():
     parser = argparse.ArgumentParser(description="Start a disposable WordPerch development stack.")
-    parser.add_argument("--flutter", action="store_true", help="Use the verified Flutter browser build")
+    parser.add_argument("--flutter", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("action", nargs="?", choices=["recover"])
     args = parser.parse_args()
     # Recovering an owner code starts no server, so it needs no port.
@@ -264,7 +257,7 @@ def main():
     plugin = next((ROOT / "plugins/open-library/build/libs").glob("open-library*.jar"), None)
     if not executable.exists() or plugin is None:
         sys.exit("Build first: ./gradlew :services:server:installDist :plugins:open-library:jar")
-    web = reader_build(ROOT, args.flutter, recover=args.action == "recover")
+    web = reader_build(ROOT, recover=args.action == "recover")
     if args.action == "recover":
         # A one-time owner code for this stack, to sign in as the owner at /reader/#/setup.
         sys.exit(subprocess.run([str(executable), "admin", "recover"], env=server_env(web)).returncode)

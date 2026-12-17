@@ -1,12 +1,12 @@
 """Rehearse recovering WordPerch and Kavita on a second Linux host from disposable content (#10).
 
-    tools/dev/gradlew -Pwordperch.serverOnly=true :services:server:installDist
+    tools/dev/gradlew :services:server:installDist
     tools/dev/flutter-reader
     python3 -I tests/integration/offhost_restore.py rehearse --host NAME --flutter
 
 For a Flutter recovery rehearsal on the same Linux host, with the pinned image already local:
 
-    tools/dev/gradlew -Pwordperch.serverOnly=true :services:server:installDist
+    tools/dev/gradlew :services:server:installDist
     tools/dev/flutter-reader
     python3 -I tests/integration/offhost_restore.py local --flutter
 

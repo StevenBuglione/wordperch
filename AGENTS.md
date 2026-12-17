@@ -35,7 +35,7 @@ For reader changes, start with the [Flutter code map](docs/contributing/README.m
 
 ## WordPerch UI and web ownership
 
-The owner approved the [Flutter migration](docs/contributing/flutter-migration.md) beyond the #250 comparison. Implement the replacement UI in [apps/flutter](apps/flutter) following the [architecture guide](docs/contributing/flutter-architecture.md). Keep the Kotlin design baseline pinned at `0fc2f152` and use main for production behavior. Run `tools/dev/flutter-review check` for Flutter changes and `tools/dev/flutter-review build` for the comparison. Keep the Playground synthetic. Preserve the Kotlin service and database migrations.
+The owner approved the [Flutter migration](docs/contributing/flutter-migration.md) beyond the #250 comparison. Maintain the UI in [apps/flutter](apps/flutter) following the [architecture guide](docs/contributing/flutter-architecture.md). Keep the Kotlin design baseline pinned at `0fc2f152` and use the shipping revision in tests/integration/flutter_shipping.py for rollback tests. Run `tools/dev/flutter-review check` for Flutter changes and `tools/dev/flutter-review build` for the comparison. Keep the Playground synthetic. Preserve the Kotlin service and database migrations.
 
 The shipping Kotlin reader remains the production reference until the owner accepts the migration. Preserve its rollback builds. The Kotlin server continues to serve `/reader/`. Keep distribution, live provider qualification and device installation separate from port work.
 
@@ -43,6 +43,6 @@ The shipping Kotlin reader remains the production reference until the owner acce
 - Put reader screens in `apps/flutter/lib/reader`, reusable widgets in the Flutter kit and `lib/ui`, deterministic rules in `lib/domain` and API adapters in `lib/data`. Use `apps/flutter/web_reader` for browser integration and the native hosts for platform bridges.
 - Keep the Kotlin server, shared contracts, API formats, account boundaries and database migrations intact. Put original test inputs in `tests/fixtures` and end-to-end checks in `tests/integration`. Run `./tools/verify fixture-parity` when reading positions or coverage change.
 - Build the reader with `tools/dev/flutter-reader`. Exercise it against an isolated server with `./tools/verify household --flutter` after the [sample build](docs/contributing/README.md#run-a-sample-library). Follow the [client verification guide](docs/contributing/flutter-client.md) for browser, accessibility, native device and upgrade tests.
-- Use `tools/dev/gradlew` on the NixOS workstation. While the old hosts are present, `-Pwordperch.serverOnly=true` omits the Kotlin UI projects. Use `:apps:web-kmp:verifyWebDistribution` only for the original Kotlin distribution. Keep the frozen Kotlin Playground in its separate checkout.
+- Use `tools/dev/gradlew` on the NixOS workstation. Gradle builds the server, connector and shared contracts. Keep the frozen Kotlin Playground in its separate checkout.
 
 See [the contributor guide](docs/contributing/README.md#wordperch-20) for the production output, local server and other platform checks.

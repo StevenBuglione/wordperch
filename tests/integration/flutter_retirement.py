@@ -1,6 +1,5 @@
 """Build an exported revision without Compose. Never modify a checkout or a running installation."""
 import argparse
-import json
 import os
 from pathlib import Path
 import runpy
@@ -19,8 +18,7 @@ def export(directory):
     revision = subprocess.check_output(["git", "rev-parse", "--verify", "HEAD"], cwd=ROOT, text=True).strip()
     print(f"Rehearsing retirement at {revision}", flush=True)
     with TemporaryFile() as archive:
-        subprocess.run(["git", "archive", "--format=tar", revision, "--", ".",
-                        *(":(exclude)" + entry for entry in REMOVED)],
+        subprocess.run(["git", "archive", "--format=tar", revision],
                        cwd=ROOT, check=True, stdout=archive)
         archive.seek(0)
         with open_tar(fileobj=archive) as files:
@@ -29,25 +27,6 @@ def export(directory):
         raise AssertionError("The exported tree still contains a Kotlin UI module")
     if (ROOT / ".android-sdk").is_dir():
         (directory / ".android-sdk").symlink_to((ROOT / ".android-sdk").resolve(), target_is_directory=True)
-
-    # Release Please updates the old XcodeGen project only while it ships.
-    # In the export, drop precisely that entry and verify every remaining path.
-    path = directory / ".github/release-please-config.json"
-    config = json.loads(path.read_text())
-    package = config["packages"]["."]
-    if "extra-files" in package:
-        legacy = {"type": "generic", "path": "apps/ios/project.yml"}
-        package["extra-files"] = [item for item in package["extra-files"] if item != legacy]
-        if not package["extra-files"]:
-            del package["extra-files"]
-        path.write_text(json.dumps(config, indent=2) + "\n")
-
-    # The Docker build uses the same serverOnly graph with unmodified settings.
-    # Additionally prove that a later deletion of unused Compose plugins is safe.
-    for name in ("build.gradle.kts", "build-logic/build.gradle.kts", "gradle/libs.versions.toml"):
-        file = directory / name
-        file.write_text("".join(line for line in file.read_text().splitlines(keepends=True)
-                                if "compose" not in line.lower()))
 
 
 def verify_web(directory):
@@ -123,7 +102,7 @@ def run(directory):
     check(sys.executable, "-I", "tools/i18n/catalog", "check")
     check(sys.executable, "tools/i18n/flutter_catalog.py", "--check")
     gradle = "tools/dev/gradlew" if Path("/etc/NIXOS").exists() else "./gradlew"
-    check(gradle, "-Pwordperch.serverOnly=true", "--console=plain", ":services:server:installDist", ":services:server:distZip",
+    check(gradle, "--console=plain", ":services:server:installDist", ":services:server:distZip",
           ":plugins:open-library:jar", ":apps:connector:distZip", ":apps:connector:test", ":shared:client:desktopTest",
           ":shared:core:desktopTest", ":shared:core:wasmJsNodeTest", ":services:server:test")
     # Build the same connector launcher as a developer, including its reader

@@ -49,25 +49,23 @@ class DevStackPortTest(unittest.TestCase):
             (kotlin / "wordperch.js").write_text("Kotlin")
             module = root / "apps/web-kmp/build.gradle.kts"
             module.touch()
-            self.assertEqual(reader(root, False), kotlin)
+
             flutter = root / "apps/flutter"
             (flutter / "tool").mkdir(parents=True)
             (flutter / "tool/offline_shell.py").symlink_to(ROOT / "apps/flutter/tool/offline_shell.py")
             web = flutter / "build/reader"
-            self.assertEqual(reader(root, True, recover=True), web)
+            self.assertEqual(reader(root, recover=True), web)
             # A missing or incomplete Flutter build must never fall back to Kotlin.
             with self.assertRaisesRegex(SystemExit, "flutter-reader"):
-                reader(root, True)
+                reader(root)
             web.mkdir(parents=True)
             (web / "main.dart.js").write_text("preview")
-            # Removing the module must also switch the implicit default,
-            # even with yesterday's Kotlin build and a partial Flutter bundle.
+            # Even when old files survive switching branches, serve only a complete reader.
+            with self.assertRaisesRegex(SystemExit, "flutter-reader"):
+                reader(root)
             module.unlink()
-            self.assertEqual(reader(root, False, recover=True), web)
             with self.assertRaisesRegex(SystemExit, "flutter-reader"):
-                reader(root, False)
-            with self.assertRaisesRegex(SystemExit, "flutter-reader"):
-                reader(root, True)
+                reader(root)
             env = self.stack["server_env"](web, root / "state")
             self.assertEqual(env["WORDPERCH_WEB_DIR"], str(web))
             self.assertEqual(env["WORDPERCH_BIND_ADDRESS"], "127.0.0.1")

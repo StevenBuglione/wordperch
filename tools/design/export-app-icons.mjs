@@ -1,7 +1,7 @@
 // Rebuild the device resources from the reviewed WordPerch SVGs.
 // Run with Node and ImageMagick 7 (librsvg delegate). No downloads or private inputs.
 import {execFileSync} from 'node:child_process';
-import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
@@ -11,23 +11,11 @@ const source = 'design/brand';
 const android = 'apps/flutter/android/app/src/main/res';
 const apple = 'apps/flutter/ios/Runner/Assets.xcassets/AppIcon.appiconset';
 const web = join(source, 'web/brand');
-const hosts = new Map([
-    [android, 'apps/android/src/main/res'],
-    [apple, 'apps/ios/WordPerch/Assets.xcassets/AppIcon.appiconset'],
-]);
 const icon = name => join(source, name + '.svg');
 const svg = name => readFileSync(icon(name), 'utf8');
 const check = process.argv.includes('--check');
 const magick = (...args) => execFileSync('magick', args.map(String), {maxBuffer: 8 * 1024 * 1024});
 function emit(path, bytes) {
-    writeResource(path, bytes);
-    for (const [current, rollback] of hosts) {
-        if (path.startsWith(current + '/') && existsSync(rollback)) {
-            writeResource(rollback + path.slice(current.length), bytes);
-        }
-    }
-}
-function writeResource(path, bytes) {
     if (check) {
         assert(readFileSync(path).equals(Buffer.from(bytes)), 'Stale app icon. Regenerate ' + path);
         return;

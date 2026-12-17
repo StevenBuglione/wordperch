@@ -28,11 +28,8 @@ class ReleaseTests(unittest.TestCase):
         if version.startswith("0."):
             self.assertTrue(config["prerelease"])
             self.assertTrue(config["bump-minor-pre-major"])
-        ios = ROOT / "apps/ios"
-        if ios.is_dir():
-            self.assertIn({"type": "generic", "path": "apps/ios/project.yml"}, config["extra-files"])
-            project = (ios / "project.yml").read_text()
-            self.assertIn(f'MARKETING_VERSION: "{version}" # x-release-please-version', project)
+        self.assertNotIn({"type": "generic", "path": "apps/ios/project.yml"},
+                         config.get("extra-files", []))
         for entry in config.get("extra-files", []):
             path = entry if isinstance(entry, str) else entry["path"]
             self.assertTrue((ROOT / path).is_file(), f"Release Please target missing: {path}")

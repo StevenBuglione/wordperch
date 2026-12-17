@@ -21,7 +21,6 @@ apps/flutter/assets/*.jpg
 !plugins/**
 !build-logic/
 !build-logic/**
-build-logic/src/main/kotlin/wordperch.compose.gradle.kts
 !gradle/
 !gradle/**
 !gradlew

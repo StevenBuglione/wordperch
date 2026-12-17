@@ -50,17 +50,9 @@ Never run `gradlew --stop`, `pkill java` or `pkill -f gradle`, and never kill a 
 
 If builds start swapping or a render shard fails with an out-of-memory error, stop a task, not a shard. `tools/dev/task list` shows what is running on this machine.
 
-### Split the screen render
+### Check the screens
 
-```bash
-tools/dev/gradlew :ui:catalog:renderParallel                 # every scene, in up to 6 JVMs
-tools/dev/gradlew :ui:catalog:renderParallel -Pshards=3      # fewer when other tasks are building
-WP_PARITY_ONLY=focus-paused,listen tools/dev/gradlew :ui:catalog:renderParallel
-```
-
-- **What it runs.** Each JVM renders every nth scene (`WP_SHARD=i/n`) and runs the same assertions as `render`. The output goes to the same `build/catalog` folder. `WP_PARITY_ONLY` and `WP_LIVE` work as before.
-- **When to use it.** Use `render` when you need one log in scene order, or are bisecting one scene.
-- **Shard count.** The default is a quarter of the cores, at most 6.
+Run `tools/dev/flutter-review check` in the current checkout. For [side-by-side review](../../apps/flutter/README.md), run `tools/dev/flutter-review build` once, then `tools/dev/flutter-review rebuild` after Dart changes. Only the first command that builds the comparison needs the pinned Kotlin checkout. The baseline generator writes to the frozen checkout, so run a single generator there at a time.
 
 ## Shared devices and machines
 
@@ -90,7 +82,7 @@ The file names hosts and accounts, so it stays private. Never copy it, its hostn
 ```bash
 tools/dev/remote list
 tools/dev/remote run mac --role ios -- xcodebuild -version
-tools/dev/remote run builder --back ui/catalog/build/catalog -- tools/dev/gradlew :ui:catalog:renderParallel
+tools/dev/remote run builder -- tools/dev/flutter-review check
 ```
 
 - **How `run` works.** It copies the worktree's tracked and untracked files (not ignored ones) to the machine with rsync, then runs the command over key-only SSH. With `--back` it copies results home.

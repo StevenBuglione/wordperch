@@ -2,8 +2,8 @@
 """Run a build or check on another machine you listed for WordPerch work.
 
     tools/dev/remote list                                   # machines, their roles and current load
-    tools/dev/remote run builder -- tools/dev/gradlew :ui:screens:desktopTest
-    tools/dev/remote run mac --back apps/ios/build -- ./tools/release/ios-archive --check
+    tools/dev/remote run builder -- tools/dev/gradlew :shared:core:desktopTest
+    tools/dev/remote run mac --back apps/flutter/build -- ./tools/release/ios-archive --check
 
 The inventory is private and stays out of Git: ~/.config/wordperch/machines.toml, or
 WORDPERCH_MACHINES. Start from tools/dev/machines.example.toml. `run` copies this worktree's

@@ -6,21 +6,14 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.serialization) apply false
-    alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.kmp.library) apply false
-    alias(libs.plugins.compose.multiplatform) apply false
-    alias(libs.plugins.compose.compiler) apply false
-    alias(libs.plugins.compose.hot.reload) apply false
     id("wordperch.test-isolation") apply false
 }
 
-// Shared contract tests still run on Wasm without the reader, Compose or Skiko.
-// Preserve the full client's locked workspace during the staged cutover.
-if (!file("ui/clients.settings.gradle.kts").isFile || providers.gradleProperty("wordperch.serverOnly").orNull.toBoolean()) {
-    plugins.withType<WasmNodeJsRootPlugin> {
-        extensions.configure<WasmNpmExtension> {
-            lockFileDirectory.set(layout.projectDirectory.dir("kotlin-js-store/server"))
-        }
+// Only the portable server contract tests use Kotlin/Wasm.
+plugins.withType<WasmNodeJsRootPlugin> {
+    extensions.configure<WasmNpmExtension> {
+        lockFileDirectory.set(layout.projectDirectory.dir("kotlin-js-store/server"))
     }
 }
 

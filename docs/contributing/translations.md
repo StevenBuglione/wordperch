@@ -10,76 +10,32 @@ WordPerch's interface text lives in XML catalogs that the web, Android, iPhone, 
 
 The catalogs are in `shared/i18n/screens` and, for the kit's few words, `shared/i18n/kit`. Each area of the app has its own file, such as `strings_settings.xml` or `strings_reader.xml`. Every language uses the same file names and keys.
 
-Run `python3 tools/i18n/flutter_catalog.py` after editing the catalogs. Commit the generated Dart messages with the XML. The Compose comparison builds read these same XML files directly.
+Run `python3 tools/i18n/flutter_catalog.py` after editing the catalogs. Commit the generated Dart messages with the XML.
 
 ## Which language a reader sees
 
 The interface follows the device's language. A reader can choose another in **Settings → Personalize → Language**. Their server keeps the choice as the `ui.language` preference, so it follows them to each device, including a paired TV. Development builds also offer the pseudo-locale there.
 
-`ProvideLanguage` (`ui/screens/.../i18n/Language.kt`) points each platform's own locale at the choice: the JVM default locale on the desktop, the configuration on Android, `AppleLanguages` on iOS and `navigator.languages` in the browser. Compose resources read it there. Right-to-left languages turn the layout around through `LocalLayoutDirection`.
+The Flutter [locale delegate](../../apps/flutter/lib/reader/i18n/language.dart) resolves the preference. Use the generated getters and methods through `context.words`. For example, [the timeline](../../apps/flutter/lib/reader/page_timeline.dart) uses `words.readerChapterBriefMinutesLeft(percent, left.chapter)`. This keeps display strings separate from server values, preference keys and route identifiers.
 
-## Writing interface text
+## Writing and checking copy
 
-Never put interface text in Kotlin. Add it to the area's English catalog and use it through the generated `Res` class:
+1. Choose a stable key in the English XML file for the feature, such as `reader_chapter_line`. Include the whole sentence. Use `%1$s` for text and `%1$d` for integers. Use `<plurals>` for counts and include an `other` quantity. Keep WordPerch, Kavita, X-Ray, provider names and file formats intact.
+2. Translate each key and retain the positional placeholders. Run `tools/i18n/catalog missing es` to find untranslated strings.
+3. Regenerate the pseudo-locale and Dart messages. Commit the XML and generated Dart together.
+4. In a debug reader, switch to Spanish and the pseudo-locale. Check text wrapping, focus and screen reader labels on narrow screens and TV. The comparison Playground uses fixed examples.
 
-```kotlin
-import wordperch.ui.screens.i18n.pluralStringResource
-import wordperch.ui.screens.i18n.stringResource
-import wordperch.ui.screens.resources.Res
-import wordperch.ui.screens.resources.reader_pages_left
-
-WpText(pluralStringResource(Res.plurals.reader_pages_left, pages, pages), 13f, c.text3)
-```
-
-- **Use the WordPerch functions.** `stringResource`, `pluralStringResource` and `stringArrayResource` from `wordperch.ui.screens.i18n` read the strings `ProvideLanguage` already loaded. Compose resources' own functions of the same names block the UI thread on a string they haven't read yet, which stalls a frame on a device and can deadlock the Playground.
-- **Placeholders** are positional: `%1$s` for text and `%1$d` for whole numbers. Never `%s`, never build a sentence by joining translated pieces. A language may need its words in another order.
-- **Counts** use `<plurals>` with at least an `other` quantity, never `if (n == 1)`. Spanish, like English, has `one` and `other`; other languages have more.
-- **Numbers and dates** go through `i18n/Formats.kt`: `number(n)`, `decimal(x)`, `monthShort(m)`, `dayMonth(m, d)`, `dayMonthYear(y, m, d)` and `ago(seconds)`. They follow the reader's language.
-- **Outside composition**, such as an error message set in a catch block, an alert's text or a value a plain function returns, call `tr(Res.string.x, args)` from `i18n/Language.kt`. It reads every string, loaded for the language shown before the app draws. For a count outside composition, use the suspend `plural(Res.plurals.x, n, n)`.
-- **Keys** start with the area's prefix, such as `reader_` or `admin_`, and name what the text is for, not its words: `admin_password_sign_in_note`, not `admin_readers_may_use_their_kavita_password`.
-- **Names stay as they are**: WordPerch, Kavita, X-Ray, the names of AI providers and file formats.
-- **Values the code matches**, such as a route, a preference value or a server's error code, stay in Kotlin. Only what a reader sees is text.
-
-Mark a literal that is genuinely not interface text with an `// i18n-ignore` comment on its line, with a reason.
-
-## Checks
-
-```bash
+```sh
+tools/i18n/catalog pseudo
+python3 tools/i18n/flutter_catalog.py
 tools/i18n/catalog check
+python3 tools/i18n/flutter_catalog.py --check
+(cd apps/flutter && flutter test test/reader_language_test.dart)
 ```
-
-`:ui:screens:desktopTest` runs this check first. It fails when:
-
-- a language lacks an English string;
-- a translation changes the placeholders, or a plural lacks `other`;
-- the pseudo-locale is out of date (regenerate it with `tools/i18n/catalog pseudo`);
-- a Kotlin file holds more hard-coded interface text than `tools/i18n/literals-baseline.json` allows.
-
-The baseline only ever goes down. `tools/i18n/catalog literals <file>` lists what is left in a file, and `tools/i18n/catalog baseline` records lower counts.
-
-## Seeing it
-
-The Playground renders every scene in another language with `WP_LOCALE`. Each frame also writes the text that didn't fit to `<frame>.overflow.json`.
-
-```bash
-WP_LOCALE=en-XA tools/dev/gradlew :ui:catalog:renderParallel
-tools/i18n/catalog overflow ui/catalog/build/catalog ui/catalog/build/catalog-en-XA
-```
-
-Each scene has five minutes (`WP_SCENE_TIMEOUT`, in seconds). A scene that throws or runs over stops its render shard at once and names itself, rather than holding the machine. Keep a language review to the scenes you changed with `WP_PARITY_ONLY`.
-
-The second command lists the text cut short in the pseudo-locale that fits in English: a label to give more room or to shorten. Render `WP_LOCALE=es` to review Spanish in context. A scene still finds its buttons by their English labels, looked up in the catalogs.
 
 ## Adding a language
 
-1. Copy each `values/strings_*.xml` to `values-<language>/` (for example `values-fr`, or `values-pt-rBR` for a regional variant). Translate every string, keeping the keys and placeholders.
-2. Add the language to `LANGUAGES` in `tools/i18n/catalog`, to `uiLanguages` in `i18n/Language.kt` (named in itself) and to `ReaderAccountStore.LANGUAGES` on the server.
-3. If its plural rule isn't English's ("one" for exactly 1, "other" otherwise), add the rule to `Words.plural` in `i18n/Language.kt`.
-4. If it's written right to left, check that its language code is in `rightToLeft` in `i18n/Language.kt`.
-5. Run `tools/i18n/catalog check`, then render the Playground in it and read every frame.
-6. Record in the table above who reviewed it.
-
-`tools/i18n/catalog missing <language>` lists the English strings a language doesn't have yet. Missing strings show in English until they're translated.
+Copy the English catalogs into the corresponding locale folders. Update `LANGUAGES` in both catalog tools, the generated message lookup and plural rules, `readerLocales` in the locale delegate and the [language picker](../../apps/flutter/lib/reader/i18n/language_picker.dart). Check fallback, directionality and plurals in the reader and record who reviewed the translation.
 
 ## Spanish glossary
 

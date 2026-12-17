@@ -21,12 +21,7 @@ dependencyResolutionManagement {
     }
 }
 
-// Keep the Kotlin server and connector buildable without the old client sources.
 include(":apps:connector")
-val composeClients = file("ui/clients.settings.gradle.kts")
-if (composeClients.isFile && !providers.gradleProperty("wordperch.serverOnly").orNull.toBoolean()) {
-    apply(from = composeClients)
-}
 
 // Shared logic, API access and JVM Intelligence contracts.
 include(":shared:core", ":shared:client", ":shared:intelligence")

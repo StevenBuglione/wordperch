@@ -3,15 +3,11 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
-if [[ $# -eq 0 && ! -f apps/web-kmp/build.gradle.kts ]]; then set -- --flutter; fi
+if [[ $# -eq 0 ]]; then set -- --flutter; fi
 python3 -I tools/dev/codex_voice_check.py
 case "$*" in
-  "")
-    tools/dev/gradlew --console=plain -PwordperchVoiceLab=true :apps:web-kmp:verifyWebDistribution :services:server:distZip
-    target="$root/apps/web-kmp/build/voiceLab/desktop"
-    ;;
   --flutter)
-    tools/dev/gradlew --console=plain -Pwordperch.serverOnly=true :services:server:distZip
+    tools/dev/gradlew --console=plain :services:server:distZip
     tools/dev/flutter-reader --voice-lab
     target="$root/apps/flutter/build/voice-desktop"
     ;;
