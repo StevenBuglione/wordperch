@@ -11,4 +11,7 @@ publish = false
 workspace = true
 
 [dependencies]
+# The container engine API over its Unix socket or named pipe only (`pipe`): no `ssl`, whose rustls path brings
+# aws-lc-rs (OpenSSL licence). Podman's own libpod calls go through raw hyper instead (#268).
+bollard = { version = "0.22", default-features = false, features = ["pipe"] }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

@@ -11,7 +11,8 @@ publish = false
 workspace = true
 
 [dependencies]
-axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+# `ws`: the reader's voice WebSocket (M8, #268); tokio-tungstenite underneath, no TLS.
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
 base64 = "0.23"
 bytes = "1"
 http-body-util = "0.1"

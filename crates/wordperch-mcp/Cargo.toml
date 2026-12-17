@@ -11,4 +11,6 @@ publish = false
 workspace = true
 
 [dependencies]
+# MCP's model types only: the server is written by hand to answer exactly as Kotlin does (#268).
+rmcp = { version = "3.16", default-features = false }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }

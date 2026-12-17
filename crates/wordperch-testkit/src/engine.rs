@@ -1,0 +1,539 @@
+//! A fake container engine on a Unix socket (#268): it answers the Engine API calls WordPerch's agent runtime makes
+//! and executes nothing.
+//!
+//! It plays a rootless Podman (or Docker) the way `shared/intelligence/…/sandbox/FakeEngine.kt` plays one for the
+//! Kotlin tests: it keeps volumes, networks and containers, echoes a created container's settings back on inspection
+//! (Podman calls a user network "bridge" and lists its default capabilities, as the real one does), and replays a
+//! recorded [`Transcript`] as the attach stream of each container started from an image. No program runs and no
+//! image is pulled: an unknown image's container prints nothing and exits 0.
+//!
+//! ```no_run
+//! # use wordperch_testkit::engine::{FakeEngine, Kind, Transcript};
+//! let engine = FakeEngine::start(Kind::Podman, &std::env::temp_dir().join("engine")).unwrap();
+//! engine.script("localhost/agent:1", Transcript::new(0).stdout("hello\n"));
+//! // point the code under test at engine.socket(), then:
+//! let asked: Vec<String> = engine.requests().iter().map(|r| r.line()).collect();
+//! ```
+
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+/// Which engine the fake plays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Podman,
+    Docker,
+}
+
+/// A request the engine received, with any API version prefix (`/v1.41`) taken off the path.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Request {
+    pub method: String,
+    /// The path and query, such as `/containers/create?name=x`.
+    pub target: String,
+    pub body: Vec<u8>,
+}
+
+impl Request {
+    /// `METHOD /path` without the query, for comparing what two runtimes asked.
+    pub fn line(&self) -> String {
+        format!("{} {}", self.method, self.target.split('?').next().unwrap_or(""))
+    }
+
+    /// The body as JSON, when it is JSON.
+    pub fn json(&self) -> Option<Value> {
+        serde_json::from_slice(&self.body).ok()
+    }
+}
+
+/// What a container "prints" and how it ends: the frames of its attach stream, in order, and its exit code.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Transcript {
+    /// Each frame: stream 1 is standard output, 2 standard error.
+    pub frames: Vec<(u8, Vec<u8>)>,
+    pub exit: i64,
+}
+
+impl Transcript {
+    pub fn new(exit: i64) -> Self {
+        Self {
+            frames: Vec::new(),
+            exit,
+        }
+    }
+
+    #[must_use]
+    pub fn stdout(mut self, text: &str) -> Self {
+        self.frames.push((1, text.as_bytes().to_vec()));
+        self
+    }
+
+    #[must_use]
+    pub fn stderr(mut self, text: &str) -> Self {
+        self.frames.push((2, text.as_bytes().to_vec()));
+        self
+    }
+
+    /// A recorded transcript: `{"exit": 0, "frames": [{"stream": 1, "text": "…"}]}`, as under
+    /// `tests/fixtures/intelligence/engine/`.
+    pub fn from_json(value: &Value) -> anyhow::Result<Self> {
+        let exit = value["exit"]
+            .as_i64()
+            .ok_or_else(|| anyhow::anyhow!("a transcript needs an exit code"))?;
+        let mut out = Self::new(exit);
+        for frame in value["frames"].as_array().into_iter().flatten() {
+            let stream = frame["stream"]
+                .as_u64()
+                .and_then(|s| u8::try_from(s).ok())
+                .filter(|s| *s == 1 || *s == 2);
+            let text = frame["text"].as_str();
+            match (stream, text) {
+                (Some(stream), Some(text)) => out.frames.push((stream, text.as_bytes().to_vec())),
+                _ => anyhow::bail!("a frame needs a stream of 1 or 2 and a text: {frame}"),
+            }
+        }
+        Ok(out)
+    }
+
+    /// The attach stream's bytes: each frame as the engine multiplexes it (stream, three zeros, big-endian size).
+    pub fn multiplexed(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        for (stream, payload) in &self.frames {
+            out.extend_from_slice(&[*stream, 0, 0, 0]);
+            let size = u32::try_from(payload.len()).unwrap_or(u32::MAX);
+            out.extend_from_slice(&size.to_be_bytes());
+            out.extend_from_slice(payload);
+        }
+        out
+    }
+}
+
+#[derive(Debug, Default)]
+struct State {
+    requests: Vec<Request>,
+    volumes: BTreeMap<String, Value>,
+    networks: BTreeMap<String, bool>,
+    containers: BTreeMap<String, Value>,
+    connected: BTreeMap<String, Vec<String>>,
+    scripts: BTreeMap<String, Transcript>,
+    images: BTreeMap<String, Value>,
+    next: u32,
+}
+
+/// The fake engine. It stops listening, and removes its socket, when dropped.
+#[derive(Debug)]
+pub struct FakeEngine {
+    kind: Kind,
+    socket: PathBuf,
+    state: Arc<Mutex<State>>,
+}
+
+impl FakeEngine {
+    /// Listens on `{dir}/podman/podman.sock` (or `{dir}/docker.sock`), where the runtime looks under
+    /// `XDG_RUNTIME_DIR`. `dir` is created if needed.
+    pub fn start(kind: Kind, dir: &Path) -> std::io::Result<Self> {
+        let socket = match kind {
+            Kind::Podman => dir.join("podman/podman.sock"),
+            Kind::Docker => dir.join("docker.sock"),
+        };
+        std::fs::create_dir_all(socket.parent().unwrap_or(dir))?;
+        let _ = std::fs::remove_file(&socket);
+        let listener = UnixListener::bind(&socket)?;
+        let state = Arc::new(Mutex::new(State::default()));
+        let shared = Arc::clone(&state);
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(stream) = stream else { break };
+                let state = Arc::clone(&shared);
+                std::thread::spawn(move || {
+                    let _ = serve(kind, stream, &state);
+                });
+            }
+        });
+        Ok(Self { kind, socket, state })
+    }
+
+    pub fn kind(&self) -> Kind {
+        self.kind
+    }
+
+    /// The socket's path.
+    pub fn socket(&self) -> &Path {
+        &self.socket
+    }
+
+    /// Every request so far, oldest first.
+    pub fn requests(&self) -> Vec<Request> {
+        lock(&self.state).requests.clone()
+    }
+
+    /// Each container create body, in order, as the runtime sent it.
+    pub fn created(&self) -> Vec<Value> {
+        let state = lock(&self.state);
+        state
+            .requests
+            .iter()
+            .filter(|r| r.line() == "POST /containers/create")
+            .filter_map(Request::json)
+            .collect()
+    }
+
+    /// Makes an image known, with its labels, so inspecting it answers 200.
+    pub fn image(&self, reference: &str, labels: Value) {
+        lock(&self.state).images.insert(reference.to_owned(), labels);
+    }
+
+    /// What a container from `image` prints and how it exits.
+    pub fn script(&self, image: &str, transcript: Transcript) {
+        lock(&self.state).scripts.insert(image.to_owned(), transcript);
+    }
+}
+
+impl Drop for FakeEngine {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.socket);
+        // Wake the accept loop so it sees the socket is gone; it ends with the process otherwise.
+        let _ = UnixStream::connect(&self.socket);
+    }
+}
+
+fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
+    state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// One reply: status, JSON body (or none), and whether the connection becomes the attach stream.
+struct Reply {
+    status: u16,
+    body: Option<Value>,
+    attach: Option<Vec<u8>>,
+}
+
+fn reply(status: u16, body: Value) -> Reply {
+    Reply {
+        status,
+        body: Some(body),
+        attach: None,
+    }
+}
+
+fn empty(status: u16) -> Reply {
+    Reply {
+        status,
+        body: None,
+        attach: None,
+    }
+}
+
+/// Serves requests on one connection until the client closes it or it becomes an attach stream.
+fn serve(kind: Kind, stream: UnixStream, state: &Mutex<State>) -> std::io::Result<()> {
+    let mut reader = BufReader::new(stream.try_clone()?);
+    let mut writer = stream;
+    while let Some(request) = read_request(&mut reader)? {
+        let answer = route(kind, &request, state);
+        lock(state).requests.push(request);
+        if let Some(bytes) = answer.attach {
+            writer.write_all(
+                b"HTTP/1.1 101 UPGRADED\r\nContent-Type: application/vnd.docker.multiplexed-stream\r\n\
+                  Connection: Upgrade\r\nUpgrade: tcp\r\n\r\n",
+            )?;
+            writer.write_all(&bytes)?;
+            return writer.shutdown(std::net::Shutdown::Both);
+        }
+        let body = answer.body.map_or_else(Vec::new, |b| b.to_string().into_bytes());
+        let head = format!(
+            "HTTP/1.1 {} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nApi-Version: 1.41\r\n\r\n",
+            answer.status,
+            body.len()
+        );
+        writer.write_all(head.as_bytes())?;
+        writer.write_all(&body)?;
+    }
+    Ok(())
+}
+
+/// Reads one HTTP/1.1 request, with a `Content-Length` or chunked body; `None` once the client has closed.
+fn read_request(reader: &mut impl BufRead) -> std::io::Result<Option<Request>> {
+    let mut line = String::new();
+    if reader.read_line(&mut line)? == 0 {
+        return Ok(None);
+    }
+    let mut parts = line.split_whitespace();
+    let method = parts.next().unwrap_or("").to_owned();
+    let target = parts.next().unwrap_or("").to_owned();
+    let (mut length, mut chunked) = (0usize, false);
+    loop {
+        let mut header = String::new();
+        if reader.read_line(&mut header)? == 0 || header.trim().is_empty() {
+            break;
+        }
+        let (name, value) = header.split_once(':').unwrap_or((&header, ""));
+        match name.trim().to_ascii_lowercase().as_str() {
+            "content-length" => length = value.trim().parse().unwrap_or(0),
+            "transfer-encoding" => chunked = value.to_ascii_lowercase().contains("chunked"),
+            _ => {}
+        }
+    }
+    let body = if chunked {
+        read_chunked(reader)?
+    } else {
+        read_exact(reader, length)?
+    };
+    Ok(Some(Request {
+        method,
+        target: unversioned(&target),
+        body,
+    }))
+}
+
+fn read_exact(reader: &mut impl BufRead, length: usize) -> std::io::Result<Vec<u8>> {
+    let mut body = vec![0; length];
+    reader.read_exact(&mut body)?;
+    Ok(body)
+}
+
+fn read_chunked(reader: &mut impl BufRead) -> std::io::Result<Vec<u8>> {
+    let mut body = Vec::new();
+    loop {
+        let mut size = String::new();
+        reader.read_line(&mut size)?;
+        let size = usize::from_str_radix(size.trim().split(';').next().unwrap_or("0"), 16).unwrap_or(0);
+        let mut chunk = read_exact(reader, size + 2)?;
+        chunk.truncate(size);
+        body.extend_from_slice(&chunk);
+        if size == 0 {
+            return Ok(body);
+        }
+    }
+}
+
+/// `/v1.41/containers/json` and `/v4.0.0/libpod/info` keep their libpod prefix only; the compat version goes.
+fn unversioned(target: &str) -> String {
+    let rest = target.strip_prefix("/v").and_then(|r| r.split_once('/'));
+    match rest {
+        Some((version, path))
+            if version.chars().all(|c| c.is_ascii_digit() || c == '.') && !path.starts_with("libpod") =>
+        {
+            format!("/{path}")
+        }
+        _ => target.to_owned(),
+    }
+}
+
+/// The answer to one request.
+fn route(kind: Kind, request: &Request, state: &Mutex<State>) -> Reply {
+    let path = request.target.split('?').next().unwrap_or("").to_owned();
+    let segments: Vec<&str> = path.trim_start_matches('/').split('/').collect();
+    let mut state = lock(state);
+    match (request.method.as_str(), segments.as_slice()) {
+        ("GET", ["_ping"]) => empty(200),
+        ("GET", ["version"]) => reply(200, version(kind)),
+        ("GET", ["info"]) => reply(200, json!({"SecurityOptions": security(kind)})),
+        ("GET", ["v4.0.0", "libpod", "info"]) if kind == Kind::Podman => {
+            reply(200, json!({"host": {"security": {"rootless": true}}}))
+        }
+        ("GET", ["images", name @ .., "json"]) => match state.images.get(&name.join("/")) {
+            Some(labels) => reply(
+                200,
+                json!({"Id": image_id(&name.join("/")), "Config": {"Labels": labels}}),
+            ),
+            None => reply(404, json!({"message": "no such image"})),
+        },
+        ("POST", ["volumes", "create"]) => {
+            let name = field(request, "Name");
+            let labels = request
+                .json()
+                .map(|b| b["Labels"].clone())
+                .filter(Value::is_object)
+                .unwrap_or(json!({}));
+            let volume = json!({"Name": name, "Driver": "local", "Mountpoint": format!("/volumes/{name}/_data"),
+                "Labels": labels, "Scope": "local", "Options": {}});
+            state.volumes.insert(name, volume.clone());
+            reply(201, volume)
+        }
+        ("GET", ["volumes", name]) => found(state.volumes.get(*name).cloned()),
+        ("DELETE", ["volumes", name]) => empty(if state.volumes.remove(*name).is_some() {
+            204
+        } else {
+            404
+        }),
+        ("POST", ["networks", "create"]) => {
+            let internal = request.json().and_then(|b| b["Internal"].as_bool()).unwrap_or(false);
+            state.networks.insert(field(request, "Name"), internal);
+            reply(201, json!({"Id": "net"}))
+        }
+        ("GET", ["networks", name]) => found(state.networks.get(*name).map(|i| json!({"Internal": i}))),
+        ("POST", ["networks", name, "connect"]) => connect(&mut state, name, request),
+        _ => containers(kind, request, &segments, &mut state),
+    }
+}
+
+/// The container calls: create, list, inspect, start, attach, wait, kill, archive and remove.
+fn containers(kind: Kind, request: &Request, segments: &[&str], state: &mut State) -> Reply {
+    match (request.method.as_str(), segments) {
+        ("POST", ["containers", "create"]) => {
+            state.next += 1;
+            let id = format!("c{}", state.next);
+            state
+                .containers
+                .insert(id.clone(), request.json().unwrap_or(Value::Null));
+            reply(201, json!({"Id": id, "Warnings": []}))
+        }
+        ("GET", ["containers", "json"]) => reply(
+            200,
+            Value::Array(
+                state
+                    .containers
+                    .iter()
+                    .map(|(id, spec)| json!({"Id": id, "Labels": spec["Labels"]}))
+                    .collect(),
+            ),
+        ),
+        ("GET", ["containers", id, "json"]) => match state.containers.get(*id) {
+            Some(spec) => reply(200, inspect(kind, spec, state.connected.get(*id))),
+            None => reply(404, json!({"message": "no such container"})),
+        },
+        ("GET", ["v4.0.0", "libpod", "containers", id, "json"]) if kind == Kind::Podman => {
+            found(state.containers.get(*id).map(libpod_inspect))
+        }
+        ("POST", ["containers", id, "attach"]) => match state.containers.get(*id) {
+            Some(spec) => {
+                let bytes = transcript(state, spec).multiplexed();
+                Reply {
+                    status: 101,
+                    body: None,
+                    attach: Some(bytes),
+                }
+            }
+            None => reply(404, json!({"message": "no such container"})),
+        },
+        ("POST", ["containers", id, "wait"]) => match state.containers.get(*id) {
+            Some(spec) => reply(200, json!({"StatusCode": transcript(state, spec).exit})),
+            None => reply(404, json!({"message": "no such container"})),
+        },
+        ("POST", ["containers", id, "start" | "kill"]) => {
+            empty(if state.containers.contains_key(*id) { 204 } else { 404 })
+        }
+        ("PUT", ["containers", id, "archive"]) if kind == Kind::Docker && state.containers.contains_key(*id) => {
+            reply(400, json!({"message": "container rootfs is marked read-only"}))
+        }
+        ("PUT", ["containers", id, "archive"]) => empty(if state.containers.contains_key(*id) { 200 } else { 404 }),
+        ("DELETE", ["containers", id]) => empty(if state.containers.remove(*id).is_some() {
+            204
+        } else {
+            404
+        }),
+        _ => reply(
+            500,
+            json!({"message": format!("the fake engine has no {}", request.line())}),
+        ),
+    }
+}
+
+fn transcript(state: &State, spec: &Value) -> Transcript {
+    spec["Image"]
+        .as_str()
+        .and_then(|image| state.scripts.get(image))
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn connect(state: &mut State, network: &str, request: &Request) -> Reply {
+    let container = field(request, "Container");
+    if !state.networks.contains_key(network) || !state.containers.contains_key(&container) {
+        return reply(404, json!({"message": "no such network or container"}));
+    }
+    state.connected.entry(container).or_default().push(network.to_owned());
+    empty(200)
+}
+
+fn field(request: &Request, name: &str) -> String {
+    request
+        .json()
+        .and_then(|b| b[name].as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+fn found(value: Option<Value>) -> Reply {
+    match value {
+        Some(value) => reply(200, value),
+        None => reply(404, json!({"message": "not found"})),
+    }
+}
+
+fn version(kind: Kind) -> Value {
+    match kind {
+        Kind::Podman => json!({"Version": "5.4.0", "ApiVersion": "1.41", "Arch": "amd64", "Os": "linux",
+            "Components": [{"Name": "Podman Engine", "Version": "5.4.0"}]}),
+        Kind::Docker => json!({"Version": "28.0.0", "ApiVersion": "1.41", "Arch": "amd64", "Os": "linux",
+            "Components": [{"Name": "Engine", "Version": "28.0.0"}]}),
+    }
+}
+
+fn security(kind: Kind) -> Value {
+    match kind {
+        // Podman's compat info leaves rootless out; its own libpod info reports it.
+        Kind::Podman => json!(["name=seccomp,profile=default"]),
+        Kind::Docker => json!(["name=seccomp,profile=builtin", "name=rootless"]),
+    }
+}
+
+fn image_id(reference: &str) -> String {
+    use sha2::Digest;
+    let digest = sha2::Sha256::digest(reference.as_bytes());
+    digest.iter().fold(String::from("sha256:"), |mut out, b| {
+        use std::fmt::Write as _;
+        let _ = write!(out, "{b:02x}");
+        out
+    })
+}
+
+/// What Podman's own API reports: the capability sets the container really has, or null when empty.
+fn libpod_inspect(spec: &Value) -> Value {
+    let added: Vec<Value> = spec["HostConfig"]["CapAdd"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(|c| json!(format!("CAP_{c}")))
+        .collect();
+    let caps = if added.is_empty() {
+        Value::Null
+    } else {
+        Value::Array(added)
+    };
+    json!({"EffectiveCaps": caps, "BoundingCaps": caps})
+}
+
+/// What a faithful engine reports for a container created from `spec` (`FakeEngine.inspect` in Kotlin).
+fn inspect(kind: Kind, spec: &Value, connected: Option<&Vec<String>>) -> Value {
+    let mut host = spec["HostConfig"].clone();
+    let network = host["NetworkMode"].as_str().unwrap_or("none").to_owned();
+    let podman = kind == Kind::Podman;
+    if podman {
+        if network != "none" {
+            host["NetworkMode"] = json!("bridge");
+        }
+        host["CapDrop"] = json!(["CAP_CHOWN", "CAP_KILL", "CAP_SETUID"]);
+        host["CapAdd"] = json!([]);
+    }
+    let mut attached: Vec<String> = if network == "none" { Vec::new() } else { vec![network] };
+    attached.extend(connected.into_iter().flatten().cloned());
+    attached.sort();
+    attached.dedup();
+    let networks: serde_json::Map<String, Value> = attached
+        .iter()
+        .enumerate()
+        .map(|(index, name)| (name.clone(), json!({"IPAddress": format!("10.89.{index}.2")})))
+        .collect();
+    let mounts: Vec<Value> = spec["HostConfig"]["Mounts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|m| json!({"Type": m["Type"], "Destination": m["Target"], "RW": m["ReadOnly"] != json!(true)}))
+        .collect();
+    json!({"HostConfig": host, "Config": {"User": spec["User"]}, "NetworkSettings": {"Networks": networks}, "Mounts": mounts})
+}

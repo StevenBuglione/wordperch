@@ -1,0 +1,8 @@
+{
+ "exit": 3,
+ "frames": [
+  {"stream": 1, "text": "{\"type\":\"started\"}\n"},
+  {"stream": 2, "text": "synthetic warning\n"},
+  {"stream": 1, "text": "{\"type\":\"finished\",\"text\":\"Mara left the key by the river.\"}\n"}
+ ]
+}

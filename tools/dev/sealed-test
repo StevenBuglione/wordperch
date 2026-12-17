@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Runs one Rust test process in a sealed temporary home (#163, #268): nextest starts every test binary through this
+# (.config/nextest.toml). Like the Gradle test tasks (wordperch.test-isolation.gradle.kts) and tools/dev/sealed_tests.py,
+# it gives the process a fresh owner-only home with XDG folders and a temporary folder, removes AI provider keys,
+# profile overrides and the keyring's bus, and sets WORDPERCH_TEST=1 so nothing reads a real lab profile. The home is
+# removed when the test ends. There is deliberately no switch to turn it off.
+set -euo pipefail
+home=$(mktemp -d "${TMPDIR:-/tmp}/wordperch-test-home-XXXXXXXX")
+trap 'rm -rf "$home"' EXIT
+chmod 700 "$home"
+mkdir -p "$home/.config" "$home/.local/state" "$home/.local/share" "$home/.cache" "$home/run" "$home/tmp"
+chmod 700 "$home/run" "$home/tmp"
+sealed='^(CODEX_HOME|CLAUDE_CONFIG_DIR|GEMINI_CLI_HOME|OPENCODE_CONFIG|OPENCODE_CONFIG_DIR|ANTHROPIC_API_KEY|OPENAI_API_KEY|OPENROUTER_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY|DBUS_SESSION_BUS_ADDRESS|.*_API_KEY|.*_AUTH_TOKEN|.*_OAUTH_TOKEN|.*_ACCESS_TOKEN)$'
+while IFS= read -r -d '' entry; do
+  name=${entry%%=*}
+  [[ $name =~ $sealed ]] && unset "$name"
+done < <(env -0)
+export HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
+  XDG_DATA_HOME="$home/.local/share" XDG_CACHE_HOME="$home/.cache" XDG_RUNTIME_DIR="$home/run" TMPDIR="$home/tmp" \
+  WORDPERCH_TEST=1 WORDPERCH_TEST_HOME="$home"
+"$@"

@@ -2,3 +2,7 @@
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
+
+pub mod engine;
+pub mod mcp;
+pub mod seal;
