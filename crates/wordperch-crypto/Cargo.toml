@@ -11,4 +11,15 @@ publish = false
 workspace = true
 
 [dependencies]
+aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc", "zeroize"] }
+base64 = "0.23"
+getrandom = "0.4"
+hmac = "0.13"
+prost = { version = "0.14", default-features = false, features = ["derive", "std"] }
+sha2 = "0.11"
+subtle = "2.6"
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+zeroize = "1.9"
+
+[dev-dependencies]
+serde_json.workspace = true

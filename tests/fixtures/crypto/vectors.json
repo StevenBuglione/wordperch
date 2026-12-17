@@ -1,0 +1,363 @@
+{
+  "note": "Every key here is a THROWAWAY made for this fixture by WordPerch's Kotlin code. None was ever used by an installation. Made by CryptoVectorsTest; the `rust` section by the wordperch-crypto crate. See docs/contributing/rust.md.",
+  "keyset": "CIiOisoPEmQKWAowdHlwZS5nb29nbGVhcGlzLmNvbS9nb29nbGUuY3J5cHRvLnRpbmsuQWVzR2NtS2V5EiIaICa6NwIcCGf1DNYey9mWkAuaOVX6ZBFDz2pYKoyOgLkmGAEQARiIjorKDyAB",
+  "aead": [
+    {
+      "use": "vault-key",
+      "context": {
+        "principal": "reader-a"
+      },
+      "aad": "wordperch.vault-key/v1/reader-a",
+      "plaintext": "BQMKo2ymxLlKnzRyJA6AzWjGVMHc6DRcosLOxUBC3Fw=",
+      "ciphertext": "AflChwjnifWu08UvOfIestZnayByRIqxAmgPgbk2VWLLdOVKBE/F33ZG5Y6DEAtWl4yflY81Sc5Y9At2eH54yL0="
+    },
+    {
+      "use": "automation-secret",
+      "context": {
+        "principal": "reader-a",
+        "automation": "6f1c2a8e-3d47-4b1e-9a55-0c2f7e9b1d33"
+      },
+      "aad": "wordperch.automation-secret/v1/reader-a/6f1c2a8e-3d47-4b1e-9a55-0c2f7e9b1d33",
+      "plaintext": "d2hzZWNfbVM2ODNCN3FqTTBHQ2oyMUstWGNDeV9mUG15Rk00UVZKVjNiOWZjSnB6NA==",
+      "ciphertext": "AflChwhMKLqQK6PT3FVyAqz9KWZ9LhRkTNZRfrojXUz6W9cP0uNk9sb8XhUhGKLjghWE+b2ZwKQ8KLcAW2TUH7qxLsn7+Nz+GuoZDmMKSE7h1Q=="
+    },
+    {
+      "use": "library-member-link",
+      "context": {
+        "connection": "member-k2"
+      },
+      "aad": "wordperch.library-member/v1/member-k2",
+      "plaintext": "eyJrZXkiOiJzeW50aGV0aWMifQ==",
+      "ciphertext": "AflChwgR2gPjuasPaVNFeJUPT0fqCNdadkfrFjguoTn/X4y3LvO4e15FmeFCEqDNs51F5Q=="
+    },
+    {
+      "use": "oidc-refresh-token",
+      "context": {
+        "signIn": "sign-in-7"
+      },
+      "aad": "wordperch.oidc-refresh/sign-in-7",
+      "plaintext": "c3ludGhldGljLXJlZnJlc2gtdG9rZW4=",
+      "ciphertext": "AflChwhKoLb3Pm4c0Ra4xm+yTh8MWQa0RnOitabYCq7KqVek6aWCfmKMPsk0FfVBH+K1GzKM+HU="
+    },
+    {
+      "use": "oidc-client-secret",
+      "context": {},
+      "aad": "wordperch.server-secret/v1/oidc.client_secret",
+      "plaintext": "c3ludGhldGljIGNsaWVudCBzZWNyZXQg4pyT",
+      "ciphertext": "AflChwi1EFlVotE9KWqmAID6zJzVQz3zqVdTtkXhDOW7dmt7gcu7WB8Hxf0lU++fy8ZOu4ROLrxoJiez"
+    },
+    {
+      "use": "push-vapid-private-key",
+      "context": {},
+      "aad": "wordperch.push.vapid",
+      "plaintext": "QzapaakFpb5+mWGaEhqTebIlJJ5G7RC17nvJ+iV5whI=",
+      "ciphertext": "AflChwgDJH/md9jwO6d3OWZeZWMvpfNb63+5YXaw1lQzNkxS925rSjF08EV5diD+KK0I4+S73ke3N9c9Yz30/pg="
+    },
+    {
+      "use": "kavita-key",
+      "context": {
+        "connection": "c0a8f5e2-1111-4222-8333-944455556666",
+        "reader": "reader-a",
+        "upstream": "12"
+      },
+      "aad": "c0a8f5e2-1111-4222-8333-944455556666/reader-a/12",
+      "plaintext": "c3ludGhldGljLWthdml0YS1rZXk=",
+      "ciphertext": "AflChwiFNepwiW2k2R03malWRzEuXuRwP2Ja/wx4vj09ihE9zitPzy1wCobkWxtbvPms1Rk="
+    },
+    {
+      "use": "catalog-cursor",
+      "context": {
+        "connection": "c0a8f5e2-1111-4222-8333-944455556666",
+        "reader": "reader-a",
+        "holder": "3f20b28247774d6819269e3112f1d74a4a6a639b61130fe389724eec684b8c18",
+        "query": "series=4&sort=title"
+      },
+      "aad": "catalog/c0a8f5e2-1111-4222-8333-944455556666/reader-a/3f20b28247774d6819269e3112f1d74a4a6a639b61130fe389724eec684b8c18/series=4&sort=title",
+      "plaintext": "MjoxNzAwMDAwOTAw",
+      "ciphertext": "AflChwiTQyflI8x3e5KT9MMsw9xPZdoby8ExJOUg0+1/mKkipm0fy2nDM9gw"
+    },
+    {
+      "use": "catalog-cursor",
+      "context": {
+        "connection": "c0a8f5e2-1111-4222-8333-944455556666",
+        "reader": "reader-a",
+        "holder": "app",
+        "query": ""
+      },
+      "aad": "catalog/c0a8f5e2-1111-4222-8333-944455556666/reader-a/app/",
+      "plaintext": "",
+      "ciphertext": "AflChwh1rsMI9M+2OkcjukM/Pl94vyS6Cz/7Tr/miXtp"
+    }
+  ],
+  "vault": {
+    "principal": "reader-a",
+    "wrappedKey": "AflChwhn9bh0LTHuweBB+/hiL5tqpIvTD0GLyLcufibY65Z85aXvqrqHNfeuhyq6xx5/ggGjiR9vFqgrHQxSd84=",
+    "dataKey": "7o08QHeXrSuuENTSoo72DCAJfiZse0o+kAby2CpM/6U=",
+    "secrets": [
+      {
+        "handle": "d6497ec8-40cb-456f-9d59-e438b3166ddd",
+        "kind": "intelligence",
+        "provider": "openrouter",
+        "secret": "sk-or-v1-synthetic-5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed5eed",
+        "ciphertext": "AZxK+z43PtCo3UZI2cB374EQ8S+IkYIXgfxD2sSpmlxYCRzqJCdDecHuhpPKY/BsGDzjhR79TA/IqYzPTJ2ZWEVH/RsZl2hzbAtE49vZGEVrYk/BRWEZWOpGcSZRobna"
+      },
+      {
+        "handle": "901b5a90-6919-4391-b029-8fad109c31ab",
+        "kind": "library",
+        "provider": "kavita",
+        "secret": "synthetic-kavita-auth-key",
+        "ciphertext": "AdBvWWEc80kIGN6VcghNvOvbbqEnGhyAKhv/zCA/mrO6zIWhK0sBOYtJzQ/pgVe7SI22n9AT"
+      }
+    ]
+  },
+  "rotation": {
+    "keyset": "CP7JlvMOEmQKWAowdHlwZS5nb29nbGVhcGlzLmNvbS9nb29nbGUuY3J5cHRvLnRpbmsuQWVzR2NtS2V5EiIaIMU/DKvV+7IspcnIsaOgThk9vqnpR8UaN35r5UTRH6PUGAEQARj+yZbzDiABEmQKWAowdHlwZS5nb29nbGVhcGlzLmNvbS9nb29nbGUuY3J5cHRvLnRpbmsuQWVzR2NtS2V5EiIaIEGtCfMk4ucU2wIr1M6OVnsoMW6vq0JgIT0+tIUxi/ewGAEQARi/u87hBiADElQKSAowdHlwZS5nb29nbGVhcGlzLmNvbS9nb29nbGUuY3J5cHRvLnRpbmsuQWVzR2NtS2V5EhIaEMFLnkPmZGMjvekr1RbpH/YYARABGJuAjYEJIAQSZApYCjB0eXBlLmdvb2dsZWFwaXMuY29tL2dvb2dsZS5jcnlwdG8udGluay5BZXNHY21LZXkSIhogDjJ51InTI62mvW3Cc0xIoNVQUjXsLgNI+5d3HAdBYz0YARACGJTeqMgHIAE=",
+    "ciphertexts": [
+      {
+        "key": "tink-primary",
+        "keyId": 3999638782,
+        "aad": "rotation/tink-primary",
+        "plaintext": "SQ==",
+        "ciphertext": "Ae5lpP7cnobomaR1n9DUd+zmlJh9xhOd2CtH3Bt/SK+SnA==",
+        "opens": true
+      },
+      {
+        "key": "raw",
+        "keyId": 1815322047,
+        "aad": "rotation/raw",
+        "plaintext": "FKPYacCZVRk=",
+        "ciphertext": "A7a/2GBI72h2DI3ZcPDwYd3pVu3hlDed57pG2T8WwWnA9ZGo",
+        "opens": true
+      },
+      {
+        "key": "crunchy-aes128",
+        "keyId": 2418229275,
+        "aad": "rotation/crunchy-aes128",
+        "plaintext": "vBCSHi53wWeJjmPAllD0",
+        "ciphertext": "AJAjQBtUVVqu3YjGpYa34exyBuLF9XgcxTLDMyZ/8+mSM/9t3XZaxzb/x3VD76n8",
+        "opens": true
+      },
+      {
+        "key": "tink-disabled",
+        "keyId": 2030710548,
+        "aad": "rotation/tink-disabled",
+        "plaintext": "LpgRNB7l1OIp62J/WPc1HisBKAnTtg==",
+        "ciphertext": "AXkKLxRBM6HlmT6VWz9Exf91i6BVb8HfMQxPswD3sBir9f3ou5WVxhqG5GQRspsna854xB7beQ==",
+        "opens": false
+      }
+    ]
+  },
+  "legacy": {
+    "keyset": "CPW+qo0EEmQKWAowdHlwZS5nb29nbGVhcGlzLmNvbS9nb29nbGUuY3J5cHRvLnRpbmsuQWVzR2NtS2V5EiIaIC3ib5ErN3A39C7g/c1gxAe3paAy6RY9M35boxF6D6eIGAEQARj1vqqNBCAC",
+    "aad": "legacy",
+    "plaintext": "6a3Vhob7IDlGADoOciylvfLAgNMFRpme",
+    "ciphertext": "AEGqn3VPkBIERK4C+QwX7zcwrjZ5ByfIyXpfe5alakeK+4BXdYNERI21erZUE1nQkPxwzCR3gsU8"
+  },
+  "verifiers": [
+    {
+      "use": "reader or owner session",
+      "token": "8Ax04vTPPJ1ll_3AgjTWEq0gjzPwLy4CrJqFLHA6E84",
+      "sha256": "3f20b28247774d6819269e3112f1d74a4a6a639b61130fe389724eec684b8c18"
+    },
+    {
+      "use": "API key",
+      "token": "wpk_rzW8zg4rI7Q6A9ViTT3m93BYjxkjOnM9yxfm4vJYEE4",
+      "sha256": "b8243c706295d1f5539e38c7b994f30072b3ff4da143b3c15c9b7061d7d8f845"
+    },
+    {
+      "use": "agent token",
+      "token": "wpa_AhKTX4wAxhIDZjAWKrIrYYuad6nMo4Vbz8TT6Qu9nRo",
+      "sha256": "bfe8d8eb290180aef833d714f8b83ac9dacb957c19f1ef5bc3b2d75b194b1762"
+    },
+    {
+      "use": "reading app password",
+      "token": "synthetic app password",
+      "sha256": "9a3de74b7a9d6ba0382e5528bf29abf09956d9898f8d93ac906e0e2f4e95cbde"
+    },
+    {
+      "use": "display pairing code",
+      "token": "BCDF2345",
+      "sha256": "ed39123a4051c49081b62383a876316c89d33ef784dab797cbd91132e6813ec0"
+    },
+    {
+      "use": "empty",
+      "token": "",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "use": "not ASCII",
+      "token": "Pässwörd ✓",
+      "sha256": "8413321139b505fad714873541905dc6bcc7ebd494831b0b32c8fc3c2e25762f"
+    }
+  ],
+  "turnTokenDigests": [
+    {
+      "token": "wpt_aT_Zw_A5IR1TZUGLh-3tZxDbYmHinDfF8yGkKhcaHoI",
+      "digest": "6060088612d5aac70ff36ce7b6bc7ac0fe7cc698c937360e46c4384c4f8fa0bf"
+    }
+  ],
+  "webhookSignatures": [
+    {
+      "secret": "whsec_Mr450xrXUxY0rEC6EYvDQaVn1uofv2-XqDA2_gnJezo",
+      "timestamp": "1700000000",
+      "body": "{\"id\":\"evt-1\",\"kind\":\"book.finished\"}",
+      "signature": "f7034c7aff8f81626c9eb1f57cdde7e904676cf1ae0608aa4a1bd7bcaf87788d"
+    },
+    {
+      "secret": "whsec_pKNd5UkUXSMd10pjsNNgLf-nH3Fy7o1C0gns0bKsT64",
+      "timestamp": "1700000000",
+      "body": "",
+      "signature": "8c841aeae429ee71b1d21a471722544df2342703a17159eee5b76d45f2f7a073"
+    }
+  ],
+  "pkceChallenges": [
+    {
+      "verifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk",
+      "challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+    },
+    {
+      "verifier": "ULzaMV0guCELeCpNz4kAZeyBwPhi6corKRyinkVYx4g",
+      "challenge": "vNbYpfA4WBr4OmAcPD-e8wM1tYCAWRLOIKjj4sFPT_0"
+    }
+  ],
+  "pluginKeyIds": [
+    {
+      "publicKey": "Vwz/wqKJ2+3ABxMOkrDzblhUZvLsj8wI4lGd1iTK8j8=",
+      "keyId": "f4d671cd4b629334"
+    }
+  ],
+  "automationFolders": [
+    {
+      "principal": "reader-a",
+      "folder": "67da24537abf8d38"
+    },
+    {
+      "principal": "owner",
+      "folder": "4c1029697ee35871"
+    }
+  ],
+  "rust": {
+    "note": "Made by the wordperch-crypto crate under the throwaway keysets above; CryptoVectorsTest opens each in Kotlin.",
+    "aead": [
+      {
+        "use": "vault-key",
+        "context": {
+          "principal": "reader-r"
+        },
+        "aad": "wordperch.vault-key/v1/reader-r",
+        "plaintext": "+EVZoQuoriV/8lp41isvCJBn9ng2w6FJXdDH+42wuUo=",
+        "ciphertext": "AflChwglGQFMkPSjlVvHwmealdfLpAGsEbideY/3kwdwjMy20GZSEQZUtOmkqPbQrQYcD390kC/WSppNAV4K3+c="
+      },
+      {
+        "use": "automation-secret",
+        "context": {
+          "principal": "reader-r",
+          "automation": "0b9c4f7e-8a21-4d3c-b5e6-7f8091a2b3c4"
+        },
+        "aad": "wordperch.automation-secret/v1/reader-r/0b9c4f7e-8a21-4d3c-b5e6-7f8091a2b3c4",
+        "plaintext": "d2hzZWNfMzdFc0ZKZ3p5ZldhWEVDNmtkSll5NUo3VHQxRjFrRHdfTF9YcHYxdWYyWQ==",
+        "ciphertext": "AflChwhUCT1TQg0GgIfjJXczb9qW+GCwyIxmrnWCyqS3np5/cwXfiDdlsQ0TbKfb75T4lIBzSyVgQcc6Bs2JsxXe2bjhXPDo7Dn2yFRKaDcNRw=="
+      },
+      {
+        "use": "library-member-link",
+        "context": {
+          "connection": "member-r7"
+        },
+        "aad": "wordperch.library-member/v1/member-r7",
+        "plaintext": "eyJrZXkiOiJydXN0In0=",
+        "ciphertext": "AflChwhiOchAPluv2bXnfUcljfrCKCYPgx3TxC8q2O3rsXeEzVYzRIi6gvAc18I="
+      },
+      {
+        "use": "oidc-refresh-token",
+        "context": {
+          "signIn": "sign-in-r"
+        },
+        "aad": "wordperch.oidc-refresh/sign-in-r",
+        "plaintext": "cnVzdC1yZWZyZXNoLXRva2Vu",
+        "ciphertext": "AflChwiXBDI7QIlr2w4CBtHSYz011IzZmyiMOsLwxmCNh87VB8LEfnwnoMRgI9D8kM/Y"
+      },
+      {
+        "use": "oidc-client-secret",
+        "context": {},
+        "aad": "wordperch.server-secret/v1/oidc.client_secret",
+        "plaintext": "cnVzdCBjbGllbnQgc2VjcmV0IOKckw==",
+        "ciphertext": "AflChwg52xctWxcyx4bzpimUwuTl8BOQ9W92MPbeDbsQhl2BZTvyPypy1ZaWkow8hQn0CsEXag=="
+      },
+      {
+        "use": "push-vapid-private-key",
+        "context": {},
+        "aad": "wordperch.push.vapid",
+        "plaintext": "jCnIQr2xQCS8Tq6A8qnMSeOQp2t7gumTJuDwqw1aaww=",
+        "ciphertext": "AflChwghqb7jrsfd3HzAYqjJt8gGHQ1GCYOiGE/3W74KJXuKpe5WcebdiAmWdXrK3eK1dpKKsO/W2o/fwDHAioo="
+      },
+      {
+        "use": "kavita-key",
+        "context": {
+          "connection": "5d0c7a31-2b4e-4f6a-8c9d-0e1f2a3b4c5d",
+          "reader": "reader-r",
+          "upstream": "31"
+        },
+        "aad": "5d0c7a31-2b4e-4f6a-8c9d-0e1f2a3b4c5d/reader-r/31",
+        "plaintext": "cnVzdC1rYXZpdGEta2V5",
+        "ciphertext": "AflChwj2i9x/Ii1AmAAHQzdsxLtgq1qUi/7VEVXWh0NLba39HITrrXrbKOqP1ccM"
+      },
+      {
+        "use": "catalog-cursor",
+        "context": {
+          "connection": "5d0c7a31-2b4e-4f6a-8c9d-0e1f2a3b4c5d",
+          "reader": "reader-r",
+          "holder": "96237c9d12cb7c1e9da450f6385f7685e414b80dab7faea0d6e7d23c6178006e",
+          "query": "q=lantern"
+        },
+        "aad": "catalog/5d0c7a31-2b4e-4f6a-8c9d-0e1f2a3b4c5d/reader-r/96237c9d12cb7c1e9da450f6385f7685e414b80dab7faea0d6e7d23c6178006e/q=lantern",
+        "plaintext": "MzoxNzAwMDAwOTAw",
+        "ciphertext": "AflChwgSvPijyrt4EQgNN7UTeiA0WlWdz70FOmgkamdw9PZ38QZ3EcDPTX3F"
+      },
+      {
+        "use": "catalog-cursor",
+        "context": {
+          "connection": "5d0c7a31-2b4e-4f6a-8c9d-0e1f2a3b4c5d",
+          "reader": "reader-r",
+          "holder": "display",
+          "query": ""
+        },
+        "aad": "catalog/5d0c7a31-2b4e-4f6a-8c9d-0e1f2a3b4c5d/reader-r/display/",
+        "plaintext": "Mjox",
+        "ciphertext": "AflChwjJ9RKC4+rSe6AG1OVKE/l+csu11zC+ypiOi77w1AJs"
+      }
+    ],
+    "vault": {
+      "principal": "reader-r",
+      "wrappedKey": "AflChwioilPZEyF2c4AKch20p5zbcDtZ111y0uOO6xiidr0bUETueTJC2PDtCxcvIjgOg6WbgejmyXnXI7et630=",
+      "dataKey": "+mwNzG7Qdb1JeLOaFOiA/touh6SvKh+D79TtH+aI1mk=",
+      "secrets": [
+        {
+          "handle": "4f1e2d3c-5b6a-4798-8a9b-0c1d2e3f4a5b",
+          "kind": "intelligence",
+          "provider": "openai",
+          "secret": "sk-synthetic-rust-0123456789",
+          "ciphertext": "ARPvNvY3L/dfYl4/bEzZgE/j2pGZl8WskZXeGm1YA+N12WQA/RISyjKo+ulOt9HyypmmlEGv/2hP"
+        },
+        {
+          "handle": "9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d",
+          "kind": "library",
+          "provider": "kavita",
+          "secret": "rust-kavita-auth-key",
+          "ciphertext": "AaE4a22YuN0JsNKurB3thYJ3W22n/5Kvoz24bFnTrgaZDtKf5pDgyDnDsghjaGQCYA=="
+        }
+      ]
+    },
+    "rotation": {
+      "ciphertexts": [
+        {
+          "key": "rust-primary",
+          "keyId": 3999638782,
+          "aad": "rotation/rust",
+          "plaintext": "bWFkZSBieSBydXN0IHVuZGVyIHRoZSByb3RhdGVkIGtleXNldA==",
+          "ciphertext": "Ae5lpP5aSHpU/deapE7KvL3tR9lL8HxMJ53Ow51qQNU+piwIaNF24dTimskPUlQPIMHkLkKbwfK0HQ2duxSOaKKohcJ1Wg==",
+          "opens": true
+        }
+      ]
+    }
+  }
+}

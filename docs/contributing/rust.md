@@ -90,6 +90,26 @@ RUST_MIN_FREE_GB=20                       # refuse to build on a fuller disk
 
 **Builders without direct internet.** A builder that gets its downloads through `tools/dev/remote`'s relay can't use Nix, because its Nix daemon doesn't see the relay. On these machines, run `tools/dev/remote run <machine> -- python3 tools/dev/builder-setup --rust` once. It installs the same stable toolchain and cargo tools with rustup, in the user's home. The gate there builds the release with `cargo build --release` instead of Nix.
 
+## Encryption vectors
+
+`wordperch-crypto` must read and write every encrypted value exactly as the Kotlin server does. `tests/fixtures/crypto/vectors.json` proves it. It holds:
+- throwaway Tink keysets made by the Kotlin code;
+- ciphertexts for each use of the installation key;
+- a vault data key and secrets sealed by `CredentialVault` itself;
+- token verifiers, webhook signatures and the other digests;
+- a `rust` section of values the crate made.
+
+The crate's tests open and check every vector, and `CryptoVectorsTest` opens every vector in Kotlin, including the `rust` ones, so neither side can drift. No test reads a real key.
+
+To make the vectors again, for example after a new use of the installation key, run both steps in order. The second step must follow the first, because the Kotlin step makes new keys.
+
+```sh
+tools/dev/gradlew -q :services:server:test --tests 'wordperch.server.CryptoVectorsTest' -Pwordperch.test.writeCryptoVectors=true
+tools/dev/cargo nextest run -p wordperch-crypto --run-ignored only write_rust_vectors
+```
+
+The first command writes the Kotlin vectors and then fails, because the new file has no `rust` section yet. Then run `CryptoVectorsTest` and `tools/dev/cargo nextest run -p wordperch-crypto` without the flags. Both must pass.
+
 ## The contract and the Dart client
 
 The API contract is generated. Never edit `contracts/v2/setup.openapi.json` or `apps/flutter/lib/data/api/*.g.dart` by hand.
