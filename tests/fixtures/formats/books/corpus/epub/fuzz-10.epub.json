@@ -1,0 +1,123 @@
+{
+  "input": "corpus/epub/fuzz-10.epub",
+  "sha256": "fe9b286315a1df5ee95a18d0b839604e0eec8c7568ed0d9c9de0241ec5d7f3ef",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "textVersion": "wp-epub-text-1",
+  "resources": [
+    {"href":"f00.xhtml","text":"á á river​€orchard 😀harbour​?­— salt naïve 東京 <th id='n2' src='http://x/y.png' alt=''><br><address><h6>?</address></th>pine​<template><image xlink:href='../../out.png' alt=''><aside id='n4'><center href='f10.xhtml#n%31' epub:type='noteref'>ink </center></aside></template><th>–</th>1​café\n\nlantern­\n\nשלום ink­naïve 東京Ω &tide 東京 😀 tide glass tide","utf16Length":350,"textSha256":"6944edde07fa6471e31176c49b6e12d2b213a80d2a6b214c24400f15aaa85697"},
+    {"href":"f01.xhtml","text":"lantern 😀\n\ná\n\ná river­>ink ink x x​\n\n1 東京 harbour Ω ­river á &‌moth﻿","utf16Length":72,"textSha256":"84e9422d490a1edb0861b7f165d5f2f7a6dc41e11a28f874bda50a077ace0d47"},
+    {"href":"f02.xhtml","text":"harbourtide﻿?harbour\n\n‌café naïve orchard Ω\n\npine &—​river pine­東京­glass <footer>—harbour </footer></section><cite><center><q>&</q></center>שלום﻿<label>á <xmp id='n3'><rp>glass </rp>x </xmp></label>1 <blockquote id='n4'>😀<html epub:type='footnote'>שלום moth ink </html></blockquote></body></html>","utf16Length":299,"textSha256":"2d05c2d8947642937fc62112fbed8ec9b9a4711bb1e583d5631a7d8f33999046"},
+    {"href":"f03.xhtml","text":"1 –\n\norchard <\n\nharbour river lantern café x salt﻿😀x x​á\n\n1 café\n\n1﻿harbour orchard​\n\ntide <HEAD><template href='f12.xhtml#n2' role='doc-noteref'>glass </template> </head><section id='n2'>😀﻿<keygen id='n2'/></section>Ω\n\n�?\n\nlantern\n\npine\n\nשלום —﻿café ink …\n\n&\n\nriver","utf16Length":270,"textSha256":"13a7f41cd47afb8e4f275a7b7b0d11b58931f896286dca82c8b46f23c5385596"},
+    {"href":"f04.xhtml","text":"¬it;orchard salt </a></cite></dialog>café river <aside role='doc-noteref'><i href='f17.xhtml#n3' role='doc-noteref'>x﻿á­�<object></select><label>moth </object></aside><figure><summary><caption><svg></caption>lantern­orchard </summary>naïve </figure><footer HIDDEN='x'><div></footer><math>","utf16Length":289,"textSha256":"8e0fb2bce8399a84aa00c39d7b950c87cafe6c3b0c5075668498c138d4de3797"},
+    {"href":"f05.xhtml","text":"pine >…x\n\ncafé\n\n1\n\nnaïve —­1\n\n東京 �pine­\n\n—­tide­😀\n\nΩ\n\norchard","utf16Length":62,"textSha256":"448c34b6dc3aedfc9a9057b8db524077ca085b5b7d40c924c59c197c7f281958"},
+    {"href":"f06.xhtml","text":"café salt­salt —river naïve glass­","utf16Length":34,"textSha256":"a1adaeae51d6d257ec67630f2050dc0f3e31307bff09ad14936c5b8cfb2b7445"},
+    {"href":"f07.xhtml","text":"á﻿\n\n1 ink﻿café\n\nשלום x\n\nשלום﻿\n\nnaïve naïve\n\n&\n\n©ink á 東京­orchard á lantern &harbour","utf16Length":87,"textSha256":"7cef95ebdb7c51d5b1ea9f9e107bbdb2f908c64dadb25aafdd5f57a768f92a8b"},
+    {"href":"f08.xhtml","text":"😀orchard &bogus;salt glass harbour—😀Ω river​éharbour glass á﻿","utf16Length":65,"textSha256":"359337a97302d1df55202bd7142d57dfe66b35d6625c3663cc6a8df96c224d36"},
+    {"href":"f09.xhtml","text":"Ωx﻿1­—﻿moth x lantern\n\nlantern\n\npine\n\nשלום &bogus;\n\n—\n\nriver","utf16Length":62,"textSha256":"daf31f1ebefece460a64cceeac7ef4b4ec959acea7f5823b23889610cf1c7bd5"},
+    {"href":"f10.xhtml","text":"glass\n\n東京 Ω﻿café ©>&東京 Ω﻿x naïve​¬it;Ω\n\nsalt\n\nsalt\n\nsalt tide 😀­","utf16Length":65,"textSha256":"f9f94d6fdd264df4dca10c9f2bf117d7e800b088881cee40b32305e3a3b37f3d"},
+    {"href":"f11.xhtml","text":"東京 moth á\n\norchard\n\n�moth orchard harbour﻿&salt­東京 moth 😀–harbour –","utf16Length":69,"textSha256":"00267b9e7174b3dbc5f2076d308bbd432e5383cb2a5499e768085a4fb2b3ee74"},
+    {"href":"f12.xhtml","text":"moth\n\nשלום river\n\nΩ﻿שלום moth 😀\n\n😀>\n\nnaïve café\n\n😀","utf16Length":54,"textSha256":"a7924f44747296c9bb320bf532f9f78cedd7c0a7da7e14a59e1501d892bb62b3"},
+    {"href":"f13.xhtml","text":"glass moth\n\n–\n\nsalt glass pine orchard café salt �\n\n😀 x​lantern tide 😀 ©<![CDATA[cd]]>moth 😀–café","utf16Length":101,"textSha256":"5c0e3c5740bf3f659e62741c73fbae923be4935b007e7e25da2bc76f36c19fe8"},
+    {"href":"f14.xhtml","text":"naïve café﻿— &café &tide orchard​&","utf16Length":34,"textSha256":"61946bc60bcc97c92b3bf329ed1a44681f7fac216c8427ad90b08e0cdd621215"},
+    {"href":"f15.xhtml","text":"&Ω\n\n😀 xnaïve café­glass­\n\nsalt\n\nx 1 pine\n\nsalt\n\nnaïve","utf16Length":55,"textSha256":"bd5e08911d20e9c2170cd982cbb3c1aacf678645043e1fedaeb07fec4b5dcad5"},
+    {"href":"f16.xhtml","text":"1​¬it;moth pine\n\n—­>tide שלום­— —","utf16Length":33,"textSha256":"6c6b3b4df7eadceeb62fce7aed4620bcc9de15466c9c64bd0d68daffe336e242"},
+    {"href":"f17.xhtml","text":"river­שלום lantern\n\n東京 café 1\n\nglass 東京 glass\n\nink <i><menu id='n2'>Ω glass﻿lantern orchard énaïve x river &bogus;שלום river ?😀","utf16Length":128,"textSha256":"862b8c61a67c8ce5a6148db1254031926f8120ed5828f69ff25a6e9cbf697942"},
+    {"href":"f18.xhtml","text":"salt שלום á\n\norchard pine salt﻿","utf16Length":32,"textSha256":"8b57359faa1f74e4d5e9a91f0449fa230cb3ea076f604ef9a6d08b2767a7347f"},
+    {"href":"f19.xhtml","text":"1\n\ncafé 1\n\n–naïve &<","utf16Length":20,"textSha256":"4e1eef2cbf2443816bcc5b0f47826065a6af5c3ba2fa9363705f15ffd8881369"},
+    {"href":"f20.xhtml","text":"tide —","utf16Length":6,"textSha256":"ed6c36832d3ecafc77f58b27aba5e23cb17023656cc7a1400768e78cb0d38cc6"},
+    {"href":"f21.xhtml","text":"pine\n\nglass שלום\n\ncafé­東京\n\nשלום﻿�river­<😀\n\nΩ﻿Ω >river Ω naïve river naïve­— 😀\n\n…","utf16Length":82,"textSha256":"12f8058f20c0e5b43b00983f235b12d5e93e49a407af6749c72f136c78cf28c6"},
+    {"href":"f22.xhtml","text":"—​ink — moth lanternx﻿tide\n\n😀 東京 tide á﻿?? &bogus;","utf16Length":53,"textSha256":"8de918aa881cd97e654f206ef446b073e34a8253d875ffe2a28a4d51e648b2cb"},
+    {"href":"f23.xhtml","text":"— ink pinetide á river ?שלום\n\ncafé 東京\n\nharbour\n\nx café lantern 東京﻿glass","utf16Length":74,"textSha256":"0b0ead9a6f695d7561da501400e6a49006fabd5b0b86a33791c810406cb468f8"}
+  ],
+  "blocks": [
+    {"id":"83ae8e748b8173daf34bdaf696ac3d74d69881b21f82b9769a6c96043fe43626","href":"f00.xhtml","spineIndex":0,"start":0,"end":350,"sha256":"6944edde07fa6471e31176c49b6e12d2b213a80d2a6b214c24400f15aaa85697"},
+    {"id":"b02af2ee2d31b896891bd871b494e72b297e68c3dcb6c1cdc50bcf4a15690bc7","href":"f01.xhtml","spineIndex":1,"start":0,"end":72,"sha256":"84e9422d490a1edb0861b7f165d5f2f7a6dc41e11a28f874bda50a077ace0d47"},
+    {"id":"d7d813298152d2f439153b1fb9cfa0c900442f347facd336419b92fd5a3931f2","href":"f02.xhtml","spineIndex":2,"start":0,"end":299,"sha256":"2d05c2d8947642937fc62112fbed8ec9b9a4711bb1e583d5631a7d8f33999046"},
+    {"id":"3338a5a918b72a27b0eb2f80005d6b97effe3a94f1ca34250ade1323314d3716","href":"f03.xhtml","spineIndex":3,"start":0,"end":270,"sha256":"13a7f41cd47afb8e4f275a7b7b0d11b58931f896286dca82c8b46f23c5385596"},
+    {"id":"d5222ed7a45e78b69659af7393a82988a9722087f95ca5f0b3473f7612faa884","href":"f04.xhtml","spineIndex":4,"start":0,"end":289,"sha256":"8e0fb2bce8399a84aa00c39d7b950c87cafe6c3b0c5075668498c138d4de3797"},
+    {"id":"b905093d14197acf0b1190e449e43df1bb26069f54d123fffbaa9c279bc576ac","href":"f05.xhtml","spineIndex":5,"start":0,"end":62,"sha256":"448c34b6dc3aedfc9a9057b8db524077ca085b5b7d40c924c59c197c7f281958"},
+    {"id":"414339e74bd1f476951aaba2ac7eea4dd5eb54ff2144a749cf4dd4d31102b99b","href":"f06.xhtml","spineIndex":6,"start":0,"end":34,"sha256":"a1adaeae51d6d257ec67630f2050dc0f3e31307bff09ad14936c5b8cfb2b7445"},
+    {"id":"23dc85e6a1f904a3acb9fe41fa4500e8c88aefbbb3bfe27c753cad675fb50f8e","href":"f07.xhtml","spineIndex":7,"start":0,"end":87,"sha256":"7cef95ebdb7c51d5b1ea9f9e107bbdb2f908c64dadb25aafdd5f57a768f92a8b"},
+    {"id":"4e2c8daea1c05a588a9d48d26e62d6de23260e39d914ae135bb1661a81571b5e","href":"f08.xhtml","spineIndex":8,"start":0,"end":65,"sha256":"359337a97302d1df55202bd7142d57dfe66b35d6625c3663cc6a8df96c224d36"},
+    {"id":"82ca28aad82bde08c124d32551b7e3f2ca0dfebf5ecc30583be50eb9cd640e85","href":"f09.xhtml","spineIndex":9,"start":0,"end":62,"sha256":"daf31f1ebefece460a64cceeac7ef4b4ec959acea7f5823b23889610cf1c7bd5"},
+    {"id":"ffcfe4c671f14f2eb15e3e0c170ee1f0f80e5a36c7c4152c17edb4ff3b3b0efc","href":"f10.xhtml","spineIndex":10,"start":0,"end":65,"sha256":"f9f94d6fdd264df4dca10c9f2bf117d7e800b088881cee40b32305e3a3b37f3d"},
+    {"id":"bf26d4ad58644f025e4464594333687fade829df069252acad0961541bbab1e0","href":"f11.xhtml","spineIndex":11,"start":0,"end":69,"sha256":"00267b9e7174b3dbc5f2076d308bbd432e5383cb2a5499e768085a4fb2b3ee74"},
+    {"id":"8d0c716bf42818467958b14924dcbdc3fa027e2e75e08f0fd0ae56f311801ead","href":"f12.xhtml","spineIndex":12,"start":0,"end":54,"sha256":"a7924f44747296c9bb320bf532f9f78cedd7c0a7da7e14a59e1501d892bb62b3"},
+    {"id":"048019bcae1332e0ceb5b08610653d48f33ff15295302fae3aed8da093adf3c1","href":"f13.xhtml","spineIndex":13,"start":0,"end":101,"sha256":"5c0e3c5740bf3f659e62741c73fbae923be4935b007e7e25da2bc76f36c19fe8"},
+    {"id":"c3c134ac73b34878bf038c61f72be8c307eae2b12f07e7827a004a8688e51d63","href":"f14.xhtml","spineIndex":14,"start":0,"end":34,"sha256":"61946bc60bcc97c92b3bf329ed1a44681f7fac216c8427ad90b08e0cdd621215"},
+    {"id":"bea923796812144fd2c87a7ec79a98c9768541e3c279a3682c4b1b9320b3a4c8","href":"f15.xhtml","spineIndex":15,"start":0,"end":55,"sha256":"bd5e08911d20e9c2170cd982cbb3c1aacf678645043e1fedaeb07fec4b5dcad5"},
+    {"id":"2de0dcd3f034c2d0919d54fcc2155fbf264b9fc5f1283d6dd0a729efcab0d2a7","href":"f16.xhtml","spineIndex":16,"start":0,"end":33,"sha256":"6c6b3b4df7eadceeb62fce7aed4620bcc9de15466c9c64bd0d68daffe336e242"},
+    {"id":"3fce7340d3146fa1f18ec9d825d823d31fdc4727fd7642abc351aa0fd343e186","href":"f17.xhtml","spineIndex":17,"start":0,"end":128,"sha256":"862b8c61a67c8ce5a6148db1254031926f8120ed5828f69ff25a6e9cbf697942"},
+    {"id":"31739c916d29a3d14d8dceae36e844169fbe24925397ce261aa2300f569f8e06","href":"f18.xhtml","spineIndex":18,"start":0,"end":32,"sha256":"8b57359faa1f74e4d5e9a91f0449fa230cb3ea076f604ef9a6d08b2767a7347f"},
+    {"id":"dd9ac8afef9c7ec860880e7def0be8a823c9f1ab8728a8e3e50940e871e4a80c","href":"f19.xhtml","spineIndex":19,"start":0,"end":20,"sha256":"4e1eef2cbf2443816bcc5b0f47826065a6af5c3ba2fa9363705f15ffd8881369"},
+    {"id":"3a4a233f6cc94e13a64d1c2ef358d18b2ccefbc2951e8a8987022232689e043c","href":"f20.xhtml","spineIndex":20,"start":0,"end":6,"sha256":"ed6c36832d3ecafc77f58b27aba5e23cb17023656cc7a1400768e78cb0d38cc6"},
+    {"id":"082b9d21b925962cd8a61abafd75d7f4374fb54eed2a07db67e4e1ef0722c750","href":"f21.xhtml","spineIndex":21,"start":0,"end":82,"sha256":"12f8058f20c0e5b43b00983f235b12d5e93e49a407af6749c72f136c78cf28c6"},
+    {"id":"e9c187a8d662c5eff8c9721a543f7a417a99db63160b4cd2f56f8284ecba866e","href":"f22.xhtml","spineIndex":22,"start":0,"end":53,"sha256":"8de918aa881cd97e654f206ef446b073e34a8253d875ffe2a28a4d51e648b2cb"},
+    {"id":"defb8397ebd8ecb71076eda8301e77b2c3a21c9eb5e80781bdcce8cd62c2aecd","href":"f23.xhtml","spineIndex":23,"start":0,"end":74,"sha256":"0b0ead9a6f695d7561da501400e6a49006fabd5b0b86a33791c810406cb468f8"}
+  ],
+  "metadata": "{\"title\":\"Quirks\",\"creators\":[\"A. Writer\"],\"languages\":[\"en\"],\"publisher\":\"Fixture Press\"}",
+  "markup": {
+    "f00.xhtml": "{\"href\":\"f00.xhtml\",\"marks\":[{\"start\":40,\"end\":46,\"kind\":\"em\"},{\"start\":46,\"end\":49,\"kind\":\"strong\"},{\"start\":293,\"end\":301,\"kind\":\"heading\",\"level\":2},{\"start\":303,\"end\":312,\"kind\":\"epigraph\"},{\"start\":303,\"end\":303,\"kind\":\"figure\",\"image\":\"OEBPS/f12.xhtml\",\"alt\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"},{\"start\":334,\"end\":348,\"kind\":\"strong\"}]}",
+    "f01.xhtml": "{\"href\":\"f01.xhtml\",\"marks\":[{\"start\":12,\"end\":14,\"kind\":\"epigraph\"},{\"start\":16,\"end\":38,\"kind\":\"epigraph\"},{\"start\":16,\"end\":19,\"kind\":\"em\"},{\"start\":40,\"end\":72,\"kind\":\"epigraph\"},{\"start\":55,\"end\":56,\"kind\":\"em\"}]}",
+    "f02.xhtml": "{\"href\":\"f02.xhtml\",\"marks\":[{\"start\":13,\"end\":21,\"kind\":\"em\"},{\"start\":23,\"end\":44,\"kind\":\"heading\",\"level\":1},{\"start\":29,\"end\":44,\"kind\":\"strong\"},{\"start\":46,\"end\":299,\"kind\":\"heading\",\"level\":1},{\"start\":51,\"end\":60,\"kind\":\"em\"}]}",
+    "f03.xhtml": "{\"href\":\"f03.xhtml\",\"marks\":[{\"start\":16,\"end\":58,\"kind\":\"epigraph\"},{\"start\":88,\"end\":221,\"kind\":\"em\"},{\"start\":236,\"end\":241,\"kind\":\"heading\",\"level\":3},{\"start\":262,\"end\":263,\"kind\":\"heading\",\"level\":3},{\"start\":262,\"end\":263,\"kind\":\"strong\"}]}",
+    "f04.xhtml": "{\"href\":\"f04.xhtml\",\"marks\":[{\"start\":4,\"end\":289,\"kind\":\"em\"},{\"start\":17,\"end\":289,\"kind\":\"em\"}]}",
+    "f05.xhtml": "{\"href\":\"f05.xhtml\",\"marks\":[{\"start\":19,\"end\":24,\"kind\":\"epigraph\"},{\"start\":19,\"end\":24,\"kind\":\"em\"},{\"start\":49,\"end\":51,\"kind\":\"em\"},{\"start\":53,\"end\":54,\"kind\":\"heading\",\"level\":3}]}",
+    "f06.xhtml": "{\"href\":\"f06.xhtml\",\"marks\":[]}",
+    "f07.xhtml": "{\"href\":\"f07.xhtml\",\"marks\":[{\"start\":17,\"end\":24,\"kind\":\"heading\",\"level\":2},{\"start\":26,\"end\":31,\"kind\":\"heading\",\"level\":2}]}",
+    "f08.xhtml": "{\"href\":\"f08.xhtml\",\"marks\":[]}",
+    "f09.xhtml": "{\"href\":\"f09.xhtml\",\"marks\":[{\"start\":6,\"end\":7,\"kind\":\"em\"}]}",
+    "f10.xhtml": "{\"href\":\"f10.xhtml\",\"marks\":[{\"start\":7,\"end\":37,\"kind\":\"epigraph\"},{\"start\":33,\"end\":37,\"kind\":\"em\"},{\"start\":39,\"end\":40,\"kind\":\"epigraph\"},{\"start\":39,\"end\":40,\"kind\":\"em\"},{\"start\":42,\"end\":46,\"kind\":\"heading\",\"level\":1},{\"start\":48,\"end\":52,\"kind\":\"heading\",\"level\":1},{\"start\":54,\"end\":67,\"kind\":\"heading\",\"level\":1}]}",
+    "f11.xhtml": "{\"href\":\"f11.xhtml\",\"marks\":[{\"start\":12,\"end\":19,\"kind\":\"epigraph\"},{\"start\":21,\"end\":21,\"kind\":\"figure\",\"image\":\"images/p.png\"}]}",
+    "f12.xhtml": "{\"href\":\"f12.xhtml\",\"marks\":[{\"start\":6,\"end\":17,\"kind\":\"heading\",\"level\":3},{\"start\":19,\"end\":21,\"kind\":\"epigraph\"},{\"start\":19,\"end\":21,\"kind\":\"em\"},{\"start\":37,\"end\":40,\"kind\":\"heading\",\"level\":1},{\"start\":42,\"end\":52,\"kind\":\"epigraph\"},{\"start\":54,\"end\":56,\"kind\":\"epigraph\"}]}",
+    "f13.xhtml": "{\"href\":\"f13.xhtml\",\"marks\":[{\"start\":0,\"end\":10,\"kind\":\"epigraph\"},{\"start\":12,\"end\":13,\"kind\":\"epigraph\"},{\"start\":15,\"end\":50,\"kind\":\"epigraph\"},{\"start\":49,\"end\":50,\"kind\":\"note\"},{\"start\":52,\"end\":101,\"kind\":\"epigraph\"}]}",
+    "f14.xhtml": "{\"href\":\"f14.xhtml\",\"marks\":[]}",
+    "f15.xhtml": "{\"href\":\"f15.xhtml\",\"marks\":[]}",
+    "f16.xhtml": "{\"href\":\"f16.xhtml\",\"marks\":[{\"start\":17,\"end\":17,\"kind\":\"figure\",\"image\":\"images/missing.png\"}]}",
+    "f17.xhtml": "{\"href\":\"f17.xhtml\",\"marks\":[]}",
+    "f18.xhtml": "{\"href\":\"f18.xhtml\",\"marks\":[{\"start\":14,\"end\":21,\"kind\":\"epigraph\"}]}",
+    "f19.xhtml": "{\"href\":\"f19.xhtml\",\"marks\":[]}",
+    "f20.xhtml": "{\"href\":\"f20.xhtml\",\"marks\":[{\"start\":0,\"end\":6,\"kind\":\"epigraph\"}]}",
+    "f21.xhtml": "{\"href\":\"f21.xhtml\",\"marks\":[{\"start\":6,\"end\":16,\"kind\":\"heading\",\"level\":2},{\"start\":18,\"end\":25,\"kind\":\"heading\",\"level\":2},{\"start\":46,\"end\":49,\"kind\":\"em\"}]}",
+    "f22.xhtml": "{\"href\":\"f22.xhtml\",\"marks\":[{\"start\":0,\"end\":0,\"kind\":\"figure\",\"image\":\"images/p.png\",\"alt\":\"line\\r\\nbreak\"},{\"start\":29,\"end\":53,\"kind\":\"heading\",\"level\":1},{\"start\":45,\"end\":46,\"kind\":\"em\"}]}",
+    "f23.xhtml": "{\"href\":\"f23.xhtml\",\"marks\":[{\"start\":32,\"end\":39,\"kind\":\"heading\",\"level\":2}]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/f00.xhtml": null,
+    "OEBPS/f01.xhtml": null,
+    "OEBPS/f02.xhtml": null,
+    "OEBPS/f03.xhtml": null,
+    "OEBPS/f04.xhtml": null,
+    "OEBPS/f05.xhtml": null,
+    "OEBPS/f06.xhtml": null,
+    "OEBPS/f07.xhtml": null,
+    "OEBPS/f08.xhtml": null,
+    "OEBPS/f09.xhtml": null,
+    "OEBPS/f10.xhtml": null,
+    "OEBPS/f11.xhtml": null,
+    "OEBPS/f12.xhtml": null,
+    "OEBPS/f13.xhtml": null,
+    "OEBPS/f14.xhtml": null,
+    "OEBPS/f15.xhtml": null,
+    "OEBPS/f16.xhtml": null,
+    "OEBPS/f17.xhtml": null,
+    "OEBPS/f18.xhtml": null,
+    "OEBPS/f19.xhtml": null,
+    "OEBPS/f20.xhtml": null,
+    "OEBPS/f21.xhtml": null,
+    "OEBPS/f22.xhtml": null,
+    "OEBPS/f23.xhtml": null,
+    "OEBPS/images/p.png": {
+      "type": "image/png",
+      "length": 73,
+      "sha256": "0a05b3a6d3a5596209d7fb5e1c8e86a7f9543ec6ee7a24cacf7b10488aae9682"
+    },
+    "missing.png": null
+  }
+}

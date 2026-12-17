@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/spine-2049.epub",
+  "sha256": "02ea8a75f0a910ff156e2f6876cf1e6e17df9f6d2daca5a0305686b199e7b910",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

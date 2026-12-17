@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/spine-missing-idref.epub",
+  "sha256": "8e768039e2828d25d7bffeac79f6bb029cc59a8ee829df9bc1c10f3bed1ccfb6",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

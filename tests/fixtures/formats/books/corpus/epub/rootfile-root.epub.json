@@ -1,0 +1,26 @@
+{
+  "input": "corpus/epub/rootfile-root.epub",
+  "sha256": "85fb05489caa563e9acfb4bf36aba08615fce647b4c457536981d484b8526706",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "textVersion": "wp-epub-text-1",
+  "resources": [
+    {"href":"c.xhtml","text":"At the root.","utf16Length":12,"textSha256":"d3d7a113cedbbd11227ef4979acf0c62bb839f6ca1d22a4a2125a9ebd794d865"}
+  ],
+  "blocks": [
+    {"id":"f77b2ee5dce03f0fabbf776ef6205ffe9bff22b728dbe7e39debdb5b3c3bdf94","href":"c.xhtml","spineIndex":0,"start":0,"end":12,"sha256":"d3d7a113cedbbd11227ef4979acf0c62bb839f6ca1d22a4a2125a9ebd794d865"}
+  ],
+  "metadata": "{\"title\":\"Quirks\",\"creators\":[\"A. Writer\"],\"languages\":[\"en\"],\"publisher\":\"Fixture Press\"}",
+  "markup": {
+    "c.xhtml": "{\"href\":\"c.xhtml\",\"marks\":[]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "content.opf": null,
+    "c.xhtml": null,
+    "missing.png": null
+  }
+}

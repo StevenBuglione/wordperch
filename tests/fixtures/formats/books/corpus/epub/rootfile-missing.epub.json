@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/rootfile-missing.epub",
+  "sha256": "fa35acd364b8380ac65eaa9cb6e7ac2f22c11a43800b69e0078900fdbfeb5d0f",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/opf-declaration-order.epub",
+  "sha256": "e3a9a5f254df58ab47ae3fc62b75096a14c3b348128726e3017f299dc2a75335",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/href-dot-segment.epub",
+  "sha256": "f6c1ced835e3d5745f247cd13d7d9cc625ee9ea240be2ec955e765f457a90758",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/rootfile-no-namespace.epub",
+  "sha256": "2cad53766078b7e66f1e55e3266be9b43396cc408f3ca66bcb7bf07caa5193f5",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/opf-version-12.epub",
+  "sha256": "7ec805c2c643224978f59defb02e3e9b5e63def0db8b2edd588445b179dc9052",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

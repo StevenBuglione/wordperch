@@ -1,0 +1,31 @@
+{
+  "input": "corpus/epub/residual-mixed-breaks.epub",
+  "sha256": "5ecd82adbbfcc809cafff8b894df24ecfc04d76970477db153704c785d2fffc2",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "textVersion": "wp-epub-text-1",
+  "resources": [
+    {"href":"c.xhtml","text":"alt","utf16Length":3,"textSha256":"4d48fba6cf5f7d6abfb35e695f453297870a7a56568ceae968f06d04701b0047"}
+  ],
+  "blocks": [
+    {"id":"7516e20c8ce101ef7b3aac05a236f216fe5aac1f6b32e67be4080dca8fe92422","href":"c.xhtml","spineIndex":0,"start":0,"end":3,"sha256":"4d48fba6cf5f7d6abfb35e695f453297870a7a56568ceae968f06d04701b0047"}
+  ],
+  "metadata": "{\"title\":\"Quirks\",\"creators\":[\"A. Writer\"],\"languages\":[\"en\"],\"publisher\":\"Fixture Press\"}",
+  "markup": {
+    "c.xhtml": "{\"href\":\"c.xhtml\",\"marks\":[{\"start\":3,\"end\":3,\"kind\":\"figure\",\"image\":\"OEBPS/images/a b.png\",\"alt\":\"one\\r\\ntwo\"}]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/c.xhtml": null,
+    "OEBPS/images/a b.png": {
+      "type": "image/png",
+      "length": 69,
+      "sha256": "edfdd6af65065b4206f61a72abbc4763861c61d9cd6437fd348f890544da1072"
+    },
+    "missing.png": null
+  }
+}

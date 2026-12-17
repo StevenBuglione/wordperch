@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/href-backslash.epub",
+  "sha256": "004137ac2d657cbc3316a3abe8939e518b4c3d4a229cce7714dcf75e95d34635",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

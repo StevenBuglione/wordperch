@@ -1,0 +1,26 @@
+{
+  "input": "corpus/epub/residual-depth.epub",
+  "sha256": "37828522d41c37c4f53bdd8e574e919b4f961042bed5cc02e19285b5ffb33551",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "textVersion": "wp-epub-text-1",
+  "resources": [
+    {"href":"c.xhtml","text":"a\n\nb","utf16Length":4,"textSha256":"38022fd2b8dbc5cb3d2cee74e083edbf59e3d4e13d067ebcb5db633d4cff4d8c"}
+  ],
+  "blocks": [
+    {"id":"5180c5a20915907a2157bc5a73186dc7644abf63dc7111daed8de8bfcc666d3c","href":"c.xhtml","spineIndex":0,"start":0,"end":4,"sha256":"38022fd2b8dbc5cb3d2cee74e083edbf59e3d4e13d067ebcb5db633d4cff4d8c"}
+  ],
+  "metadata": "{\"title\":\"Quirks\",\"creators\":[\"A. Writer\"],\"languages\":[\"en\"],\"publisher\":\"Fixture Press\"}",
+  "markup": {
+    "c.xhtml": "{\"href\":\"c.xhtml\",\"marks\":[{\"start\":3,\"end\":4,\"kind\":\"strong\"}]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/c.xhtml": null,
+    "missing.png": null
+  }
+}

@@ -290,6 +290,11 @@ fn parse_hex_pair(first: u16, second: u16) -> Result<i32, UrlDecodeError> {
 /// `URLDecoder.decode(text, UTF_8)`.
 pub fn url_decode(text: &str) -> Result<String, UrlDecodeError> {
     let units: Vec<u16> = text.encode_utf16().collect();
+    Ok(String::from_utf16_lossy(&url_decode_units(&units)?))
+}
+
+/// [`url_decode`] on UTF-16 units, as Java holds strings: a lone surrogate passes through unchanged.
+pub fn url_decode_units(units: &[u16]) -> Result<Vec<u16>, UrlDecodeError> {
     let n = units.len();
     let mut out: Vec<u16> = Vec::with_capacity(n);
     let mut i = 0;
@@ -322,5 +327,5 @@ pub fn url_decode(text: &str) -> Result<String, UrlDecodeError> {
             }
         }
     }
-    Ok(String::from_utf16_lossy(&out))
+    Ok(out)
 }

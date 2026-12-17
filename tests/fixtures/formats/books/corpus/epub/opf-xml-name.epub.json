@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/opf-xml-name.epub",
+  "sha256": "c22e228a5f0d91e3b62ab9c3dfb4e781a22622a2d4269298623c51c0a9e301dc",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

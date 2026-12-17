@@ -13,6 +13,8 @@ workspace = true
 [dependencies]
 flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }
 brotli-decompressor = { version = "6.4.2", default-features = false, features = ["std"] }
+html5ever = "0.40.1"
+roxmltree = "0.21.2"
 serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.11.3"

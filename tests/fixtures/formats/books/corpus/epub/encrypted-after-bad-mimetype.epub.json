@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/encrypted-after-bad-mimetype.epub",
+  "sha256": "7e5b666568426a23ca165824098fa48443c11074a7be21b1e933d9b3d1c97a92",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "unsupported_epub"
+}

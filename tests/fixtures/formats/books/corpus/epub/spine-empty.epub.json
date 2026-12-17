@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/spine-empty.epub",
+  "sha256": "5b09cf9de29925ce24882773d694a28fb2001d2ab82fab4665f45a72cf4fdbfb",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

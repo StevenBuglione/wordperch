@@ -21,6 +21,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 bytes = { version = "1" }
 crc32fast = { version = "1" }
 digest = { version = "0.11", features = ["alloc", "mac", "oid"] }
+fastrand = { version = "2" }
 flate2 = { version = "1", features = ["zlib-rs"] }
 futures-core = { version = "0.3" }
 futures-sink = { version = "0.3" }
@@ -50,6 +51,7 @@ bitflags = { version = "2", default-features = false, features = ["std"] }
 bytes = { version = "1" }
 crc32fast = { version = "1" }
 digest = { version = "0.11", features = ["alloc", "mac", "oid"] }
+fastrand = { version = "2" }
 flate2 = { version = "1", features = ["zlib-rs"] }
 futures-core = { version = "0.3" }
 futures-sink = { version = "0.3" }

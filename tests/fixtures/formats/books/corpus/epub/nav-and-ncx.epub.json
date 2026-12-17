@@ -1,0 +1,31 @@
+{
+  "input": "corpus/epub/nav-and-ncx.epub",
+  "sha256": "2df8d40a857e822064e547ab3169a97dabd46269890330e4034d8a5e8f350728",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "textVersion": "wp-epub-text-1",
+  "resources": [
+    {"href":"nav.xhtml","text":"Chapter","utf16Length":7,"textSha256":"548c31f731ec2c86146a5170a2f394b0e0975a74ad035e1fd73fae9c369e18c5"},
+    {"href":"c.xhtml","text":"Text.","utf16Length":5,"textSha256":"f06dce27b84e18ccb3c7e94a0679c279cd42027da23bcf1e1ca1f94e365ea420"}
+  ],
+  "blocks": [
+    {"id":"340517acac360c3d951a2e8c1afbeb5ff663e7ec910db824160a05e358de9fd8","href":"nav.xhtml","spineIndex":0,"start":0,"end":7,"sha256":"548c31f731ec2c86146a5170a2f394b0e0975a74ad035e1fd73fae9c369e18c5"},
+    {"id":"1dfd448e8a29b1a67754932f46e377bca9d9accdb3e82ca2839db7f17a009302","href":"c.xhtml","spineIndex":1,"start":0,"end":5,"sha256":"f06dce27b84e18ccb3c7e94a0679c279cd42027da23bcf1e1ca1f94e365ea420"}
+  ],
+  "metadata": "{\"title\":\"Quirks\",\"creators\":[\"A. Writer\"],\"languages\":[\"en\"],\"publisher\":\"Fixture Press\"}",
+  "markup": {
+    "nav.xhtml": "{\"href\":\"nav.xhtml\",\"marks\":[]}",
+    "c.xhtml": "{\"href\":\"c.xhtml\",\"marks\":[]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/nav.xhtml": null,
+    "OEBPS/c.xhtml": null,
+    "OEBPS/toc.ncx": null,
+    "missing.png": null
+  }
+}

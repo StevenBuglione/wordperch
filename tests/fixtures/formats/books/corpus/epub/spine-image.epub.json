@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/spine-image.epub",
+  "sha256": "24a12adf8e2a1dc72fe66fe73c9cdcd5c3c0a9c7a6cb05635e8511ff78df8a59",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "unsupported_epub"
+}

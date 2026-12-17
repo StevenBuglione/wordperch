@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/opf-unknown-charset.epub",
+  "sha256": "f770aa7c8ea5d693b18743f903a06a28967c271f0038b50fd0d7a57fddfc9513",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

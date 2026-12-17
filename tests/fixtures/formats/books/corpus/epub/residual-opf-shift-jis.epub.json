@@ -1,0 +1,26 @@
+{
+  "input": "corpus/epub/residual-opf-shift-jis.epub",
+  "sha256": "6bddd9a22252bb299b6459fc5631c66ff724ba66861eff4aae9a6038f59b0b84",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "textVersion": "wp-epub-text-1",
+  "resources": [
+    {"href":"c.xhtml","text":"A small chapter with some text.","utf16Length":31,"textSha256":"a4a2c5ce66a9a79e6328ea957bb02646d29c2d24d06bd0578c74379626ab771d"}
+  ],
+  "blocks": [
+    {"id":"472c9b6f6662275988e742032c9e8f4bd58a2c02dc9ccc18fbaa87446ecc8d5f","href":"c.xhtml","spineIndex":0,"start":0,"end":31,"sha256":"a4a2c5ce66a9a79e6328ea957bb02646d29c2d24d06bd0578c74379626ab771d"}
+  ],
+  "metadata": "{\"title\":\"東京\",\"creators\":[],\"languages\":[],\"publisher\":null}",
+  "markup": {
+    "c.xhtml": "{\"href\":\"c.xhtml\",\"marks\":[]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/c.xhtml": null,
+    "missing.png": null
+  }
+}

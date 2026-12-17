@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/entries-4097.epub",
+  "sha256": "8789d1ec0180177704bd72f78075c995bdf7eeceed468d39e1687f9ba6ad1faa",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "epub_text_limit"
+}

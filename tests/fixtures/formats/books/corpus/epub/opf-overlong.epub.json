@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/opf-overlong.epub",
+  "sha256": "de94eef4ac57e3c323d96df01f2b24c8edf94ef7571b8caa0ab872ec63b05bb3",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

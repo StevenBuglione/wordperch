@@ -362,6 +362,38 @@ Slices 1 to 5 can be built in parallel after P. Slice 6 needs all of them.
   - Rust gets words with `pdf::read_words(&helper, path, page)`, which gives one group's `words-<n>-2.json` contents, and pages with `pdf::render(&helper, path, page, width, text, output)`.
   - `pdf::drawn_size`, `PAGE_WIDTHS` and `PdfError::code` give the route answers.
 
+#### EPUB (slice 2)
+
+- **Crates.** `wordperch_content::epub` ports `Epub.kt` (`wp-epub-text-1`). Chapters are parsed by html5ever 0.40 (MIT or Apache-2.0) into our own tree (`wordperch_content::html`), which follows jsoup 1.24's model: its tag sets, `text()` rules and errors. The container and package go through `wordperch_content::xml`, which decodes bytes as Xerces does and parses with roxmltree 0.21 (MIT or Apache-2.0), DOCTYPE refused. Hrefs go through the slice-P `java.net.URI` and `URLDecoder` ports, and archives through `wordperch_content::zip`.
+- **Where jsoup leaves the HTML standard.** html5ever follows the standard, so a wrapper between its tokenizer and tree builder (`html/tokens.rs`) does what jsoup does instead:
+  - CR and CRLF stay as written (the standard turns them into LF). This matters where whitespace is kept (`pre`, notes, `alt`).
+  - The first line break after `<pre>`, `<listing>` or `<textarea>` is dropped however it was written.
+  - Whitespace after `</body>` goes to the `html` element, and after `</html>` to the document, not into the body.
+  - A `<noscript>` holds markup, not raw text, until its own `</noscript>` (`html/island.rs`, after jsoup's `processNoscriptToken`). A `</noscript>` inside a comment or an attribute there does not end it.
+  - Lone surrogates written as references survive, and `<template>` contents are ordinary children.
+- **Where Xerces leaves roxmltree.** `xml` picks the reader from the byte order mark or first four bytes (UTF-8, UTF-16, UCS-4, EBCDIC) and switches right after `?>` to the declared encoding:
+  - UTF-8 is Xerces's strict reader, with overlong forms refused; `US-ASCII` and its names refuse bytes from 0x80 up.
+  - A declared UTF-16 after an 8-bit declaration is Java's decoder.
+  - Every single-byte charset Xerces names maps to the JDK's table (`xml/charsets.rs`): ISO-8859-x, windows-125x, KOI8-R and the IBM PC and EBCDIC code pages.
+  - The declaration's order, spacing and version are checked, and so are XML 1.1's line ends and control references.
+  - XML 1.0 names follow the fourth edition's tables (`xml/names.rs`), narrower than roxmltree's fifth edition.
+  - Secure processing's name and attribute limits apply.
+- **Corpus.** `tests/fixtures/formats.py` adds 85 EPUBs to the repository's own (103 corpus files, 1.4 MiB, plus 668 KiB of vectors):
+  - `html-rules.epub`: 46 chapters of misnesting, tables, ruby, `pre` and `textarea`, comments, `noscript`, `template`, `iframe`, hidden elements, SVG and MathML, entities, odd spaces, 600-deep nesting, text after `</body>`, a doctype and `<meta charset>`, frameset, CRLF, `plaintext`.
+  - `notes.epub`: note references across chapters, duplicate and encoded ids, figures and `alt`.
+  - Metadata: 3 books of limits, duplicates, controls and XML 1.1, and 8 seeded random ones.
+  - 25 encodings and declarations, and 28 package and archive rules (spine, hrefs, rootfile, size limits, encryption, 4,097 entries).
+  - 16 seeded random books of 24 chapters each, with mixed line endings.
+  `every_epub_reads_as_kotlin_reads_it` checks text, blocks, metadata, markup, images and refusals for all 104 EPUB vectors (the corpus's 103 and `tests/fixtures/ebooks/orchard.epub`). `epub_fuzz.rs` runs 8,000 seeded random HTML and XML inputs through the readers.
+- **Inputs that don't match.** Three classes read differently from Kotlin. Each has a `residual-*.epub` vector, which the test requires to differ exactly there:
+  - **Nesting deeper than 512 elements.** jsoup closes the deepest open element when its stack reaches 512 (`Parser.setMaxDepth`). html5ever has no limit and keeps its stack private, so the wrapper can't trim it. For `<div>` × 600 then `<p>a<b>b</b></p>`, Kotlin gives `"a\n\nb"` and Rust `"ab"`.
+  - **A tag that mixes line-break forms around a broken attribute value.** html5ever reports no positions inside a tag, so a CR inside an attribute value comes back only when every break in that tag is written the same way. For `<img\nsrc='…' alt='one\r\ntwo'/>`, the `alt` in markup is `one\r\ntwo` in Kotlin and `one\ntwo` in Rust.
+  - **Multi-byte charsets.** Shift_JIS, EUC-JP, GBK, GB18030, Big5, EUC-KR and ISO-2022 package or container files are refused as `invalid_epub`, where Kotlin reads them through Java's decoders. So is CP924, which Kotlin refuses too. EPUB requires UTF-8 or UTF-16, so this costs no conforming book. Slice 3 adds these decoders if FB2 needs them.
+- **API for slices 3 and 6.**
+  - `epub::extract(path)` gives `Publication { resources, metadata }` or a `Failure` whose `code()` is Kotlin's error code. `Publication::texts()` feeds `blocks::reading_blocks`, and `Metadata::to_json` is the stored JSON.
+  - `epub::markup(path, href)` and `ChapterMarkup::to_json` give the markup route's body. `epub::image(path, entry)` gives an image's bytes and type, or `None`.
+  - KEPUB and FB2 build on `html::parse` (jsoup's `Jsoup.parse`), `html::text` (`text()`, block tags) and `xml::with_document` (namespace-aware DOM reads: `elements_by_tag_name_ns`, `attribute`, `text_content`).
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |
@@ -459,7 +491,7 @@ The device-side personal runtime (`apps/connector`), its server routes and the F
 | MCP | rmcp (the official SDK) |
 | Containers | bollard |
 | Plugins | wasmtime and wit-bindgen |
-| Book formats | pdfium-render, flate2 (zlib-rs) under our own `ZipFile` reader, sevenz-rust2, unrar, image, quick-xml |
+| Book formats | pdfium-render, flate2 (zlib-rs) under our own `ZipFile` reader, html5ever under jsoup's rules, roxmltree under Xerces's decoding, sevenz-rust2, unrar, image, quick-xml |
 | Errors | thiserror in libraries, anyhow in binaries |
 | Observability | tracing |
 | Allocator | mimalloc |

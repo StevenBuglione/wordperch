@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/chapter-over-limit.epub",
+  "sha256": "bcb8cdfbfe49f9654ccc0991757ce970e9a40056a0529d5c9c5ca174b3e187a5",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "epub_text_limit"
+}

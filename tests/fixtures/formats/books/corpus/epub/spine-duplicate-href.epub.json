@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/spine-duplicate-href.epub",
+  "sha256": "9fc6804cff499f1b26a59c1ba5e1b0beb0589c007ce2bf6b24c2f2a6a9a140e3",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "unsupported_epub"
+}

@@ -298,6 +298,421 @@ def epubs():
     yield "epub/metadata.epub", small_epub(opf(
         [("c", "c.xhtml", "application/xhtml+xml")], ["c"], title="  Spaced\n\ttitle  ",
         creators=("One", "Two", "One", "", "Tab\u0007Bell", "x" * 257)).encode())
+    yield from epub_rules()
+    yield from epub_fuzz()
+
+
+# --- EPUB: the HTML, XML and package rules the Rust port must match (#266) -------------------------------------
+
+def deflate_runs(data):
+    """Deflate that writes each run of one byte as 258-byte matches, for the text limits' megabyte chapters."""
+    bits = Bits()
+    bits.put(1, 1)
+    bits.put(1, 2)
+    i = 0
+    while i < len(data):
+        byte = data[i]
+        bits.code(0x30 + byte, 8) if byte < 144 else bits.code(0x190 + byte - 144, 9)
+        i += 1
+        while data[i:i + 258] == bytes([byte]) * 258:
+            bits.code(0xC5, 8)  # length 258
+            bits.code(0, 5)  # distance 1
+            i += 258
+    bits.code(0, 7)
+    return bits.bytes()
+
+
+def book(chapters, extra_items=(), files=(), opf_path="OEBPS/content.opf", **opf_fields):
+    """An EPUB of [chapters] (id, href, bytes) in spine order, with [extra_items] in the manifest only."""
+    items = [(i, href, "application/xhtml+xml") for i, href, _ in chapters] + list(extra_items)
+    folder = opf_path.rpartition("/")[0]
+    prefix = folder + "/" if folder else ""
+    out = [("META-INF/container.xml", container(opf_path)),
+           (opf_path, opf(items, [i for i, _, _ in chapters], **opf_fields).encode())]
+    out += [(prefix + href, data) for _, href, data in chapters] + list(files)
+    return epub(out)
+
+
+def raw_html(text):
+    return text.encode("utf-8")
+
+
+# Each is one chapter's body, or a whole document when it starts with "<".
+HTML_RULES = [
+    # Misnested and unclosed markup, as the HTML parsing algorithm repairs it.
+    "<p>1<b>2<i>3</b>4</i>5</p><p>a<b>b<p>c</b>d</p><div><p>open<div>inner</div>after</div>",
+    "<b><p>bold paragraph</b> still bold?</p><a href='#x'>one<a href='#y'>two</a></a><p>x</p></p>y",
+    "<ul><li>one<li>two<ul><li>nested</ul>three</ul><dl><dt>term<dd>definition<dt>next</dl>",
+    "<h1>One<h2>Two</h1>Three</h2><h3>Three <h4>four</h4></h3>",
+    "<table>stray<tr>row text<td>a<td>b<table><tr><td>inner</table>c</table>after",
+    "<table><caption>cap</caption><colgroup><col></colgroup><tbody><tr><th>h<td>d</tbody><tfoot><tr><td>f</table>",
+    "<select><option>one<option>two<optgroup><option>three</select> chosen <select>x<b>y</b></select>",
+    "<p>text</br>broken</p></p><p>after</p><br/><br><wbr>joined<hr>ruled",
+    "<ruby>漢<rp>(</rp><rt>kan</rt><rp>)</rp>字<rt>ji</rt></ruby> and <ruby><rb>base<rtc>top</rtc></ruby>",
+    "<form><input value='in'><button>press<button>again</button></button><form>nested</form></form>",
+    "<pre>\nleading newline\n  kept  spaces</pre><pre>\n\ntwo newlines</pre><listing>\nlisting</listing>",
+    "<textarea>\nfirst <b>not bold</b></textarea><title>body title</title><xmp><b>raw</b></xmp>",
+    "<p>before<!-- a comment -->after<![CDATA[bogus]]>end<!--> short<!---> shorter</p><?php echo 1 ?>pi",
+    "<p><image src='images/a b.png'>converted image</p><frameset><frame></frameset>",
+    "<noscript><p>hidden by <b>noscript</b></p></noscript><template><p>template text</p></template>"
+    "<iframe>iframe <b>text</b></iframe><object>object text</object><noembed>noembed</noembed>"
+    "<noframes>noframes</noframes><style>p{}</style><script>var x = '</p>';</script>after scripts",
+    "<p hidden>hidden</p><p HIDDEN=''>upper hidden</p><div hidden='false'>hidden too</div><p>shown</p>",
+    "<svg><title>svg title</title><foreignObject><p>foreign</p></foreignObject></svg><math><mtext>m"
+    "</mtext><annotation-xml encoding='text/html'><p>html in math</p></annotation-xml></math>outside",
+    "<p>&amp; &lt; &gt; &quot; &apos; &nbsp; &ensp; &emsp; &thinsp; &zwnj; &zwj; &lrm; &shy; &NotANamedOne; "
+    "&ampx &copy2 &notin; &notit; &not; &#65;&#x42;&#X43; &#x; &#; &#xD800;&#xDC00; &#xDBFF;x &#128; &#x9F; "
+    "&#x81; &#0; &#x10FFFF; &#x110000; &#99999999999; &#x7F; &#11;</p>",
+    "<p title='&copy=x' alt='a&ampb'>attribute entities</p><p>tabs\tand\fform\x0bvt feeds</p>",
+    "<p>spaces: nbsp en em thin air ls ps nnbsp mmsp　ideo"
+    "\u0085nel᠎mvs​zwsp­shy﻿bom ogham</p>",
+    "<div><span>in</span>line<div>block</div><span>after</span></div><section>sec<article>art</article></section>",
+    "<p>one</p>\n\n\t <p> two </p>   <div>\n</div><p> </p><p>three</p>",
+    "<p>" + "deep " + "<span>" * 300 + "spans" + "</span>" * 300 + "</p>",
+    "<div>" * 600 + "deep text" + "</div>" * 600 + "<p>after the deep divs</p>",
+    "<p>emoji \U0001F600 and astral \U00010400 text</p><p>combining é and rtl אב</p>",
+    "<BODY><P CLASS=Upper>UPPER CASE <B>TAGS</B></P><Br><SPAN Hidden>gone</SPAN>",
+    "<p>a</p></body> after body",
+    "<p>a</p></body>\n<p>paragraph after body</p>",
+    "<p>a</p></html> after html",
+    "<p>a</p></body></html>\n\n<b>bold after html</b>",
+    "<p>a</p></body><!-- comment --> <i>x</i>",
+    '<!DOCTYPE html><html><head><title>t</title></head><body><p>doctype html5</p></body></html>',
+    '<html><head><meta charset="iso-8859-1"><title>t</title></head><body><p>café meta</p></body></html>',
+    '<p>no html or body</p>',
+    '<html><head><title>t</title><p>in head</p><body><p>body</p>',
+    '<html><body><p>one</p></body><body class="second"><p>two</p></body></html>',
+    '<frameset><frame src="a.html"></frameset><noframes><p>frames</p></noframes>',
+    '<?xml version="1.0"?>\r\n<html>\r\n<body>\r\n<p>crlf\r\nlines</p>\r\n<pre>\r\npre\r\nline</pre></body></html>',
+    '<head><title>t</title></head><plaintext><p>plain &amp; <b>text</b> &#xD800; to the end',
+    "inline</body> after body",
+    "inline</html> after html",
+    "<i>a</i></body>\n\n<i>b</i> c",
+    "x</body></html> <span>y</span>",
+    "<noscript><!-- </noscript> --></noscript>after a comment in noscript",
+    "<noscript><p>island <b>markup</b></p></noscript><p>after island</p>",
+    "<p>image alts</p><img src='images/a b.png' alt='cr\r\nlf'/><img src='images/a b.png' alt='lone\rcr'/>",
+]
+
+
+def html_rules_epub():
+    chapters = []
+    for n, body in enumerate(HTML_RULES):
+        data = raw_html(body) if body.startswith(("<!", "<?", "<html", "<head", "<p>no html")) else xhtml(body)
+        chapters.append((f"r{n}", f"rules/r{n:02d}.xhtml", data))
+    return book(chapters, extra_items=[("img", "images/a b.png", "image/png")],
+                files=[("OEBPS/images/a b.png", png(2, 2, (10, 20, 30)))])
+
+
+NOTES = [
+    ("n1", "text/one.xhtml", xhtml(
+        "<h1>Notes <em>one</em></h1><blockquote><p>An opening quotation before any prose.</p></blockquote>"
+        "<p>Ref <a epub:type='noteref' href='notes.xhtml#n1'>1</a>, <a role='doc-noteref' href='notes.xhtml#n2'>2"
+        "</a>, <sup><a href='#local'>3</a></sup>, <a href='notes.xhtml#n3'><sup>4</sup></a>, <a href='notes.xhtml#n4'"
+        ">not a note</a>, <sup><a href='notes.xhtml'>5</a></sup>, <sup><a href='#'>6</a></sup>,"
+        " <sup><a href='missing.xhtml#n1'>7</a></sup>, <sup><a href='../../outside.xhtml#n1'>8</a></sup>,"
+        " <sup><a href='notes.xhtml#n%41'>9</a></sup>, <sup><a href='notes.xhtml#dup'>10</a></sup>,"
+        " <sup><a href='notes.xhtml#short'>11</a></sup>, <sup><a href='notes.xhtml#n%zz'>12</a></sup>,"
+        " <sup><a href='notes.xhtml#caf%C3%A9'>13</a></sup>, <sup><a href='http://example.com/n#1'>14</a></sup>,"
+        " <sup><a href='notes.xhtml#long'>15</a></sup>, <sup><a href='notes.xhtml#a+b'>16</a></sup>,"
+        " <sup><a href='notes.xhtml#body'>17</a></sup>, <sup><a href='notes.xhtml#html'>18</a></sup>,"
+        " <sup><a href='notes.xhtml#in-noscript'>19</a></sup>, <sup><a href='notes.xhtml#space%20id'>20</a></sup>,"
+        " <sup><a href='notes.xhtml#crpre'>21</a></sup>, <sup><a href='notes.xhtml#lfpre'>22</a></sup>"
+        "</p><p id='local'>A local note, long enough to stand by itself here.</p>"
+        "<p><i>Italic <b>bold italic</b></i> <cite>cite</cite> <strong>  spaced strong  </strong><em></em></p>"
+        "<div class='EPIGRAPH-like'><p>Class epigraph after prose.</p></div><blockquote><p>A quotation after "
+        "prose is not an epigraph.</p></blockquote><h2 epub:type='title'>Two <span>parts</span></h2>"
+        "<p><img src='../images/pic.png' alt='  '/><img src='../images/pic.png' alt='" + "long alt " * 40 + "'/>"
+        "<img src=''/><img src='data:image/png;base64,AAAA'/><img src='../images/pic%2Epng#frag'/>"
+        "<img src='../images/%E2%82%AC.gif' alt='euro'/><image xlink:href='../images/pic.png'/>"
+        "<img src='../images/pic.png' alt='" + "\U0001F600" * 151 + "'/></p><p>After pictures.</p>"
+        "<img src='../images/last.jpg' alt='at the end'/>")),
+    ("n2", "text/notes.xhtml", xhtml(
+        "<aside id='n1' epub:type='footnote'><p>The first note, in an aside.</p></aside>"
+        "<p><a id='n2'></a>Second note text follows a bare anchor.</p>"
+        "<ol><li id='n3'>Third, a list item note.</li><li><span id='nA'>A</span> short span in an item.</li></ol>"
+        "<p id='n4'>Fourth.</p><p id='dup'>First of two duplicate ids.</p><p id='dup'>Second duplicate.</p>"
+        "<div><span id='short'>tiny</span></div><p id='café'>Accented id note text.</p>"
+        "<p id='long'>" + "A long note sentence. " * 60 + "</p><p id='a b'>Plus became a space.</p>"
+        "<p id='a+b'>Plus kept.</p><p id='space id'>Space in id.</p>"
+        "<noscript><p id='in-noscript'>Inside noscript.</p></noscript>"
+        "<div>Around the pre: <pre id='crpre'>abcdefg\r\nhij</pre></div>"
+        "<div>Around the other pre: <pre id='lfpre'>abcdefghi\nhij</pre></div>", head="<title>Notes</title>")),
+    ("n3", "text/edge.xhtml", raw_html(
+        "<html id='html'><body id='body'><p>Edge <sup><a href='notes.xhtml#body'>1</a></sup> and "
+        "<sup><a href='edge.xhtml#body'>2</a></sup> <sup><a href='#html'>3</a></sup></p></body></html>")),
+]
+
+
+def notes_epub():
+    images = [("pic", "images/pic.png", "image/png"), ("euro", "images/€.gif", "image/gif"),
+              ("last", "images/last.jpg", "image/jpeg"), ("svg", "images/v.svg", "image/svg+xml"),
+              ("empty", "images/empty.png", "image/png"), ("webp", "images/w.webp", "image/webp")]
+    gif_bytes = b"GIF89a\x01\x00\x01\x00\x00\x00\x00;"
+    files = [("OEBPS/images/pic.png", png(3, 1, (1, 2, 3))), ("OEBPS/images/€.gif", gif_bytes),
+             ("OEBPS/images/last.jpg", b"\xff\xd8\xff\xd9"), ("OEBPS/images/v.svg", b"<svg/>"),
+             ("OEBPS/images/empty.png", b""), ("OEBPS/images/w.webp", b"RIFF\x04\x00\x00\x00WEBP"),
+             ("OEBPS/images/unlisted.png", png(1, 1, (0, 0, 0)))]
+    return book(NOTES, extra_items=images, files=files)
+
+
+def metadata_opf(meta, version="1.0", encoding="UTF-8"):
+    return (f'<?xml version="{version}" encoding="{encoding}"?><package xmlns="http://www.idpf.org/2007/opf" '
+            f'version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">{meta}</metadata><manifest>'
+            f'<item id="c" href="c.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c"/>'
+            f'</spine></package>')
+
+
+def metadata_epubs():
+    dc = lambda name, value: f"<dc:{name}>{value}</dc:{name}>"
+    creators = ["One", "Two", "One", "", "  ", "Ctrl&#x85;NEL", "x" * 257, "y" * 256, "<![CDATA[Cdata & co]]>",
+                "Nested <span>child</span> text", "Tab\tand\nnewline  runs", " nbsp　ideo "]
+    creators += [f"Creator {n}" for n in range(20)]
+    meta = (dc("title", "  ") + dc("title", " The real  title ") + "".join(dc("creator", c) for c in creators)
+            + "".join(dc("language", f"l{n}") for n in range(12)) + dc("publisher", "<!-- c -->Press<?pi x?>")
+            + '<dc:title xmlns:dc="http://example.com/other">Wrong namespace</dc:title>')
+    yield "epub/metadata-fields.epub", small_epub(metadata_opf(meta).encode())
+    many = "".join(dc("creator", "same") for _ in range(70)) + dc("creator", "Seventy-first")
+    yield "epub/metadata-64.epub", small_epub(metadata_opf(many).encode())
+    xml11 = dc("title", "Eleven&#x1;") + dc("title", "Next\u0085line") + dc("creator", "Ctl&#x1F;x") + dc(
+        "creator", "Line sep")
+    yield "epub/opf-xml11.epub", small_epub(metadata_opf(xml11, version="1.1").encode())
+
+
+def encoding_epubs():
+    title = "Café € ¿"
+    base = metadata_opf("<dc:title>" + title + "</dc:title>")
+    yield "epub/opf-utf8-bom.epub", small_epub(b"\xef\xbb\xbf" + base.encode())
+    yield "epub/opf-utf16be.epub", small_epub(base.replace("UTF-8", "UTF-16").encode("utf-16-be"))
+    yield "epub/opf-utf16le-bom.epub", small_epub(b"\xff\xfe" + base.replace("UTF-8", "utf-16le").encode("utf-16-le"))
+    decl, rest = base.replace("UTF-8", "UTF-16LE").split("?>", 1)
+    yield "epub/opf-utf16-after-ascii.epub", small_epub((decl + "?>").encode() + rest.encode("utf-16-le"))
+    yield "epub/opf-cp1252.epub", small_epub(base.replace("UTF-8", "windows-1252").replace(
+        title, "Quote “this” €").encode("cp1252").replace(b"\x80", b"\x80\x81"))
+    yield "epub/opf-latin1-alias.epub", small_epub(base.replace("UTF-8", "l1").encode("latin-1", "replace"))
+    yield "epub/opf-ucs4.epub", small_epub(base.replace("UTF-8", "ISO-10646-UCS-4").encode("utf-32-be"))
+    yield "epub/opf-unknown-charset.epub", small_epub(base.replace("UTF-8", "x-no-such").encode())
+    yield "epub/opf-bad-charset-name.epub", small_epub(base.replace("UTF-8", "9bad").encode())
+    yield "epub/opf-overlong.epub", small_epub(base.encode().replace(b"\xc3\xa9", b"\xc1\x81"))
+    yield "epub/opf-declaration-order.epub", small_epub(base.replace(
+        'version="1.0" encoding="UTF-8"', 'encoding="UTF-8" version="1.0"').encode())
+    yield "epub/opf-version-12.epub", small_epub(base.replace('version="1.0"', 'version="1.2"', 1).encode())
+    yield "epub/opf-no-declaration.epub", small_epub(base.split("?>", 1)[1].encode())
+    yield "epub/opf-xml-pi.epub", small_epub(base.replace("<manifest>", "<?XML x?><manifest>").encode())
+    for name, codec, text in [("ISO-8859-2", "iso8859_2", "Zażółć"), ("windows-1251", "cp1251", "Привет"),
+                              ("KOI8-R", "koi8_r", "Привет"), ("IBM866", "cp866", "Привет"),
+                              ("ISO-8859-7", "iso8859_7", "Καλή"), ("windows-1258", "cp1258", "Vi\u00ea\u0323t")]:
+        # Every byte from 0x80 up, as two creators: the C1 half is dropped where it decodes to controls.
+        single = metadata_opf(f"<dc:title>{text}</dc:title><dc:creator>HIGH</dc:creator><dc:creator>LOW</dc:creator>")
+        data = single.replace("UTF-8", name).encode(codec)
+        data = data.replace(b"HIGH", bytes(range(0xA0, 0x100))).replace(b"LOW", bytes(range(0x80, 0xA0)))
+        yield f"epub/opf-{name.lower()}.epub", small_epub(data)
+    ebcdic = metadata_opf("<dc:title>Caf\u00e9 \u00a2</dc:title>").replace("UTF-8", "IBM037")
+    yield "epub/opf-ebcdic.epub", small_epub(ebcdic.encode("cp037"))
+    decl, rest = ebcdic.split("?>", 1)
+    yield "epub/opf-ebcdic-after-ascii.epub", small_epub((decl + "?>").encode() + rest.encode("cp037"))
+    yield "epub/opf-xml-name.epub", small_epub(metadata_opf("<dc:title>Name</dc:title><x\u2070/>").encode())
+    yield "epub/opf-xml-name-ok.epub", small_epub(metadata_opf("<dc:title>Name</dc:title><x\u00b7\u0e46/>").encode())
+    utf16_container = container().decode().replace('<?xml version="1.0"?>', '<?xml version="1.0" encoding="UTF-16"?>')
+    yield "epub/container-utf16.epub", small_epub(container_bytes=b"\xfe\xff" + utf16_container.encode("utf-16-be"))
+
+
+def package_epubs():
+    chapter = ("c", "c.xhtml", xhtml("<p>Text.</p>"))
+    yield "epub/spine-empty.epub", small_epub(opf([("c", "c.xhtml", "application/xhtml+xml")], []).encode())
+    yield "epub/spine-missing-idref.epub", small_epub(opf([("c", "c.xhtml", "application/xhtml+xml")],
+                                                          ["c", "gone"]).encode())
+    yield "epub/spine-image.epub", small_epub(opf([("c", "c.xhtml", "image/png")], ["c"]).encode())
+    yield "epub/spine-text-html.epub", small_epub(opf([("c", "c.xhtml", "text/html")], ["c"]).encode())
+    yield "epub/spine-duplicate-href.epub", small_epub(opf(
+        [("c", "c.xhtml", "application/xhtml+xml"), ("d", "./c.xhtml", "application/xhtml+xml")],
+        ["c", "c"]).encode())
+    yield "epub/spine-last-id-wins.epub", small_epub(opf(
+        [("c", "missing.xhtml", "application/xhtml+xml"), ("c", "c.xhtml", "application/xhtml+xml")], ["c"]).encode())
+    yield "epub/spine-2049.epub", small_epub(opf([("c", "c.xhtml", "application/xhtml+xml")], ["c"] * 2049).encode())
+    yield "epub/href-dot-segment.epub", small_epub(opf([("c", "./c.xhtml", "application/xhtml+xml")], ["c"]).encode())
+    yield "epub/href-inner-dotdot.epub", small_epub(opf([("c", "x/../c.xhtml", "application/xhtml+xml")],
+                                                         ["c"]).encode())
+    yield "epub/href-fragment.epub", small_epub(href="c.xhtml#start")
+    yield "epub/href-unicode.epub", small_epub(href="Ünïcødé ✓ [x].xhtml")
+    yield "epub/href-percent-slash.epub", small_epub(opf([("c", "sub%2Fc.xhtml", "application/xhtml+xml")],
+                                                          ["c"]).encode(), href="sub/c.xhtml")
+    yield "epub/href-backslash.epub", small_epub(href="sub\\c.xhtml")
+    yield "epub/href-colon.epub", small_epub(href="c:x.xhtml")
+    yield "epub/rootfile-root.epub", epub([("META-INF/container.xml", container("content.opf")),
+                                            ("content.opf", opf([("c", "c.xhtml", "application/xhtml+xml")],
+                                                                ["c"]).encode()),
+                                            ("c.xhtml", xhtml("<p>At the root.</p>"))])
+    yield "epub/rootfile-unsafe.epub", small_epub(container_bytes=container("../content.opf"))
+    yield "epub/rootfile-missing.epub", small_epub(container_bytes=container().replace(b"rootfile ", b"rootfil "))
+    yield "epub/rootfile-no-namespace.epub", small_epub(container_bytes=container().replace(
+        b' xmlns="urn:oasis:names:tc:opendocument:xmlns:container"', b""))
+    yield "epub/opf-prefixed.epub", small_epub(opf([("c", "c.xhtml", "application/xhtml+xml")], ["c"]).replace(
+        "<package xmlns=", "<opf:package xmlns:opf=").replace("</package>", "</opf:package>").replace(
+        "<manifest>", "<opf:manifest>").replace("</manifest>", "</opf:manifest>").replace(
+        "<item ", "<opf:item ").replace("<spine>", "<opf:spine>").replace("</spine>", "</opf:spine>").replace(
+        "<itemref ", "<opf:itemref ").encode())
+    yield "epub/mimetype-newline.epub", small_epub(mimetype=b"application/epub+zip\n")
+    yield "epub/missing-chapter.epub", epub([("META-INF/container.xml", container()),
+                                             ("OEBPS/content.opf", opf([chapter[:2] + ("application/xhtml+xml",)],
+                                                                       ["c"]).encode())])
+    yield "epub/nav-and-ncx.epub", book(
+        [("nav", "nav.xhtml", xhtml("<nav epub:type='toc'><ol><li><a href='c.xhtml'>Chapter</a></li></ol></nav>")),
+         chapter], extra_items=[("ncx", "toc.ncx", "application/x-dtbncx+xml")],
+        files=[("OEBPS/toc.ncx", b"<ncx><navMap><navPoint><navLabel><text>Chapter</text></navLabel></navPoint>"
+                                 b"</navMap></ncx>")])
+    many = [entry("mimetype", b"application/epub+zip", method=0)] + [entry(f"x/{n}", b"", method=0)
+                                                                      for n in range(4096)]
+    yield "epub/entries-4097.epub", zip_bytes(many)
+    yield "epub/entry-directory.epub", small_epub(extra=[("OEBPS/dir/", b"")], href="dir/")
+    big = b"<html><body><p>" + b"a" * (1024 * 1024) + b"</p></body></html>"
+    files = [("META-INF/container.xml", container()), ("OEBPS/content.opf", opf(
+        [("c", "c.xhtml", "application/xhtml+xml")], ["c"]).encode())]
+    entries = [entry("mimetype", b"application/epub+zip", method=0)]
+    entries += [entry(name, data) for name, data in files]
+    yield "epub/chapter-over-limit.epub", zip_bytes(entries + [entry("OEBPS/c.xhtml", big, raw=deflate_runs(big))])
+    near = b"<p>" + b"b" * (1024 * 1024 - 8) + b"</p>"
+    nine = [(f"c{n}", f"c{n}.xhtml", "application/xhtml+xml") for n in range(9)]
+    entries[2] = entry("OEBPS/content.opf", opf(nine, [i for i, _, _ in nine]).encode())
+    yield "epub/book-over-limit.epub", zip_bytes(entries + [entry(f"OEBPS/c{n}.xhtml", near, raw=deflate_runs(near))
+                                                            for n in range(9)])
+    yield "epub/encrypted-after-bad-mimetype.epub", small_epub(
+        mimetype=b"application/zip", extra=[("META-INF/encryption.xml", b"<encryption/>")])
+    yield "epub/pre-paginated-property-only.epub", small_epub(opf(
+        [("c", "c.xhtml", "application/xhtml+xml")], ["c"],
+        meta='<meta name="rendition:layout" content="pre-paginated"/>').encode())
+
+
+def residual_epubs():
+    """Inputs the Rust port reads differently, on purpose: docs/v2.0/platform/rust-server.md lists each, and the
+    Rust vector test expects exactly these differences."""
+    deep = "<div>" * 600 + "<p>a<b>b</b></p>" + "</div>" * 600
+    mixed = "<p>alt</p><img\nsrc='images/a b.png' alt='one\r\ntwo'/>"
+    yield "epub/residual-depth.epub", book([("c", "c.xhtml", xhtml(deep))])
+    yield "epub/residual-mixed-breaks.epub", book([("c", "c.xhtml", xhtml(mixed))],
+                                                  extra_items=[("img", "images/a b.png", "image/png")],
+                                                  files=[("OEBPS/images/a b.png", png(1, 1, (5, 5, 5)))])
+    sjis = metadata_opf("<dc:title>\u6771\u4eac</dc:title>").replace("UTF-8", "Shift_JIS")
+    yield "epub/residual-opf-shift-jis.epub", small_epub(sjis.encode("shift_jis"))
+
+
+def epub_rules():
+    yield from residual_epubs()
+    yield "epub/html-rules.epub", html_rules_epub()
+    yield "epub/notes.epub", notes_epub()
+    yield from metadata_epubs()
+    yield from encoding_epubs()
+    yield from package_epubs()
+
+
+# --- EPUB: seeded tag soup, read by both servers ---------------------------------------------------------------
+
+FUZZ_TAGS = ["p", "div", "span", "b", "i", "em", "strong", "cite", "a", "sup", "sub", "h1", "h2", "h3", "h6",
+             "blockquote", "section", "article", "li", "ul", "ol", "table", "tr", "td", "th", "tbody", "pre",
+             "ruby", "rt", "rp", "svg", "math", "noscript", "template", "select", "option", "textarea", "title",
+             "font", "center", "nobr", "button", "form", "label", "small", "q", "code", "dl", "dt", "dd", "caption",
+             "aside", "nav", "figure", "figcaption", "header", "footer", "address", "hr", "br", "img", "image",
+             "wbr", "frameset", "iframe", "object", "style", "script", "xmp", "listing", "head", "body", "html",
+             "colgroup", "col", "frame", "input", "keygen", "marquee", "menu", "details", "summary", "dialog"]
+FUZZ_WORDS = ["tide", "lantern", "orchard", "glass", "river", "ink", "harbour", "salt", "pine", "moth", "Ω",
+              "café", "naïve", "東京", "\U0001F600", "á", "שלום", "x", "1", "—"]
+FUZZ_SPACE = [" ", " ", " ", "\n", "\t", "\r\n", "\r", "\u00a0", "\u3000", "\u2003", "\u0085", "\u200b", "\u00ad",
+              "\ufeff", "\u2028", "\f", "  "]
+FUZZ_ENTITIES = ["&amp;", "&lt;", "&gt;", "&nbsp;", "&copy", "&notit;", "&eacute;", "&#x2014;", "&#8212;",
+                 "&#x80;", "&#150;", "&#xD83D;&#xDE00;", "&#xD800;", "&#xDFFF;", "&#0;", "&#x110000;", "&bogus;",
+                 "&amp", "&", "&#x1F600;", "&ensp;", "&shy;", "&zwnj;", "&#9;", "&#13;", "&#x85;"]
+
+
+FUZZ_MARKS = ["<!-- c -->", "<![CDATA[cd]]>", "</p>", "</div>", "</b>", "</table>", "<br/>", "</br>", "<p/>", "</td>",
+              "<td>", "</li>", "<li>", "</h2>", "</a>", "</sup>", "</body>", "</html>", " </body>\r\n", "</body> x",
+              "<noscript><!-- </noscript> --></noscript>", "<noscript>", "</noscript>", "<pre>\r\n", "<textarea>\n",
+              "&#10;", "&#13;", "<table>", "<svg>", "<math>", "<template>", "</template>", "<!DOCTYPE html>", "<html>",
+              "<body>", "<head>", "</head>", "<frameset>", "<select>", "</select>", "<p>", "<div>", "<blockquote>"]
+
+
+def fuzz_attributes(rng, tag, chapter_names):
+    attrs = []
+    roll = rng.random()
+    if tag == "a" or roll < 0.1:
+        target = rng.choice(chapter_names + ["", "missing.xhtml", "../x.xhtml"])
+        frag = rng.choice(["#n1", "#n2", "#n3", "#", "", "#n%31", "#%zz", "#a+b"])
+        attrs.append(f"href='{target}{frag}'")
+    if roll < 0.15:
+        attrs.append(rng.choice(["epub:type='noteref'", "role='doc-noteref'", "epub:type='epigraph'",
+                                 "class='Epigraph'", "hidden", "HIDDEN='x'", "epub:type='footnote'"]))
+    if rng.random() < 0.2:
+        attrs.append(f"id='n{rng.randint(1, 4)}'")
+    if tag in ("img", "image") or roll > 0.97:
+        src = rng.choice(["../images/p.png", "../images/p%2Epng", "", "http://x/y.png", "../../out.png",
+                          "../images/missing.png"])
+        attrs.append(rng.choice([f"src='{src}'", f"xlink:href='{src}'", f"href='{src}'"]))
+        alt = rng.choice(['', ' ', 'a picture', 'tab\there', 'line\r\nbreak', 'cr\ronly', 'x' * 310])
+        attrs.append(f"alt='{alt}'")
+    return "".join(" " + a for a in attrs)
+
+
+def fuzz_fragment(rng, depth, chapter_names):
+    out = []
+    for _ in range(rng.randint(6, 16) if depth == 0 else rng.randint(1, max(1, 5 - depth))):
+        roll = rng.random()
+        if roll < 0.35 or depth > 7:
+            out.append(rng.choice(FUZZ_WORDS) + rng.choice(FUZZ_SPACE))
+        elif roll < 0.45:
+            out.append(rng.choice(FUZZ_ENTITIES))
+        elif roll < 0.5:
+            out.append(rng.choice(FUZZ_MARKS))
+        else:
+            tag = rng.choice(FUZZ_TAGS)
+            attrs = fuzz_attributes(rng, tag, chapter_names)
+            if tag in ("br", "img", "image", "wbr", "hr", "input", "col", "frame", "keygen"):
+                out.append(f"<{tag}{attrs}/>" if rng.random() < 0.5 else f"<{tag}{attrs}>")
+                continue
+            inner = fuzz_fragment(rng, depth + 1, chapter_names)
+            close = f"</{tag}>" if rng.random() < 0.85 else ""
+            out.append(f"<{tag.upper() if rng.random() < 0.05 else tag}{attrs}>{inner}{close}")
+    return "".join(out)
+
+
+def fuzz_epub(seed, chapters=24):
+    import random
+    rng = random.Random(seed)
+    names = [f"f{n:02d}.xhtml" for n in range(chapters)]
+    built = []
+    for n, name in enumerate(names):
+        body = fuzz_fragment(rng, 0, names)
+        if rng.random() < 0.03:
+            body += "<plaintext>" + fuzz_fragment(rng, 5, names)
+        whole = rng.random() < 0.1
+        data = raw_html(body) if whole else xhtml(body)
+        if rng.random() < 0.3:
+            data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+        built.append((f"f{n}", name, data))
+    return book(built, extra_items=[("p", "images/p.png", "image/png")],
+                files=[("OEBPS/images/p.png", png(1, 2, (9, 9, 9)))])
+
+
+FUZZ_META = ["Tide", " lantern ", "\u00a0Glass\u3000", "a&amp;b", "<![CDATA[c & d]]>", "x<b>y</b>z", "&#x85;nel",
+             "\t\n", "", "Ω\u2028line", "\u200bzw", "same", "same", "&#xA0;", "&#x2029;", "y" * 255, "y" * 256,
+             "\ufeffbom", "<!-- c -->kept", "\U0001F600" * 128, "\U0001F600" * 129]
+
+
+def fuzz_metadata_epub(seed):
+    import random
+    rng = random.Random(1000 + seed)
+    fields = []
+    for name in ("title", "creator", "language", "publisher", "creator", "title"):
+        for _ in range(rng.randint(0, 20)):
+            value = "".join(rng.choice(FUZZ_META) for _ in range(rng.randint(1, 3)))
+            fields.append(f"<dc:{name}>{value}</dc:{name}>")
+    rng.shuffle(fields)
+    return small_epub(metadata_opf("".join(fields)).encode())
+
+
+def epub_fuzz():
+    for seed in range(16):
+        yield f"epub/fuzz-{seed}.epub", fuzz_epub(seed)
+    for seed in range(8):
+        yield f"epub/fuzz-metadata-{seed}.epub", fuzz_metadata_epub(seed)
 
 
 # --- KEPUB and FB2 --------------------------------------------------------------------------------------------

@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/book-over-limit.epub",
+  "sha256": "b07ab1a00522e44836e0a07eddde6a8a576bfed22e70b927c1ac81179640f11f",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "epub_text_limit"
+}

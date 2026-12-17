@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/missing-chapter.epub",
+  "sha256": "454295addb8c5ea0486de67a1af7cab2b61676833705567a78eb54092ece8ff1",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

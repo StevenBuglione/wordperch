@@ -1,0 +1,26 @@
+{
+  "input": "corpus/epub/metadata-fields.epub",
+  "sha256": "6ee101e534039364bb87dc9e0a8fce5d0254ea11037e05dcbce0104020ade992",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "textVersion": "wp-epub-text-1",
+  "resources": [
+    {"href":"c.xhtml","text":"A small chapter with some text.","utf16Length":31,"textSha256":"a4a2c5ce66a9a79e6328ea957bb02646d29c2d24d06bd0578c74379626ab771d"}
+  ],
+  "blocks": [
+    {"id":"472c9b6f6662275988e742032c9e8f4bd58a2c02dc9ccc18fbaa87446ecc8d5f","href":"c.xhtml","spineIndex":0,"start":0,"end":31,"sha256":"a4a2c5ce66a9a79e6328ea957bb02646d29c2d24d06bd0578c74379626ab771d"}
+  ],
+  "metadata": "{\"title\":\"The real title\",\"creators\":[\"One\",\"Two\",\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\",\"Cdata & co\",\"Nested child text\",\"Tab and newline runs\",\"nbsp ideo\",\"Creator 0\",\"Creator 1\",\"Creator 2\",\"Creator 3\",\"Creator 4\",\"Creator 5\",\"Creator 6\",\"Creator 7\",\"Creator 8\"],\"languages\":[\"l0\",\"l1\",\"l2\",\"l3\",\"l4\",\"l5\",\"l6\",\"l7\"],\"publisher\":\"Press\"}",
+  "markup": {
+    "c.xhtml": "{\"href\":\"c.xhtml\",\"marks\":[]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/c.xhtml": null,
+    "missing.png": null
+  }
+}

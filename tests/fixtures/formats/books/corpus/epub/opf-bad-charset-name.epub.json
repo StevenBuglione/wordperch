@@ -1,0 +1,8 @@
+{
+  "input": "corpus/epub/opf-bad-charset-name.epub",
+  "sha256": "47bf80ff9da7fc2ff5add617de1a3ddf0517724c2e5950bbe6132470612635b3",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}
