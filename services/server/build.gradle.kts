@@ -98,6 +98,11 @@ tasks.test {
     val writeFormatVectors = providers.gradleProperty("wordperch.test.writeFormatVectors")
     writeFormatVectors.orNull?.let { systemProperty("wordperch.test.writeFormatVectors", it) }
     outputs.upToDateWhen { !writeFormatVectors.isPresent }
+    // OpdsVectorsTest checks the OPDS vectors for the Rust server; `-Pwordperch.test.writeOpdsVectors=true` writes them.
+    inputs.dir(rootProject.file("tests/fixtures/opds")).withPropertyName("opdsVectors").withPathSensitivity(PathSensitivity.RELATIVE)
+    val writeOpdsVectors = providers.gradleProperty("wordperch.test.writeOpdsVectors")
+    writeOpdsVectors.orNull?.let { systemProperty("wordperch.test.writeOpdsVectors", it) }
+    outputs.upToDateWhen { !writeOpdsVectors.isPresent }
     // Claude's live parity check (#175) runs only when every part is named: the engine sockets, and static builds of
     // tools/dev/opencode's egress proxy, volume helper and stand-in Claude. It uses no account.
     // OpenCode's live check (#157) also needs the relay, OpenCode's program, its C library and a free-only lab key.
