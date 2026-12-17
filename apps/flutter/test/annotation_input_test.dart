@@ -92,60 +92,79 @@ void main() {
     semanticsEnabled: false,
   );
 
-  testWidgets(
-    'Select all replaces both AppFlowy paragraphs with a hardware keyboard',
-    (t) async {
-      t.view.devicePixelRatio = 1;
-      t.view.physicalSize = const Size(1194, 834);
-      addTearDown(t.view.reset);
-      await t.pumpWidget(
-        ReaderApplication(
-          fixture(
-            entries: [
-              {...entry, 'body': 'First line\nSecond line'},
-            ],
+  for (final composing in [false, true]) {
+    testWidgets(
+      'Select all replaces both AppFlowy paragraphs (composing $composing)',
+      (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = const Size(1194, 834);
+        addTearDown(t.view.reset);
+        await t.pumpWidget(
+          ReaderApplication(
+            fixture(
+              entries: [
+                {...entry, 'body': 'First line\nSecond line'},
+              ],
+            ),
           ),
-        ),
-      );
-      await t.pumpAndSettle();
-      for (final label in ['Notebook', 'Chapter 1 The Lantern', 'Edit note']) {
-        await click(t, label);
-      }
-      final buffer = t
-          .widget<ManuscriptView>(find.byType(ManuscriptView))
-          .buffer;
-      expect(buffer.projection.text, 'First line\nSecond line');
-      await t.sendKeyDownEvent(
-        LogicalKeyboardKey.controlLeft,
-        platform: 'android',
-      );
-      await t.sendKeyEvent(LogicalKeyboardKey.keyA, platform: 'android');
-      await t.sendKeyUpEvent(
-        LogicalKeyboardKey.controlLeft,
-        platform: 'android',
-      );
-      await t.pumpAndSettle();
-      expect(buffer.state.selection?.start.path, [0]);
-      expect(buffer.state.selection?.end.path, [1]);
-      expect(buffer.state.selection?.end.offset, 'Second line'.length);
-      await t.sendKeyEvent(LogicalKeyboardKey.backspace, platform: 'android');
-      await t.pumpAndSettle();
-      expect(buffer.projection.text, isEmpty);
-      final text = t.testTextInput.editingState!['text'] as String;
-      t.testTextInput.updateEditingValue(
-        TextEditingValue(
-          text: '${text}Replacement',
-          selection: TextSelection.collapsed(
-            offset: text.length + 'Replacement'.length,
+        );
+        await t.pumpAndSettle();
+        for (final label in [
+          'Notebook',
+          'Chapter 1 The Lantern',
+          'Edit note',
+        ]) {
+          await click(t, label);
+        }
+        final buffer = t
+            .widget<ManuscriptView>(find.byType(ManuscriptView))
+            .buffer;
+        expect(buffer.projection.text, 'First line\nSecond line');
+        if (composing) {
+          final value = TextEditingValue.fromJSON(
+            t.testTextInput.editingState!,
+          );
+          final start = value.text.indexOf('First');
+          expect(start, isNonNegative);
+          t.testTextInput.updateEditingValue(
+            value.copyWith(
+              composing: TextRange(start: start, end: start + 5),
+            ),
+          );
+          await t.pumpAndSettle();
+        }
+        await t.sendKeyDownEvent(
+          LogicalKeyboardKey.controlLeft,
+          platform: 'android',
+        );
+        await t.sendKeyEvent(LogicalKeyboardKey.keyA, platform: 'android');
+        await t.sendKeyUpEvent(
+          LogicalKeyboardKey.controlLeft,
+          platform: 'android',
+        );
+        await t.pumpAndSettle();
+        expect(buffer.state.selection?.start.path, [0]);
+        expect(buffer.state.selection?.end.path, [1]);
+        expect(buffer.state.selection?.end.offset, 'Second line'.length);
+        await t.sendKeyEvent(LogicalKeyboardKey.backspace, platform: 'android');
+        await t.pumpAndSettle();
+        expect(buffer.projection.text, isEmpty);
+        final text = t.testTextInput.editingState!['text'] as String;
+        t.testTextInput.updateEditingValue(
+          TextEditingValue(
+            text: '${text}Replacement',
+            selection: TextSelection.collapsed(
+              offset: text.length + 'Replacement'.length,
+            ),
           ),
-        ),
-      );
-      await t.pumpAndSettle();
-      expect(buffer.projection.text, 'Replacement');
-      await t.pumpWidget(const SizedBox.shrink());
-    },
-    semanticsEnabled: false,
-  );
+        );
+        await t.pumpAndSettle();
+        expect(buffer.projection.text, 'Replacement');
+        await t.pumpWidget(const SizedBox.shrink());
+      },
+      semanticsEnabled: false,
+    );
+  }
 
   for (final accessible in [true, false]) {
     testWidgets(

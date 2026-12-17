@@ -7,6 +7,7 @@ import 'note_comparison.dart';
 import '../domain/study_entry.dart';
 import '../data/notebook.dart';
 import 'note_history.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
@@ -78,7 +79,28 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   @override
   void initState() {
     super.initState();
+    if (!accessible &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android) {
+      FocusManager.instance.addEarlyKeyEventHandler(_selectAll);
+    }
     loadPeople();
+  }
+
+  // Android can mark an existing word as composing on focus.
+  // AppFlowy then suppresses shortcuts before they reach its select-all command.
+  // Explicit selection across paragraphs ends that composition in the editor.
+  KeyEventResult _selectAll(KeyEvent event) {
+    if (saving ||
+        !fieldFocus.hasPrimaryFocus ||
+        event is! KeyDownEvent ||
+        !const SingleActivator(
+          LogicalKeyboardKey.keyA,
+          control: true,
+        ).accepts(event, HardwareKeyboard.instance)) {
+      return KeyEventResult.ignored;
+    }
+    return af.selectAllCommand.execute(manuscript.state);
   }
 
   Future<void> loadPeople() async {
@@ -118,6 +140,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
   bool get dirty => current.changedFrom(source);
   @override
   void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_selectAll);
     history.dispose();
     if (!accessible) {
       scroll.dispose();
