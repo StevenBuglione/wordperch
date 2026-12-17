@@ -142,6 +142,8 @@ The AI tasks that Home editions record (S20, S21) must follow whichever process 
 
 AI usage limits (`ai_operation`) are checked and recorded in one transaction. They need nothing.
 
+The OpenUI parser (`wordperch-openui`, slice 4) keeps nothing: `ReadingUi`'s catalogue and forms are constants in both servers, and each program is read on its own. It needs no hook.
+
 ### Plugins (M9)
 
 **Move together:** the plugin host, `/api/v2/admin/plugins`, plugin routes and plugin reading providers (S29). Plugin storage is read from the database on every call.

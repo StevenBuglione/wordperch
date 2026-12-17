@@ -107,6 +107,11 @@ tasks.test {
     val writeOpdsVectors = providers.gradleProperty("wordperch.test.writeOpdsVectors")
     writeOpdsVectors.orNull?.let { systemProperty("wordperch.test.writeOpdsVectors", it) }
     outputs.upToDateWhen { !writeOpdsVectors.isPresent }
+    // OpenUiVectorsTest checks the OpenUI parser's vectors for the Rust server; `-Pwordperch.test.writeOpenUiVectors=true` writes them.
+    inputs.dir(rootProject.file("tests/fixtures/openui")).withPropertyName("openUiVectors").withPathSensitivity(PathSensitivity.RELATIVE)
+    val writeOpenUiVectors = providers.gradleProperty("wordperch.test.writeOpenUiVectors")
+    writeOpenUiVectors.orNull?.let { systemProperty("wordperch.test.writeOpenUiVectors", it) }
+    outputs.upToDateWhen { !writeOpenUiVectors.isPresent }
     // Claude's live parity check (#175) runs only when every part is named: the engine sockets, and static builds of
     // tools/dev/opencode's egress proxy, volume helper and stand-in Claude. It uses no account.
     // OpenCode's live check (#157) also needs the relay, OpenCode's program, its C library and a free-only lab key.

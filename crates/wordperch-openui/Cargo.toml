@@ -12,3 +12,9 @@ workspace = true
 
 [dependencies]
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+serde.workspace = true
+# The vectors nest values deeper than serde_json's default limit of 128.
+serde_json = { workspace = true, features = ["unbounded_depth"] }
+proptest = { version = "1.12", default-features = false, features = ["std"] }

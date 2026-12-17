@@ -657,6 +657,33 @@ The routes that only read and write rows answer in Rust. The storage code is in 
   | `CryptoVectorsTest` in check mode (Web Push vectors), locally and on venus | Pass |
   | `tools/dev/rust-gate`, `fixture-parity` | Pass |
 
+### Intelligence (M8)
+
+#### OpenUI parser (slice 4)
+
+- **What Rust adds.** `crates/wordperch-openui`, a pure crate (no IO, no async) that reads openui-lang as the JVM library `com.openui:openui-lang:1.3.0` does, with `ReadingUi`'s catalogue and checks. It is written by hand, stage by stage: trimming and comments (`ParserPreprocess`), closing what an unfinished program left open and splitting statements (`Statements`), tokens (`Lexer`), expressions with the 128-level nesting cut (`ExpressionParser`), and references, components and schema checks with the library's memo, depth accounting and error replay (`Materialize`, `SchemaValidation`). No route moves; slice 7b uses it.
+- **One deliberate difference.** The port reads the language's static fragment: statements, references, components, arrays, objects, strings, numbers, booleans and `null`. That is every program WordPerch writes (`compose`, `forms`) and every program an answer layout can be, since `answer` first requires `root = Stack([X(), ...])`. A program that uses more — state, operators, member or index access, ternaries, builtin or reserved calls (`@X(…)`, `Action`, `Query`, `Mutation`), an object with an action's `steps` or an AST's `k`, half a surrogate pair, or a code fence — is refused with `Unsupported` where the library would read it. Refusing is the safe side: the model's text never reaches more of the language than before.
+- **API for slice 7b.**
+
+  | Item | What it does |
+  | --- | --- |
+  | `tree(program) -> Result<Vec<Arc<Element>>, Rejection>` | `ReadingUi.tree`: the root `Stack`'s components, or the step that refused the program (`Unsupported`, `Parse`, `Root`, `Children`; `Rejection::stage` names it) |
+  | `answer(Option<&str>) -> Vec<String>` | `ReadingUi.answer`: the blocks of an answer layout, empty when it isn't one WordPerch shows |
+  | `compose(blocks: &[&str], questions: &[&str]) -> Result<Composed, Refused>` | `ReadingUi.compose` on the parts' kinds; `Composed { blocks, questions }` holds indices into the two lists in the page's order, so the caller reorders its own `StudyBlock`s and `Challenge`s |
+  | `forms() -> &'static [Form]` | `ReadingUi.forms`: `Form { name, fields }` for note, reflection and card, read from the same program |
+  | `parse(program) -> Result<Parsed, Unsupported>` | The library's own result: `root: Option<Arc<Element>>` and `meta` (`incomplete`, `errors` as `ErrorCode`s with `wire()` codes, `unresolved`, `orphaned`) |
+  | `Value`, `Element` | `Element { name, props }` with props in catalogue order and `prop`, `text` and `children` helpers; a `Value` is `Null`, `Bool`, `Number(f64)`, `String`, `Array`, `Object` (JavaScript's key order) or `Element` |
+  | `STUDY_COMPONENTS`, `QUIZ_TYPES` | `StudyPage.components` and `StudyPage.quizTypes`, which `compose` accepts |
+
+- **Vectors.** `OpenUiVectorsTest` writes `tests/fixtures/openui/vectors.json` with `-Pwordperch.test.writeOpenUiVectors=true` and checks it otherwise. It records, from the library and `ReadingUi`, 162 named programs (the shipped layouts, forms and study pages, valid programs, every error the catalogue can produce, escapes, Unicode, comments, line endings, references reused with errors, cycles and depth limits, the nesting limits on both sides, and 22 dynamic programs), nine large ones (20,000 children or statements, a 200,000-character slot, 5,000 nested brackets), 1,500 programs mutated from the corpus with a fixed seed, 1,357 answer layouts (every arrangement of two to four blocks among others), 15 study pages (46 and 47 parts, wrong kinds) and the forms. Each program records the decision, the step that refused it, the library's diagnostics and every value. A Java helper (`OpenUiFragment`), using the library's own lexer and parser, marks the dynamic programs; the test checks that every program the corpus lists as static is static and every dynamic one is dynamic. `crates/wordperch-openui/tests/vectors.rs` refuses every dynamic program and reads every other one exactly as recorded, diagnostics included. A proptest checks that reading never panics and gives the same result twice, for any text and for nesting up to 3,000 deep. `tools/verify fixture-parity` runs both sides.
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | `OpenUiVectorsTest` on the workstation (Nix JDK 17) and on venus | Pass |
+  | `wordperch-openui` vectors | 162 named, 9 large and 1,500 fuzzed programs, 1,357 layouts, 15 pages and the forms: 0 differences |
+  | `tools/dev/rust-gate`, `fixture-parity` | Pass |
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |
