@@ -42,17 +42,24 @@ class CoverGrid extends StatelessWidget {
             ) *
             (d.couch ? 2.7 : 3.9) +
         2;
+    // Sliver constraints change at each scroll offset. Keep the delegate
+    // for this build while the width is stable. A new book list, text scale
+    // or display rebuild creates a fresh builder and resets both values.
+    double? lastWidth;
+    SliverGrid? grid;
     return SliverPadding(
       padding: EdgeInsets.symmetric(horizontal: libraryInset(context)),
       sliver: SliverLayoutBuilder(
         builder: (context, box) {
           final width = box.crossAxisExtent;
+          if (width == lastWidth && grid != null) return grid!;
+          lastWidth = width;
           final columns = math.max(
             1,
             ((width + spacing) / (minimum + spacing)).floor(),
           );
           final h = (width - (columns - 1) * spacing) / columns * 1.43;
-          return SliverGrid.builder(
+          return grid = SliverGrid.builder(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
               mainAxisSpacing: rowGap,
