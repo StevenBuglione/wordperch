@@ -1868,11 +1868,7 @@ internal class Library(
         val grant = grant(token)
         // Kavita's live place is read in the same check of the reader's access as the edition itself (#77).
         return withCheckedEdition(grant, edition, live = true) { db, user, _, live ->
-            val ours = checkpoint(db, user, edition)
-            val place = openingPlace(db, user, edition, live) ?: return@withCheckedEdition ours
-            // Kavita's place carries this device's revision, so the next save still checks it.
-            if (ours != null && ours.href == place.href && ours.offset == place.offset) ours
-            else Checkpoint(place.href, place.offset, ours?.revision ?: 0)
+            openedCheckpoint(checkpoint(db, user, edition), openingPlace(db, user, edition, live))
         }
     }
 
@@ -1890,18 +1886,13 @@ internal class Library(
     private fun kavitaPlaceIn(db: Connection, principal: String, edition: String, hrefs: List<String>, live: ProgressLocator?): ReadPlace? {
         val book = bookOfEdition(db, edition) ?: return null
         val stored = kavitaProgressFor(principal, book)
-        // The library reports Kavita's page as the section and its scroll anchor as the anchor.
-        val page = live?.section ?: 0
-        val progress = if (live != null && page > 0) KavitaProgress(page, stored?.pages ?: hrefs.size, live.updatedAt ?: stored?.lastReadAt)
-        else stored
-        val place = kavitaPlace(hrefs, progress) ?: return null
-        if (place.whole || live?.anchor.isNullOrBlank() || live?.section != progress?.pagesRead) return place
-        val text = db.prepareStatement("SELECT text FROM reading_resource WHERE edition_id=? AND href=?").use {
-            it.setString(1, edition)
-            it.setString(2, place.href)
-            it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
-        } ?: return place
-        return place.copy(offset = anchorOffset(text, live?.anchor))
+        return kavitaPlaceFrom(hrefs, stored, live) { href ->
+            db.prepareStatement("SELECT text FROM reading_resource WHERE edition_id=? AND href=?").use {
+                it.setString(1, edition)
+                it.setString(2, href)
+                it.executeQuery().use { rows -> if (rows.next()) rows.getString(1) else null }
+            }
+        }
     }
 
     /** Kavita's progress for this reader in a book, when the catalog has it. */

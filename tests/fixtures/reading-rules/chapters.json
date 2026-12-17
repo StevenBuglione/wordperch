@@ -1,0 +1,962 @@
+{
+  "rule": "readThrough, completedChapters and completeChapter (reading/ChapterCompletion.kt)",
+  "cases": [
+    {
+      "why": "nothing read",
+      "comic": false,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 419
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry\n\n",
+          "end": 361
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 479
+        }
+      ],
+      "ranges": [],
+      "recorded": [],
+      "complete": {
+        "href": "c1.xhtml",
+        "mode": "page",
+        "now": 500
+      },
+      "expect": {
+        "readThrough": {
+          "c1.xhtml": false,
+          "c2.xhtml": false,
+          "c3.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [],
+        "completion": {
+          "failure": "chapter_not_read"
+        }
+      }
+    },
+    {
+      "why": "read but for its last stretch",
+      "comic": false,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 419
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry\n\n",
+          "end": 361
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 479
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 379
+        }
+      ],
+      "recorded": [],
+      "complete": {
+        "href": "c1.xhtml",
+        "mode": "page",
+        "now": 500
+      },
+      "expect": {
+        "readThrough": {
+          "c1.xhtml": false,
+          "c2.xhtml": false,
+          "c3.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [],
+        "completion": {
+          "failure": "chapter_not_read"
+        }
+      }
+    },
+    {
+      "why": "read through, completed by Page",
+      "comic": false,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 419
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry\n\n",
+          "end": 361
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 479
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 419
+        }
+      ],
+      "recorded": [],
+      "complete": {
+        "href": "c1.xhtml",
+        "mode": "page",
+        "now": 500
+      },
+      "expect": {
+        "readThrough": {
+          "c1.xhtml": true,
+          "c2.xhtml": false,
+          "c3.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [
+          {
+            "href": "c1.xhtml",
+            "at": 0,
+            "mode": "coverage"
+          }
+        ],
+        "completion": {
+          "chapters": [
+            {
+              "href": "c1.xhtml",
+              "at": 500,
+              "mode": "page"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "why": "completing again keeps the first",
+      "comic": false,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 419
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry\n\n",
+          "end": 361
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 479
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 419
+        }
+      ],
+      "recorded": [
+        {
+          "href": "c1.xhtml",
+          "at": 100,
+          "mode": "page"
+        }
+      ],
+      "complete": {
+        "href": "c1.xhtml",
+        "mode": "focus",
+        "now": 500
+      },
+      "expect": {
+        "readThrough": {
+          "c1.xhtml": true,
+          "c2.xhtml": false,
+          "c3.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [
+          {
+            "href": "c1.xhtml",
+            "at": 100,
+            "mode": "page"
+          }
+        ],
+        "completion": {
+          "chapters": [
+            {
+              "href": "c1.xhtml",
+              "at": 100,
+              "mode": "page"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "why": "completing a chapter counted by coverage records how",
+      "comic": false,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 419
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry\n\n",
+          "end": 361
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 479
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 419
+        }
+      ],
+      "recorded": [
+        {
+          "href": "c1.xhtml",
+          "at": 0,
+          "mode": "coverage"
+        }
+      ],
+      "complete": {
+        "href": "c1.xhtml",
+        "mode": "tv",
+        "now": 500
+      },
+      "expect": {
+        "readThrough": {
+          "c1.xhtml": true,
+          "c2.xhtml": false,
+          "c3.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [
+          {
+            "href": "c1.xhtml",
+            "at": 0,
+            "mode": "coverage"
+          }
+        ],
+        "completion": {
+          "chapters": [
+            {
+              "href": "c1.xhtml",
+              "at": 500,
+              "mode": "tv"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "why": "a seek to the last page grants nothing",
+      "comic": false,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 419
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry\n\n",
+          "end": 361
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 479
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c3.xhtml",
+          "start": 279,
+          "end": 479
+        }
+      ],
+      "recorded": [],
+      "complete": {
+        "href": "c3.xhtml",
+        "mode": "listen",
+        "now": 500
+      },
+      "expect": {
+        "readThrough": {
+          "c1.xhtml": false,
+          "c2.xhtml": false,
+          "c3.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [],
+        "completion": {
+          "failure": "chapter_not_read"
+        }
+      }
+    },
+    {
+      "why": "trailing blank lines need no reading",
+      "comic": false,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 419
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry\n\n",
+          "end": 361
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 479
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c2.xhtml",
+          "start": 0,
+          "end": 359
+        }
+      ],
+      "recorded": [],
+      "complete": {
+        "href": "c2.xhtml",
+        "mode": "listen",
+        "now": 500
+      },
+      "expect": {
+        "readThrough": {
+          "c1.xhtml": false,
+          "c2.xhtml": true,
+          "c3.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [
+          {
+            "href": "c2.xhtml",
+            "at": 0,
+            "mode": "coverage"
+          }
+        ],
+        "completion": {
+          "chapters": [
+            {
+              "href": "c2.xhtml",
+              "at": 500,
+              "mode": "listen"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "why": "a mode that isn't one",
+      "comic": false,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 419
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry\n\n",
+          "end": 361
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 479
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 419
+        }
+      ],
+      "recorded": [],
+      "complete": {
+        "href": "c1.xhtml",
+        "mode": "coverage",
+        "now": 500
+      },
+      "expect": {
+        "readThrough": {
+          "c1.xhtml": true,
+          "c2.xhtml": false,
+          "c3.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [
+          {
+            "href": "c1.xhtml",
+            "at": 0,
+            "mode": "coverage"
+          }
+        ],
+        "completion": {
+          "failure": "invalid_completion"
+        }
+      }
+    },
+    {
+      "why": "an empty href",
+      "comic": false,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 419
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry\n\n",
+          "end": 361
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 479
+        }
+      ],
+      "ranges": [],
+      "recorded": [],
+      "complete": {
+        "href": "",
+        "mode": "page",
+        "now": 500
+      },
+      "expect": {
+        "readThrough": {
+          "c1.xhtml": false,
+          "c2.xhtml": false,
+          "c3.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [],
+        "completion": {
+          "failure": "invalid_completion"
+        }
+      }
+    },
+    {
+      "why": "an href too long",
+      "comic": false,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 419
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry\n\n",
+          "end": 361
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 479
+        }
+      ],
+      "ranges": [],
+      "recorded": [],
+      "complete": {
+        "href": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+        "mode": "page",
+        "now": 500
+      },
+      "expect": {
+        "readThrough": {
+          "c1.xhtml": false,
+          "c2.xhtml": false,
+          "c3.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [],
+        "completion": {
+          "failure": "invalid_completion"
+        }
+      }
+    },
+    {
+      "why": "a section the edition hasn't",
+      "comic": false,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 419
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry\n\n",
+          "end": 361
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 479
+        }
+      ],
+      "ranges": [],
+      "recorded": [],
+      "complete": {
+        "href": "missing.xhtml",
+        "mode": "page",
+        "now": 500
+      },
+      "expect": {
+        "readThrough": {
+          "c1.xhtml": false,
+          "c2.xhtml": false,
+          "c3.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [],
+        "completion": {
+          "failure": "invalid_anchor"
+        }
+      }
+    },
+    {
+      "why": "a mode is checked before the section",
+      "comic": false,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 419
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry\n\n",
+          "end": 361
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 479
+        }
+      ],
+      "ranges": [],
+      "recorded": [],
+      "complete": {
+        "href": "missing.xhtml",
+        "mode": "scroll",
+        "now": 500
+      },
+      "expect": {
+        "readThrough": {
+          "c1.xhtml": false,
+          "c2.xhtml": false,
+          "c3.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [],
+        "completion": {
+          "failure": "invalid_completion"
+        }
+      }
+    },
+    {
+      "why": "recorded chapters in reading order, unknown ones dropped",
+      "comic": false,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 419
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry\n\n",
+          "end": 361
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 479
+        }
+      ],
+      "ranges": [],
+      "recorded": [
+        {
+          "href": "c3.xhtml",
+          "at": 30,
+          "mode": "tv"
+        },
+        {
+          "href": "c1.xhtml",
+          "at": 10,
+          "mode": "page"
+        }
+      ],
+      "complete": null,
+      "expect": {
+        "readThrough": {
+          "c1.xhtml": false,
+          "c2.xhtml": false,
+          "c3.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [
+          {
+            "href": "c1.xhtml",
+            "at": 10,
+            "mode": "page"
+          },
+          {
+            "href": "c3.xhtml",
+            "at": 30,
+            "mode": "tv"
+          }
+        ]
+      }
+    },
+    {
+      "why": "a section with no text is never read through",
+      "comic": false,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 419
+        },
+        {
+          "href": "blank.xhtml",
+          "text": "",
+          "end": 0
+        },
+        {
+          "href": "art.xhtml",
+          "text": "",
+          "end": null
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 419
+        }
+      ],
+      "recorded": [],
+      "complete": null,
+      "expect": {
+        "readThrough": {
+          "c1.xhtml": true,
+          "blank.xhtml": false,
+          "art.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [
+          {
+            "href": "c1.xhtml",
+            "at": 0,
+            "mode": "coverage"
+          }
+        ]
+      }
+    },
+    {
+      "why": "a range past the blocks' end",
+      "comic": false,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 50
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 60
+        }
+      ],
+      "recorded": [],
+      "complete": null,
+      "expect": {
+        "readThrough": {
+          "c1.xhtml": true,
+          "missing.xhtml": false
+        },
+        "completed": [
+          {
+            "href": "c1.xhtml",
+            "at": 0,
+            "mode": "coverage"
+          }
+        ]
+      }
+    },
+    {
+      "why": "blocks ending before the text: the rest must be blank",
+      "comic": false,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 424
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 419
+        }
+      ],
+      "recorded": [],
+      "complete": null,
+      "expect": {
+        "readThrough": {
+          "c1.xhtml": true,
+          "missing.xhtml": false
+        },
+        "completed": [
+          {
+            "href": "c1.xhtml",
+            "at": 0,
+            "mode": "coverage"
+          }
+        ]
+      }
+    },
+    {
+      "why": "blank text between the prefix and the blocks' end",
+      "comic": false,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "s.xhtml",
+          "text": "Words here. 　\t",
+          "end": 15
+        }
+      ],
+      "ranges": [
+        {
+          "href": "s.xhtml",
+          "start": 0,
+          "end": 11
+        }
+      ],
+      "recorded": [],
+      "complete": {
+        "href": "s.xhtml",
+        "mode": "focus",
+        "now": 500
+      },
+      "expect": {
+        "readThrough": {
+          "s.xhtml": true,
+          "missing.xhtml": false
+        },
+        "completed": [
+          {
+            "href": "s.xhtml",
+            "at": 0,
+            "mode": "coverage"
+          }
+        ],
+        "completion": {
+          "chapters": [
+            {
+              "href": "s.xhtml",
+              "at": 500,
+              "mode": "focus"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "why": "a comic issue completes at its last page with the place there",
+      "comic": true,
+      "checkpoint": "p2.xhtml",
+      "sections": [
+        {
+          "href": "p1.xhtml",
+          "text": "",
+          "end": 0
+        },
+        {
+          "href": "p2.xhtml",
+          "text": "",
+          "end": 0
+        }
+      ],
+      "ranges": [],
+      "recorded": [],
+      "complete": {
+        "href": "p2.xhtml",
+        "mode": "page",
+        "now": 500
+      },
+      "expect": {
+        "readThrough": {
+          "p1.xhtml": false,
+          "p2.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [],
+        "completion": {
+          "chapters": [
+            {
+              "href": "p2.xhtml",
+              "at": 500,
+              "mode": "page"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "why": "not before the place reaches it",
+      "comic": true,
+      "checkpoint": "p1.xhtml",
+      "sections": [
+        {
+          "href": "p1.xhtml",
+          "text": "",
+          "end": 0
+        },
+        {
+          "href": "p2.xhtml",
+          "text": "",
+          "end": 0
+        }
+      ],
+      "ranges": [],
+      "recorded": [],
+      "complete": {
+        "href": "p2.xhtml",
+        "mode": "page",
+        "now": 500
+      },
+      "expect": {
+        "readThrough": {
+          "p1.xhtml": false,
+          "p2.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [],
+        "completion": {
+          "failure": "chapter_not_read"
+        }
+      }
+    },
+    {
+      "why": "nor at another page",
+      "comic": true,
+      "checkpoint": "p1.xhtml",
+      "sections": [
+        {
+          "href": "p1.xhtml",
+          "text": "",
+          "end": 0
+        },
+        {
+          "href": "p2.xhtml",
+          "text": "",
+          "end": 0
+        }
+      ],
+      "ranges": [],
+      "recorded": [],
+      "complete": {
+        "href": "p1.xhtml",
+        "mode": "page",
+        "now": 500
+      },
+      "expect": {
+        "readThrough": {
+          "p1.xhtml": false,
+          "p2.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [],
+        "completion": {
+          "failure": "chapter_not_read"
+        }
+      }
+    },
+    {
+      "why": "a comic without a place",
+      "comic": true,
+      "checkpoint": null,
+      "sections": [
+        {
+          "href": "p1.xhtml",
+          "text": "",
+          "end": 0
+        }
+      ],
+      "ranges": [],
+      "recorded": [],
+      "complete": {
+        "href": "p1.xhtml",
+        "mode": "page",
+        "now": 500
+      },
+      "expect": {
+        "readThrough": {
+          "p1.xhtml": false,
+          "missing.xhtml": false
+        },
+        "completed": [],
+        "completion": {
+          "failure": "chapter_not_read"
+        }
+      }
+    }
+  ]
+}

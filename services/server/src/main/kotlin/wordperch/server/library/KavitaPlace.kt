@@ -4,6 +4,7 @@ import java.sql.Connection
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import wordperch.plugin.api.library.ProgressLocator
 
 /**
  * Where a reader is in a book, from WordPerch's own saved position or from Kavita's reader.
@@ -55,6 +56,21 @@ internal fun kavitaPlace(hrefs: List<String>, progress: KavitaProgress?): ReadPl
     val index = if (progress.pages == hrefs.size) progress.pagesRead
     else (progress.pagesRead.toLong() * hrefs.size / progress.pages).toInt()
     return ReadPlace(hrefs[index.coerceIn(0, hrefs.lastIndex)], 0, at)
+}
+
+/**
+ * Kavita's place in an edition: the synced page ([stored]), brought up to date and to the paragraph by [live], the
+ * library's live report of Kavita's page (as the section) and scroll anchor. [text] reads a section's text.
+ */
+internal fun kavitaPlaceFrom(hrefs: List<String>, stored: KavitaProgress?, live: ProgressLocator?,
+                             text: (String) -> String?): ReadPlace? {
+    val page = live?.section ?: 0
+    val progress = if (live != null && page > 0) KavitaProgress(page, stored?.pages ?: hrefs.size, live.updatedAt ?: stored?.lastReadAt)
+    else stored
+    val place = kavitaPlace(hrefs, progress) ?: return null
+    if (place.whole || live?.anchor.isNullOrBlank() || live?.section != progress?.pagesRead) return place
+    val body = text(place.href) ?: return place
+    return place.copy(offset = anchorOffset(body, live?.anchor))
 }
 
 private fun order(hrefs: List<String>, p: ReadPlace): Pair<Int, Int> =

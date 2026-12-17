@@ -58,6 +58,23 @@ import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.seconds
 import wordperch.server.ServerContext
 
+/**
+ * The revision a progress save expects, from its headers: `If-None-Match: *` for a first save, or `If-Match` with the
+ * current revision. Null, answered 428 `checkpoint_preconditions`, when they are missing or malformed, or when the
+ * `Idempotency-Key` or `WordPerch-Reader` is. `tests/fixtures/reading-rules/checkpoint.json` pins it for the Rust server.
+ */
+internal fun checkpointPreconditions(match: String?, none: String?, operation: String?, principal: String?): Int? {
+    val expected = when {
+        match == null && none == "*" -> 0
+        match != null && none == null && match.matches(Regex("\"[1-9][0-9]{0,9}\"")) ->
+            match.drop(1).dropLast(1).toIntOrNull()
+        else -> null
+    }
+    if (expected == null || operation == null || !operation.matches(Regex("[A-Za-z0-9_-]{16,100}")) ||
+        principal == null || !principal.matches(Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"))) return null
+    return expected
+}
+
 @Suppress("UNUSED_VARIABLE")
 internal fun Route.readingRoutes(ctx: ServerContext) {
     val store = ctx.store
@@ -256,16 +273,9 @@ internal fun Route.readingRoutes(ctx: ServerContext) {
         }
         val operation = call.request.headers["Idempotency-Key"]
         val principal = call.request.headers["WordPerch-Reader"]
-        val match = call.request.headers[HttpHeaders.IfMatch]
-        val none = call.request.headers[HttpHeaders.IfNoneMatch]
-        val expected = when {
-            match == null && none == "*" -> 0
-            match != null && none == null && match.matches(Regex("\"[1-9][0-9]{0,9}\"")) ->
-                match.drop(1).dropLast(1).toIntOrNull()
-            else -> null
-        }
-        if (expected == null || operation == null || !operation.matches(Regex("[A-Za-z0-9_-]{16,100}")) ||
-            principal == null || !principal.matches(Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"))) {
+        val expected = checkpointPreconditions(
+            call.request.headers[HttpHeaders.IfMatch], call.request.headers[HttpHeaders.IfNoneMatch], operation, principal)
+        if (expected == null || operation == null || principal == null) {
             call.error(HttpStatusCode.PreconditionRequired, "checkpoint_preconditions")
             return@put
         }

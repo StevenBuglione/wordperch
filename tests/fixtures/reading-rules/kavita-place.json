@@ -1,0 +1,1680 @@
+{
+  "rule": "kavitaTime, kavitaPlace, latestPlace, furthestPlace, anchorOffset, kavitaPlaceFrom and openedCheckpoint (library/KavitaPlace.kt)",
+  "kavitaTime": [
+    {
+      "value": null,
+      "expect": 0
+    },
+    {
+      "value": "",
+      "expect": 0
+    },
+    {
+      "value": " ",
+      "expect": 0
+    },
+    {
+      "value": "1970-01-02T00:00:00Z",
+      "expect": 86400
+    },
+    {
+      "value": "1970-01-02T00:00:00.1234567",
+      "expect": 86400
+    },
+    {
+      "value": "1970-01-02T01:00:00+01:00",
+      "expect": 86400
+    },
+    {
+      "value": "1970-01-02T00:00",
+      "expect": 86400
+    },
+    {
+      "value": "1970-01-02T00:00Z",
+      "expect": 86400
+    },
+    {
+      "value": "2024-02-29T12:30:15.5Z",
+      "expect": 1709209815
+    },
+    {
+      "value": "2023-02-29T00:00:00",
+      "expect": 0
+    },
+    {
+      "value": "yesterday",
+      "expect": 0
+    },
+    {
+      "value": "2024-06-01 10:00:00",
+      "expect": 0
+    },
+    {
+      "value": "2024-06-01T10:00:00-05:30",
+      "expect": 1717255800
+    },
+    {
+      "value": "1969-12-31T23:59:59Z",
+      "expect": -1
+    },
+    {
+      "value": "2024-06-01T24:00:00",
+      "expect": 0
+    },
+    {
+      "value": "2024-06-01T10:00:00.Z",
+      "expect": 1717236000
+    },
+    {
+      "value": "2024-06-01T10:00:00ZZ",
+      "expect": 0
+    },
+    {
+      "value": "2024-06-01t10:00:00z",
+      "expect": 1717236000
+    },
+    {
+      "value": "2024-06-01T10:00:00z",
+      "expect": 1717236000
+    },
+    {
+      "value": "2024-06-01T10:00:00+01",
+      "expect": 0
+    },
+    {
+      "value": "2024-06-01T10:00:00+0100",
+      "expect": 0
+    },
+    {
+      "value": "2024-06-01T10:00:00+01:00:30",
+      "expect": 1717232370
+    },
+    {
+      "value": "2024-06-01T23:59:60Z",
+      "expect": 1717286399
+    },
+    {
+      "value": "2024-06-01T24:00:00Z",
+      "expect": 1717286400
+    },
+    {
+      "value": "2024-06-01T24:00:00.5Z",
+      "expect": 0
+    },
+    {
+      "value": "2024-06-01T10:59:60Z",
+      "expect": 0
+    },
+    {
+      "value": "2024-06-01T23:59:60",
+      "expect": 0
+    },
+    {
+      "value": "2024-06-01T10:00:00+19:00",
+      "expect": 0
+    },
+    {
+      "value": "2024-06-01T10:00:00+18:00",
+      "expect": 1717171200
+    },
+    {
+      "value": "2024-06-01T10:00:00+01:60",
+      "expect": 0
+    },
+    {
+      "value": "2024-06-01T10:00:00.1234567890Z",
+      "expect": 0
+    },
+    {
+      "value": "2024-6-1T10:00:00Z",
+      "expect": 0
+    },
+    {
+      "value": "2024-06-01T10:00:00.",
+      "expect": 1717236000
+    },
+    {
+      "value": "2024-06-01t10:00",
+      "expect": 1717236000
+    }
+  ],
+  "kavitaPlace": [
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "progress": null,
+      "expect": null
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "progress": {
+        "pagesRead": 0,
+        "pages": 4,
+        "lastReadAt": null
+      },
+      "expect": null
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "progress": {
+        "pagesRead": 1,
+        "pages": 0,
+        "lastReadAt": null
+      },
+      "expect": null
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "progress": {
+        "pagesRead": -1,
+        "pages": 4,
+        "lastReadAt": null
+      },
+      "expect": null
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "progress": {
+        "pagesRead": 1,
+        "pages": 4,
+        "lastReadAt": "2024-06-01T10:00:00Z"
+      },
+      "expect": {
+        "href": "c2.xhtml",
+        "offset": 0,
+        "at": 1717236000,
+        "whole": false
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "progress": {
+        "pagesRead": 3,
+        "pages": 4,
+        "lastReadAt": null
+      },
+      "expect": {
+        "href": "c4.xhtml",
+        "offset": 0,
+        "at": 0,
+        "whole": false
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "progress": {
+        "pagesRead": 4,
+        "pages": 4,
+        "lastReadAt": "2024-06-01T10:00:00"
+      },
+      "expect": {
+        "href": "c4.xhtml",
+        "offset": 0,
+        "at": 1717236000,
+        "whole": true
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "progress": {
+        "pagesRead": 9,
+        "pages": 4,
+        "lastReadAt": null
+      },
+      "expect": {
+        "href": "c4.xhtml",
+        "offset": 0,
+        "at": 0,
+        "whole": true
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "progress": {
+        "pagesRead": 5,
+        "pages": 8,
+        "lastReadAt": null
+      },
+      "expect": {
+        "href": "c3.xhtml",
+        "offset": 0,
+        "at": 0,
+        "whole": false
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "progress": {
+        "pagesRead": 7,
+        "pages": 8,
+        "lastReadAt": null
+      },
+      "expect": {
+        "href": "c4.xhtml",
+        "offset": 0,
+        "at": 0,
+        "whole": false
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "progress": {
+        "pagesRead": 1,
+        "pages": 3,
+        "lastReadAt": null
+      },
+      "expect": {
+        "href": "c2.xhtml",
+        "offset": 0,
+        "at": 0,
+        "whole": false
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "progress": {
+        "pagesRead": 2,
+        "pages": 3,
+        "lastReadAt": null
+      },
+      "expect": {
+        "href": "c3.xhtml",
+        "offset": 0,
+        "at": 0,
+        "whole": false
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "progress": {
+        "pagesRead": 2147483646,
+        "pages": 2147483647,
+        "lastReadAt": null
+      },
+      "expect": {
+        "href": "c4.xhtml",
+        "offset": 0,
+        "at": 0,
+        "whole": false
+      }
+    },
+    {
+      "hrefs": [],
+      "progress": {
+        "pagesRead": 1,
+        "pages": 4,
+        "lastReadAt": null
+      },
+      "expect": null
+    }
+  ],
+  "places": [
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "ours": null,
+      "theirs": null,
+      "latest": null,
+      "furthest": null
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "ours": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      },
+      "theirs": null,
+      "latest": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      },
+      "furthest": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "ours": null,
+      "theirs": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      },
+      "latest": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      },
+      "furthest": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "ours": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      },
+      "theirs": {
+        "href": "c2.xhtml",
+        "offset": 0,
+        "at": 900,
+        "whole": false
+      },
+      "latest": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      },
+      "furthest": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "ours": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      },
+      "theirs": {
+        "href": "c2.xhtml",
+        "offset": 0,
+        "at": 900,
+        "whole": true
+      },
+      "latest": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      },
+      "furthest": {
+        "href": "c2.xhtml",
+        "offset": 0,
+        "at": 900,
+        "whole": true
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "ours": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      },
+      "theirs": {
+        "href": "c3.xhtml",
+        "offset": 0,
+        "at": 900,
+        "whole": false
+      },
+      "latest": {
+        "href": "c3.xhtml",
+        "offset": 0,
+        "at": 900,
+        "whole": false
+      },
+      "furthest": {
+        "href": "c3.xhtml",
+        "offset": 0,
+        "at": 900,
+        "whole": false
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "ours": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      },
+      "theirs": {
+        "href": "c3.xhtml",
+        "offset": 0,
+        "at": 100,
+        "whole": false
+      },
+      "latest": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      },
+      "furthest": {
+        "href": "c3.xhtml",
+        "offset": 0,
+        "at": 100,
+        "whole": false
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "ours": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      },
+      "theirs": {
+        "href": "c1.xhtml",
+        "offset": 0,
+        "at": 50,
+        "whole": false
+      },
+      "latest": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      },
+      "furthest": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "ours": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      },
+      "theirs": {
+        "href": "c1.xhtml",
+        "offset": 0,
+        "at": 101,
+        "whole": false
+      },
+      "latest": {
+        "href": "c1.xhtml",
+        "offset": 0,
+        "at": 101,
+        "whole": false
+      },
+      "furthest": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "ours": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      },
+      "theirs": {
+        "href": "c4.xhtml",
+        "offset": 0,
+        "at": 1,
+        "whole": true
+      },
+      "latest": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 100,
+        "whole": false
+      },
+      "furthest": {
+        "href": "c4.xhtml",
+        "offset": 0,
+        "at": 1,
+        "whole": true
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "ours": {
+        "href": "gone.xhtml",
+        "offset": 9,
+        "at": 500,
+        "whole": false
+      },
+      "theirs": {
+        "href": "c1.xhtml",
+        "offset": 0,
+        "at": 1,
+        "whole": false
+      },
+      "latest": {
+        "href": "gone.xhtml",
+        "offset": 9,
+        "at": 500,
+        "whole": false
+      },
+      "furthest": {
+        "href": "c1.xhtml",
+        "offset": 0,
+        "at": 1,
+        "whole": false
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "ours": {
+        "href": "c1.xhtml",
+        "offset": 9,
+        "at": 500,
+        "whole": false
+      },
+      "theirs": {
+        "href": "gone.xhtml",
+        "offset": 0,
+        "at": 501,
+        "whole": false
+      },
+      "latest": {
+        "href": "gone.xhtml",
+        "offset": 0,
+        "at": 501,
+        "whole": false
+      },
+      "furthest": {
+        "href": "c1.xhtml",
+        "offset": 9,
+        "at": 500,
+        "whole": false
+      }
+    },
+    {
+      "hrefs": [
+        "c1.xhtml",
+        "c2.xhtml",
+        "c3.xhtml",
+        "c4.xhtml"
+      ],
+      "ours": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 5,
+        "whole": false
+      },
+      "theirs": {
+        "href": "c2.xhtml",
+        "offset": 41,
+        "at": 4,
+        "whole": false
+      },
+      "latest": {
+        "href": "c2.xhtml",
+        "offset": 40,
+        "at": 5,
+        "whole": false
+      },
+      "furthest": {
+        "href": "c2.xhtml",
+        "offset": 41,
+        "at": 4,
+        "whole": false
+      }
+    }
+  ],
+  "anchorOffset": [
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": null,
+      "expect": 0
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "",
+      "expect": 0
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "//BODY/P[1]",
+      "expect": 0
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "//BODY/P[2]",
+      "expect": 0
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "//BODY/P[3]",
+      "expect": 11
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "//BODY/P[4] ",
+      "expect": 31
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "//BODY/P[5]",
+      "expect": 55
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "//BODY/P[99]",
+      "expect": 63
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "//BODY/DIV[2]/P[0]",
+      "expect": 0
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "P[3][4]",
+      "expect": 31
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "P[x]",
+      "expect": 0
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "P[3]x",
+      "expect": 0
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "P[]",
+      "expect": 0
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "[3",
+      "expect": 0
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "P[99999999999]",
+      "expect": 0
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "P[٣]",
+      "expect": 0
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "  P[3]\n",
+      "expect": 11
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "P[3] ",
+      "expect": 11
+    },
+    {
+      "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+      "scrollId": "P[3] x",
+      "expect": 0
+    },
+    {
+      "text": "",
+      "scrollId": "P[3]",
+      "expect": 0
+    },
+    {
+      "text": "   ",
+      "scrollId": "P[3]",
+      "expect": 0
+    },
+    {
+      "text": "\n\n\n\nOnly.",
+      "scrollId": "P[3]",
+      "expect": 4
+    },
+    {
+      "text": "One\nline\n\nTwo",
+      "scrollId": "P[3]",
+      "expect": 10
+    }
+  ],
+  "opening": [
+    {
+      "why": "nothing anywhere",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "Text of c1.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "Text of c2.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+          "end": 70
+        },
+        {
+          "href": "c4.xhtml",
+          "text": "Text of c4.xhtml.",
+          "end": 17
+        }
+      ],
+      "ours": null,
+      "stored": null,
+      "live": null,
+      "expect": {
+        "kavita": null,
+        "checkpoint": null
+      }
+    },
+    {
+      "why": "only ours",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "Text of c1.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "Text of c2.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+          "end": 70
+        },
+        {
+          "href": "c4.xhtml",
+          "text": "Text of c4.xhtml.",
+          "end": 17
+        }
+      ],
+      "ours": {
+        "href": "c2.xhtml",
+        "offset": 7,
+        "revision": 3,
+        "savedBy": "Pixel",
+        "savedAt": 1000
+      },
+      "stored": null,
+      "live": null,
+      "expect": {
+        "kavita": null,
+        "checkpoint": {
+          "href": "c2.xhtml",
+          "offset": 7,
+          "revision": 3,
+          "savedBy": "Pixel",
+          "savedAt": 1000
+        }
+      }
+    },
+    {
+      "why": "only Kavita's",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "Text of c1.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "Text of c2.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+          "end": 70
+        },
+        {
+          "href": "c4.xhtml",
+          "text": "Text of c4.xhtml.",
+          "end": 17
+        }
+      ],
+      "ours": null,
+      "stored": {
+        "pagesRead": 2,
+        "pages": 4,
+        "lastReadAt": "1970-01-01T00:20:00Z"
+      },
+      "live": null,
+      "expect": {
+        "kavita": {
+          "href": "c3.xhtml",
+          "offset": 0,
+          "at": 1200,
+          "whole": false
+        },
+        "checkpoint": {
+          "href": "c3.xhtml",
+          "offset": 0,
+          "revision": 0,
+          "savedBy": null,
+          "savedAt": null
+        }
+      }
+    },
+    {
+      "why": "Kavita's is newer",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "Text of c1.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "Text of c2.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+          "end": 70
+        },
+        {
+          "href": "c4.xhtml",
+          "text": "Text of c4.xhtml.",
+          "end": 17
+        }
+      ],
+      "ours": {
+        "href": "c2.xhtml",
+        "offset": 7,
+        "revision": 3,
+        "savedBy": "Pixel",
+        "savedAt": 1000
+      },
+      "stored": {
+        "pagesRead": 2,
+        "pages": 4,
+        "lastReadAt": "1970-01-01T00:20:00Z"
+      },
+      "live": null,
+      "expect": {
+        "kavita": {
+          "href": "c3.xhtml",
+          "offset": 0,
+          "at": 1200,
+          "whole": false
+        },
+        "checkpoint": {
+          "href": "c3.xhtml",
+          "offset": 0,
+          "revision": 3,
+          "savedBy": null,
+          "savedAt": null
+        }
+      }
+    },
+    {
+      "why": "ours is newer",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "Text of c1.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "Text of c2.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+          "end": 70
+        },
+        {
+          "href": "c4.xhtml",
+          "text": "Text of c4.xhtml.",
+          "end": 17
+        }
+      ],
+      "ours": {
+        "href": "c2.xhtml",
+        "offset": 7,
+        "revision": 3,
+        "savedBy": "Pixel",
+        "savedAt": 1000
+      },
+      "stored": {
+        "pagesRead": 2,
+        "pages": 4,
+        "lastReadAt": "1970-01-01T00:10:00Z"
+      },
+      "live": null,
+      "expect": {
+        "kavita": {
+          "href": "c3.xhtml",
+          "offset": 0,
+          "at": 600,
+          "whole": false
+        },
+        "checkpoint": {
+          "href": "c2.xhtml",
+          "offset": 7,
+          "revision": 3,
+          "savedBy": "Pixel",
+          "savedAt": 1000
+        }
+      }
+    },
+    {
+      "why": "the same section: ours knows the paragraph",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "Text of c1.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "Text of c2.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+          "end": 70
+        },
+        {
+          "href": "c4.xhtml",
+          "text": "Text of c4.xhtml.",
+          "end": 17
+        }
+      ],
+      "ours": {
+        "href": "c2.xhtml",
+        "offset": 7,
+        "revision": 3,
+        "savedBy": "Pixel",
+        "savedAt": 1000
+      },
+      "stored": {
+        "pagesRead": 1,
+        "pages": 4,
+        "lastReadAt": "1970-01-01T00:20:00Z"
+      },
+      "live": null,
+      "expect": {
+        "kavita": {
+          "href": "c2.xhtml",
+          "offset": 0,
+          "at": 1200,
+          "whole": false
+        },
+        "checkpoint": {
+          "href": "c2.xhtml",
+          "offset": 7,
+          "revision": 3,
+          "savedBy": "Pixel",
+          "savedAt": 1000
+        }
+      }
+    },
+    {
+      "why": "the live page wins over the synced one",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "Text of c1.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "Text of c2.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+          "end": 70
+        },
+        {
+          "href": "c4.xhtml",
+          "text": "Text of c4.xhtml.",
+          "end": 17
+        }
+      ],
+      "ours": null,
+      "stored": {
+        "pagesRead": 1,
+        "pages": 4,
+        "lastReadAt": "1970-01-01T00:20:00Z"
+      },
+      "live": {
+        "section": 3,
+        "anchor": null,
+        "updatedAt": "1970-01-01T00:30:00Z"
+      },
+      "expect": {
+        "kavita": {
+          "href": "c4.xhtml",
+          "offset": 0,
+          "at": 1800,
+          "whole": false
+        },
+        "checkpoint": {
+          "href": "c4.xhtml",
+          "offset": 0,
+          "revision": 0,
+          "savedBy": null,
+          "savedAt": null
+        }
+      }
+    },
+    {
+      "why": "a live page without a date keeps the synced date",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "Text of c1.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "Text of c2.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+          "end": 70
+        },
+        {
+          "href": "c4.xhtml",
+          "text": "Text of c4.xhtml.",
+          "end": 17
+        }
+      ],
+      "ours": {
+        "href": "c2.xhtml",
+        "offset": 7,
+        "revision": 3,
+        "savedBy": "Pixel",
+        "savedAt": 1000
+      },
+      "stored": {
+        "pagesRead": 1,
+        "pages": 4,
+        "lastReadAt": "1970-01-01T00:20:00Z"
+      },
+      "live": {
+        "section": 2,
+        "anchor": null,
+        "updatedAt": null
+      },
+      "expect": {
+        "kavita": {
+          "href": "c3.xhtml",
+          "offset": 0,
+          "at": 1200,
+          "whole": false
+        },
+        "checkpoint": {
+          "href": "c3.xhtml",
+          "offset": 0,
+          "revision": 3,
+          "savedBy": null,
+          "savedAt": null
+        }
+      }
+    },
+    {
+      "why": "a live page with nothing synced",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "Text of c1.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "Text of c2.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+          "end": 70
+        },
+        {
+          "href": "c4.xhtml",
+          "text": "Text of c4.xhtml.",
+          "end": 17
+        }
+      ],
+      "ours": null,
+      "stored": null,
+      "live": {
+        "section": 2,
+        "anchor": "//BODY/P[4]",
+        "updatedAt": null
+      },
+      "expect": {
+        "kavita": {
+          "href": "c3.xhtml",
+          "offset": 31,
+          "at": 0,
+          "whole": false
+        },
+        "checkpoint": {
+          "href": "c3.xhtml",
+          "offset": 31,
+          "revision": 0,
+          "savedBy": null,
+          "savedAt": null
+        }
+      }
+    },
+    {
+      "why": "a live page 0 is no page",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "Text of c1.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "Text of c2.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+          "end": 70
+        },
+        {
+          "href": "c4.xhtml",
+          "text": "Text of c4.xhtml.",
+          "end": 17
+        }
+      ],
+      "ours": null,
+      "stored": {
+        "pagesRead": 1,
+        "pages": 4,
+        "lastReadAt": null
+      },
+      "live": {
+        "section": 0,
+        "anchor": "//BODY/P[4]",
+        "updatedAt": null
+      },
+      "expect": {
+        "kavita": {
+          "href": "c2.xhtml",
+          "offset": 0,
+          "at": 0,
+          "whole": false
+        },
+        "checkpoint": {
+          "href": "c2.xhtml",
+          "offset": 0,
+          "revision": 0,
+          "savedBy": null,
+          "savedAt": null
+        }
+      }
+    },
+    {
+      "why": "a live anchor on its page",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "Text of c1.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "Text of c2.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+          "end": 70
+        },
+        {
+          "href": "c4.xhtml",
+          "text": "Text of c4.xhtml.",
+          "end": 17
+        }
+      ],
+      "ours": null,
+      "stored": {
+        "pagesRead": 1,
+        "pages": 4,
+        "lastReadAt": null
+      },
+      "live": {
+        "section": 2,
+        "anchor": "//BODY/P[4]",
+        "updatedAt": null
+      },
+      "expect": {
+        "kavita": {
+          "href": "c3.xhtml",
+          "offset": 31,
+          "at": 0,
+          "whole": false
+        },
+        "checkpoint": {
+          "href": "c3.xhtml",
+          "offset": 31,
+          "revision": 0,
+          "savedBy": null,
+          "savedAt": null
+        }
+      }
+    },
+    {
+      "why": "a live anchor with the synced page",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "Text of c1.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "Text of c2.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+          "end": 70
+        },
+        {
+          "href": "c4.xhtml",
+          "text": "Text of c4.xhtml.",
+          "end": 17
+        }
+      ],
+      "ours": null,
+      "stored": {
+        "pagesRead": 2,
+        "pages": 4,
+        "lastReadAt": null
+      },
+      "live": {
+        "section": null,
+        "anchor": "//BODY/P[4]",
+        "updatedAt": null
+      },
+      "expect": {
+        "kavita": {
+          "href": "c3.xhtml",
+          "offset": 0,
+          "at": 0,
+          "whole": false
+        },
+        "checkpoint": {
+          "href": "c3.xhtml",
+          "offset": 0,
+          "revision": 0,
+          "savedBy": null,
+          "savedAt": null
+        }
+      }
+    },
+    {
+      "why": "a blank anchor",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "Text of c1.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "Text of c2.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+          "end": 70
+        },
+        {
+          "href": "c4.xhtml",
+          "text": "Text of c4.xhtml.",
+          "end": 17
+        }
+      ],
+      "ours": null,
+      "stored": null,
+      "live": {
+        "section": 2,
+        "anchor": "  ",
+        "updatedAt": null
+      },
+      "expect": {
+        "kavita": {
+          "href": "c3.xhtml",
+          "offset": 0,
+          "at": 0,
+          "whole": false
+        },
+        "checkpoint": {
+          "href": "c3.xhtml",
+          "offset": 0,
+          "revision": 0,
+          "savedBy": null,
+          "savedAt": null
+        }
+      }
+    },
+    {
+      "why": "a finished book",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "Text of c1.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "Text of c2.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+          "end": 70
+        },
+        {
+          "href": "c4.xhtml",
+          "text": "Text of c4.xhtml.",
+          "end": 17
+        }
+      ],
+      "ours": {
+        "href": "c2.xhtml",
+        "offset": 7,
+        "revision": 3,
+        "savedBy": "Pixel",
+        "savedAt": 1000
+      },
+      "stored": {
+        "pagesRead": 4,
+        "pages": 4,
+        "lastReadAt": "1970-01-01T00:20:00Z"
+      },
+      "live": {
+        "section": 4,
+        "anchor": "//BODY/P[4]",
+        "updatedAt": null
+      },
+      "expect": {
+        "kavita": {
+          "href": "c4.xhtml",
+          "offset": 0,
+          "at": 1200,
+          "whole": true
+        },
+        "checkpoint": {
+          "href": "c4.xhtml",
+          "offset": 0,
+          "revision": 3,
+          "savedBy": null,
+          "savedAt": null
+        }
+      }
+    },
+    {
+      "why": "live with a section count unknown",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "Text of c1.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "Text of c2.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+          "end": 70
+        },
+        {
+          "href": "c4.xhtml",
+          "text": "Text of c4.xhtml.",
+          "end": 17
+        }
+      ],
+      "ours": null,
+      "stored": {
+        "pagesRead": 1,
+        "pages": 8,
+        "lastReadAt": null
+      },
+      "live": {
+        "section": 4,
+        "anchor": "//BODY/P[3]",
+        "updatedAt": null
+      },
+      "expect": {
+        "kavita": {
+          "href": "c3.xhtml",
+          "offset": 11,
+          "at": 0,
+          "whole": false
+        },
+        "checkpoint": {
+          "href": "c3.xhtml",
+          "offset": 11,
+          "revision": 0,
+          "savedBy": null,
+          "savedAt": null
+        }
+      }
+    },
+    {
+      "why": "Kavita's place where ours is, with ours older",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "Text of c1.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "Text of c2.xhtml.",
+          "end": 17
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "Heading\n\n  First paragraph.\n\n\n\nSecond after blank.\n\n \n\nThird.\n\nFourth.",
+          "end": 70
+        },
+        {
+          "href": "c4.xhtml",
+          "text": "Text of c4.xhtml.",
+          "end": 17
+        }
+      ],
+      "ours": {
+        "href": "c3.xhtml",
+        "offset": 0,
+        "revision": 3,
+        "savedBy": "Pixel",
+        "savedAt": 1000
+      },
+      "stored": {
+        "pagesRead": 2,
+        "pages": 4,
+        "lastReadAt": "1970-01-01T00:20:00Z"
+      },
+      "live": null,
+      "expect": {
+        "kavita": {
+          "href": "c3.xhtml",
+          "offset": 0,
+          "at": 1200,
+          "whole": false
+        },
+        "checkpoint": {
+          "href": "c3.xhtml",
+          "offset": 0,
+          "revision": 3,
+          "savedBy": "Pixel",
+          "savedAt": 1000
+        }
+      }
+    }
+  ]
+}

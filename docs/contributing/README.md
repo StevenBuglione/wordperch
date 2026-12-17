@@ -64,7 +64,7 @@ Use [Conventional Commits and the beta release workflow](releases.md). GitHub Ac
 | Scope | Command |
 | --- | --- |
 | Server, Flutter and unsigned Android build checks | `tools/dev/flutter-gate` |
-| Shared reading vectors on JVM and Wasm | `./tools/verify fixture-parity` |
+| Shared reading vectors on JVM and Wasm, the server's reading-rule vectors and their Rust ports | `./tools/verify fixture-parity` |
 | Reader and UI | `tools/dev/flutter-review check` |
 | Browser bundle | `tools/dev/flutter-reader` |
 | Server and JVM contracts | `./gradlew :services:server:test :shared:intelligence:test` |

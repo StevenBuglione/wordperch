@@ -1,0 +1,1303 @@
+{
+  "rule": "readingDwell, EvidenceWriter.start/acknowledge (reading/ReadingEvidence.kt) and ReadingStatsStore.record",
+  "readingTime": [
+    {
+      "text": "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a",
+      "start": 0,
+      "end": 399,
+      "elapsedMillis": 600000,
+      "now": 1700000000000,
+      "expect": {
+        "hour": 472222,
+        "millis": 180000,
+        "words": 200
+      }
+    },
+    {
+      "text": "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a",
+      "start": 0,
+      "end": 399,
+      "elapsedMillis": 100000,
+      "now": 1700000000000,
+      "expect": {
+        "hour": 472222,
+        "millis": 100000,
+        "words": 200
+      }
+    },
+    {
+      "text": "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a",
+      "start": 0,
+      "end": 3,
+      "elapsedMillis": -5,
+      "now": 1700000000000,
+      "expect": {
+        "hour": 472222,
+        "millis": 0,
+        "words": 2
+      }
+    },
+    {
+      "text": "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a",
+      "start": 4,
+      "end": 4,
+      "elapsedMillis": 1000,
+      "now": 1700000000000,
+      "expect": null
+    },
+    {
+      "text": "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a",
+      "start": -1,
+      "end": 3,
+      "elapsedMillis": 1000,
+      "now": 1700000000000,
+      "expect": null
+    },
+    {
+      "text": "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a",
+      "start": 0,
+      "end": 400,
+      "elapsedMillis": 1000,
+      "now": 1700000000000,
+      "expect": null
+    },
+    {
+      "text": "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a",
+      "start": 1,
+      "end": 2,
+      "elapsedMillis": 1000,
+      "now": 1700000000000,
+      "expect": null
+    },
+    {
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "start": 0,
+      "end": 2,
+      "elapsedMillis": 1000,
+      "now": 1700000000000,
+      "expect": {
+        "hour": 472222,
+        "millis": 1000,
+        "words": 1
+      }
+    }
+  ],
+  "dwell": [
+    {
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "start": 0,
+      "end": 4,
+      "millisPerWord": 50,
+      "millisPer32Units": 50,
+      "expect": 50
+    },
+    {
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "start": 0,
+      "end": 2,
+      "millisPerWord": 50,
+      "millisPer32Units": 50,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "start": 3,
+      "end": 7,
+      "millisPerWord": 50,
+      "millisPer32Units": 50,
+      "expect": 50
+    },
+    {
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "start": 4,
+      "end": 4,
+      "millisPerWord": 50,
+      "millisPer32Units": 50,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "start": 5,
+      "end": 4,
+      "millisPerWord": 50,
+      "millisPer32Units": 50,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "start": 4,
+      "end": 5,
+      "millisPerWord": 50,
+      "millisPer32Units": 50,
+      "expect": 50
+    },
+    {
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "start": 3,
+      "end": 4,
+      "millisPerWord": 50,
+      "millisPer32Units": 50,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "start": 0,
+      "end": 42,
+      "millisPerWord": 240,
+      "millisPer32Units": 25,
+      "expect": 2160
+    },
+    {
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "start": 0,
+      "end": 43,
+      "millisPerWord": 50,
+      "millisPer32Units": 50,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "start": -1,
+      "end": 3,
+      "millisPerWord": 50,
+      "millisPer32Units": 50,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "text": "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a",
+      "start": 0,
+      "end": 2047,
+      "millisPerWord": 50,
+      "millisPer32Units": 50,
+      "expect": 51200
+    },
+    {
+      "text": "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a",
+      "start": 0,
+      "end": 2048,
+      "millisPerWord": 60,
+      "millisPer32Units": 25,
+      "expect": 61440
+    },
+    {
+      "text": "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a",
+      "start": 0,
+      "end": 2049,
+      "millisPerWord": 50,
+      "millisPer32Units": 50,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "text": "x                                                                                                                                                                                                        ",
+      "start": 0,
+      "end": 201,
+      "millisPerWord": 50,
+      "millisPer32Units": 50,
+      "expect": 350
+    },
+    {
+      "text": "a b c\td\u000be\ff\rg\nh",
+      "start": 0,
+      "end": 15,
+      "millisPerWord": 100,
+      "millisPer32Units": 1,
+      "expect": 600
+    },
+    {
+      "text": "　　",
+      "start": 0,
+      "end": 2,
+      "millisPerWord": 50,
+      "millisPer32Units": 50,
+      "expect": 50
+    }
+  ],
+  "start": [
+    {
+      "why": "a fresh lease at the start",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "offset": 0,
+      "baseRevision": 0,
+      "checkpointRevision": null,
+      "previous": null,
+      "now": 1700000000000,
+      "expect": {
+        "offset": 0,
+        "expiresAt": 1700000030000
+      }
+    },
+    {
+      "why": "a lease mid-text keeps its offset",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "offset": 8,
+      "baseRevision": 0,
+      "checkpointRevision": null,
+      "previous": null,
+      "now": 1700000000000,
+      "expect": {
+        "offset": 8,
+        "expiresAt": 1700000030000
+      }
+    },
+    {
+      "why": "a lease after only blank text starts at 0",
+      "text": "   \n Then it began.",
+      "offset": 3,
+      "baseRevision": 0,
+      "checkpointRevision": null,
+      "previous": null,
+      "now": 1700000000000,
+      "expect": {
+        "offset": 0,
+        "expiresAt": 1700000030000
+      }
+    },
+    {
+      "why": "inside a surrogate pair",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "offset": 2,
+      "baseRevision": 0,
+      "checkpointRevision": null,
+      "previous": null,
+      "now": 1700000000000,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "why": "at the very end",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "offset": 42,
+      "baseRevision": 0,
+      "checkpointRevision": null,
+      "previous": null,
+      "now": 1700000000000,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "why": "past the end",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "offset": 43,
+      "baseRevision": 0,
+      "checkpointRevision": null,
+      "previous": null,
+      "now": 1700000000000,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "why": "negative",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "offset": -1,
+      "baseRevision": 0,
+      "checkpointRevision": null,
+      "previous": null,
+      "now": 1700000000000,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "why": "the place changed since",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "offset": 0,
+      "baseRevision": 0,
+      "checkpointRevision": 2,
+      "previous": null,
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_revision_changed"
+      }
+    },
+    {
+      "why": "the place as the device knows it",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "offset": 0,
+      "baseRevision": 2,
+      "checkpointRevision": 2,
+      "previous": null,
+      "now": 1700000000000,
+      "expect": {
+        "offset": 0,
+        "expiresAt": 1700000030000
+      }
+    },
+    {
+      "why": "another lease is current",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "offset": 0,
+      "baseRevision": 0,
+      "checkpointRevision": null,
+      "previous": {
+        "serverEpoch": "boot",
+        "expires": 1700000000001,
+        "sessionCurrent": true
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_writer_busy"
+      }
+    },
+    {
+      "why": "another lease ran out",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "offset": 0,
+      "baseRevision": 0,
+      "checkpointRevision": null,
+      "previous": {
+        "serverEpoch": "boot",
+        "expires": 1700000000000,
+        "sessionCurrent": true
+      },
+      "now": 1700000000000,
+      "expect": {
+        "offset": 0,
+        "expiresAt": 1700000030000
+      }
+    },
+    {
+      "why": "another lease from another boot",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "offset": 0,
+      "baseRevision": 0,
+      "checkpointRevision": null,
+      "previous": {
+        "serverEpoch": "old-boot",
+        "expires": 1700000000001,
+        "sessionCurrent": true
+      },
+      "now": 1700000000000,
+      "expect": {
+        "offset": 0,
+        "expiresAt": 1700000030000
+      }
+    },
+    {
+      "why": "another lease whose session ended",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "offset": 0,
+      "baseRevision": 0,
+      "checkpointRevision": null,
+      "previous": {
+        "serverEpoch": "boot",
+        "expires": 1700000000001,
+        "sessionCurrent": false
+      },
+      "now": 1700000000000,
+      "expect": {
+        "offset": 0,
+        "expiresAt": 1700000030000
+      }
+    },
+    {
+      "why": "a bad offset is refused before a busy writer",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "offset": 2,
+      "baseRevision": 0,
+      "checkpointRevision": null,
+      "previous": {
+        "serverEpoch": "boot",
+        "expires": 1700000000001,
+        "sessionCurrent": true
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "why": "a changed place is refused before a busy writer",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "offset": 0,
+      "baseRevision": 1,
+      "checkpointRevision": null,
+      "previous": {
+        "serverEpoch": "boot",
+        "expires": 1700000000001,
+        "sessionCurrent": true
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_revision_changed"
+      }
+    }
+  ],
+  "acknowledge": [
+    {
+      "why": "the first batch",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 3,
+        "sequence": 0,
+        "lastEnd": 3,
+        "lastBatch": null,
+        "recorded": 1699999940000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 7,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "ack": {
+          "sequence": 1,
+          "end": 7,
+          "expiresAt": 1700000030000
+        },
+        "ranges": [
+          {
+            "href": "c.xhtml",
+            "start": 3,
+            "end": 7
+          }
+        ],
+        "time": {
+          "hour": 472222,
+          "millis": 1200,
+          "words": 1
+        }
+      }
+    },
+    {
+      "why": "no writer",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": null,
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 7,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_writer_expired"
+      }
+    },
+    {
+      "why": "a writer from another boot",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "old-boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 3,
+        "sequence": 0,
+        "lastEnd": 3,
+        "lastBatch": null,
+        "recorded": 1699999940000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 7,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_writer_expired"
+      }
+    },
+    {
+      "why": "a lease that ran out",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 3,
+        "sequence": 0,
+        "lastEnd": 3,
+        "lastBatch": null,
+        "recorded": 1699999940000,
+        "expires": 1700000000000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 7,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_writer_expired"
+      }
+    },
+    {
+      "why": "another epoch",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "other-epoch",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 3,
+        "sequence": 0,
+        "lastEnd": 3,
+        "lastBatch": null,
+        "recorded": 1699999940000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 7,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_writer_expired"
+      }
+    },
+    {
+      "why": "another edition",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 3,
+        "sequence": 0,
+        "lastEnd": 3,
+        "lastBatch": null,
+        "recorded": 1699999940000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "other",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 7,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_writer_expired"
+      }
+    },
+    {
+      "why": "another session",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 3,
+        "sequence": 0,
+        "lastEnd": 3,
+        "lastBatch": null,
+        "recorded": 1699999940000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "other",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 7,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_writer_expired"
+      }
+    },
+    {
+      "why": "a retried batch",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 3,
+        "sequence": 1,
+        "lastEnd": 7,
+        "lastBatch": "op-1",
+        "recorded": 1699999940000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 7,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "ack": {
+          "sequence": 1,
+          "end": 7,
+          "expiresAt": 1700000010000
+        },
+        "ranges": [],
+        "time": null
+      }
+    },
+    {
+      "why": "a retried sequence with another end",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 3,
+        "sequence": 1,
+        "lastEnd": 7,
+        "lastBatch": "op-1",
+        "recorded": 1699999940000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 9,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_batch_conflict"
+      }
+    },
+    {
+      "why": "a retried sequence with another operation",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 3,
+        "sequence": 1,
+        "lastEnd": 7,
+        "lastBatch": "op-1",
+        "recorded": 1699999940000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 7,
+        "operationId": "op-2"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_batch_conflict"
+      }
+    },
+    {
+      "why": "a skipped sequence",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 3,
+        "sequence": 0,
+        "lastEnd": 3,
+        "lastBatch": null,
+        "recorded": 1699999940000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 2,
+        "end": 7,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_batch_conflict"
+      }
+    },
+    {
+      "why": "an operation used again",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 3,
+        "sequence": 1,
+        "lastEnd": 3,
+        "lastBatch": "op-1",
+        "recorded": 1699999940000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 2,
+        "end": 7,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_batch_conflict"
+      }
+    },
+    {
+      "why": "the place changed",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 3,
+        "sequence": 0,
+        "lastEnd": 3,
+        "lastBatch": null,
+        "recorded": 1699999940000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": 1,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 7,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_revision_changed"
+      }
+    },
+    {
+      "why": "the place as the writer knows it",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 1,
+        "next": 3,
+        "sequence": 0,
+        "lastEnd": 3,
+        "lastBatch": null,
+        "recorded": 1699999940000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": 1,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 7,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "ack": {
+          "sequence": 1,
+          "end": 7,
+          "expiresAt": 1700000030000
+        },
+        "ranges": [
+          {
+            "href": "c.xhtml",
+            "start": 3,
+            "end": 7
+          }
+        ],
+        "time": {
+          "hour": 472222,
+          "millis": 1200,
+          "words": 1
+        }
+      }
+    },
+    {
+      "why": "too early",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 3,
+        "sequence": 0,
+        "lastEnd": 3,
+        "lastBatch": null,
+        "recorded": 1699999999951,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 7,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_batch_too_early"
+      }
+    },
+    {
+      "why": "just in time",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 3,
+        "sequence": 0,
+        "lastEnd": 3,
+        "lastBatch": null,
+        "recorded": 1699999999950,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 7,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "ack": {
+          "sequence": 1,
+          "end": 7,
+          "expiresAt": 1700000030000
+        },
+        "ranges": [
+          {
+            "href": "c.xhtml",
+            "start": 3,
+            "end": 7
+          }
+        ],
+        "time": {
+          "hour": 472222,
+          "millis": 50,
+          "words": 1
+        }
+      }
+    },
+    {
+      "why": "an end inside a surrogate pair",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 0,
+        "sequence": 0,
+        "lastEnd": 0,
+        "lastBatch": null,
+        "recorded": 1699999940000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 2,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "why": "an end before the next offset",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 7,
+        "sequence": 0,
+        "lastEnd": 7,
+        "lastBatch": null,
+        "recorded": 1699999940000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 5,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "why": "an end past the text",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 3,
+        "sequence": 0,
+        "lastEnd": 3,
+        "lastBatch": null,
+        "recorded": 1699999940000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 43,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "why": "blank text",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 3,
+        "sequence": 0,
+        "lastEnd": 3,
+        "lastBatch": null,
+        "recorded": 1699999940000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 4,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "why": "a batch joins what was read",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 20,
+        "sequence": 0,
+        "lastEnd": 3,
+        "lastBatch": null,
+        "recorded": 1699999940000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [
+        {
+          "href": "c.xhtml",
+          "start": 0,
+          "end": 20
+        },
+        {
+          "href": "c.xhtml",
+          "start": 28,
+          "end": 33
+        }
+      ],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 30,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "ack": {
+          "sequence": 1,
+          "end": 30,
+          "expiresAt": 1700000030000
+        },
+        "ranges": [
+          {
+            "href": "c.xhtml",
+            "start": 0,
+            "end": 33
+          }
+        ],
+        "time": {
+          "hour": 472222,
+          "millis": 3600,
+          "words": 3
+        }
+      }
+    },
+    {
+      "why": "a long pause is capped",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 0,
+        "sequence": 0,
+        "lastEnd": 0,
+        "lastBatch": null,
+        "recorded": 1699999400000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 42,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "ack": {
+          "sequence": 1,
+          "end": 42,
+          "expiresAt": 1700000030000
+        },
+        "ranges": [
+          {
+            "href": "c.xhtml",
+            "start": 0,
+            "end": 42
+          }
+        ],
+        "time": {
+          "hour": 472222,
+          "millis": 10800,
+          "words": 9
+        }
+      }
+    },
+    {
+      "why": "a pause is capped at the slowest speed",
+      "text": "A📖 red bird lands nearby on the old pier.",
+      "writer": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "serverEpoch": "boot",
+        "session": "phone",
+        "revision": 0,
+        "next": 0,
+        "sequence": 0,
+        "lastEnd": 0,
+        "lastBatch": null,
+        "recorded": 1699999997000,
+        "expires": 1700000010000
+      },
+      "checkpointRevision": null,
+      "ranges": [],
+      "boot": "boot",
+      "session": "phone",
+      "edition": "edition",
+      "batch": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "sequence": 1,
+        "end": 8,
+        "operationId": "op-1"
+      },
+      "now": 1700000000000,
+      "expect": {
+        "ack": {
+          "sequence": 1,
+          "end": 8,
+          "expiresAt": 1700000030000
+        },
+        "ranges": [
+          {
+            "href": "c.xhtml",
+            "start": 0,
+            "end": 8
+          }
+        ],
+        "time": {
+          "hour": 472222,
+          "millis": 2400,
+          "words": 2
+        }
+      }
+    }
+  ]
+}

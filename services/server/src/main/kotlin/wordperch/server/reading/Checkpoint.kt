@@ -16,6 +16,16 @@ import wordperch.reader.validOffsets
 internal fun deviceLabel(name: String?): String? =
     name?.trim()?.takeIf { it.isNotEmpty() && it.length <= 60 && it.none { c -> c.isISOControl() } }
 
+/**
+ * The place a reader's device opens at: [ours] when [place], the place saved most recently here or in Kavita's reader,
+ * is ours or there is none; otherwise that place, with this device's revision, so the next save still checks it.
+ */
+internal fun openedCheckpoint(ours: Checkpoint?, place: ReadPlace?): Checkpoint? = when {
+    place == null -> ours
+    ours != null && ours.href == place.href && ours.offset == place.offset -> ours
+    else -> Checkpoint(place.href, place.offset, ours?.revision ?: 0)
+}
+
 internal sealed interface CheckpointWrite {
     data class Saved(val checkpoint: Checkpoint) : CheckpointWrite
     data class Stale(val current: Checkpoint?) : CheckpointWrite

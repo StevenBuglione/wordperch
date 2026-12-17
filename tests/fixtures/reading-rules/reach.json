@@ -1,0 +1,1557 @@
+{
+  "rule": "confirmedReach, ConfirmedReach.prefix/place/view, placeAhead and countReadToPlace (reading/ReadingEvidence.kt)",
+  "cases": [
+    {
+      "why": "nothing read, nothing in scope",
+      "sections": [
+        {
+          "href": "front.xhtml",
+          "text": "For my mother, who read to me.",
+          "end": 30
+        },
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry",
+          "end": 1199
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 1599
+        }
+      ],
+      "ranges": [],
+      "checkpoint": null,
+      "expect": {
+        "index": 0,
+        "offset": 0,
+        "done": false,
+        "place": null,
+        "view": {
+          "href": null,
+          "offset": 0,
+          "done": false
+        },
+        "prefix": {
+          "front.xhtml": 0,
+          "c1.xhtml": 0,
+          "c2.xhtml": 0,
+          "c3.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "failure": "reading_place_required"
+        }
+      }
+    },
+    {
+      "why": "Start reading skips a short dedication",
+      "sections": [
+        {
+          "href": "front.xhtml",
+          "text": "For my mother, who read to me.",
+          "end": 30
+        },
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry",
+          "end": 1199
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 1599
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 1000
+        }
+      ],
+      "checkpoint": null,
+      "expect": {
+        "index": 1,
+        "offset": 1000,
+        "done": false,
+        "place": {
+          "href": "c1.xhtml",
+          "offset": 1000,
+          "at": 0,
+          "whole": false
+        },
+        "view": {
+          "href": "c1.xhtml",
+          "offset": 1000,
+          "done": false
+        },
+        "prefix": {
+          "front.xhtml": 30,
+          "c1.xhtml": 1000,
+          "c2.xhtml": 0,
+          "c3.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "failure": "reading_place_required"
+        }
+      }
+    },
+    {
+      "why": "a seek past a gap grants nothing",
+      "sections": [
+        {
+          "href": "front.xhtml",
+          "text": "For my mother, who read to me.",
+          "end": 30
+        },
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry",
+          "end": 1199
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 1599
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 1000
+        },
+        {
+          "href": "c3.xhtml",
+          "start": 0,
+          "end": 600
+        }
+      ],
+      "checkpoint": null,
+      "expect": {
+        "index": 1,
+        "offset": 1000,
+        "done": false,
+        "place": {
+          "href": "c1.xhtml",
+          "offset": 1000,
+          "at": 0,
+          "whole": false
+        },
+        "view": {
+          "href": "c1.xhtml",
+          "offset": 1000,
+          "done": false
+        },
+        "prefix": {
+          "front.xhtml": 30,
+          "c1.xhtml": 1000,
+          "c2.xhtml": 0,
+          "c3.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "failure": "reading_place_required"
+        }
+      }
+    },
+    {
+      "why": "reading on closes the gap",
+      "sections": [
+        {
+          "href": "front.xhtml",
+          "text": "For my mother, who read to me.",
+          "end": 30
+        },
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry",
+          "end": 1199
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 1599
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 1399
+        },
+        {
+          "href": "c2.xhtml",
+          "start": 0,
+          "end": 1199
+        },
+        {
+          "href": "c3.xhtml",
+          "start": 0,
+          "end": 600
+        }
+      ],
+      "checkpoint": null,
+      "expect": {
+        "index": 3,
+        "offset": 600,
+        "done": false,
+        "place": {
+          "href": "c3.xhtml",
+          "offset": 600,
+          "at": 0,
+          "whole": false
+        },
+        "view": {
+          "href": "c3.xhtml",
+          "offset": 600,
+          "done": false
+        },
+        "prefix": {
+          "front.xhtml": 30,
+          "c1.xhtml": 1399,
+          "c2.xhtml": 1199,
+          "c3.xhtml": 600,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "failure": "reading_place_required"
+        }
+      }
+    },
+    {
+      "why": "a long prologue before the first read section is not front matter",
+      "sections": [
+        {
+          "href": "p.xhtml",
+          "text": "prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue prologue",
+          "end": 3599
+        },
+        {
+          "href": "c1.xhtml",
+          "text": "Edda woke early.",
+          "end": 16
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 16
+        }
+      ],
+      "checkpoint": null,
+      "expect": {
+        "index": 0,
+        "offset": 0,
+        "done": false,
+        "place": null,
+        "view": {
+          "href": null,
+          "offset": 0,
+          "done": false
+        },
+        "prefix": {
+          "p.xhtml": 0,
+          "c1.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "failure": "reading_place_required"
+        }
+      }
+    },
+    {
+      "why": "300 words is front matter",
+      "sections": [
+        {
+          "href": "dedication.xhtml",
+          "text": "to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to",
+          "end": 899
+        },
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 50
+        }
+      ],
+      "checkpoint": null,
+      "expect": {
+        "index": 1,
+        "offset": 50,
+        "done": false,
+        "place": {
+          "href": "c1.xhtml",
+          "offset": 50,
+          "at": 0,
+          "whole": false
+        },
+        "view": {
+          "href": "c1.xhtml",
+          "offset": 50,
+          "done": false
+        },
+        "prefix": {
+          "dedication.xhtml": 899,
+          "c1.xhtml": 50,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "failure": "reading_place_required"
+        }
+      }
+    },
+    {
+      "why": "301 words is not",
+      "sections": [
+        {
+          "href": "dedication.xhtml",
+          "text": "to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to to",
+          "end": 902
+        },
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 50
+        }
+      ],
+      "checkpoint": null,
+      "expect": {
+        "index": 0,
+        "offset": 0,
+        "done": false,
+        "place": null,
+        "view": {
+          "href": null,
+          "offset": 0,
+          "done": false
+        },
+        "prefix": {
+          "dedication.xhtml": 0,
+          "c1.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "failure": "reading_place_required"
+        }
+      }
+    },
+    {
+      "why": "two short sections before the first read one are both passed",
+      "sections": [
+        {
+          "href": "front.xhtml",
+          "text": "For my mother, who read to me.",
+          "end": 30
+        },
+        {
+          "href": "copyright.xhtml",
+          "text": "For my mother, who read to me.",
+          "end": 30
+        },
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 70
+        }
+      ],
+      "checkpoint": null,
+      "expect": {
+        "index": 2,
+        "offset": 70,
+        "done": false,
+        "place": {
+          "href": "c1.xhtml",
+          "offset": 70,
+          "at": 0,
+          "whole": false
+        },
+        "view": {
+          "href": "c1.xhtml",
+          "offset": 70,
+          "done": false
+        },
+        "prefix": {
+          "front.xhtml": 30,
+          "copyright.xhtml": 30,
+          "c1.xhtml": 70,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "failure": "reading_place_required"
+        }
+      }
+    },
+    {
+      "why": "a short section after the first read one must be read",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        },
+        {
+          "href": "front.xhtml",
+          "text": "For my mother, who read to me.",
+          "end": 30
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry",
+          "end": 1199
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 1399
+        },
+        {
+          "href": "c2.xhtml",
+          "start": 0,
+          "end": 70
+        }
+      ],
+      "checkpoint": null,
+      "expect": {
+        "index": 1,
+        "offset": 0,
+        "done": false,
+        "place": {
+          "href": "front.xhtml",
+          "offset": 0,
+          "at": 0,
+          "whole": false
+        },
+        "view": {
+          "href": "front.xhtml",
+          "offset": 0,
+          "done": false
+        },
+        "prefix": {
+          "c1.xhtml": 1399,
+          "front.xhtml": 0,
+          "c2.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "failure": "reading_place_required"
+        }
+      }
+    },
+    {
+      "why": "the first read section touched only past its start",
+      "sections": [
+        {
+          "href": "front.xhtml",
+          "text": "For my mother, who read to me.",
+          "end": 30
+        },
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry",
+          "end": 1199
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 1599
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 10,
+          "end": 50
+        }
+      ],
+      "checkpoint": null,
+      "expect": {
+        "index": 1,
+        "offset": 0,
+        "done": false,
+        "place": {
+          "href": "c1.xhtml",
+          "offset": 0,
+          "at": 0,
+          "whole": false
+        },
+        "view": {
+          "href": "c1.xhtml",
+          "offset": 0,
+          "done": false
+        },
+        "prefix": {
+          "front.xhtml": 30,
+          "c1.xhtml": 0,
+          "c2.xhtml": 0,
+          "c3.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "failure": "reading_place_required"
+        }
+      }
+    },
+    {
+      "why": "front matter the reader touched is not passed",
+      "sections": [
+        {
+          "href": "front.xhtml",
+          "text": "For my mother, who read to me.",
+          "end": 30
+        },
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry",
+          "end": 1199
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 1599
+        }
+      ],
+      "ranges": [
+        {
+          "href": "front.xhtml",
+          "start": 5,
+          "end": 10
+        },
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 70
+        }
+      ],
+      "checkpoint": null,
+      "expect": {
+        "index": 0,
+        "offset": 0,
+        "done": false,
+        "place": null,
+        "view": {
+          "href": null,
+          "offset": 0,
+          "done": false
+        },
+        "prefix": {
+          "front.xhtml": 0,
+          "c1.xhtml": 0,
+          "c2.xhtml": 0,
+          "c3.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "failure": "reading_place_required"
+        }
+      }
+    },
+    {
+      "why": "everything read",
+      "sections": [
+        {
+          "href": "front.xhtml",
+          "text": "For my mother, who read to me.",
+          "end": 30
+        },
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        }
+      ],
+      "ranges": [
+        {
+          "href": "front.xhtml",
+          "start": 0,
+          "end": 30
+        },
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 1399
+        }
+      ],
+      "checkpoint": null,
+      "expect": {
+        "index": 2,
+        "offset": 0,
+        "done": true,
+        "place": {
+          "href": "c1.xhtml",
+          "offset": 1399,
+          "at": 0,
+          "whole": true
+        },
+        "view": {
+          "href": "c1.xhtml",
+          "offset": 1399,
+          "done": true
+        },
+        "prefix": {
+          "front.xhtml": 30,
+          "c1.xhtml": 1399,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "failure": "reading_place_required"
+        }
+      }
+    },
+    {
+      "why": "a range past the blocks' end passes the section",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 100
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry",
+          "end": 1199
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 200
+        }
+      ],
+      "checkpoint": null,
+      "expect": {
+        "index": 1,
+        "offset": 0,
+        "done": false,
+        "place": {
+          "href": "c2.xhtml",
+          "offset": 0,
+          "at": 0,
+          "whole": false
+        },
+        "view": {
+          "href": "c2.xhtml",
+          "offset": 0,
+          "done": false
+        },
+        "prefix": {
+          "c1.xhtml": 100,
+          "c2.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "failure": "reading_place_required"
+        }
+      }
+    },
+    {
+      "why": "an empty section is passed; one without blocks isn't a section",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        },
+        {
+          "href": "blank.xhtml",
+          "text": "",
+          "end": 0
+        },
+        {
+          "href": "art.xhtml",
+          "text": "",
+          "end": null
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry",
+          "end": 1199
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 1399
+        },
+        {
+          "href": "c2.xhtml",
+          "start": 0,
+          "end": 9
+        }
+      ],
+      "checkpoint": null,
+      "expect": {
+        "index": 2,
+        "offset": 9,
+        "done": false,
+        "place": {
+          "href": "c2.xhtml",
+          "offset": 9,
+          "at": 0,
+          "whole": false
+        },
+        "view": {
+          "href": "c2.xhtml",
+          "offset": 9,
+          "done": false
+        },
+        "prefix": {
+          "c1.xhtml": 1399,
+          "blank.xhtml": 0,
+          "art.xhtml": 0,
+          "c2.xhtml": 9,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "failure": "reading_place_required"
+        }
+      }
+    },
+    {
+      "why": "an edition with no sections",
+      "sections": [],
+      "ranges": [],
+      "checkpoint": null,
+      "expect": {
+        "index": 0,
+        "offset": 0,
+        "done": true,
+        "place": null,
+        "view": {
+          "href": null,
+          "offset": 0,
+          "done": false
+        },
+        "prefix": {
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "failure": "reading_place_required"
+        }
+      }
+    },
+    {
+      "why": "a place in a later section is ahead",
+      "sections": [
+        {
+          "href": "front.xhtml",
+          "text": "For my mother, who read to me.",
+          "end": 30
+        },
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry",
+          "end": 1199
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 1599
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 1000
+        }
+      ],
+      "checkpoint": {
+        "href": "c2.xhtml",
+        "offset": 400
+      },
+      "expect": {
+        "index": 1,
+        "offset": 1000,
+        "done": false,
+        "place": {
+          "href": "c1.xhtml",
+          "offset": 1000,
+          "at": 0,
+          "whole": false
+        },
+        "view": {
+          "href": "c1.xhtml",
+          "offset": 1000,
+          "done": false
+        },
+        "prefix": {
+          "front.xhtml": 30,
+          "c1.xhtml": 1000,
+          "c2.xhtml": 0,
+          "c3.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": true,
+        "readToPlace": {
+          "view": {
+            "href": "c2.xhtml",
+            "offset": 400,
+            "done": false
+          },
+          "ranges": [
+            {
+              "href": "c1.xhtml",
+              "start": 0,
+              "end": 1399
+            },
+            {
+              "href": "c2.xhtml",
+              "start": 0,
+              "end": 400
+            },
+            {
+              "href": "front.xhtml",
+              "start": 0,
+              "end": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "why": "a place 201 units on is ahead",
+      "sections": [
+        {
+          "href": "front.xhtml",
+          "text": "For my mother, who read to me.",
+          "end": 30
+        },
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry",
+          "end": 1199
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 1599
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 1000
+        }
+      ],
+      "checkpoint": {
+        "href": "c1.xhtml",
+        "offset": 1201
+      },
+      "expect": {
+        "index": 1,
+        "offset": 1000,
+        "done": false,
+        "place": {
+          "href": "c1.xhtml",
+          "offset": 1000,
+          "at": 0,
+          "whole": false
+        },
+        "view": {
+          "href": "c1.xhtml",
+          "offset": 1000,
+          "done": false
+        },
+        "prefix": {
+          "front.xhtml": 30,
+          "c1.xhtml": 1000,
+          "c2.xhtml": 0,
+          "c3.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": true,
+        "readToPlace": {
+          "view": {
+            "href": "c1.xhtml",
+            "offset": 1201,
+            "done": false
+          },
+          "ranges": [
+            {
+              "href": "c1.xhtml",
+              "start": 0,
+              "end": 1201
+            },
+            {
+              "href": "front.xhtml",
+              "start": 0,
+              "end": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "why": "a place 200 units on is not",
+      "sections": [
+        {
+          "href": "front.xhtml",
+          "text": "For my mother, who read to me.",
+          "end": 30
+        },
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry",
+          "end": 1199
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 1599
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 1000
+        }
+      ],
+      "checkpoint": {
+        "href": "c1.xhtml",
+        "offset": 1200
+      },
+      "expect": {
+        "index": 1,
+        "offset": 1000,
+        "done": false,
+        "place": {
+          "href": "c1.xhtml",
+          "offset": 1000,
+          "at": 0,
+          "whole": false
+        },
+        "view": {
+          "href": "c1.xhtml",
+          "offset": 1000,
+          "done": false
+        },
+        "prefix": {
+          "front.xhtml": 30,
+          "c1.xhtml": 1000,
+          "c2.xhtml": 0,
+          "c3.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "view": {
+            "href": "c1.xhtml",
+            "offset": 1200,
+            "done": false
+          },
+          "ranges": [
+            {
+              "href": "c1.xhtml",
+              "start": 0,
+              "end": 1200
+            },
+            {
+              "href": "front.xhtml",
+              "start": 0,
+              "end": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "why": "a place behind the reach",
+      "sections": [
+        {
+          "href": "front.xhtml",
+          "text": "For my mother, who read to me.",
+          "end": 30
+        },
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry",
+          "end": 1199
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 1599
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 1000
+        },
+        {
+          "href": "c2.xhtml",
+          "start": 0,
+          "end": 50
+        }
+      ],
+      "checkpoint": {
+        "href": "c1.xhtml",
+        "offset": 30
+      },
+      "expect": {
+        "index": 1,
+        "offset": 1000,
+        "done": false,
+        "place": {
+          "href": "c1.xhtml",
+          "offset": 1000,
+          "at": 0,
+          "whole": false
+        },
+        "view": {
+          "href": "c1.xhtml",
+          "offset": 1000,
+          "done": false
+        },
+        "prefix": {
+          "front.xhtml": 30,
+          "c1.xhtml": 1000,
+          "c2.xhtml": 0,
+          "c3.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "view": {
+            "href": "c1.xhtml",
+            "offset": 1000,
+            "done": false
+          },
+          "ranges": [
+            {
+              "href": "c1.xhtml",
+              "start": 0,
+              "end": 1000
+            },
+            {
+              "href": "c2.xhtml",
+              "start": 0,
+              "end": 50
+            },
+            {
+              "href": "front.xhtml",
+              "start": 0,
+              "end": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "why": "nothing read and a place in the first section",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry",
+          "end": 1199
+        }
+      ],
+      "ranges": [],
+      "checkpoint": {
+        "href": "c1.xhtml",
+        "offset": 201
+      },
+      "expect": {
+        "index": 0,
+        "offset": 0,
+        "done": false,
+        "place": null,
+        "view": {
+          "href": null,
+          "offset": 0,
+          "done": false
+        },
+        "prefix": {
+          "c1.xhtml": 0,
+          "c2.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": true,
+        "readToPlace": {
+          "view": {
+            "href": "c1.xhtml",
+            "offset": 201,
+            "done": false
+          },
+          "ranges": [
+            {
+              "href": "c1.xhtml",
+              "start": 0,
+              "end": 201
+            }
+          ]
+        }
+      }
+    },
+    {
+      "why": "read to a place merges with what was read",
+      "sections": [
+        {
+          "href": "front.xhtml",
+          "text": "For my mother, who read to me.",
+          "end": 30
+        },
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry",
+          "end": 1199
+        },
+        {
+          "href": "c3.xhtml",
+          "text": "compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass compass",
+          "end": 1599
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 10,
+          "end": 50
+        },
+        {
+          "href": "c2.xhtml",
+          "start": 100,
+          "end": 900
+        }
+      ],
+      "checkpoint": {
+        "href": "c2.xhtml",
+        "offset": 700
+      },
+      "expect": {
+        "index": 1,
+        "offset": 0,
+        "done": false,
+        "place": {
+          "href": "c1.xhtml",
+          "offset": 0,
+          "at": 0,
+          "whole": false
+        },
+        "view": {
+          "href": "c1.xhtml",
+          "offset": 0,
+          "done": false
+        },
+        "prefix": {
+          "front.xhtml": 30,
+          "c1.xhtml": 0,
+          "c2.xhtml": 0,
+          "c3.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": true,
+        "readToPlace": {
+          "view": {
+            "href": "c2.xhtml",
+            "offset": 900,
+            "done": false
+          },
+          "ranges": [
+            {
+              "href": "c1.xhtml",
+              "start": 0,
+              "end": 1399
+            },
+            {
+              "href": "c2.xhtml",
+              "start": 0,
+              "end": 900
+            },
+            {
+              "href": "front.xhtml",
+              "start": 0,
+              "end": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "why": "a place inside a surrogate pair stops before it",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        },
+        {
+          "href": "e.xhtml",
+          "text": "A📖 red bird. 👩‍🚀 lands.",
+          "end": 26
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 20
+        }
+      ],
+      "checkpoint": {
+        "href": "e.xhtml",
+        "offset": 2
+      },
+      "expect": {
+        "index": 0,
+        "offset": 20,
+        "done": false,
+        "place": {
+          "href": "c1.xhtml",
+          "offset": 20,
+          "at": 0,
+          "whole": false
+        },
+        "view": {
+          "href": "c1.xhtml",
+          "offset": 20,
+          "done": false
+        },
+        "prefix": {
+          "c1.xhtml": 20,
+          "e.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": true,
+        "readToPlace": {
+          "view": {
+            "href": "e.xhtml",
+            "offset": 1,
+            "done": false
+          },
+          "ranges": [
+            {
+              "href": "c1.xhtml",
+              "start": 0,
+              "end": 1399
+            },
+            {
+              "href": "e.xhtml",
+              "start": 0,
+              "end": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "why": "a place past its section's end stops at the end",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        },
+        {
+          "href": "e.xhtml",
+          "text": "A📖 red bird. 👩‍🚀 lands.",
+          "end": 26
+        }
+      ],
+      "ranges": [],
+      "checkpoint": {
+        "href": "e.xhtml",
+        "offset": 9999
+      },
+      "expect": {
+        "index": 0,
+        "offset": 0,
+        "done": false,
+        "place": null,
+        "view": {
+          "href": null,
+          "offset": 0,
+          "done": false
+        },
+        "prefix": {
+          "c1.xhtml": 0,
+          "e.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": true,
+        "readToPlace": {
+          "view": {
+            "href": "e.xhtml",
+            "offset": 26,
+            "done": true
+          },
+          "ranges": [
+            {
+              "href": "c1.xhtml",
+              "start": 0,
+              "end": 1399
+            },
+            {
+              "href": "e.xhtml",
+              "start": 0,
+              "end": 26
+            }
+          ]
+        }
+      }
+    },
+    {
+      "why": "a blank start before the place is not counted",
+      "sections": [
+        {
+          "href": "s.xhtml",
+          "text": "   \n\nThen.",
+          "end": 10
+        },
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        }
+      ],
+      "ranges": [],
+      "checkpoint": {
+        "href": "s.xhtml",
+        "offset": 3
+      },
+      "expect": {
+        "index": 0,
+        "offset": 0,
+        "done": false,
+        "place": null,
+        "view": {
+          "href": null,
+          "offset": 0,
+          "done": false
+        },
+        "prefix": {
+          "s.xhtml": 0,
+          "c1.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "view": {
+            "href": null,
+            "offset": 0,
+            "done": false
+          },
+          "ranges": []
+        }
+      }
+    },
+    {
+      "why": "a place in no section of the edition counts the whole book",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry ferry",
+          "end": 1199
+        }
+      ],
+      "ranges": [],
+      "checkpoint": {
+        "href": "gone.xhtml",
+        "offset": 5
+      },
+      "expect": {
+        "index": 0,
+        "offset": 0,
+        "done": false,
+        "place": null,
+        "view": {
+          "href": null,
+          "offset": 0,
+          "done": false
+        },
+        "prefix": {
+          "c1.xhtml": 0,
+          "c2.xhtml": 0,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "view": {
+            "href": "c2.xhtml",
+            "offset": 1199,
+            "done": true
+          },
+          "ranges": [
+            {
+              "href": "c1.xhtml",
+              "start": 0,
+              "end": 1399
+            },
+            {
+              "href": "c2.xhtml",
+              "start": 0,
+              "end": 1199
+            }
+          ]
+        }
+      }
+    },
+    {
+      "why": "a book read through with a place",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor harbor",
+          "end": 1399
+        }
+      ],
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 1399
+        }
+      ],
+      "checkpoint": {
+        "href": "c1.xhtml",
+        "offset": 9
+      },
+      "expect": {
+        "index": 1,
+        "offset": 0,
+        "done": true,
+        "place": {
+          "href": "c1.xhtml",
+          "offset": 1399,
+          "at": 0,
+          "whole": true
+        },
+        "view": {
+          "href": "c1.xhtml",
+          "offset": 1399,
+          "done": true
+        },
+        "prefix": {
+          "c1.xhtml": 1399,
+          "missing.xhtml": 0
+        },
+        "placeAhead": false,
+        "readToPlace": {
+          "view": {
+            "href": "c1.xhtml",
+            "offset": 1399,
+            "done": true
+          },
+          "ranges": [
+            {
+              "href": "c1.xhtml",
+              "start": 0,
+              "end": 1399
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

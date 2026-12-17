@@ -1,0 +1,849 @@
+{
+  "rule": "deviceLabel, checkpointPreconditions and saveCheckpoint (reading/Checkpoint.kt, reading/ReadingRoutes.kt)",
+  "deviceLabel": [
+    {
+      "name": null,
+      "expect": null
+    },
+    {
+      "name": "",
+      "expect": null
+    },
+    {
+      "name": "   ",
+      "expect": null
+    },
+    {
+      "name": " Pixel 9 ",
+      "expect": "Pixel 9"
+    },
+    {
+      "name": "Living room TV",
+      "expect": "Living room TV"
+    },
+    {
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expect": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expect": null
+    },
+    {
+      "name": "📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖",
+      "expect": "📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖"
+    },
+    {
+      "name": "📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖📖",
+      "expect": null
+    },
+    {
+      "name": "Two\nlines",
+      "expect": null
+    },
+    {
+      "name": "Tab\there",
+      "expect": null
+    },
+    {
+      "name": "Del",
+      "expect": null
+    },
+    {
+      "name": "C1",
+      "expect": null
+    },
+    {
+      "name": " Phone　",
+      "expect": "Phone"
+    },
+    {
+      "name": "\u001fUnit sep",
+      "expect": "Unit sep"
+    },
+    {
+      "name": "​Zero width",
+      "expect": "​Zero width"
+    }
+  ],
+  "preconditions": [
+    {
+      "ifMatch": null,
+      "ifNoneMatch": "*",
+      "idempotencyKey": "op-0000000000000001",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": 0
+    },
+    {
+      "ifMatch": "\"1\"",
+      "ifNoneMatch": null,
+      "idempotencyKey": "op-0000000000000001",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": 1
+    },
+    {
+      "ifMatch": "\"2147483647\"",
+      "ifNoneMatch": null,
+      "idempotencyKey": "op-0000000000000001",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": 2147483647
+    },
+    {
+      "ifMatch": "\"2147483648\"",
+      "ifNoneMatch": null,
+      "idempotencyKey": "op-0000000000000001",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": null
+    },
+    {
+      "ifMatch": "\"9999999999\"",
+      "ifNoneMatch": null,
+      "idempotencyKey": "op-0000000000000001",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": null
+    },
+    {
+      "ifMatch": "\"12345678901\"",
+      "ifNoneMatch": null,
+      "idempotencyKey": "op-0000000000000001",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": null
+    },
+    {
+      "ifMatch": "\"0\"",
+      "ifNoneMatch": null,
+      "idempotencyKey": "op-0000000000000001",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": null
+    },
+    {
+      "ifMatch": "\"01\"",
+      "ifNoneMatch": null,
+      "idempotencyKey": "op-0000000000000001",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": null
+    },
+    {
+      "ifMatch": "1",
+      "ifNoneMatch": null,
+      "idempotencyKey": "op-0000000000000001",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": null
+    },
+    {
+      "ifMatch": "W/\"1\"",
+      "ifNoneMatch": null,
+      "idempotencyKey": "op-0000000000000001",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": null
+    },
+    {
+      "ifMatch": "\"1\"",
+      "ifNoneMatch": "*",
+      "idempotencyKey": "op-0000000000000001",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": null
+    },
+    {
+      "ifMatch": null,
+      "ifNoneMatch": null,
+      "idempotencyKey": "op-0000000000000001",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": null
+    },
+    {
+      "ifMatch": null,
+      "ifNoneMatch": "\"1\"",
+      "idempotencyKey": "op-0000000000000001",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": null
+    },
+    {
+      "ifMatch": "*",
+      "ifNoneMatch": null,
+      "idempotencyKey": "op-0000000000000001",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": null
+    },
+    {
+      "ifMatch": null,
+      "ifNoneMatch": "*",
+      "idempotencyKey": null,
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": null
+    },
+    {
+      "ifMatch": null,
+      "ifNoneMatch": "*",
+      "idempotencyKey": "short-key-15chr",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": null
+    },
+    {
+      "ifMatch": null,
+      "ifNoneMatch": "*",
+      "idempotencyKey": "aaaaaaaaaaaaaaaa",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": 0
+    },
+    {
+      "ifMatch": null,
+      "ifNoneMatch": "*",
+      "idempotencyKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": 0
+    },
+    {
+      "ifMatch": null,
+      "ifNoneMatch": "*",
+      "idempotencyKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": null
+    },
+    {
+      "ifMatch": null,
+      "ifNoneMatch": "*",
+      "idempotencyKey": "op.0000000000000001",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "expect": null
+    },
+    {
+      "ifMatch": null,
+      "ifNoneMatch": "*",
+      "idempotencyKey": "op-0000000000000001",
+      "reader": null,
+      "expect": null
+    },
+    {
+      "ifMatch": null,
+      "ifNoneMatch": "*",
+      "idempotencyKey": "op-0000000000000001",
+      "reader": "0F8FAD5B-D9CB-469F-A165-70867728950E",
+      "expect": null
+    },
+    {
+      "ifMatch": null,
+      "ifNoneMatch": "*",
+      "idempotencyKey": "op-0000000000000001",
+      "reader": "0f8fad5bd9cb469fa16570867728950e",
+      "expect": null
+    },
+    {
+      "ifMatch": null,
+      "ifNoneMatch": "*",
+      "idempotencyKey": "op-0000000000000001",
+      "reader": "0f8fad5b-d9cb-469f-a165-70867728950e ",
+      "expect": null
+    }
+  ],
+  "save": [
+    {
+      "why": "a first save",
+      "receipt": null,
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": null,
+      "expected": 0,
+      "request": {
+        "href": "c.xhtml",
+        "offset": 4,
+        "device": " Pixel 9 "
+      },
+      "expect": {
+        "saved": {
+          "href": "c.xhtml",
+          "offset": 4,
+          "revision": 1,
+          "savedBy": "Pixel 9",
+          "savedAt": null
+        },
+        "written": true
+      }
+    },
+    {
+      "why": "a save on the current revision",
+      "receipt": null,
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": {
+        "href": "other.xhtml",
+        "offset": 3,
+        "revision": 3,
+        "savedBy": "Old phone",
+        "savedAt": 5
+      },
+      "expected": 3,
+      "request": {
+        "href": "c.xhtml",
+        "offset": 0,
+        "device": null
+      },
+      "expect": {
+        "saved": {
+          "href": "c.xhtml",
+          "offset": 0,
+          "revision": 4,
+          "savedBy": null,
+          "savedAt": null
+        },
+        "written": true
+      }
+    },
+    {
+      "why": "a stale save",
+      "receipt": null,
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": {
+        "href": "other.xhtml",
+        "offset": 3,
+        "revision": 3,
+        "savedBy": "Old phone",
+        "savedAt": 5
+      },
+      "expected": 2,
+      "request": {
+        "href": "c.xhtml",
+        "offset": 4,
+        "device": null
+      },
+      "expect": {
+        "stale": {
+          "href": "other.xhtml",
+          "offset": 3,
+          "revision": 3,
+          "savedBy": "Old phone",
+          "savedAt": 5
+        }
+      }
+    },
+    {
+      "why": "a first save when there is a place",
+      "receipt": null,
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": {
+        "href": "other.xhtml",
+        "offset": 3,
+        "revision": 1,
+        "savedBy": "Old phone",
+        "savedAt": 5
+      },
+      "expected": 0,
+      "request": {
+        "href": "c.xhtml",
+        "offset": 4,
+        "device": null
+      },
+      "expect": {
+        "stale": {
+          "href": "other.xhtml",
+          "offset": 3,
+          "revision": 1,
+          "savedBy": "Old phone",
+          "savedAt": 5
+        }
+      }
+    },
+    {
+      "why": "a save expecting a place there isn't",
+      "receipt": null,
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": null,
+      "expected": 1,
+      "request": {
+        "href": "c.xhtml",
+        "offset": 4,
+        "device": null
+      },
+      "expect": {
+        "stale": null
+      }
+    },
+    {
+      "why": "the same operation again",
+      "receipt": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "offset": 4,
+        "expectedRevision": 0,
+        "revision": 1
+      },
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": {
+        "href": "other.xhtml",
+        "offset": 3,
+        "revision": 1,
+        "savedBy": "Old phone",
+        "savedAt": 5
+      },
+      "expected": 0,
+      "request": {
+        "href": "c.xhtml",
+        "offset": 4,
+        "device": "Pixel"
+      },
+      "expect": {
+        "saved": {
+          "href": "c.xhtml",
+          "offset": 4,
+          "revision": 1,
+          "savedBy": null,
+          "savedAt": null
+        },
+        "written": false
+      }
+    },
+    {
+      "why": "the same operation for another place",
+      "receipt": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "offset": 4,
+        "expectedRevision": 0,
+        "revision": 1
+      },
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": null,
+      "expected": 0,
+      "request": {
+        "href": "c.xhtml",
+        "offset": 5,
+        "device": null
+      },
+      "expect": {
+        "conflict": true
+      }
+    },
+    {
+      "why": "the same operation for another edition",
+      "receipt": {
+        "edition": "other",
+        "href": "c.xhtml",
+        "offset": 4,
+        "expectedRevision": 0,
+        "revision": 1
+      },
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": null,
+      "expected": 0,
+      "request": {
+        "href": "c.xhtml",
+        "offset": 4,
+        "device": null
+      },
+      "expect": {
+        "conflict": true
+      }
+    },
+    {
+      "why": "the same operation for another href",
+      "receipt": {
+        "edition": "edition",
+        "href": "x.xhtml",
+        "offset": 4,
+        "expectedRevision": 0,
+        "revision": 1
+      },
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": null,
+      "expected": 0,
+      "request": {
+        "href": "c.xhtml",
+        "offset": 4,
+        "device": null
+      },
+      "expect": {
+        "conflict": true
+      }
+    },
+    {
+      "why": "the same operation on another revision",
+      "receipt": {
+        "edition": "edition",
+        "href": "c.xhtml",
+        "offset": 4,
+        "expectedRevision": 0,
+        "revision": 1
+      },
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": null,
+      "expected": 1,
+      "request": {
+        "href": "c.xhtml",
+        "offset": 4,
+        "device": null
+      },
+      "expect": {
+        "conflict": true
+      }
+    },
+    {
+      "why": "a section the edition hasn't",
+      "receipt": null,
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": null,
+      "expected": 0,
+      "request": {
+        "href": "missing.xhtml",
+        "offset": 0,
+        "device": null
+      },
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "why": "a stale save to a missing section",
+      "receipt": null,
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": null,
+      "expected": 1,
+      "request": {
+        "href": "missing.xhtml",
+        "offset": 0,
+        "device": null
+      },
+      "expect": {
+        "stale": null
+      }
+    },
+    {
+      "why": "inside a surrogate pair",
+      "receipt": null,
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": null,
+      "expected": 0,
+      "request": {
+        "href": "c.xhtml",
+        "offset": 2,
+        "device": null
+      },
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "why": "at the very end",
+      "receipt": null,
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": null,
+      "expected": 0,
+      "request": {
+        "href": "c.xhtml",
+        "offset": 13,
+        "device": null
+      },
+      "expect": {
+        "saved": {
+          "href": "c.xhtml",
+          "offset": 13,
+          "revision": 1,
+          "savedBy": null,
+          "savedAt": null
+        },
+        "written": true
+      }
+    },
+    {
+      "why": "past the end",
+      "receipt": null,
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": null,
+      "expected": 0,
+      "request": {
+        "href": "c.xhtml",
+        "offset": 14,
+        "device": null
+      },
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "why": "negative",
+      "receipt": null,
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": null,
+      "expected": 0,
+      "request": {
+        "href": "c.xhtml",
+        "offset": -1,
+        "device": null
+      },
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "why": "an empty section",
+      "receipt": null,
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "",
+          "end": 0
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": null,
+      "expected": 0,
+      "request": {
+        "href": "c.xhtml",
+        "offset": 0,
+        "device": null
+      },
+      "expect": {
+        "saved": {
+          "href": "c.xhtml",
+          "offset": 0,
+          "revision": 1,
+          "savedBy": null,
+          "savedAt": null
+        },
+        "written": true
+      }
+    },
+    {
+      "why": "the last revision there is",
+      "receipt": null,
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": {
+        "href": "other.xhtml",
+        "offset": 3,
+        "revision": 2147483647,
+        "savedBy": "Old phone",
+        "savedAt": 5
+      },
+      "expected": 2147483647,
+      "request": {
+        "href": "c.xhtml",
+        "offset": 4,
+        "device": null
+      },
+      "expect": {
+        "conflict": true
+      }
+    },
+    {
+      "why": "a device name that can't be shown",
+      "receipt": null,
+      "sections": [
+        {
+          "href": "c.xhtml",
+          "text": "A📖 red bird.",
+          "end": 13
+        },
+        {
+          "href": "other.xhtml",
+          "text": "Other.",
+          "end": 6
+        }
+      ],
+      "current": null,
+      "expected": 0,
+      "request": {
+        "href": "c.xhtml",
+        "offset": 4,
+        "device": "Two\nlines"
+      },
+      "expect": {
+        "saved": {
+          "href": "c.xhtml",
+          "offset": 4,
+          "revision": 1,
+          "savedBy": null,
+          "savedAt": null
+        },
+        "written": true
+      }
+    }
+  ]
+}
