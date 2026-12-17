@@ -110,7 +110,17 @@ internal class JobRun internal constructor(
  * report progress or finish. A restart finds the rows a dead process left running and puts them back in the queue, so
  * they resume from their checkpoint; one that keeps being interrupted stops after [MAX_ATTEMPTS] runs and says so.
  */
-internal class Jobs(private val store: Store, private val clock: Clock = Clock.systemUTC()) : AutoCloseable {
+internal class Jobs(
+    private val store: Store,
+    private val clock: Clock = Clock.systemUTC(),
+    /**
+     * Jobs another process runs (S14, the front door's `WORDPERCH_KOTLIN_OFF`): by kind, an SQL condition on the
+     * `server_job` row that holds for them. They are queued, listed and controlled here, but this queue never claims
+     * one, and at start it leaves one running alone: that run may be the other process's, and putting it back would
+     * run it twice.
+     */
+    private val elsewhere: Map<String, String> = emptyMap(),
+) : AutoCloseable {
     private val log = LoggerFactory.getLogger(Jobs::class.java)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val kinds = ConcurrentHashMap<String, JobKind>()
@@ -371,7 +381,7 @@ internal class Jobs(private val store: Store, private val clock: Clock = Clock.s
 
     private fun claim(kind: JobKind): JobRun? = store.transaction { db ->
         val row = db.prepareStatement("""
-            SELECT id, subject, principal_id, checkpoint, done FROM server_job WHERE state='queued' AND kind=?
+            SELECT id, subject, principal_id, checkpoint, done FROM server_job WHERE state='queued' AND kind=?${elsewhere[kind.id]?.let { " AND NOT ($it)" }.orEmpty()}
             ORDER BY position, created_at LIMIT 1
         """).use {
             it.setString(1, kind.id)
@@ -421,16 +431,21 @@ internal class Jobs(private val store: Store, private val clock: Clock = Clock.s
         }
     }
 
-    /** What a process that died mid-run left running goes back in the queue, unless it keeps dying there. */
+    /**
+     * What a process that died mid-run left running goes back in the queue, unless it keeps dying there. Only kinds this
+     * process runs: a job run [elsewhere] may be running there now.
+     */
     private fun recover() = store.transaction { db ->
+        val others = elsewhere.values.joinToString("") { " AND NOT (kind=? AND ($it))" }
         db.prepareStatement("""
             UPDATE server_job SET run_token=NULL,
                 state=CASE WHEN attempts >= ? THEN 'failed' ELSE 'queued' END,
                 failure=CASE WHEN attempts >= ? THEN 'interrupted_repeatedly' END,
                 finished_at=CASE WHEN attempts >= ? THEN ? END
-            WHERE state='running'
+            WHERE state='running'$others
         """).use {
             it.setInt(1, MAX_ATTEMPTS); it.setInt(2, MAX_ATTEMPTS); it.setInt(3, MAX_ATTEMPTS); it.setLong(4, clock.instant().epochSecond)
+            elsewhere.keys.forEachIndexed { i, kind -> it.setString(5 + i, kind) }
             val count = it.executeUpdate()
             if (count > 0) log.info("Resuming {} interrupted job(s)", count)
         }

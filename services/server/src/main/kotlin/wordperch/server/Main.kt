@@ -384,7 +384,7 @@ internal fun Application.wordperch(
 ) {
     // The job queue (#150): a restart resumes what the last process left running. Behind the front door, it may run
     // the queue instead (S14): then this process still records and controls jobs, and runs none.
-    val jobs = wordperch.server.jobs.Jobs(store)
+    val jobs = wordperch.server.jobs.Jobs(store, elsewhere = KotlinRunners.elsewhere(off))
     jobs.register(wordperch.server.ops.BackupJobKind(store, backups))
     setup?.jobs = jobs
     if (starts(KotlinRunner.JOBS, off)) jobs.start()

@@ -75,6 +75,11 @@ internal class Catalog(
      * runs catalogue syncs (S7), since two syncs of one reader and library can delete each other's series.
      */
     private val syncs: Boolean = wordperch.server.frontdoor.KotlinRunners.runs(wordperch.server.frontdoor.KotlinRunner.CATALOG_SYNC),
+    /**
+     * Whether this process runs the syncs readers' requests queue. Off when the front door runs them (S7, S14): a request
+     * still queues one, and the front door finds the reader's key itself, so nothing waits here for a run.
+     */
+    private val runs: Boolean = syncs && wordperch.server.frontdoor.KotlinRunners.runs(wordperch.server.frontdoor.KotlinRunner.CATALOG_SYNC_RUNS),
 ) : AutoCloseable {
     init {
         // Entries stored before #187 get their checked ISBN-13 once, so new copies can match them.
@@ -115,7 +120,7 @@ internal class Catalog(
     fun refresh(principal: String, key: String, libraries: Set<String>, restricted: Boolean, freshSeconds: Long = 15 * 60) {
         if (!syncs) return
         val queue = jobs
-        if (queue != null && (principal in wanting || pending.containsKey(principal))) {
+        if (queue != null && runs && (principal in wanting || pending.containsKey(principal))) {
             pending[principal] = SyncInputs(key, libraries, restricted)
             return
         }
@@ -129,7 +134,8 @@ internal class Catalog(
         // A sync the owner cancelled waits as long as a finished one would.
         if (last?.failure != null && now - last.startedAt < (if (last.failure == STOPPED_BY_OWNER) freshSeconds else 120)) return
         if (queue != null) {
-            pending[principal] = SyncInputs(key, libraries, restricted)
+            // Kept only for a run in this process; another process's run finds the key itself.
+            if (runs) pending[principal] = SyncInputs(key, libraries, restricted)
             // A sync already waiting or held back by the owner stays as it is.
             queue.submit(CatalogSyncKind.ID, subject(principal), "Sync the library", principal)
             return

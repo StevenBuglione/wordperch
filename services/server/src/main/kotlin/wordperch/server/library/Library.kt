@@ -240,7 +240,9 @@ internal class Library(
     /** The household's pinned local model for Home's editions, when the server has one. Set by [LibrarySetup]. */
     @Volatile internal var homeModel: HomeModel? = null
 
-    private val memberCatalogs = members.associate { it.connection to Catalog(store, it.provider, it.connection, clock, ids, ownProgress = false) }
+    private val memberCatalogs = members.associate { it.connection to Catalog(store, it.provider, it.connection, clock, ids, ownProgress = false,
+        // The front door runs only the syncs of the library readers sign in to; this process runs the others'.
+        runs = wordperch.server.frontdoor.KotlinRunners.runs(wordperch.server.frontdoor.KotlinRunner.CATALOG_SYNC)) }
 
     init {
         // A queued sync that lost its reader's key (a restart, a resume) asks for it the way a request from them would.

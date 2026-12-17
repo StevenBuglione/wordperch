@@ -288,7 +288,8 @@ class FrontDoorTest {
         assertEquals(emptySet(), KotlinRunners.parse(null))
         assertEquals(emptySet(), KotlinRunners.parse(" , "))
         assertEquals(KotlinRunner.entries.toSet(), KotlinRunners.parse(KotlinRunner.entries.joinToString(",") { it.id }))
-        assertEquals(listOf("provider-sessions", "catalog-sync", "jobs", "push", "automations", "home-editions", "ai-sweep", "device-code"),
+        assertEquals(listOf("provider-sessions", "catalog-sync", "catalog-sync-runs", "jobs", "push", "automations", "home-editions",
+            "ai-sweep", "device-code"),
             KotlinRunner.entries.map { it.id })
         val failure = assertFailsWith<IllegalArgumentException> { KotlinRunners.parse("push,pushes") }
         assertTrue(KotlinRunners.VARIABLE in failure.message.orEmpty() && "pushes" in failure.message.orEmpty())
@@ -345,6 +346,80 @@ class FrontDoorTest {
             assertEquals(1, jobs(), "Without the switch the request queues a sync")
         }
         queue.close()
+    }
+
+    /**
+     * With only the runs switched off, a reader's request still queues a sync, every time one is due, and this process
+     * never runs it: the front door does, finding the reader's key itself.
+     */
+    @Test fun withCatalogSyncRunsOffARequestQueuesASyncThisProcessNeverRuns() {
+        val root = directory.newFolder().toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        val connection = store.transaction { installSource(it, 1, "https://kavita.example.test", null) }.id
+        val provider: LibraryProvider = InMemoryLibraryProvider(ids = ContractIds.TEXT)
+        fun jobs() = store.dataSource.connection.use { db ->
+            db.createStatement().use {
+                it.executeQuery("SELECT group_concat(state, ',') FROM (SELECT state FROM server_job WHERE kind='catalog_sync' ORDER BY created_at, rowid)")
+                    .use { r -> r.next(); r.getString(1) }
+            }
+        }
+        val queue = wordperch.server.jobs.Jobs(store, elsewhere = KotlinRunners.elsewhere(setOf(KotlinRunner.CATALOG_SYNC_RUNS)))
+        queue.start()
+        Catalog(store, provider, connection, Clock.systemUTC(), runs = false).use { catalog ->
+            catalog.jobs = queue
+            catalog.refresh("one", ContractLibrary.owner.secret, setOf("1"), false)
+            catalog.refresh("one", ContractLibrary.owner.secret, setOf("1"), false)
+            // Another library's sync is still this process's to run (here it finds no catalogue for that library).
+            queue.submit("catalog_sync", "elsewhere/one", "Sync the library", "one")
+            val deadline = System.nanoTime() + 5_000_000_000
+            while (jobs() != "queued,failed" && System.nanoTime() < deadline) Thread.sleep(25)
+            assertEquals("queued,failed", jobs(), "One sync is queued, this process doesn't run it, and runs another library's")
+            // The front door finished it without a catalogue (as a failed run leaves none): the next request queues again.
+            store.transaction { db -> db.createStatement().use { it.executeUpdate("UPDATE server_job SET state='failed', finished_at=1") } }
+            catalog.refresh("one", ContractLibrary.owner.secret, setOf("1"), false)
+            assertEquals("failed,failed,queued", jobs(), "No key is held back here for a run that never comes")
+        }
+        queue.close()
+    }
+
+    /** A restart with either catalogue switch off leaves the front door's running sync alone, and still puts back its own kinds. */
+    @Test fun withCatalogSyncRunsOffARestartLeavesTheFrontDoorsSyncRunning() {
+        for (off in listOf(KotlinRunner.CATALOG_SYNC_RUNS, KotlinRunner.CATALOG_SYNC)) {
+            val root = directory.newFolder().toPath()
+            val store = Store(root.resolve("state"), root.resolve("assets"))
+            val connection = store.transaction { installSource(it, 1, "https://kavita.example.test", null) }.id
+            store.transaction { db ->
+                db.createStatement().use {
+                    it.execute("""INSERT INTO server_job(id,kind,subject,title,state,position,run_token,attempts,created_at)
+                        VALUES('rust','catalog_sync','$connection/one','Sync the library','running',1,'rust-token',1,1)""")
+                    it.execute("""INSERT INTO server_job(id,kind,subject,title,state,position,run_token,attempts,created_at)
+                        VALUES('member','catalog_sync','member/one','Sync the library','running',3,'member-token',1,1)""")
+                    it.execute("""INSERT INTO server_job(id,kind,subject,title,state,position,run_token,attempts,created_at)
+                        VALUES('mine','backup','server','A backup','running',2,'kotlin-token',1,1)""")
+                }
+            }
+            fun state(id: String) = store.dataSource.connection.use { db ->
+                db.prepareStatement("SELECT state || ':' || coalesce(run_token,'') FROM server_job WHERE id=?").use {
+                    it.setString(1, id); it.executeQuery().use { r -> r.next(); r.getString(1) }
+                }
+            }
+            testApplication {
+                application { wordperch(store, WebConfig(setOf(origin), "", root), off = setOf(off)) }
+                startApplication()
+                assertEquals("running:rust-token", state("rust"), "The front door's sync isn't put back ($off)")
+                assertNotEquals("running:kotlin-token", state("mine"), "This process's own kinds are still put back ($off)")
+                if (off == KotlinRunner.CATALOG_SYNC_RUNS) {
+                    assertNotEquals("running:member-token", state("member"), "Another library's sync is still this process's")
+                } else {
+                    assertEquals("running:member-token", state("member"), "With every sync elsewhere, none is put back")
+                }
+            }
+            testApplication {
+                application { wordperch(store, WebConfig(setOf(origin), "", root)) }
+                startApplication()
+                assertEquals("queued:", state("rust"), "Without the switch the queue takes it back")
+            }
+        }
     }
 
     @Test fun withHomeEditionsOffNothingIsBuiltInTheBackground() {

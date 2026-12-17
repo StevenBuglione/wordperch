@@ -35,6 +35,11 @@ internal enum class KotlinRunner(val id: String) {
     PROVIDER_SESSIONS("provider-sessions"),
     /** Catalogue syncs, started by readers' requests or run from the job queue (S7). */
     CATALOG_SYNC("catalog-sync"),
+    /**
+     * Running catalogue syncs only (S7, S14): readers' requests still queue them, and the front door runs the queued
+     * `catalog_sync` jobs. This process neither claims those jobs nor puts back one left running.
+     */
+    CATALOG_SYNC_RUNS("catalog-sync-runs"),
     /** The job queue: putting back interrupted runs at start, and running queued jobs (S14). */
     JOBS("jobs"),
     /** The one-minute push round (S15). */
@@ -68,6 +73,22 @@ internal object KotlinRunners {
 
     /** Whether this process runs [runner]: true unless `WORDPERCH_KOTLIN_OFF` names it. */
     fun runs(runner: KotlinRunner): Boolean = runner !in off
+
+    /**
+     * The jobs another process runs when [off] is switched off here (S14), by kind: an SQL condition on a `server_job`
+     * row that holds for those jobs. This process's queue records, lists and controls them, but never claims one or
+     * puts back one left running, which may be the other process's run. With only the runs switched off, the front
+     * door runs the syncs of the library readers sign in to, and this process still runs other libraries' syncs.
+     */
+    fun elsewhere(off: Set<KotlinRunner>): Map<String, String> = when {
+        KotlinRunner.CATALOG_SYNC in off -> mapOf("catalog_sync" to "1")
+        KotlinRunner.CATALOG_SYNC_RUNS in off -> mapOf("catalog_sync" to ACTIVE_LIBRARY_SYNC)
+        else -> emptyMap()
+    }
+
+    /** A `catalog_sync` job of the library readers sign in to: its subject is `<connection>/<principal>`. */
+    const val ACTIVE_LIBRARY_SYNC =
+        "EXISTS (SELECT 1 FROM library_active_source a WHERE substr(subject, 1, length(a.connection_id) + 1) = a.connection_id || '/')"
 }
 
 /** The secret `POST /internal/invalidate` requires (`WORDPERCH_INTERNAL_SECRET`); without one the route doesn't exist. */
