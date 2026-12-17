@@ -1,0 +1,58 @@
+{
+  "input": "corpus/ebooks/late-kobo.kepub.epub",
+  "sha256": "494a482b70ac2cfb6b75e398543edd0693452e5eb9a429b2c0b566db4240ca52",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "textVersion": "wp-epub-text-1",
+  "resources": [
+    {"href":"c1.xhtml","text":"Plain.","utf16Length":6,"textSha256":"b009261c8548087fec1b9e82ecf924eea8b28ef8da9d9ff06a0ceb867df5f10d"},
+    {"href":"c2.xhtml","text":"Plain.","utf16Length":6,"textSha256":"b009261c8548087fec1b9e82ecf924eea8b28ef8da9d9ff06a0ceb867df5f10d"},
+    {"href":"c3.xhtml","text":"Plain.","utf16Length":6,"textSha256":"b009261c8548087fec1b9e82ecf924eea8b28ef8da9d9ff06a0ceb867df5f10d"},
+    {"href":"c4.xhtml","text":"Plain.","utf16Length":6,"textSha256":"b009261c8548087fec1b9e82ecf924eea8b28ef8da9d9ff06a0ceb867df5f10d"},
+    {"href":"c5.xhtml","text":"Plain.","utf16Length":6,"textSha256":"b009261c8548087fec1b9e82ecf924eea8b28ef8da9d9ff06a0ceb867df5f10d"},
+    {"href":"c6.xhtml","text":"Plain.","utf16Length":6,"textSha256":"b009261c8548087fec1b9e82ecf924eea8b28ef8da9d9ff06a0ceb867df5f10d"},
+    {"href":"c7.xhtml","text":"Plain.","utf16Length":6,"textSha256":"b009261c8548087fec1b9e82ecf924eea8b28ef8da9d9ff06a0ceb867df5f10d"},
+    {"href":"c8.xhtml","text":"Plain.","utf16Length":6,"textSha256":"b009261c8548087fec1b9e82ecf924eea8b28ef8da9d9ff06a0ceb867df5f10d"},
+    {"href":"c9.xhtml","text":"Kobo text.","utf16Length":10,"textSha256":"75106de7e63de1ca497f8bb67c15ead6a9ea7cb44fc69ea78e610ab4f941d820"}
+  ],
+  "blocks": [
+    {"id":"c7919ca80141c9e62dc97f80038936f9b22c638198f1db3cb64f9ef85b3b1899","href":"c1.xhtml","spineIndex":0,"start":0,"end":6,"sha256":"b009261c8548087fec1b9e82ecf924eea8b28ef8da9d9ff06a0ceb867df5f10d"},
+    {"id":"a4323fe548aeff31c05d0745eaad803aedc1136b49919726a3bde144622ab6bd","href":"c2.xhtml","spineIndex":1,"start":0,"end":6,"sha256":"b009261c8548087fec1b9e82ecf924eea8b28ef8da9d9ff06a0ceb867df5f10d"},
+    {"id":"7d783c2bf60fcc90db38536ee2cbc91da1c20314257e15f1f1fac4e2ab3b92a0","href":"c3.xhtml","spineIndex":2,"start":0,"end":6,"sha256":"b009261c8548087fec1b9e82ecf924eea8b28ef8da9d9ff06a0ceb867df5f10d"},
+    {"id":"c0e9fbd200c151c897763f13403fb9eafbf4c812f2f3fab89a108b3b308d74cc","href":"c4.xhtml","spineIndex":3,"start":0,"end":6,"sha256":"b009261c8548087fec1b9e82ecf924eea8b28ef8da9d9ff06a0ceb867df5f10d"},
+    {"id":"183c4ea676e5f29c07222e0b20394b087cd20b4aa757100cfce1e499bfde0a5b","href":"c5.xhtml","spineIndex":4,"start":0,"end":6,"sha256":"b009261c8548087fec1b9e82ecf924eea8b28ef8da9d9ff06a0ceb867df5f10d"},
+    {"id":"f5a261a865d4514ad17397552196f3affda1c8e71ea4eb41fec29b5518a27948","href":"c6.xhtml","spineIndex":5,"start":0,"end":6,"sha256":"b009261c8548087fec1b9e82ecf924eea8b28ef8da9d9ff06a0ceb867df5f10d"},
+    {"id":"3753408b006a51e5f5cf56c6f8344e297cae990d6c156863989eb656e204ff4d","href":"c7.xhtml","spineIndex":6,"start":0,"end":6,"sha256":"b009261c8548087fec1b9e82ecf924eea8b28ef8da9d9ff06a0ceb867df5f10d"},
+    {"id":"9c893fafd7205557c13b885e6b75c6980dc4a324fc3bb60a7eeff33630c2bcc6","href":"c8.xhtml","spineIndex":7,"start":0,"end":6,"sha256":"b009261c8548087fec1b9e82ecf924eea8b28ef8da9d9ff06a0ceb867df5f10d"},
+    {"id":"8b7c241e19e0f1a3cc564dfc75a0d676e8303ac0bf6e262d8d61ef57cacb4c28","href":"c9.xhtml","spineIndex":8,"start":0,"end":10,"sha256":"75106de7e63de1ca497f8bb67c15ead6a9ea7cb44fc69ea78e610ab4f941d820"}
+  ],
+  "metadata": "{\"title\":\"Quirks\",\"creators\":[\"A. Writer\"],\"languages\":[\"en\"],\"publisher\":\"Fixture Press\"}",
+  "markup": {
+    "c1.xhtml": "{\"href\":\"c1.xhtml\",\"marks\":[]}",
+    "c2.xhtml": "{\"href\":\"c2.xhtml\",\"marks\":[]}",
+    "c3.xhtml": "{\"href\":\"c3.xhtml\",\"marks\":[]}",
+    "c4.xhtml": "{\"href\":\"c4.xhtml\",\"marks\":[]}",
+    "c5.xhtml": "{\"href\":\"c5.xhtml\",\"marks\":[]}",
+    "c6.xhtml": "{\"href\":\"c6.xhtml\",\"marks\":[]}",
+    "c7.xhtml": "{\"href\":\"c7.xhtml\",\"marks\":[]}",
+    "c8.xhtml": "{\"href\":\"c8.xhtml\",\"marks\":[]}",
+    "c9.xhtml": "{\"href\":\"c9.xhtml\",\"marks\":[]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/c1.xhtml": null,
+    "OEBPS/c2.xhtml": null,
+    "OEBPS/c3.xhtml": null,
+    "OEBPS/c4.xhtml": null,
+    "OEBPS/c5.xhtml": null,
+    "OEBPS/c6.xhtml": null,
+    "OEBPS/c7.xhtml": null,
+    "OEBPS/c8.xhtml": null,
+    "OEBPS/c9.xhtml": null,
+    "missing.png": null
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "input": "corpus/ebooks/xlink-prefixes.fb2",
+  "sha256": "87e4dbfb905f7236e0343123cce102cbba9ac7108dfed6942b1dd00cac8a9f5a",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2",
+  "converted": {
+    "mimetype": "e468e350d1143eb648f60c7b0bd6031101ec0544a361ca74ecef256ac901f48b",
+    "META-INF/container.xml": "23c0f10c7139c10273f4a08f98f416be455fbcd9f3cb2fa2df77775e2d53422a",
+    "OEBPS/content.opf": "2a08a438ccd964a168ee20b01a6dcb576163fe97dd9bc462c7a550781297c21e",
+    "OEBPS/nav.xhtml": "631520af9971851cb0323973a564069a6591d26888aa9d6965b4d02364730d81",
+    "OEBPS/text/chapter-001.xhtml": "58337f5bda99cb60ff711b80eaec258f9df42aef0f5b5a0705b696377feec31a",
+    "OEBPS/text/notes.xhtml": "7826d550e46065ffe9be8cd5320a7fddab2d79633b7d0cb0ce5bc0730e39beb8",
+    "OEBPS/images/image-001-p.png": "1fc4d795b91e64cbf0377b95641b66aed0fe7f8d2726434c2618a4ae620a8796"
+  },
+  "textVersion": "wp-fb2-1",
+  "resources": [
+    {"href":"text/chapter-001.xhtml","text":"b first l first plain default","utf16Length":29,"textSha256":"70fafb2ccdff257e566ea48f045eef8dc8060e9f7d5fc2618923c9dddb62f87e"},
+    {"href":"text/notes.xhtml","text":"N.","utf16Length":2,"textSha256":"8b1663da576e3578fd9e93e64081f24282af0bc3e08b3d3c8e288c26741faa4d"}
+  ],
+  "blocks": [
+    {"id":"1db3d58f4e22c2e57fc5939983c834f5a0a05c8e38e98649a74ca59304c756a5","href":"text/chapter-001.xhtml","spineIndex":0,"start":0,"end":29,"sha256":"70fafb2ccdff257e566ea48f045eef8dc8060e9f7d5fc2618923c9dddb62f87e"},
+    {"id":"b23c7db7f46c90e4ad45d95b9f78f64c82b9a5612ddd224bef8f662a363d3b78","href":"text/notes.xhtml","spineIndex":1,"start":0,"end":2,"sha256":"8b1663da576e3578fd9e93e64081f24282af0bc3e08b3d3c8e288c26741faa4d"}
+  ],
+  "metadata": "{\"title\":\"Book\",\"creators\":[],\"languages\":[\"und\"],\"publisher\":null}",
+  "markup": {
+    "text/chapter-001.xhtml": "{\"href\":\"text/chapter-001.xhtml\",\"marks\":[{\"start\":0,\"end\":0,\"kind\":\"figure\",\"image\":\"OEBPS/images/image-001-p.png\"},{\"start\":0,\"end\":0,\"kind\":\"figure\",\"image\":\"OEBPS/images/image-001-p.png\"},{\"start\":8,\"end\":15,\"kind\":\"note\",\"note\":\"N.\"},{\"start\":16,\"end\":21,\"kind\":\"note\",\"note\":\"N.\"},{\"start\":22,\"end\":29,\"kind\":\"note\",\"note\":\"N.\"}]}",
+    "text/notes.xhtml": "{\"href\":\"text/notes.xhtml\",\"marks\":[]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/nav.xhtml": null,
+    "OEBPS/text/chapter-001.xhtml": null,
+    "OEBPS/text/notes.xhtml": null,
+    "OEBPS/images/image-001-p.png": {
+      "type": "image/png",
+      "length": 69,
+      "sha256": "1fc4d795b91e64cbf0377b95641b66aed0fe7f8d2726434c2618a4ae620a8796"
+    },
+    "missing.png": null
+  }
+}

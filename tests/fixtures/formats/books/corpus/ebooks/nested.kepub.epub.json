@@ -4,6 +4,12 @@
   "pdf": false,
   "comic": null,
   "ebook": "KEPUB",
+  "converted": {
+    "mimetype": "e468e350d1143eb648f60c7b0bd6031101ec0544a361ca74ecef256ac901f48b",
+    "META-INF/container.xml": "8cb32381a21d57fe5202fe79f5252a9f1392f2de22d786dc2dd2b879a2a8f5ae",
+    "OEBPS/content.opf": "2980782bebbd651f15eed5e58fff27896125709a2d0677ea1a52881749adc130",
+    "OEBPS/c.xhtml": "25bc84ecc3192c57b070d903fb6b29b732b497037478cc6f63a7d05608458005"
+  },
   "textVersion": "wp-kepub-1",
   "resources": [
     {"href":"c.xhtml","text":"First nested sentence. Upper kept\n\nIn a div.\n\n� stray byte","utf16Length":58,"textSha256":"6d41f24b4eb60831c46559d66018dcc119d11187dcf696bd91567e9345ca0de1"}

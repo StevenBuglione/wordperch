@@ -1,0 +1,8 @@
+{
+  "input": "corpus/ebooks/duplicate.kepub.epub",
+  "sha256": "6d87be6154fcd14f0a73f9e2641b1a6e2f3d0aee29498b806c9b0e4bfb8ac146",
+  "pdf": false,
+  "comic": null,
+  "ebook": "KEPUB",
+  "error": "io"
+}

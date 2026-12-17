@@ -1,0 +1,8 @@
+{
+  "input": "corpus/ebooks/text-first.fb2",
+  "sha256": "bfba0a2f0f7480fdf55e90486d2b521d42d39c490ee549c75b1430f12c35863d",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

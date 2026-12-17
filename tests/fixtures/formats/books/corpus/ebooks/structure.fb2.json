@@ -1,0 +1,67 @@
+{
+  "input": "corpus/ebooks/structure.fb2",
+  "sha256": "ef1955dd722e894fed274d34fb3f0cd141a65c39a3dd4874ed7a1088e6e930f8",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2",
+  "converted": {
+    "mimetype": "e468e350d1143eb648f60c7b0bd6031101ec0544a361ca74ecef256ac901f48b",
+    "META-INF/container.xml": "23c0f10c7139c10273f4a08f98f416be455fbcd9f3cb2fa2df77775e2d53422a",
+    "OEBPS/content.opf": "a72a4919cb71a3e9278a948185b5ef84ce73ff7670713447b383e643eae2992e",
+    "OEBPS/nav.xhtml": "050d011e5dd70c585201feb09f6a328105ea35549c40e0ba8b967f185a28aabc",
+    "OEBPS/text/chapter-001.xhtml": "3f099f9475d48a5a19118c142ce26dfca8eb5e60d523dd0d347ea89fb9eefa45",
+    "OEBPS/text/chapter-002.xhtml": "e559e533636938d26256711611b0075212d1cebf4b89b2bf2aecd95c22fc9a5b",
+    "OEBPS/text/chapter-003.xhtml": "0758474e0fb9a1dcee1a4df21efe5882878bad034ead291ed381e63518e62318",
+    "OEBPS/text/notes.xhtml": "245d7bc6afd3a5b96d8c5a91bd87f0ffe729b02b5de8d2ce17463b06b378fd0d",
+    "OEBPS/images/image-001-coverjpg.jpg": "39ceb653e367d1cdd7df09277460a2bbe3f3cb05af6213fcd8c1238fd18bdd0f",
+    "OEBPS/images/image-003-pic.gif": "b43806bf4e17b77b21f935b32f0a68189b2979a0dbd6b91e74b875c38ec076d9",
+    "OEBPS/images/image-003-oddidwithspacesandsymbols_and-a-very-lon.jpg": "d407aa22290f4aaa86e9f08232ae4172ae0c7342d11f7553d6b815b2affcc35d"
+  },
+  "textVersion": "wp-fb2-1",
+  "resources": [
+    {"href":"text/chapter-001.xhtml","text":"Main\n\nTitle\n\nSaid once.\n\nSomeone\n\nOne\n\nSub <title>\n\nPlain strong em gone H2O x2 code() styled inner [1] [2] nowhere web secure mail bare inline picture.\n\nPoem\n\nBefore verse.\n\nStanza\n\nLine one,\n\nline two.\n\nInside\n\nPoet\n\nQuoted.\n\nSource\n\nHead · Cell ·\n\nOnly\n\nAnnotated.\n\nLevel 3\n\nLevel 4\n\nLevel 5\n\nLevel 6\n\nLevel 7\n\nLevel 8\n\nLevel 9\n\nDeep.","utf16Length":337,"textSha256":"7543179b2f9c699a061d110d4572c1adc118c8f491c95c81e254155019fe977a"},
+    {"href":"text/chapter-002.xhtml","text":"Second chapter.","utf16Length":15,"textSha256":"f6528c4f8022f07b55eb0c5a4bc9ed4f0d68403255905d540511f3fa031fe3cf"},
+    {"href":"text/chapter-003.xhtml","text":"Untitled third.","utf16Length":15,"textSha256":"c3f5075954b03deaa489848861aa2d6422405658a8f4c21060a90157b7db9488"},
+    {"href":"text/notes.xhtml","text":"Notes\n\n1\n\nFirst note.\n\nNested in a note.\n\nNo id.\n\nA comment.\n\nx","utf16Length":63,"textSha256":"36445f5365dc145640b1ca4320fc87fb89ee0ee1051f78b01fbcb008ae916aec"}
+  ],
+  "blocks": [
+    {"id":"76976b09794ccb7cbf79a1d708b9733361e7d08fe5dccdc8ba0d7fa84957b5aa","href":"text/chapter-001.xhtml","spineIndex":0,"start":0,"end":337,"sha256":"7543179b2f9c699a061d110d4572c1adc118c8f491c95c81e254155019fe977a"},
+    {"id":"9e0296aef607c633d44fe7e06898c990a1d6892895e4412c6caf74600072bf67","href":"text/chapter-002.xhtml","spineIndex":1,"start":0,"end":15,"sha256":"f6528c4f8022f07b55eb0c5a4bc9ed4f0d68403255905d540511f3fa031fe3cf"},
+    {"id":"33dbc61c2caeba9255cd1de021b42a2d18832353278830bd9fd1ebc22a404886","href":"text/chapter-003.xhtml","spineIndex":2,"start":0,"end":15,"sha256":"c3f5075954b03deaa489848861aa2d6422405658a8f4c21060a90157b7db9488"},
+    {"id":"a08a230ff79e802e88fcaa45611589a0165626a5f59698bb0e02e796c3ca64a1","href":"text/notes.xhtml","spineIndex":3,"start":0,"end":63,"sha256":"36445f5365dc145640b1ca4320fc87fb89ee0ee1051f78b01fbcb008ae916aec"}
+  ],
+  "metadata": "{\"title\":\"The Whole Book\",\"creators\":[\"Ada B. Field\",\"quill\",\"Only\"],\"languages\":[\"und\"],\"publisher\":\"Small & Co\"}",
+  "markup": {
+    "text/chapter-001.xhtml": "{\"href\":\"text/chapter-001.xhtml\",\"marks\":[{\"start\":0,\"end\":4,\"kind\":\"heading\",\"level\":1},{\"start\":6,\"end\":11,\"kind\":\"heading\",\"level\":1},{\"start\":13,\"end\":23,\"kind\":\"epigraph\"},{\"start\":25,\"end\":32,\"kind\":\"epigraph\"},{\"start\":34,\"end\":37,\"kind\":\"heading\",\"level\":2},{\"start\":34,\"end\":34,\"kind\":\"figure\",\"image\":\"OEBPS/images/image-003-pic.gif\",\"alt\":\"a \\\"quoted\\\" & odd alt\"},{\"start\":39,\"end\":50,\"kind\":\"heading\",\"level\":3},{\"start\":52,\"end\":52,\"kind\":\"figure\",\"image\":\"OEBPS/images/image-003-pic.gif\"},{\"start\":58,\"end\":64,\"kind\":\"strong\"},{\"start\":65,\"end\":67,\"kind\":\"em\"},{\"start\":94,\"end\":99,\"kind\":\"em\"},{\"start\":100,\"end\":103,\"kind\":\"note\",\"note\":\"1 First note. Nested in a note.\"},{\"start\":104,\"end\":107,\"kind\":\"note\",\"note\":\"A comment. x\"},{\"start\":154,\"end\":158,\"kind\":\"heading\",\"level\":3},{\"start\":160,\"end\":173,\"kind\":\"epigraph\"},{\"start\":175,\"end\":181,\"kind\":\"heading\",\"level\":3},{\"start\":199,\"end\":202,\"kind\":\"em\"},{\"start\":205,\"end\":211,\"kind\":\"heading\",\"level\":4},{\"start\":269,\"end\":276,\"kind\":\"heading\",\"level\":3},{\"start\":278,\"end\":285,\"kind\":\"heading\",\"level\":4},{\"start\":287,\"end\":294,\"kind\":\"heading\",\"level\":5},{\"start\":296,\"end\":303,\"kind\":\"heading\",\"level\":6},{\"start\":305,\"end\":312,\"kind\":\"heading\",\"level\":6},{\"start\":314,\"end\":321,\"kind\":\"heading\",\"level\":6},{\"start\":323,\"end\":330,\"kind\":\"heading\",\"level\":6}]}",
+    "text/chapter-002.xhtml": "{\"href\":\"text/chapter-002.xhtml\",\"marks\":[]}",
+    "text/chapter-003.xhtml": "{\"href\":\"text/chapter-003.xhtml\",\"marks\":[]}",
+    "text/notes.xhtml": "{\"href\":\"text/notes.xhtml\",\"marks\":[{\"start\":0,\"end\":5,\"kind\":\"heading\",\"level\":1},{\"start\":7,\"end\":8,\"kind\":\"heading\",\"level\":3}]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/nav.xhtml": null,
+    "OEBPS/text/chapter-001.xhtml": null,
+    "OEBPS/text/chapter-002.xhtml": null,
+    "OEBPS/text/chapter-003.xhtml": null,
+    "OEBPS/text/notes.xhtml": null,
+    "OEBPS/images/image-001-coverjpg.jpg": {
+      "type": "image/jpeg",
+      "length": 10,
+      "sha256": "39ceb653e367d1cdd7df09277460a2bbe3f3cb05af6213fcd8c1238fd18bdd0f"
+    },
+    "OEBPS/images/image-003-pic.gif": {
+      "type": "image/gif",
+      "length": 29,
+      "sha256": "b43806bf4e17b77b21f935b32f0a68189b2979a0dbd6b91e74b875c38ec076d9"
+    },
+    "OEBPS/images/image-003-oddidwithspacesandsymbols_and-a-very-lon.jpg": {
+      "type": "image/jpeg",
+      "length": 3,
+      "sha256": "d407aa22290f4aaa86e9f08232ae4172ae0c7342d11f7553d6b815b2affcc35d"
+    },
+    "missing.png": null
+  }
+}

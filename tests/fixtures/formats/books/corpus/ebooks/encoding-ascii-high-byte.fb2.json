@@ -1,0 +1,8 @@
+{
+  "input": "corpus/ebooks/encoding-ascii-high-byte.fb2",
+  "sha256": "76cfc9a339ca6adbd478c249440a97071a5db5609c9005d6d83f53e56cf9e27c",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2",
+  "error": "invalid_fb2"
+}

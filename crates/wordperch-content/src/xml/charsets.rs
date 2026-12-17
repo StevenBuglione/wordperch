@@ -5,7 +5,7 @@
 
 /// The characters of one charset's bytes: 128 for those that keep ASCII below 0x80, else 256.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) struct Table(&'static str);
+pub(super) struct Table(pub(super) &'static str);
 
 impl Table {
     /// Decodes `bytes`, one character a byte.

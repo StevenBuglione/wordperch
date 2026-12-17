@@ -1,0 +1,34 @@
+{
+  "input": "corpus/ebooks/encoding-gbk.fb2",
+  "sha256": "4f07897ce211cd4ddd609d2e4e09ac893b1f5fe495c9d98ecb39b7d5ede4ac00",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2",
+  "converted": {
+    "mimetype": "e468e350d1143eb648f60c7b0bd6031101ec0544a361ca74ecef256ac901f48b",
+    "META-INF/container.xml": "23c0f10c7139c10273f4a08f98f416be455fbcd9f3cb2fa2df77775e2d53422a",
+    "OEBPS/content.opf": "567d74a9f1d9192e7262b7d47d0b258011d020bba860a58f8055add693425937",
+    "OEBPS/nav.xhtml": "90b85122ed338e56a5389397346d804580c5a45a864a371809a2cd76704d61bb",
+    "OEBPS/text/chapter-001.xhtml": "e7d46fd1b80934b91e083e07a285ec146443d68ed7ce6fc9ed0ea3473b4170d7"
+  },
+  "textVersion": "wp-fb2-1",
+  "resources": [
+    {"href":"text/chapter-001.xhtml","text":"中文书，第一章。\n\n中文书，第一章。","utf16Length":18,"textSha256":"9679e2ebe380347f71927a6bbeb25faa79565dde6905b615731070cf9ad9441c"}
+  ],
+  "blocks": [
+    {"id":"d63727695606a3b4f54f1f2626f9eba4c191236977e266a39d51fe96c2314360","href":"text/chapter-001.xhtml","spineIndex":0,"start":0,"end":18,"sha256":"9679e2ebe380347f71927a6bbeb25faa79565dde6905b615731070cf9ad9441c"}
+  ],
+  "metadata": "{\"title\":\"中文书，第一章。\",\"creators\":[],\"languages\":[\"und\"],\"publisher\":null}",
+  "markup": {
+    "text/chapter-001.xhtml": "{\"href\":\"text/chapter-001.xhtml\",\"marks\":[{\"start\":0,\"end\":8,\"kind\":\"heading\",\"level\":1}]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/nav.xhtml": null,
+    "OEBPS/text/chapter-001.xhtml": null,
+    "missing.png": null
+  }
+}

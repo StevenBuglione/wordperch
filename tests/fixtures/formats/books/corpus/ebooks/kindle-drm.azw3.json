@@ -1,0 +1,7 @@
+{
+  "input": "corpus/ebooks/kindle-drm.azw3",
+  "sha256": "59e8957fce1457598e2736ce7e9ca623979995d5e51027238efb684033a3edb7",
+  "pdf": false,
+  "comic": null,
+  "error": "unsupported_ebook_drm"
+}

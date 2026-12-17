@@ -10,8 +10,13 @@
 //!   Java's table, U+FFFD where it has no character; EBCDIC is recognised from its first four bytes; a declared
 //!   `UTF-16`, `UTF-16BE` or `UTF-16LE` after an 8-bit declaration is Java's decoder, which reads a byte order
 //!   mark and replaces broken surrogates with U+FFFD;
-//! - the multi-byte Java charsets Xerces names (`Shift_JIS`, EUC-JP, GBK, Big5, EUC-KR, ISO-2022 and the like) are
-//!   refused here ([`XmlError::Encoding`]), where Kotlin reads them;
+//! - the multi-byte Java charsets Xerces names (`Shift_JIS`, `windows-31j`, EUC-JP, EUC-KR, GB2312, GBK, GB18030,
+//!   Big5, ISO-2022-JP, -KR and -CN, JIS X 0208 and 0212) are Java's decoders ([`multibyte`]);
+//! - a name Xerces's map lacks goes to Java as it is (the JDK's Xerces allows Java encoding names): any name or
+//!   alias of a Java charset ([`java_names`]) reads the document in it, UTF-8 and US-ASCII included, with Java's
+//!   replacements. The Java charsets with no decoder here are refused ([`XmlError::Encoding`]) where Kotlin reads
+//!   them: Big5-HKSCS, EUC-TW, ISO-2022-JP-2 and the other `x-` multi-byte charsets, the IBM double-byte code
+//!   pages, UTF-32 and CESU-8;
 //! - XML 1.1 documents have NEL and U+2028 as line ends, refuse the restricted control characters written out and
 //!   accept them as character references;
 //! - XML 1.0 names follow the fourth edition's character tables ([`names`]), as Xerces's do;
@@ -21,6 +26,8 @@
 use roxmltree::{Document, Node, ParsingOptions};
 
 mod charsets;
+mod java_names;
+mod multibyte;
 mod names;
 
 /// Why Xerces would not read a document (a `SAXException` or an `IOException`).
@@ -43,8 +50,15 @@ enum Reader {
     Utf8,
     /// Xerces's `UTF16Reader`: an unpaired surrogate is an error.
     Utf16 { big_endian: bool },
-    /// Java's `UTF-16` decoders: a byte order mark read, broken surrogates replaced.
-    JavaUtf16 { big_endian: bool },
+    /// Java's `UTF-16` decoders: broken surrogates replaced, and, unless the charset fixes the order
+    /// (`UTF-16BE`, `UTF-16LE`), a byte order mark read.
+    JavaUtf16 { big_endian: bool, bom: bool },
+    /// Java's `UTF-8` decoder (a Java name such as `UTF8`), bad sequences replaced.
+    JavaUtf8,
+    /// Java's `US-ASCII` decoder (a Java name such as `ascii7`): U+FFFD for each byte from 0x80 up.
+    JavaAscii,
+    /// A multi-byte Java charset.
+    Multi(multibyte::Charset),
     /// Xerces's `UCSReader` for UCS-4: each four bytes truncated to one UTF-16 unit.
     Ucs4 { big_endian: bool },
     /// Xerces's `ASCIIReader`: any byte from 0x80 up is an error.
@@ -115,6 +129,38 @@ impl<'a, 'input> Xml<'a, 'input> {
         self.restore(&text)
     }
 
+    /// `Node.getNodeValue()` of a text or CDATA node.
+    pub fn text(&self, node: Node<'_, '_>) -> String {
+        self.restore(node.text().unwrap_or_default())
+    }
+
+    /// An element's attributes as Xerces's `NamedNodeMap` lists them, namespace declarations included: sorted by
+    /// qualified name, as `(qualified name, local name, value)`.
+    pub fn dom_attributes(&self, node: Node<'_, '_>) -> Vec<(String, String, String)> {
+        let input = self.document.input_text();
+        let mut all: Vec<(String, String, String)> = node
+            .attributes()
+            .map(|a| {
+                (
+                    input[a.range_qname()].to_owned(),
+                    a.name().to_owned(),
+                    self.restore(a.value()),
+                )
+            })
+            .collect();
+        for qname in declarations(&input[node.range().start..]) {
+            let prefix = qname.strip_prefix("xmlns:");
+            let uri = node.lookup_namespace_uri(prefix).unwrap_or_default();
+            all.push((
+                qname.to_owned(),
+                prefix.unwrap_or("xmlns").to_owned(),
+                self.restore(uri),
+            ));
+        }
+        all.sort_by(|a, b| a.0.encode_utf16().cmp(b.0.encode_utf16()));
+        all
+    }
+
     fn restore(&self, text: &str) -> String {
         if !self.stand_ins {
             return text.to_owned();
@@ -125,6 +171,35 @@ impl<'a, 'input> Xml<'a, 'input> {
                 _ => c,
             })
             .collect()
+    }
+}
+
+/// The namespace declarations (`xmlns` and `xmlns:p`) written in the start tag `tag` begins with, which roxmltree
+/// keeps apart from the attributes. The tag is well formed: roxmltree has parsed it.
+fn declarations(tag: &str) -> Vec<&str> {
+    let is_space = |c: char| matches!(c, ' ' | '\t' | '\r' | '\n');
+    let mut found = Vec::new();
+    let mut rest = tag[1..].trim_start_matches(|c: char| !is_space(c) && c != '>' && c != '/');
+    loop {
+        rest = rest.trim_start_matches(is_space);
+        if rest.is_empty() || rest.starts_with('>') || rest.starts_with('/') {
+            return found;
+        }
+        let Some(eq) = rest.find('=') else {
+            return found;
+        };
+        let name = rest[..eq].trim_end_matches(is_space);
+        if name == "xmlns" || name.starts_with("xmlns:") {
+            found.push(name);
+        }
+        let value = rest[eq + 1..].trim_start_matches(is_space);
+        let Some(quote) = value.chars().next() else {
+            return found;
+        };
+        let Some(end) = value[1..].find(quote) else {
+            return found;
+        };
+        rest = &value[end + 2..];
     }
 }
 
@@ -292,13 +367,95 @@ fn switch(current: Reader, detected: &str, declared: &str) -> Result<Reader, Xml
     Ok(match upper.as_str() {
         "ISO-IR-6" | "ANSI_X3.4-1968" | "ANSI_X3.4-1986" | "ASCII" | "CSASCII" | "ISO646-US" | "US" | "IBM367"
         | "CP367" | "IBM-367" => Reader::Ascii,
-        "UTF-16" | "UTF-16BE" => Reader::JavaUtf16 { big_endian: true },
-        "UTF-16LE" => Reader::JavaUtf16 { big_endian: false },
+        // `UTF-16`, `UnicodeBig` and `UnicodeLittle`.
+        "UTF-16" | "UTF-16BE" => Reader::JavaUtf16 {
+            big_endian: true,
+            bom: true,
+        },
+        "UTF-16LE" => Reader::JavaUtf16 {
+            big_endian: false,
+            bom: true,
+        },
         name => match charsets::single_byte(name) {
             Some(table) => Reader::Single(table),
-            None => return unsupported(),
+            // A multi-byte charset Xerces names, or, past its map, the name as the document gives it.
+            None => match java_reader(xerces_multi_byte(name).unwrap_or(declared)) {
+                Some(reader) => reader,
+                None => return unsupported(),
+            },
         },
     })
+}
+
+/// The Java name `EncodingMap` gives a multi-byte IANA name (upper-cased).
+fn xerces_multi_byte(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "BIG5" | "CSBIG5" => "Big5",
+        "EUC-JP" | "CSEUCPKDFMTJAPANESE" | "EXTENDED_UNIX_CODE_PACKED_FORMAT_FOR_JAPANESE" => "EUCJIS",
+        "EUC-KR" | "CSEUCKR" => "KSC5601",
+        "KS_C_5601-1987" | "ISO-IR-149" | "KS_C_5601-1989" | "KSC_5601" | "KOREAN" | "CSKSC56011987" => {
+            "KS_C_5601-1987"
+        }
+        "GB2312" | "CSGB2312" => "GB2312",
+        "ISO-2022-JP" | "CSISO2022JP" => "JIS",
+        "ISO-2022-KR" | "CSISO2022KR" => "ISO2022KR",
+        "ISO-2022-CN" => "ISO2022CN",
+        "X0208" | "ISO-IR-87" | "CSISO87JISX0208" => "JIS0208",
+        "X0212" | "ISO-IR-159" | "CSISO159JISX02121990" => "JIS0212",
+        "GB18030" => "GB18030",
+        "GBK" | "CP936" | "MS936" | "WINDOWS-936" => "GBK",
+        "SHIFT_JIS" | "CSSHIFTJIS" | "MS_KANJI" => "SJIS",
+        "WINDOWS-31J" | "CSWINDOWS31J" => "MS932",
+        // Java has no `CP924`.
+        "IBM00924" | "CP00924" | "CCSID00924" | "EBCDIC-LATIN9--EURO" | "IBM-924" => "CP924",
+        _ => return None,
+    })
+}
+
+/// The reader for what `Charset.forName(name)` finds, when it is a charset decoded here.
+fn java_reader(name: &str) -> Option<Reader> {
+    let canonical = java_names::canonical(&name.to_ascii_uppercase())?;
+    Some(match canonical {
+        "UTF-8" => Reader::JavaUtf8,
+        "US-ASCII" => Reader::JavaAscii,
+        "UTF-16" => Reader::JavaUtf16 {
+            big_endian: true,
+            bom: true,
+        },
+        "x-UTF-16LE-BOM" => Reader::JavaUtf16 {
+            big_endian: false,
+            bom: true,
+        },
+        "UTF-16BE" => Reader::JavaUtf16 {
+            big_endian: true,
+            bom: false,
+        },
+        "UTF-16LE" => Reader::JavaUtf16 {
+            big_endian: false,
+            bom: false,
+        },
+        _ => match multibyte::Charset::java(canonical) {
+            Some(charset) => Reader::Multi(charset),
+            None => Reader::Single(
+                charsets::single_byte(&canonical.to_ascii_uppercase())
+                    .or_else(|| java_names::single_byte(canonical))?,
+            ),
+        },
+    })
+}
+
+/// `bytes` decoded by the Java charset of this name or alias, as an `InputStreamReader` decodes them; `None` for a
+/// charset not decoded here.
+pub fn java_decode(name: &str, bytes: &[u8]) -> Option<String> {
+    Some(match java_reader(name)? {
+        Reader::Multi(charset) => multibyte::decode(charset, bytes),
+        reader => read(reader, bytes).ok()?,
+    })
+}
+
+/// The canonical name of the Java charset a name or alias stands for, whether or not it is decoded here.
+pub fn java_charset(name: &str) -> Option<&'static str> {
+    java_names::canonical(&name.to_ascii_uppercase())
 }
 
 /// The XML declaration, read with the first reader, and how many bytes it takes; `None` without one.
@@ -421,7 +578,13 @@ fn read(reader: Reader, bytes: &[u8]) -> Result<String, XmlError> {
                 .collect::<Result<String, _>>()
                 .map_err(|_| XmlError::Malformed("UTF-16"))
         }
-        Reader::JavaUtf16 { big_endian } => Ok(java_utf16(bytes, big_endian)),
+        Reader::JavaUtf16 { big_endian, bom } => Ok(java_utf16(bytes, big_endian, bom)),
+        Reader::JavaUtf8 => Ok(crate::java::text::decode_utf8(bytes)),
+        Reader::JavaAscii => Ok(bytes
+            .iter()
+            .map(|&b| if b.is_ascii() { char::from(b) } else { '\u{FFFD}' })
+            .collect()),
+        Reader::Multi(charset) => Ok(multibyte::decode(charset, bytes)),
         Reader::Ucs4 { big_endian } => {
             if !bytes.len().is_multiple_of(4) {
                 // `UCSReader` pads the last character with NULs, which no document may hold.
@@ -450,16 +613,16 @@ fn unit16(b: &[u8], big_endian: bool) -> u16 {
     }
 }
 
-/// Java's `UTF-16` (`UnicodeBig`) and `UnicodeLittle` decoders with replacement (`sun.nio.cs.UnicodeDecoder`): a
-/// leading byte order mark decides the order; a high surrogate not followed by a low one is replaced together
+/// Java's `UTF-16` decoders with replacement (`sun.nio.cs.UnicodeDecoder`): for `UTF-16` (`UnicodeBig`) and
+/// `UnicodeLittle` a leading byte order mark decides the order, `UTF-16BE` and `UTF-16LE` keep it; a high surrogate not followed by a low one is replaced together
 /// with what follows it, as one four-byte malformed sequence; a stray low surrogate or a last odd byte is one
 /// U+FFFD.
-fn java_utf16(bytes: &[u8], default_big_endian: bool) -> String {
+fn java_utf16(bytes: &[u8], default_big_endian: bool, bom: bool) -> String {
     let mut big_endian = default_big_endian;
     let mut i = 0;
     match bytes {
-        [0xFE, 0xFF, ..] => (big_endian, i) = (true, 2),
-        [0xFF, 0xFE, ..] => (big_endian, i) = (false, 2),
+        [0xFE, 0xFF, ..] if bom => (big_endian, i) = (true, 2),
+        [0xFF, 0xFE, ..] if bom => (big_endian, i) = (false, 2),
         _ => {}
     }
     let mut units: Vec<u16> = Vec::with_capacity(bytes.len() / 2);

@@ -1,0 +1,8 @@
+{
+  "input": "corpus/ebooks/wrong-root.fb2",
+  "sha256": "d543a1baabe647a24961c8c6416777c20a091eab27033f455ddff3f750674546",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2",
+  "error": "invalid_fb2"
+}

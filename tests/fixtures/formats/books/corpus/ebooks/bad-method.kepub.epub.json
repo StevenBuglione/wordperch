@@ -1,0 +1,8 @@
+{
+  "input": "corpus/ebooks/bad-method.kepub.epub",
+  "sha256": "f857cc35aa54bd09ca3898a1b3a6433f56aa9c92937e958b1ea54659c2e48478",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

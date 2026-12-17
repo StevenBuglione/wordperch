@@ -374,7 +374,7 @@ Slices 1 to 5 can be built in parallel after P. Slice 6 needs all of them.
 - **Where Xerces leaves roxmltree.** `xml` picks the reader from the byte order mark or first four bytes (UTF-8, UTF-16, UCS-4, EBCDIC) and switches right after `?>` to the declared encoding:
   - UTF-8 is Xerces's strict reader, with overlong forms refused; `US-ASCII` and its names refuse bytes from 0x80 up.
   - A declared UTF-16 after an 8-bit declaration is Java's decoder.
-  - Every single-byte charset Xerces names maps to the JDK's table (`xml/charsets.rs`): ISO-8859-x, windows-125x, KOI8-R and the IBM PC and EBCDIC code pages.
+  - Every single-byte charset Xerces names maps to the JDK's table (`xml/charsets.rs`): ISO-8859-x, windows-125x, KOI8-R and the IBM PC and EBCDIC code pages. Slice 3 adds the multi-byte charsets and Java's own names.
   - The declaration's order, spacing and version are checked, and so are XML 1.1's line ends and control references.
   - XML 1.0 names follow the fourth edition's tables (`xml/names.rs`), narrower than roxmltree's fifth edition.
   - Secure processing's name and attribute limits apply.
@@ -388,11 +388,56 @@ Slices 1 to 5 can be built in parallel after P. Slice 6 needs all of them.
 - **Inputs that don't match.** Three classes read differently from Kotlin. Each has a `residual-*.epub` vector, which the test requires to differ exactly there:
   - **Nesting deeper than 512 elements.** jsoup closes the deepest open element when its stack reaches 512 (`Parser.setMaxDepth`). html5ever has no limit and keeps its stack private, so the wrapper can't trim it. For `<div>` × 600 then `<p>a<b>b</b></p>`, Kotlin gives `"a\n\nb"` and Rust `"ab"`.
   - **A tag that mixes line-break forms around a broken attribute value.** html5ever reports no positions inside a tag, so a CR inside an attribute value comes back only when every break in that tag is written the same way. For `<img\nsrc='…' alt='one\r\ntwo'/>`, the `alt` in markup is `one\r\ntwo` in Kotlin and `one\ntwo` in Rust.
-  - **Multi-byte charsets.** Shift_JIS, EUC-JP, GBK, GB18030, Big5, EUC-KR and ISO-2022 package or container files are refused as `invalid_epub`, where Kotlin reads them through Java's decoders. So is CP924, which Kotlin refuses too. EPUB requires UTF-8 or UTF-16, so this costs no conforming book. Slice 3 adds these decoders if FB2 needs them.
+  - **Charsets Rust has no decoder for.** Slice 3 closed the multi-byte gap (see [KEPUB and FB2](#kepub-and-fb2-slice-3)). What remains is a package or container in a Java charset that no decoder here reads, such as Big5-HKSCS (`residual-opf-big5-hkscs.epub`). Rust refuses it as `invalid_epub`, where Kotlin reads it.
 - **API for slices 3 and 6.**
   - `epub::extract(path)` gives `Publication { resources, metadata }` or a `Failure` whose `code()` is Kotlin's error code. `Publication::texts()` feeds `blocks::reading_blocks`, and `Metadata::to_json` is the stored JSON.
   - `epub::markup(path, href)` and `ChapterMarkup::to_json` give the markup route's body. `epub::image(path, entry)` gives an image's bytes and type, or `None`.
   - KEPUB and FB2 build on `html::parse` (jsoup's `Jsoup.parse`), `html::text` (`text()`, block tags) and `xml::with_document` (namespace-aware DOM reads: `elements_by_tag_name_ns`, `attribute`, `text_content`).
+
+#### KEPUB and FB2 (slice 3)
+
+- **Crates.** `wordperch_content::ebooks` ports `Ebooks.kt`, `Kepub` and `Fb2`. KEPUB keeps `wp-kepub-1` and FB2 and FB2 in a zip keep `wp-fb2-1`. The converted EPUB goes through `epub::extract`, so text, blocks, metadata, markup and images come from the same code as any EPUB. Rust writes the zip itself (`ebooks/write.rs`, `flate2`). The archive bytes are a cache and differ from `ZipOutputStream`'s, but every file in it is the one Kotlin writes, byte for byte. The vectors record each converted file's SHA-256.
+- **The JDK underneath.**
+  - `java::base64::mime_decode` is `Base64.getMimeDecoder()`. It skips characters outside the alphabet, and treats a `=` that comes too early, a lone `=` or an alphabet character after the padding as an error.
+  - `Kepub.unwrap` finds tags with three Java regexes. Rust matches them by hand over UTF-16 units: ASCII-only case folding, Java's `\s`, and `\b` as JDK 17 sees it. In `\b`, a word character is `_` or a Unicode 13 letter or digit, and a non-spacing mark after one counts too (`Pattern.hasBaseCharacter`). `java::chars::is_letter_or_digit` and `is_non_spacing_mark` correct Rust's newer tables back to Unicode 13: 88 letter and digit ranges and 34 mark ranges, plus U+1734 and U+1171E, which were marks in Unicode 13.
+  - FB2 attribute lookups follow the DOM's attribute order. Xerces sorts attributes by qualified name, with namespace declarations included, so `l:href` and `b:href` on one element give the first in that order.
+- **Charsets.** The lead decision was to close the multi-byte gap, so that Rust never refuses a book Kotlin reads, for FB2 and for the EPUB container and package alike (`xml/multibyte`).
+  - **Decoders.** Each of Java's decoders is ported: `DoubleByte` (Shift_JIS, windows-31j, EUC-KR, GB2312, GBK, Big5), `DBCSONLY` (JIS X 0208, JIS X 0212), EUC-JP, GB18030 (2022 mappings, four-byte and supplementary ranges), ISO-2022-JP, ISO-2022-KR and ISO-2022-CN. A malformed or unmappable sequence takes exactly as many bytes as in Java, which decides what follows it. A short tail at the end becomes one U+FFFD, as `StreamDecoder` does.
+  - **Mappings.** The mappings are `encoding_rs` 0.8 ((Apache-2.0 OR MIT) AND BSD-3-Clause), corrected where JDK 17 differs. `xml/multibyte/tables.rs` holds 197 runs of corrections, generated from the JDK's own tables. Examples: the WHATWG extensions Java lacks (NEC and IBM rows, HKSCS, UHC, GBK beyond GB 2312) and Java's own choices (Shift_JIS `0x815C` as U+2014 and `0x8160` as U+301C, Big5's kana rows, GB18030-2022's PUA moves). The CNS 11643 planes for ISO-2022-CN, which `encoding_rs` lacks, are the JDK's (`cns11643.bin`, 30 KB deflated).
+  - **Names.** The JDK's Xerces allows Java encoding names. A name its `EncodingMap` lacks goes to `Charset.forName` as written, so `Cp1252`, `UTF8`, `SJIS`, `x-MacRoman` and `UnicodeBigUnmarked` all read. `xml/java_names.rs` holds every name and alias of the 173 JDK 17 charsets, and the 38 single-byte tables Xerces's map doesn't name (Mac, KOI8-U, ISO-8859-16, the other IBM pages). Java's UTF-8, US-ASCII and UTF-16 decoders back their Java names.
+  - **Proof (`java-charsets.json`).**
+    - For each of the 13 multi-byte decoders: every two-byte input, every EUC-JP `0x8F` triple, every GB18030 four-byte sequence, and 100,000 seeded random byte strings of up to 16 bytes from a palette of escapes, shifts and lead and trail bytes, all decoded with Java's REPLACE action.
+    - Every Java charset's aliases, and the 256 characters of each of the 106 single-byte charsets.
+    - 164 documents parsed by Xerces in 82 declared names: IANA names, Java names and unknown names, each once clean and once with bad bytes.
+    - Rust matches every one. The exception is Java charsets with no decoder here: `undecoded` lists 51 (Big5-HKSCS, EUC-TW, ISO-2022-JP-2, `x-windows-949`, `x-mswin-936`, the IBM double-byte pages, `x-JISAutoDetect`, UTF-32, CESU-8 and the like), and the test requires exactly those refusals.
+  - The vectors hold decoded text and outcomes only. JDK 17 patch releases share these tables, so they are the same on 17.0.20 and 17.0.21.
+- **Corpus.** `formats.py` adds 52 files to `corpus/ebooks` (55 in all), 11 EPUB packages in multi-byte and Java-named charsets, a Big5-HKSCS package and a Shift_JIS container:
+  - FB2 structure: every element `Fb2.epub` maps, metadata rules, binaries kept, skipped and replaced, notes bodies, attribute order.
+  - FB2 refusals: no body, a wrong root, malformed XML, a DOCTYPE, an unknown charset, US-ASCII with high bytes.
+  - 13 FB2 charsets, with malformed bytes in Shift_JIS and GB18030.
+  - Sniffing: byte order mark and space, `<FictionBook` after 4 KB, UTF-16.
+  - FB2 in a zip: upper-case extension, stored, two entries, malformed inside.
+  - Kindle headers: a short record, DRM, a negative offset.
+  - KEPUB:
+    - `koboSpan` only in the ninth chapter;
+    - `.HTML` and `.htm` chapters;
+    - mimetype not first;
+    - directories, which are dropped;
+    - two entries of one name, which Kotlin's `ZipOutputStream` refuses (`io`);
+    - an unknown compression method;
+    - 4,097 entries;
+    - tricky spans, comments, CDATA and bad UTF-8.
+
+  All 50 KEPUB and FB2 vectors convert to the same files. Of the 177 vectors that reach format sniffing, all sniff as Kotlin does. Every EPUB vector still matches.
+- **Inputs that don't match.**
+  - A document in a Java charset with no decoder here (the 51 above) is `invalid_fb2` or `invalid_epub` in Rust, where Kotlin reads it.
+  - Two Kotlin failures are not reader failures. A KEPUB with two entries of one name fails in `ZipOutputStream`. A Kindle header cut short before its record offset (78 to 81 bytes), or whose offset is within 14 of `Int.MAX_VALUE`, fails with an index exception. Rust answers both as `Failure::Io` with code `io`. Slice 6 must answer them as Kotlin's route does for an unexpected exception.
+- **API for slice 6.**
+  - `ebooks::format(path)` gives `Option<Format>` or a `Failure`: `unsupported_kindle_book` or `unsupported_ebook_drm`.
+  - `ebooks::convert(original, format, target)` writes the EPUB through a temporary file and a rename, as Kotlin does. `ebooks::converted` gives the bytes.
+  - `Format::text_version`, `extension` and `content_type` give the stored text version and the original's download headers. `Failure::code` gives the reader error code.
+  - Then `epub::extract(target)` reads the result.
+  - `xml::java_decode` and `xml::java_charset` expose the charset layer.
 
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 

@@ -4,6 +4,18 @@
   "pdf": false,
   "comic": null,
   "ebook": "KEPUB",
+  "converted": {
+    "mimetype": "e468e350d1143eb648f60c7b0bd6031101ec0544a361ca74ecef256ac901f48b",
+    "META-INF/container.xml": "23c0f10c7139c10273f4a08f98f416be455fbcd9f3cb2fa2df77775e2d53422a",
+    "OEBPS/content.opf": "edac038fd144250c8f859744b7fe3c8fd2a8a98fd039e78e161cdba072559381",
+    "OEBPS/nav.xhtml": "58489fb86fc226b1d2ddf34d2fc8e241b834a14b15c8fc70d3cbc7df9776b781",
+    "OEBPS/text/chapter-1.xhtml": "2804347892c297faadd0737218faf302d4035391b4ae7bfe8cba2fc709dda48f",
+    "OEBPS/text/chapter-2.xhtml": "fd10516eaa09e056cde8912c53e40dbc0e4edc7e9f5b530613ee2a684d1e15b3",
+    "OEBPS/text/chapter-3.xhtml": "d556da2205ca6f76eebad4304bcc71b9a46bc131c8afd06a4289ddcdd0310570",
+    "OEBPS/text/notes.xhtml": "26feb46116797cfb0f86f64f844d0bca070bbb0321856333b5cc9a10f763eca7",
+    "OEBPS/images/well.png": "6e4c87ae33f6ea1d895bb6fb6998fd43f03ba27f24cef1f4fe8462fb76b8a1ec",
+    "OEBPS/js/kobo.js": "5c08400332cbabb0ef750244cd80bfa9a01fff661e1dcd2e7a4a6329ec5ea280"
+  },
   "textVersion": "wp-kepub-1",
   "resources": [
     {"href":"text/chapter-1.xhtml","text":"The gate\n\nMara found the orchard gate open on the first cold morning of the year.\n\nThe apples had gone, but the trees still smelled of them, sweet and faintly sour.","utf16Length":164,"textSha256":"2169df6120e4bb9e7a0b6187843166431c43f0bf3dc2d4a559c08619296e0425"},

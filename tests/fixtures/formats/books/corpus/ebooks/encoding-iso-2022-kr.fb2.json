@@ -1,0 +1,34 @@
+{
+  "input": "corpus/ebooks/encoding-iso-2022-kr.fb2",
+  "sha256": "4f18aab2b0f8700b84d34cd953acce152480aeca5e73310536fbd4354807ea67",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2",
+  "converted": {
+    "mimetype": "e468e350d1143eb648f60c7b0bd6031101ec0544a361ca74ecef256ac901f48b",
+    "META-INF/container.xml": "23c0f10c7139c10273f4a08f98f416be455fbcd9f3cb2fa2df77775e2d53422a",
+    "OEBPS/content.opf": "fd0794b247a25b6c242a3791a2c4ad36545605bffc387e464169b08aece90120",
+    "OEBPS/nav.xhtml": "2b817f20e0eccab7a8b17c54251ea602fe6c100d679973c77d66a388e9089f25",
+    "OEBPS/text/chapter-001.xhtml": "ee1dd263e5b962eed19b49612d716942a4c08f113345455f9e61cc6e28d10284"
+  },
+  "textVersion": "wp-fb2-1",
+  "resources": [
+    {"href":"text/chapter-001.xhtml","text":"한국어 책, 제1장.\n\n한국어 책, 제1장.","utf16Length":24,"textSha256":"262ecf50cacec66ee284ea4349fe5eac42c3a6316a0f026ada7fab5c2c33263d"}
+  ],
+  "blocks": [
+    {"id":"355d6ee7ebc1fa897562a14b0e3f804cbef1fa8a70fdc39e884ffb2d6f131524","href":"text/chapter-001.xhtml","spineIndex":0,"start":0,"end":24,"sha256":"262ecf50cacec66ee284ea4349fe5eac42c3a6316a0f026ada7fab5c2c33263d"}
+  ],
+  "metadata": "{\"title\":\"한국어 책, 제1장.\",\"creators\":[],\"languages\":[\"und\"],\"publisher\":null}",
+  "markup": {
+    "text/chapter-001.xhtml": "{\"href\":\"text/chapter-001.xhtml\",\"marks\":[{\"start\":0,\"end\":11,\"kind\":\"heading\",\"level\":1}]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/nav.xhtml": null,
+    "OEBPS/text/chapter-001.xhtml": null,
+    "missing.png": null
+  }
+}

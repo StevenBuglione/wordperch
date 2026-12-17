@@ -4,6 +4,15 @@
   "pdf": false,
   "comic": null,
   "ebook": "FB2",
+  "converted": {
+    "mimetype": "e468e350d1143eb648f60c7b0bd6031101ec0544a361ca74ecef256ac901f48b",
+    "META-INF/container.xml": "23c0f10c7139c10273f4a08f98f416be455fbcd9f3cb2fa2df77775e2d53422a",
+    "OEBPS/content.opf": "8069bab6cb0a7aad07b89df9c47ac87b3038903b53dc92c70bdd0d4174e306f6",
+    "OEBPS/nav.xhtml": "bb854660ad95e71053e080d1bfc8ad313f5ec7f8cb1326f242de0c93e70ad90a",
+    "OEBPS/text/chapter-001.xhtml": "94f4ced2bc02bcb554b9d8b4b25ff7572f157efe5f42ed28e16f373868b78d39",
+    "OEBPS/text/notes.xhtml": "03e565dc23923f176f6d071e9e31a67b0b7c1e393da976036dd8bac3e66a5f22",
+    "OEBPS/images/image-001-pic.png": "84a2a0f5178bcee8a84163a293c1768771f3bfedec0fbe3099662ff806c8460f"
+  },
   "textVersion": "wp-fb2-1",
   "resources": [
     {"href":"text/chapter-001.xhtml","text":"Main\n\nOuter\n\nText with stress and a note1.\n\nInner\n\nNested & deeper.","utf16Length":67,"textSha256":"bd11253f0f1e21802b337c516bceb762d9938780a29189696216ea04220913ec"},

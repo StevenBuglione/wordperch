@@ -1,0 +1,37 @@
+{
+  "input": "corpus/ebooks/htm.kepub.epub",
+  "sha256": "5d662a332f2a885fce6cc81d0870574a377ce8ad18fc7f9da6d3c07a70538201",
+  "pdf": false,
+  "comic": null,
+  "ebook": "KEPUB",
+  "converted": {
+    "mimetype": "e468e350d1143eb648f60c7b0bd6031101ec0544a361ca74ecef256ac901f48b",
+    "META-INF/container.xml": "8cb32381a21d57fe5202fe79f5252a9f1392f2de22d786dc2dd2b879a2a8f5ae",
+    "OEBPS/content.opf": "1866a5e11df4810d93c5011f883011371427ec6fe2936c13e946841f2b0c27f6",
+    "OEBPS/c.htm": "7bf22847ae6f2d778521029918e34f1aedd41f34311c1f1201cda18c71352583",
+    "OEBPS/d.xhtml": "7bf22847ae6f2d778521029918e34f1aedd41f34311c1f1201cda18c71352583"
+  },
+  "textVersion": "wp-kepub-1",
+  "resources": [
+    {"href":"c.htm","text":"Kobo text.","utf16Length":10,"textSha256":"75106de7e63de1ca497f8bb67c15ead6a9ea7cb44fc69ea78e610ab4f941d820"},
+    {"href":"d.xhtml","text":"Kobo text.","utf16Length":10,"textSha256":"75106de7e63de1ca497f8bb67c15ead6a9ea7cb44fc69ea78e610ab4f941d820"}
+  ],
+  "blocks": [
+    {"id":"7400756846360d1689d56953278adb881f5614808e5571b58ee54c860edc4227","href":"c.htm","spineIndex":0,"start":0,"end":10,"sha256":"75106de7e63de1ca497f8bb67c15ead6a9ea7cb44fc69ea78e610ab4f941d820"},
+    {"id":"94549f5b974c6bfa5da238e8f62552dee80a04ca54b173650bc510fb5d7752b2","href":"d.xhtml","spineIndex":1,"start":0,"end":10,"sha256":"75106de7e63de1ca497f8bb67c15ead6a9ea7cb44fc69ea78e610ab4f941d820"}
+  ],
+  "metadata": "{\"title\":\"Quirks\",\"creators\":[\"A. Writer\"],\"languages\":[\"en\"],\"publisher\":\"Fixture Press\"}",
+  "markup": {
+    "c.htm": "{\"href\":\"c.htm\",\"marks\":[]}",
+    "d.xhtml": "{\"href\":\"d.xhtml\",\"marks\":[]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/c.htm": null,
+    "OEBPS/d.xhtml": null,
+    "missing.png": null
+  }
+}

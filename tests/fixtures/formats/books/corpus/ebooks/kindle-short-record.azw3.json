@@ -1,0 +1,7 @@
+{
+  "input": "corpus/ebooks/kindle-short-record.azw3",
+  "sha256": "a70fe57dd130ed60577ebf7ccb2a8ee3a9f65dbd5e39a79bc7e392da725fc552",
+  "pdf": false,
+  "comic": null,
+  "error": "unsupported_kindle_book"
+}

@@ -1,0 +1,34 @@
+{
+  "input": "corpus/ebooks/encoding-big5.fb2",
+  "sha256": "b8501718a4e8c6f4963ea9beca07407deaabc5f6d2588a83e23b4a9ba2d6ab98",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2",
+  "converted": {
+    "mimetype": "e468e350d1143eb648f60c7b0bd6031101ec0544a361ca74ecef256ac901f48b",
+    "META-INF/container.xml": "23c0f10c7139c10273f4a08f98f416be455fbcd9f3cb2fa2df77775e2d53422a",
+    "OEBPS/content.opf": "e801a9fb5cefd70e3826094a8a98fef86077479cfd7fc66476172694844571b3",
+    "OEBPS/nav.xhtml": "ea4c13fd9811b516d3a2debd22968d62a7ddfa1885be5939a57b3b04a5c1c652",
+    "OEBPS/text/chapter-001.xhtml": "1888d0314ef90990fab1075a26135ab6b55eabadb0f2052a24df8b37ba9cca4b"
+  },
+  "textVersion": "wp-fb2-1",
+  "resources": [
+    {"href":"text/chapter-001.xhtml","text":"中文書，第一章。\n\n中文書，第一章。","utf16Length":18,"textSha256":"597adba500155f7be0c38a93ab323b098b757e6ded6169981cfbef21175348e5"}
+  ],
+  "blocks": [
+    {"id":"134d95f3349bbcb7f123d20e8b8c9f709cd4c66ab43c09b40728f8f4273f1026","href":"text/chapter-001.xhtml","spineIndex":0,"start":0,"end":18,"sha256":"597adba500155f7be0c38a93ab323b098b757e6ded6169981cfbef21175348e5"}
+  ],
+  "metadata": "{\"title\":\"中文書，第一章。\",\"creators\":[],\"languages\":[\"und\"],\"publisher\":null}",
+  "markup": {
+    "text/chapter-001.xhtml": "{\"href\":\"text/chapter-001.xhtml\",\"marks\":[{\"start\":0,\"end\":8,\"kind\":\"heading\",\"level\":1}]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/nav.xhtml": null,
+    "OEBPS/text/chapter-001.xhtml": null,
+    "missing.png": null
+  }
+}

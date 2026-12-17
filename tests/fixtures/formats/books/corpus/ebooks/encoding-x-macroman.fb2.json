@@ -1,0 +1,34 @@
+{
+  "input": "corpus/ebooks/encoding-x-macroman.fb2",
+  "sha256": "fbe911d52c8a460f6935be70389ed4e378bb1c533f82b1950b0acb7f2390bdc6",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2",
+  "converted": {
+    "mimetype": "e468e350d1143eb648f60c7b0bd6031101ec0544a361ca74ecef256ac901f48b",
+    "META-INF/container.xml": "23c0f10c7139c10273f4a08f98f416be455fbcd9f3cb2fa2df77775e2d53422a",
+    "OEBPS/content.opf": "1f2502ea7d9b8b54a52587604c48f7587a1723292e99706348dd53675098d549",
+    "OEBPS/nav.xhtml": "5f35efaff75b9e3749ade1e47926b7a79662aeb1e7d3b1c19587ee59d9c841ce",
+    "OEBPS/text/chapter-001.xhtml": "328222701ee5375f3592982da328802fec58716fd8466c8cb27a5cd1f74f7817"
+  },
+  "textVersion": "wp-fb2-1",
+  "resources": [
+    {"href":"text/chapter-001.xhtml","text":"Café façade\n\nCafé façade","utf16Length":24,"textSha256":"f22fd19f2237d7e711f3e6db26e790a698a05f51e5b49e82fd94bf64e15d093c"}
+  ],
+  "blocks": [
+    {"id":"5ab763df82eedcffa99b2256723a4c27a8113299cfd0061414d50cdacb8de817","href":"text/chapter-001.xhtml","spineIndex":0,"start":0,"end":24,"sha256":"f22fd19f2237d7e711f3e6db26e790a698a05f51e5b49e82fd94bf64e15d093c"}
+  ],
+  "metadata": "{\"title\":\"Café façade\",\"creators\":[],\"languages\":[\"und\"],\"publisher\":null}",
+  "markup": {
+    "text/chapter-001.xhtml": "{\"href\":\"text/chapter-001.xhtml\",\"marks\":[{\"start\":0,\"end\":11,\"kind\":\"heading\",\"level\":1}]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/nav.xhtml": null,
+    "OEBPS/text/chapter-001.xhtml": null,
+    "missing.png": null
+  }
+}

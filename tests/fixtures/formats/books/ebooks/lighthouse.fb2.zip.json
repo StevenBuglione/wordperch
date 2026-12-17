@@ -4,6 +4,17 @@
   "pdf": false,
   "comic": null,
   "ebook": "FB2_ZIP",
+  "converted": {
+    "mimetype": "e468e350d1143eb648f60c7b0bd6031101ec0544a361ca74ecef256ac901f48b",
+    "META-INF/container.xml": "23c0f10c7139c10273f4a08f98f416be455fbcd9f3cb2fa2df77775e2d53422a",
+    "OEBPS/content.opf": "4a0faf8cb2bf791f75391d9ccc5301903bf80cb87d42c0d2e993fb69f8b258fb",
+    "OEBPS/nav.xhtml": "71c95dfe95e199da2c1b094ea3aed09a2e3eac95889124fd673cd4ccc38fc646",
+    "OEBPS/text/chapter-001.xhtml": "092a4583bc948fa0765d21e4377aa1dd7330abcd1b5d20aa266ce1b6be266884",
+    "OEBPS/text/chapter-002.xhtml": "6e5bc30245302e9cac8aad8d9859e21579c6137b5d315dc5d6db400d03261eb0",
+    "OEBPS/text/notes.xhtml": "9eb6c8b3061ccf8edce2ab20cd86da0daa8391fd530d6b5f99ae9596db694d34",
+    "OEBPS/images/image-001-coverpng.png": "7e8dc1347b4bfb8763b65653269ef5f255673767b44bf0dde0f628fe1cf634b8",
+    "OEBPS/images/image-002-lamppng.png": "481e678a3ff9b68ee4424916b0623c8588d50fd091eb0611ae451565657209e5"
+  },
   "textVersion": "wp-fb2-1",
   "resources": [
     {"href":"text/chapter-001.xhtml","text":"The Lighthouse Keeper's Year\n\nEvery light is a promise to someone you will never meet.\n\nA keeper's saying\n\nWinter\n\nThe lamp needed oil every four hours, and the keeper never missed a turn.[1]\n\nSnow came sideways off the sea and stuck to the glass like wet paper.\n\nThe storm\n\nOn the longest night the wind took a shutter clean off its hinges and the lamp burned on.","utf16Length":364,"textSha256":"f948b322905729ddc4d46566249e476fd4d73d2a1b75fd01ad3d5301213f1111"},

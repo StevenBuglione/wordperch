@@ -28,6 +28,8 @@ use wordperch_content::java::uri::{Uri, url_decode};
 use wordperch_content::order::{natural_order, sort_pages};
 use wordperch_content::zip::ZipFile;
 
+#[path = "vectors/ebooks.rs"]
+mod ebooks;
 #[path = "vectors/pdf.rs"]
 mod pdf;
 
@@ -522,11 +524,10 @@ fn book_input(book: &Value) -> PathBuf {
     }
 }
 
-/// What `wordperch_content::epub` answers for one book, in the vector's shape.
-fn epub_answer(book: &Value) -> Value {
-    let path = book_input(book);
+/// What `wordperch_content::epub` answers for one book (read from `path`), in the vector's shape.
+fn epub_answer(book: &Value, path: &Path) -> Value {
     let mut answer = serde_json::Map::new();
-    match epub::extract(&path) {
+    match epub::extract(path) {
         Err(failure) => {
             answer.insert("error".into(), failure.code().into());
         }
@@ -552,13 +553,13 @@ fn epub_answer(book: &Value) -> Value {
             answer.insert("metadata".into(), publication.metadata.to_json().into());
             let mut markup = serde_json::Map::new();
             for href in book["markup"].as_object().into_iter().flat_map(|m| m.keys()) {
-                let marks = epub::markup(&path, href);
+                let marks = epub::markup(path, href);
                 markup.insert(href.clone(), ChapterMarkup { href, marks: &marks }.to_json().into());
             }
             answer.insert("markup".into(), markup.into());
             let mut images = serde_json::Map::new();
             for entry in book["images"].as_object().into_iter().flat_map(|m| m.keys()) {
-                let image = epub::image(&path, entry).map_or(Value::Null, |(bytes, kind)| {
+                let image = epub::image(path, entry).map_or(Value::Null, |(bytes, kind)| {
                     serde_json::json!({"type": kind, "length": bytes.len(), "sha256": sha256_hex(&bytes)})
                 });
                 images.insert(entry.clone(), image);
@@ -612,7 +613,7 @@ fn first_difference(path: &str, rust: &Value, kotlin: &Value) -> Option<String> 
 const RESIDUALS: &[(&str, &str)] = &[
     ("residual-depth.epub.json", ".resources[0].text"),
     ("residual-mixed-breaks.epub.json", ".markup.c.xhtml"),
-    ("residual-opf-shift-jis.epub.json", ".textVersion"),
+    ("residual-opf-big5-hkscs.epub.json", ".textVersion"),
 ];
 
 #[test]
@@ -624,7 +625,7 @@ fn every_epub_reads_as_kotlin_reads_it() {
         if book["pdf"] != Value::Bool(false) || !book["comic"].is_null() || book.get("ebook") != Some(&Value::Null) {
             continue;
         }
-        let answer = epub_answer(&book);
+        let answer = epub_answer(&book, &book_input(&book));
         let mut kotlin = serde_json::Map::new();
         for key in [
             "error",

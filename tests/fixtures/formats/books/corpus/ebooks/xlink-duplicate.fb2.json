@@ -1,0 +1,8 @@
+{
+  "input": "corpus/ebooks/xlink-duplicate.fb2",
+  "sha256": "9cefc892f773449691fe8bd78d6f2d1036457dcef815264d5303d77fdb04c64c",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2",
+  "error": "invalid_fb2"
+}

@@ -1,0 +1,39 @@
+{
+  "input": "corpus/ebooks/named-bodies.fb2",
+  "sha256": "4ff8832602525ececacd4a7c670dc1c716ff582fe792fd403570fabfe14e6663",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2",
+  "converted": {
+    "mimetype": "e468e350d1143eb648f60c7b0bd6031101ec0544a361ca74ecef256ac901f48b",
+    "META-INF/container.xml": "23c0f10c7139c10273f4a08f98f416be455fbcd9f3cb2fa2df77775e2d53422a",
+    "OEBPS/content.opf": "f32a3b347c7488180d16dd956716357bd0ed54e0321c872d791561291a117ad5",
+    "OEBPS/nav.xhtml": "631520af9971851cb0323973a564069a6591d26888aa9d6965b4d02364730d81",
+    "OEBPS/text/chapter-001.xhtml": "bdf32d2771ed3c39612985a957a4022ad8bad399709c5447bfc1a899144ecd23",
+    "OEBPS/text/notes.xhtml": "fffc34f26b87803094d47472e7444adf440fca3d8f00ab67622c03cea942efd5"
+  },
+  "textVersion": "wp-fb2-1",
+  "resources": [
+    {"href":"text/chapter-001.xhtml","text":"Named main.","utf16Length":11,"textSha256":"59fc6bafa006c3abd72b61e93d8d27013076d940eaaa6c5079ec14c34673e34e"},
+    {"href":"text/notes.xhtml","text":"Note.","utf16Length":5,"textSha256":"5e5620aed661d5329b266efbc77782d4eda3877323d46821a1075c17715e9a98"}
+  ],
+  "blocks": [
+    {"id":"ece66f2e0df8d1acd087e98650f999fedb05a0447f6e16afe2b6135e72e92941","href":"text/chapter-001.xhtml","spineIndex":0,"start":0,"end":11,"sha256":"59fc6bafa006c3abd72b61e93d8d27013076d940eaaa6c5079ec14c34673e34e"},
+    {"id":"941b92184d9b2100954917e39b749e3722c7e0923fca608b16c4a47769843c75","href":"text/notes.xhtml","spineIndex":1,"start":0,"end":5,"sha256":"5e5620aed661d5329b266efbc77782d4eda3877323d46821a1075c17715e9a98"}
+  ],
+  "metadata": "{\"title\":\"Book\",\"creators\":[],\"languages\":[\"und\"],\"publisher\":null}",
+  "markup": {
+    "text/chapter-001.xhtml": "{\"href\":\"text/chapter-001.xhtml\",\"marks\":[]}",
+    "text/notes.xhtml": "{\"href\":\"text/notes.xhtml\",\"marks\":[]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/nav.xhtml": null,
+    "OEBPS/text/chapter-001.xhtml": null,
+    "OEBPS/text/notes.xhtml": null,
+    "missing.png": null
+  }
+}

@@ -56,6 +56,9 @@ class FormatVectorsTest {
     @Test fun naturalOrder() = check("java-natural-order.json", JavaRuleVectors.naturalOrder())
     @Test fun zips() = check("zip.json", JavaRuleVectors.zips(corpus))
     @Test fun fonts() = check("fonts.json", fontVectors())
+    @Test fun base64() = check("java-base64.json", EbookRuleVectors.base64())
+    @Test fun kepub() = check("kepub.json", EbookRuleVectors.kepub())
+    @Test fun charsets() = check("java-charsets.json", EbookRuleVectors.charsets())
 
     @Test fun books() {
         val inputs = listOf("ebooks", "comics", "pdf").flatMap { files(fixtures.resolve(it)) } +
@@ -92,6 +95,10 @@ class FormatVectorsTest {
             val comic = if (kind != null) Comic.read(path, Files.createDirectories(work.toPath().resolve("src"))) else null
             val converted = ebook?.let { format -> work.toPath().resolve("converted.epub").also { Ebooks.convert(path, format, it) } }
             val readable = converted ?: path
+            // The converted EPUB's files (its zip is a cache, written its own way by each server).
+            if (converted != null) putJsonObject("converted") {
+                ZipFile(converted.toFile()).use { zip -> for (e in zip.entries()) put(e.name, sha256(zip.getInputStream(e).readAllBytes())) }
+            }
             val publication = pdf?.publication ?: comic?.publication ?: Epub.readPublication(readable)
             put("textVersion", when { pdf != null -> PDF_TEXT_VERSION; comic != null -> COMIC_TEXT_VERSION; else -> ebook?.textVersion ?: EPUB_TEXT_VERSION })
             putJsonArray("resources") {
@@ -128,6 +135,9 @@ class FormatVectorsTest {
             }
         } catch (failure: ReaderFailure) {
             put("error", failure.reason)
+        } catch (failure: java.io.IOException) {
+            // Not a ReaderFailure: the archive itself can't be read or written (a KEPUB with two files of one name).
+            put("error", "io")
         }
     }
 

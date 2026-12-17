@@ -1,0 +1,34 @@
+{
+  "input": "corpus/ebooks/encoding-windows-31j.fb2",
+  "sha256": "2cd402bafdab7658f04ec5adb77490ff9b8d3a4aab9aad4e0bd6ea5dd09fef47",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2",
+  "converted": {
+    "mimetype": "e468e350d1143eb648f60c7b0bd6031101ec0544a361ca74ecef256ac901f48b",
+    "META-INF/container.xml": "23c0f10c7139c10273f4a08f98f416be455fbcd9f3cb2fa2df77775e2d53422a",
+    "OEBPS/content.opf": "d712e3ecc10186659d5a74c9ef04ff2fc4a58e9a3908da8eaf0b3198a5dbd55d",
+    "OEBPS/nav.xhtml": "06e970f20b20e0da3a0d42d39358f04dfeedc6de1c732f46f07d3e95b339973b",
+    "OEBPS/text/chapter-001.xhtml": "4ce0a4e5e34f3bda3bedca78ed98da0f693db6c8d0ccfbf171d040f6e13ceadf"
+  },
+  "textVersion": "wp-fb2-1",
+  "resources": [
+    {"href":"text/chapter-001.xhtml","text":"日本語の本①\n\n日本語の本①","utf16Length":14,"textSha256":"5bd95b5ef4ecb21a81fec5cfbfd797003d1b0be7e68b17f2dfbb26d070b8258b"}
+  ],
+  "blocks": [
+    {"id":"c2d6d3872d320553a083c786832bd19dd6f456d5af280b87ef9fc5a4c399a296","href":"text/chapter-001.xhtml","spineIndex":0,"start":0,"end":14,"sha256":"5bd95b5ef4ecb21a81fec5cfbfd797003d1b0be7e68b17f2dfbb26d070b8258b"}
+  ],
+  "metadata": "{\"title\":\"日本語の本①\",\"creators\":[],\"languages\":[\"und\"],\"publisher\":null}",
+  "markup": {
+    "text/chapter-001.xhtml": "{\"href\":\"text/chapter-001.xhtml\",\"marks\":[{\"start\":0,\"end\":6,\"kind\":\"heading\",\"level\":1}]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/nav.xhtml": null,
+    "OEBPS/text/chapter-001.xhtml": null,
+    "missing.png": null
+  }
+}

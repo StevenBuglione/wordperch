@@ -1,0 +1,8 @@
+{
+  "input": "corpus/ebooks/doctype.fb2",
+  "sha256": "94fd601a7af351d4f75ea1893e1f50cf37a9a53d08fdc5eb33a3e15b44ed88af",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2",
+  "error": "invalid_fb2"
+}

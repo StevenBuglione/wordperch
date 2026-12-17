@@ -1,0 +1,8 @@
+{
+  "input": "corpus/ebooks/malformed.fb2",
+  "sha256": "1c6502f5d9209ee1a6668f2a6ddf2d55db7977e3dc524ba8a43ce318e91cfd1d",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2",
+  "error": "invalid_fb2"
+}

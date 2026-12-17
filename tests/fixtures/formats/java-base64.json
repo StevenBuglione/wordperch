@@ -1,0 +1,39 @@
+{
+  "cases": [
+    ["",""],
+    ["=","error"],
+    ["==","error"],
+    ["a","error"],
+    ["aA","68"],
+    ["aGk","6869"],
+    ["aGk=","6869"],
+    ["aGk==","6869"],
+    ["aGk===","6869"],
+    ["aGVsbG8","68656c6c6f"],
+    ["aGVsbG8=","68656c6c6f"],
+    ["aGVsbA","68656c6c"],
+    ["aGVsbA=","error"],
+    ["aGVsbA==","68656c6c"],
+    ["aGVsbA==\r\n","68656c6c"],
+    ["aGVsbA== x","error"],
+    ["aGVsbA==x","error"],
+    ["aGVs\r\nbG8=","68656c6c6f"],
+    [" a G V s b G 8 = ","68656c6c6f"],
+    ["*aGVsbG8*","68656c6c6f"],
+    ["aGVs=bG8","error"],
+    ["aGVsbA=\n=","error"],
+    ["aGVsbA=x=","error"],
+    ["aGVsbG8=é","68656c6c6f"],
+    ["aGVsébG8","68656c6c6f"],
+    ["aGVs€bG8","68656c6c6f"],
+    ["aGVs\u0000bG8","68656c6c6f"],
+    ["-_-_",""],
+    ["////","ffffff"],
+    ["++++","fbefbe"]
+  ],
+  "sweep": {
+    "name": "MIME decoder, seed 266, 100000",
+    "count": 100000,
+    "sha256": "3a9643ef5ff2abba95ecdc39e32a2274a26cc4c898844c86145d79707aec6004"
+  }
+}

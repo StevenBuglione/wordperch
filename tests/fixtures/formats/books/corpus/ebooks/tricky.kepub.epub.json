@@ -1,0 +1,32 @@
+{
+  "input": "corpus/ebooks/tricky.kepub.epub",
+  "sha256": "a3873d2404078a3dee1e5eef9767687bd774bcbebc4c702d4836bf5318d8c804",
+  "pdf": false,
+  "comic": null,
+  "ebook": "KEPUB",
+  "converted": {
+    "mimetype": "e468e350d1143eb648f60c7b0bd6031101ec0544a361ca74ecef256ac901f48b",
+    "META-INF/container.xml": "8cb32381a21d57fe5202fe79f5252a9f1392f2de22d786dc2dd2b879a2a8f5ae",
+    "OEBPS/content.opf": "2980782bebbd651f15eed5e58fff27896125709a2d0677ea1a52881749adc130",
+    "OEBPS/c.xhtml": "a7824047503fa238a588b25a9072406cd46e23a3d0b63eeaa56216ab4ac33ca9"
+  },
+  "textVersion": "wp-kepub-1",
+  "resources": [
+    {"href":"c.xhtml","text":"onekeptkeptbarekept ]]>é\n\n�(","utf16Length":28,"textSha256":"cdda94404731ef4acfb25d047da3070400ed94a49f5d7f25e04698e699ad916d"}
+  ],
+  "blocks": [
+    {"id":"03236bfa9fb7b5d13ce3f652cfe82b971943feda3d3c44ef4decf5e30536ca8a","href":"c.xhtml","spineIndex":0,"start":0,"end":28,"sha256":"cdda94404731ef4acfb25d047da3070400ed94a49f5d7f25e04698e699ad916d"}
+  ],
+  "metadata": "{\"title\":\"Quirks\",\"creators\":[\"A. Writer\"],\"languages\":[\"en\"],\"publisher\":\"Fixture Press\"}",
+  "markup": {
+    "c.xhtml": "{\"href\":\"c.xhtml\",\"marks\":[]}",
+    "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
+  },
+  "images": {
+    "mimetype": null,
+    "META-INF/container.xml": null,
+    "OEBPS/content.opf": null,
+    "OEBPS/c.xhtml": null,
+    "missing.png": null
+  }
+}

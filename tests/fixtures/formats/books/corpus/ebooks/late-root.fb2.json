@@ -1,0 +1,8 @@
+{
+  "input": "corpus/ebooks/late-root.fb2",
+  "sha256": "9840155c0afd749185a1a9a5b5782ad359b9fa78dd7a33050877a1fc5866fc2f",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

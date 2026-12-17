@@ -1,0 +1,8 @@
+{
+  "input": "corpus/ebooks/too-many.kepub.epub",
+  "sha256": "8eecb2ad0ac597f1c0c28c99fcaeaaa65db128f3e7eb3054c38684a176e8a01b",
+  "pdf": false,
+  "comic": null,
+  "ebook": "KEPUB",
+  "error": "epub_text_limit"
+}

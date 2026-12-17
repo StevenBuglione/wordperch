@@ -1,0 +1,8 @@
+{
+  "input": "corpus/ebooks/bom-and-space.fb2",
+  "sha256": "5a15ba6f683048878986717b3dc5f42f904d0968fd1ac941001b1f1cbf4fd212",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2",
+  "error": "invalid_fb2"
+}

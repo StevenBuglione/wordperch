@@ -1,0 +1,8 @@
+{
+  "input": "corpus/ebooks/encoding-utf-16le.fb2",
+  "sha256": "12744f6f932795cda901df12a73ff15925d2b51fec4a3865dcefbb8711691194",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "invalid_epub"
+}

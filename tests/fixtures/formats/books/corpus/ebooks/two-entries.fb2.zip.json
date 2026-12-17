@@ -1,0 +1,8 @@
+{
+  "input": "corpus/ebooks/two-entries.fb2.zip",
+  "sha256": "6bfe70b6c7386184fcc7c4518902f00d000a93147245d61e71e454b0175d589e",
+  "pdf": false,
+  "comic": null,
+  "ebook": null,
+  "error": "unsupported_epub"
+}

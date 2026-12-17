@@ -1,0 +1,8 @@
+{
+  "input": "corpus/ebooks/malformed-inside.fb2.zip",
+  "sha256": "c2a8c6cb351c031477ad32bb328e0f895475fbb148de089a140bc30b6ee0c65c",
+  "pdf": false,
+  "comic": null,
+  "ebook": "FB2_ZIP",
+  "error": "invalid_fb2"
+}

@@ -515,6 +515,20 @@ def encoding_epubs():
     yield "epub/opf-xml-name-ok.epub", small_epub(metadata_opf("<dc:title>Name</dc:title><x\u00b7\u0e46/>").encode())
     utf16_container = container().decode().replace('<?xml version="1.0"?>', '<?xml version="1.0" encoding="UTF-16"?>')
     yield "epub/container-utf16.epub", small_epub(container_bytes=b"\xfe\xff" + utf16_container.encode("utf-16-be"))
+    # Multi-byte charsets (slice 3): Java's decoders, bad bytes replaced as Java replaces them.
+    for name, codec, text in [("Shift_JIS", "shift_jis", "東京ｶﾅ"), ("EUC-JP", "euc_jp", "東京"),
+                              ("ISO-2022-JP", "iso2022_jp", "東京"), ("GB18030", "gb18030", "北京€"),
+                              ("GBK", "gbk", "北京"), ("Big5", "big5", "臺北"), ("EUC-KR", "euc_kr", "서울"),
+                              ("ISO-2022-KR", "iso2022_kr", "서울"), ("SJIS", "shift_jis", "東京"),
+                              ("Cp1252", "cp1252", "Café"), ("UTF8", "utf-8", "Café")]:
+        multi = metadata_opf(f"<dc:title>{text}</dc:title><dc:creator>BAD</dc:creator>").replace("UTF-8", name)
+        bad = {"GB18030": b"\x81\x20\xff\xa1\x41\x81\x30\x81\x20", "ISO-2022-JP": b"\x1b$B\x30\x21\x7f\x7f\x1b(J\\~\x80",
+               "ISO-2022-KR": b"\x0e\x30\x21\x0f\x1b$)C\xe9\x1bN\x41\x41"}.get(name, b"\x81\x20\xff\xa1")
+        yield f"epub/opf-charset-{name.lower()}.epub", small_epub(multi.encode(codec).replace(b"BAD", bad))
+    sjis_container = container().decode().replace('<?xml version="1.0"?>', '<?xml version="1.0" encoding="Shift_JIS"?>')
+    yield "epub/container-shift-jis.epub", small_epub(container_bytes=sjis_container.encode())
+    yield "epub/residual-opf-big5-hkscs.epub", small_epub(metadata_opf("<dc:title>Plain</dc:title>").replace(
+        "UTF-8", "Big5-HKSCS").encode())
 
 
 def package_epubs():
@@ -592,8 +606,6 @@ def residual_epubs():
     yield "epub/residual-mixed-breaks.epub", book([("c", "c.xhtml", xhtml(mixed))],
                                                   extra_items=[("img", "images/a b.png", "image/png")],
                                                   files=[("OEBPS/images/a b.png", png(1, 1, (5, 5, 5)))])
-    sjis = metadata_opf("<dc:title>\u6771\u4eac</dc:title>").replace("UTF-8", "Shift_JIS")
-    yield "epub/residual-opf-shift-jis.epub", small_epub(sjis.encode("shift_jis"))
 
 
 def epub_rules():
@@ -740,6 +752,193 @@ FB2_BODY = (
     '<binary id="pic" content-type="image/png">{png}</binary></FictionBook>')
 
 
+FB2_NS = 'xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"'
+
+
+def fb2_book(body, description="<description><title-info><book-title>Book</book-title></title-info></description>",
+             binaries="", root="FictionBook", ns=FB2_NS):
+    return f"<{root} {ns}>{description}{body}{binaries}</{root}>"
+
+
+def binary(id_, kind, data):
+    import base64
+    return f'<binary id="{id_}" content-type="{kind}">{base64.encodebytes(data).decode()}</binary>'
+
+
+def fb2_structure():
+    """Every element Fb2.epub maps, the metadata rules and the binaries it keeps or skips."""
+    description = (
+        "<description><title-info><genre>prose</genre>"
+        "<author><first-name> Ada </first-name><middle-name>B.</middle-name><last-name>Field</last-name></author>"
+        "<author><nickname>  quill\n </nickname></author><author><first-name></first-name></author>"
+        "<author><last-name>Only</last-name><nickname>unused</nickname></author>"
+        "<book-title>  The\t<emphasis>Whole</emphasis>  Book </book-title><lang>english</lang>"
+        '<coverpage><p><image l:href="#cover.jpg"/></p></coverpage></title-info>'
+        "<publish-info><publisher> Small &amp; Co </publisher></publish-info></description>")
+    deep = "".join(f'<section><title><p>Level {n}</p></title>' for n in range(3, 10)) + "<p>Deep.</p>" + "</section>" * 7
+    body = (
+        '<body><title><p>Main</p><p/><p>  </p><p>Title</p></title>'
+        "<epigraph><p>Said once.</p><text-author>Someone</text-author></epigraph>"
+        '<image l:href="#pic" alt="a &quot;quoted&quot; &amp; odd alt"/>'
+        "<section><section id=\"first\"><title><p>One</p></title><subtitle>Sub &lt;title&gt;</subtitle>"
+        "<p>Plain <strong>strong</strong> <emphasis>em</emphasis> <strikethrough>gone</strikethrough> "
+        "H<sub>2</sub>O x<sup>2</sup> <code>code()</code> <style name=\"x\">styled <emphasis>inner</emphasis></style> "
+        '<a l:href="#n1" type="note">[1]</a> <a l:href="#n2">[2]</a> <a l:href="#missing">nowhere</a> '
+        '<a l:href="http://example.com/a?b=1&amp;c=2">web</a> <a l:href="https://example.com">secure</a> '
+        '<a l:href="mailto:a@example.com">mail</a> <a>bare</a> inline <image l:href="#pic"/> picture.</p>'
+        "<empty-line/><poem><title><p>Poem</p></title><epigraph><p>Before verse.</p></epigraph>"
+        "<stanza><title><p>Stanza</p></title><v>Line one,</v><v>line <emphasis>two</emphasis>.</v>"
+        "<subtitle>Inside</subtitle></stanza><text-author>Poet</text-author><date>1900</date></poem>"
+        "<cite><p>Quoted.</p><text-author>Source</text-author></cite>"
+        "<table><tr><th>Head</th><td align=\"right\">Cell</td><td/></tr><tr></tr><tr><td>Only</td></tr></table>"
+        "<annotation><p>Annotated.</p></annotation><unknown><p>Dropped.</p></unknown>"
+        f"{deep}</section>"
+        '<section id="second &amp; &quot;q&quot;"><p>Second chapter.</p></section>'
+        "<section><title><p>   </p></title><p>Untitled third.</p></section></section></body>"
+        '<body name="notes"><title><p>Notes</p></title><section id="n1"><title><p>1</p></title><p>First note.</p>'
+        "<section><p>Nested in a note.</p></section></section><section><p>No id.</p></section></body>"
+        '<body name="comments"><section id="n2"><p>A comment.</p><section id="deeper"><p>x</p></section>'
+        "</section></body>")
+    binaries = (
+        binary("cover.jpg", "IMAGE/JPEG", b"\xff\xd8\xff\xe0 cover")
+        + binary("pic", "image/png", png(3, 2, (40, 80, 120)))
+        + binary("pic", "image/gif", gif((4, 4), (1, 1)))
+        + binary("odd id with spaces/and+symbols_and-a-very-long-tail-beyond-forty-chars", "image/jpg", b"\xff\xd8x")
+        + binary("   ", "image/png", png(1, 1, (0, 0, 0)))
+        + binary("svg", "image/svg+xml", b"<svg/>")
+        + '<binary id="bad" content-type="image/png">a=b=</binary>'
+        + '<binary id="nokind">AAAA</binary>')
+    return fb2_book(body, description, binaries)
+
+
+def fb2_variants():
+    yield "ebooks/structure.fb2", fb2("UTF-8", fb2_structure().encode())
+    yield "ebooks/no-sections.fb2", fb2("UTF-8", fb2_book(
+        "<body><title><p>Only</p></title><p>One.</p><poem><stanza><v>Two.</v></stanza></poem></body>").encode())
+    yield "ebooks/one-section.fb2", fb2("UTF-8", fb2_book(
+        "<body><epigraph><p>Lead.</p></epigraph><section><title><p>Top</p></title>"
+        "<section><p>Only child.</p></section></section></body>").encode())
+    yield "ebooks/named-bodies.fb2", fb2("UTF-8", fb2_book(
+        '<body name="first"><section><p>Named main.</p></section></body>'
+        '<body name="notes"><section id="x"><p>Note.</p></section></body>').encode())
+    yield "ebooks/xlink-duplicate.fb2", fb2("UTF-8", fb2_book(
+        '<body><section><p><a xmlns:x="http://www.w3.org/1999/xlink" x:href="#n" l:href="http://a.example/">two'
+        '</a></p></section></body>').encode())
+    # The first attribute named href, in the DOM's order (by qualified name), whatever its namespace.
+    yield "ebooks/xlink-prefixes.fb2", fb2("UTF-8", fb2_book(
+        '<body><section><p><a xmlns:b="urn:other" b:href="http://a.example/" l:href="#n">b first</a> '
+        '<a l:href="#n" z:href="https://z.example/" xmlns:z="urn:z">l first</a> <a href="#n">plain</a> '
+        '<a href="#n" xmlns="urn:default">default</a> <image xmlns:b="urn:other" b:href="#p" l:href="#none"/> '
+        '<image l:href="#p" xmlns:m="urn:m" m:href="#none"/></p></section></body>'
+        '<body name="notes"><section id="n"><p>N.</p></section></body>',
+        binaries=binary("p", "image/png", png(1, 1, (9, 9, 9)))).encode())
+    yield "ebooks/xml11-controls.fb2", ('<?xml version="1.1" encoding="UTF-8"?>' + fb2_book(
+        "<body><section><title><p>T&#x1;itle</p></title><p>Bell&#x7; tab&#9; cr&#13; nel&#x85; ls&#x2028;</p>"
+        "</section></body>")).encode()
+    yield "ebooks/no-body.fb2", fb2("UTF-8", fb2_book("").encode())
+    yield "ebooks/wrong-root.fb2", fb2("UTF-8", fb2_book("<body><p>x</p></body>", root="FictionBookX").encode())
+    yield "ebooks/other-namespace.fb2", fb2("UTF-8", fb2_book("<body><p>Any namespace.</p></body>",
+                                                             ns='xmlns="urn:not-fb2"').encode())
+    yield "ebooks/malformed.fb2", fb2("UTF-8", fb2_book("<body><p>open</body>").encode())
+    yield "ebooks/doctype.fb2", (b'<?xml version="1.0"?><!DOCTYPE FictionBook []>'
+                                 + fb2_book("<body><p>x</p></body>").encode())
+    yield "ebooks/bom-and-space.fb2", b"\xef\xbb\xbf\n\n\t " + fb2("UTF-8", fb2_book("<body><p>BOM.</p></body>").encode())
+    yield "ebooks/bom.fb2", b"\xef\xbb\xbf" + fb2("UTF-8", fb2_book("<body><p>BOM.</p></body>").encode())
+    yield "ebooks/space-before-root.fb2", b"\n\n\t " + fb2_book("<body><p>No declaration.</p></body>").encode()
+    late = "<!--" + "x" * 4100 + "-->"
+    yield "ebooks/late-root.fb2", fb2("UTF-8", (late + fb2_book("<body><p>Late.</p></body>")).encode())
+    yield "ebooks/text-first.fb2", b"x" + fb2("UTF-8", fb2_book("<body><p>x</p></body>").encode())
+
+
+FB2_SAMPLES = {
+    "Shift_JIS": ("shift_jis", "日本語の本、第一章。ｶﾀｶﾅ"),
+    "EUC-JP": ("euc_jp", "日本語の本、第一章。"),
+    "ISO-2022-JP": ("iso2022_jp", "日本語の本、第一章。"),
+    "GB18030": ("gb18030", "中文书，第一章。€\U00020000"),
+    "GBK": ("gbk", "中文书，第一章。"),
+    "GB2312": ("gb2312", "中文书，第一章。"),
+    "Big5": ("big5", "中文書，第一章。"),
+    "EUC-KR": ("euc_kr", "한국어 책, 제1장."),
+    "ISO-2022-KR": ("iso2022_kr", "한국어 책, 제1장."),
+    "KOI8-R": ("koi8_r", "Русская книга"),
+    "Cp1251": ("cp1251", "Русская книга"),
+    "x-MacRoman": ("mac_roman", "Café façade"),
+    "windows-31j": ("cp932", "日本語の本①"),
+}
+
+
+def fb2_encodings():
+    for name, (codec, text) in FB2_SAMPLES.items():
+        doc = fb2_book(f"<body><section><title><p>{text}</p></title><p>{text}</p></section></body>",
+                       f"<description><title-info><book-title>{text}</book-title></title-info></description>")
+        yield f"ebooks/encoding-{name.lower()}.fb2", fb2(name, doc.encode(codec))
+    # Bytes the charset can't read, replaced as Java replaces them.
+    bad = fb2_book("<body><p>A\x01B\x02C</p></body>").encode().replace(b"\x01", b"\x81\x20").replace(b"\x02", b"\xa0\xff")
+    yield "ebooks/encoding-shift_jis-malformed.fb2", fb2("Shift_JIS", bad)
+    yield "ebooks/encoding-gb18030-malformed.fb2", fb2("GB18030", bad.replace(b"\x81\x20", b"\x81\x30\x81"))
+    yield "ebooks/encoding-utf-16le.fb2", b"\xff\xfe" + ('<?xml version="1.0" encoding="UTF-16"?>' + fb2_book(
+        "<body><p>Καλή</p></body>")).encode("utf-16-le")
+    yield "ebooks/encoding-ascii-high-byte.fb2", fb2("US-ASCII", fb2_book("<body><p>Naïve</p></body>").encode("latin-1"))
+    yield "ebooks/encoding-unknown.fb2", fb2("x-no-such-charset", fb2_book("<body><p>x</p></body>").encode())
+    yield "ebooks/encoding-utf8-java-name.fb2", fb2("UTF8", fb2_book("<body><p>bad \x01</p></body>").encode().replace(
+        b"\x01", b"\xc3"))
+
+
+def fb2_zips():
+    doc = fb2("UTF-8", fb2_book("<body><p>Zipped.</p></body>").encode())
+    yield "ebooks/upper.fb2.zip", zip_bytes([entry("Book.FB2", doc)])
+    yield "ebooks/stored.fb2.zip", zip_bytes([entry("book.fb2", doc, method=0)])
+    yield "ebooks/two-entries.fb2.zip", zip_bytes([entry("book.fb2", doc), entry("readme.txt", b"hi")])
+    yield "ebooks/malformed-inside.fb2.zip", zip_bytes([entry("book.fb2", b"<FictionBook><body>")])
+
+
+def kindle_header(record0, flags=b"\0\0", length=200):
+    head = bytearray(length)
+    head[60:68] = b"BOOKMOBI"
+    head[78:82] = struct.pack(">i", record0)
+    if 0 <= record0 and record0 + 14 <= length:
+        head[record0 + 12:record0 + 14] = flags
+    return bytes(head)
+
+
+def kepub_variants():
+    span = '<p><span class="koboSpan" id="kobo.1.1">Kobo</span> text.</p>'
+    plain = xhtml("<p>Plain.</p>")
+    ninth = [(f"OEBPS/c{n}.xhtml", plain) for n in range(1, 9)] + [("OEBPS/c9.xhtml", xhtml(span))]
+    items = [(f"c{n}", f"c{n}.xhtml", "application/xhtml+xml") for n in range(1, 10)]
+    package = opf(items, [i for i, _, _ in items]).encode()
+    yield "ebooks/late-kobo.kepub.epub", epub([("META-INF/container.xml", container()),
+                                                ("OEBPS/content.opf", package)] + ninth)
+    yield "ebooks/html-ext.kepub.epub", small_epub(chapter=xhtml(span), href="c.HTML")
+    yield "ebooks/htm.kepub.epub", small_epub(opf([("c", "c.htm", "application/xhtml+xml"),
+                                                   ("d", "d.xhtml", "application/xhtml+xml")], ["c", "d"]).encode(),
+                                              chapter=xhtml(span), href="c.htm",
+                                              extra=[("OEBPS/d.xhtml", xhtml(span))])
+    yield "ebooks/mimetype-later.kepub.epub", small_epub(chapter=xhtml(span), first="container")
+    yield "ebooks/directories.kepub.epub", zip_bytes(
+        [entry("mimetype", b"application/epub+zip", method=0), entry("META-INF/", b"", method=0),
+         entry("META-INF/container.xml", container()), entry("OEBPS/", b"", method=0),
+         entry("OEBPS/content.opf", opf([("c", "c.xhtml", "application/xhtml+xml")], ["c"]).encode()),
+         entry("OEBPS/c.xhtml", xhtml(span))])
+    yield "ebooks/duplicate.kepub.epub", zip_bytes(
+        [entry("mimetype", b"application/epub+zip", method=0), entry("META-INF/container.xml", container()),
+         entry("OEBPS/content.opf", opf([("c", "c.xhtml", "application/xhtml+xml")], ["c"]).encode()),
+         entry("OEBPS/c.xhtml", xhtml(span)), entry("OEBPS/c.xhtml", xhtml(span))])
+    yield "ebooks/bad-method.kepub.epub", zip_bytes(
+        [entry("mimetype", b"application/epub+zip", method=0), entry("META-INF/container.xml", container()),
+         entry("OEBPS/content.opf", opf([("c", "c.xhtml", "application/xhtml+xml")], ["c"]).encode()),
+         entry("OEBPS/c.xhtml", xhtml(span)), entry("OEBPS/odd.bin", b"data", method=12, raw=b"data")])
+    tricky = ('<div id="book-columns"><div id=\'book-inner\'><div class="x"><span class="a koboSpan b">one</span>'
+              '<span class="koboSpan_x">kept</span><span class="koboSpans">kept</span><span class=koboSpan>bare'
+              '</span><span class="xkoboSpan">kept</span><span/><span class="koboSpan"/><!-- <span class="koboSpan"> -->'
+              '<![CDATA[ </span> ]]><span class="koboSpan">é</span></div></div></div></span></div>')
+    yield "ebooks/tricky.kepub.epub", small_epub(chapter=xhtml(tricky) + b"\xc3\x28")
+    many = [entry("mimetype", b"application/epub+zip", method=0), entry("META-INF/container.xml", container()),
+            entry("OEBPS/content.opf", opf([("c", "c.xhtml", "application/xhtml+xml")], ["c"]).encode()),
+            entry("OEBPS/c.xhtml", xhtml(span))] + [entry(f"x/{n}", b"", method=0) for n in range(4093)]
+    yield "ebooks/too-many.kepub.epub", zip_bytes(many)
+
+
 def fb2s():
     import base64
     raw = base64.b64encode(png(2, 2, (10, 200, 90))).decode()
@@ -748,6 +947,13 @@ def fb2s():
     latin = FB2_BODY.format(png=raw).replace("Odd", "Café")
     yield "ebooks/latin1.fb2", fb2("ISO-8859-1", latin.encode("latin-1", errors="strict"))
     yield "ebooks/nested.kepub.epub", kepub()
+    yield from fb2_variants()
+    yield from fb2_encodings()
+    yield from fb2_zips()
+    yield from kepub_variants()
+    yield "ebooks/kindle-short-record.azw3", kindle_header(4000)
+    yield "ebooks/kindle-drm.azw3", kindle_header(100, b"\0\2")
+    yield "ebooks/kindle-negative.azw3", kindle_header(-5)
 
 
 # --- comics ---------------------------------------------------------------------------------------------------

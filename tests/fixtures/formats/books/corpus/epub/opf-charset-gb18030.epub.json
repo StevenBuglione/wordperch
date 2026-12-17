@@ -1,6 +1,6 @@
 {
-  "input": "corpus/epub/residual-opf-shift-jis.epub",
-  "sha256": "6bddd9a22252bb299b6459fc5631c66ff724ba66861eff4aae9a6038f59b0b84",
+  "input": "corpus/epub/opf-charset-gb18030.epub",
+  "sha256": "c6ae2ef6023d79d243fbfaa7842b87a99a7051f94e9783f0b1e75890a2786624",
   "pdf": false,
   "comic": null,
   "ebook": null,
@@ -11,7 +11,7 @@
   "blocks": [
     {"id":"472c9b6f6662275988e742032c9e8f4bd58a2c02dc9ccc18fbaa87446ecc8d5f","href":"c.xhtml","spineIndex":0,"start":0,"end":31,"sha256":"a4a2c5ce66a9a79e6328ea957bb02646d29c2d24d06bd0578c74379626ab771d"}
   ],
-  "metadata": "{\"title\":\"東京\",\"creators\":[],\"languages\":[],\"publisher\":null}",
+  "metadata": "{\"title\":\"北京€\",\"creators\":[\"� ��\"],\"languages\":[],\"publisher\":null}",
   "markup": {
     "c.xhtml": "{\"href\":\"c.xhtml\",\"marks\":[]}",
     "missing.xhtml": "{\"href\":\"missing.xhtml\",\"marks\":[]}"
