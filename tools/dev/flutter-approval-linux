@@ -21,10 +21,13 @@ trap 'rm -rf -- "$stage"' EXIT
 flutter create --empty --no-pub --platforms=linux --project-name wordperch_approval --org com.wordperch "$stage"
 cp approval/pubspec.{yaml,lock} "$stage/"
 cp approval/desktop.cc "$stage/linux/runner/main.cc"
-cp lib/approval/desktop_main.dart "$stage/lib/main.dart"
-cp lib/approval/{passage_approval,provider_mark}.dart "$stage/lib/"
+# Keep relative imports intact without pulling in the reader or its session.
+mkdir -p "$stage/lib/"{approval,ui}
+cp lib/approval/{desktop_main,passage_approval,provider_mark}.dart "$stage/lib/approval/"
+cp lib/ui/{wp_glyph,wp_symbol}.dart "$stage/lib/ui/"
+echo "export 'approval/desktop_main.dart' show main;" > "$stage/lib/main.dart"
 mkdir "$stage/assets"
-cp assets/{inter,newsreader}.ttf assets/{LOBE-ICONS-LICENSE.txt,mark-openai.svg} "$stage/assets/"
+cp assets/{inter,newsreader}.ttf assets/{LOBE-ICONS-LICENSE.txt,LUCIDE-LICENSE.txt,mark-openai.svg} "$stage/assets/"
 (
   cd "$stage"
   flutter pub get --enforce-lockfile

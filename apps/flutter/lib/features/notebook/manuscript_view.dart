@@ -4,6 +4,7 @@ import '../../kit.dart';
 import '../../presets.dart';
 import 'manuscript.dart';
 import 'paper.dart';
+import 'accessible_page.dart';
 import 'reading_blocks.dart';
 import 'editor_codec.dart';
 
@@ -73,6 +74,7 @@ class ManuscriptView extends StatelessWidget {
       editorScrollController: scroll,
       blockComponentBuilders: {
         ...af.standardBlockComponentBuilderMap,
+        if (plainHint == null) af.PageBlockKeys.type: AccessiblePageBuilder(),
         af.ParagraphBlockKeys.type: af.ParagraphBlockComponentBuilder(
           configuration: paragraph,
           // Empty notebooks show the writing cue before focus. Plain-text

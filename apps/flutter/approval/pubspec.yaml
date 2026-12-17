@@ -7,9 +7,11 @@ dependencies:
     sdk: flutter
   web: 1.1.2
   flutter_svg: ^2.6.0
+  path_parsing: ^1.1.0
 flutter:
   uses-material-design: true
   assets:
+    - assets/LUCIDE-LICENSE.txt
     - assets/LOBE-ICONS-LICENSE.txt
     - assets/mark-openai.svg
   fonts:
