@@ -22,6 +22,7 @@ mod leases;
 mod library;
 mod limits;
 mod metadata;
+mod opds;
 mod owner;
 mod pairing;
 pub mod prepare;
@@ -233,9 +234,11 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(jobs::scenarios());
     all.extend(study::scenarios());
     all.extend(metadata::scenarios());
+    all.extend(opds::scenarios());
     // Late: they leave the book with an edition of each format (see `prepare`).
     all.extend(prepare::scenarios());
-    // Last: it leaves the sign-in bucket empty for up to a minute.
+    // Last: they leave the reading-app and sign-in buckets empty for up to a minute.
+    all.push(opds::limit_scenario());
     all.extend(limits::scenarios());
     all
 }

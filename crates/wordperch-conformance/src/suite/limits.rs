@@ -23,6 +23,7 @@ fn limit(bucket: &str) -> u32 {
         "reader-sign-in" => 15,
         "display-pairing" => 180,
         "oidc-sign-in" => 60,
+        "reading-apps" => 600,
         _ => u32::MAX,
     }
 }

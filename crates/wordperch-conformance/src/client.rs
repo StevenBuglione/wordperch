@@ -63,6 +63,7 @@ pub fn bucket(method: &str, path: &str) -> Option<&'static str> {
         ("POST", p) if p == "/api/v2/pairings" || p.starts_with("/api/v2/pairings/") => Some("display-pairing"),
         ("GET", "/api/v2/auth/oidc/start" | "/api/v2/auth/oidc/callback")
         | ("POST", "/api/v2/auth/oidc/backchannel-logout") => Some("oidc-sign-in"),
+        ("GET", p) if p == "/opds" || p.starts_with("/opds/") => Some("reading-apps"),
         _ => None,
     }
 }
@@ -359,10 +360,13 @@ impl Client {
             self.track_window(bucket, status, &headers);
         }
         let zip = typed(&headers, "application/zip");
+        let xml = typed(&headers, "application/atom+xml") || typed(&headers, "application/opensearchdescription+xml");
         let body: Option<Value> = if json && !bytes.is_empty() && (record || self.record) {
             serde_json::from_slice(&bytes).ok()
         } else if zip {
             unzipped(&bytes)
+        } else if xml {
+            std::str::from_utf8(&bytes).ok().map(xml_lines)
         } else {
             None
         };
@@ -406,7 +410,7 @@ impl Client {
                 operation: operation.map(|o| o.id.clone()),
                 status,
                 headers: recorded,
-                body: body.as_ref().map(|b| self.origin_neutral(b)),
+                body: body.as_ref().map(|b| self.origin_neutral(&masked_xml(b))),
                 raw,
                 problems,
             });
@@ -449,6 +453,47 @@ fn recorded_target(target: &str) -> String {
         })
         .collect();
     format!("{path}?{}", query.join("&"))
+}
+
+/// An OPDS feed as `{"xml": [...]}`, one element per line, so a difference names its element. It is recorded
+/// with [`masked_xml`] and otherwise compared exactly, its identifiers as everywhere else.
+pub fn xml_lines(text: &str) -> Value {
+    let lines: Vec<Value> = text
+        .replace("><", ">\n<")
+        .split('\n')
+        .map(|line| Value::String(line.to_owned()))
+        .collect();
+    serde_json::json!({ "xml": lines })
+}
+
+/// A feed's lines ([`xml_lines`]) as they are recorded: times masked ([`mask_times`]) and a sealed cursor in a link
+/// (fresh on every server) as `cursor=<cursor>`. Any other body as it is.
+fn masked_xml(body: &Value) -> std::borrow::Cow<'_, Value> {
+    let Some(lines) = body.get("xml").and_then(Value::as_array) else {
+        return std::borrow::Cow::Borrowed(body);
+    };
+    let masked: Vec<Value> = lines
+        .iter()
+        .map(|line| Value::String(mask_link_cursors(&mask_times(line.as_str().unwrap_or_default()))))
+        .collect();
+    std::borrow::Cow::Owned(serde_json::json!({ "xml": masked }))
+}
+
+/// `cursor=` followed by a sealed cursor, as `cursor=<cursor>`.
+fn mask_link_cursors(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(at) = rest.find("cursor=") {
+        out.push_str(&rest[..at + 7]);
+        rest = &rest[at + 7..];
+        let end = rest
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
+            .unwrap_or(rest.len());
+        out.push_str(if end > 0 { "<cursor>" } else { "" });
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// A ZIP reply as its entries, in order: `{"zip": [{"name", "lines"}]}`, each file's text split into lines with its
