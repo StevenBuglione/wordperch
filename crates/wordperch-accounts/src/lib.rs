@@ -47,6 +47,12 @@ impl From<rusqlite::Error> for Error {
     }
 }
 
+impl From<wordperch_domain::reading::Failure> for Error {
+    fn from(failure: wordperch_domain::reading::Failure) -> Self {
+        Self::Failure(failure.0)
+    }
+}
+
 pub type Result<T> = std::result::Result<T, Error>;
 
 /// The time in whole seconds, as Kotlin's `clock.instant().epochSecond`.
@@ -54,6 +60,13 @@ pub fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+}
+
+/// The time in milliseconds, as Kotlin's `clock.millis()`.
+pub fn now_millis() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
 /// A cookie or code shaped like the server's random tokens: 43 base64url characters.

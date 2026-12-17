@@ -41,6 +41,9 @@ import wordperch.server.reading.ReadingBatch
 import wordperch.server.reading.ReadingReach
 import wordperch.server.reading.ReadingStatsStore
 import wordperch.server.reading.ReadingWriterInput
+import wordperch.server.reading.SharedAccess
+import wordperch.server.reading.SharedCommand
+import wordperch.server.reading.changeShared
 import wordperch.server.reading.checkpoint
 import wordperch.server.reading.checkpointPreconditions
 import wordperch.server.reading.completeChapter
@@ -62,9 +65,9 @@ import kotlin.test.assertTrue
 
 /**
  * The reading rules' golden vectors (#265), `tests/fixtures/reading-rules/`: what the Kotlin server answers for the
- * reach and its spoiler fence, the evidence writer and its dwell, checkpoint saves and preconditions, Kavita's place and
- * chapter completion. Each case seeds a scratch database, asks the real Kotlin code and rolls back. The Rust server's
- * `wordperch-domain` reads the same files and must answer alike.
+ * reach and its spoiler fence, the evidence writer and its dwell, checkpoint saves and preconditions, Kavita's place,
+ * chapter completion and shared reading's commands. Each case seeds a scratch database, asks the real Kotlin code and
+ * rolls back. The Rust server's `wordperch-domain` reads the same files and must answer alike.
  *
  * This test fails when a committed file is not what Kotlin answers now. To write them again, run it with
  * `-Pwordperch.test.writeReadingRules=true`, then run `tools/dev/cargo nextest run -p wordperch-domain`.
@@ -97,6 +100,7 @@ class ReadingRuleVectorsTest {
     @Test fun checkpoints() = check("checkpoint.json", CheckpointVectors().build())
     @Test fun kavitaPlaces() = check("kavita-place.json", KavitaVectors().build())
     @Test fun chapters() = check("chapters.json", ChapterVectors().build())
+    @Test fun shared() = check("shared.json", SharedVectors().build())
 
     @OptIn(ExperimentalSerializationApi::class)
     private fun check(name: String, vectors: JsonObject) {
@@ -702,10 +706,239 @@ class ReadingRuleVectorsTest {
         }
     }
 
+    /** A `shared_reading` row for TV `tv`, owned by the reader's phone session. */
+    private data class SessionRow(
+        val href: String = "c1.xhtml", val offset: Int = 8, val wpm: Int = 300, val playing: Boolean = false,
+        val started: Long = NOW - 60_000, val writer: String = "web", val epoch: String = EPOCH, val revision: Int = 3,
+        val pending: String? = null, val pendingUntil: Long? = null, val lease: Long = NOW + 10_000, val boot: String = "boot",
+        val checkpointRevision: Int = 0, val resume: Int = 8, val evidenceOffset: Int? = null, val evidenceAt: Long? = null,
+    )
+
+    /** A command as it arrives, and as a receipt keeps it. */
+    private fun command(action: String, offset: Int? = null, wpm: Int? = null, observed: Int? = null, revision: Int = 3,
+                        epoch: String = EPOCH, operation: String = OPERATION) =
+        SharedCommand(epoch, revision, operation, action, offset, wpm, observed)
+
+    /** Shared reading's command decisions (`changeShared`), after the reset any read makes (`sharedSnapshot`). */
+    private inner class SharedVectors {
+        private val c1 = Section("c1.xhtml", "A📖 red bird lands nearby on the old pier. " + words(40, "gull") + "   ")
+        private val c2 = Section("c2.xhtml", words(30, "tide"))
+        private val art = Section("art.xhtml", "", null)
+        private val book = listOf(c1, c2)
+
+        private fun sessionJson(r: SessionRow) = buildJsonObject {
+            put("href", r.href); put("offset", r.offset); put("wpm", r.wpm); put("playing", r.playing); put("startedAt", r.started)
+            put("writer", r.writer); put("epoch", r.epoch); put("revision", r.revision); put("pending", r.pending)
+            put("pendingUntil", r.pendingUntil); put("leaseUntil", r.lease); put("boot", r.boot)
+            put("checkpointRevision", r.checkpointRevision); put("resumeOffset", r.resume)
+            put("evidenceOffset", r.evidenceOffset); put("evidenceAt", r.evidenceAt)
+        }
+
+        private fun commandJson(c: SharedCommand) = buildJsonObject {
+            put("epoch", c.epoch); put("revision", c.revision); put("operationId", c.operationId); put("action", c.action)
+            put("offset", c.offset); put("wpm", c.wpm); put("observedEnd", c.observedEnd)
+        }
+
+        /** The row after the command, with whether its epoch changed (a new epoch is random). */
+        private fun Connection.after(epoch: String): JsonObject = prepareStatement("""
+            SELECT href,offset,wpm,playing,started_ms,writer,epoch,revision,pending,pending_ms,lease_ms,boot,checkpoint_revision,
+                resume_offset,evidence_offset,evidence_ms FROM shared_reading WHERE display_id='tv'
+        """).use { st ->
+            st.executeQuery().use { r ->
+                r.next()
+                fun long(i: Int): Long? = r.getLong(i).takeUnless { r.wasNull() }
+                fun int(i: Int): Int? = r.getInt(i).takeUnless { r.wasNull() }
+                buildJsonObject {
+                    put("href", r.getString(1)); put("offset", r.getInt(2)); put("wpm", r.getInt(3)); put("playing", r.getBoolean(4))
+                    put("startedAt", r.getLong(5)); put("writer", r.getString(6)); put("epochChanged", r.getString(7) != epoch)
+                    put("revision", r.getInt(8)); put("pending", r.getString(9)); put("pendingUntil", long(10))
+                    put("leaseUntil", r.getLong(11)); put("boot", r.getString(12)); put("checkpointRevision", r.getInt(13))
+                    put("resumeOffset", r.getInt(14)); put("evidenceOffset", int(15)); put("evidenceAt", long(16))
+                }
+            }
+        }
+
+        private fun Connection.readingTime(): JsonElement =
+            prepareStatement("SELECT hour,millis,words FROM reader_reading_time WHERE principal_id='ada'").use { st ->
+                st.executeQuery().use { r ->
+                    if (r.next()) buildJsonObject { put("hour", r.getLong(1)); put("millis", r.getLong(2)); put("words", r.getLong(3)) }
+                    else JsonNull
+                }
+            }
+
+        private fun Connection.seed(row: SessionRow, sections: List<Section>, existing: List<Range>, busy: String?) {
+            edition(sections, existing)
+            exec("INSERT INTO display_device VALUES('tv','ada','TV',?,?)", TV, Long.MAX_VALUE / 2)
+            exec("""
+                INSERT INTO shared_reading(display_id,edition_id,owner_session,title,href,offset,wpm,playing,started_ms,writer,epoch,
+                    revision,lease_ms,boot,pending,pending_ms,checkpoint_revision,resume_offset,session_id,evidence_offset,evidence_ms)
+                VALUES('tv','edition',?,'The Lantern',?,?,?,?,?,?,?,?,?,?,?,?,?,?,'session',?,?)
+            """, PHONE, row.href, row.offset, row.wpm, if (row.playing) 1 else 0, row.started, row.writer, row.epoch, row.revision,
+                row.lease, row.boot, row.pending, row.pendingUntil, row.checkpointRevision, row.resume, row.evidenceOffset, row.evidenceAt)
+            when (busy) {
+                "solo" -> exec("INSERT INTO reading_evidence_writer VALUES('ada','edition','c1.xhtml','solo','boot',?,0,0,0,0,NULL,0,?)",
+                    PHONE, NOW + 10_000)
+                "shared" -> {
+                    exec("INSERT INTO reader_session VALUES(?,'ada',?)", SECOND_PHONE, Long.MAX_VALUE / 2)
+                    exec("INSERT INTO display_device VALUES('tv2','ada','Den TV',?,?)", "tv2".encodeToByteArray(), Long.MAX_VALUE / 2)
+                    exec("""
+                        INSERT INTO shared_reading(display_id,edition_id,owner_session,title,href,offset,wpm,playing,started_ms,writer,epoch,
+                            revision,lease_ms,boot,pending,pending_ms,checkpoint_revision,resume_offset,session_id)
+                        VALUES('tv2','edition',?,'The Lantern','c1.xhtml',0,300,1,?,'web','other',1,?,'boot',NULL,NULL,0,0,'other')
+                    """, SECOND_PHONE, NOW, NOW + 10_000)
+                }
+            }
+        }
+
+        @Suppress("LongParameterList")
+        private fun case(
+            why: String, row: SessionRow, command: SharedCommand, actor: String = "web", sections: List<Section> = book,
+            receipt: Triple<String, String, Int>? = null, place: Pair<String, Pair<Int, Int>>? = null,
+            placeReceipt: Receipt? = null, busy: String? = null, existing: List<Range> = emptyList(), now: Long = NOW,
+        ) = buildJsonObject {
+            put("why", why)
+            putJsonArray("sections") { sections.forEach { add(section(it)) } }
+            put("session", sessionJson(row))
+            put("receipt", receipt?.let { (who, request, revision) ->
+                buildJsonObject { put("actor", who); put("request", request); put("revision", revision) }
+            } ?: JsonNull)
+            put("checkpoint", place?.let { (href, at) ->
+                buildJsonObject { put("href", href); put("offset", at.first); put("revision", at.second) }
+            } ?: JsonNull)
+            put("checkpointReceipt", placeReceipt?.let {
+                buildJsonObject {
+                    put("edition", it.edition); put("href", it.href); put("offset", it.offset); put("expected", it.expected); put("revision", it.revision)
+                }
+            } ?: JsonNull)
+            put("writerBusy", busy != null)
+            putJsonArray("ranges") { existing.forEach { add(range(it)) } }
+            put("actor", actor); put("command", commandJson(command)); put("boot", "boot"); put("now", now)
+            put("expect", scratch { db ->
+                db.seed(row, sections, existing, busy)
+                place?.let { (href, at) -> db.place(href, at.first, at.second) }
+                receipt?.let { (who, request, revision) ->
+                    db.exec("INSERT INTO shared_reading_receipt VALUES('tv',?,?,?,?)", command.operationId, who, request, revision)
+                }
+                placeReceipt?.let {
+                    db.exec("INSERT INTO reading_checkpoint_receipt VALUES('ada',?,?,?,?,?,?)", command.operationId, it.edition, it.href,
+                        it.offset, it.expected, it.revision)
+                }
+                try {
+                    val reply = changeShared(db, "ada", SharedAccess("tv", "edition", PHONE), actor, command, now, "boot")
+                    buildJsonObject {
+                        put("acceptedRevision", reply.acceptedRevision)
+                        put("row", db.after(row.epoch))
+                        // `saved_at` is SQLite's own clock, so only the place and its revision are kept.
+                        put("checkpoint", checkpoint(db, "ada", "edition")?.let {
+                            buildJsonObject { put("href", it.href); put("offset", it.offset); put("revision", it.revision) }
+                        } ?: JsonNull)
+                        put("ranges", db.ranges())
+                        put("time", db.readingTime())
+                        put("receipt", db.prepareStatement(
+                            "SELECT actor,request,revision FROM shared_reading_receipt WHERE display_id='tv' AND operation=?",
+                        ).use { st ->
+                            st.setString(1, command.operationId)
+                            st.executeQuery().use { r ->
+                                if (r.next()) buildJsonObject { put("actor", r.getString(1)); put("request", r.getString(2)); put("revision", r.getInt(3)) }
+                                else JsonNull
+                            }
+                        })
+                    }
+                } catch (refused: ReaderFailure) {
+                    buildJsonObject { put("failure", refused.reason) }
+                }
+            })
+        }
+
+        private fun payload(c: SharedCommand) = buildJsonObject {
+            put("command", commandJson(c)); put("payload", Json.encodeToString(SharedCommand.serializer(), c))
+        }
+
+        fun build() = buildJsonObject {
+            put("rule", "changeShared after sharedSnapshot (reading/SharedReading.kt), and the receipt's request")
+            putJsonArray("payloads") {
+                add(payload(command("play")))
+                add(payload(command("heartbeat", offset = 0, observed = 12)))
+                add(payload(command("speed", offset = 7, wpm = 2400, observed = 9)))
+            }
+            val playing = SessionRow(playing = true, evidenceOffset = 8, evidenceAt = NOW - 20_000)
+            val pause = command("pause", offset = 20)
+            putJsonArray("cases") {
+                add(case("the same command again is answered as before", SessionRow(revision = 4), pause,
+                    receipt = Triple("web", pause.let { Json.encodeToString(SharedCommand.serializer(), it) }, 4)))
+                add(case("an operation the other side used", SessionRow(revision = 4), pause,
+                    receipt = Triple("tv", Json.encodeToString(SharedCommand.serializer(), pause), 4)))
+                add(case("an operation used for another command", SessionRow(revision = 4), pause,
+                    receipt = Triple("web", Json.encodeToString(SharedCommand.serializer(), command("pause", offset = 21)), 4)))
+                add(case("another epoch", SessionRow(), command("pause", offset = 20, epoch = OTHER_EPOCH)))
+                add(case("another revision", SessionRow(), command("pause", offset = 20, revision = 2)))
+                add(case("the writer pauses where it is", playing, pause))
+                add(case("the side that doesn't write", playing, pause, actor = "tv"))
+                add(case("a writer whose lease ran out", SessionRow(lease = NOW), pause))
+                add(case("an open offer holds the session", SessionRow(pending = "tv", pendingUntil = NOW + 5_000), pause))
+                add(case("a lapsed offer holds nothing", SessionRow(pending = "tv", pendingUntil = NOW), pause))
+                add(case("a heartbeat goes on while an offer is open", SessionRow(pending = "tv", pendingUntil = NOW + 5_000),
+                    command("heartbeat", offset = 30)))
+                add(case("the writer takes its offer back", SessionRow(pending = "tv", pendingUntil = NOW + 5_000),
+                    command("cancel_offer", offset = 12)))
+                add(case("the side offered accepts", SessionRow(pending = "tv", pendingUntil = NOW + 5_000), command("accept"), actor = "tv"))
+                add(case("the writer can't accept its own offer", SessionRow(pending = "tv", pendingUntil = NOW + 5_000), command("accept")))
+                add(case("an offer that lapsed can't be accepted", SessionRow(pending = "tv", pendingUntil = NOW), command("accept"), actor = "tv"))
+                add(case("the browser reclaims a session the TV left", SessionRow(writer = "tv", lease = NOW - 1), command("reclaim")))
+                add(case("the TV can't reclaim", SessionRow(writer = "web", lease = NOW - 1), command("reclaim"), actor = "tv"))
+                add(case("nothing to reclaim while the lease holds", SessionRow(writer = "tv"), command("reclaim")))
+                add(case("play from the resume offset", SessionRow(resume = 12), command("play")))
+                add(case("play while playing", playing, command("play")))
+                add(case("play while the reader's own device writes", SessionRow(), command("play"), busy = "solo"))
+                add(case("play while another TV's session plays", SessionRow(), command("play"), busy = "shared"))
+                add(case("the TV plays once it writes", SessionRow(writer = "tv"), command("play"), actor = "tv"))
+                add(case("next turns to the next section's start", SessionRow(checkpointRevision = 1), command("next"), place = "c1.xhtml" to (5 to 1)))
+                add(case("no section after the last", SessionRow(href = "c2.xhtml", offset = 0, resume = 0), command("next")))
+                add(case("next passes a section without text", SessionRow(), command("next"), sections = listOf(c1, art, c2)))
+                add(case("a place inside a surrogate pair", SessionRow(), command("pause", offset = 2)))
+                add(case("a place at the section's end", SessionRow(), command("pause", offset = c1.text.length)))
+                add(case("a negative place", SessionRow(), command("pause", offset = -1)))
+                add(case("a place saved elsewhere meanwhile", SessionRow(), pause, place = "c1.xhtml" to (5 to 2)))
+                add(case("the place this operation saved before", SessionRow(checkpointRevision = 1), pause,
+                    place = "c1.xhtml" to (20 to 2), placeReceipt = Receipt("edition", "c1.xhtml", 20, 1, 2)))
+                add(case("an operation another save used", SessionRow(checkpointRevision = 1), pause,
+                    place = "c1.xhtml" to (20 to 2), placeReceipt = Receipt("edition", "c1.xhtml", 30, 1, 2)))
+                add(case("a heartbeat counts what was watched long enough", playing, command("heartbeat", offset = 40, observed = 24)))
+                add(case("a heartbeat too soon counts nothing", playing.copy(evidenceAt = NOW - 100),
+                    command("heartbeat", offset = 40, observed = 24)))
+                add(case("watched past the new place", playing, command("pause", offset = 20, observed = 24)))
+                add(case("finish may count to the section's end", playing, command("finish", offset = 20, observed = c1.text.length)))
+                add(case("an end before the last observation", playing, command("heartbeat", offset = 40, observed = 8)))
+                add(case("an observed stretch of blank text", playing.copy(evidenceOffset = c1.text.length - 3),
+                    command("finish", offset = 20, observed = c1.text.length)))
+                add(case("nothing observed yet", SessionRow(playing = true), command("heartbeat", offset = 40, observed = 24)))
+                add(case("observations while paused count nothing",
+                    SessionRow(evidenceOffset = 8, evidenceAt = NOW - 20_000), command("pause", offset = 30, observed = 24)))
+                add(case("a place moved elsewhere stops the count", playing.copy(checkpointRevision = 1),
+                    command("speed", offset = 30, wpm = 600, observed = 24), place = "c1.xhtml" to (5 to 2)))
+                add(case("a new speed counts at the old one and starts again", playing,
+                    command("speed", offset = 30, wpm = 600, observed = 24), existing = listOf(Range("c1.xhtml", 0, 10))))
+                add(case("a new speed while paused", SessionRow(), command("speed", offset = 12, wpm = 120)))
+                add(case("a heartbeat while paused keeps the resume offset", SessionRow(resume = 12), command("heartbeat", offset = 30)))
+                add(case("the browser offers the TV the session", playing, command("offer", offset = 30)))
+                add(case("the TV offers the browser the session", SessionRow(writer = "tv"), command("offer", offset = 30), actor = "tv"))
+                add(case("another boot resets the session first", SessionRow(boot = "old-boot", playing = true), pause))
+                add(case("a playing session whose lease ran out resets first", SessionRow(playing = true, lease = NOW), pause))
+                add(case("a reset session still answers a receipt", SessionRow(boot = "old-boot", revision = 4), pause,
+                    receipt = Triple("web", Json.encodeToString(SharedCommand.serializer(), pause), 4)))
+                add(case("a paused session from this boot is kept", SessionRow(lease = NOW - 5_000), command("reclaim")))
+            }
+        }
+    }
+
     private companion object {
         val PHONE = "phone".encodeToByteArray()
         val GONE = "gone".encodeToByteArray()
         const val NOW = 1_700_000_000_000L
         const val EPOCH = "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001"
+        const val OTHER_EPOCH = "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a002"
+        const val OPERATION = "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6"
+        val TV = "tv".encodeToByteArray()
+        val SECOND_PHONE = "second-phone".encodeToByteArray()
     }
 }

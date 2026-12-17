@@ -10,7 +10,8 @@ use std::collections::HashMap;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_accounts::{Error, Result};
 use wordperch_domain::reading::chapters::{self, ChapterSection, CompletedChapter, EditionKind};
-use wordperch_domain::reading::evidence::WriterRow;
+use wordperch_domain::reading::coverage::ReadRange;
+use wordperch_domain::reading::evidence::{self as rules, Acknowledgement, ReadingAck, ReadingBatch, WriterRow};
 use wordperch_domain::reading::reach::{ConfirmedReach, EvidenceSection, ReadingReach};
 use wordperch_domain::reading::{ConfirmedRange, Failure};
 use wordperch_library::events;
@@ -263,4 +264,174 @@ pub fn shared_writer_active(db: &Connection, user: &str, boot: &str, now_ms: i64
         )
         .optional()?
         .is_some())
+}
+
+/// A writer lease just taken (`ReadingWriter`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lease {
+    pub epoch: String,
+    pub expires_at: i64,
+    pub offset: i32,
+}
+
+/// What a lease starts from: the section, the place in it and the place's revision the device read it at.
+#[derive(Debug, Clone, Copy)]
+pub struct Start<'a> {
+    pub href: &'a str,
+    pub offset: i32,
+    pub base_revision: i32,
+}
+
+/// `EvidenceWriter.start`: the reader's device in `session` takes the reader's one writer lease, on `edition` under
+/// `boot`, with the new `epoch`. Refused `invalid_anchor` for a place not in the section, `reading_revision_changed`
+/// when the place moved since the device read it, and `reading_writer_busy` while a shared session plays or another
+/// lease is live (any edition, any session).
+#[expect(clippy::too_many_arguments, reason = "Kotlin's own arguments, with the boot and the new epoch")]
+pub fn start_writer(
+    db: &Connection,
+    user: &str,
+    session: &[u8],
+    edition: &str,
+    start: Start<'_>,
+    now_ms: i64,
+    boot: &str,
+    epoch: &str,
+) -> Result<Lease> {
+    let text = position::section_text(db, edition, start.href)?;
+    let revision = position::checkpoint(db, user, edition)?.map_or(0, |c| c.revision);
+    let busy = shared_writer_active(db, user, boot, now_ms)? || solo_writer_active(db, user, boot, now_ms)?;
+    let offset = rules::writer_start(text.as_deref(), start.offset, start.base_revision, revision, busy)?;
+    let expires = now_ms + rules::LEASE_MILLIS;
+    db.execute(
+        "INSERT OR REPLACE INTO reading_evidence_writer VALUES(?,?,?,?,?,?,?,?,0,?,NULL,?,?)",
+        params![
+            user,
+            edition,
+            start.href,
+            epoch,
+            boot,
+            session,
+            start.base_revision,
+            offset,
+            offset,
+            now_ms,
+            expires
+        ],
+    )?;
+    Ok(Lease {
+        epoch: epoch.to_owned(),
+        expires_at: expires,
+        offset,
+    })
+}
+
+/// `EvidenceWriter.acknowledge`: the next batch of the lease `session` holds on `edition` under `boot`. A batch
+/// accepted is saved as a confirmed range and added to the reader's reading time, and moves the lease on.
+pub fn acknowledge(
+    db: &Connection,
+    user: &str,
+    session: &[u8],
+    edition: &str,
+    batch: &ReadingBatch,
+    now_ms: i64,
+    boot: &str,
+) -> Result<ReadingAck> {
+    let row = writer(db, user)?;
+    let revision = position::checkpoint(db, user, edition)?.map_or(0, |c| c.revision);
+    let text = match &row {
+        Some(row) => position::section_text(db, edition, &row.href)?,
+        None => None,
+    };
+    let decided = rules::acknowledge(
+        row.as_ref(),
+        boot,
+        session,
+        edition,
+        batch,
+        revision,
+        text.as_deref(),
+        now_ms,
+    )?;
+    let (range, elapsed, ack) = match decided {
+        Acknowledgement::Replayed(ack) => return Ok(ack),
+        Acknowledgement::Recorded { range, elapsed, ack } => (range, elapsed, ack),
+    };
+    let (href, text) = (row.map_or_else(String::new, |r| r.href), text.unwrap_or_default());
+    save_range(db, user, edition, &href, &text, range)?;
+    record_time(db, user, edition, &text, range, elapsed, now_ms)?;
+    db.execute(
+        "UPDATE reading_evidence_writer SET next_offset=?,sequence=?,last_end=?,last_batch=?,last_recorded_ms=?,expires_ms=?
+         WHERE principal_id=?",
+        params![
+            batch.end,
+            batch.sequence,
+            batch.end,
+            batch.operation_id,
+            now_ms,
+            ack.expires_at,
+            user
+        ],
+    )?;
+    Ok(ack)
+}
+
+/// `EvidenceWriter.stop`: ends the lease `epoch` that `session` holds on `edition`, if it does.
+pub fn stop_writer(db: &Connection, user: &str, session: &[u8], edition: &str, epoch: &str) -> Result<()> {
+    db.execute(
+        "DELETE FROM reading_evidence_writer WHERE principal_id=? AND session_verifier=? AND edition_id=? AND epoch=?",
+        params![user, session, edition, epoch],
+    )?;
+    Ok(())
+}
+
+/// `saveRange`: `incoming` joins the ranges it touches in section `href`, which are replaced by the one merged range.
+pub fn save_range(db: &Connection, user: &str, edition: &str, href: &str, text: &str, incoming: ReadRange) -> Result<()> {
+    const OVERLAPS: &str = "principal_id=? AND edition_id=? AND href=? AND end_utf16>=? AND start_utf16<=?";
+    let bound = params![user, edition, href, incoming.start, incoming.end];
+    let overlapping: Vec<ReadRange> = db
+        .prepare(&format!(
+            "SELECT start_utf16,end_utf16 FROM confirmed_reading_range WHERE {OVERLAPS}"
+        ))?
+        .query_map(bound, |r| {
+            Ok(ReadRange {
+                start: r.get(0)?,
+                end: r.get(1)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    let units = wordperch_domain::reading::units(text);
+    // `checkNotNull(mergeReadRanges(...)).single()`: unreachable for ranges the writer checked.
+    let merged = rules::merged_range(&units, &overlapping, incoming).ok_or(Error::Internal("Required value was null."))?;
+    db.execute(&format!("DELETE FROM confirmed_reading_range WHERE {OVERLAPS}"), bound)?;
+    db.execute(
+        "INSERT INTO confirmed_reading_range VALUES(?,?,?,?,?)",
+        params![user, edition, href, merged.start, merged.end],
+    )?;
+    Ok(())
+}
+
+/// `ReadingStatsStore.record`: adds the words of `range` in `text`, read over `elapsed` milliseconds, to the reader's
+/// reading time for the edition's book in the hour of `now_ms`.
+pub fn record_time(
+    db: &Connection,
+    user: &str,
+    edition: &str,
+    text: &str,
+    range: ReadRange,
+    elapsed: i64,
+    now_ms: i64,
+) -> Result<()> {
+    let Some(time) = rules::reading_time(text, range.start, range.end, elapsed, now_ms) else {
+        return Ok(());
+    };
+    let Some(book) = position::book_of(db, edition)? else {
+        return Ok(());
+    };
+    db.execute(
+        "INSERT INTO reader_reading_time(principal_id, book_id, hour, millis, words) VALUES(?,?,?,?,?)
+         ON CONFLICT(principal_id, book_id, hour) DO UPDATE SET
+            millis=MIN(3600000, reader_reading_time.millis + excluded.millis), words=reader_reading_time.words + excluded.words",
+        params![user, book, time.hour, time.millis, time.words],
+    )?;
+    Ok(())
 }

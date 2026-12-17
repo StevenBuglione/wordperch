@@ -19,6 +19,7 @@ pub mod inbox;
 pub mod marks;
 pub mod position;
 pub mod remote;
+pub mod shared;
 pub mod stats;
 mod text;
 pub mod zip;

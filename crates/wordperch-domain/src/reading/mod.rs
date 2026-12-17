@@ -14,6 +14,7 @@ pub mod edition_map;
 pub mod evidence;
 pub mod kavita;
 pub mod reach;
+pub mod shared;
 
 use crate::kotlin;
 

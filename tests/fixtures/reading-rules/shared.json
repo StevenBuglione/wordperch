@@ -1,0 +1,3574 @@
+{
+  "rule": "changeShared after sharedSnapshot (reading/SharedReading.kt), and the receipt's request",
+  "payloads": [
+    {
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "play",
+        "offset": null,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "payload": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"play\"}"
+    },
+    {
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "heartbeat",
+        "offset": 0,
+        "wpm": null,
+        "observedEnd": 12
+      },
+      "payload": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"heartbeat\",\"offset\":0,\"observedEnd\":12}"
+    },
+    {
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "speed",
+        "offset": 7,
+        "wpm": 2400,
+        "observedEnd": 9
+      },
+      "payload": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"speed\",\"offset\":7,\"wpm\":2400,\"observedEnd\":9}"
+    }
+  ],
+  "cases": [
+    {
+      "why": "the same command again is answered as before",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 4,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": {
+        "actor": "web",
+        "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"pause\",\"offset\":20}",
+        "revision": 4
+      },
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 8,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1699999940000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000010000,
+          "boot": "boot",
+          "checkpointRevision": 0,
+          "resumeOffset": 8,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": null,
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"pause\",\"offset\":20}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "an operation the other side used",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 4,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": {
+        "actor": "tv",
+        "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"pause\",\"offset\":20}",
+        "revision": 4
+      },
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "shared_writer_conflict"
+      }
+    },
+    {
+      "why": "an operation used for another command",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 4,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": {
+        "actor": "web",
+        "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"pause\",\"offset\":21}",
+        "revision": 4
+      },
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "shared_writer_conflict"
+      }
+    },
+    {
+      "why": "another epoch",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a002",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "shared_writer_conflict"
+      }
+    },
+    {
+      "why": "another revision",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 2,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "shared_writer_conflict"
+      }
+    },
+    {
+      "why": "the writer pauses where it is",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": true,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": 8,
+        "evidenceAt": 1699999980000
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 20,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 1,
+          "resumeOffset": 20,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": {
+          "href": "c1.xhtml",
+          "offset": 20,
+          "revision": 1
+        },
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"pause\",\"offset\":20}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "the side that doesn't write",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": true,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": 8,
+        "evidenceAt": 1699999980000
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "tv",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "shared_writer_conflict"
+      }
+    },
+    {
+      "why": "a writer whose lease ran out",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000000000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "shared_writer_conflict"
+      }
+    },
+    {
+      "why": "an open offer holds the session",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": "tv",
+        "pendingUntil": 1700000005000,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "shared_writer_conflict"
+      }
+    },
+    {
+      "why": "a lapsed offer holds nothing",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": "tv",
+        "pendingUntil": 1700000000000,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 20,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 1,
+          "resumeOffset": 20,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": {
+          "href": "c1.xhtml",
+          "offset": 20,
+          "revision": 1
+        },
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"pause\",\"offset\":20}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "a heartbeat goes on while an offer is open",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": "tv",
+        "pendingUntil": 1700000005000,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "heartbeat",
+        "offset": 30,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 8,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1699999940000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": "tv",
+          "pendingUntil": 1700000005000,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 0,
+          "resumeOffset": 8,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": null,
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"heartbeat\",\"offset\":30}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "the writer takes its offer back",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": "tv",
+        "pendingUntil": 1700000005000,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "cancel_offer",
+        "offset": 12,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 12,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 0,
+          "resumeOffset": 12,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": null,
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"cancel_offer\",\"offset\":12}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "the side offered accepts",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": "tv",
+        "pendingUntil": 1700000005000,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "tv",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "accept",
+        "offset": null,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 8,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1700000000000,
+          "writer": "tv",
+          "epochChanged": true,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 0,
+          "resumeOffset": 8,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": null,
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "tv",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"accept\"}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "the writer can't accept its own offer",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": "tv",
+        "pendingUntil": 1700000005000,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "accept",
+        "offset": null,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "shared_writer_conflict"
+      }
+    },
+    {
+      "why": "an offer that lapsed can't be accepted",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": "tv",
+        "pendingUntil": 1700000000000,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "tv",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "accept",
+        "offset": null,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "shared_writer_conflict"
+      }
+    },
+    {
+      "why": "the browser reclaims a session the TV left",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "tv",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1699999999999,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "reclaim",
+        "offset": null,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 8,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": true,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 0,
+          "resumeOffset": 8,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": null,
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"reclaim\"}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "the TV can't reclaim",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1699999999999,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "tv",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "reclaim",
+        "offset": null,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "shared_writer_conflict"
+      }
+    },
+    {
+      "why": "nothing to reclaim while the lease holds",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "tv",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "reclaim",
+        "offset": null,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "shared_writer_conflict"
+      }
+    },
+    {
+      "why": "play from the resume offset",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 12,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "play",
+        "offset": null,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 12,
+          "wpm": 300,
+          "playing": true,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 0,
+          "resumeOffset": 12,
+          "evidenceOffset": 12,
+          "evidenceAt": 1700000000000
+        },
+        "checkpoint": null,
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"play\"}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "play while playing",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": true,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": 8,
+        "evidenceAt": 1699999980000
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "play",
+        "offset": null,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_writer_busy"
+      }
+    },
+    {
+      "why": "play while the reader's own device writes",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": true,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "play",
+        "offset": null,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_writer_busy"
+      }
+    },
+    {
+      "why": "play while another TV's session plays",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": true,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "play",
+        "offset": null,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "reading_writer_busy"
+      }
+    },
+    {
+      "why": "the TV plays once it writes",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "tv",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "tv",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "play",
+        "offset": null,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 8,
+          "wpm": 300,
+          "playing": true,
+          "startedAt": 1700000000000,
+          "writer": "tv",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 0,
+          "resumeOffset": 8,
+          "evidenceOffset": 8,
+          "evidenceAt": 1700000000000
+        },
+        "checkpoint": null,
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "tv",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"play\"}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "next turns to the next section's start",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 1,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": {
+        "href": "c1.xhtml",
+        "offset": 5,
+        "revision": 1
+      },
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "next",
+        "offset": null,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c2.xhtml",
+          "offset": 0,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 2,
+          "resumeOffset": 0,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": {
+          "href": "c2.xhtml",
+          "offset": 0,
+          "revision": 2
+        },
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"next\"}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "no section after the last",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c2.xhtml",
+        "offset": 0,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 0,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "next",
+        "offset": null,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "why": "next passes a section without text",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "art.xhtml",
+          "text": "",
+          "end": null
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "next",
+        "offset": null,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c2.xhtml",
+          "offset": 0,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 1,
+          "resumeOffset": 0,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": {
+          "href": "c2.xhtml",
+          "offset": 0,
+          "revision": 1
+        },
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"next\"}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "a place inside a surrogate pair",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 2,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "why": "a place at the section's end",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 245,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "why": "a negative place",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": -1,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "invalid_anchor"
+      }
+    },
+    {
+      "why": "a place saved elsewhere meanwhile",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": {
+        "href": "c1.xhtml",
+        "offset": 5,
+        "revision": 2
+      },
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "shared_checkpoint_conflict"
+      }
+    },
+    {
+      "why": "the place this operation saved before",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 1,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": {
+        "href": "c1.xhtml",
+        "offset": 20,
+        "revision": 2
+      },
+      "checkpointReceipt": {
+        "edition": "edition",
+        "href": "c1.xhtml",
+        "offset": 20,
+        "expected": 1,
+        "revision": 2
+      },
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 20,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 2,
+          "resumeOffset": 20,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": {
+          "href": "c1.xhtml",
+          "offset": 20,
+          "revision": 2
+        },
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"pause\",\"offset\":20}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "an operation another save used",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 1,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": {
+        "href": "c1.xhtml",
+        "offset": 20,
+        "revision": 2
+      },
+      "checkpointReceipt": {
+        "edition": "edition",
+        "href": "c1.xhtml",
+        "offset": 30,
+        "expected": 1,
+        "revision": 2
+      },
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "shared_checkpoint_conflict"
+      }
+    },
+    {
+      "why": "a heartbeat counts what was watched long enough",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": true,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": 8,
+        "evidenceAt": 1699999980000
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "heartbeat",
+        "offset": 40,
+        "wpm": null,
+        "observedEnd": 24
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 8,
+          "wpm": 300,
+          "playing": true,
+          "startedAt": 1699999940000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 1,
+          "resumeOffset": 40,
+          "evidenceOffset": 24,
+          "evidenceAt": 1700000000000
+        },
+        "checkpoint": {
+          "href": "c1.xhtml",
+          "offset": 40,
+          "revision": 1
+        },
+        "ranges": [
+          {
+            "href": "c1.xhtml",
+            "start": 8,
+            "end": 24
+          }
+        ],
+        "time": {
+          "hour": 472222,
+          "millis": 3600,
+          "words": 3
+        },
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"heartbeat\",\"offset\":40,\"observedEnd\":24}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "a heartbeat too soon counts nothing",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": true,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": 8,
+        "evidenceAt": 1699999999900
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "heartbeat",
+        "offset": 40,
+        "wpm": null,
+        "observedEnd": 24
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 8,
+          "wpm": 300,
+          "playing": true,
+          "startedAt": 1699999940000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 1,
+          "resumeOffset": 40,
+          "evidenceOffset": 8,
+          "evidenceAt": 1699999999900
+        },
+        "checkpoint": {
+          "href": "c1.xhtml",
+          "offset": 40,
+          "revision": 1
+        },
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"heartbeat\",\"offset\":40,\"observedEnd\":24}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "watched past the new place",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": true,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": 8,
+        "evidenceAt": 1699999980000
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": 24
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 20,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 1,
+          "resumeOffset": 20,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": {
+          "href": "c1.xhtml",
+          "offset": 20,
+          "revision": 1
+        },
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"pause\",\"offset\":20,\"observedEnd\":24}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "finish may count to the section's end",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": true,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": 8,
+        "evidenceAt": 1699999980000
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "finish",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": 245
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 20,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 1,
+          "resumeOffset": 20,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": {
+          "href": "c1.xhtml",
+          "offset": 20,
+          "revision": 1
+        },
+        "ranges": [
+          {
+            "href": "c1.xhtml",
+            "start": 8,
+            "end": 245
+          }
+        ],
+        "time": {
+          "hour": 472222,
+          "millis": 20000,
+          "words": 47
+        },
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"finish\",\"offset\":20,\"observedEnd\":245}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "an end before the last observation",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": true,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": 8,
+        "evidenceAt": 1699999980000
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "heartbeat",
+        "offset": 40,
+        "wpm": null,
+        "observedEnd": 8
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 8,
+          "wpm": 300,
+          "playing": true,
+          "startedAt": 1699999940000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 1,
+          "resumeOffset": 40,
+          "evidenceOffset": 8,
+          "evidenceAt": 1699999980000
+        },
+        "checkpoint": {
+          "href": "c1.xhtml",
+          "offset": 40,
+          "revision": 1
+        },
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"heartbeat\",\"offset\":40,\"observedEnd\":8}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "an observed stretch of blank text",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": true,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": 242,
+        "evidenceAt": 1699999980000
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "finish",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": 245
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 20,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 1,
+          "resumeOffset": 20,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": {
+          "href": "c1.xhtml",
+          "offset": 20,
+          "revision": 1
+        },
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"finish\",\"offset\":20,\"observedEnd\":245}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "nothing observed yet",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": true,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "heartbeat",
+        "offset": 40,
+        "wpm": null,
+        "observedEnd": 24
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 8,
+          "wpm": 300,
+          "playing": true,
+          "startedAt": 1699999940000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 1,
+          "resumeOffset": 40,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": {
+          "href": "c1.xhtml",
+          "offset": 40,
+          "revision": 1
+        },
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"heartbeat\",\"offset\":40,\"observedEnd\":24}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "observations while paused count nothing",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": 8,
+        "evidenceAt": 1699999980000
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 30,
+        "wpm": null,
+        "observedEnd": 24
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 30,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 1,
+          "resumeOffset": 30,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": {
+          "href": "c1.xhtml",
+          "offset": 30,
+          "revision": 1
+        },
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"pause\",\"offset\":30,\"observedEnd\":24}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "a place moved elsewhere stops the count",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": true,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 1,
+        "resumeOffset": 8,
+        "evidenceOffset": 8,
+        "evidenceAt": 1699999980000
+      },
+      "receipt": null,
+      "checkpoint": {
+        "href": "c1.xhtml",
+        "offset": 5,
+        "revision": 2
+      },
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "speed",
+        "offset": 30,
+        "wpm": 600,
+        "observedEnd": 24
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 30,
+          "wpm": 600,
+          "playing": true,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 1,
+          "resumeOffset": 30,
+          "evidenceOffset": 30,
+          "evidenceAt": 1700000000000
+        },
+        "checkpoint": {
+          "href": "c1.xhtml",
+          "offset": 5,
+          "revision": 2
+        },
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"speed\",\"offset\":30,\"wpm\":600,\"observedEnd\":24}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "a new speed counts at the old one and starts again",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": true,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": 8,
+        "evidenceAt": 1699999980000
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [
+        {
+          "href": "c1.xhtml",
+          "start": 0,
+          "end": 10
+        }
+      ],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "speed",
+        "offset": 30,
+        "wpm": 600,
+        "observedEnd": 24
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 30,
+          "wpm": 600,
+          "playing": true,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 0,
+          "resumeOffset": 30,
+          "evidenceOffset": 30,
+          "evidenceAt": 1700000000000
+        },
+        "checkpoint": null,
+        "ranges": [
+          {
+            "href": "c1.xhtml",
+            "start": 0,
+            "end": 24
+          }
+        ],
+        "time": {
+          "hour": 472222,
+          "millis": 3600,
+          "words": 3
+        },
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"speed\",\"offset\":30,\"wpm\":600,\"observedEnd\":24}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "a new speed while paused",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "speed",
+        "offset": 12,
+        "wpm": 120,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 12,
+          "wpm": 120,
+          "playing": false,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 0,
+          "resumeOffset": 12,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": null,
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"speed\",\"offset\":12,\"wpm\":120}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "a heartbeat while paused keeps the resume offset",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 12,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "heartbeat",
+        "offset": 30,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 8,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1699999940000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 0,
+          "resumeOffset": 12,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": null,
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"heartbeat\",\"offset\":30}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "the browser offers the TV the session",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": true,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": 8,
+        "evidenceAt": 1699999980000
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "offer",
+        "offset": 30,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 30,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": "tv",
+          "pendingUntil": 1700000030000,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 1,
+          "resumeOffset": 30,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": {
+          "href": "c1.xhtml",
+          "offset": 30,
+          "revision": 1
+        },
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"offer\",\"offset\":30}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "the TV offers the browser the session",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "tv",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "tv",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "offer",
+        "offset": 30,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 30,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1700000000000,
+          "writer": "tv",
+          "epochChanged": false,
+          "revision": 4,
+          "pending": "web",
+          "pendingUntil": 1700000030000,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 1,
+          "resumeOffset": 30,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": {
+          "href": "c1.xhtml",
+          "offset": 30,
+          "revision": 1
+        },
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "tv",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"offer\",\"offset\":30}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "another boot resets the session first",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": true,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "old-boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "shared_writer_conflict"
+      }
+    },
+    {
+      "why": "a playing session whose lease ran out resets first",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": true,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000000000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "failure": "shared_writer_conflict"
+      }
+    },
+    {
+      "why": "a reset session still answers a receipt",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 4,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1700000010000,
+        "boot": "old-boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": {
+        "actor": "web",
+        "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"pause\",\"offset\":20}",
+        "revision": 4
+      },
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "pause",
+        "offset": 20,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 8,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": true,
+          "revision": 5,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 0,
+          "boot": "boot",
+          "checkpointRevision": 0,
+          "resumeOffset": 8,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": null,
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"pause\",\"offset\":20}",
+          "revision": 4
+        }
+      }
+    },
+    {
+      "why": "a paused session from this boot is kept",
+      "sections": [
+        {
+          "href": "c1.xhtml",
+          "text": "A📖 red bird lands nearby on the old pier. gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull gull   ",
+          "end": 245
+        },
+        {
+          "href": "c2.xhtml",
+          "text": "tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide tide",
+          "end": 149
+        }
+      ],
+      "session": {
+        "href": "c1.xhtml",
+        "offset": 8,
+        "wpm": 300,
+        "playing": false,
+        "startedAt": 1699999940000,
+        "writer": "web",
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "pending": null,
+        "pendingUntil": null,
+        "leaseUntil": 1699999995000,
+        "boot": "boot",
+        "checkpointRevision": 0,
+        "resumeOffset": 8,
+        "evidenceOffset": null,
+        "evidenceAt": null
+      },
+      "receipt": null,
+      "checkpoint": null,
+      "checkpointReceipt": null,
+      "writerBusy": false,
+      "ranges": [],
+      "actor": "web",
+      "command": {
+        "epoch": "6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001",
+        "revision": 3,
+        "operationId": "7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6",
+        "action": "reclaim",
+        "offset": null,
+        "wpm": null,
+        "observedEnd": null
+      },
+      "boot": "boot",
+      "now": 1700000000000,
+      "expect": {
+        "acceptedRevision": 4,
+        "row": {
+          "href": "c1.xhtml",
+          "offset": 8,
+          "wpm": 300,
+          "playing": false,
+          "startedAt": 1700000000000,
+          "writer": "web",
+          "epochChanged": true,
+          "revision": 4,
+          "pending": null,
+          "pendingUntil": null,
+          "leaseUntil": 1700000030000,
+          "boot": "boot",
+          "checkpointRevision": 0,
+          "resumeOffset": 8,
+          "evidenceOffset": null,
+          "evidenceAt": null
+        },
+        "checkpoint": null,
+        "ranges": [],
+        "time": null,
+        "receipt": {
+          "actor": "web",
+          "request": "{\"epoch\":\"6d8f6d5e-6c1a-4c55-9b0e-4ff4b9a7a001\",\"revision\":3,\"operationId\":\"7e0c1f2a-3b4c-4d5e-8f60-718293a4b5c6\",\"action\":\"reclaim\"}",
+          "revision": 4
+        }
+      }
+    }
+  ]
+}
