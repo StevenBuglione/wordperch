@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run a command while holding a named lock on a shared device or machine, across every worktree.
 
-    tools/dev/lock emulator-tv -- python tests/integration/tv_home_focus.py
+    tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv
     tools/dev/lock --no-wait mac -- ssh mac 'xcodebuild ...'
     tools/dev/lock --status
 

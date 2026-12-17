@@ -2,11 +2,12 @@
 from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import runpy
 import shutil
 import sqlite3
 import socket
@@ -161,7 +162,7 @@ def opt_out_statistics(api, owner):
     assert api.call("Settings", auth=owner)["allowStatCollection"] is False
 
 
-def exercise(api, directory, *, wordperch=False, same_origin_replacement=False, private_ca=False):
+def exercise(api, directory, *, wordperch=False, same_origin_replacement=False, private_ca=False, flutter=False):
     api.wait()
     admin = api.call("Account/register", body={
         "username": "fixtureadmin", "email": "admin@wordperch.test", "password": "Wp!Admin-9-" + token_urlsafe(24),
@@ -228,7 +229,7 @@ def exercise(api, directory, *, wordperch=False, same_origin_replacement=False, 
         with routed_kavita(api, same_origin_replacement or private_ca, tls) as (origin, replace):
             verify_wordperch(api, origin, replace if same_origin_replacement else None, directory,
                              alice_key, bob_key, viewer_key, alice_token, admin,
-                             libraries["Bob Private"], libraries["Shared"], private_cover, ca_file)
+                             libraries["Bob Private"], libraries["Shared"], private_cover, ca_file, flutter=flutter)
     return {
         "wordperchShelfVerified": wordperch,
         "kavita": PIN["serverVersion"], "sourceRevision": PIN["sourceRevision"],
@@ -293,7 +294,9 @@ def verify_sync_transition(wp, database, reader_id, cookies):
     assert counts["all"] > 1
     # Keep the completed fixture's freshness timestamp so the background job stays idle.
     # A zero series count selects the live Kavita listing until the local index becomes ready.
-    with sqlite3.connect(database) as db:
+    # A transaction context does not close SQLite. Release every handle before
+    # restarting the service so we cannot keep the previous WAL mapping alive.
+    with closing(sqlite3.connect(database)) as db, db:
         total, done = db.execute(
             "SELECT series_total, series_done FROM catalog_sync WHERE principal_id=?", (reader_id,)
         ).fetchone()
@@ -391,8 +394,19 @@ def routed_kavita(original, enabled, tls=None):
             worker.join()
 
 
+def reader_distribution(*, flutter):
+    if flutter:
+        web = ROOT / "apps/flutter/build/reader"
+        runpy.run_path(str(ROOT / "apps/flutter/tool/offline_shell.py"))["verify"](web)
+    else:
+        web = ROOT / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
+        if not (web / "wordperch.js").is_file():
+            raise FileNotFoundError("Build the Kotlin reader with :apps:web-kmp:verifyWebDistribution")
+    return web
+
+
 def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer_key, alice_token, admin,
-                     bob_library, shared_library, private_cover, ca_file):
+                     bob_library, shared_library, private_cover, ca_file, *, flutter=False):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -408,7 +422,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
         "WORDPERCH_ALLOW_READER_ADMISSION": "false",
         "WORDPERCH_CATALOG_PAGE_SIZE": "1",
         "WORDPERCH_BASE_PATH": "/private",
-        "WORDPERCH_WEB_DIR": str(ROOT / "apps/web-kmp/build/dist/wasmJs/productionExecutable"),
+        "WORDPERCH_WEB_DIR": str(reader_distribution(flutter=flutter)),
         "WORDPERCH_BIND_ADDRESS": "127.0.0.1",
         "WORDPERCH_PORT": str(port),
         "WORDPERCH_LOCAL_PORT": str(port),
@@ -645,7 +659,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
             filtered, _ = wp.request("books?query=Crossing", session=cookies["alice"])
             assert not filtered["books"], filtered
             def stored_key():
-                with sqlite3.connect(directory / "wp-state" / "wordperch.sqlite3") as local:
+                with closing(sqlite3.connect(directory / "wp-state" / "wordperch.sqlite3")) as local:
                     return local.execute("SELECT key_ciphertext FROM library_reader WHERE id=?",
                                          (profiles["alice"]["id"],)).fetchone()[0]
             before_sign_in = stored_key()
@@ -732,8 +746,8 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
                 verify_same_origin_replacement(wp, api, replace, directory, origin, admin, owner_cookie,
                                                alice_key=rotated, alice_session=cookie)
             else:
-                from wasm_reader import verify_reader
-                verify_reader(wp.origin, cookie, private_id, prepared["editionId"])
+                from contract_reader import verify_reader
+                verify_reader(wp.origin, cookie, private_id, prepared["editionId"], flutter=flutter)
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -839,8 +853,13 @@ def verify_same_origin_replacement(wp, original, replace, directory, origin, old
         _, other_cookie = wp.request("auth/kavita", body={"key": another_key, "invitation": invite["code"]})
         wp.request(target + "/checkpoint-recovery/preview", body=arguments, session=other_cookie, status=404)
         wp.request(target + "/progress", session=other_cookie, status=204)
-        with sqlite3.connect(directory / "wp-state" / "wordperch.sqlite3") as database:
-            assert database.execute("SELECT generation FROM library_connection ORDER BY generation").fetchall() == [(1,), (2,)]
+        with closing(sqlite3.connect(directory / "wp-state" / "wordperch.sqlite3")) as database:
+            generations = database.execute("""
+                SELECT c.generation, a.connection_id IS NOT NULL, m.connection_id IS NOT NULL
+                FROM library_connection c LEFT JOIN library_active_source a ON a.connection_id=c.id
+                LEFT JOIN library_member m ON m.connection_id=c.id ORDER BY c.generation
+            """).fetchall()
+            assert generations == [(1, 0, 0), (2, 1, 0)], generations
             assert database.execute("""
                 SELECT count(*) FROM reading_checkpoint c JOIN library_reader r ON c.principal_id=r.id
                 JOIN library_connection s ON r.connection_id=s.id WHERE s.generation=1
@@ -854,7 +873,9 @@ def verify_same_origin_replacement(wp, original, replace, directory, origin, old
         docker("stop", "-t", "5", second)
 
 
-def run(wordperch, subpath, same_origin_replacement, private_ca):
+def run(wordperch, subpath, same_origin_replacement, private_ca, *, flutter=False):
+    if wordperch and not (ROOT / "apps/web-kmp/build.gradle.kts").is_file():
+        flutter = True
     with TemporaryDirectory(prefix="wordperch-kavita-contract-") as directory:
         data = Path(directory) / "fixture"
         subprocess.run(["python3", str(FIXTURES / "generate.py"), str(data)], check=True)
@@ -877,7 +898,10 @@ def run(wordperch, subpath, same_origin_replacement, private_ca):
             if not port.isdecimal():
                 raise RuntimeError("The fixture port must be published on loopback")
             result = exercise(Kavita(port, base_path), data, wordperch=wordperch,
-                              same_origin_replacement=same_origin_replacement, private_ca=private_ca)
+                              same_origin_replacement=same_origin_replacement, private_ca=private_ca,
+                              flutter=flutter)
+            if wordperch and not same_origin_replacement:
+                result["browserReader"] = "flutter" if flutter else "kotlin"
             result["upstreamBasePath"] = base_path or "/"
             result["platform"] = docker("image", "inspect", IMAGE, "--format", "{{.Os}}/{{.Architecture}}")
             print(json.dumps(result, indent=2))
@@ -888,12 +912,16 @@ def run(wordperch, subpath, same_origin_replacement, private_ca):
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--wordperch", action="store_true", help="also verify the built Kotlin service")
+    parser.add_argument("--flutter", action="store_true", help="serve the verified release Flutter reader")
     parser.add_argument("--subpath", action="store_true", help="verify stock Kavita's native BaseUrl setting")
     parser.add_argument("--same-origin-replacement", action="store_true", help="repoint a stable URL to a separate stock server")
     parser.add_argument("--private-ca", action="store_true", help="verify a private CA over HTTPS to a stock upstream")
     arguments = parser.parse_args()
+    if arguments.flutter and not arguments.wordperch:
+        parser.error("--flutter requires --wordperch")
     if arguments.same_origin_replacement and (not arguments.wordperch or arguments.subpath):
         parser.error("--same-origin-replacement requires --wordperch with the default upstream root")
     if arguments.private_ca and (not arguments.wordperch or arguments.same_origin_replacement):
         parser.error("--private-ca requires --wordperch and cannot be combined with --same-origin-replacement")
-    run(arguments.wordperch, arguments.subpath, arguments.same_origin_replacement, arguments.private_ca)
+    run(arguments.wordperch, arguments.subpath, arguments.same_origin_replacement, arguments.private_ca,
+        flutter=arguments.flutter)

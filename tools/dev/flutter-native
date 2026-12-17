@@ -25,9 +25,6 @@ case "$target" in
   *) usage ;;
 esac
 export FLUTTER_SUPPRESS_ANALYTICS=true COCOAPODS_DISABLE_STATS=true
-if ! command -v flutter >/dev/null; then
-  export PATH="$HOME/.cache/wordperch/flutter-review/sdk/bin:$PATH"
-fi
 cd "$root/apps/flutter"
 out="$PWD/build/native/$target${abi:+/$abi}"
 mkdir -p "$out"
@@ -51,19 +48,11 @@ case "$target" in
     platform=android ;;
   *) platform=ios ;;
 esac
-stage="$(mktemp -d "$PWD/build/host.XXXXXX")"
-trap 'rm -rf -- "$stage"' EXIT
-cp -R lib pubspec.yaml pubspec.lock assets "$stage/"
-rm -f "$stage"/assets/*.jpg
-rsync -a --exclude=.gradle --exclude=.cxx --exclude=local.properties \
-  --exclude=Generated.xcconfig --exclude=flutter_export_environment.sh --exclude=ephemeral \
-  --exclude=Pods --exclude=xcuserdata --exclude=build --exclude=.symlinks --exclude='*.keystore' \
-  --exclude='*.jks' --exclude=key.properties "$platform" "$stage/"
-cd "$stage"
-flutter pub get --enforce-lockfile
-args=(--no-pub --build-name="$version" --build-number="$build" --target=lib/native_main.dart
-      --dart-define="WORDPERCH_VERSION=$version" --dart-define="WORDPERCH_BUILD=$build")
+source "$root/tools/dev/flutter-stage.sh"
 if [[ $platform == android ]]; then
+  # A concurrent detached job can own the Gradle process and stop it when
+  # its unit finishes. Each temporary host must finish its own build.
+  args+=(--no-android-gradle-daemon)
   export ORG_GRADLE_PROJECT_wordperchRoot="$root"
   cp "$root/gradlew" android/
   cp "$root/gradle/wrapper/gradle-wrapper.jar" android/gradle/wrapper/
@@ -112,10 +101,6 @@ PY
   cp "$apk" "$out/reader.tmp"
   mv "$out/reader.tmp" "$out/reader.apk"
 else
-  cp -R "$root/shared/accounts/src/ios/swift" ios/Accounts
-  for config in ios/Flutter/{Debug,Release}.xcconfig; do
-    echo 'WORDPERCH_ACCOUNTS = $(SRCROOT)/Accounts' >> "$config"
-  done
   if [[ $target == simulator ]]; then
     if [[ ${WORDPERCH_ACCOUNT_PREVIEW:-} == 1 ]]; then
       echo 'SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) DEBUG WORDPERCH_ACCOUNT_PREVIEW' >> ios/Flutter/Debug.xcconfig

@@ -1,6 +1,37 @@
-# Flutter client port
+# Flutter client verification
 
-Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the current qualification status. The [interactive review](../../apps/flutter/README.md) uses synthetic data. Keep release and household packaging on the established path until the cutover checks in [#253](https://github.com/StevenBuglione/wordperch/issues/253) pass.
+Follow [#252](https://github.com/StevenBuglione/wordperch/issues/252) for the current qualification status. The [interactive review](../../apps/flutter/README.md) uses synthetic data. The [deployment checks](https://github.com/StevenBuglione/wordperch/issues/253) remain separate from merging source changes. Verify signing identities, continuity and rollback before replacing an installed client.
+
+## Development container
+
+The development image in `deploy/Dockerfile` now packages the production Flutter reader. Build from the repository root. The test uses a random loopback port, a temporary database and volumes, the existing unprivileged service account and a read-only root filesystem. It requires Docker and Python Playwright with Chromium, WebKit and Firefox.
+
+```sh
+image_id=$(mktemp)
+docker build -f deploy/Dockerfile --iidfile "$image_id" .
+python3 tests/integration/flutter_container.py "$(cat "$image_id")"
+```
+
+The check verifies the files in the image, opens the owner setup page under `/private/reader/`, tests offline install assets and restarts the container with a synthetic owner. It removes its container and volumes and leaves the local image for inspection. The existing `tools/verify install` scenarios also check the Flutter loader and CanvasKit renderer. The [development install](../../deploy/README.md) remains separate from the household rollout.
+
+## Disposable stock library
+
+Build the Kotlin server with `tools/dev/gradlew :services:server:installDist` and the browser distribution with `tools/dev/flutter-reader`. Run the following from the repository root with Docker, Java 17 and Python Playwright available.
+
+```sh
+tools/verify household --flutter --subpath
+tools/verify household --flutter --private-ca
+tools/verify household --flutter --same-origin-replacement
+python3 -I tests/integration/offhost_restore.py local --flutter
+```
+
+Despite its name, `tools/verify household` provisions a temporary stock Kavita and a disposable server. It never uses household settings. The first two cases open a private synthetic EPUB at a saved offset in Chromium and check the visible title, passage and reader controls. The private CA check needs OpenSSL. The replacement case checks that only the new library is active, and that a reader can explicitly restore the matching checkpoint without inheriting a different account’s access. Omit `--flutter` for the Kotlin reference only in a checkout with the original build module.
+
+The local restore check uses the same recovery set as the second-host rehearsal, entirely in a temporary folder. It needs the pinned stock image already present and a Linux host able to run that image’s Kavita binary, including ICU and OpenSSL. It verifies the restored release files served over loopback, two independent readers, positions, originals, notes, bookmarks, session revocation, display reapproval, new writes and incomplete recovery sets. No device or deployed state is involved.
+
+Build the packaged service and Open Library plugin with `./gradlew :services:server:installDist :plugins:open-library:jar`, then run `tools/dev/flutter-reader`. With Docker and Playwright available, run `python3 tests/integration/flutter_kavita.py`. This starts the existing sample stack on a free loopback port with a temporary home. It ignores private library settings, loads ten generated EPUBs into the pinned stock Kavita container and signs in to the Flutter reader from separate Chromium and WebKit browser sessions. Chromium turns a page and bookmarks it. WebKit must resume the same title at that bookmark and remove it. The sample container and state are removed on exit.
+
+For a manual sample run, leave `WORDPERCH_DEV_KAVITA` unset and use `python3 -I tools/dev/stack.py --flutter`. The flag selects the verified production browser bundle. Missing, mixed or preview files stop startup. When that flag is omitted, only a checkout that includes the original Kotlin build module uses the old client. Removing the module also switches the desktop launchers to Flutter.
 
 ## Interface language
 
@@ -353,7 +384,7 @@ Run `python3 tests/integration/flutter_listen.py` against the release browser bu
 
 In Page mode the title and chapter stay above the text. Tap the page or use the reading-mode target on the chapter track for the shared controls. The outside 22% of each side turns a paged spread. The mode switch follows Kotlin’s Focus, Listen, Page order. Drag the timeline to seek within this chapter. Tap it to check progress. More includes Find, the current bookmark and X-Ray when available. The regular library route can also open the book or Notebook after saving. A conflict or interrupted save keeps the existing choice of how to leave.
 
-Use `python3 tests/integration/flutter_home.py --reader --screens <new-directory>` with both browser distributions. Compare reading and controls at each phone, tablet and desktop size. The check inspects mode order and position, the lower actions and dismissal. Use the separate display session for TV. `flutter_pane.py` substitutes a clipboard in the fixture page, verifies the selected word, then exercises the in-book conversation and a highlight. `flutter_markup.py` checks the footnote button separately from the passage and the progress indicator.
+Use `python3 tests/integration/flutter_home.py --reader --screens <new-directory>` with the Flutter reader built. The test builds the historical distribution. Compare reading and controls at each phone, tablet and desktop size. The check inspects mode order and position, the lower actions and dismissal. Use the separate display session for TV. `flutter_pane.py` substitutes a clipboard in the fixture page, verifies the selected word, then exercises the in-book conversation and a highlight. `flutter_markup.py` checks the footnote button separately from the passage and the progress indicator.
 
 In Focus on phone, tablet and web, the mode switch and centered playback controls appear around a fixed recognition point. Tap the word or press Space to play or pause. Left and Right move by sentence within a chapter. The chapter track previews a word before seeking. Tap the speed to cycle through allowed values, drag it vertically to preview and release to commit, or swipe on the right edge to change speed during playback. Display controls the typeface, group size and theme. More controls speed, read-aloud and punctuation pauses. Speech uses the existing device speaker only during playback. Android touch exploration presents sentences.
 
@@ -400,12 +431,15 @@ The client checks edition identity, contiguous block boundaries and the digest o
 
 ## Verify locally
 
+For browser and Android comparisons, [the reference builder](../../tests/integration/flutter_shipping.py) extracts the shipping UI from [db864662](https://github.com/StevenBuglione/wordperch/commit/db864662113a2885e69f3836181da25b6b8e7a00) into a temporary directory. Keep that commit reachable locally. A shallow clone missing it must fetch history before running a comparison. These tests build with the archived Gradle wrapper, a disposable Android home and no build cache. They do not accept previously built Kotlin packages from the checkout. Ordinary Flutter checks only need the current Flutter reader and Kotlin server.
+
 Use the pinned Flutter SDK from `tools/dev/flutter-review` on PATH, with a JDK for the server probe. From the repository root run
 
 ```sh
 tools/dev/flutter-review check
 ./tools/verify fixture-parity
-tools/dev/gradlew :services:server:distZip :apps:web-kmp:verifyWebDistribution
+tools/dev/gradlew :services:server:distZip
+tools/dev/flutter-reader
 python3 tests/integration/flutter_contract.py
 ```
 
@@ -436,9 +470,34 @@ Run `node --test tests/integration/app_assets.test.mjs` and `python3 tests/integ
 
 ### Browser startup and rollback
 
-Build both distributions, then run `python3 tests/integration/flutter_startup.py --compare` to measure the signed-in Home control, the click into Page and resource transfer in fresh and reused browser contexts. The service worker is disabled for these samples to isolate the HTTP cache. Use `--engine firefox` or `--engine webkit` without `--compare` for the Flutter startup path. These loopback timings include browser automation overhead. They do not measure device frame times.
+Build the Flutter reader and run `python3 tests/integration/flutter_startup.py --compare` to measure the signed-in Home control, the click into Page and resource transfer in fresh and reused browser contexts. The service worker is disabled for these samples to isolate the HTTP cache. Use `--engine firefox` or `--engine webkit` without `--compare` for the Flutter startup path. These loopback timings include browser automation overhead. They do not measure device frame times.
 
-Run `python3 tests/integration/flutter_shell_update.py` to exercise the installed worker in Chromium. The test swaps temporary copies of the distributions on one disposable server, checks warm launches and same-name script replacement, rolls back to Kotlin and opens Flutter again.
+On Linux, `python3 tests/integration/flutter_motion.py --sizes phone tablet web --runs 3` also compares scrolling through 61 synthetic titles, opening Details and Page, starting and pausing Focus, opening the editor, typing, resizing and saving. The test checks the submitted note after resizing. It builds Kotlin from the pinned shipping Git revision and alternates which reader goes first. Use a checkout with that revision available, JDK 17, Chromium and Playwright.
+
+The table shows medians of three pairs in Chromium 156 on Linux with software graphics, on a shared build machine. Each cell gives Kotlin then Flutter. Home measures time until the signed-in Start control appears. Page starts at the click. Transfer counts use the browser resource timing API with service workers blocked. Memory is the largest observed single renderer RSS high-water mark across the interaction sequence.
+
+| Viewport | Cold Home (ms) | Cold Page (ms) | Warm Home (ms) | Warm transfer (bytes) | Renderer (MiB) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 402 × 874 | 3,667 / 1,623 | 910 / 473 | 2,240 / 1,527 | 25,660 / 25,986 | 355 / 313 |
+| 1,194 × 834 | 1,933 / 1,677 | 1,009 / 505 | 1,983 / 1,564 | 27,300 / 26,970 | 374 / 352 |
+| 1,440 × 900 | 2,036 / 1,660 | 951 / 542 | 1,930 / 1,573 | 27,956 / 27,626 | 366 / 375 |
+
+A desktop pilot before revalidation reported 4,017,395 warm bytes for Flutter. WebKit and Firefox passed the conditional HTTP checks but reported substantially more warm transfer than Chromium. The script also reports browser animation callback intervals. At desktop size the median of the run-level 95th percentiles during scrolling was 33 ms for Kotlin and 50 ms for Flutter. Both measured about 17 ms during Focus and typing. The results include automation and scheduling delays. They cannot establish how many frames reached a device display.
+
+Use an isolated home for the browser release rehearsal. The test creates one automatically. It needs a JDK, Chromium and Playwright WebKit in the same test environment as `flutter_reader.py`.
+
+```sh
+tools/dev/gradlew :services:server:installDist :services:server:distZip
+tools/dev/flutter-reader
+python3 -m unittest discover -s tests/integration -p test_household.py
+python3 tests/integration/flutter_shell_update.py
+```
+
+The rehearsal uses the real staging functions and an APK placeholder. It stages the Kotlin package and two Flutter web patches, then switches the temporary `current` link on a loopback server. Chromium and WebKit each start with Kotlin and keep one signed-in profile through Flutter installation, cached launches, an update with a changed script, both rollbacks and a return to Flutter. The test checks the bytes served after each switch. The production build selector remains on Kotlin during qualification.
+
+The Flutter verifier derives allowed paths from the bundle, checks the entry page and worker against the same release digest and verifies each compressed representation. It refuses preview markers and mixed clients. The disposable household tests cover corrupt packages, unchanged server and device files, the snapshot reference and the original rollback target. These checks exercise neither private HTTPS nor a device update.
+
+For Firefox run `python3 tests/integration/flutter_firefox.py --rollback` on Linux with Xvfb and software OpenGL. It exercises deep links, history, focus, accessibility preferences and offline EPUB and comic checkpoints headlessly. The ten upgrade and rollback steps then use an isolated X display because the Kotlin baseline needs WebGL 2. Without `--rollback` only the Flutter checks run. Firefox 157 passed both paths with the temporary server.
 
 ### Saved books and offline startup
 
@@ -455,6 +514,8 @@ The release build mirrors the Kotlin web distribution’s gzip copies for the ex
 The browser, Android and iOS use Kotlin’s existing `notes.waiting` and `cards.waiting` formats. Queue names include the server path, account type and reader or paired device ID. A card grade contains only the review ID, revision, recall result and operation ID. Failed note submissions retain the words needed to recover the edit. A TV can queue grades and uses the display header. Only reader sessions can replay pending note edits.
 
 The browser shares Kotlin’s IndexedDB coordination database, sequence marker and Web Locks. A tab rereads the queue before each mutation, releases the storage lock during HTTP, and acknowledges only the operation it sent. Unreadable queues stay intact. Unassigned changes from older clients require an explicit choice in Settings and a fresh account check. Conflicting versions stay on the device until the reader chooses one. Keeping the local version uses the revision seen during comparison.
+
+Run `python3 tests/integration/queue_visibility.py --flutter` after assembling this revision of the release reader. It stresses two tabs under Web Locks, IndexedDB alone, a combination of both and an insecure test origin. It checks that closing the lock holder releases its turn, a different browser context sees no data and a stale sequence cannot overwrite newer work. The counter is synthetic. Run again with `--engine webkit` and `--engine firefox`. While the Kotlin source is available, use `--mixed` in place of `--flutter` to give one tab the old implementation and the other the new, then reverse them.
 
 `flutter_queues.py` interrupts a grade, checks the saved fields, reloads and checks the server acknowledgement. It then interrupts a note and changes it in a second session. The test compares both versions and checks the revision on the conditional write. Run it against disposable data only. Downloads and offline book positions need separate checks.
 
@@ -542,14 +603,32 @@ The default mobile entry point delegates to `lib/native_main.dart`. The Web Play
 tools/dev/flutter-native android
 tools/dev/flutter-native emulator
 tools/dev/flutter-native emulator-upgrade
-tools/dev/gradlew :apps:android:assembleDebug
 tools/dev/lock emulator-phone -- python3 tests/integration/flutter_native.py upgrade
 tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_editor.py phone
 tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_editor.py tablet
 tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv
 ```
 
-Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The upgrade APK deliberately uses the existing ID and debug key. Use that variant only on a disposable emulator. It must never be distributed. The test upgrades a Kotlin debug installation in place, restarts, rolls back, signs in again, then upgrades again. The phone fixture enables Reduce transparency before first launch because rendering the old Kotlin glass shader with SwiftShader crashed the API 36 emulator during rollback. It verifies the saved-book file and preference index before and after rollback, that the setting survives and that the Kotlin Home screen offers Start Focus after rollback. Full-transparency device checks remain separate. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
+Complete the server and Flutter web checks above first. Use the repository emulator SDK with API 36 default and TV x86-64 images, a JDK and KVM. The NixOS build uses a separate SDK for Flutter plugins. The Android release candidate is unsigned. The ordinary emulator build has a preview suffix. The upgrade APK uses the existing ID. The rehearsal signs temporary copies of both debug packages with a single disposable key. Use that variant only on a disposable emulator. It must never be distributed. The test upgrades a Kotlin debug installation in place, restarts, rolls back, signs in again, then upgrades again. The phone fixture enables Reduce transparency before first launch because rendering the old Kotlin glass shader with SwiftShader crashed the API 36 emulator during rollback. It verifies the saved-book file and preference index before and after rollback, that the setting survives and that the Kotlin Home screen offers Start Focus after rollback. Full-transparency device checks remain separate. The TV check uses D-pad input, verifies a saved page with the server and revokes the display.
+
+### Signed Android replacement and rollback
+
+Run `tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_update.py` with a JDK, the Flutter SDK and the Android emulator SDK above. It builds and signs temporary APKs under one disposable certificate. A Kotlin debug harness seeds six synthetic preferences and a later debug harness reads them back. Only release APKs launch. Each replacement uses Android's normal package update path with the existing ID. There is no uninstall, data clearing, downgrade flag, real server or owner key.
+
+On the API 36 Pixel 6 x86-64 AVD, Kotlin 0.1.0 (200) → Flutter 0.1.0 (201) → Kotlin 0.1.0 (202) retained the same UID. Each release showed the saved Spanish language and validated an empty address in Spanish. The final read checked language, reduced transparency, Focus speed, per-book mode, hyphenation and indentation. This complements the separate debug test with sign-in and offline data. A rollback package needs the installed signing identity and a suitable version code. Physical devices, production identities and actual distribution remain separate.
+
+### Android TV compatibility and rollback
+
+Build the separate release with `tools/dev/flutter-native tv-household` at the default test build 201. Use a disposable local TV emulator with the release browser, packaged server and JDK ready.
+
+```sh
+tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv-household
+tools/dev/lock emulator-tv -- python3 tests/integration/flutter_tv_update.py
+```
+
+The first test signs the APK under an ephemeral identity and exercises the app from an empty device. The second builds the Kotlin household variant with an isolated Android user directory. It signs both Kotlin builds and the Flutter APK under one temporary key for a different fresh Android TV emulator. No command uses a paired TV or installs an app for the owner.
+
+On the API 36 x86-64 TV emulator, the release at 65934cf6 passed pairing and revocation, the remote and companion controls, Focus and Listen, search and returning from a highlight. In a separate run, Kotlin 200 paired with a synthetic account. Flutter 201 reused the same display and UID without a second approval, turned a page and resumed after restart. Kotlin 202 required a fresh pairing on rollback, as expected after transfer to protected storage. The server retained the same position. The complete build, signing, upgrade and rollback sequence passed in a single run. The same sequence passed again using the 29.4 MB x86-64 Flutter TV release. To reproduce the smaller build, run `tools/dev/flutter-native tv-household x86_64` and append `--single-abi` to the TV update test above. Approval of a real TV upgrade and validation of its installed signing identity are separate from these tests.
 
 ### Interrupted Notebook edits
 
@@ -559,7 +638,7 @@ On the web, `tests/integration/flutter_queues.py` also checks the saved edit, sy
 
 ### Android release startup
 
-Build `tools/dev/gradlew :apps:android:assembleRelease` and `tools/dev/flutter-native android`, then run `tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_startup.py` with a JDK. This signs temporary copies with a disposable identity. On the same new API 36 emulator the check starts each client with an empty installation, checks the server field, discards the first launch and samples five process cold starts. Each sample reads Android's TotalTime and the process's proportional set size (PSS) three seconds later. It measures the initial Activity draw. Sign-in, usability, real GPU behavior and frame pacing are separate checks. Append `--screens <new-local-directory>` for final Kotlin and Flutter screenshots from the empty fixture.
+Build `tools/dev/flutter-native android`, then run `tools/dev/lock emulator-phone -- python3 tests/integration/flutter_android_startup.py` with a JDK. This signs temporary copies with a disposable identity. On the same new API 36 emulator the check starts each client with an empty installation, checks the server field, discards the first launch and samples five process cold starts. Each sample reads Android's TotalTime and the process's proportional set size (PSS) three seconds later. It measures the initial Activity draw. Sign-in, usability, real GPU behavior and frame pacing are separate checks. Append `--screens <new-local-directory>` for final Kotlin and Flutter screenshots from the empty fixture.
 
 Baseline after c9aeb2b3 using the Pixel 6 profile, x86-64 SwiftShader, Kotlin 0.1.0 (200) and Flutter 0.1.0 (201).
 
@@ -595,6 +674,36 @@ For a separately authorized navigation check, add `--verify-navigation` to the i
 
 The local 0.1.0 (201) ARM debug preview on BRAVIA, Android 12 API 31 with a 1080p logical display, passed launch, pairing, D-pad page turn, persisted progress and Back to Home. The script removed the preview and verified the unchanged original package path. These results cover ADB key events and Android UI accessibility labels. Physical keypad feel, assistive speech, media interruption and a signed in-place upgrade require separate verification.
 
+For a release-mode check use the same locked BRAVIA command with `--release-preview` and JDK 17. The default build remains the debug preview. The release check builds the TV variant in a temporary export of HEAD, changes only the Android application ID, and signs it with a disposable key. It verifies the ID, version code, non-debuggable package and signature before contacting the device. It uses the same launcher, original-installation, playback, input, removal and standby checks. Navigation and waking an idle launcher still require the corresponding flags.
+
+The isolated release preview from `5a836cf3` (0.1.0 build 201, armeabi-v7a) on BRAVIA API 31 passed launch, synthetic pairing over ADB reverse, page turn, persisted progress and Back to Home. It returned to standby and removed the temporary installation. Android reported 3,163 ms for a single cold Activity draw after installation. This does not measure time to first interaction or establish a comparison with the Kotlin reader. The installed identity was never replaced.
+
+### TV upgrade and rollback
+
+Use JDK 17, the Android 36 SDK with build tools 36.0.0, a configured Flutter SDK and the disposable reading fixture prerequisites. Both commands build two Kotlin and two Flutter TV releases from source. Fetch Git history for the pinned Kotlin commit first. Start with an empty preview slot. Run the emulator check before any separately authorized physical check.
+
+```sh
+tools/dev/lock emulator-tv -- python3 tests/integration/flutter_bravia_upgrade.py --emulator
+tools/dev/lock bravia -- python3 tests/integration/flutter_bravia_upgrade.py --verify-upgrade
+```
+
+The second command requires the TV to be idle at the launcher. Add `--wake-idle` only with permission to wake it. The four releases share a disposable signer and the preview application ID. The test checks signatures before device access, verifies version, UID and APK bytes at each replacement, refuses an occupied preview slot and removes only its own verified installation. The rollback is a newer build of the old Kotlin source. This preserves app data through normal Android package upgrades.
+
+On both an API 36 Android TV emulator and the ARMv7 BRAVIA API 31, Kotlin `db864662` (200) paired with a synthetic reader over a loopback tunnel. Flutter `f132fde1` (201) inherited the pairing, advanced a page by D-pad and retained the position through restart. Kotlin (202) required approval again. After revoking the first pairing on the disposable server and granting a new one, Flutter (203) opened the book's Continue reading action with the same position. The BRAVIA returned to standby with the preview removed and the installed reader path unchanged. This covers isolated package replacement and ADB input. The production signer, physical remote and assistive speech still need separate verification.
+
+Add `--measure` to either upgrade command to repeat three paired, process-cold launches per client on the same TV. Android reports the Activity draw and the process’s proportional share of memory (PSS) at Home. The time to observe Start reading includes ADB checks, UIAutomator and network latency. Treat it as an upper bound. Compare for regressions, without requiring Flutter to beat Kotlin.
+
+In the isolated upgrade rehearsal with the release APKs from `db864662` and `0ea3d545`, the BRAVIA 4K VH2 (Android 12, API 31) and API 36 TV emulator both paired over ADB reverse, restored the session, retained a D-pad page turn after restart, required approval on rollback and restored the new pairing on re-upgrade. The physical check returned the TV to standby, removed the verified preview and confirmed the original installation path. No user sign-in or live library was used.
+
+| Device | Reader | Median draw | Slowest draw | Median time to observe Start reading | Median Home PSS |
+| --- | --- | ---: | ---: | ---: | ---: |
+| BRAVIA | Kotlin 200 | 381 ms | 381 ms | 3,723 ms | 58.8 MiB |
+| BRAVIA | Flutter 201 | 358 ms | 358 ms | 2,835 ms | 71.6 MiB |
+| TV emulator | Kotlin 200 | 180 ms | 195 ms | 4,643 ms | 63.0 MiB |
+| TV emulator | Flutter 201 | 593 ms | 674 ms | 2,625 ms | 92.5 MiB |
+
+The sample sizes are small. The automation uses remote key events. Human remote feel and assistive speech cannot be inferred from these results.
+
 For Apple checks use a Mac with Flutter on PATH, CocoaPods, Xcode and an iOS simulator runtime. Start from the project root under the Mac lock. Build signing and distribution are separate decisions.
 
 ```sh
@@ -617,6 +726,31 @@ python3 tests/integration/flutter_apple.py --kotlin-simulator /path/to/Debug-iph
 
 This mode starts the original app on each new simulator, keeps an offline reading position pending and then replaces the app in place. It verifies import, restart, rollback to Kotlin, return to Flutter and clean reinstallation. The old app must ask for a fresh sign-in after migration because the imported session is in the Keychain. The check uses a disposable loopback server and locally injected background notifications. Production signing, APNs delivery and physical-device interaction require separate checks.
 
+### Local Apple archive rehearsal
+
+The release archive must contain `WordPerch.app/WordPerch` under `Products/Applications`. The regular local Flutter build keeps `Runner.app`. Both paths use the same production entry point, locked dependencies and Swift sources. The staging script excludes sample jackets, local signing files and build output.
+
+On a development Mac, run this from a trusted checkout with Xcode, CocoaPods and Flutter on PATH. When using a configured remote Mac, send the command with `tools/dev/lock mac -- tools/dev/remote run mac --role ios --` as above. Supply a new empty folder. The rehearsal creates an unsigned device archive and verifies its identity, version, executable, platform and Flutter frameworks. It does not install or upload an app.
+
+```sh
+out=$(mktemp -d)
+tools/release/flutter-archive 201 "$out" --unsigned
+```
+
+If the Mac already has the pinned pub packages, set `WORDPERCH_OFFLINE_BUILD=1` to use them without contacting the registry. The lockfile still applies. Signing stays in the existing release workflow. The archive tool selects XcodeGen for commits that ship `apps/ios/project.yml`, then the Flutter workspace once that project is gone. The device helper retains its signature, entitlement, profile, team and identity checks. Unsigned tests cannot qualify an in-place upgrade.
+
+### Safari launch on Apple simulators
+
+With Flutter, OpenSSL, Swift and Xcode on the Mac, run the following under the Mac lock. The server binds only to loopback. The test creates a one-day local certificate and trusts its issuer only on the two new simulators. It uses a synthetic setup response, a signed-out reader and the release web files.
+
+```sh
+tools/dev/lock mac -- tools/dev/remote run mac --role ios --back apps/flutter/build/safari-check -- bash -lc 'tools/dev/flutter-reader && python3 tests/integration/flutter_safari.py'
+```
+
+Safari must reach sign-in from a fresh profile and again at `index.html?launch=2`. On the second launch the server refuses both JavaScript entry points. HTTP responses use `no-store`. Apple Vision checks the visible controls in each screenshot to catch a blank frame after a successful request. Keep the captures in ignored build output. On iOS 26.5 the iPhone 17 Pro and iPad Pro 11-inch M5 simulators both showed the sign-in form in both cases. This passed again after the launch and recovery changes at `27158212`. This check leaves the synthetic API available and does not exercise the private origin or physical hardware.
+
+### Physical iPhone
+
 For a physical iPhone check, use exactly one paired USB phone with the current app installed. After building the unsigned iPhone release on that Mac, run the following with the existing Mac login and local development profile. The default only signs and verifies a temporary copy. It leaves the original build intact.
 
 ```sh
@@ -632,3 +766,24 @@ The native channel snapshots the old address and cookie jar. Flutter checks host
 Run `tools/dev/flutter-native tv-household` for the separate unsigned compatibility build. It uses the original application ID and excludes the account preview. Do not distribute the TV build publicly. The normal Android release remains `tools/dev/flutter-native android`. Neither command signs, installs or changes a running device.
 
 Keep plugin migrations under review. The current AppFlowy dependency tree uses a keyboard plugin that still requires CocoaPods and Android plugins using the Kotlin Gradle plugin. The Android host uses Java and the Apple host uses Swift. Neither host contains a second reader UI.
+
+## Rehearsing the build without Compose
+
+Run `python3 tests/integration/flutter_retirement.py` from a committed checkout with the Android, Flutter, Linux, Node, ImageMagick, Docker and Playwright prerequisites. The Linux package requires Java, `secret-tool` and `xdg-open`. The NixOS packager supplies them. Install Chromium, WebKit and Firefox for the same Python environment. The test exports the committed tree unchanged to a temporary directory. It fails if the former UI modules, Compose convention plugin or old client lockfile reappear. The server, connector, shared contracts, translations, account bridges, migrations and fixtures must build from the export alone.
+
+Read the dependency audit in [the migration record](flutter-migration.md#source-retirement). The Kotlin reading fixtures still run on Node and the JVM. Their Wasm dependency lock lives at `kotlin-js-store/server/package-lock.json`. Verify with `tools/dev/gradlew :kotlinWasmStorePackageLock :shared:core:wasmJsNodeTest :shared:core:desktopTest`.
+
+The suite also checks contributor links, release targets, the Android and iOS version fields and Conventional Commit hooks. The iOS project uses the Flutter build version directly.
+
+The Flutter release rehearsal invokes the same preflight code as the release tool, with a disposable home. It verifies the visible version, build comparison and release notes link. It requires both Chromium and WebKit for startup and graphics recovery, a painted Notebook merge preview, Skip, a lost receipt on Accept all, saved citations and narrated evidence. Each check must succeed before the next starts. The existing household build continues to select Kotlin while its web project remains in the archived commit. It also runs the Flutter private-book contract with a nested upstream URL. The original worktree and household installation stay untouched. This checks a clean source export with local tool caches. It does not claim independent network reproducibility or Apple hardware support.
+
+The clean rehearsal on `0508e1bc` passed server, connector and shared tests, the web and native builds, browser startup, three-engine installation, reader and stock Kavita checks. The later preflight, queue stress checks and launcher verification can also be run separately before repeating the full export. Retain the recovery clients until hardware and distribution checks pass. Before removing the original directories, switch or retire the Kotlin targets still named in the main gate, remote builds, household and Apple packaging, preview scripts and legacy integration runners. The comparison requires a separate frozen checkout. Keep the server contracts and rollback tests independent of the current UI.
+
+
+### Rehearsing a release package
+
+Run `python3 tests/integration/flutter_retirement.py --package` on the Linux builder with the prerequisites above, JDK 17, Go and the repository Android SDK. This separate check exports HEAD without the legacy hosts. It builds two private TV APKs, creates a temporary Android signing identity and uses a placeholder server and browser for the prior release. It exercises the packaging step after a successful test run. It never runs the update command or contacts a device.
+
+The candidate uses a real server distribution, web reader and matching TV build number. Staging requires the same certificate as the prior package, the original application ID, a non-debuggable release, the backup and restore tests, a disposable Kavita library and both browser engines. The rehearsal stages a browser patch and checks that the launcher, server and TV package survive unchanged. The selected release must stay on the prior build.
+
+After the legacy hosts leave the source tree, the normal release tool builds Flutter from the archived commit. It requires the existing workstation Android debug keystore used for the paired TV. A missing key or certificate mismatch stops packaging. The independent installed-certificate check still applies when updating the TV. A browser-only patch cannot switch client frameworks or change native host files. Actual distribution, signed device upgrades and rollback still require separate qualification.

@@ -13,12 +13,13 @@ ICONS = {
 }
 
 
-def verify(engine, base):
+def verify(engine, base, *, setup=False):
     with engine.launch() as browser:
         page = browser.new_page(viewport={"width": 402, "height": 874})
-        page.goto(base + "#/notebook")
+        page.goto(base + ("#/setup" if setup else "#/notebook"))
         accessible(page)
-        button(page, "Use a Kavita API key").wait_for(timeout=20000)
+        first = "Set up your server" if setup else "Use a Kavita API key"
+        button(page, first).wait_for(timeout=20000)
         href = page.locator("link[rel=manifest]").evaluate("node => node.href")
         assert href == base + "manifest.webmanifest"
         data = page.request.get(href)

@@ -12,7 +12,8 @@ def reading_server(*, flutter=False, publication=None, owner=False, separate_lib
                    markdown=False, setup_data=None, companion=False, web_root=None):
     with fixture_server(compare=True, flutter=flutter) as (tmp, books, server, _, env, wp):
         if web_root is not None:
-            env["WORDPERCH_WEB_DIR"] = str(web_root.resolve())
+            # Preserve the current/web link across a staged reader switch.
+            env["WORDPERCH_WEB_DIR"] = str(web_root.absolute())
         books.separate_libraries = separate_libraries
         books.epub = publication.read_bytes() if publication else sample_publication(
             ["The lantern by the quay glowed steadily. " * 260, STORY, "Jory watched Mara leave. Mara called to Jory. A last ferry crossed."]
@@ -60,7 +61,7 @@ def reading_server(*, flutter=False, publication=None, owner=False, separate_lib
 
 def run():
     root = Path(__file__).resolve().parents[2]
-    with reading_server() as (wp, book):
+    with reading_server(flutter=True) as (wp, book):
         subprocess.run(["dart", "run", "tool/contract_probe.dart", wp.origin, book], cwd=root / "apps/flutter",
                        check=True, timeout=90)
 

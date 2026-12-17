@@ -137,7 +137,7 @@ internal data class WebConfig(val origins: Set<String>, val base: String, val we
                 val files = modules.toList()
                 files.isNotEmpty() && files.all(::module)
             }) {
-            "Build :apps:web-kmp:verifyWebDistribution and set WORDPERCH_WEB_DIR to apps/web-kmp/build/dist/wasmJs/productionExecutable."
+            "Build with tools/dev/flutter-reader and set WORDPERCH_WEB_DIR to apps/flutter/build/reader, or restore a verified rollback bundle."
         }
     }
 }

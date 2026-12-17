@@ -5,9 +5,6 @@
     ".": {
       "release-type": "simple",
       "version-file": "gradle/wordperch-version.txt",
-      "extra-files": [
-        { "type": "generic", "path": "apps/ios/project.yml" }
-      ],
       "initial-version": "0.1.0",
       "include-component-in-tag": false,
       "include-v-in-tag": true,

@@ -20,8 +20,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MODULES = [ROOT / "shared/i18n/screens", ROOT / "shared/i18n/kit"]
-SOURCES = [ROOT / "ui/screens/src/commonMain/kotlin", ROOT / "ui/screens/src/wasmJsMain/kotlin", ROOT / "ui/kit/src/commonMain/kotlin",
-           ROOT / "shared/client/src/commonMain/kotlin"]
+SOURCES = [ROOT / "shared/client/src/commonMain/kotlin"]
 BASELINE = ROOT / "tools/i18n/literals-baseline.json"
 # Languages the app ships. Each must have every English string. The pseudo-locale is generated.
 LANGUAGES = ["es"]
@@ -207,6 +206,9 @@ def placeholders(text):
 def check():
     problems = []
     keys = {}
+    for module in MODULES:
+        if not any((module / "values").glob("*.xml")):
+            problems.append(f"{module.name} has no English string catalogs")
     for module, path in english_files():
         english = entries(path)
         for name in english:
@@ -252,15 +254,6 @@ def check():
             for name in other:
                 if name not in english:
                     problems.append(f"values-{language}/{path.name}: {name} isn't in English")
-    # tr() reads the catalogs Language.kt lists, so every ui/screens catalog has to be in that list.
-    language_kt = ROOT / "ui/screens/src/commonMain/kotlin/wordperch/ui/screens/i18n/Language.kt"
-    listed = re.search(r'val catalogs = listOf\(([^)]*)\)', language_kt.read_text())
-    listed = set(re.findall(r'"(\w+)"', listed.group(1))) if listed else set()
-    present = {p.stem.removeprefix("strings_") for p in (ROOT / "shared/i18n/screens/values").glob("strings_*.xml")}
-    for name in sorted(present - listed):
-        problems.append(f"strings_{name}.xml isn't in Language.kt's catalogs, so tr() can't read it")
-    for name in sorted(listed - present):
-        problems.append(f"Language.kt lists the catalog {name}, but strings_{name}.xml doesn't exist")
     baseline = json.loads(BASELINE.read_text()) if BASELINE.exists() else {}
     for file, n in counts().items():
         allowed = baseline.get(file, 0)

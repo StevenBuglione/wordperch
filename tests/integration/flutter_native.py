@@ -10,18 +10,21 @@ import tempfile
 import time
 from xml.etree import ElementTree
 
-from android_emulator import APK, ROOT, emulator_app
+from android_emulator import ROOT, emulator_app
+from flutter_android_startup import prepare
 from flutter_contract import reading_server
+from flutter_shipping import DEBUG, gradle, shipping
 
 NATIVE = ROOT / "apps/flutter/build/native"
 APP = "com.wordperch.app"
 
 
 class Device:
-    def __init__(self, adb, wp, preview):
+    def __init__(self, adb, wp, preview, *, household=False):
         self.adb = adb
         self.wp = wp
-        self.app = APP + (".preview" if preview else "")
+        self.app = APP + (".preview" if preview and not household else "")
+        self.captures = NATIVE / ("tv-household" if household else "emulator")
         port = "tcp:" + wp.origin.split(":")[-1]
         adb("reverse", "--no-rebind", port, port)
 
@@ -81,7 +84,7 @@ class Device:
         else:
             self.wait("Start reading")
 
-    def upgrade(self, db, book):
+    def upgrade(self, db, book, original, flutter):
         # Fresh disposable install only. The default Kotlin glass shader
         # crashes the host SwiftShader process on API 36 during rollback.
         # Exercise the existing Reduce transparency setting across both apps.
@@ -104,7 +107,6 @@ class Device:
         self.wp.request("me/preferences", session=reader, method="PUT", body={"values": {
             "notify.newBooks": "every", "notify.reminder": "21:00", "notify.quiet": "off"
         }})
-        flutter = NATIVE / "emulator-upgrade/reader.apk"
         for step in ("upgrade", "repeat after rollback"):
             self.launch(flutter)
             if step == "upgrade":
@@ -187,7 +189,7 @@ class Device:
             self.wait("The Lantern")
             print("Verified " + step, flush=True)
             if step == "upgrade":
-                self.launch(APK, rollback=True)
+                self.launch(original, rollback=True)
                 self.sign_in(returning=True)
 
         self.review_offline()
@@ -287,7 +289,8 @@ class Device:
         raise AssertionError("Review stayed queued after restart")
 
     def capture(self, name):
-        path = NATIVE / "emulator" / ("focus-" + name + ".png")
+        self.captures.mkdir(parents=True, exist_ok=True)
+        path = self.captures / ("focus-" + name + ".png")
         path.write_bytes(self.adb("exec-out", "screencap", "-p"))
 
     def listen(self, reported):
@@ -477,11 +480,26 @@ class Device:
         print("Verified pairing, remote reading, restore and revocation", flush=True)
 
 
+def signed_fixture(directory, target):
+    if target == "tv":
+        return NATIVE / "emulator/reader.apk"
+    if target == "tv-household":
+        prepare(directory, {"household": NATIVE / "tv-household/reader.apk"})
+        return directory / "household.apk"
+    # Both debug packages must have the same signer even if they were built
+    # on different machines. Use a temporary identity for both installations.
+    kotlin = shipping(directory)
+    gradle(kotlin, ":apps:android:assembleDebug")
+    prepare(directory, {"original": kotlin / DEBUG, "upgrade": NATIVE / "emulator-upgrade/reader.apk"})
+    return directory / "original.apk"
+
+
 def run():
     parser = argparse.ArgumentParser()
-    parser.add_argument("target", choices=["tv", "upgrade"])
-    tv = parser.parse_args().target == "tv"
-    apk = NATIVE / "emulator/reader.apk" if tv else APK
+    parser.add_argument("target", choices=["tv", "tv-household", "upgrade"])
+    target = parser.parse_args().target
+    tv = target != "upgrade"
+    household = target == "tv-household"
     if not tv:
         with tempfile.TemporaryDirectory() as out:
             source = ROOT / "apps/flutter/android/app/src/main/java/com/wordperch/app/PushKeys.java"
@@ -489,14 +507,20 @@ def run():
             subprocess.run(["javac", "-d", out, source, vector], check=True)
             subprocess.run(["java", "-cp", out, "com.wordperch.app.FlutterPushKeys"], check=True)
     fixture = []
-    with tempfile.TemporaryDirectory() as tmp, reading_server(
-            flutter=True, setup_data=lambda db, _: fixture.append(db)) as (wp, book):
-        with emulator_app(Path(tmp), tv=tv, apk=apk) as adb:
-            device = Device(adb, wp, tv)
+    with tempfile.TemporaryDirectory() as tmp:
+        directory = Path(tmp)
+        apk = signed_fixture(directory, target)
+        with reading_server(flutter=True, setup_data=lambda db, _: fixture.append(db)) as (wp, book), \
+                emulator_app(directory, tv=tv, apk=apk) as adb:
+            device = Device(adb, wp, tv, household=household)
+            if household:
+                package = device.shell("dumpsys", "package", APP)
+                assert b"DEBUGGABLE" not in package and b"versionCode=" in package
+                print("Verified TV release package with original ID", flush=True)
             if tv:
                 device.pair(book)
             else:
-                device.upgrade(fixture[0], book)
+                device.upgrade(fixture[0], book, apk, directory / "upgrade.apk")
 
 
 if __name__ == "__main__":

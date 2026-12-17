@@ -11,13 +11,42 @@ const entry = new URL('index.html', scope).href;
 // A client ID is scoped to one navigation. Forgetting it on a worker
 // restart is safe. That document resumes network-first requests.
 const current = new Map();
+// Returning from Kotlin can reinstall an earlier release. Only reuse
+// cached responses whose bytes match the current build's integrity pins.
+async function matches(response, integrity) {
+  if (!response?.ok) return false;
+  const hash = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+  return 'sha256-' + btoa(String.fromCharCode(...new Uint8Array(hash))) === integrity;
+}
+
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
-    const cache = await caches.open(SHELL);
-    await cache.addAll([...assets].map(([url, integrity]) => new Request(url, {
-      integrity,
-      mode: 'same-origin', credentials: 'omit', redirect: 'error', cache: 'reload'
-    })));
+    const present = await caches.has(SHELL);
+    let cache = await caches.open(SHELL);
+    const existing = new Set((await cache.keys()).map(request => request.url));
+    // After rollback WebKit sometimes retained an empty named cache.
+    // addAll resolved on that handle without storing a single response.
+    // Reopen just this empty shell. Never clear account or book storage.
+    if (present && !existing.size) {
+      await caches.delete(SHELL);
+      cache = await caches.open(SHELL);
+    }
+    const missing = [];
+    for (const [url, integrity] of assets) {
+      if (existing.has(url)) {
+        if (await matches(await cache.match(url), integrity)) continue;
+        await cache.delete(url);
+      }
+      missing.push(new Request(url, {
+        integrity,
+        mode: 'same-origin', credentials: 'omit', redirect: 'error', cache: 'reload'
+      }));
+    }
+    if (missing.length) await cache.addAll(missing);
+    const stored = new Set((await cache.keys()).map(request => request.url));
+    if ([...assets.keys()].some(url => !stored.has(url))) {
+      throw new Error('Incomplete WordPerch reader cache');
+    }
     await self.skipWaiting();
   })());
 });

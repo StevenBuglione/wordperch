@@ -6,8 +6,11 @@ starts the packaged WordPerch server on loopback port 18791 (WORDPERCH_DEV_PORT)
 and approves the Open Library plugin. Devices reach it through `adb reverse` or an SSH tunnel,
 so their requests come from the server's own loopback origin.
 
-  ./gradlew :services:server:installDist :plugins:open-library:jar :apps:web-kmp:verifyWebDistribution
-  python3 -I tools/dev/stack.py            # runs until Ctrl-C, then removes everything
+  ./gradlew :services:server:installDist :plugins:open-library:jar
+  tools/dev/flutter-reader
+  python3 -I tools/dev/stack.py --flutter  # runs until Ctrl-C, then removes everything
+
+The stack only serves the verified Flutter reader.
 
 With WORDPERCH_DEV_KAVITA=<origin> it starts only the server, for a Kavita you already run. The owner
 claims the server with the code in .dev-stack/claim.code, then connects that Kavita on the owner page
@@ -16,9 +19,11 @@ with its key, so the key is typed by its owner and never passes through this scr
 Each sample run creates a private temporary directory in .dev-stack-sample/ and prints
 the server address and reader key path. Ctrl-C removes only that run's directory.
 """
+import argparse
 import io
 import json
 import os
+import runpy
 import shutil
 import signal
 import socket
@@ -100,7 +105,7 @@ def cover(title, author, rgb):
     placeholder sets the title alone on grey.
     """
     magick = shutil.which("magick")
-    font = ROOT / "ui/kit/src/commonMain/composeResources/font/newsreader.ttf"
+    font = ROOT / "apps/flutter/assets/newsreader.ttf"
     if magick and font.exists():
         dark = tuple(int(c * 0.45) for c in rgb)
         try:
@@ -187,7 +192,19 @@ def fixture_container():
             '<rootfiles><rootfile full-path="EPUB/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
 
 
-def server_env(state=STATE):
+def reader_build(root, *, recover=False):
+    web = root / "apps/flutter/build/reader"
+    if recover:
+        return web  # The owner command runs without serving the reader.
+    verify = runpy.run_path(str(root / "apps/flutter/tool/offline_shell.py"))["verify"]
+    try:
+        verify(web)
+    except (OSError, ValueError) as error:
+        sys.exit(f"Run tools/dev/flutter-reader first. {error}")
+    return web
+
+
+def server_env(web, state=STATE):
     return {
         **os.environ,
         "WORDPERCH_STATE_DIR": str(state / "state"),
@@ -198,7 +215,7 @@ def server_env(state=STATE):
         "WORDPERCH_ALLOW_PRIVATE_HTTP": "true",
         "WORDPERCH_ALLOW_READER_ADMISSION": "true",
         "WORDPERCH_BASE_PATH": "",
-        "WORDPERCH_WEB_DIR": str(ROOT / "apps/web-kmp/build/dist/wasmJs/productionExecutable"),
+        "WORDPERCH_WEB_DIR": str(web),
         "WORDPERCH_BIND_ADDRESS": "127.0.0.1",
         "WORDPERCH_PORT": str(PORT),
         "WORDPERCH_LOCAL_PORT": str(PORT),
@@ -206,10 +223,10 @@ def server_env(state=STATE):
     }
 
 
-def external(executable, kavita):
+def external(executable, kavita, web):
     """Only the server, for an existing Kavita: the owner claims it and connects Kavita on the owner page."""
     (STATE / "plugins").mkdir(parents=True)
-    env = server_env()
+    env = server_env(web)
     subprocess.run([str(executable), "admin", "init-key"], check=True, env=env)
     code = subprocess.check_output([str(executable), "admin", "claim"], text=True, env=env).strip()
     (STATE / "claim.code").write_text(code)
@@ -228,26 +245,29 @@ def external(executable, kavita):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Start a disposable WordPerch development stack.")
+    parser.add_argument("--flutter", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("action", nargs="?", choices=["recover"])
+    args = parser.parse_args()
     # Recovering an owner code starts no server, so it needs no port.
-    problem = None if sys.argv[1:] == ["recover"] else port_problem(PORT)
+    problem = None if args.action == "recover" else port_problem(PORT)
     if problem:
         sys.exit(problem)
     executable = ROOT / "services/server/build/install/wordperch/bin/wordperch"
     plugin = next((ROOT / "plugins/open-library/build/libs").glob("open-library*.jar"), None)
     if not executable.exists() or plugin is None:
-        sys.exit("Build first: ./gradlew :services:server:installDist :plugins:open-library:jar :apps:web-kmp:verifyWebDistribution")
-    if sys.argv[1:] == ["recover"]:
+        sys.exit("Build first: ./gradlew :services:server:installDist :plugins:open-library:jar")
+    web = reader_build(ROOT, recover=args.action == "recover")
+    if args.action == "recover":
         # A one-time owner code for this stack, to sign in as the owner at /reader/#/setup.
-        sys.exit(subprocess.run([str(executable), "admin", "recover"], env=server_env()).returncode)
-    if not (Path(server_env()["WORDPERCH_WEB_DIR"]) / "wordperch.js").is_file():
-        sys.exit("Build the reader with ./gradlew :apps:web-kmp:verifyWebDistribution")
+        sys.exit(subprocess.run([str(executable), "admin", "recover"], env=server_env(web)).returncode)
     kavita = os.environ.get("WORDPERCH_DEV_KAVITA", "").strip().rstrip("/")
     if kavita:
         # Keep the state of an earlier run against the same Kavita, so readers stay signed in.
         previous = STATE / "stack.json"
         if previous.exists() and json.loads(previous.read_text()).get("kavita") == kavita:
             (STATE / "plugins").mkdir(exist_ok=True)
-            env = server_env()
+            env = server_env(web)
             log = open(STATE / "server.log", "a")
             server = subprocess.Popen([str(executable)], env=env, stdout=log, stderr=subprocess.STDOUT)
             print(f"Server is up again for {kavita}. Ctrl-C stops it.", flush=True)
@@ -259,16 +279,16 @@ def main():
             return
         if STATE.exists() and any(STATE.iterdir()):
             sys.exit("This development directory contains another installation. Set WORDPERCH_DEV_STATE to a fresh path.")
-        return external(executable, kavita)
+        return external(executable, kavita, web)
 
     # Sample data must never replace a personal library or another running stack.
     parent = ROOT / os.environ.get("WORDPERCH_DEV_STATE", ".dev-stack-sample")
     parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="run-", dir=parent) as scratch:
-        sample(executable, plugin, Path(scratch))
+        sample(executable, plugin, web, Path(scratch))
 
 
-def sample(executable, plugin, state):
+def sample(executable, plugin, web, state):
     library = state / "library" / "Classics"
     for index, (title, author, rgb, *rest) in enumerate(SAMPLES):
         series = rest[0] if rest else None
@@ -296,7 +316,7 @@ def sample(executable, plugin, state):
         (state / "reader.key").write_text(reader_key)
         os.chmod(state / "reader.key", 0o600)
 
-        env = server_env(state)
+        env = server_env(web, state)
         (state / "plugins").mkdir(parents=True)
         subprocess.run([str(executable), "admin", "init-key"], check=True, env=env)
         code = subprocess.check_output([str(executable), "admin", "claim"], text=True, env=env).strip()

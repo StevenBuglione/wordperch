@@ -3,11 +3,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
-client=kotlin
-if [[ ${1:-} == --flutter ]]; then
-    client=flutter
-    shift
-fi
+if [[ ${1:-} == --flutter ]]; then shift; fi
 case "$*" in
     ""|--explain) ;;
     *) echo "Usage: $0 [--flutter] [--explain]" >&2; exit 2 ;;
@@ -15,42 +11,21 @@ esac
 port="${WORDPERCH_PERSONAL_PORT:-18792}"
 [[ $port =~ ^[1-9][0-9]{0,4}$ ]] && (( port <= 65535 )) || { echo 'Invalid local reader port.' >&2; exit 2; }
 if [[ -e /etc/NIXOS && -z "${WP_PACKAGE_SHELL:-}" ]]; then
-    if [[ $client == flutter ]]; then set -- --flutter "$@"; fi
     exec env WP_PACKAGE_SHELL=1 nix shell nixpkgs#jdk21 nixpkgs#libsecret nixpkgs#xdg-utils -c "$root/tools/dev/package-personal-desktop" "$@"
 fi
 if [[ -e /etc/NIXOS ]]; then gradle=tools/dev/gradlew; else gradle=./gradlew; fi
-target="$root/apps/connector/build/personal"
-icon="$root/design/brand/web/brand/app-512.png"
-libraries=""
 window=""
-if [[ ${1:-} == --explain && $client == kotlin && -e /etc/NIXOS ]]; then
-    # The review window's renderer loads libGL, libX11, fontconfig and libstdc++ by name. A desktop
-    # launch on NixOS has no library path, so without these the window fails and every request ends unsent.
-    libraries="$(nix build --no-link --print-out-paths 'nixpkgs#libglvnd^out' 'nixpkgs#libx11^out' \
-        'nixpkgs#fontconfig^lib' 'nixpkgs#stdenv.cc.cc^lib' | sed 's|$|/lib|' | paste -sd:):/run/opengl-driver/lib"
-fi
-if [[ $client == flutter ]]; then
-    "$gradle" --console=plain :apps:connector:installDist
-    tools/dev/flutter-reader
-    target="$root/apps/connector/build/personal-flutter"
-    icon="$root/design/brand/icon-1024.png"
-    classpath="$root/apps/connector/build/install/wordperch-connector/lib/*"
-    entry="wordperch.connector.MainKt --personal-preview"
-    if [[ ${1:-} == --explain ]]; then
-        tools/dev/flutter-approval-linux
-        entry="wordperch.connector.PassageWindowKt"
-        window="$root/apps/flutter/build/approval-linux/wordperch_approval"
-        target="$target-explain"
-    fi
-elif [[ ${1:-} == --explain ]]; then
-    "$gradle" --console=plain :apps:personal:desktopClasspath :apps:web-kmp:verifyWebDistribution
-    target="$root/apps/personal/build/preview"
-    classpath=$(cat "$root/apps/personal/build/desktop.classpath")
-    entry=wordperch.personal.MainKt
-else
-    "$gradle" --console=plain :apps:connector:installDist :apps:web-kmp:verifyWebDistribution
-    classpath="$root/apps/connector/build/install/wordperch-connector/lib/*"
-    entry="wordperch.connector.MainKt --personal-preview"
+"$gradle" --console=plain :apps:connector:installDist
+tools/dev/flutter-reader
+target="$root/apps/connector/build/personal-flutter"
+icon="$root/design/brand/icon-1024.png"
+classpath="$root/apps/connector/build/install/wordperch-connector/lib/*"
+entry="wordperch.connector.MainKt --personal-preview"
+if [[ ${1:-} == --explain ]]; then
+    tools/dev/flutter-approval-linux
+    entry="wordperch.connector.PassageWindowKt"
+    window="$root/apps/flutter/build/approval-linux/wordperch_approval"
+    target="$target-explain"
 fi
 mkdir -p "$target"
 # Use paths from this build machine, never host credentials, user shell profiles or an ambient CLI session.
@@ -60,7 +35,6 @@ opener=$(command -v xdg-open)
 {
     printf '#!%s\n' "$(command -v bash)"
     printf 'export PATH=%q:%q:$PATH\n' "$(dirname "$secret")" "$(dirname "$opener")"
-    [[ -z $libraries ]] || printf 'export LD_LIBRARY_PATH=%q${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\n' "$libraries"
     printf 'unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS JDK_JAVA_OPTIONS\n'
     printf 'exec %q -cp %q %s ' "$java" "$classpath" "$entry"
     [[ -z $window ]] || printf '%q ' "$window"

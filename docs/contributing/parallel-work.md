@@ -37,7 +37,8 @@ One gate checks `main`, so task lanes don't each run the full suite.
 
   A new migration also needs `UpgradeContinuityTest` and `InterruptedMigrationTest`. A change to the server's library, reading or access paths also runs `tools/verify household` on this computer: it starts a real Kavita, which the builders can't download. Build `:services:server:installDist` and `:apps:web-kmp:verifyWebDistribution` from the same tree first, and run it as the household build does: `CHROME_BIN=$(which chromium) WORDPERCH_READING_LOAD_SECONDS=90 tools/verify household`. The Nix store's Playwright Chromium stalls the Wasm reader on Home on the NixOS workstation, and the longer allowance covers a loaded machine. A change to `tools/release` still runs its full household checks first.
 - **After pushing,** don't rerun the full suite. `tools/dev/main-gate` runs it once for each new `main` commit on a builder:
-  - suite: `check` for every module (as the household build runs it), `verifyWebDistribution` and the Android debug build;
+  - For commits containing the Kotlin web host, it runs `check` for every module, `verifyWebDistribution` and the Android debug build.
+  - After the Kotlin host is removed, it runs `tools/dev/flutter-gate` through the same builder. This requires Flutter 3.47.4 on the builder’s path or in `~/.cache/wordperch/flutter-review/sdk/bin`, plus the Android SDK, JDK 17, Git, Python and rsync. The builder setup for Kotlin alone does not install Flutter. Run the command locally first to check the server, contract tests, Dart formatting, generated files, analysis, Flutter tests and fresh web and unsigned Android packages. No signing or device installation runs here.
   - results: one line per commit in `~/.cache/wordperch/main-gate.log`. A household update of a commit the gate passed skips that suite and only builds and smoke-tests the packages.
 - **When the gate fails,** the lane whose commit broke it fixes forward at once, and the other lanes keep going. Household updates take only commits the gate passed.
 
@@ -49,17 +50,9 @@ Never run `gradlew --stop`, `pkill java` or `pkill -f gradle`, and never kill a 
 
 If builds start swapping or a render shard fails with an out-of-memory error, stop a task, not a shard. `tools/dev/task list` shows what is running on this machine.
 
-### Split the screen render
+### Check the screens
 
-```bash
-tools/dev/gradlew :ui:catalog:renderParallel                 # every scene, in up to 6 JVMs
-tools/dev/gradlew :ui:catalog:renderParallel -Pshards=3      # fewer when other tasks are building
-WP_PARITY_ONLY=focus-paused,listen tools/dev/gradlew :ui:catalog:renderParallel
-```
-
-- **What it runs.** Each JVM renders every nth scene (`WP_SHARD=i/n`) and runs the same assertions as `render`. The output goes to the same `build/catalog` folder. `WP_PARITY_ONLY` and `WP_LIVE` work as before.
-- **When to use it.** Use `render` when you need one log in scene order, or are bisecting one scene.
-- **Shard count.** The default is a quarter of the cores, at most 6.
+Run `tools/dev/flutter-review check` in the current checkout. For [side-by-side review](../../apps/flutter/README.md), run `tools/dev/flutter-review build` once, then `tools/dev/flutter-review rebuild` after Dart changes. Only the first command that builds the comparison needs the pinned Kotlin checkout. The baseline generator writes to the frozen checkout, so run a single generator there at a time.
 
 ## Shared devices and machines
 
@@ -74,7 +67,7 @@ Hold the matching lock for any command that uses one of these. A lock is release
 | `household` | Anything that touches `~/wordperch-stable` (the updater also has its own lock) |
 
 ```bash
-tools/dev/lock emulator-tv -- python tests/integration/tv_home_focus.py
+tools/dev/lock emulator-tv -- python3 tests/integration/flutter_native.py tv
 ```
 
 - **Browser checks need no lock.** `tests/integration` starts its fixture server on a free port, so several can run at once.
@@ -89,7 +82,7 @@ The file names hosts and accounts, so it stays private. Never copy it, its hostn
 ```bash
 tools/dev/remote list
 tools/dev/remote run mac --role ios -- xcodebuild -version
-tools/dev/remote run builder --back ui/catalog/build/catalog -- tools/dev/gradlew :ui:catalog:renderParallel
+tools/dev/remote run builder -- tools/dev/flutter-review check
 ```
 
 - **How `run` works.** It copies the worktree's tracked and untracked files (not ignored ones) to the machine with rsync, then runs the command over key-only SSH. With `--back` it copies results home.

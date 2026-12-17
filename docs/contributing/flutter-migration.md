@@ -1,10 +1,10 @@
 # Moving the WordPerch client to Flutter
 
-[Objective #249](https://github.com/StevenBuglione/wordperch/issues/249) covers the Playground and the user interface. The Kotlin server owns the library, accounts, durable state and migrations throughout. The current Compose clients remain supported until their replacements pass the release gates.
+[Objective #249](https://github.com/StevenBuglione/wordperch/issues/249) covers the Playground and the user interface. The Kotlin server owns the library, accounts, durable state and migrations throughout. Flutter owns all client UI and the Playground. Installed builds remain on their existing release until separately upgraded.
 
 ## 1. Compare before converting
 
-[Review #250](https://github.com/StevenBuglione/wordperch/issues/250) freezes [the Kotlin design](https://github.com/StevenBuglione/wordperch/tree/0fc2f152278143116a1e92fa8a91528ee333a847/ui/catalog) at `0fc2f152278143116a1e92fa8a91528ee333a847`. This is a design reference. Use main for current client and server behavior. [Build and review the comparison](../../apps/flutter/README.md).
+[Review #250](https://github.com/StevenBuglione/wordperch/issues/250) freezes [the Kotlin design](https://github.com/StevenBuglione/wordperch/tree/0fc2f152278143116a1e92fa8a91528ee333a847/ui/catalog) at `0fc2f152278143116a1e92fa8a91528ee333a847`. This is a design reference. Compare shipping behavior with [the last Kotlin client on main](https://github.com/StevenBuglione/wordperch/tree/db864662113a2885e69f3836181da25b6b8e7a00). [Build and review the comparison](../../apps/flutter/README.md).
 
 The reviewer should try the following with Play off as well as with it on.
 
@@ -42,6 +42,19 @@ The owner approved continuing after #250. Follow the [Flutter architecture and p
 - Compare release builds under matching device, OS, power and refresh conditions. Record startup to first usable control with cold and warm caches, transferred bytes, peak memory, frame-time distributions and missed refreshes through book selection, shelf scroll, RSVP, keyboard opening, document editing and rotation. Repeat runs on the same hardware and report medians and tails. Compare against the current Kotlin build and review budgets before cutover. Keep development tools and the comparison shell out of these measurements.
 - Require browser qualification in Safari on iPhone, Chromium, Firefox and WebKit, including a cached upgrade, failing network and deep links. Exercise native iPhone, iPad, Android phone/tablet and BRAVIA with physical keyboards, assistive technologies and D-pad. Include portrait and landscape, text scaling, focus restoration, speaker interruption and private handoff. Record the app build, hardware, OS, transport, input and observed result for each.
 - Rehearse backup, restore, upgrade and rollback with disposable copies. Confirm the previous build can reopen data or provide a tested recovery path. Collect owner approval before device replacement and release. Stage distribution, verify each target and keep a known-good rollback during the agreed observation period.
-- After final approval and observation, remove obsolete Compose UI, superseded app hosts, stale pipelines and duplicate Playground tools. Audit module dependencies and refresh contributor, release, verification and agent guidance. Preserve required native bridges, the Kotlin service, its migrations, contract tests and a recoverable Git checkpoint. Prove clean builds and recovery from a fresh checkout.
+- Preserve installed versions and rollback packages throughout rollout and observation. Audit module dependencies and refresh contributor, release, verification and agent guidance. Preserve required native bridges, the Kotlin service, its migrations, contract tests and a recoverable Git checkpoint. Prove clean builds and recovery from a fresh checkout.
 
 Closing #249 requires linked evidence from all four phases.
+
+## Source retirement
+
+The source cutover and device rollout are independent. Make all UI changes in Flutter, including the design follow-up from [#251](https://github.com/StevenBuglione/wordperch/issues/251). Use the [last Kotlin client](https://github.com/StevenBuglione/wordperch/tree/db864662113a2885e69f3836181da25b6b8e7a00) for installed-client compatibility checks. The [frozen Playground](https://github.com/StevenBuglione/wordperch/tree/0fc2f152278143116a1e92fa8a91528ee333a847/ui/catalog) remains a visual reference in Git history.
+
+The source cutover removes the Kotlin screens, kit, tokens, catalog, all four former application hosts, Compose plugins, UI package lock and the separate Kotlin preview server. The Flutter hosts, web reader, Playground and account approval window live under [apps/flutter](../../apps/flutter). Package scripts build Flutter directly. Release Please owns the shared version file and both native builds take their versions from Flutter.
+
+- Keep `shared/core` and `shared/intelligence` for the server. Its contract tests depend on `shared/client`. Those modules also exercise portable reading fixtures independently of Flutter.
+- Retain the JVM connector, native account bridges, Android and Apple identifiers, translation XML, existing service migrations and Kotlin server. The Android library plugin and Wasm lock belong to the shared tests.
+- The [shipping build fixture](../../tests/integration/flutter_shipping.py) restores the production comparison from Git. Review images use the separate [frozen catalog](../../apps/flutter/README.md). Legacy bundle validation, the historical release scripts and tests for older commits remain necessary to recover or compare an installed build.
+- [Verify the exact committed tree](flutter-client.md#rehearsing-the-build-without-compose) before merging changes to build or release paths. No export step may strip hosts, rewrite version paths or hide Gradle dependencies. Keep release and data recovery tests isolated from household state.
+
+The owner waived physical iPhone testing for this port. Report simulator evidence separately. TV timing is diagnostic. A benchmark win is not a release requirement. Device distribution and live provider qualification are separate decisions.
