@@ -30,13 +30,15 @@ import wordperch.study.AiTaskEvent
 /** How often the task stream says it is still there, so proxies and phones keep it open. */
 internal const val AI_TASK_PING_MS = 25_000L
 
+/** How the task stream writes each line: a value equal to its default is left out (TaskStreamVectorsTest, #268). */
+internal val AI_TASK_EVENTS = Json { encodeDefaults = false }
+
 /**
  * The reader's AI tasks (#211, #212): what is running and what ran, one stream of steps, status and streamed text, and
  * Stop. A paired TV sees its reader's tasks under `/api/v2/display`. The owner sees background work in Admin.
  */
 internal fun Route.aiTaskRoutes(ctx: ServerContext, ping: Long = AI_TASK_PING_MS) {
     val tasks = ctx.store.aiTasks
-    val json = Json { encodeDefaults = false }
     for (display in listOf(false, true)) {
         val base = if (display) "/api/v2/display/me/ai/tasks" else "/api/v2/me/ai/tasks"
         val cookie = if (display) displayCookie else readerCookie
@@ -60,7 +62,7 @@ internal fun Route.aiTaskRoutes(ctx: ServerContext, ping: Long = AI_TASK_PING_MS
                     try {
                         while (true) {
                             val event = withTimeoutOrNull(ping) { lines.receive() } ?: AiTaskEvent.Ping
-                            write(json.encodeToString(AiTaskEvent.serializer(), event) + "\n")
+                            write(AI_TASK_EVENTS.encodeToString(AiTaskEvent.serializer(), event) + "\n")
                             flush()
                         }
                     } finally {

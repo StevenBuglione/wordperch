@@ -93,6 +93,43 @@ class CryptoVectorsTest {
     }
 
     /**
+     * The agent runtime's names and the study seals (`tests/fixtures/crypto/agents.json`, #268): each reader's volume
+     * name for a provider under fixed volume keys ([AgentRuntime.volumeName]), and [StudyOperations.seal] under a fixed
+     * key with the exact JSON it signs. Everything here is deterministic; with the other Intelligence vectors,
+     * `-Pwordperch.test.writeIntelligenceVectors=true` writes the file again (writeCryptoVectors would remake vectors.json).
+     */
+    @Test fun `the agent volume names and study seals match Kotlin`() {
+        val file = fixture.resolveSibling("agents.json")
+        val keys = listOf(ByteArray(16) { it.toByte() }, ByteArray(32) { (0xa0 + it).toByte() })
+        val readers = listOf("alice", "Bob Ö", "", "a\u0000b", "📚 reader", "x".repeat(200))
+        val vectors = buildJsonObject {
+            putJsonArray("volumeNames") {
+                for (key in keys) {
+                    val runtime = wordperch.intelligence.sandbox.AgentRuntime(wordperch.intelligence.sandbox.EngineStatus.Unavailable("none"), key)
+                    for (provider in listOf("claude", "codex", "opencode", "agy2", "Bad", "open-code", "")) for (reader in readers) addJsonObject {
+                        put("key", hex.formatHex(key)); put("provider", provider); put("reader", reader)
+                        runCatching { runtime.volumeName(provider, reader) }
+                            .onSuccess { put("name", it) }.onFailure { put("refused", it.message) }
+                    }
+                }
+            }
+            val sealKey = ByteArray(32) { (31 - it).toByte() }
+            put("sealKey", hex.formatHex(sealKey))
+            putJsonArray("seals") {
+                for (fields in SEAL_FIELDS) addJsonObject {
+                    putJsonArray("fields") { fields.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } }
+                    put("signed", Json.encodeToString(fields))
+                    put("seal", wordperch.server.intelligence.StudyOperations.seal(javax.crypto.spec.SecretKeySpec(sealKey, "HmacSHA256"), fields))
+                }
+            }
+        }
+        val bytes = (IntelligenceVectors.render(vectors, "") + "\n").encodeToByteArray()
+        if (System.getProperty("wordperch.test.writeIntelligenceVectors") == "true") Files.write(file, bytes)
+        assertTrue(Files.exists(file) && Files.readAllBytes(file).contentEquals(bytes),
+            "tests/fixtures/crypto/agents.json is not what Kotlin answers now: run this test with -Pwordperch.test.writeIntelligenceVectors=true")
+    }
+
+    /**
      * Web Push (`tests/fixtures/crypto/webpush.json`, #267): messages Kotlin encrypted with recorded throwaway sender keys
      * and salts, which must encrypt to the same bytes again, VAPID tokens, topics, keys and decodings; and the `rust`
      * section's messages and tokens, which Kotlin must open and verify. Every value is deterministic or checked by
@@ -568,4 +605,11 @@ class CryptoVectorsTest {
     }
 
     private fun JsonObject.text(name: String) = getValue(name).jsonPrimitive.content
+
+    private companion object {
+        /** A session, a quiz key and proof, an X-Ray offer, and the escapes JSON needs. */
+        val SEAL_FIELDS = listOf(emptyList(), listOf(""), listOf("reader-1", "reader", "0f".repeat(32)),
+            listOf("key", "3", "8c4f0b52-9a3e-4d1f-a1a7-3b7f0b6e0c11", ""), listOf("synthetic/lantern-small:free", "book-1", "Mara"),
+            listOf("quote \" back \\ nul \u0000 tab \t nl \n", "é", "📚", "\u2028"))
+    }
 }

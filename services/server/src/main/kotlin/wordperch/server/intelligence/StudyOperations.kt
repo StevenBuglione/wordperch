@@ -23,10 +23,17 @@ internal class StudyOperations(private val clock: Clock) : AutoCloseable {
     private val cleanup = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private fun now() = clock.instant().epochSecond
 
-    fun seal(vararg fields: String): String {
-        val mac = Mac.getInstance("HmacSHA256").apply { init(key) }
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(
-            mac.doFinal(Json.encodeToString(fields.toList()).encodeToByteArray()))
+    fun seal(vararg fields: String): String = seal(key, fields.toList())
+
+    companion object {
+        /**
+         * A seal: base64url without padding of HMAC-SHA256 over the fields as a JSON array. The key is random per
+         * process, so seals never outlive the server; CryptoVectorsTest checks this with fixed keys (#268).
+         */
+        fun seal(key: SecretKeySpec, fields: List<String>): String {
+            val mac = Mac.getInstance("HmacSHA256").apply { init(key) }
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal(Json.encodeToString(fields).encodeToByteArray()))
+        }
     }
 
     @Synchronized private fun prune() {

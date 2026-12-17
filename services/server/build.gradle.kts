@@ -117,6 +117,11 @@ tasks.test {
     val writeOpenUiVectors = providers.gradleProperty("wordperch.test.writeOpenUiVectors")
     writeOpenUiVectors.orNull?.let { systemProperty("wordperch.test.writeOpenUiVectors", it) }
     outputs.upToDateWhen { !writeOpenUiVectors.isPresent }
+    // The Intelligence vectors (#268): `-Pwordperch.test.writeIntelligenceVectors=true` writes them again.
+    inputs.dir(rootProject.file("tests/fixtures/intelligence")).withPropertyName("intelligenceVectors").withPathSensitivity(PathSensitivity.RELATIVE)
+    val writeIntelligenceVectors = providers.gradleProperty("wordperch.test.writeIntelligenceVectors")
+    writeIntelligenceVectors.orNull?.let { systemProperty("wordperch.test.writeIntelligenceVectors", it) }
+    outputs.upToDateWhen { !writeIntelligenceVectors.isPresent }
     // Claude's live parity check (#175) runs only when every part is named: the engine sockets, and static builds of
     // tools/dev/opencode's egress proxy, volume helper and stand-in Claude. It uses no account.
     // OpenCode's live check (#157) also needs the relay, OpenCode's program, its C library and a free-only lab key.
