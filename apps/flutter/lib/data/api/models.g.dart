@@ -7068,6 +7068,23 @@ enum HomeNoteKind {
   String toJson() => wire;
 }
 
+/// A reader's note whose passage isn't in the edition they read: review while it is anchored to another
+/// edition (#188), left once they kept it without a place.
+enum HomeNotePlacement {
+  review('review'),
+  left('left');
+
+  const HomeNotePlacement(this.wire);
+  final String wire;
+
+  static HomeNotePlacement fromJson(Object? value) => values.firstWhere(
+    (v) => v.wire == value,
+    orElse: () => throw FormatException('Unknown HomeNotePlacement: $value'),
+  );
+
+  String toJson() => wire;
+}
+
 final class HomeNote {
   const HomeNote({
     required this.id,
@@ -7080,6 +7097,9 @@ final class HomeNote {
     this.quote,
     this.bookId,
     this.href,
+    this.revision,
+    this.review,
+    this.placement,
   });
 
   factory HomeNote.fromJson(Json json) => HomeNote(
@@ -7093,6 +7113,9 @@ final class HomeNote {
     quote: switch (json['quote']) { null => null, final v => v as String },
     bookId: switch (json['bookId']) { null => null, final v => v as String },
     href: switch (json['href']) { null => null, final v => v as String },
+    revision: switch (json['revision']) { null => null, final v => (v as num).toInt() },
+    review: switch (json['review']) { null => null, final v => CardReview.fromJson(v as Json) },
+    placement: switch (json['placement']) { null => null, final v => HomeNotePlacement.fromJson(v) },
   );
 
   final String id;
@@ -7107,6 +7130,12 @@ final class HomeNote {
   final String? bookId;
   /// Where in the book: a section's href, then # and the offset of the passage
   final String? href;
+  /// The note's revision, for a reader's own note.
+  final int? revision;
+  final CardReview? review;
+  /// A reader's note whose passage isn't in the edition they read: review while it is anchored to another
+  /// edition (#188), left once they kept it without a place.
+  final HomeNotePlacement? placement;
 
   Json toJson() => {
     'id': id,
@@ -7119,6 +7148,9 @@ final class HomeNote {
     if (quote != null) 'quote': quote!,
     if (bookId != null) 'bookId': bookId!,
     if (href != null) 'href': href!,
+    if (revision != null) 'revision': revision!,
+    if (review != null) 'review': review!.toJson(),
+    if (placement != null) 'placement': placement!.toJson(),
   };
 }
 

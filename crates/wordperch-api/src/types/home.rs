@@ -159,6 +159,19 @@ pub struct HomeNote {
     #[serde(default)]
     #[wire(optional, nullable)]
     pub href: Option<String>,
+    /// The note's revision, for a reader's own note.
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub revision: Option<i64>,
+    #[serde(default)]
+    #[wire(optional, nullable)]
+    pub review: Option<CardReview>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[wire(
+        optional,
+        schema = r#"{"type": ["string", "null"], "enum": ["review", "left", null], "description": "A reader's note whose passage isn't in the edition they read: review while it is anchored to another edition (#188), left once they kept it without a place."}"#
+    )]
+    pub placement: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Wire)]

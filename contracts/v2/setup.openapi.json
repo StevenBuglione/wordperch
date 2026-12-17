@@ -10555,6 +10555,13 @@
           "href": {
             "type": ["string", "null"],
             "description": "Where in the book: a section's href, then # and the offset of the passage"
+          },
+          "revision": {"type": ["integer", "null"], "description": "The note's revision, for a reader's own note."},
+          "review": {"oneOf": [{"$ref": "#/components/schemas/CardReview"}, {"type": "null"}]},
+          "placement": {
+            "type": ["string", "null"],
+            "enum": ["review", "left", null],
+            "description": "A reader's note whose passage isn't in the edition they read: review while it is anchored to another edition (#188), left once they kept it without a place."
           }
         }
       },
