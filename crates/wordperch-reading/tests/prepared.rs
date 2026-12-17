@@ -191,3 +191,44 @@ fn only_pdf_text_2_writes_through_and_only_to_its_own_file() {
         })
         .unwrap();
 }
+
+/// The originals' rows as preparing and eviction keep them: a file on disk without a row joins as the least
+/// recently read, the least recently read goes first, a protected one never, and one read since it was chosen stays.
+#[test]
+fn originals_are_evicted_least_recently_read_first() {
+    use wordperch_library::offline;
+    let (dir, store) = store();
+    let originals = dir.path().join("originals");
+    std::fs::create_dir_all(&originals).unwrap();
+    let (old, new, kept) = ("a".repeat(64), "b".repeat(64), "c".repeat(64));
+    store
+        .write(|db| {
+            for (id, sha) in [("e1", &old), ("e2", &new), ("e3", &kept)] {
+                db.execute(
+                    "INSERT INTO reading_edition VALUES(?,'book',?,'wp-epub-text-1')",
+                    params![id, sha],
+                )?;
+                std::fs::write(offline::original(&originals, sha), b"book").unwrap();
+            }
+            offline::kept(db, &new, 4, NOW)?;
+            offline::kept(db, &kept, 4, NOW - 10)?;
+            offline::reconcile(db, &originals, NOW)?;
+            assert_eq!(offline::used(db)?, 12, "the original without a row joins");
+            let protected = std::collections::HashSet::from([kept.clone()]);
+            let candidates = offline::candidates(db, &protected)?;
+            assert_eq!(
+                candidates.iter().map(|c| c.sha256.as_str()).collect::<Vec<_>>(),
+                [old.as_str(), new.as_str()]
+            );
+            offline::read(db, &new, NOW + 120)?;
+            assert!(offline::evict(db, &candidates[0], NOW)?);
+            assert!(!offline::evict(db, &candidates[1], NOW)?, "read since it was chosen");
+            assert_eq!(offline::used(db)?, 8);
+            std::fs::remove_file(offline::original(&originals, &new)).unwrap();
+            offline::reconcile(db, &originals, NOW)?;
+            assert_eq!(offline::used(db)?, 4, "a file gone is marked evicted");
+            assert_eq!(offline::copy(db, "book", &originals)?.map(|c| c.1), Some(kept.clone()));
+            Ok::<_, wordperch_accounts::Error>(())
+        })
+        .unwrap();
+}

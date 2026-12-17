@@ -90,6 +90,8 @@ pub(in crate::api) struct State {
     checks: Mutex<HashMap<String, Instant>>,
     /// Putting an original in place and evicting one never overlap (`originalsLock`).
     originals_lock: Mutex<()>,
+    /// Making a KEPUB's or FB2's EPUB again for reading, once at a time (`synchronized(formats)`).
+    converting: Mutex<()>,
     /// One eviction at a time (`evicting`).
     evicting: tokio::sync::Mutex<()>,
     /// The next books being prepared ahead, by `reader\nbook` (`prefetching`).
@@ -108,6 +110,7 @@ impl State {
             verified: Mutex::default(),
             checks: Mutex::default(),
             originals_lock: Mutex::default(),
+            converting: Mutex::default(),
             evicting: tokio::sync::Mutex::default(),
             prefetching: Mutex::default(),
             pages: pages::Caches::default(),
@@ -431,7 +434,7 @@ fn read_file(
             reused: false,
         });
     }
-    let read = format::read(format, path, state.helper.as_ref())?;
+    let read = format::read(format, path, &state.dirs.converted(digest), state.helper.as_ref())?;
     std::fs::create_dir_all(state.dirs.originals()).map_err(io)?;
     files::sync(path).map_err(io)?;
     {

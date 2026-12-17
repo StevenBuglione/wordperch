@@ -551,7 +551,7 @@ class FrontDoorTest {
         }
     }
 
-    /** Until the front door reads comics, KEPUB and FB2, it hands a book in one of them back, and this process prepares it. */
+    /** Until the front door reads comics, it hands a comic back, and this process prepares it. */
     @Test fun aFormatOnlyThisProcessReadsIsPreparedHere() = runBlocking {
         frontDoor({ """{"kotlin":true}""" }) { front ->
             val root = directory.newFolder().toPath()

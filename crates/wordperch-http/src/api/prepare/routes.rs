@@ -6,8 +6,7 @@
 //! Each refuses in Kotlin's order, with the private headers once or twice as Kotlin sends them. An edition whose
 //! pages only Kotlin reads (`wp-pdf-text-1`) answers `edition_requires_prepare`, as Kotlin answers for the front
 //! door's `wp-pdf-text-2`, so the reader prepares the book again and opens this server's own edition. Until the
-//! comics and KEPUB/FB2 readers are wired (#266), an edition of those formats, and an original in one, goes to
-//! Kotlin.
+//! comics reader is wired (#266), a comic's edition, and an original Kotlin alone tells apart, goes to Kotlin.
 
 use std::sync::Arc;
 
@@ -19,7 +18,7 @@ use axum::response::{IntoResponse as _, Response};
 use rusqlite::OptionalExtension as _;
 use serde_json::json;
 use wordperch_accounts::{Error, now};
-use wordperch_content::{epub, pdf};
+use wordperch_content::{ebooks, epub, pdf};
 use wordperch_domain::kotlin;
 
 use super::format::{self, Format, Unread};
@@ -157,7 +156,7 @@ async fn prepared_file(api: &Arc<Api>, reader: Reader, edition: &str) -> Result<
     }
     match version.as_str() {
         v if v == pdf::KOTLIN_TEXT_VERSION => return Err(refused("edition_requires_prepare")),
-        "wp-comic-1" | "wp-kepub-1" | "wp-fb2-1" => return Err(Stop::Forward),
+        "wp-comic-1" => return Err(Stop::Forward),
         _ => {}
     }
     if !files::is_file(&api.prepare.dirs.original(&digest)) {
@@ -204,10 +203,28 @@ async fn markup(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) -
     Ok(json_body(found.as_str().to_owned()))
 }
 
+/// `readable`: the EPUB to read a kept original through, the original itself or the EPUB made from a KEPUB or FB2.
+/// One that has gone (a restore, a cleared cache) is made again; the conversion gives the same bytes every time.
+fn readable(api: &Api, digest: &str, kind: Format) -> Result<std::path::PathBuf, Unread> {
+    let original = api.prepare.dirs.original(digest);
+    let Format::Ebook(ebook) = kind else {
+        return Ok(original);
+    };
+    let target = api.prepare.dirs.converted(digest);
+    if !files::is_file(&target) {
+        let _converting = lock(&api.prepare.converting);
+        if !files::is_file(&target) {
+            ebooks::convert(&original, ebook, &target).map_err(|e| Unread::Internal(e.to_string()))?;
+        }
+    }
+    Ok(target)
+}
+
 /// `Pdf.markup` or `Epub.markup`, as the reply's JSON.
 fn chapter_markup(api: &Api, digest: &str, href: &str) -> Result<String, Unread> {
     let original = api.prepare.dirs.original(digest);
-    match format::detect(&original).map_err(|e| Unread::Internal(e.to_string()))? {
+    let kind = format::kept(&original).map_err(|e| Unread::Internal(e.to_string()))?;
+    match kind {
         Format::Pdf => {
             let helper = api
                 .prepare
@@ -217,8 +234,8 @@ fn chapter_markup(api: &Api, digest: &str, href: &str) -> Result<String, Unread>
             let book = pdf::read(helper, &original).map_err(|e| format::pdf_failure(&e))?;
             Ok(book.markup_json(href))
         }
-        Format::Epub => {
-            let marks = epub::markup(&original, href);
+        Format::Epub | Format::Ebook(_) | Format::Refused(_) => {
+            let marks = epub::markup(&readable(api, digest, kind)?, href);
             Ok(epub::ChapterMarkup { href, marks: &marks }.to_json())
         }
         Format::Unported => Err(Unread::Unported),
@@ -241,10 +258,14 @@ async fn image(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) ->
     let entry = bounded(parts, "path")?;
     let reader = signed(api, token, display).await?;
     let prepared = prepared_file(api, reader, &edition).await?;
-    let original = api.prepare.dirs.original(&prepared.digest);
-    let found = tokio::task::spawn_blocking(move || match format::detect(&original) {
-        Ok(Format::Unported) => Err(Stop::Forward),
-        _ => Ok(epub::image(&original, &entry)),
+    let (state, digest) = (api.clone(), prepared.digest.clone());
+    let found = tokio::task::spawn_blocking(move || {
+        let original = state.prepare.dirs.original(&digest);
+        match format::kept(&original) {
+            Ok(Format::Unported) => Err(Stop::Forward),
+            Ok(kind) => Ok(epub::image(&readable(&state, &digest, kind).map_err(unread)?, &entry)),
+            Err(e) => Err(super::internal(e)),
+        }
     })
     .await
     .map_err(super::internal)??;
@@ -360,15 +381,17 @@ struct Original {
     digest: String,
     size: u64,
     pdf: bool,
+    /// A KEPUB or FB2, downloaded as it came rather than as the EPUB made from it.
+    ebook: Option<ebooks::Format>,
     title: Option<String>,
 }
 
 impl Original {
     fn media_type(&self) -> &'static str {
-        if self.pdf {
-            "application/pdf"
-        } else {
-            "application/epub+zip"
+        match self.ebook {
+            Some(ebook) => ebook.content_type(),
+            None if self.pdf => "application/pdf",
+            None => "application/epub+zip",
         }
     }
 
@@ -398,7 +421,12 @@ impl Original {
         } else {
             "book"
         };
-        format!("{name}{}", if self.pdf { ".pdf" } else { ".epub" })
+        let extension = match self.ebook {
+            Some(ebook) => ebook.extension(),
+            None if self.pdf => ".pdf",
+            None => ".epub",
+        };
+        format!("{name}{extension}")
     }
 }
 
@@ -457,6 +485,10 @@ async fn original_for(api: &Arc<Api>, reader: &Reader, edition: &str) -> Result<
         digest,
         size,
         pdf: kind == Format::Pdf,
+        ebook: match kind {
+            Format::Ebook(ebook) => Some(ebook),
+            _ => None,
+        },
         title,
     })
 }
@@ -486,7 +518,7 @@ fn whole(api: &Api, digest: &str) -> Option<(u64, Format)> {
     if wordperch_content::blocks::hex(&hasher.finalize()) != digest {
         return None;
     }
-    Some((size, format::detect(&path).ok()?))
+    Some((size, format::kept(&path).ok()?))
 }
 
 /// `POST /editions/{edition}/content-link`: a one-time link to the original for the next five minutes, for a

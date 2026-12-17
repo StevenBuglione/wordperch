@@ -205,8 +205,6 @@ pub fn scenarios() -> Vec<Scenario> {
             run: sessions,
         },
     ];
-    // Before anything else opens the book, so every server reaches Kavita for it (see `prepare`).
-    all.splice(1..1, prepare::scenarios());
     all.extend(recovery::scenarios());
     all.extend(principals::scenarios());
     all.extend(pairing::scenarios());
@@ -227,6 +225,8 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(owner::scenarios());
     all.extend(library::scenarios());
     all.extend(oidc::scenarios());
+    // Late: they leave the book with an edition of each format (see `prepare`).
+    all.extend(prepare::scenarios());
     // Last: it leaves the sign-in bucket empty for up to a minute.
     all.extend(limits::scenarios());
     all

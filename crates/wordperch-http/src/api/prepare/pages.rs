@@ -185,7 +185,7 @@ pub(in crate::api) async fn layout(api: &Arc<Api>, digest: &str) -> Result<Arc<L
     match kind {
         Format::Pdf => {}
         Format::Unported => return Err(Unread::Unported),
-        Format::Epub => return Err(Unread::Reader("not_a_pdf")),
+        Format::Epub | Format::Ebook(_) | Format::Refused(_) => return Err(Unread::Reader("not_a_pdf")),
     }
     let kept = dirs.pages(digest).join(pdf::LAYOUT_FILE);
     if let Some(layout) = std::fs::read_to_string(&kept).ok().as_deref().and_then(Layout::parse) {

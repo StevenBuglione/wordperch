@@ -4,10 +4,11 @@
 //! and the copy kept for reading while the library is down.
 //!
 //! The stand-in's `POST /stand-in/download` chooses what downloading the book gives; each scenario puts the EPUB
-//! back however it ends. These run before any other scenario opens the book, so no server has a verified copy of it
-//! yet and each open reaches the stand-in. Where the front door reads a PDF as `wp-pdf-text-2` and Kotlin as
-//! `wp-pdf-text-1`, the comparison masks only what that changes (`compare::pdf_text`), in the scenarios named
-//! [`PDF`].
+//! back however it ends. They run late, as they leave the book with more editions than the other scenarios expect.
+//! A server reuses the file it verified for an hour and checks it behind the reader's back, so after each switch
+//! [`settle`] opens the book, unrecorded, until the server has noticed the new file. Where the front door reads a
+//! PDF as `wp-pdf-text-2` and Kotlin as `wp-pdf-text-1`, the comparison masks only what that changes
+//! (`compare::pdf_text`), in the scenarios named [`PDF`].
 
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
@@ -23,16 +24,21 @@ pub const PDF: &str = "a PDF";
 pub(super) fn scenarios() -> Vec<Scenario> {
     vec![
         Scenario {
-            name: "preparing refuses what Kavita won't give",
-            run: refusals,
-        },
-        Scenario {
             name: "a PDF opens on a TV and in its own layout",
             run: pdf,
         },
         Scenario {
             name: "a PDF's original by link and by session",
             run: pdf_original,
+        },
+        // After the PDF: a PDF is never kept as the verified copy, so these opens reach Kavita.
+        Scenario {
+            name: "preparing refuses what Kavita won't give",
+            run: refusals,
+        },
+        Scenario {
+            name: "a KEPUB or FB2 reads through the EPUB made from it",
+            run: ebooks,
         },
         Scenario {
             name: "a prepared EPUB is reused, its chapters and original read",
@@ -74,6 +80,36 @@ fn switch(kavita: &str, mode: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Opens the book without recording until it is prepared as `version` (a text version, or `pdf` for either PDF
+/// version): the server's verified copy of the previous file is dropped by its check behind the reader's back.
+fn settle(cx: &Context<'_>, version: &str) -> anyhow::Result<()> {
+    let quiet = cx.client.unrecorded()?;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    loop {
+        let reply = quiet.send(
+            Method::POST,
+            cx.reader(),
+            &format!("/api/v2/books/{}/prepare", cx.book),
+            None,
+            &[],
+        )?;
+        let got = reply
+            .body
+            .as_ref()
+            .and_then(|b| b["textVersion"].as_str())
+            .unwrap_or_default()
+            .to_owned();
+        if got == version || (version == "pdf" && got.starts_with("wp-pdf-text-")) {
+            return Ok(());
+        }
+        ensure!(
+            std::time::Instant::now() < deadline,
+            "the book never read as {version}: {got}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+}
+
 fn prepare(cx: &Context<'_>) -> anyhow::Result<Reply> {
     cx.client.send(
         Method::POST,
@@ -110,8 +146,8 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     for (mode, status, code) in [
         ("missing", 404, "book_not_found"),
         ("denied", 403, "download_denied"),
-        ("empty", 502, "incomplete_epub"),
-        ("oversized", 413, "epub_size_limit"),
+        ("empty", 422, "incomplete_epub"),
+        ("oversized", 422, "epub_size_limit"),
     ] {
         let _download = Download::set(&cx.descriptor.kavita, mode)?;
         let reply = prepare(cx)?;
@@ -129,7 +165,9 @@ fn pdf(cx: &Context<'_>) -> anyhow::Result<()> {
     pair_tv(cx, cx.reader(), "prepare-tv", "prepare-tv-id")?;
     let tv = cx.state.get("prepare-tv").context("no TV")?;
     let _download = Download::set(&cx.descriptor.kavita, "pdf")?;
-    // A TV's open is Kotlin's route: behind the front door, Kotlin asks the front door to prepare the book.
+    settle(cx, "pdf")?;
+    // A TV's open is Kotlin's route. A PDF is read again on every open that fetches it, so behind the front door the
+    // TV's edition is the front door's `-2` only if Kotlin asked the front door to prepare it.
     let opened = cx
         .client
         .post(
@@ -167,6 +205,10 @@ fn pdf(cx: &Context<'_>) -> anyhow::Result<()> {
             })
         })
         .context("the pages were not drawn ahead")?;
+    let id = cx.state.get("prepare-tv-id").context("no TV")?;
+    cx.client
+        .delete(cx.reader(), &format!("/api/v2/devices/{id}"))?
+        .expect(204)?;
     Ok(())
 }
 
@@ -210,7 +252,7 @@ fn pdf_pages(cx: &Context<'_>, edition: &str, tv: &str) -> anyhow::Result<()> {
         format!("{pages}/x?width=480"),
         format!("{pages}/1"),
     ] {
-        refused(&cx.client.get(cx.reader(), &target)?, 400, "invalid_page_request")?;
+        refused(&cx.client.get(cx.reader(), &target)?, 422, "invalid_page_request")?;
     }
     refused(
         &cx.client.get(cx.reader(), &format!("{pages}/99?width=480"))?,
@@ -251,6 +293,7 @@ fn pdf_pages(cx: &Context<'_>, edition: &str, tv: &str) -> anyhow::Result<()> {
 
 fn pdf_original(cx: &Context<'_>) -> anyhow::Result<()> {
     let _download = Download::set(&cx.descriptor.kavita, "pdf")?;
+    settle(cx, "pdf")?;
     let edition = text(prepare(cx)?.expect(200)?.json()?, "editionId")?;
     original(cx, &edition)
 }
@@ -294,7 +337,48 @@ fn original(cx: &Context<'_>, edition: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Each converted format prepares its own edition, read through the EPUB made from it, and downloads as it came;
+/// a Kindle book is refused.
+fn ebooks(cx: &Context<'_>) -> anyhow::Result<()> {
+    for (mode, code) in [
+        ("kindle", "unsupported_ebook_drm"),
+        ("plain-kindle", "unsupported_kindle_book"),
+    ] {
+        let _download = Download::set(&cx.descriptor.kavita, mode)?;
+        refused(&prepare(cx)?, 422, code)?;
+    }
+    for (mode, version) in [("kepub", "wp-kepub-1"), ("fb2", "wp-fb2-1"), ("fb2zip", "wp-fb2-1")] {
+        let _download = Download::set(&cx.descriptor.kavita, mode)?;
+        settle(cx, version)?;
+        let copy = prepare(cx)?.expect(200)?;
+        let edition = text(copy.json()?, "editionId")?;
+        ensure!(
+            text(copy.json()?, "textVersion")? == version,
+            "{mode}: {}",
+            copy.json()?
+        );
+        let manifest = cx
+            .client
+            .get(cx.reader(), &format!("/api/v2/editions/{edition}/manifest"))?
+            .expect(200)?;
+        let href = manifest.json()?["blocks"][0]["href"]
+            .as_str()
+            .context("the manifest has no block")?
+            .to_owned();
+        cx.client
+            .get(cx.reader(), &format!("/api/v2/editions/{edition}/markup?href={href}"))?
+            .expect(200)?;
+        cx.client
+            .get(cx.reader(), &format!("/api/v2/editions/{edition}/image?path=cover.jpg"))?;
+        cx.client
+            .get(cx.reader(), &format!("/api/v2/editions/{edition}/content"))?
+            .expect(200)?;
+    }
+    Ok(())
+}
+
 fn epub(cx: &Context<'_>) -> anyhow::Result<()> {
+    settle(cx, "wp-epub-text-1")?;
     let first = prepare(cx)?.expect(200)?;
     let edition = text(first.json()?, "editionId")?;
     ensure!(
@@ -328,7 +412,7 @@ fn epub(cx: &Context<'_>) -> anyhow::Result<()> {
         format!("{markup}?href=%20"),
         format!("{markup}?href={long}"),
     ] {
-        refused(&cx.client.get(cx.reader(), &target)?, 400, "invalid_markup")?;
+        refused(&cx.client.get(cx.reader(), &target)?, 422, "invalid_markup")?;
     }
     refused(
         &cx.client.get(As::Nobody, &format!("{markup}?href={href}"))?,
@@ -338,7 +422,7 @@ fn epub(cx: &Context<'_>) -> anyhow::Result<()> {
     refused(
         &cx.client
             .get(cx.reader(), &format!("/api/v2/editions/{edition}/image"))?,
-        400,
+        422,
         "invalid_markup",
     )?;
     refused(

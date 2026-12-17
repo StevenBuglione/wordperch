@@ -3,17 +3,18 @@
 //! its blocks, the book's metadata and, for a book read page by page, its layout, and [`Format::reusable`] says
 //! whether an edition prepared from the same file may stand for it without reading it again.
 //!
-//! EPUB and PDF are read here today. The comics (#125) and KEPUB/FB2 (#126) readers plug in as further variants of
-//! [`Format`] with their detection in [`detect`]. Until they do, a file that may be one of them, or anything else
-//! that is neither a PDF nor a plain EPUB, is [`Format::Unported`]: Kotlin prepares it, as it did before (the
-//! front door hands the request back, and `/internal/prepare` tells Kotlin to prepare it itself).
+//! EPUB, PDF, KEPUB and FB2 are read here; a KEPUB or FB2 is read through the EPUB made from it, kept in
+//! `converted/` (#126). The comics reader (#125) plugs in as a further variant of [`Format`] with its detection in
+//! [`detect`]. Until it does, a file that may be one, or anything else that is none of these, is
+//! [`Format::Unported`]: Kotlin prepares it, as it did before (the front door hands the request back, and
+//! `/internal/prepare` tells Kotlin to prepare it itself).
 
 use std::path::Path;
 
 use sha2::{Digest as _, Sha256};
 use wordperch_content::blocks::{self, Block, hex};
 use wordperch_content::helper::Helper;
-use wordperch_content::{epub, pdf};
+use wordperch_content::{ebooks, epub, pdf};
 use wordperch_reading::prepared::{REUSABLE_TEXT_VERSIONS, Section};
 
 /// The largest original read as text (`MAX_EPUB_BYTES`); only a comic may be larger.
@@ -27,7 +28,12 @@ pub(super) enum Format {
     /// A PDF, read through the content helper: text by outline chapter or page groups, or a scan's pages
     /// (`wp-pdf-text-2`).
     Pdf,
-    /// A comic, a KEPUB, an FB2, a Kindle book or anything else Kotlin tells apart: not read here yet.
+    /// A KEPUB or an FB2, read through the EPUB made from it (`wp-kepub-1`, `wp-fb2-1`).
+    Ebook(ebooks::Format),
+    /// A book `Ebooks.format` refuses when it is prepared: a Kindle book's code, or `io` for a file Kotlin fails on
+    /// with an unexpected exception.
+    Refused(&'static str),
+    /// A comic or anything else Kotlin tells apart: not read here yet.
     Unported,
 }
 
@@ -35,8 +41,9 @@ impl Format {
     /// The text version an edition read this way has.
     pub(super) fn text_version(self) -> &'static str {
         match self {
-            Self::Epub | Self::Unported => epub::TEXT_VERSION,
+            Self::Epub | Self::Refused(_) | Self::Unported => epub::TEXT_VERSION,
             Self::Pdf => pdf::TEXT_VERSION,
+            Self::Ebook(format) => format.text_version(),
         }
     }
 
@@ -62,13 +69,19 @@ pub(super) enum Unread {
     Unported,
 }
 
-/// What a file is, from its first bytes (`Pdf.isPdf`, then `Comic.kind`, then `Ebooks.format`).
+/// What a file is, from its first bytes (`Pdf.isPdf`, then `Comic.kind`, then `Ebooks.format`), as preparing it
+/// sees it: a Kindle book is [`Format::Refused`].
 pub(super) fn detect(path: &Path) -> std::io::Result<Format> {
     use std::io::Read as _;
     let mut head = Vec::with_capacity(1024);
     std::fs::File::open(path)?.take(1024).read_to_end(&mut head)?;
     if pdf::is_pdf(&head) {
         return Ok(Format::Pdf);
+    }
+    match ebooks::format(path) {
+        Ok(Some(format)) => return Ok(Format::Ebook(format)),
+        Ok(None) => {}
+        Err(failure) => return Ok(Format::Refused(failure.code())),
     }
     if !head.starts_with(b"PK\x03\x04") {
         return Ok(Format::Unported);
@@ -79,17 +92,24 @@ pub(super) fn detect(path: &Path) -> std::io::Result<Format> {
     if zip.entry("META-INF/container.xml").is_none() && zip.entry("mimetype").is_none() {
         return Ok(Format::Unported);
     }
-    // A Kobo's EPUB marks its text with `koboSpan`: Kotlin reads it as a KEPUB (#126).
-    let kobo = zip.entries().iter().filter(|e| is_markup(&e.name)).any(|e| {
-        zip.read(e, 8 << 20)
-            .is_ok_and(|bytes| bytes.windows(8).any(|w| w == b"koboSpan"))
-    });
-    Ok(if kobo { Format::Unported } else { Format::Epub })
+    Ok(Format::Epub)
 }
 
-fn is_markup(name: &str) -> bool {
-    let name = name.to_ascii_lowercase();
-    [".xhtml", ".html", ".htm"].iter().any(|ext| name.ends_with(ext))
+/// What a kept original is, as reading it sees it (`runCatching { Ebooks.format(path) }.getOrNull()`): a book
+/// `Ebooks.format` refuses reads as the EPUB it may be.
+pub(super) fn kept(path: &Path) -> std::io::Result<Format> {
+    Ok(match detect(path)? {
+        Format::Refused(_) => Format::Epub,
+        other => other,
+    })
+}
+
+/// A KEPUB's or FB2's failure as preparing it answers: Kotlin's code, or the server's own for an I/O failure.
+pub(super) fn ebook_failure(failure: &ebooks::Failure) -> Unread {
+    match failure {
+        ebooks::Failure::Io(why) => Unread::Internal(why.clone()),
+        other => Unread::Reader(other.code()),
+    }
 }
 
 /// A book read: what preparing it stores.
@@ -107,10 +127,17 @@ fn sha256(text: &str) -> String {
     hex(&Sha256::digest(text.as_bytes()))
 }
 
-/// Reads `path` as `format` (`Epub.readPublication`, `Pdf.read`).
-pub(super) fn read(format: Format, path: &Path, helper: Option<&Helper>) -> Result<Read, Unread> {
+/// Reads `path` as `format` (`Epub.readPublication`, `Pdf.read`); a KEPUB or FB2 is converted to `converted`
+/// first (`Ebooks.convert`) and read from there.
+pub(super) fn read(format: Format, path: &Path, converted: &Path, helper: Option<&Helper>) -> Result<Read, Unread> {
     match format {
         Format::Unported => Err(Unread::Unported),
+        Format::Refused("io") => Err(Unread::Internal("the book could not be read".into())),
+        Format::Refused(code) => Err(Unread::Reader(code)),
+        Format::Ebook(ebook) => {
+            ebooks::convert(path, ebook, converted).map_err(|e| ebook_failure(&e))?;
+            read(Format::Epub, converted, converted, helper)
+        }
         Format::Epub => {
             let publication = epub::extract(path).map_err(|e| Unread::Reader(e.code()))?;
             let blocks = blocks::reading_blocks(publication.texts());

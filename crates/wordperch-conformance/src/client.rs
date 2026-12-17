@@ -171,6 +171,12 @@ impl Client {
         })
     }
 
+    /// A client to the same server whose exchanges go to a log of its own that nothing compares or reports: for
+    /// settling a server's state before the exchanges a scenario compares, where the number of tries may differ.
+    pub fn unrecorded(&self) -> anyhow::Result<Self> {
+        Self::new(&self.origin, Arc::clone(&self.contract))
+    }
+
     /// The last rate-limit window this server described for a bucket.
     pub fn window(&self, bucket: &str) -> Option<Window> {
         self.windows

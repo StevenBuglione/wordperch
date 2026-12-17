@@ -21,8 +21,8 @@ import java.time.Duration
  * writes every edition, and this one never makes a `wp-pdf-text-1` edition the front door would have made `-2`.
  *
  * The front door answers with the reading copy, or the failure this process rethrows as its own. Until the front
- * door reads comics, KEPUB and FB2 (#266), it answers [Answer.Kotlin] for a book in one of those formats, which this
- * process then prepares as before.
+ * door reads comics (#266), it answers [Answer.Kotlin] for a comic, or a file only this process tells apart, which
+ * this process then prepares as before.
  */
 internal class RustPrepare(private val base: URI, private val secret: String, private val client: HttpClient = defaultClient) {
     /** The grant this process checked, as the front door rebuilds it, and the book. */

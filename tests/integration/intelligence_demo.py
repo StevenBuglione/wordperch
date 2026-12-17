@@ -194,7 +194,8 @@ def oversized_epub():
 
 
 # What downloading chapter 1 gives for each switch of the stand-in (POST /stand-in/download), for the preparation
-# scenarios (#266): the repository's text PDF, Kavita's refusals, an empty answer and a file over the EPUB limit.
+# scenarios (#266): the repository's text PDF, KEPUB, FB2 and Kindle books, Kavita's refusals, an empty answer and a
+# file over the EPUB limit.
 DOWNLOADS = {
     "epub": None,
     "pdf": lambda: (200, "application/pdf", (ROOT / "tests/fixtures/pdf/text.pdf").read_bytes()),
@@ -202,6 +203,11 @@ DOWNLOADS = {
     "denied": lambda: (403, "application/json", b'"Download is not allowed"'),
     "empty": lambda: (200, "application/epub+zip", b""),
     "oversized": lambda: (200, "application/epub+zip", oversized_epub()),
+    "kepub": lambda: (200, "application/epub+zip", (ROOT / "tests/fixtures/ebooks/orchard.kepub.epub").read_bytes()),
+    "fb2": lambda: (200, "application/xml", (ROOT / "tests/fixtures/ebooks/lighthouse.fb2").read_bytes()),
+    "fb2zip": lambda: (200, "application/zip", (ROOT / "tests/fixtures/ebooks/lighthouse.fb2.zip").read_bytes()),
+    "kindle": lambda: (200, "application/octet-stream", (ROOT / "tests/fixtures/ebooks/locked.azw3").read_bytes()),
+    "plain-kindle": lambda: (200, "application/octet-stream", (ROOT / "tests/fixtures/ebooks/plain.azw3").read_bytes()),
 }
 
 
