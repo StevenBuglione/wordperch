@@ -2521,6 +2521,7 @@ dependencies = [
  "unicode-general-category",
  "unicode-normalization",
  "wordperch-accounts",
+ "wordperch-crypto",
  "wordperch-domain",
  "wordperch-store",
  "workspace-hack",

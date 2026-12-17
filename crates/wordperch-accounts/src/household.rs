@@ -11,7 +11,7 @@ const CHOICES: &str = "setup_progress";
 const FOUND: &str = "setup_found";
 
 /// What connecting the library found: names only.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Found {
     #[serde(default)]
     pub libraries: Vec<String>,
@@ -98,6 +98,16 @@ fn setting(db: &Connection, name: &str) -> Result<Option<String>> {
 
 fn count(db: &Connection, sql: &str) -> Result<i64> {
     Ok(db.query_row(sql, [], |row| row.get(0))?)
+}
+
+/// Keeps what connecting the library found, for the Preview step; a reconnect replaces it (`recordFound`).
+pub fn record_found(tx: &Transaction<'_>, found: &Found) -> Result<()> {
+    let text = serde_json::to_string(found).map_err(|_| Error::Internal("setup found"))?;
+    tx.execute(
+        "INSERT INTO server_setting(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
+        params![FOUND, text],
+    )?;
+    Ok(())
 }
 
 /// Where setup stands.

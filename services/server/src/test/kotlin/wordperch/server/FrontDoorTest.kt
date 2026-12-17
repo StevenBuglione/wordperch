@@ -38,6 +38,7 @@ import wordperch.server.library.LibrarySetup
 import wordperch.server.library.NewLibrary
 import wordperch.server.library.SharedLibraries
 import wordperch.study.VoiceBookmarkStart
+import wordperch.server.library.initializeKey
 import wordperch.server.library.installSource
 import wordperch.server.providers.DeviceCodeAccounts
 import wordperch.server.reading.EvidenceWriter
@@ -249,6 +250,35 @@ class FrontDoorTest {
             assertEquals(HttpStatusCode.NoContent, invalidate("""{"scopes":["study","accounts"],"reader":"one"}""", secret).status)
             assertEquals(HttpStatusCode.NoContent, invalidate(
                 """{"scopes":["study"],"reader":"one","session":"${"A".repeat(43)}="}""", secret).status)
+        }
+    }
+
+    @Test fun libraryServesTheSourceAnotherProcessConnectedThenReplaced() = testApplication {
+        val root = directory.newFolder().toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        val key = root.resolve("key").also { initializeKey(it) }
+        val setup = LibrarySetup(store, key, root.resolve("assets"), true, false, 100, null, shared = memory).also { it.load() }
+        application { wordperch(store, WebConfig(setOf(origin), "", root), setup, internalSecret = secret) }
+        startApplication()
+        suspend fun configured() = client.get("/api/v2/capabilities").bodyAsText()
+        assertNull(setup.active)
+        assertTrue("\"libraryConfigured\":false" in configured())
+        try {
+            // The front door connects the first library on a fresh install.
+            val first = store.transaction { installSource(it, 1, "http://127.0.0.1:9", null) }
+            assertNull(setup.active, "Kotlin serves no library until it hears of one")
+            assertEquals(HttpStatusCode.NoContent, invalidate("""{"scopes":["library"]}""", secret).status)
+            assertEquals(first.id, setup.active!!.connectionId)
+            assertTrue("\"libraryConfigured\":true" in configured(), configured())
+            // Then it replaces the source: Kotlin serves the new connection, through a library built again.
+            val before = setup.active
+            val next = store.transaction { installSource(it, 2, "http://localhost:9", "synthetic-install") }
+            assertEquals(first.id, setup.active!!.connectionId)
+            assertEquals(HttpStatusCode.NoContent, invalidate("""{"scopes":["library"]}""", secret).status)
+            assertEquals(next.id, setup.active!!.connectionId)
+            assertNotEquals(before, setup.active)
+        } finally {
+            setup.active?.close()
         }
     }
 

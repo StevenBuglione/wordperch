@@ -15,6 +15,7 @@ mod display;
 mod export;
 mod failure;
 mod keys;
+mod library_setup;
 mod limit;
 mod oidc;
 mod owner;
@@ -73,6 +74,8 @@ pub struct Api {
     served: Arc<AtomicBool>,
     /// One-use links to a reader's export, five minutes each (Kotlin `exportTickets`, S11).
     exports: export::Tickets,
+    /// Kotlin's `LibrarySetup.lock`: one change to the libraries at a time.
+    library_setup: tokio::sync::Mutex<()>,
 }
 
 /// Which of Rust's routes a request names, with its path parameter.
@@ -114,6 +117,7 @@ enum Route {
     Account(account::Route),
     Annotation(annotations::Route),
     Owner(owner::Route),
+    LibrarySetup(library_setup::Route),
 }
 
 impl Route {
@@ -170,6 +174,7 @@ impl Api {
             oidc_limit: limit::Bucket::new(60, 60),
             identity: sign_in::Identity::default(),
             exports: export::Tickets::default(),
+            library_setup: tokio::sync::Mutex::new(()),
         }
     }
 
@@ -277,6 +282,7 @@ impl Api {
             Route::Account(route) => account::serve(self, request, route).await,
             Route::Annotation(route) => annotations::serve(self, request, route).await,
             Route::Owner(route) => owner::serve(self, request, route).await,
+            Route::LibrarySetup(route) => library_setup::serve(self, request, route).await,
         }?;
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),
@@ -332,6 +338,9 @@ impl Api {
             }
             (&Method::DELETE, device) if device.starts_with("devices/") => {
                 Route::DeviceRevoke(segment(device.strip_prefix("devices/")?)?)
+            }
+            (&Method::POST, local) if local.starts_with("admin/library") && !local.starts_with("admin/libraries") => {
+                Route::LibrarySetup(library_setup::route(local)?)
             }
             (method, local) if local.starts_with("admin/works/") || local.starts_with("admin/libraries") => {
                 Route::Owner(owner::route(method, local)?)

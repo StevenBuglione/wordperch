@@ -12,6 +12,7 @@ mod admission;
 mod annotations;
 mod export;
 mod keys;
+mod library;
 mod limits;
 mod owner;
 mod pairing;
@@ -203,10 +204,16 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(annotations::scenarios());
     all.extend(export::scenarios());
     all.extend(owner::scenarios());
+    all.extend(library::scenarios());
     all.extend(oidc::scenarios());
     // Last: it leaves the sign-in bucket empty for up to a minute.
     all.extend(limits::scenarios());
     all
+}
+
+/// The scenarios for the fresh install (`Descriptor::fresh`), in the order they run.
+pub fn fresh_scenarios() -> Vec<Scenario> {
+    library::fresh()
 }
 
 fn text(value: &Value, key: &str) -> anyhow::Result<String> {

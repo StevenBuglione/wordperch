@@ -174,6 +174,24 @@ pub fn endpoint(value: &str, allow_http: bool) -> bool {
 /// `java.net.URI`'s scheme and server host for an absolute hierarchical address with an authority, or `None` when
 /// Java would refuse it, find no server host, or find user information or a fragment.
 fn java_uri_host(value: &str) -> Option<(&str, &str)> {
+    java_server_uri(value).map(|uri| (uri.scheme, uri.host))
+}
+
+/// The parts `java.net.URI` finds in an absolute hierarchical address with a server authority.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ServerUri<'a> {
+    pub scheme: &'a str,
+    /// The host as written: a name, an IPv4 address or a bracketed IPv6 one.
+    pub host: &'a str,
+    /// The digits after `:`, possibly none, or `None` without a `:`.
+    pub port: Option<&'a str>,
+    /// The raw path, query and all that follows the authority.
+    pub rest: &'a str,
+}
+
+/// [`ServerUri`] for `value`, or `None` when Java would refuse it, find no server host, or find user information or
+/// a fragment.
+pub fn java_server_uri(value: &str) -> Option<ServerUri<'_>> {
     let bytes = value.as_bytes();
     // Every character must be one java.net.URI allows somewhere; brackets only around an IPv6 host (checked below).
     let mut i = 0;
@@ -229,14 +247,23 @@ fn java_uri_host(value: &str) -> Option<(&str, &str)> {
         }
         (host, &authority[split..])
     };
-    if let Some(digits) = port.strip_prefix(':') {
-        if !digits.bytes().all(|b| b.is_ascii_digit()) || (!digits.is_empty() && digits.parse::<i32>().is_err()) {
+    let port = match port.strip_prefix(':') {
+        Some(digits)
+            if !digits.bytes().all(|b| b.is_ascii_digit())
+                || (!digits.is_empty() && digits.parse::<i32>().is_err()) =>
+        {
             return None;
         }
-    } else if !port.is_empty() {
-        return None;
-    }
-    Some((scheme, host))
+        Some(digits) => Some(digits),
+        None if !port.is_empty() => return None,
+        None => None,
+    };
+    Some(ServerUri {
+        scheme,
+        host,
+        port,
+        rest: after,
+    })
 }
 
 fn ipv4(host: &str) -> bool {

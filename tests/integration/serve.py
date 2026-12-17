@@ -19,11 +19,16 @@ owner_libraries). With --reader-admission closed the servers run without
 WORDPERCH_ALLOW_READER_ADMISSION, so a new Kavita account needs an invitation; the install is prepared the same way.
 Apart from their ports, state folders and recovery codes, the servers of a pair are identical.
 
+Beside them runs a second set, one server of each kind again, on a fresh install: claimed by an owner, with no
+library yet and no WORDPERCH_KAVITA_URL, so the owner can connect the stand-in and replace its source. The Kavita
+stand-in knows administrators' keys for that (intelligence_demo.KAVITA_ADMINS).
+
 The descriptor (JSON):
     {"servers": [{"name", "kind", "origin", "database", "pid", "startup_ms", "recovery_code"}...],
      "owner_cookie", "reader_cookie", "book", "kavita",
      "kavita_accounts": {"reader": {"key", "username", "password"}, "other": {...}},
-     "reader_admission": "open" | "closed", "expired_invitation"}
+     "reader_admission": "open" | "closed", "expired_invitation",
+     "fresh": {"servers": [...], "owner_cookie"}}
 startup_ms runs from starting the process to its first ready health check. `reader` is the prepared reader's Kavita
 account; `other` is a second account that is not a reader yet. Kavita's login trades either's username and
 password for its key.
@@ -153,6 +158,70 @@ def owner_libraries(state: Path, book: str):
                            (home, series, f"p-{number}", writer, position))
 
 
+def fresh_install(kotlin, env, tmp: Path):
+    """A claimed install with no library, as an owner has it before connecting Kavita: its state, environment and the
+    owner's cookie. Prepared on Kotlin, which is stopped again."""
+    state, port = tmp / "fresh", free_port()
+    state.mkdir()
+    run_env = dict(env, WORDPERCH_STATE_DIR=str(state / "db"), WORDPERCH_ASSETS_DIR=str(state / "assets"),
+                   WORDPERCH_PLUGINS_DIR=str(state / "plugins"), WORDPERCH_KEY_FILE=str(state / "key"),
+                   WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port), HOME=str(state))
+    run_env.pop("WORDPERCH_KAVITA_URL", None)
+
+    def admin(task):
+        return subprocess.check_output([kotlin, "admin", task], env=run_env, stderr=subprocess.DEVNULL, text=True).strip()
+    admin("init-key")
+    claim = admin("claim")
+    process = subprocess.Popen([kotlin], env=run_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        wp = WordPerch(port)
+        wp.origin = f"http://127.0.0.1:{port}"
+        ready(wp, process)
+        _, owner = wp.request("setup/claim", body=dict(code=claim, name="Synthetic"), status=201)
+    finally:
+        stop(process)
+    return state, run_env, owner
+
+
+def plan(kinds, state: Path, env):
+    """Where each server runs: the first on the prepared [state], each other on an identical copy."""
+    plans = []
+    for index, kind in enumerate(kinds):
+        if index == 0:
+            plans.append((kind, state, int(env["WORDPERCH_PORT"]), env))
+            continue
+        copy = state / f"copy{index}"
+        copy_state(state, copy)
+        port = free_port()
+        plans.append((kind, copy, port, dict(
+            env, WORDPERCH_STATE_DIR=str(copy / "db"), WORDPERCH_ASSETS_DIR=str(copy / "assets"),
+            WORDPERCH_PLUGINS_DIR=str(copy / "plugins"), WORDPERCH_KEY_FILE=str(copy / "key"),
+            WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port), HOME=str(copy))))
+    return plans
+
+
+def start(plans, kotlin, processes, provider=None, owner=None, label=""):
+    """Starts each planned server, each issued a recovery code first, and describes them."""
+    servers = []
+    for index, (kind, state, port, run_env) in enumerate(plans):
+        executable, run_env = server_for(kind, kotlin, run_env)
+        recovery = subprocess.check_output([executable, "admin", "recover"], env=run_env,
+                                           stderr=subprocess.DEVNULL, text=True).strip()
+        started = time.monotonic()
+        process = subprocess.Popen([executable], env=run_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        processes.append(process)
+        other = WordPerch(port)
+        other.origin = f"http://127.0.0.1:{port}"
+        ready(other, process)
+        startup_ms = round((time.monotonic() - started) * 1000)
+        if provider:
+            provider.register(other.origin)
+            other.request("admin/sign-in", method="PUT", body=provider.sign_in_settings(), session=owner)
+        servers.append(dict(describe(kind, other.origin, state, index, label), pid=process.pid, startup_ms=startup_ms,
+                            recovery_code=recovery))
+    return servers
+
+
 def main():
     parser = ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", required=True, type=Path, help="where to write the descriptor")
@@ -183,43 +252,21 @@ def main():
             env.pop("WORDPERCH_ALLOW_READER_ADMISSION", None)
         lapsed = expired_invitation(tmp)
         owner_libraries(tmp, book)
-        plans = []
-        for index, kind in enumerate(kinds):
-            if index == 0:
-                plans.append((kind, tmp, int(env["WORDPERCH_PORT"]), env))
-                continue
-            state = tmp / f"copy{index}"
-            copy_state(tmp, state)
-            port = free_port()
-            plans.append((kind, state, port, dict(
-                env, WORDPERCH_STATE_DIR=str(state / "db"), WORDPERCH_ASSETS_DIR=str(state / "assets"),
-                WORDPERCH_PLUGINS_DIR=str(state / "plugins"), WORDPERCH_KEY_FILE=str(state / "key"),
-                WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port), HOME=str(state))))
-        servers, processes = [], []
+        fresh, fresh_env, fresh_owner = fresh_install(wp.server, env, tmp)
+        plans, fresh_plans = plan(kinds, tmp, env), plan(kinds, fresh, fresh_env)
+        processes = []
         provider = TestProvider().start() if arg.oidc else None
         try:
-            for index, (kind, state, port, run_env) in enumerate(plans):
-                executable, run_env = server_for(kind, wp.server, run_env)
-                recovery = subprocess.check_output([executable, "admin", "recover"], env=run_env,
-                                                   stderr=subprocess.DEVNULL, text=True).strip()
-                started = time.monotonic()
-                process = subprocess.Popen([executable], env=run_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                processes.append(process)
-                other = WordPerch(port)
-                other.origin = f"http://127.0.0.1:{port}"
-                ready(other, process)
-                startup_ms = round((time.monotonic() - started) * 1000)
-                if provider:
-                    provider.register(other.origin)
-                    other.request("admin/sign-in", method="PUT", body=provider.sign_in_settings(), session=wp.owner_session)
-                servers.append(dict(describe(kind, other.origin, state, index), pid=process.pid, startup_ms=startup_ms,
-                                    recovery_code=recovery))
+            servers = start(plans, wp.server, processes, provider, wp.owner_session)
+            fresh_servers = start(fresh_plans, wp.server, processes, label="fresh-")
             arg.out.write_text(json.dumps({
                 "servers": servers, "owner_cookie": wp.owner_session, "reader_cookie": wp.reader_session,
                 "book": book, "kavita": kavita, "kavita_accounts": KAVITA_ACCOUNTS,
                 "reader_admission": arg.reader_admission, "expired_invitation": lapsed,
+                "fresh": {"servers": fresh_servers, "owner_cookie": fresh_owner},
                 **({"oidc": provider.describe()} if provider else {})}, indent=2) + "\n")
-            print(f"serve: {', '.join(s['name'] + ' ' + s['origin'] for s in servers)}; descriptor {arg.out}", flush=True)
+            print(f"serve: {', '.join(s['name'] + ' ' + s['origin'] for s in servers + fresh_servers)}; descriptor {arg.out}",
+                  flush=True)
             done.wait()
         finally:
             for process in processes:
@@ -228,8 +275,8 @@ def main():
                 provider.stop()
 
 
-def describe(kind, origin, state, index):
-    return {"name": f"{kind}-{index + 1}", "kind": kind, "origin": origin, "database": str(state / "db/wordperch.sqlite3")}
+def describe(kind, origin, state, index, label=""):
+    return {"name": f"{label}{kind}-{index + 1}", "kind": kind, "origin": origin, "database": str(state / "db/wordperch.sqlite3")}
 
 
 if __name__ == "__main__":

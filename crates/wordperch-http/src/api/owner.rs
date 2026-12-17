@@ -235,6 +235,7 @@ async fn change_members(
     if !served(api).await? {
         return Err(Stop::Forward);
     }
+    let _setup = api.library_setup.lock().await;
     let key: Option<PathBuf> = api.config.key_file.clone();
     api.db(move |store| {
         store.write(|tx| change(tx, wordperch_accounts::now()))?;

@@ -41,6 +41,19 @@ pub struct Descriptor {
     /// An invitation for the Kavita account `lapsed` that expired an hour before the servers started.
     #[serde(default)]
     pub expired_invitation: Option<String>,
+    /// The Kavita stand-in's address, as the prepared install's library has it.
+    #[serde(default)]
+    pub kavita: String,
+    /// One more server of each kind on a fresh install: claimed, with no library yet.
+    #[serde(default)]
+    pub fresh: Option<Fresh>,
+}
+
+/// The fresh install's servers, in the same order as [`Descriptor::servers`], and its owner's session cookie.
+#[derive(Debug, Deserialize)]
+pub struct Fresh {
+    pub servers: Vec<Server>,
+    pub owner_cookie: String,
 }
 
 /// The OpenID Connect stand-in (`tests/integration/oidc_provider.py`): a test provider with a fixed test key.

@@ -31,6 +31,8 @@ pub const RANDOM: &[&str] = &[
     "encrypted",
     "wrapped_key",
     "verifier",
+    // The verifier of the owner's session, which recovery makes for each server.
+    "owner_session",
     "digest",
     "hint",
 ];

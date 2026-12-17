@@ -57,7 +57,7 @@ fn send(cx: &Context<'_>, method: Method, who: As<'_>, path: &str, body: Option<
 
 /// An owner's write refused before its body is read: a page from elsewhere, someone not the owner, a body that isn't
 /// JSON or is too long, and JSON that doesn't parse.
-fn owner_body_refusals(
+pub(super) fn owner_body_refusals(
     cx: &Context<'_>,
     method: &Method,
     path: &str,

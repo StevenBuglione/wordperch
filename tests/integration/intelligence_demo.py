@@ -55,6 +55,9 @@ KAVITA_ACCOUNTS = {
     "reader": dict(key="synthetic-reader", username="reader", password="synthetic-reader-password"),
     "other": dict(key="synthetic-other", username="other", password="synthetic-other-password"),
 }
+# Administrators' keys, for connecting the library and replacing its source, by the installation each belongs to:
+# the stand-in's own, and another installation answering at the same address (a Kavita set up again).
+KAVITA_ADMINS = {"synthetic-admin": "synthetic-install-0001", "synthetic-admin-moved": "synthetic-install-0002"}
 
 
 class Books(BaseHTTPRequestHandler):
@@ -105,7 +108,13 @@ class Books(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(image)
             return
-        if self.path == "/api/Account":
+        installation = KAVITA_ADMINS.get(self.headers.get("x-api-key"))
+        if installation and self.path == "/api/Account":
+            body = dict(id=3, username="admin", kavitaVersion="v0.9.1.4", createdUtc="2026-01-01T00:00:00",
+                        roles=["Admin", "Download"])
+        elif installation and self.path == "/api/Server/server-info-slim":
+            body = dict(installId=installation)
+        elif self.path == "/api/Account":
             body = dict(id=2 if other else 1, username="other" if other else "reader",
                         kavitaVersion="0.9.1.4", createdUtc="2026-01-01T00:00:00Z", roles=["Download"])
         elif self.path == "/api/Library/libraries":
@@ -121,6 +130,8 @@ class Books(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/epub+zip" if download else "application/json")
         self.send_header("Content-Length", str(len(payload)))
+        if installation and self.path.startswith("/api/Series/v2?"):
+            self.send_header("Pagination", json.dumps(dict(currentPage=1, totalPages=1, totalItems=len(body))))
         self.end_headers()
         self.wfile.write(payload)
 

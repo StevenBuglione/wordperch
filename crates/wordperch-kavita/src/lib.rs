@@ -2,6 +2,7 @@
 //! `plugins/kavita/.../Kavita.kt`). Pinned to Kavita 0.9.1.4, as the Kotlin provider is. Every failure is one of the
 //! library contract's codes, so the HTTP layer answers exactly as Kotlin's `LibraryFailure` handler does.
 
+pub mod setup;
 mod time;
 
 use std::error::Error as _;
@@ -55,6 +56,8 @@ struct KavitaAccount {
     username: String,
     kavita_version: String,
     created_utc: String,
+    #[serde(default)]
+    roles: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -137,6 +140,16 @@ impl Kavita {
     /// # Errors
     /// The library contract's code for what went wrong.
     pub async fn account(&self, key: &str) -> Result<Account, Failure> {
+        let (account, created) = self.checked_account(key).await?;
+        Ok(Account {
+            id: account.id.to_string(),
+            name: account.username,
+            created,
+        })
+    }
+
+    /// `Kavita.account`: the account `key` belongs to, checked, with its creation time as Kotlin writes it.
+    async fn checked_account(&self, key: &str) -> Result<(KavitaAccount, String), Failure> {
         let account: KavitaAccount = reply(
             self.http
                 .get(self.endpoint("Account"))
@@ -157,11 +170,7 @@ impl Kavita {
         {
             return Err(Failure("upstream_version"));
         }
-        Ok(Account {
-            id: account.id.to_string(),
-            name: account.username,
-            created,
-        })
+        Ok((account, created))
     }
 
     /// Trades a username and password for the account's API key, once; nothing keeps the password.
@@ -201,7 +210,19 @@ fn trim(s: &str) -> &str {
 
 /// `Kavita.response`: the status decides first, then the body must be JSON of the expected shape.
 async fn reply<T: DeserializeOwned>(sent: reqwest::Result<reqwest::Response>) -> Result<T, Failure> {
+    reply_with_header(sent, "").await.map(|(value, _)| value)
+}
+
+/// [`reply`], with the reply's first `name` header as Ktor reads it (ISO-8859-1), if it has one.
+async fn reply_with_header<T: DeserializeOwned>(
+    sent: reqwest::Result<reqwest::Response>,
+    name: &str,
+) -> Result<(T, Option<String>), Failure> {
     let response = sent.map_err(|e| transport(&e))?;
+    let header = (!name.is_empty())
+        .then(|| response.headers().get(name))
+        .flatten()
+        .map(|v| v.as_bytes().iter().map(|&b| char::from(b)).collect());
     match response.status() {
         StatusCode::OK => {}
         StatusCode::UNAUTHORIZED => return Err(Failure("upstream_key_rejected")),
@@ -220,7 +241,8 @@ async fn reply<T: DeserializeOwned>(sent: reqwest::Result<reqwest::Response>) ->
     }
     // Kotlin decodes strictly: text that isn't UTF-8 fails outside the parser, as an unavailable upstream.
     let text = std::str::from_utf8(&data).map_err(|_| Failure("upstream_unavailable"))?;
-    serde_json::from_str(text).map_err(|_| Failure("upstream_contract"))
+    let value = serde_json::from_str(text).map_err(|_| Failure("upstream_contract"))?;
+    Ok((value, header))
 }
 
 /// What a failed exchange means: a TLS or DNS failure, else an unavailable upstream.
