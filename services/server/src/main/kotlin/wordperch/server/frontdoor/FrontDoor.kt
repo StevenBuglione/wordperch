@@ -1,0 +1,92 @@
+package wordperch.server.frontdoor
+
+import java.util.UUID
+
+/*
+ * What the Rust front door (#259, M3 #263) passes to this server when it runs it as its child on a loopback port. Each
+ * part is off unless its environment variable is set, so a server started on its own behaves as before. See
+ * docs/v2.0/platform/rust-server-shared-state.md, "Recommended order and hooks".
+ */
+
+/**
+ * The ID that marks this server's lease rows as live (S10): shared reading, the reading evidence writer and voice
+ * bookmark turns. A row with another ID counts as left by a dead process. Behind the front door both processes use the
+ * one the front door made for this start (`WORDPERCH_BOOT_ID`), so neither takes the other's live leases for dead
+ * ones; on its own, the server makes a random one each start.
+ */
+internal object BootId {
+    const val VARIABLE = "WORDPERCH_BOOT_ID"
+    private val valid = Regex("[A-Za-z0-9_-]{16,128}")
+
+    /** The ID [env] sets, or a random one. A set value that isn't 16 to 128 of `A-Z a-z 0-9 _ -` refuses to start. */
+    fun resolve(env: Map<String, String>): String {
+        val set = env[VARIABLE] ?: return UUID.randomUUID().toString()
+        require(valid.matches(set)) { "$VARIABLE must be 16 to 128 letters, digits, '_' or '-'." }
+        return set
+    }
+
+    /** This process's boot ID; every lease owner takes it from here. */
+    val current: String by lazy { resolve(System.getenv()) }
+}
+
+/** The background work a single process must run (S3, S7, S14 to S17, S20, S25), by the name `WORDPERCH_KOTLIN_OFF` uses. */
+internal enum class KotlinRunner(val id: String) {
+    /** The one-minute check of identity-provider sign-ins, which spends rotated refresh tokens (S3). */
+    PROVIDER_SESSIONS("provider-sessions"),
+    /** Catalogue syncs, started by readers' requests or run from the job queue (S7). */
+    CATALOG_SYNC("catalog-sync"),
+    /** The job queue: putting back interrupted runs at start, and running queued jobs (S14). */
+    JOBS("jobs"),
+    /** The one-minute push round (S15). */
+    PUSH("push"),
+    /** The automation delivery round (S16). */
+    AUTOMATIONS("automations"),
+    /** Home editions: the hourly build and the build after the owner turns the model on (S17). */
+    HOME_EDITIONS("home-editions"),
+    /** The start-up sweep that marks every queued or running AI task failed (S20). */
+    AI_SWEEP("ai-sweep"),
+    /** The one-minute refresh of readers' device-code tokens (S25). */
+    DEVICE_CODE("device-code"),
+}
+
+/** Which [KotlinRunner]s this process leaves to the front door. */
+internal object KotlinRunners {
+    const val VARIABLE = "WORDPERCH_KOTLIN_OFF"
+
+    /** The runners a comma-separated [value] names. An unknown name refuses to start. */
+    fun parse(value: String?): Set<KotlinRunner> {
+        val names = value.orEmpty().split(',').map(String::trim).filter(String::isNotEmpty)
+        return names.mapTo(LinkedHashSet()) { name ->
+            requireNotNull(KotlinRunner.entries.firstOrNull { it.id == name }) {
+                "$VARIABLE names an unknown runner, '$name'. Known: ${KotlinRunner.entries.joinToString(", ") { it.id }}."
+            }
+        }
+    }
+
+    /** The runners turned off in this process. */
+    val off: Set<KotlinRunner> by lazy { parse(System.getenv(VARIABLE)) }
+
+    /** Whether this process runs [runner]: true unless `WORDPERCH_KOTLIN_OFF` names it. */
+    fun runs(runner: KotlinRunner): Boolean = runner !in off
+}
+
+/** The secret `POST /internal/invalidate` requires (`WORDPERCH_INTERNAL_SECRET`); without one the route doesn't exist. */
+internal object InternalSecret {
+    const val VARIABLE = "WORDPERCH_INTERNAL_SECRET"
+
+    /** The secret [env] sets, or null. One shorter than 32 or longer than 512 characters, or not visible ASCII, refuses to start. */
+    fun resolve(env: Map<String, String>): String? {
+        val set = env[VARIABLE] ?: return null
+        require(set.length in 32..512 && set.all { it in '!'..'~' }) {
+            "$VARIABLE must be 32 to 512 visible ASCII characters."
+        }
+        return set
+    }
+}
+
+/** Checks every front door variable in [env], so a mistake stops the server before it starts. */
+internal fun checkFrontDoor(env: Map<String, String>) {
+    BootId.resolve(env)
+    KotlinRunners.parse(env[KotlinRunners.VARIABLE])
+    InternalSecret.resolve(env)
+}

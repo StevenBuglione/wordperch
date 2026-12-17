@@ -1,0 +1,376 @@
+package wordperch.server
+
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.server.application.Application
+import io.ktor.server.testing.ApplicationTestBuilder
+import io.ktor.server.testing.testApplication
+import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.rules.TemporaryFolder
+import wordperch.plugin.api.library.LibraryProvider
+import wordperch.plugin.testing.library.ContractIds
+import wordperch.plugin.testing.library.ContractLibrary
+import wordperch.plugin.testing.library.InMemoryLibraryProvider
+import wordperch.server.auth.IdentityStore
+import wordperch.server.frontdoor.BootId
+import wordperch.server.frontdoor.INTERNAL_HEADER
+import wordperch.server.frontdoor.INTERNAL_INVALIDATE
+import wordperch.server.frontdoor.InternalSecret
+import wordperch.server.frontdoor.KotlinRunner
+import wordperch.server.frontdoor.KotlinRunners
+import wordperch.server.install.Store
+import wordperch.server.install.verifier
+import wordperch.server.intelligence.AiTaskStore
+import wordperch.server.library.Catalog
+import wordperch.server.library.HomeEditions
+import wordperch.server.library.LibraryKind
+import wordperch.server.library.LibrarySetup
+import wordperch.server.library.NewLibrary
+import wordperch.server.library.SharedLibraries
+import wordperch.study.VoiceBookmarkStart
+import wordperch.server.library.installSource
+import wordperch.server.providers.DeviceCodeAccounts
+import wordperch.server.reading.EvidenceWriter
+import wordperch.server.reading.ReadingWriterInput
+import wordperch.study.AiTaskKind
+import wordperch.study.AiTaskStatus
+import java.nio.file.Path
+import java.nio.file.Paths
+import java.time.Clock
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * The hooks the Rust front door needs from this server (#263): the shared boot ID, `POST /internal/invalidate` and
+ * the single-runner switches. Each is off unless its environment variable is set.
+ */
+class FrontDoorTest {
+    @get:Rule val directory = TemporaryFolder()
+
+    private val origin = "https://wordperch.example.test"
+    private val secret = "s".repeat(24) + "-front-door-secret"
+
+    // ---- The shared boot ID ----
+
+    @Test fun aBootIdIsTheFrontDoorsWhenSetAndRandomOtherwise() {
+        val set = "frontdoor_boot-0123456789"
+        assertEquals(set, BootId.resolve(mapOf(BootId.VARIABLE to set)))
+        val first = BootId.resolve(emptyMap())
+        assertNotEquals(first, BootId.resolve(emptyMap()), "Each start without the front door has its own ID")
+        UUID.fromString(first)
+        for (bad in listOf("", "short", "x".repeat(129), "boot id with spaces!", "boot/0123456789abcdef")) {
+            val failure = assertFailsWith<IllegalArgumentException> { BootId.resolve(mapOf(BootId.VARIABLE to bad)) }
+            assertTrue(BootId.VARIABLE in failure.message.orEmpty())
+        }
+    }
+
+    /** Without the variable (as in every test), shared reading, reading evidence and voice bookmarks share one random ID. */
+    @Test fun everyLeaseOwnerUsesTheProcessBootId() = runBlocking {
+        assumeTrue(System.getenv(BootId.VARIABLE) == null)
+        UUID.fromString(BootId.current)
+        assertEquals(BootId.current, leaseOwners(directory.newFolder().toPath()).distinct().single())
+    }
+
+    /** A child JVM with the front door's variables: its lease rows carry the front door's ID, and its switches parse. */
+    @Test fun theFrontDoorsBootIdReachesEveryLeaseOwner() {
+        val boot = "frontdoor-boot-${"a".repeat(16)}"
+        val (code, log) = child(FrontDoorChild::class.java.name, mapOf(BootId.VARIABLE to boot, KotlinRunners.VARIABLE to " jobs, push ,"),
+            directory.newFolder().toString())
+        assertEquals(0, code, log)
+        val lines = log.lines().filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
+        assertEquals(boot, lines["boot"], log)
+        assertEquals(List(4) { boot }.joinToString(","), lines["owners"], log)
+        assertEquals("jobs,push", lines["off"], log)
+    }
+
+    @Test fun theServerRefusesToStartWithAMistakenFrontDoorVariable() {
+        for ((variable, value) in listOf(BootId.VARIABLE to "short", KotlinRunners.VARIABLE to "jobs,catalogue-sync",
+                InternalSecret.VARIABLE to "too-short")) {
+            val state = directory.newFolder()
+            val (code, log) = child("wordperch.server.MainKt", mapOf(variable to value, "WORDPERCH_STATE_DIR" to state.toString(),
+                "WORDPERCH_ASSETS_DIR" to directory.newFolder().toString()))
+            assertEquals(1, code, log)
+            assertTrue("WordPerch could not start" in log && variable in log, log)
+            assertTrue(state.list().isNullOrEmpty(), "Nothing is written before the check")
+        }
+    }
+
+    // ---- POST /internal/invalidate ----
+
+    @Test fun theInvalidateRouteIsAbsentWithoutTheSecretAndLooksAbsentToAnyoneWithoutIt() = testApplication {
+        val root = directory.newFolder().toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        application { wordperch(store, WebConfig(setOf(origin), "", root)) }
+        val absent = client.post("/internal/nothing")
+        assertEquals(HttpStatusCode.NotFound, absent.status)
+        val without = invalidate("""{"scopes":["catalog"]}""")
+        assertEquals(HttpStatusCode.NotFound, without.status)
+        assertEquals(absent.bodyAsText(), without.bodyAsText())
+        assertEquals(HttpStatusCode.NotFound, client.post("/api/v2/internal/invalidate").status)
+        assertFailsWith<IllegalArgumentException> { InternalSecret.resolve(mapOf(InternalSecret.VARIABLE to "x".repeat(31))) }
+        assertFailsWith<IllegalArgumentException> { InternalSecret.resolve(mapOf(InternalSecret.VARIABLE to "x".repeat(31) + " ")) }
+        assertEquals(secret, InternalSecret.resolve(mapOf(InternalSecret.VARIABLE to secret)))
+        assertNull(InternalSecret.resolve(emptyMap()))
+    }
+
+    @Test fun onlyTheSecretOpensTheInvalidateRoute() = testApplication {
+        val root = directory.newFolder().toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        application { wordperch(store, WebConfig(setOf(origin), "/books", root), internalSecret = secret) }
+        val absent = client.post("/internal/nothing")
+        val version = Catalog.version.get()
+        for (refused in listOf(invalidate("""{"scopes":["catalog"]}"""), invalidate("""{"scopes":["catalog"]}""", secret + "x"),
+                invalidate("""{"scopes":["catalog"]}""", secret.dropLast(1)), invalidate("""{"scopes":["catalog"]}""", ""),
+                client.get(INTERNAL_INVALIDATE) { header(INTERNAL_HEADER, secret) })) {
+            assertEquals(HttpStatusCode.NotFound, refused.status)
+            assertEquals(absent.bodyAsText(), refused.bodyAsText())
+        }
+        assertEquals(version, Catalog.version.get(), "A refused call changes nothing")
+        // Outside the base path and the API.
+        assertEquals(HttpStatusCode.NotFound, client.post("/books$INTERNAL_INVALIDATE") { header(INTERNAL_HEADER, secret) }.status)
+        assertEquals(HttpStatusCode.NotFound, client.post("/api/v2/internal/invalidate") { header(INTERNAL_HEADER, secret) }.status)
+
+        // Scopes are checked before any applies.
+        invalidate("""{"scopes":["catalog","everything"]}""", secret).let {
+            assertEquals(HttpStatusCode.BadRequest, it.status); assertTrue("\"invalid_scope\"" in it.bodyAsText())
+        }
+        assertEquals(version, Catalog.version.get())
+        for (body in listOf("""{"scopes":[]}""", "not json", """{"scope":["catalog"]}""", """{"scopes":["catalog"],"extra":1}""")) {
+            invalidate(body, secret).let { assertEquals(HttpStatusCode.BadRequest, it.status, body); assertTrue("\"invalid_request\"" in it.bodyAsText()) }
+        }
+        invalidate("""{"scopes":["study"],"book":"book"}""", secret).let {
+            assertEquals(HttpStatusCode.BadRequest, it.status); assertTrue("\"reader_required\"" in it.bodyAsText())
+        }
+
+        // catalog raises the catalogue's version, so the snapshot and Home rows are built again.
+        assertEquals(HttpStatusCode.NoContent, invalidate("""{"scopes":["catalog"]}""", secret).status)
+        assertEquals(version + 1, Catalog.version.get())
+        // Every scope applies without a library or plugins too.
+        assertEquals(HttpStatusCode.NoContent, invalidate(
+            """{"scopes":["identity","library","catalog","accounts","study","plugins"],"reader":"one","book":"book"}""", secret).status)
+        // An API key never reaches the route, so the front door's call is decided by its secret alone.
+        assertEquals(HttpStatusCode.NoContent, client.post(INTERNAL_INVALIDATE) {
+            header(INTERNAL_HEADER, secret); header(HttpHeaders.Authorization, "Bearer wp_not_a_key")
+            contentType(ContentType.Application.Json); setBody("""{"scopes":["catalog"]}""")
+        }.status)
+        // It isn't rate-limited: far more calls than any bucket allows.
+        repeat(200) { assertEquals(HttpStatusCode.NoContent, invalidate("""{"scopes":["identity"]}""", secret).status) }
+    }
+
+    @Test fun identityReadsTheProviderAnotherProcessSaved() = testApplication {
+        val root = directory.newFolder().toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        application { wordperch(store, WebConfig(setOf(origin), "", root), internalSecret = secret) }
+        suspend fun methods() = client.get("/api/v2/auth/methods").bodyAsText()
+        assertFalse("Home ID" in methods())
+        // The front door saves the owner's provider.
+        store.transaction { db ->
+            IdentityStore.put(db, "oidc.issuer", "https://id.example.test")
+            IdentityStore.put(db, "oidc.client_id", "wordperch")
+            IdentityStore.put(db, "oidc.name", "Home ID")
+        }
+        assertFalse("Home ID" in methods(), "Kotlin still has the provider it loaded")
+        assertEquals(HttpStatusCode.NoContent, invalidate("""{"scopes":["identity"]}""", secret).status)
+        assertTrue("\"name\":\"Home ID\"" in methods(), methods())
+    }
+
+    @Test fun libraryServesTheLibrariesAnotherProcessAdded() = testApplication {
+        val root = directory.newFolder().toPath()
+        IntelligenceFixture(root).use { f ->
+            fun setup() = LibrarySetup(f.store, root.resolve("fixture.tink"), root.resolve("assets"), true, false, 100, null, shared = memory)
+                .also { it.load() }
+            val setup = setup()
+            application { wordperch(f.store, WebConfig(setOf(origin), "", root), setup, internalSecret = secret) }
+            startApplication()
+            val before = setup.active
+            assertEquals(emptySet(), before!!.memberConnections)
+            // The front door adds a library beside the first.
+            val other = setup()
+            try {
+                other.addLibrary(NewLibrary("memory", "Shelf", "memory://a", ContractLibrary.owner.secret))
+            } finally {
+                other.active?.close()
+            }
+            assertEquals(emptySet(), setup.active!!.memberConnections, "Kotlin still serves the libraries it loaded")
+            assertEquals(HttpStatusCode.NoContent, invalidate("""{"scopes":["library"]}""", secret).status)
+            assertEquals(setOf("member-shelf"), setup.active!!.memberConnections)
+            assertNotEquals(before, setup.active)
+            // Study memory is dropped on the library now served.
+            assertEquals(HttpStatusCode.NoContent, invalidate("""{"scopes":["study","accounts"],"reader":"one"}""", secret).status)
+        }
+    }
+
+    // ---- The single-runner switches ----
+
+    @Test fun runnerNamesParseAndAnUnknownOneRefusesToStart() {
+        assertEquals(emptySet(), KotlinRunners.parse(null))
+        assertEquals(emptySet(), KotlinRunners.parse(" , "))
+        assertEquals(KotlinRunner.entries.toSet(), KotlinRunners.parse(KotlinRunner.entries.joinToString(",") { it.id }))
+        assertEquals(listOf("provider-sessions", "catalog-sync", "jobs", "push", "automations", "home-editions", "ai-sweep", "device-code"),
+            KotlinRunner.entries.map { it.id })
+        val failure = assertFailsWith<IllegalArgumentException> { KotlinRunners.parse("push,pushes") }
+        assertTrue(KotlinRunners.VARIABLE in failure.message.orEmpty() && "pushes" in failure.message.orEmpty())
+    }
+
+    @Test fun theServerStartsOnlyTheRunnersNotSwitchedOff() {
+        val all = setOf(KotlinRunner.PROVIDER_SESSIONS, KotlinRunner.JOBS, KotlinRunner.PUSH, KotlinRunner.AUTOMATIONS)
+        assertEquals(all, started(emptySet()))
+        assertEquals(setOf(KotlinRunner.JOBS, KotlinRunner.AUTOMATIONS), started(setOf(KotlinRunner.PROVIDER_SESSIONS, KotlinRunner.PUSH)))
+        assertEquals(emptySet(), started(all))
+    }
+
+    @Test fun withJobsOffTheQueueNeitherRecoversNorRuns() {
+        val root = directory.newFolder().toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        store.transaction { db ->
+            db.createStatement().use {
+                it.execute("""INSERT INTO server_job(id,kind,subject,title,state,position,run_token,attempts,created_at)
+                    VALUES('rust','rust_only','server','Work the front door runs','running',1,'rust-token',1,1)""")
+            }
+        }
+        fun state() = store.dataSource.connection.use { db ->
+            db.createStatement().use { it.executeQuery("SELECT state || ':' || coalesce(run_token,'') FROM server_job WHERE id='rust'").use { r -> r.next(); r.getString(1) } }
+        }
+        testApplication {
+            application { wordperch(store, WebConfig(setOf(origin), "", root), off = setOf(KotlinRunner.JOBS)) }
+            startApplication()
+            assertEquals("running:rust-token", state(), "Another process's run is left alone")
+        }
+        testApplication {
+            application { wordperch(store, WebConfig(setOf(origin), "", root)) }
+            startApplication()
+            assertEquals("queued:", state(), "Without the switch the queue takes it back")
+        }
+    }
+
+    @Test fun withCatalogSyncOffAReadersRequestStartsNoSync() {
+        val root = directory.newFolder().toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        val connection = store.transaction { installSource(it, 1, "https://kavita.example.test", null) }.id
+        val provider: LibraryProvider = InMemoryLibraryProvider(ids = ContractIds.TEXT)
+        fun jobs() = store.dataSource.connection.use { db ->
+            db.createStatement().use { it.executeQuery("SELECT count(*) FROM server_job WHERE kind='catalog_sync'").use { r -> r.next(); r.getInt(1) } }
+        }
+        val queue = wordperch.server.jobs.Jobs(store)
+        Catalog(store, provider, connection, Clock.systemUTC(), syncs = false).use { catalog ->
+            catalog.jobs = queue
+            catalog.refresh("one", ContractLibrary.owner.secret, setOf("1"), false)
+            assertEquals(0, jobs())
+        }
+        Catalog(store, provider, connection, Clock.systemUTC()).use { catalog ->
+            catalog.jobs = queue
+            catalog.refresh("one", ContractLibrary.owner.secret, setOf("1"), false)
+            assertEquals(1, jobs(), "Without the switch the request queues a sync")
+        }
+        queue.close()
+    }
+
+    @Test fun withHomeEditionsOffNothingIsBuiltInTheBackground() {
+        val root = directory.newFolder().toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        HomeEditions(store, Clock.systemUTC(), { emptyList() }, { null }, builds = false).use { assertFalse(it.start()) }
+        HomeEditions(store, Clock.systemUTC(), { emptyList() }, { null }).use { assertTrue(it.start()) }
+    }
+
+    @Test fun withTheAiSweepOffTasksAnotherProcessRunsStayRunning() {
+        val root = directory.newFolder().toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        val id = UUID.randomUUID().toString()
+        store.transaction { db ->
+            val source = installSource(db, 1, "https://kavita.example.test", null)
+            db.createStatement().use {
+                it.execute("INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('one','${source.id}',1,'One',X'00',1)")
+            }
+        }
+        store.aiTasks.start("one", id, AiTaskKind.RECAP, "Recap", book = "book")
+        assertEquals(AiTaskStatus.RUNNING, assertNotNull(AiTaskStore(store, sweep = false).get("one", id)).status)
+        assertEquals(AiTaskStatus.FAILED, assertNotNull(AiTaskStore(store).get("one", id)).status)
+    }
+
+    @Test fun withDeviceCodeOffNoRefreshSweepRuns() {
+        assertNull(DeviceCodeAccounts.sweepSeconds(setOf(KotlinRunner.DEVICE_CODE)))
+        assertEquals(60, DeviceCodeAccounts.sweepSeconds(setOf(KotlinRunner.JOBS)))
+        assertEquals(60, DeviceCodeAccounts.sweepSeconds(emptySet()))
+    }
+
+    // ---- Helpers ----
+
+    private suspend fun ApplicationTestBuilder.invalidate(body: String, key: String? = null): HttpResponse = client.post(INTERNAL_INVALIDATE) {
+        if (key != null) header(INTERNAL_HEADER, key)
+        contentType(ContentType.Application.Json)
+        setBody(body)
+    }
+
+    /** The runners an application with a library and an identity provider starts, with [off] switched off. */
+    private fun started(off: Set<KotlinRunner>): Set<KotlinRunner> {
+        val root = directory.newFolder().toPath()
+        var started: Set<KotlinRunner> = emptySet()
+        IntelligenceFixture(root).use { f ->
+            val setup = LibrarySetup(f.store, root.resolve("fixture.tink"), root.resolve("assets"), true, false, 100, null, shared = memory)
+                .also { it.load() }
+            testApplication {
+                var app: Application? = null
+                application { wordperch(f.store, WebConfig(setOf(origin), "", root), setup, off = off); app = this }
+                startApplication()
+                started = app!!.attributes.getOrNull(StartedRunners).orEmpty().toSet()
+            }
+            setup.active?.close()
+        }
+        return started
+    }
+
+    /** An in-memory library kind, as in [LibrariesAdminTest]. */
+    private val memory = object : SharedLibraries {
+        override val kinds = listOf(LibraryKind("memory", "Memory shelf", "Shelf address", "memory://shelf", credential = "Access key"))
+        override fun open(provider: String, location: String): LibraryProvider? =
+            if (provider != "memory") null else InMemoryLibraryProvider(ids = ContractIds.TEXT)
+    }
+
+    private fun child(main: String, env: Map<String, String>, vararg args: String): Pair<Int, String> {
+        val java = Paths.get(System.getProperty("java.home"), "bin", "java").toString()
+        val builder = ProcessBuilder(listOf(java, "-cp", System.getProperty("java.class.path"), main) + args).redirectErrorStream(true)
+        builder.environment().putAll(env)
+        val process = builder.start()
+        val log = process.inputStream.bufferedReader().readText()
+        check(process.waitFor(2, TimeUnit.MINUTES)) { "The child did not stop" }
+        return process.exitValue() to log
+    }
+}
+
+/**
+ * The boot ID each lease owner writes or compares: the library's shared boot (shared reading and its evidence writer),
+ * a voice bookmark turn's row, and a default evidence writer's row.
+ */
+internal suspend fun leaseOwners(root: Path): List<String> = IntelligenceFixture(root).use { f ->
+    f.library.prepareVoiceBookmark(f.reader, "book", VoiceBookmarkStart("one"))
+    f.store.transaction { db -> EvidenceWriter().start(db, "two", verifier(f.other), "edition", ReadingWriterInput("a.xhtml", 0, 0), System.currentTimeMillis()) }
+    fun read(sql: String) = f.store.dataSource.connection.use { db -> db.createStatement().use { it.executeQuery(sql).use { r -> r.next(); r.getString(1) } } }
+    listOf(f.library.sharedBoot, BootId.current, read("SELECT boot FROM voice_bookmark_turn"), read("SELECT server_epoch FROM reading_evidence_writer"))
+}
+
+/** Runs in a child JVM with the front door's variables set, and prints what this process uses. */
+object FrontDoorChild {
+    @JvmStatic fun main(args: Array<String>) = runBlocking {
+        println("boot=${BootId.current}")
+        println("owners=${leaseOwners(Path.of(args[0])).joinToString(",")}")
+        println("off=${KotlinRunners.off.joinToString(",") { it.id }}")
+    }
+}

@@ -51,6 +51,8 @@ internal fun ApplicationCall.ownerKey(): ApiKeyAccess? =
 internal fun Application.enforceApiKeys(ctx: ServerContext) {
     val base = ctx.config.base
     intercept(ApplicationCallPipeline.Plugins) {
+        // The front door's internal routes check their own secret; a key never opens them (#263).
+        if (wordperch.server.frontdoor.internalPath(call.request.path())) return@intercept
         val token = ApiKeys.bearer(call.request.headers[HttpHeaders.Authorization]) ?: return@intercept
         val now = Instant.now().epochSecond
         val access = withContext(Dispatchers.IO) {

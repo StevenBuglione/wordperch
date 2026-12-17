@@ -70,6 +70,11 @@ internal class Catalog(
      * whose progress would be the owner's.
      */
     private val ownProgress: Boolean = true,
+    /**
+     * Whether this process syncs the catalogue: from readers' requests and from the job queue. Off when the front door
+     * runs catalogue syncs (S7), since two syncs of one reader and library can delete each other's series.
+     */
+    private val syncs: Boolean = wordperch.server.frontdoor.KotlinRunners.runs(wordperch.server.frontdoor.KotlinRunner.CATALOG_SYNC),
 ) : AutoCloseable {
     init {
         // Entries stored before #187 get their checked ISBN-13 once, so new copies can match them.
@@ -88,7 +93,8 @@ internal class Catalog(
     @Volatile var jobs: Jobs? = null
         set(value) {
             field = value
-            value?.kind(CatalogSyncKind.ID) { CatalogSyncKind() }?.catalogs?.put(connection, this)
+            // Without syncs here, the queue leaves catalogue syncs for the process that runs them.
+            if (syncs) value?.kind(CatalogSyncKind.ID) { CatalogSyncKind() }?.catalogs?.put(connection, this)
         }
 
     /** What a reader's queued sync runs with: their key and libraries, kept only while their job is open. */
@@ -107,6 +113,7 @@ internal class Catalog(
 
     /** Starts a sync for this reader unless one is running or the last finished within [freshSeconds]. */
     fun refresh(principal: String, key: String, libraries: Set<String>, restricted: Boolean, freshSeconds: Long = 15 * 60) {
+        if (!syncs) return
         val queue = jobs
         if (queue != null && (principal in wanting || pending.containsKey(principal))) {
             pending[principal] = SyncInputs(key, libraries, restricted)
@@ -998,7 +1005,7 @@ internal class Catalog(
     override fun close() {
         // No background refresh may outlive its database or the Kavita client. A queued sync of this library's finds
         // it gone and says the library changed.
-        jobs?.kind(CatalogSyncKind.ID) { CatalogSyncKind() }?.catalogs?.remove(connection, this)
+        if (syncs) jobs?.kind(CatalogSyncKind.ID) { CatalogSyncKind() }?.catalogs?.remove(connection, this)
         runBlocking { scope.coroutineContext.job.cancelAndJoin() }
     }
 

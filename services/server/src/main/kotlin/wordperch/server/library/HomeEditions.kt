@@ -77,6 +77,8 @@ internal class HomeEditions(
     private val books: () -> List<CatalogBook>,
     private val model: () -> HomeModel?,
     private val zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+    /** Whether this process builds editions in the background; off when the front door runs Home editions (S17). */
+    private val builds: Boolean = wordperch.server.frontdoor.KotlinRunners.runs(wordperch.server.frontdoor.KotlinRunner.HOME_EDITIONS),
 ) : AutoCloseable {
     companion object {
         /** Books an edition row offers; each reader's row keeps what they may open of them. */
@@ -459,9 +461,11 @@ internal class HomeEditions(
     }
 
     /** Runs [run] now, in the background, after the owner turns the model on. */
-    fun soon() { scope.launch { run() } }
+    fun soon() { if (builds) scope.launch { run() } }
 
-    fun start() {
+    /** Builds soon after start, then every hour; returns whether it did, which is not when another process builds. */
+    fun start(): Boolean {
+        if (!builds) return false
         scope.launch {
             delay(30_000)
             while (isActive) {
@@ -469,6 +473,7 @@ internal class HomeEditions(
                 delay(60 * 60 * 1000L)
             }
         }
+        return true
     }
 
     override fun close() = scope.cancel()

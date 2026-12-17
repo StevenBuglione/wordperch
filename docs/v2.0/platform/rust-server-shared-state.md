@@ -157,23 +157,24 @@ These need no hook, but the Rust port must know about them:
 
 ## Recommended order and hooks
 
-1. **M3: the plumbing first.** No cache depends on the routes M3 serves. Add three things M4 onwards need:
-   - **a shared boot ID** that the front door passes to the Kotlin child (S10, S20);
-   - **an invalidate route** on Kotlin's loopback port only, `POST /internal/invalidate`. It is authenticated by a secret the front door makes at each start and passes in the environment, and the front door never passes `/internal/` through. Its scopes:
+1. **M3: the plumbing first.** No cache depends on the routes M3 serves. The Kotlin server has three hooks M4 onwards need ([#263](https://github.com/StevenBuglione/wordperch/issues/263)). Each is off unless its variable is set, so a Kotlin server started on its own behaves as before, and a value that isn't valid stops it before it starts. The [server's README](../../../services/server/README.md#behind-the-rust-front-door) lists them.
+   - **A shared boot ID, `WORDPERCH_BOOT_ID`** (S10). The front door makes one per start and passes it to the Kotlin child: 16 to 128 of `A-Z a-z 0-9 _ -`. Every lease owner takes it from `BootId.current` (`frontdoor/FrontDoor.kt`): the library's `sharedBoot`, which shared reading, its evidence writer and voice bookmark turns use, and the evidence writer's default. Without it, each start makes a random ID as before. S20 doesn't use it: the `ai-sweep` switch below covers it.
+   - **An invalidate route, `POST /internal/invalidate`**, mounted only when `WORDPERCH_INTERNAL_SECRET` is set (32 to 512 visible ASCII characters). The front door makes the secret at each start and never passes `/internal/` through. The route sits outside `WORDPERCH_BASE_PATH` and `/api/v2`, so it isn't in the contract, and API keys, reader permissions and rate limits don't apply to it. The secret goes in the `X-WordPerch-Internal` header, compared in constant time. A request without it, with another one or with another method gets the same `404` as a path that doesn't exist. The body is `{"scopes": [...], "reader": "...", "book": "..."}`. Every scope is checked before any applies. The answer is `204`; `400` with `invalid_scope`, `invalid_request` or `reader_required`; or `500` with `invalidate_failed` when a scope failed, after the others applied, so the front door tries again. The scopes:
      - `identity`: `IdentityProvider.reload()`;
-     - `library`: rebuild `LibrarySetup.active`;
-     - `catalog`: raise `Catalog.version`;
+     - `library`: `LibrarySetup.rebuild()`, which opens every library again as the database lists them, the first one included;
+     - `catalog`: raises `Catalog.version`;
      - `accounts`: `LibrarySetup.refreshAccounts()`;
-     - `study`: `clearStudyMemory(reader, book)`;
-     - `plugins`: `PluginHost.reconcile()`;
-   - **single-runner switches** for Kotlin's background work, on by default:
-     - the provider session round (S3);
-     - catalogue syncs (S7);
-     - the job queue (S14);
-     - push (S15) and automations (S16);
-     - Home editions (S17);
-     - the AI task sweep (S20);
-     - the device-code refresh (S25).
+     - `study`: `clearStudyMemory(reader, book)` on the library served; `reader` is required, and without `book` it clears all the reader's books;
+     - `plugins`: `PluginHost.reconcile()`.
+   - **Single-runner switches, `WORDPERCH_KOTLIN_OFF`**: a comma-separated list of the runners Kotlin leaves to the front door. An unknown name stops the server.
+     - `provider-sessions`: the one-minute `ProviderSessions` round (S3);
+     - `catalog-sync`: catalogue syncs. A reader's request starts none, and the job queue doesn't run the `catalog_sync` kind (S7);
+     - `jobs`: the job queue's `recover()` at start and its runs. Kotlin still records and controls jobs (S14);
+     - `push`: the push round (S15);
+     - `automations`: the automation delivery round (S16);
+     - `home-editions`: the hourly Home edition build, and the build after the owner turns the model on. Home still saves the rules' edition for a day it lacks (S17);
+     - `ai-sweep`: the sweep that fails every queued or running AI task when Kotlin first opens them (S20);
+     - `device-code`: the one-minute device-code refresh sweep. A request Kotlin serves still refreshes a token that is due (S25).
 
    `PRAGMA data_version` doesn't replace the hooks: it is per connection, and Kotlin's own pooled connections change it too.
 2. **Turn a runner off in the same Preview build that starts it in Rust.** A loop must never run in both processes, even briefly.
