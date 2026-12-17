@@ -1,0 +1,226 @@
+import 'data/offline/platform_store.dart';
+import 'data/offline/storage.dart';
+import 'native/account_preview.dart';
+import 'native/background_inbox.dart';
+import 'data/reading_settings.dart';
+import 'reader/device_style.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'native/server_field.dart';
+import 'reader/i18n/language.dart';
+import 'reader/server_step.dart';
+import 'reader/television.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'data/api.dart';
+import 'data/native_session.dart';
+import 'kit.dart';
+import 'native/installation.dart';
+import 'reader/application.dart';
+
+@pragma('vm:entry-point')
+Future<void> checkInbox() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await pollInbox();
+}
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const NativeReader());
+}
+
+class NativeReader extends StatefulWidget {
+  const NativeReader({super.key});
+  @override
+  State<NativeReader> createState() => _NativeReader();
+}
+
+class _NativeReader extends State<NativeReader> {
+  final installations = Installations(
+    Vault(),
+    allowLoopback: kDebugMode,
+    householdTv:
+        kReleaseMode &&
+        defaultTargetPlatform == TargetPlatform.android &&
+        const bool.fromEnvironment('WORDPERCH_HOUSEHOLD_TV'),
+  );
+  final server = TextEditingController();
+  Api? api;
+  String? waiting;
+  DeviceStyle? style;
+  bool tv = false, busy = true, locked = false;
+  String Function(ReaderStrings)? error;
+  @override
+  void initState() {
+    super.initState();
+    restore();
+  }
+
+  @override
+  void dispose() {
+    style?.dispose();
+    server.dispose();
+    super.dispose();
+  }
+
+  Api buildApi(Uri address) => Api(
+    address,
+    client: http.Client(),
+    isDisplay: tv,
+    personal: accountPreview(address, tv: tv),
+    cookies: NativeSession(address.origin, installations.vault),
+  );
+  Future<void> restore() async {
+    if (!busy) {
+      setState(() {
+        busy = true;
+        error = null;
+        locked = false;
+      });
+    }
+    try {
+      final install = await installations.restore();
+      if (!mounted) return;
+      style ??= DeviceStyle(await ReadingSettings.open(null));
+      if (!mounted) return;
+      tv = install.tv;
+      if (tv) {
+        FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.alwaysTraditional;
+      }
+      if (install.server != null) {
+        server.text = install.server.toString();
+        api = buildApi(install.server!);
+      }
+    } catch (_) {
+      locked = true;
+      error = (w) => w.optionsStatusStorage;
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> connect() async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    Uri? address;
+    try {
+      address = installations.entered(server.text, tv: tv);
+      final link = await setupLink(address, http.Client());
+      if (!mounted) return;
+      if (link != null) {
+        if (waiting != null) error = (w) => w.setupFinishWebNotYet;
+        waiting = link;
+        return;
+      }
+      // Manual reconnection must not restore the previous reader's offline
+      // identity. Keep their book files and queued work under the original key.
+      if (platformStore() case final store?) await rememberOwner(store, null);
+      await installations.remember(address);
+      if (!mounted) return;
+      waiting = null;
+      api = buildApi(address);
+    } on FormatException {
+      error = (w) => w.appConnectEnterAddress;
+    } on ApiFailure catch (e) {
+      error = (w) => e.status == 0
+          ? w.appConnectUnreachable(address)
+          : w.appConnectNotWordperch;
+    } catch (_) {
+      error = (w) => w.optionsStatusStorage;
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> change() async {
+    try {
+      await installations.vault.write(api!.server.origin, null);
+      await installations.remember(null);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          api = null;
+          locked = true;
+          error = (w) => w.optionsStatusStorage;
+        });
+      }
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        api = null;
+        server.clear();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (api case final client?) {
+      return ReaderApplication(client, style: style, changeServer: change);
+    }
+    final tones = style?.tones ?? Tones.dark;
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      supportedLocales: readerLocales,
+      locale: languageLocale(style?.language ?? deviceLanguage),
+      localizationsDelegates: const [
+        ReaderStringsDelegate(),
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      theme: readerTheme(tones),
+      builder: (_, child) => StyleScope(
+        style,
+        child: AccessibleInterface(
+          ToneScope(tones, child: tv ? Television(child: child!) : child!),
+        ),
+      ),
+      home: Scaffold(
+        body: SafeArea(child: Builder(builder: entry)),
+      ),
+    );
+  }
+
+  Widget entry(BuildContext context) {
+    final w = context.words;
+    if (busy && style == null && !locked) {
+      return Center(
+        child: CircularProgressIndicator(semanticsLabel: w.appLoading),
+      );
+    }
+    if (waiting case final link?) {
+      return FinishOnWeb(
+        tv: tv,
+        link: link,
+        retry: connect,
+        busy: busy,
+        problem: error?.call(w),
+        another: () => setState(() {
+          waiting = null;
+          error = null;
+        }),
+      );
+    }
+    return ServerStep(
+      tv: tv,
+      title: w.setupConnectTitle,
+      body: w.setupConnectBody,
+      content: ServerField(server, tv: tv, go: busy || locked ? null : connect),
+      problem: error?.call(w),
+      button: locked
+          ? w.commonTryAgain
+          : busy
+          ? w.setupConnecting
+          : w.setupContinue,
+      submit: busy
+          ? null
+          : locked
+          ? restore
+          : connect,
+    );
+  }
+}

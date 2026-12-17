@@ -1,0 +1,124 @@
+import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
+import 'package:flutter/material.dart';
+import '../../data/api.dart';
+import '../../domain/chat_history.dart';
+import '../../kit.dart';
+import '../components.dart';
+
+class ChatRow extends StatelessWidget {
+  const ChatRow(
+    this.thread,
+    this.task,
+    this.now, {
+    required this.open,
+    required this.menu,
+    super.key,
+  });
+  final ChatSummary thread;
+  final Json? task;
+  final int now;
+  final VoidCallback open, menu;
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context), tv = d.couch;
+    final book = thread.book;
+    final line = thread.line(task, now);
+    return Row(
+      children: [
+        Expanded(
+          child: Press(
+            '${thread.title}, $line${book == null ? '' : ', $book'}',
+            open,
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: tv ? 28 : 12,
+                vertical: tv ? 20 : 12,
+              ),
+              child: Row(
+                spacing: tv ? 20 : 12,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 3,
+                      children: [
+                        Row(
+                          spacing: 8,
+                          children: [
+                            if (thread.live != null)
+                              SizedBox.square(
+                                dimension: tv ? 22 : 14,
+                                child: const CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            Expanded(
+                              child: text(
+                                thread.title,
+                                tv ? 30 : 17,
+                                bold: true,
+                                lines: 1,
+                              ),
+                            ),
+                          ],
+                        ),
+                        text(
+                          line,
+                          tv ? 24 : 14,
+                          color: task?['status'] == 'queued' ? gold : muted,
+                          lines: 1,
+                        ),
+                        if (d.mobile && book != null)
+                          text(book, 13, color: muted, lines: 1),
+                      ],
+                    ),
+                  ),
+                  if (!d.mobile && book != null)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: tv ? 360 : 200),
+                      child: text(book, tv ? 24 : 13, color: muted, lines: 1),
+                    ),
+                ],
+              ),
+            ),
+            radius: tv ? 24 : 14,
+          ),
+        ),
+        if (!tv)
+          circle(
+            'More for ${thread.title}',
+            Icons.more_horiz,
+            menu,
+            flat: true,
+          ),
+      ],
+    );
+  }
+}
+
+enum ThreadAction { pin, delete }
+
+Future<ThreadAction?> chatOptions(BuildContext context, ChatSummary t) {
+  return showPanel<ThreadAction>(
+    context,
+    Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(header: true, child: text(t.title, 19, bold: true, lines: 2)),
+        gap(12),
+        ListTile(
+          leading: const Icon(Icons.push_pin_outlined),
+          title: Text(t.pinned ? context.words.aiUnpin : context.words.aiPin),
+          onTap: () => Navigator.pop(context, ThreadAction.pin),
+        ),
+        ListTile(
+          leading: const WpGlyph(Icons.close),
+          title: Text(context.words.aiDeleteChat),
+          textColor: Theme.of(context).colorScheme.error,
+          onTap: () => Navigator.pop(context, ThreadAction.delete),
+        ),
+      ],
+    ),
+  );
+}

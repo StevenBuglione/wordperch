@@ -1,0 +1,159 @@
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/domain/chat_history.dart';
+import 'package:wordperch_playground/presets.dart';
+import 'package:wordperch_playground/reader/application.dart';
+import 'library_test.dart' show click;
+import 'reader_models_test.dart' show ok, models;
+import 'reader_ui_test.dart' show fixture;
+import 'review_test.dart' show button;
+
+const saved = {
+  'id': 'ferry',
+  'mode': 'ask',
+  'title': 'The crossing',
+  'book': 'test',
+  'bookTitle': 'The Lantern',
+  'updatedAt': 1234,
+};
+void main() {
+  test('Chats use Kotlin ordering, date boundaries and task status', () {
+    const day = 86400000;
+    final groups = chatGroups([
+      {...saved, 'archived': true},
+      for (final i in [7, 0, 6, 1, 2]) {...saved, 'updatedAt': (8 - i) * day},
+      {...saved, 'pinned': true},
+    ], 8 * day + 100);
+    expect(groups.keys, [
+      'Pinned',
+      'Today',
+      'Yesterday',
+      'This week',
+      'Earlier',
+    ]);
+    expect(groups['This week']!.map((r) => r.updated), [6 * day, 2 * day]);
+    expect(groups['Earlier'], hasLength(1));
+    final row = groups['Pinned']!.single;
+    expect(row.line({'status': 'queued'}, 0), 'Ask · waiting');
+    expect(
+      row.line({'status': 'running', 'startedAt': 100}, 65400),
+      'Ask · writing 1:05',
+    );
+  });
+  for (final d in Display.values) {
+    testWidgets('reopen, review scope and return to Chats on ${d.name}', (
+      t,
+    ) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(d.w, d.h);
+      addTearDown(t.view.reset);
+      final requests = <String>[];
+      final writes = <Json>[];
+      final catalog = models();
+      ((catalog['accounts'] as List).first['models'] as List).last['free'] =
+          false;
+      final api = fixture(
+        tv: d.couch,
+        intercept: (r) async {
+          final p = r.url.path;
+          if (!p.contains('/ai/')) return null;
+          requests.add(p);
+          if (p.endsWith('/tasks')) return http.Response('', 404);
+          if (r.method != 'GET') writes.add(jsonDecode(r.body) as Json);
+          if (p.endsWith('/threads')) {
+            return ok({
+              'threads': [saved],
+            });
+          }
+          if (p.endsWith('/models')) return ok(catalog);
+          if (p.endsWith('/threads/ferry')) {
+            return ok({
+              'thread': saved,
+              'messages': [
+                {
+                  'id': 'm',
+                  'role': 'reader',
+                  'context': [
+                    {
+                      'kind': 'book',
+                      'book': 'test',
+                      'upToChapter': 4,
+                      'label': 'Chapter 4',
+                    },
+                  ],
+                  'parts': [
+                    {'type': 'text', 'text': 'Where is the boat?'},
+                  ],
+                },
+                {
+                  'id': 'n',
+                  'role': 'assistant',
+                  'parts': [
+                    {'type': 'text', 'text': 'On the river.'},
+                  ],
+                },
+              ],
+            });
+          }
+          if (p.endsWith('/ferry/messages')) return ok({'thread': saved});
+          throw StateError('Unexpected request $p');
+        },
+      );
+      await t.pumpWidget(ReaderApplication(api));
+      await t.pumpAndSettle();
+      await click(t, 'Chats');
+      expect(
+        button('More for The crossing'),
+        d.couch ? findsNothing : findsOneWidget,
+      );
+      await click(t, 'The crossing, Ask, The Lantern');
+      expect(find.text('On the river.'), findsOneWidget);
+      final label = 'The Lantern · up to ${d.couch ? 'Ch.' : 'Chapter'} 4';
+      expect(find.text(label), findsOneWidget);
+      expect(writes, isEmpty);
+      if (d.couch) {
+        await click(t, 'Ask a follow-up');
+      } else {
+        await t.tap(find.byTooltip('Don’t include $label'));
+        await t.pumpAndSettle();
+        expect(find.text(label), findsNothing);
+        await t.enterText(find.byType(TextField).last, '@');
+        await t.pumpAndSettle();
+        expect(find.text('Model for this chat'), findsOneWidget);
+        await t.tap(find.byTooltip('Close').last);
+        await t.pumpAndSettle();
+        if (d.short) {
+          t.view.viewInsets = const FakeViewPadding(bottom: 278);
+          await t.pumpAndSettle();
+        }
+      }
+      expect(writes, isEmpty);
+      await t.enterText(find.byType(TextField).last, 'Which river?');
+      await t.pumpAndSettle();
+      await t.testTextInput.receiveAction(TextInputAction.send);
+      await t.pumpAndSettle();
+      final message = writes.single;
+      expect(message['text'], 'Which river?');
+      if (d.couch) {
+        expect((message['context'] as List).single['upToChapter'], 4);
+        expect(requests.every((p) => p.startsWith('/api/v2/display/')), isTrue);
+      } else {
+        expect(message['context'], isEmpty);
+      }
+      t.view.resetViewInsets();
+      await t.pumpAndSettle();
+      if (d.couch) {
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+      } else {
+        await click(t, 'Back');
+      }
+      expect(find.text('The crossing'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.pumpAndSettle();
+    });
+  }
+}

@@ -1,4 +1,4 @@
-// The typed WordPerch API client the Compose apps share: session, catalog, reading and plugin views.
+// Typed API client used by the server contract tests.
 plugins {
     id("wordperch.kmp")
     alias(libs.plugins.kotlin.serialization)

@@ -1,0 +1,124 @@
+"""Browser navigation on a synthetic library. No user or provider data."""
+from urllib.parse import quote
+
+from playwright.sync_api import expect, sync_playwright
+from flutter_reader import accessible, button, click, reading_server
+
+
+def verify(browser, width, height):
+    with reading_server(flutter=True) as (wp, book):
+        page = browser.new_page(viewport=dict(width=width, height=height))
+        page.set_default_timeout(9000)
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)[:120]))
+        reader = wp.origin + "/reader/"
+        item = "#/book/" + quote(book, safe="")
+        reading = "#/reader/" + quote(book, safe="")
+
+        def at(fragment):
+            expect(page).to_have_url(reader + fragment)
+
+        def back():
+            page.evaluate("history.back()")
+            page.wait_for_timeout(540)
+
+        def forward():
+            page.evaluate("history.forward()")
+            page.wait_for_timeout(540)
+
+        try:
+            page.goto(reader + "?signin=oidc_state_invalid")
+            accessible(page)
+            page.wait_for_function("""() => [...document.querySelectorAll('flt-semantics')].some(
+                node => (node.getAttribute('aria-label') || node.innerText || '').includes('That sign-in expired'))""")
+            assert "oidc_state_invalid" not in page.url
+            page.goto("about:blank")
+            page.goto(reader + item)
+            accessible(page)
+            click(page, "Use a Kavita API key")
+            page.get_by_role("textbox", name="Kavita API key").click()
+            page.keyboard.type("synthetic-reader")
+            click(page, "Sign in")
+            click(page, "Start reading")
+            expect(button(page, "Start" if width < 900 else "Start reading")).to_be_visible()
+            at(item)
+            click(page, "Start" if width < 900 else "Start reading")
+            expect(button(page, "Reading mode")).to_be_visible()
+            at(reading)
+            click(page, "Reading mode")
+            expect(button(page, "Focus")).to_be_visible()
+            back()
+            expect(button(page, "Focus")).to_have_count(0)
+            expect(button(page, "Reading mode")).to_be_visible()
+            at(reading)
+            back()
+            expect(button(page, "Book actions")).to_be_visible()
+            at(item)
+            forward()
+            expect(button(page, "Reading mode")).to_be_visible()
+            at(reading)
+            click(page, "Close book")
+            at(item)
+            click(page, "Back")
+            at("#/")
+            click(page, "Library")
+            at("#/library")
+            click(page, "The Lantern")
+            at(item)
+            back()
+            at("#/library")
+            back()
+            at("#/")
+            forward()
+            at("#/library")
+            # Enter a fresh hash while the reader is saving its checkpoint.
+            # The tab must appear even with a detail route beneath the reader.
+            click(page, "The Lantern")
+            click(page, "Start" if width < 900 else "Start reading")
+            expect(button(page, "Reading mode")).to_be_visible()
+            page.goto(reader + "#/notebook")
+            at("#/notebook")
+            expect(button(page, "Chapter 1 The Lantern")).to_be_visible()
+            page.reload()
+            accessible(page)
+            expect(button(page, "Chapter 1 The Lantern")).to_be_visible()
+            at("#/notebook")
+            back()
+            at("#/")
+            page.goto(reader + "#/search?q=Lantern")
+            at("#/search/Lantern")
+            expect(button(page, "The Lantern")).to_be_visible()
+            page.wait_for_function("localStorage.getItem('wordperch.search.recent') === 'Lantern'")
+            click(page, "The Lantern")
+            at(item)
+            back()
+            at("#/search/Lantern")
+            expect(button(page, "The Lantern")).to_be_visible()
+            page.goto(reader + "#/search")
+            expect(button(page, "Lantern")).to_be_visible()
+            click(page, "Clear")
+            page.wait_for_function("localStorage.getItem('wordperch.search.recent') === null")
+            page.goto(reader + "#/settings/accessibility")
+            expect(page.get_by_role("heading", name="Accessibility")).to_be_visible()
+            bold = page.get_by_role("switch", name="Bold text", exact=False)
+            loose = page.get_by_role("checkbox", name="Loose", exact=True)
+            bold.click()
+            loose.click()
+            expect(bold).to_be_checked()
+            expect(loose).to_be_checked()
+            page.reload()
+            accessible(page)
+            expect(bold).to_be_checked()
+            expect(loose).to_be_checked()
+            assert page.evaluate("localStorage.getItem('wordperch.a11y.bold')") == "on"
+            assert page.evaluate("localStorage.getItem('wordperch.reader.letters')") == "loose"
+            assert not errors, errors
+            print(browser.browser_type.name, "deep links, Back, Forward, overlay, tabs, accessibility and reload passed", flush=True)
+        finally:
+            page.context.close()
+
+
+if __name__ == "__main__":
+    with sync_playwright() as p, p.chromium.launch() as chrome, p.webkit.launch() as webkit:
+        verify(chrome, 1440, 900)
+        verify(webkit, 402, 874)

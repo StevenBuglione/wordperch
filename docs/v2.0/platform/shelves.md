@@ -69,6 +69,6 @@ Shelves add no search or paging of their own. They're a condition and an order o
   - profile deletion.
 
   The upgrade walk, the OpenAPI contract and the failure-status map cover the rest.
-- UI: [`ShelvesTextTest`](../../../ui/screens/src/commonTest/kotlin/wordperch/ui/screens/ShelvesTextTest.kt) covers the editor's values, its problems, the rule summaries and where shelf rows go on Home.
+- UI: [`ShelvesTextTest`](https://github.com/StevenBuglione/wordperch/blob/db864662113a2885e69f3836181da25b6b8e7a00/ui/screens/src/commonTest/kotlin/wordperch/ui/screens/ShelvesTextTest.kt) covers the editor's values, its problems, the rule summaries and where shelf rows go on Home.
 - Renders: `shelves`, `shelves-arrange`, `shelf-collection`, `shelf-shared`, `shelf-smart`, `shelf-smart-edit`, `shelf-new-collection`, `shelf-arrange`, `home-shelves` and `book-menu-collections`, at phone, phone landscape, tablet, TV and web. A TV has no editing scenes.
 - All test data is synthetic.

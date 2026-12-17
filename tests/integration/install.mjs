@@ -206,8 +206,22 @@ try {
 
   const shell = await webRequest(base + '/reader/')
   assert.equal(shell.status, 200)
-  assert.match(shell.data.toString(), /wordperch\.js/)
-  assert.match(shell.data.toString(), /manifest\.webmanifest/)
+  const html = shell.data.toString()
+  assert.match(html, /name="wordperch-flutter-reader" content="1"/)
+  assert.match(html, /name="wordperch-shell" content="[0-9a-f]{64}"/)
+  assert.doesNotMatch(html, /wordperch\.js|wordperch-flutter-voice-lab/)
+  for (const file of ['startup.js', 'flutter_bootstrap.js', 'main.dart.js', 'canvaskit/canvaskit.wasm']) {
+    const asset = await webRequest(base + '/reader/' + file)
+    assert.equal(asset.status, 200, file)
+    assert.ok(asset.data.length, file)
+    if (file.endsWith('.wasm')) {
+      assert.equal(asset.data.readUInt32BE(0), 0x0061736d, file)
+    } else {
+      assert.match(asset.headers['content-type'], /javascript/, file)
+      assert.ok(!['wpSelect', 'wpVoice', 'wpReview'].some(marker => asset.data.includes(marker)), file)
+    }
+  }
+  assert.match(html, /manifest\.webmanifest/)
   const recovery = compose('exec', '-T', 'wordperch', 'wordperch', 'admin', 'recover')
   const {cookie: owner} = await api('setup/claim', {body: {code: recovery, name: 'Fixture Owner'}, status: 201})
   assert.ok(owner)

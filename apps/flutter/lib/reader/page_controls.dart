@@ -1,0 +1,354 @@
+import '../ui/wp_glyph.dart';
+import 'focus/progress.dart';
+import 'page_icons.dart';
+import 'package:flutter/material.dart';
+import '../data/catalog.dart';
+import '../kit.dart';
+import 'page_heading.dart';
+import 'page_modes.dart';
+import 'components.dart';
+import 'device_style.dart';
+import 'display_options.dart';
+import 'i18n/language.dart';
+import 'library_session.dart';
+import 'page_timeline.dart';
+import 'places.dart';
+import 'reading_session.dart';
+import 'reading_tools.dart';
+
+/// Page mode on phone, tablet and desktop. Keep the passage mounted in a
+/// fixed rectangle while showing controls, so a tap never causes reflow.
+class PageControls extends StatelessWidget {
+  const PageControls(
+    this.session,
+    this.book,
+    this.r,
+    this.places, {
+    required this.expanded,
+    required this.hide,
+    required this.reveal,
+    required this.back,
+    required this.find,
+    required this.contents,
+    required this.account,
+    required this.talk,
+    required this.ask,
+    required this.about,
+    required this.notebook,
+    required this.child,
+    super.key,
+  });
+  final LibrarySession session;
+  final CatalogBook book;
+  final ReadingSession r;
+  final Places places;
+  final bool expanded;
+  final VoidCallback hide, reveal, back, find, contents;
+  final VoidCallback? ask, about, notebook;
+  final Future<String?> account;
+  final ValueChanged<String> talk;
+  final Widget child;
+
+  Future<void> more(BuildContext context) async {
+    final words = context.words;
+    final saved = places.here(r) != null;
+    final options = <(IconData, String, VoidCallback)>[
+      (Icons.search, words.clientFindInBook, find),
+      (
+        saved ? Icons.bookmark : Icons.bookmark_border,
+        saved ? words.readerRemoveBookmark : words.clientAddBookmark,
+        () async {
+          await places.toggle(r);
+          if (context.mounted && places.error != null) {
+            toast(context, humanError(places.error!));
+          }
+        },
+      ),
+      if (session.reader.canAsk)
+        (
+          Icons.auto_awesome_outlined,
+          words.settingsXray,
+          () => ReadingTools(session, book, r).xray(context),
+        ),
+      if (notebook != null) (Icons.edit_note, words.readerNotebook, notebook!),
+      if (about != null)
+        (Icons.menu_book_outlined, words.readerAboutBook, about!),
+    ];
+    final choice = await showPanel<int>(
+      context,
+      Builder(
+        builder: (c) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, item) in options.indexed)
+              ListTile(
+                leading: WpGlyph(item.$1),
+                title: Text(item.$2),
+                onTap: () => Navigator.pop(c, i),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (context.mounted && choice != null) {
+      hide();
+      options[choice].$3();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context), words = context.words;
+    final settings = StyleScope.of(context)?.settings.chrome;
+    final progress =
+        settings?.enabled('playerProgress', fallback: false) ?? false;
+    final ink = pageInk(r);
+    void open(VoidCallback run) {
+      hide();
+      run();
+    }
+
+    Widget display({required bool quiet}) => pageButton(
+      words.settingsDisplay,
+      PageIcon.type,
+      () => open(() => ReadingTools(session, book, r).display(context)),
+
+      tint: quiet ? ink : Colors.white,
+    );
+    Widget quietBar() => Padding(
+      padding: EdgeInsets.symmetric(horizontal: d.mobile ? 10 : 32),
+      child: Row(
+        children: [
+          pageButton(
+            words.clientCloseBook,
+            PageIcon.chevronLeft,
+            back,
+            tint: ink,
+          ),
+          gap(10),
+          Expanded(
+            child: PageHeading(session, book, r, quiet: true, about: about),
+          ),
+          if (!d.mobile) ...[
+            pageButton(
+              words.clientFindInBook,
+              PageIcon.search,
+              find,
+
+              tint: ink,
+            ),
+            pageButton(
+              words.readerContents,
+              PageIcon.list,
+              contents,
+
+              tint: ink,
+            ),
+            BookmarkButton(places, r, quiet: true),
+          ],
+          display(quiet: true),
+        ],
+      ),
+    );
+    final short = d.h < 510, compact = d.w < 660;
+    final slim =
+        short ||
+        d.h < 620 ||
+        settings?.enabled('compactPlayer', fallback: false) == true;
+    final stacked = d.w < 520 || !short && d.h > d.w && d.w < 820;
+    final below = stacked && !short;
+    final margin = short
+        ? 22.0
+        : compact
+        ? 24.0
+        : (d.w * .052).clamp(24.0, 100.0);
+    final upper = ((short ? 52 : 72) / d.h).clamp(.04, .2);
+    final background = Tones.of(context).canvas;
+    final actions = PageActions(
+      ask: ask,
+      account: account,
+      hide: hide,
+      contents: contents,
+      talk: talk,
+      below: below,
+      slim: slim,
+    );
+    final top = (MediaQuery.textScalerOf(context).scale(16) * 2.4 + 16).clamp(
+      58.0,
+      108.0,
+    );
+    final side = d.mobile ? 24.0 : 32.0;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ExcludeFocus(
+          excluding: expanded,
+          child: ExcludeSemantics(
+            excluding: expanded,
+            child: Padding(
+              padding: EdgeInsets.only(top: top, bottom: progress ? 68 : 45),
+              child: GestureDetector(
+                excludeFromSemantics: true,
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (e) {
+                  final x = e.globalPosition.dx / d.w;
+                  if (r.look.paged && (x < .22 || x > .78)) {
+                    r.turnPage?.call(x > .78);
+                  } else {
+                    reveal();
+                  }
+                },
+                child: child,
+              ),
+            ),
+          ),
+        ),
+        if (!expanded) ...[
+          Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(height: top, child: quietBar()),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: side),
+              child: PageTimeline(r, showLabel: progress, open: reveal),
+            ),
+          ),
+        ] else
+          TweenAnimationBuilder<double>(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            tween: Tween(begin: 0, end: 1),
+            builder: (c, f, v) => Opacity(opacity: f, child: v),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTap: hide,
+                  onVerticalDragEnd: (v) {
+                    if ((v.primaryVelocity ?? 0) > 125) hide();
+                  },
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          background,
+                          background.withValues(alpha: .95),
+                          background.withValues(alpha: 0),
+                          background.withValues(alpha: 0),
+                          background.withValues(alpha: .97),
+                          background,
+                        ],
+                        stops: [
+                          0,
+                          upper,
+                          upper * 1.6,
+                          .44,
+                          stacked && !slim ? 0.68 : 0.76,
+                          1,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.topCenter,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: compact ? 12 : margin - 10,
+                      vertical: compact || short ? 8 : 20,
+                    ),
+                    child: Row(
+                      children: [
+                        pageButton(
+                          words.clientCloseBook,
+                          PageIcon.chevronLeft,
+                          back,
+                        ),
+                        Expanded(child: PageModes(r, hide)),
+                        pageButton(
+                          words.readerChromeMore,
+                          PageIcon.ellipsis,
+                          () => more(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    margin,
+                    compact || short ? 65 : 88,
+                    margin,
+                    short
+                        ? 8
+                        : compact
+                        ? 16
+                        : (d.h * .055).clamp(8.0, 62.0),
+                  ),
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: GestureDetector(
+                      onVerticalDragEnd: (v) {
+                        if ((v.primaryVelocity ?? 0) > 125) hide();
+                      },
+                      child: SingleChildScrollView(
+                        primary: false,
+                        child: ProgressControls(
+                          r,
+                          (toggle, hideInfo) => Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: PageHeading(
+                                      session,
+                                      book,
+                                      r,
+                                      quiet: false,
+                                    ),
+                                  ),
+                                  if (!below) ...[
+                                    Expanded(
+                                      child: Align(
+                                        alignment: Alignment.centerRight,
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: actions,
+                                        ),
+                                      ),
+                                    ),
+                                    gap(12),
+                                  ],
+                                  display(quiet: false),
+                                ],
+                              ),
+                              PageTimeline(
+                                r,
+                                showLabel: progress,
+                                toggleInfo: toggle,
+                                hideInfo: hideInfo,
+                              ),
+                              if (below) ...[gap(slim ? 6 : 16), actions],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}

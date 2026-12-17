@@ -3,8 +3,11 @@ import pathlib
 import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/dev"))
 import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no keyring (#163).
+import os
 from pathlib import Path
 import runpy
+import shutil
+import subprocess
 import socket
 import tempfile
 import unittest
@@ -36,6 +39,71 @@ class DevStackPortTest(unittest.TestCase):
             self.assertNotIn(household, guide)
         self.assertIn("http://127.0.0.1:18791/reader/", guide)
         self.assertIn("reverse tcp:18791 tcp:18791", guide)
+
+    def test_production_bundle_selection_is_explicit(self):
+        reader = self.stack["reader_build"]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            kotlin = root / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
+            kotlin.mkdir(parents=True)
+            (kotlin / "wordperch.js").write_text("Kotlin")
+            module = root / "apps/web-kmp/build.gradle.kts"
+            module.touch()
+
+            flutter = root / "apps/flutter"
+            (flutter / "tool").mkdir(parents=True)
+            (flutter / "tool/offline_shell.py").symlink_to(ROOT / "apps/flutter/tool/offline_shell.py")
+            web = flutter / "build/reader"
+            self.assertEqual(reader(root, recover=True), web)
+            # A missing or incomplete Flutter build must never fall back to Kotlin.
+            with self.assertRaisesRegex(SystemExit, "flutter-reader"):
+                reader(root)
+            web.mkdir(parents=True)
+            (web / "main.dart.js").write_text("preview")
+            # Even when old files survive switching branches, serve only a complete reader.
+            with self.assertRaisesRegex(SystemExit, "flutter-reader"):
+                reader(root)
+            module.unlink()
+            with self.assertRaisesRegex(SystemExit, "flutter-reader"):
+                reader(root)
+            env = self.stack["server_env"](web, root / "state")
+            self.assertEqual(env["WORDPERCH_WEB_DIR"], str(web))
+            self.assertEqual(env["WORDPERCH_BIND_ADDRESS"], "127.0.0.1")
+
+    def test_desktop_packages_choose_flutter_without_the_old_module(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            dev = root / "tools/dev"
+            dev.mkdir(parents=True)
+            (root / "apps/web-kmp/build").mkdir(parents=True)
+            # Exercise argument parsing and inspect the generated launchers.
+            # No compilers, package managers or provider programs run here.
+            for name in ("python3", "nix", "java", "secret-tool", "xdg-open", "gradlew",
+                         "flutter-reader", "flutter-approval", "flutter-approval-linux"):
+                tool = dev / name
+                tool.write_text('#!/bin/sh\necho "$0 $*" >> calls\n')
+                tool.chmod(0o755)
+            (root / "gradlew").symlink_to(dev / "gradlew")
+            env = dict(PATH=str(dev) + os.pathsep + os.environ["PATH"], WP_PACKAGE_SHELL="1")
+            for name, args in (("personal-desktop", ["--explain"]), ("reader-preview", []), ("voice-preview", [])):
+                script = dev / ("package-" + name)
+                shutil.copy(ROOT / "tools/dev" / script.name, script)
+                subprocess.run(["bash", script, *args], cwd=root, env=env, check=True, capture_output=True)
+            calls = (root / "calls").read_text()
+            self.assertNotIn(":apps:web-kmp", calls)
+            self.assertEqual(calls.count("tools/dev/flutter-reader"), 3)
+            self.assertIn("tools/dev/flutter-reader --voice-lab", calls)
+            personal = root / "apps/connector/build/personal-flutter-explain/wordperch-personal"
+            self.assertIn("wordperch.connector.PassageWindowKt", personal.read_text())
+            build = root / "apps/flutter/build"
+            voice = build / "voice-desktop/wordperch-voice"
+            self.assertIn("--try-sample --flutter", voice.read_text())
+            readers = sorted((build / "reader-preview").glob("*.desktop"))
+            self.assertEqual(len(readers), 4)
+            for desktop in readers:
+                script = desktop.with_suffix("")
+                self.assertIn("--flutter", script.read_text())
+                self.assertNotIn("--chatgpt", script.read_text())
 
     def test_refuses_household_port_when_household_is_configured(self):
         port_problem = self.stack["port_problem"]

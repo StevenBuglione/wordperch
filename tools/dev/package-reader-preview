@@ -3,21 +3,26 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
-tools/dev/gradlew --console=plain -PwordperchApproval=true :apps:web-kmp:verifyWebDistribution
-tools/dev/gradlew --console=plain :apps:web-kmp:verifyWebDistribution :apps:connector:test :apps:connector:labClasses :apps:connector:installDist :services:server:distZip
-target="$root/apps/connector/build/reader-preview"
+if [[ $# -eq 0 ]]; then set -- --flutter; fi
+modes=(highlight practice companion notes-practice)
+case "$*" in
+  --flutter)
+    tools/dev/gradlew --console=plain :apps:connector:test :apps:connector:labClasses :apps:connector:installDist :services:server:distZip
+    tools/dev/flutter-reader
+    tools/dev/flutter-approval
+    target="$root/apps/flutter/build/reader-preview"
+    ;;
+  *) echo "usage: tools/dev/package-reader-preview [--flutter]" >&2; exit 2 ;;
+esac
 mkdir -p "$target"
 nix build --out-link "$target/python" --impure --expr 'let pkgs = (builtins.getFlake "nixpkgs").legacyPackages.${builtins.currentSystem}; in pkgs.python3.withPackages (ps: [ps.playwright])'
 nix build --out-link "$target/jdk" nixpkgs#jdk17
 nix build --out-link "$target/keyring" nixpkgs#libsecret
-for mode in highlight practice companion chatgpt notes-practice notes-chatgpt; do
+for mode in "${modes[@]}"; do
     path="$target/wordperch-$mode"
     if [[ $mode == notes-practice ]]; then
         title="WordPerch Notes Model Practice"
         comment="Choose between simulated models for a sample note"
-    elif [[ $mode == notes-chatgpt ]]; then
-        title="WordPerch Notes with ChatGPT"
-        comment="Review one fictional highlight before using your ChatGPT plan"
     elif [[ $mode == highlight ]]; then
         title="WordPerch Notes Practice"
         comment="Explain a sample highlight on this computer without signing in"
@@ -27,16 +32,13 @@ for mode in highlight practice companion chatgpt notes-practice notes-chatgpt; d
     elif [[ $mode == practice ]]; then
         title="WordPerch Explain Practice"
         comment="Review a sample request without signing in"
-    else
-        title="WordPerch Explain Preview"
-        comment="Try one fictional passage using your ChatGPT plan"
     fi
     {
         printf '#!%s\n' "$(command -v bash)"
         printf 'cd %q || exit 1\n' "$root"
         printf 'unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS JDK_JAVA_OPTIONS CLASSPATH\n'
         printf 'export PATH=%q:%q:$PATH\n' "$target/jdk/bin" "$target/keyring/bin"
-        printf '%q -I tools/dev/reader_approval.py --%s || notify-send "WordPerch" "Preview ended early. Check connected apps if you granted access."\n' "$target/python/bin/python3" "$mode"
+        printf '%q -I tools/dev/reader_approval.py --%s %s || notify-send "WordPerch" "Preview ended early. Check connected apps if you granted access."\n' "$target/python/bin/python3" "$mode" "${1:-}"
     } >"$path"
     chmod 755 "$path"
     cat >"$path.desktop" <<DESKTOP
@@ -45,7 +47,7 @@ Type=Application
 Name=$title
 Comment=$comment
 Exec="$path"
-Icon=$root/apps/web-kmp/src/wasmJsMain/resources/brand/app-512.png
+Icon=$root/design/brand/icon-1024.png
 Terminal=false
 Categories=Education;Literature;
 DESKTOP

@@ -1,0 +1,86 @@
+import 'package:flutter/material.dart';
+import '../../domain/study_entry.dart';
+import '../../domain/study_forms.dart';
+import '../../kit.dart';
+import '../i18n/language.dart';
+
+extension EntryLabels on EntryFormat {
+  String title(ReaderStrings w) => switch (this) {
+    EntryFormat.note => w.studyFormNote,
+    EntryFormat.reflection => w.studyFormReflection,
+    EntryFormat.flashcard => w.studyFormCard,
+  };
+  String fieldName(ReaderStrings w) => switch (this) {
+    EntryFormat.note => w.studyFieldNameThought,
+    EntryFormat.reflection => w.studyFieldNameReason,
+    EntryFormat.flashcard => w.studyFieldNameAnswer,
+  };
+  String hint(ReaderStrings w) => switch (this) {
+    EntryFormat.note => w.studyFieldThought,
+    EntryFormat.reflection => w.studyFieldReason,
+    EntryFormat.flashcard => w.studyFieldAnswer,
+  };
+}
+
+/// StudyEditor on Kotlin uses the server order and one moving selection.
+class EntryControls extends StatelessWidget {
+  const EntryControls(this.forms, this.current, this.onChanged, {super.key});
+  final StudyForms forms;
+  final EntryFormat current;
+  final ValueChanged<EntryFormat>? onChanged;
+  @override
+  Widget build(BuildContext context) {
+    final tones = Tones.of(context);
+    final formats = forms.formats.toList();
+    final labels = [for (final f in formats) f.title(context.words)];
+    final scale = MediaQuery.textScalerOf(context);
+    final style = type(14, bold: true);
+    return LayoutBuilder(
+      builder: (c, size) {
+        final scroll = labels.any((s) {
+          final measure = TextPainter(
+            text: TextSpan(text: s, style: style),
+            textScaler: scale,
+            textDirection: Directionality.of(c),
+          )..layout();
+          final wide =
+              measure.width + 16 > (size.maxWidth - 8) / formats.length;
+          measure.dispose();
+          return wide;
+        });
+        return Material(
+          shape: const StadiumBorder(),
+          color: tones.control,
+          clipBehavior: Clip.antiAlias,
+          child: DefaultTabController(
+            length: formats.length,
+            initialIndex: formats.indexOf(current),
+            animationDuration: MediaQuery.disableAnimationsOf(c)
+                ? Duration.zero
+                : const Duration(milliseconds: 210),
+            child: IgnorePointer(
+              ignoring: onChanged == null,
+              child: TabBar(
+                isScrollable: scroll,
+                tabAlignment: scroll ? TabAlignment.start : TabAlignment.fill,
+                dividerHeight: 0,
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicatorPadding: const EdgeInsets.all(4),
+                indicator: ShapeDecoration(
+                  shape: const StadiumBorder(),
+                  color: tones.control,
+                ),
+                labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                labelStyle: style,
+                labelColor: tones.ink,
+                unselectedLabelColor: tones.secondary,
+                onTap: (i) => onChanged?.call(formats[i]),
+                tabs: [for (final s in labels) Tab(text: s, height: 44)],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

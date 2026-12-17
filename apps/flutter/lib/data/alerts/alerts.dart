@@ -1,0 +1,294 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import '../../domain/alert_policy.dart';
+import '../native_settings.dart'
+    if (dart.library.js_interop) '../web_settings.dart'
+    as store;
+import 'host.dart' if (dart.library.js_interop) 'web.dart' as platform;
+import 'registration.dart';
+import '../reader_account.dart';
+import 'device.dart';
+
+/// Device opt-in and registration are separate from synced account choices.
+/// Serialize route changes with sign-out so a late registration can't win.
+class DeviceAlerts extends ChangeNotifier {
+  DeviceAlerts(
+    this.account,
+    String reader, {
+    this.locate = platform.device,
+    this.read = store.read,
+    this.write = store.write,
+    this.clock = DateTime.now,
+  }) : registration = AlertRegistration(account.api, reader);
+  final ReaderAccount account;
+  final AlertRegistration registration;
+  final Future<AlertDevice?> Function() locate;
+  final Future<Values> Function(List<String>) read;
+  final Future<void> Function(Map<String, String?>) write;
+  final DateTime Function() clock;
+  AlertDevice? _device;
+  AlertDevice? get device => _device;
+  final _local = <String, String>{};
+  AlertPolicy get _policy => AlertPolicy(_device!.form, _local);
+  String get status => _local['push.state'] ?? 'off';
+  bool get enabled => _local['alerts.device'] == 'on';
+  bool _closed = false, _leaving = false;
+  bool reading = false;
+  Timer? _poll;
+  Future<void> _tail = Future.value();
+  int get _now => clock().millisecondsSinceEpoch ~/ 1000;
+  int get _minutes => clock().timeZoneOffset.inMinutes;
+  static const _keys = [
+    'alerts.device',
+    'alerts.seen',
+    'alerts.readDay',
+    'alerts.remindedDay',
+    'alerts.book',
+    'push.state',
+    'push.device',
+    'push.registered',
+  ];
+  bool get _registered => _local['push.registered'] != null;
+  String get _id => _local['push.device']!;
+
+  Future<void> _queue(Future<void> Function() action) {
+    if (_closed || _leaving || account.api.isDisplay) return Future.value();
+    return _tail = _tail.then((_) async {
+      if (_closed || _leaving) return;
+      try {
+        await action();
+      } on Object {
+        // Losing device storage or a push route must never block the Inbox.
+      }
+    });
+  }
+
+  Future<void> _save(Map<String, String?> changes) async {
+    if (_closed) return;
+    for (final e in changes.entries) {
+      final value = e.value;
+      if (value == null) {
+        _local.remove(e.key);
+      } else {
+        _local[e.key] = value;
+      }
+    }
+    await write(changes);
+  }
+
+  Future<void> start() => _queue(() async {
+    final host = await locate();
+    if (host == null || _closed) return;
+    _local.clear();
+    _local.addAll(
+      await read([
+        ..._keys,
+        for (final p in AlertPolicy.preferences) 'alerts.pref.$p',
+      ]),
+    );
+    if (_closed) return;
+    _device = host;
+    notifyListeners();
+    _poll = Timer.periodic(const Duration(minutes: 3), (_) async {
+      if (_closed || _leaving) return;
+      try {
+        await raise(await account.inbox());
+      } on Object {
+        /* Retry on the next interval. */
+      }
+    });
+    await _sync();
+  });
+  Future<void> changed(Values values) => _queue(() async {
+    if (_device != null) await _sync(values);
+  });
+  Future<bool> enable(bool on) async {
+    final host = _device;
+    if (host == null || _closed || _leaving) return false;
+    // Keep permission directly inside the toggle's trusted gesture.
+    try {
+      if (on && !await host.allow()) return false;
+    } on Object {
+      return false;
+    }
+    await _queue(() async {
+      await _save({
+        'alerts.device': on ? 'on' : 'off',
+        if (on && !_local.containsKey('alerts.seen')) 'alerts.seen': '$_now',
+      });
+      await _sync();
+    });
+    return enabled == on;
+  }
+
+  Future<void> _sync([Values? choices]) async {
+    final host = _device!;
+    try {
+      choices ??= await account.preferences();
+    } on Object {
+      /* Keep last saved routes. */
+    }
+    if (_closed || _leaving) return;
+    if (choices != null) {
+      await _save({
+        for (final p in AlertPolicy.preferences)
+          if (choices[p] case final String v) 'alerts.pref.$p': v,
+      });
+    }
+    await _schedule();
+    if (_closed || _leaving) return;
+    if (!enabled || _policy.routed.isEmpty) {
+      if (_registered) await _remove();
+      await _setStatus(enabled ? 'none' : 'off');
+      return;
+    }
+    try {
+      final config = await registration.config();
+      if (_closed || _leaving) return;
+      final sub = await host.subscribe(config);
+      if (_closed || _leaving) return;
+      if (sub == null) {
+        await _setStatus(host.background ? 'background' : 'unavailable');
+        return;
+      }
+      if (!RegExp(
+        r'^[A-Za-z0-9_-]{8,64}$',
+      ).hasMatch(_local['push.device'] ?? '')) {
+        await _save({'push.device': newPushId()});
+      }
+      await registration.register(_id, host, sub, _minutes);
+      await _save({'push.registered': '1'});
+      await _setStatus('on');
+    } on Object {
+      await _setStatus(host.background ? 'background' : 'failed');
+    }
+  }
+
+  Future<void> _setStatus(String state) async {
+    if (_closed) return;
+    if (status != state) await _save({'push.state': state});
+    if (_closed) return;
+    notifyListeners();
+    await _try(() => _device!.watch(state == 'background'));
+  }
+
+  Future<void> _try(Future<void> Function() work) async {
+    try {
+      await work();
+    } on Object {
+      /* Local cleanup can continue independently. */
+    }
+  }
+
+  Future<void> _remove({bool leaving = false}) async {
+    if (_registered && _local['push.device'] != null) {
+      await _try(() async {
+        await registration.remove(_id);
+        await _save({'push.registered': null});
+      });
+    }
+    if (leaving && _registered) {
+      await _try(() => _save({'push.registered': null}));
+    }
+    await _try(_device!.unsubscribe);
+  }
+
+  Future<bool> test() async {
+    if (_closed || _leaving || !enabled || !_registered || status != 'on') {
+      return false;
+    }
+    try {
+      return await registration.test(_id);
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<void> _schedule() async {
+    final host = _device!;
+    if (!host.localReminders || _closed) return;
+    final book = _local['alerts.book'];
+    final times = _policy.reminders(
+      now: _now,
+      offsetMinutes: _minutes,
+      slackSeconds: host.slackSeconds,
+    );
+    await _try(
+      () => host.reminders(
+        times,
+        'Time to read',
+        book == null
+            ? 'Your library is waiting.'
+            : 'Pick up $book where you left off.',
+      ),
+    );
+  }
+
+  Future<void> opened(String title) {
+    reading = true;
+    return _queue(() async {
+      if (_device == null) return;
+      await _save({
+        'alerts.readDay': '${AlertPolicy.day(_now, _minutes)}',
+        if (title.trim().isNotEmpty) 'alerts.book': title,
+      });
+      await _schedule();
+    });
+  }
+
+  Future<void> raise(List<News> items) => _queue(() async {
+    if (_device == null || !enabled) return;
+    // A background engine or push receiver can advance the cutoff while
+    // this foreground session is suspended.
+    final current = await read(const ['alerts.seen']);
+    if (_closed || _leaving) return;
+    final seen = int.tryParse(current['alerts.seen'] ?? '');
+    if (seen == null) return;
+    if (seen > (int.tryParse(_local['alerts.seen'] ?? '') ?? 0)) {
+      _local['alerts.seen'] = '$seen';
+    }
+    final fresh = _policy.fresh(items, reading: reading, hour: clock().hour);
+    if (fresh == null) return;
+    for (final item in fresh.show) {
+      if (_closed || _leaving) return;
+      await _try(() => _device!.show(item.id, item.title, item.body));
+    }
+    await _save({'alerts.seen': '${fresh.seen}'});
+  });
+
+  Future<void> retryAfterFailedExit() {
+    _leaving = false;
+    return start();
+  }
+
+  Future<void> forget({bool revoked = false}) async {
+    _leaving = true;
+    _poll?.cancel();
+    await _tail;
+    _poll?.cancel();
+    final host = _device;
+    if (host == null) return;
+    if (revoked) {
+      await _try(host.unsubscribe);
+      await _try(() => _save({'push.registered': null}));
+    } else {
+      await _remove(leaving: true);
+    }
+    await _try(() => host.watch(false));
+    if (host.localReminders) await _try(() => host.reminders([], '', ''));
+    await _try(
+      () => _save({
+        'alerts.book': null,
+        'alerts.pref.notify.reminder': null,
+        'push.state': null,
+      }),
+    );
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    _poll?.cancel();
+    super.dispose();
+  }
+}

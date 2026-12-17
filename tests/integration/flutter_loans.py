@@ -1,0 +1,69 @@
+"""Only the lender may download the original. Use two isolated fixture accounts."""
+import re
+from zipfile import ZipFile
+from playwright.sync_api import expect, sync_playwright
+
+from flutter_reader import accessible, button, click, open_reader, reading_server
+
+
+def verify(engine, width, height):
+    errors = []
+    with reading_server(flutter=True, separate_libraries=True) as (wp, book), engine.launch() as browser:
+        _, other = wp.request("auth/kavita", body={"key": "synthetic-other"})
+        page = open_reader(browser, wp.origin, width, height, errors)
+        try:
+            click(page, "Close book")
+            click(page, "Details")
+            with page.expect_download() as file:
+                page.get_by_role("button", name=re.compile("^Download original")).click()
+            with ZipFile(file.value.path()) as epub:
+                assert "a.xhtml" in epub.namelist()
+            assert page.request.get(file.value.url).status in {401, 403}
+            click(page, "Book actions")
+            page.get_by_text("Lend", exact=True).click()
+            page.get_by_text("Lend to other", exact=True).click()
+            expect(page.get_by_text(re.compile("^Ask other for it back"))).to_be_visible()
+            loan = wp.request(f"books/{book}/loans", session=other)[0]["borrowed"]
+            assert loan["canRenew"]
+            borrower = browser.new_page(viewport=dict(width=width, height=height))
+            borrower.set_default_timeout(9000)
+            borrower.on("pageerror", lambda e: errors.append(str(e)[:120]))
+            name, value = other.split("=", 1)
+            borrower.context.add_cookies([dict(name=name, value=value, url=wp.origin)])
+            borrower.on("response", lambda r: errors.append("Read a returned loan")
+                        if r.url.endswith(f"/books/{book}/detail") and r.status == 404 else None)
+            borrower.goto(f"{wp.origin}/reader/#/book/{book}")
+            accessible(borrower)
+            click(borrower, "Start reading")
+            expect(borrower.get_by_text(re.compile("^Borrowed from reader until"))).to_be_attached()
+            click(borrower, "Details")
+            expect(borrower.get_by_role("button", name=re.compile("^Download original"))).to_have_count(0)
+            expect(borrower.get_by_role("switch",name=re.compile("^Keep on this device"))).to_have_count(0)
+            click(borrower, "Book actions")
+            borrower.get_by_text("Borrowed from reader", exact=True).click()
+            borrower.get_by_text("Renew for 21 more days", exact=True).click()
+            expect(borrower.get_by_text(re.compile("renewed it once already"))).to_be_visible()
+            renewed = wp.request(f"books/{book}/loans", session=other)[0]["borrowed"]
+            assert not renewed["canRenew"] and renewed["dueAt"] - loan["dueAt"] == 21 * 86400
+            borrower.get_by_text("Give it back to reader", exact=True).click()
+            expect(button(borrower, "Library")).to_be_visible()
+            click(page, "Back")
+            expect(page.get_by_text("Lend", exact=True)).to_be_visible()
+            page.get_by_text("Lend", exact=True).click()
+            page.get_by_text("Lend to other", exact=True).click()
+            page.get_by_text(re.compile("^Ask other for it back")).click()
+            expect(page.get_by_text("Lend to other", exact=True)).to_be_visible()
+            assert not errors, errors
+            print(engine.name, "one-use EPUB, lending, renewal, return and recall passed", flush=True)
+        except Exception:
+            for tab in browser.contexts:
+                for p in tab.pages:
+                    if not p.is_closed():
+                        print(p.locator("body").aria_snapshot()[-740:], flush=True)
+            raise
+
+
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        verify(pw.chromium, 1194, 834)
+        verify(pw.webkit, 402, 874)

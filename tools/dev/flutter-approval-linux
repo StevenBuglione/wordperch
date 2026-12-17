@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# One native confirmation window. Keep it separate from the browser and reader.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+if [[ -e /etc/NIXOS && ! -v WP_APPROVAL_SHELL ]]; then
+  export WP_APPROVAL_SHELL=1 root_to_build="$root"
+  # CMake's FindPkgConfig also inspects the GTK static dependency closure.
+  packages=(clang cmake ninja pkg-config gtk3 libsysprof-capture pcre2 util-linux.dev
+            libselinux libsepol libthai libdatrie libxdmcp libxau libxkbcommon libepoxy
+            systemd.dev libxtst libxi libxfixes)
+  exec nix-shell -p "${packages[@]}" --run '"$root_to_build/tools/dev/flutter-approval-linux"'
+fi
+cd "$root/apps/flutter"
+export FLUTTER_SUPPRESS_ANALYTICS=true
+if ! command -v flutter >/dev/null; then
+  export PATH="$HOME/.cache/wordperch/flutter-review/sdk/bin:$PATH"
+fi
+mkdir -p build
+stage=$(mktemp -d "$PWD/build/decision.XXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+flutter create --empty --no-pub --platforms=linux --project-name wordperch_approval --org com.wordperch "$stage"
+cp approval/pubspec.{yaml,lock} "$stage/"
+cp approval/desktop.cc "$stage/linux/runner/main.cc"
+# Keep relative imports intact without pulling in the reader or its session.
+mkdir -p "$stage/lib/"{approval,ui}
+cp lib/approval/{desktop_main,passage_approval,provider_mark}.dart "$stage/lib/approval/"
+cp lib/ui/{wp_glyph,wp_symbol}.dart "$stage/lib/ui/"
+echo "export 'approval/desktop_main.dart' show main;" > "$stage/lib/main.dart"
+mkdir "$stage/assets"
+cp assets/{inter,newsreader}.ttf assets/{LOBE-ICONS-LICENSE.txt,LUCIDE-LICENSE.txt,mark-openai.svg} "$stage/assets/"
+(
+  cd "$stage"
+  flutter pub get --enforce-lockfile
+  flutter build linux --release --no-pub
+)
+bundle=("$stage"/build/linux/*/release/bundle)
+test -x "$bundle/wordperch_approval"
+rm -rf build/approval-linux
+mv "$bundle" build/approval-linux
+echo "WordPerch local decision window assembled in apps/flutter/build/approval-linux"

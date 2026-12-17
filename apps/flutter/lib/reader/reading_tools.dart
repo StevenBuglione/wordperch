@@ -1,0 +1,56 @@
+import '../ui/wp_glyph.dart';
+import '../kit.dart';
+import 'i18n/language.dart';
+import 'xray.dart';
+import 'package:flutter/material.dart';
+import '../data/catalog.dart';
+import 'components.dart';
+import 'library_session.dart';
+import 'reading_session.dart';
+import 'display_options.dart';
+
+class ReadingTools {
+  const ReadingTools(this.session, this.book, this.r);
+  final LibrarySession session;
+  final CatalogBook book;
+  final ReadingSession r;
+  void mode(BuildContext context) => sheet(
+    context,
+    context.words.clientReadingMode,
+    Column(
+      children: [
+        for (final next in [false, true])
+          ListTile(
+            leading: WpGlyph(
+              next ? Icons.center_focus_strong : Icons.menu_book_outlined,
+            ),
+            title: Text(
+              next ? context.words.settingsFocus : context.words.settingsPage,
+            ),
+            autofocus:
+                displayOf(context).couch && !r.listening && r.focus == next,
+            trailing: !r.listening && r.focus == next
+                ? const WpGlyph(Icons.check)
+                : null,
+            onTap: () {
+              r.mode(next);
+              Navigator.pop(context);
+            },
+          ),
+        ListTile(
+          leading: const WpGlyph(Icons.headphones),
+          title: Text(context.words.settingsListen),
+          autofocus: displayOf(context).couch && r.listening,
+          trailing: r.listening ? const WpGlyph(Icons.check) : null,
+          onTap: () {
+            r.listen();
+            Navigator.pop(context);
+          },
+        ),
+      ],
+    ),
+  );
+  void display(BuildContext context) =>
+      sheet(context, context.words.settingsDisplay, DisplayOptions(r));
+  void xray(BuildContext context) => openXray(context, session, book, r);
+}

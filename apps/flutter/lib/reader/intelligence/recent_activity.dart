@@ -1,0 +1,258 @@
+import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../../data/model_usage.dart';
+import '../components.dart';
+import '../connections/activity.dart' show ago;
+import 'sign_in.dart';
+
+class RecentActivity extends StatefulWidget {
+  const RecentActivity(this.store, {super.key});
+  final ModelUsage store;
+  @override
+  State<RecentActivity> createState() => _RecentActivityState();
+}
+
+class _RecentActivityState extends State<RecentActivity> {
+  List<ModelReceipt>? receipts;
+  Timer? poll;
+  String? busy, notice;
+  int generation = 0;
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.store.api.isDisplay) reload();
+  }
+
+  @override
+  void dispose() {
+    poll?.cancel();
+    super.dispose();
+  }
+
+  Future<void> reload({String? message}) async {
+    poll?.cancel();
+    final version = ++generation;
+    try {
+      final rows = await widget.store.list();
+      if (!mounted || version != generation) return;
+      setState(() {
+        receipts = rows;
+        notice = message;
+      });
+      if (rows.any((r) => r.state == 'started')) {
+        poll = Timer(const Duration(seconds: 5), () => reload());
+      }
+    } catch (e) {
+      if (mounted && version == generation) {
+        setState(() {
+          receipts = null;
+          notice = humanError(e);
+        });
+      }
+    }
+  }
+
+  Future<void> act(ModelReceipt r, {bool? mark}) async {
+    if (busy != null) return;
+    poll?.cancel();
+    generation++;
+    setState(() {
+      busy = r.id;
+      notice = null;
+    });
+    String? message;
+    try {
+      final result = await widget.store.check(r, notCharged: mark);
+      if (result.uncertain) {
+        message = '${r.providerLabel} still hasn’t confirmed this request.';
+      }
+    } catch (_) {
+      message = 'Couldn’t check that receipt.';
+    }
+    if (mounted) await reload(message: message);
+    if (mounted) setState(() => busy = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (displayOf(context).couch || widget.store.api.isDisplay) {
+      return const SizedBox.shrink();
+    }
+    final rows = receipts;
+    if (rows == null) {
+      return Subpage(
+        context.words.settingsRecentActivity,
+        notice == null
+            ? const Center(child: CircularProgressIndicator.adaptive())
+            : Notice(notice!, retry: reload),
+      );
+    }
+    final review = rows.where((r) => r.review).toList();
+    final rest = rows.where((r) => !r.review).toList();
+    final local = rest.every((r) => r.destination == 'local');
+    Widget item(ModelReceipt r) => _ReceiptTile(
+      r,
+      comparison: r.comparison(rows),
+      mixed: !local && !r.review,
+      busy: busy == r.id,
+      check: () => act(r),
+      mark: () => act(r, mark: r.uncertain),
+      key: ValueKey(r.id),
+    );
+    return Subpage(
+      context.words.settingsRecentActivity,
+      Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (notice != null)
+                Semantics(liveRegion: true, child: Text(notice!)),
+              if (rows.any((r) => r.destination == 'openai')) ...[
+                Semantics(
+                  header: true,
+                  child: Text(
+                    review.isEmpty
+                        ? context.words.optionsProcessingPlan
+                        : context.words.settingsChatgptPlanUnconfirmed,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                ListTile(
+                  title: Text(context.words.optionsManageUsage),
+                  subtitle: Text(
+                    review.isEmpty
+                        ? context.words.optionsPlanActivityCheck
+                        : context.words.optionsPlanActivityReview,
+                  ),
+                  trailing: const WpGlyph(Icons.open_in_new),
+                  onTap: () => openProvider(
+                    context,
+                    Uri.parse('https://chatgpt.com/settings/usage'),
+                  ),
+                ),
+                ...review.map(item),
+                if (review.isNotEmpty)
+                  Text(context.words.settingsChatgptPlanNote),
+                const SizedBox(height: 20),
+              ],
+              if (rest.isNotEmpty || rows.isEmpty) ...[
+                Semantics(
+                  header: true,
+                  child: Text(
+                    local
+                        ? context.words.optionsProcessingLocal
+                        : context.words.settingsStudyRequests,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                if (rows.isEmpty)
+                  ListTile(title: Text(context.words.settingsNoRecentRequests)),
+                ...rest.map(item),
+                Text(context.words.settingsStudyRequestsNote),
+                if (rest.any((r) => r.state == 'unknown' && r.charge == 'none'))
+                  ListTile(
+                    title: Text(context.words.optionsOutcomeUnknown),
+                    subtitle: Text(
+                      context.words.clientTheServerCouldnTConfirmTheResult,
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReceiptTile extends StatelessWidget {
+  const _ReceiptTile(
+    this.receipt, {
+    required this.comparison,
+    required this.mixed,
+    required this.busy,
+    required this.check,
+    required this.mark,
+    super.key,
+  });
+  final ModelReceipt receipt;
+  final String? comparison;
+  final bool mixed, busy;
+  final VoidCallback check, mark;
+  @override
+  Widget build(BuildContext context) {
+    final r = receipt;
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            MergeSemantics(
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: WpGlyph(switch (r.state) {
+                  'completed' => Icons.check_circle_outline,
+                  'started' => Icons.history,
+                  'sources' => Icons.menu_book_outlined,
+                  'cancelled' || 'refused' => Icons.close,
+                  'failed' => Icons.error_outline,
+                  _ => Icons.help_outline,
+                }),
+                title: Wrap(
+                  spacing: 12,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    Text(r.taskName),
+                    Text(
+                      r.destination == 'openai' ? r.planTime : ago(r.time),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+                subtitle: Text(
+                  [
+                    r.line(mixed),
+                    ?comparison,
+                    if (r.uncertain)
+                      'We couldn’t confirm whether this was charged.',
+                  ].join('\n'),
+                ),
+              ),
+            ),
+            if (r.uncertain || r.resolution == 'not_charged')
+              Wrap(
+                spacing: 8,
+                children: [
+                  if (r.uncertain)
+                    OutlinedButton(
+                      onPressed: busy ? null : check,
+                      child: Text(
+                        busy
+                            ? context.words.optionsChecking
+                            : context.words.optionsCheckAgain,
+                      ),
+                    ),
+                  OutlinedButton(
+                    onPressed: busy ? null : mark,
+                    child: Text(
+                      r.uncertain
+                          ? context.words.optionsReceiptMarkNotCharged
+                          : context.words.optionsReceiptUndo,
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

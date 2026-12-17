@@ -1,0 +1,33 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+
+part 'messages.g.dart';
+
+const readerLocales = [
+  Locale('en'),
+  Locale('es'),
+  if (kDebugMode) Locale('en', 'XA'),
+];
+
+const deviceLanguage = 'device';
+
+Locale? languageLocale(String tag) {
+  return readerLocales.where((l) => l.toLanguageTag() == tag).firstOrNull;
+}
+
+class ReaderStringsDelegate extends LocalizationsDelegate<ReaderStrings> {
+  const ReaderStringsDelegate();
+  @override
+  bool isSupported(Locale locale) => readerLocales.contains(locale);
+  @override
+  Future<ReaderStrings> load(Locale locale) =>
+      SynchronousFuture(ReaderStrings(locale.toLanguageTag()));
+  @override
+  bool shouldReload(ReaderStringsDelegate old) => false;
+}
+
+extension ReaderCopy on BuildContext {
+  ReaderStrings get words =>
+      Localizations.of<ReaderStrings>(this, ReaderStrings) ??
+      const ReaderStrings('en');
+}

@@ -6,7 +6,7 @@
   font the design kit already ships, as TTF, WOFF and WOFF2. `inter-latin-hmtx.woff2` also packs its metrics.
 - `test-han.*` is a synthetic TrueType font with two Han characters, one of them a composite glyph, and an outline
   that reaches past the em box. `test-cff.otf` is a synthetic CFF OpenType font and `test-cff2.otf` a variable one.
-- The Playground's reader font, `ui/catalog/src/desktopMain/resources/reader-fonts/harbor-display.ttf`, is Newsreader
+- The Playground's reader font, `apps/flutter/assets/reader-fonts/harbor-display.ttf`, is Newsreader
   (SIL Open Font License 1.1, with its licence beside it) set at its display size and a light weight, cut to Latin
   and renamed Harbor Display, so a page set in a reader's own font looks different from the kit's.
 
@@ -43,7 +43,7 @@ def inter():
     options.layout_features = ["*"]
     options.name_IDs = ["*"]
     options.notdef_outline = True
-    font = TTFont(str(ROOT / "ui/kit/src/commonMain/composeResources/font/inter.ttf"))
+    font = TTFont(str(ROOT / "apps/flutter/assets/inter.ttf"))
     subsetter = subset.Subsetter(options)
     subsetter.populate(text="WordPerch reads 2026.")
     subsetter.subset(font)
@@ -122,9 +122,9 @@ def cff2():
 
 def harbor():
     from fontTools.varLib import instancer
-    out = ROOT / "ui/catalog/src/desktopMain/resources/reader-fonts"
+    out = ROOT / "apps/flutter/assets/reader-fonts"
     out.mkdir(parents=True, exist_ok=True)
-    font = instancer.instantiateVariableFont(TTFont(str(ROOT / "ui/kit/src/commonMain/composeResources/font/newsreader.ttf")), {"wght": 300, "opsz": 72})
+    font = instancer.instantiateVariableFont(TTFont(str(ROOT / "apps/flutter/assets/newsreader.ttf")), {"wght": 300, "opsz": 72})
     options = subset.Options()
     options.layout_features = ["kern", "liga", "calt"]
     options.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]
@@ -142,7 +142,7 @@ def harbor():
     names.removeNames(nameID=16); names.removeNames(nameID=17)
     font["OS/2"].usWeightClass = 300
     save(font, out / "harbor-display.ttf")
-    (out / "Newsreader-OFL.txt").write_text("".join(l.rstrip() + "\n" for l in (ROOT / "ui/kit/licenses/Newsreader-OFL.txt").read_text().splitlines()))
+    (out / "Newsreader-OFL.txt").write_text("".join(l.rstrip() + "\n" for l in (ROOT / "apps/flutter/assets/Newsreader-OFL.txt").read_text().splitlines()))
 
 
 if __name__ == "__main__":

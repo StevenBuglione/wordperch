@@ -1,0 +1,224 @@
+import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../../data/api.dart';
+import '../../data/discovery.dart' show items;
+import '../../domain/chat_answer.dart';
+import '../../kit.dart';
+import '../components.dart';
+
+class ReaderTurn extends StatelessWidget {
+  const ReaderTurn(this.message, {super.key});
+  final Json message;
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch;
+    final quote = items(
+      message,
+      'context',
+    ).where((v) => v['kind'] == 'selection').firstOrNull?['quote'];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: 8,
+      children: [
+        if (quote is String) SelectionQuote(quote),
+        Container(
+          constraints: BoxConstraints(maxWidth: tv ? 900 : 300),
+          decoration: pane(
+            radius: tv ? 32 : 22,
+            fill: Tones.of(context).surface(context),
+          ),
+          padding: EdgeInsets.symmetric(
+            horizontal: tv ? 28 : 16,
+            vertical: tv ? 16 : 11,
+          ),
+          child: text(bodyText(message), tv ? 28 : 17, height: 1.35),
+        ),
+      ],
+    );
+  }
+}
+
+class StepsLine extends StatelessWidget {
+  const StepsLine(this.label, {this.done = false, super.key});
+  final String label;
+  final bool done;
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch;
+    final size = tv ? 22.0 : 14.0;
+    return Semantics(
+      liveRegion: true,
+      label: label.split(' · ').first,
+      excludeSemantics: true,
+      child: Row(
+        spacing: 8,
+        children: [
+          if (done)
+            WpGlyph(Icons.check, size: size, color: Tones.of(context).secondary)
+          else
+            SizedBox.square(
+              dimension: size,
+              child: const CircularProgressIndicator(strokeWidth: 2),
+            ),
+          Expanded(child: text(label, tv ? 24 : 14, color: muted, lines: 2)),
+        ],
+      ),
+    );
+  }
+}
+
+class AssistantTurn extends StatelessWidget {
+  const AssistantTurn(
+    this.message,
+    this.task, {
+    required this.retry,
+    super.key,
+  });
+  final Json message;
+  final Json? task;
+  final VoidCallback? retry;
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch;
+    final content = bodyText(message);
+    final hasText = content.trim().isNotEmpty;
+    final cites = parts(message, 'citation');
+    final steps = task == null
+        ? null
+        : stepsLine(task!, DateTime.now().millisecondsSinceEpoch);
+    final error = problemText(message, task);
+    final answered = hasText && (task == null || task?['status'] == 'done');
+    final line = answered ? answerLine(message, task, short: tv) : '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: tv ? 16 : 10,
+      children: [
+        if (steps != null) StepsLine(steps, done: true),
+        if (hasText) text(content, tv ? 32 : 17, height: 1.45),
+        if (error != null)
+          Semantics(
+            liveRegion: true,
+            child: text(error, tv ? 26 : 15, color: muted),
+          ),
+        if (cites.isNotEmpty)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final cite in cites)
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: tv ? 18 : 10,
+                    vertical: tv ? 10 : 6,
+                  ),
+                  decoration: pane(),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      WpGlyph(
+                        Icons.menu_book_outlined,
+                        size: tv ? 20 : 13,
+                        color: Tones.of(context).secondary,
+                      ),
+                      Flexible(
+                        child: text(
+                          cite['label'] as String,
+                          tv ? 22 : 13,
+                          lines: 1,
+                          color: muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        if (line.isNotEmpty || hasText && !tv)
+          Row(
+            children: [
+              Expanded(
+                child: line.isEmpty
+                    ? const SizedBox.shrink()
+                    : Semantics(
+                        label: answerLine(message, task),
+                        excludeSemantics: true,
+                        child: text(
+                          line,
+                          tv ? 24 : 13,
+                          color: muted,
+                          height: 1.35,
+                          lines: tv ? 1 : 2,
+                        ),
+                      ),
+              ),
+              if (!tv && hasText) ...[
+                IconButton(
+                  tooltip: context.words.aiCopyAnswer,
+                  onPressed: () async {
+                    try {
+                      await Clipboard.setData(ClipboardData(text: content));
+                      if (context.mounted) {
+                        toast(context, context.words.aiCopied);
+                      }
+                    } catch (_) {
+                      if (context.mounted) {
+                        toast(
+                          context,
+                          context.words.clientCouldnTCopyTheAnswer,
+                        );
+                      }
+                    }
+                  },
+                  icon: const Icon(Icons.copy_outlined, size: 18),
+                ),
+                if (retry != null)
+                  IconButton(
+                    tooltip: context.words.aiAskAgain,
+                    onPressed: retry,
+                    icon: const WpGlyph(Icons.refresh, size: 19),
+                  ),
+              ],
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+class SelectionQuote extends StatelessWidget {
+  const SelectionQuote(this.quote, {super.key});
+  final String quote;
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: Row(
+        spacing: 12,
+        children: [
+          Container(
+            width: 3,
+            height: tv ? 64 : 44,
+            color: Tones.of(context).secondary,
+          ),
+          Expanded(
+            child: Text(
+              '“$quote”',
+              style: type(
+                tv ? 28 : 17,
+                book: true,
+                color: Tones.of(context).ink,
+                height: 1.35,
+              ).copyWith(fontStyle: FontStyle.italic),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

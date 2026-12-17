@@ -1,0 +1,104 @@
+// A fresh, memory-only Web Audio graph for each explicit Talk session.
+// Capture starts only inside hear(). PCM on the wire is mono, 24 kHz, S16LE.
+globalThis.wordperchVoice = function () {
+  let epoch = 0, input, speaker, next = 0, disposed = false;
+  const playing = new Set();
+  // Open the output graph from the Talk gesture for mobile Safari.
+  try {
+    speaker = new AudioContext();
+    speaker.resume().catch(() => {});
+  } catch (_) { /* Text still works on devices without an output. */ }
+
+  function stopHearing() {
+    ++epoch;
+    if (!input) return;
+    const { stream, source, processor } = input;
+    input = null;
+    stream.getTracks().forEach(track => track.stop());
+    if (processor) {
+      processor.onaudioprocess = null;
+      processor.disconnect();
+    }
+    if (source) source.disconnect();
+  }
+
+  async function hear(chunk) {
+    stopHearing();
+    if (disposed || !speaker) return false;
+    const mine = epoch;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
+      });
+      if (mine !== epoch) {
+        stream.getTracks().forEach(track => track.stop());
+        return false;
+      }
+      input = { stream };
+      const source = input.source = speaker.createMediaStreamSource(stream);
+      const processor = input.processor = speaker.createScriptProcessor(4096, 1, 1);
+      const step = speaker.sampleRate / 24000;
+      let at = 0;
+      processor.onaudioprocess = event => {
+        if (mine !== epoch) return;
+        const samples = event.inputBuffer.getChannelData(0);
+        const bytes = new Uint8Array(2 * Math.ceil(samples.length / step));
+        let count = 0;
+        for (; at < samples.length; at += step) {
+          const from = Math.floor(at);
+          const to = Math.min(samples.length, Math.max(from + 1, Math.floor(at + step)));
+          let sum = 0;
+          for (let j = from; j < to; j++) sum += samples[j];
+          const value = Math.max(-1, Math.min(1, sum / (to - from)));
+          const n = (value < 0 ? value * 32768 : value * 32767) | 0;
+          bytes[count++] = n & 255;
+          bytes[count++] = (n >> 8) & 255;
+        }
+        at -= samples.length;
+        chunk(bytes.subarray(0, count));
+      };
+      source.connect(processor);
+      processor.connect(speaker.destination);
+      await speaker.resume();
+      return mine === epoch;
+    } catch (_) {
+      if (mine === epoch) stopHearing();
+      return false;
+    }
+  }
+
+  function play(pcm, drained) {
+    if (disposed || !speaker || speaker.state !== 'running') return drained();
+    const buffer = speaker.createBuffer(1, pcm.byteLength / 2, 24000);
+    const output = buffer.getChannelData(0);
+    const view = new DataView(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+    for (let i = 0; i < output.length; i++) output[i] = view.getInt16(i * 2, true) / 32768;
+    const src = speaker.createBufferSource();
+    src.buffer = buffer;
+    src.connect(speaker.destination);
+    src.onended = () => {
+      if (playing.delete(src)) drained();
+      src.disconnect();
+    };
+    playing.add(src);
+    next = Math.max(next, speaker.currentTime);
+    src.start(next);
+    next += buffer.duration;
+  }
+
+  function silence() {
+    next = 0;
+    for (const src of playing) src.stop();
+    playing.clear();
+  }
+
+  function release() {
+    disposed = true;
+    stopHearing();
+    silence();
+    if (speaker) speaker.close().catch(() => {});
+    speaker = null;
+  }
+
+  return { hear, stopHearing, play, silence, release };
+};

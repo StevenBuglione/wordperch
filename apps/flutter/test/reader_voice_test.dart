@@ -1,0 +1,226 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wordperch_playground/data/voice_wire.dart';
+import 'package:wordperch_playground/reader/voice/audio.dart';
+import 'package:wordperch_playground/reader/voice/conversation.dart';
+import 'package:wordperch_playground/reader/voice/status.dart';
+
+const at = (bookId: 'book', href: 'chapter', offset: 4);
+
+class Device implements VoiceAudio {
+  final samples = <Uint8List>[];
+  final drains = <void Function()>[];
+  void Function(Uint8List)? capture;
+  int stops = 0, releases = 0;
+  Completer<bool>? permission;
+  @override
+  Future<bool> hear(void Function(Uint8List) chunk) {
+    capture = chunk;
+    return permission?.future ?? Future.value(true);
+  }
+
+  @override
+  void stopHearing() {
+    stops++;
+  }
+
+  @override
+  void play(Uint8List pcm, void Function() drained) {
+    samples.add(pcm);
+    drains.add(drained);
+  }
+
+  @override
+  void silence() {}
+  @override
+  void release() {
+    releases++;
+  }
+}
+
+class Socket implements VoiceWire {
+  final incoming = StreamController<Object>();
+  final sent = <Object>[];
+  @override
+  Stream<Object> get frames => incoming.stream;
+  @override
+  void close() => unawaited(incoming.close());
+  @override
+  void send(Object message) {
+    sent.add(message is String ? jsonDecode(message) as Object : message);
+  }
+
+  void emit(String type, {String text = '', bool done = false}) {
+    incoming.add(jsonEncode({'type': type, 'text': text, 'final': done}));
+  }
+}
+
+void main() {
+  late List<Socket> sockets;
+  late Device audio;
+  late Conversation talk;
+  Socket wire() => sockets.last;
+  setUp(() {
+    sockets = [];
+    audio = Device();
+    talk = Conversation(
+      () async {
+        sockets.add(Socket());
+        return wire();
+      },
+      audio,
+      'ChatGPT',
+    );
+  });
+  tearDown(() => talk.dispose());
+
+  Future<void> ready(WidgetTester tester) async {
+    await talk.start(at);
+    expect(talk.canSpeak, isFalse);
+    expect(audio.capture, isNull);
+    expect(wire().sent, [
+      {
+        'type': 'open',
+        'bookId': 'book',
+        'href': 'chapter',
+        'offset': 4,
+        'replies': 'spoken',
+      },
+    ]);
+    wire().emit('connected');
+    await tester.pump();
+  }
+
+  testWidgets('explicit window, one final transcript and last playback wins', (
+    t,
+  ) async {
+    await ready(t);
+    await talk.speak();
+    final bytes = Uint8List.fromList([1, 2]);
+    final chunk = audio.capture!;
+    chunk(bytes);
+    expect(wire().sent.last, bytes);
+    wire().emit('heard', text: 'Hel');
+    wire().emit('heard', text: 'lo');
+    await t.pump();
+    expect(talk.hearing, 'Hello');
+    wire().emit('heard', text: 'Hello?', done: true);
+    await t.pump();
+    chunk(bytes);
+    expect(wire().sent.length, 3);
+    expect(audio.stops, 1);
+    expect(talk.phase, TalkPhase.thinking);
+    wire().emit('answer', text: 'One ');
+    wire().incoming.add(bytes);
+    wire().incoming.add(bytes);
+    wire().emit('answer', text: 'turn.');
+    wire().emit('answer', text: 'One turn.', done: true);
+    await t.pump();
+    expect(talk.lines.map((l) => l.text), ['Hello?', 'One turn.']);
+    audio.drains.first();
+    expect(talk.playing, isTrue);
+    audio.drains.last();
+    expect(talk.phase, TalkPhase.ready);
+    expect(talk.playing, isFalse);
+    talk.end();
+    expect(wire().sent.last, {'type': 'end'});
+    expect(talk.lines, isEmpty);
+    expect(audio.releases, 1);
+  });
+  testWidgets(
+    'no audio or input after timeout, cancellation, backgrounding or end',
+    (t) async {
+      await ready(t);
+      audio.permission = Completer<bool>();
+      final hearing = talk.speak();
+      await t.pump(const Duration(seconds: 8));
+      expect(talk.status, contains('Nothing was heard'));
+      audio.permission!.complete(false);
+      await hearing;
+      audio.capture!(Uint8List(80));
+      expect(talk.microphoneDenied, isFalse);
+      expect(wire().sent.last, {'type': 'cancel'});
+      talk.type('How?');
+      await t.pump(const Duration(seconds: 20));
+      expect(talk.status, contains('No answer'));
+      wire().incoming.add(Uint8List(20));
+      wire().emit('answer', text: 'late', done: true);
+      await t.pump();
+      expect(audio.samples, isEmpty);
+      talk.type('Again?');
+      wire().emit('answer', text: 'Partial');
+      wire().incoming.add(Uint8List(24));
+      await t.pump();
+      talk.interrupt(background: true);
+      expect(talk.lines.last.stopped, isTrue);
+      expect(talk.phase, TalkPhase.paused);
+      talk.type('no automatic resume');
+      expect(wire().sent.last, {'type': 'cancel'});
+      talk.resume();
+      talk.type('New turn');
+      audio.drains.last();
+      expect(talk.phase, TalkPhase.thinking);
+      talk.end();
+      audio.capture!(Uint8List(12));
+      expect(wire().sent.last, {'type': 'end'});
+    },
+  );
+  testWidgets('mic refusal allows typing, account refusal never does', (
+    t,
+  ) async {
+    await ready(t);
+    audio.permission = Completer<bool>()..complete(false);
+    await talk.speak();
+    expect(talk.canSpeak, isFalse);
+    expect(talk.canType, isTrue);
+    talk.type(' Type instead  ');
+    expect(wire().sent.last, {'type': 'text', 'text': 'Type instead'});
+    wire().emit('denied');
+    await t.pump();
+    expect(talk.canType, isFalse);
+    expect(talk.canSpeak, isFalse);
+    expect(talk.status, contains("can't hold"));
+    expect(wire().incoming.isClosed, isTrue);
+  });
+  testWidgets('only explicit reconnect reopens, text mode never plays', (
+    t,
+  ) async {
+    await ready(t);
+    talk.type('Who?');
+    wire().incoming.add(Uint8List(20));
+    wire().emit('answer', text: 'Answer', done: true);
+    await t.pump();
+    talk.choose(false);
+    expect(talk.playing, isFalse);
+    expect(talk.canType, isTrue);
+    wire().emit('dropped');
+    await t.pump(const Duration(seconds: 30));
+    expect(sockets.length, 1);
+    expect(talk.phase, TalkPhase.dropped);
+    talk.resume();
+    await t.pump();
+    expect(sockets.length, 2);
+    expect(wire().sent.single, containsPair('replies', 'text'));
+    wire().emit('connected');
+    await t.pump();
+    talk.type('Next');
+    wire().incoming.add(Uint8List(100));
+    await t.pump();
+    expect(audio.samples.length, 1);
+    expect(talk.phase, TalkPhase.thinking);
+    talk.interrupt();
+  });
+  testWidgets('delayed link cannot start after dismissal', (t) async {
+    final link = Completer<VoiceWire>();
+    final socket = Socket();
+    final session = Conversation(() => link.future, audio, 'ChatGPT');
+    final opening = session.start(at);
+    session.dispose();
+    link.complete(socket);
+    await opening;
+    expect(socket.incoming.isClosed, isTrue);
+    expect(socket.sent, isEmpty);
+  });
+}

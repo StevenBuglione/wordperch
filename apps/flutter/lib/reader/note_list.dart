@@ -1,0 +1,275 @@
+import '../ui/wp_glyph.dart';
+import 'i18n/language.dart';
+import 'package:flutter/material.dart';
+import '../data/api.dart';
+import '../domain/note_facts.dart';
+import 'device_style.dart';
+import 'library_session.dart';
+import '../kit.dart';
+import 'components.dart';
+import 'notebook_index.dart';
+
+class NoteList extends StatelessWidget {
+  const NoteList(
+    this.index,
+    this.open, {
+    this.selected,
+    this.chosen,
+    this.leading,
+    this.session,
+    this.compact = false,
+    this.onHover,
+    super.key,
+  });
+  final NotebookIndex index;
+  final LibrarySession? session;
+  final ValueChanged<Json> open;
+  final ValueChanged<Json>? onHover;
+  final Json? selected;
+  final Set<String>? chosen;
+  final Widget? leading;
+  final bool compact;
+  @override
+  Widget build(BuildContext context) {
+    final list = index.visible;
+    final tv = displayOf(context).couch;
+    final dense =
+        compact ||
+        StyleScope.of(
+              context,
+            )?.settings.chrome.enabled('compactNotes', fallback: false) ==
+            true;
+    return ListView.builder(
+      key: PageStorageKey((
+        'notes',
+        compact,
+        index.source,
+        index.filter,
+        index.search,
+      )),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      itemCount: list.length + (leading == null ? 1 : 2),
+      itemBuilder: (c, row) {
+        if (leading != null && row == 0) return leading;
+        final i = leading == null ? row : row - 1;
+        if (i == list.length) {
+          if (index.loading) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: CircularProgressIndicator.adaptive(),
+              ),
+            );
+          }
+          if (index.error != null) {
+            return Notice(humanError(index.error!), retry: index.load);
+          }
+          if (index.more) {
+            return action(
+              context.words.clientLoadMore,
+              Icons.expand_more,
+              index.load,
+              tv: tv,
+            );
+          }
+          return list.isEmpty
+              ? Notice(
+                  index.filtering
+                      ? context.words.clientNoMatchingNotes
+                      : context.words.clientSelectAPassageWhileReadingToKeep,
+                )
+              : gap(32);
+        }
+        final n = list[i];
+        final note = index.catalog.byId[n['id']]!;
+        final same = i > 0 && list[i - 1]['bookId'] == n['bookId'];
+        final active = selected?['id'] == note.id;
+        return Focus(
+          key: ValueKey(note.id),
+          canRequestFocus: false,
+          onFocusChange: (focus) {
+            if (focus) onHover?.call(n);
+          },
+          child: Semantics(
+            selected: chosen == null ? active : null,
+            checked: chosen?.contains(note.id),
+            child: Press(
+              '${note.title} ${note.book}',
+              () => open(n),
+              _NoteRow(
+                note,
+                session,
+                dense: dense,
+                same: same,
+                active: active,
+                checked: chosen?.contains(note.id),
+                pinned: index.pins.ids.contains(note.id),
+              ),
+              radius: tv ? 24 : 18,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class NoteCover extends StatelessWidget {
+  const NoteCover(this.session, this.note, this.width, {super.key});
+  final LibrarySession session;
+  final NoteFacts note;
+  final double width;
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      height: width * 1.5,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: FutureBuilder<MemoryImage?>(
+          key: ValueKey(note.source),
+          future: session.cover(note.source),
+          builder: (c, s) => s.data == null
+              ? ColoredBox(
+                  color: Tones.of(c).surface(c),
+                  child: Padding(
+                    padding: const EdgeInsets.all(5),
+                    child: Align(
+                      alignment: AlignmentDirectional.bottomStart,
+                      child: text(note.book, width * .15, lines: 3, book: true),
+                    ),
+                  ),
+                )
+              : Image(
+                  image: s.data!,
+                  fit: BoxFit.cover,
+                  excludeFromSemantics: true,
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NoteRow extends StatelessWidget {
+  const _NoteRow(
+    this.n,
+    this.session, {
+    required this.dense,
+    required this.same,
+    required this.active,
+    required this.pinned,
+    required this.checked,
+  });
+  final NoteFacts n;
+  final LibrarySession? session;
+  final bool dense, same, active, pinned;
+  final bool? checked;
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context), tv = d.couch, t = Tones.of(context);
+    final hasCover = !dense && session != null && n.note['bookId'] != null;
+    final width = tv ? 64.0 : 45.0;
+    final icon = switch (n.category) {
+      NoteCategory.highlight => Icons.border_color_outlined,
+      NoteCategory.note => Icons.sticky_note_2_outlined,
+      NoteCategory.question => Icons.help_outline_rounded,
+      NoteCategory.quote => Icons.format_quote,
+    };
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: tv
+            ? 20
+            : d.mobile
+            ? 3
+            : 15,
+        vertical: dense
+            ? 9
+            : tv
+            ? 21
+            : 15,
+      ),
+      decoration: BoxDecoration(
+        color: active ? t.ink.withValues(alpha: .165) : null,
+        borderRadius: BorderRadius.circular(tv ? 24 : 18),
+      ),
+      child: Row(
+        spacing: tv ? 22 : 15,
+        children: [
+          if (checked != null)
+            WpGlyph(
+              checked! ? Icons.check_circle : Icons.radio_button_unchecked,
+              size: 24,
+              color: t.ink,
+            ),
+          if (hasCover)
+            same
+                ? SizedBox(
+                    width: width,
+                    child: WpGlyph(
+                      icon,
+                      size: tv ? 28 : 20,
+                      color: t.secondary,
+                    ),
+                  )
+                : NoteCover(session!, n, width),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: tv ? 10 : 6,
+              children: [
+                Row(
+                  spacing: tv ? 10 : 6,
+                  children: [
+                    if (!same || !hasCover)
+                      WpGlyph(icon, size: tv ? 24 : 15, color: t.secondary),
+                    Expanded(
+                      child: text(
+                        [
+                          n.book,
+                          if (n.location.isNotEmpty) n.location,
+                        ].join('  ·  '),
+                        tv ? 22 : 13,
+                        lines: 1,
+                        color: muted,
+                      ),
+                    ),
+                    if (pinned)
+                      WpGlyph(
+                        Icons.bookmark,
+                        size: tv ? 25 : 15,
+                        semanticLabel: context.words.notesPinned,
+                      ),
+                  ],
+                ),
+                Text(
+                  n.headline,
+                  style:
+                      type(
+                        tv
+                            ? 29
+                            : dense
+                            ? 16
+                            : 18,
+                        color: t.ink,
+                        book: !dense,
+                        height: 1.28,
+                      ).copyWith(
+                        fontStyle: n.category == NoteCategory.highlight
+                            ? FontStyle.italic
+                            : null,
+                      ),
+                  maxLines: dense ? 1 : 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          if (d.mobile && !dense && checked == null)
+            WpGlyph(Icons.chevron_right, size: 16, color: t.secondary),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,230 @@
+import '../ui/wp_glyph.dart';
+import 'hyphenation.dart';
+import 'i18n/language.dart';
+import 'spacing_options.dart';
+import '../data/reading_settings.dart';
+import '../ui/reader_slider.dart';
+import 'package:flutter/material.dart';
+import '../kit.dart';
+import 'reading_session.dart';
+import 'components.dart';
+
+enum PageTone {
+  night(base, white),
+  graphite(Color(0xff1f1f21), Color(0xffd9d6d0)),
+  sepia(Color(0xfff2e8d5), Color(0xff4b3a2a)),
+  paper(Color(0xfffaf8f4), Color(0xff1e1d1b));
+
+  const PageTone(this.background, this.ink);
+  final Color background, ink;
+  static PageTone of(ReadingSession r) => r.focus
+      ? night
+      : values.firstWhere(
+          (t) => t.name == r.look.get('theme'),
+          orElse: () => night,
+        );
+}
+
+Color pageColor(ReadingSession r) =>
+    r.playing ? Colors.black : PageTone.of(r).background;
+Color pageInk(ReadingSession r) => PageTone.of(r).ink;
+
+class DisplayOptions extends StatelessWidget {
+  const DisplayOptions(this.r, {super.key});
+  final ReadingSession r;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: r,
+    builder: (c, _) {
+      final look = r.look;
+      Widget choices(
+        String label,
+        String key,
+        Map<String, String> labels,
+        String fallback,
+      ) {
+        final stored = look.get(key) ?? fallback;
+        final selected = key == 'font'
+            ? r.fonts?.catalog?.current(stored) ?? stored
+            : stored;
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Column(
+            children: [
+              text(label, 16, color: muted),
+              gap(4),
+              Wrap(
+                spacing: 6,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final entry in labels.entries)
+                    ChoiceChip(
+                      label: Text(entry.value),
+                      selected: selected == entry.key,
+                      onSelected: (_) => r.adjust(key, entry.key),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      }
+
+      return Column(
+        children: [
+          if (r.edition.layout == 'pdf')
+            ListTile(
+              leading: const Icon(Icons.picture_as_pdf_outlined),
+              title: Text(context.words.clientOriginalPages),
+              trailing: const WpGlyph(Icons.chevron_right),
+              onTap: () async {
+                try {
+                  await r.showPrinted(true);
+                  if (c.mounted) Navigator.pop(c);
+                } catch (e) {
+                  if (c.mounted) toast(c, humanError(e));
+                }
+              },
+            ),
+          if (!look.available)
+            Text(context.words.clientDisplaySettingsWillLastUntilYouClose),
+          if (r.focus) ...[
+            text('${r.wpm} words per minute', 18),
+            if (look.speeds.length > 1)
+              ReaderSlider(
+                max: (look.speeds.length - 1).toDouble(),
+                divisions: look.speeds.length - 1,
+                value: look.speedIndex.toDouble(),
+                semanticFormatterCallback: (v) =>
+                    '${look.speeds[v.round()]} words per minute',
+                onChanged: (v) => r.pace(look.speeds[v.round()]),
+              ),
+            choices(context.words.settingsWordsAtATime, 'focusWords', const {
+              '1': 'One',
+              '2': 'Two',
+              '3': 'Three',
+            }, '1'),
+            SwitchListTile(
+              title: Text(context.words.settingsFocusPause),
+              value: look.linger,
+              onChanged: (b) => r.adjust('focusPause', b ? 'on' : 'off'),
+            ),
+            choices(context.words.clientSpeedLimit, 'focusTop', {
+              for (final speed in ReadingSettings.focusSpeeds)
+                '$speed': '$speed',
+            }, '600'),
+          ] else ...[
+            Wrap(
+              spacing: 10,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final theme in PageTone.values)
+                  Semantics(
+                    selected: PageTone.of(r) == theme,
+                    child: IconButton(
+                      tooltip:
+                          theme.name[0].toUpperCase() + theme.name.substring(1),
+                      onPressed: () => r.adjust('theme', theme.name),
+                      icon: Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: theme.background,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: PageTone.of(r) == theme ? gold : glass,
+                            width: 2,
+                          ),
+                        ),
+                        child: Center(
+                          child: text(
+                            context.words.clientAa,
+                            19,
+                            color: theme.ink,
+                            book: true,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            gap(20),
+          ],
+          text('Text size · ${(look.scale * 100).round()}%', 18),
+          ReaderSlider(
+            min: .5,
+            max: 2,
+            divisions: 30,
+            value: look.scale,
+            semanticFormatterCallback: (v) => '${(v * 100).round()}%',
+            onChanged: (v) => r.adjust('textScale', v.toStringAsFixed(2)),
+          ),
+          if (r.focus)
+            choices(context.words.settingsTypeface, 'focusFont', const {
+              'serif': 'Newsreader',
+              'inter': 'Inter',
+            }, 'inter')
+          else
+            FutureBuilder(
+              future: r.fonts?.ensure(),
+              builder: (ctx, data) =>
+                  choices(context.words.settingsTypeface, 'font', {
+                    'newsreader': 'Newsreader',
+                    'inter': 'Inter',
+                    if (data.hasData)
+                      for (final name in data.data!.families.keys)
+                        'font:$name': name,
+                  }, 'newsreader'),
+            ),
+          if (!r.focus) ...[
+            if (!displayOf(context).couch) ...[
+              choices(context.words.readerPageLayout, 'layout', {
+                'scroll': context.words.readerScroll,
+                'pages': context.words.readerPages,
+              }, 'scroll'),
+              if (look.paged && !displayOf(context).mobile)
+                choices(context.words.readerPages, 'columns', {
+                  '1': context.words.readerOne,
+                  '2': context.words.readerTwoSideBySide,
+                }, '2'),
+            ],
+            SpacingOptions(look, r.adjust),
+            if (androidHyphenation)
+              SwitchListTile(
+                title: Text(context.words.readerHyphenation),
+                value: look.hyphens,
+                onChanged: (v) => r.adjust('hyphens', v ? 'on' : 'off'),
+              ),
+            SwitchListTile(
+              title: Text(context.words.clientDropCaps),
+              value: look.dropCaps,
+              onChanged: (v) => r.adjust('dropCaps', v ? 'on' : 'off'),
+            ),
+            SwitchListTile(
+              title: Text(context.words.clientJustifyText),
+              value: look.justify,
+              onChanged: (v) => r.adjust('justify', v ? 'on' : 'off'),
+            ),
+          ],
+          if (look.customized) ...[
+            const Divider(),
+            Wrap(
+              alignment: WrapAlignment.center,
+              children: [
+                TextButton(
+                  onPressed: () => r.defaults(promote: true),
+                  child: Text(context.words.clientMakeDefault),
+                ),
+                TextButton(
+                  onPressed: () => r.defaults(),
+                  child: Text(context.words.clientUseDeviceDefaults),
+                ),
+              ],
+            ),
+          ],
+        ],
+      );
+    },
+  );
+}

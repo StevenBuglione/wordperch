@@ -1,0 +1,255 @@
+import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
+import 'package:flutter/material.dart';
+import '../../data/api.dart';
+import '../../data/highlights.dart';
+import '../../kit.dart';
+import '../components.dart';
+import '../library_session.dart';
+import 'export.dart';
+import 'filters.dart';
+import 'index.dart';
+import 'passage.dart';
+
+class HighlightView extends StatefulWidget {
+  const HighlightView(this.session, this.open, {super.key});
+  final LibrarySession session;
+  final Future<void> Function(Json) open;
+  @override
+  State<HighlightView> createState() => HighlightViewState();
+}
+
+class HighlightViewState extends State<HighlightView> {
+  final search = TextEditingController();
+  final scroll = ScrollController();
+  late final index = HighlightIndex(Highlights(widget.session.api));
+  bool opening = false;
+
+  @override
+  void initState() {
+    super.initState();
+    index.addListener(changed);
+    widget.session.addListener(reload);
+    scroll.addListener(extend);
+    reload();
+  }
+
+  void reload() {
+    // A return from the reader also refreshes Home. Avoid clearing the
+    // active passage and scroll position for that unrelated notification.
+    if (!opening) index.reset();
+  }
+
+  void changed() {
+    if (index.loading && index.next == null && scroll.hasClients) {
+      scroll.jumpTo(0);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) extend();
+    });
+  }
+
+  void extend() {
+    if (index.error != null ||
+        index.loading ||
+        index.next == null ||
+        !scroll.hasClients) {
+      return;
+    }
+    if (scroll.position.extentAfter < 650) index.more();
+  }
+
+  bool clear() {
+    if (!index.filtered) return false;
+    search.clear();
+    FocusManager.instance.primaryFocus?.unfocus();
+    index.clear();
+    return true;
+  }
+
+  Future<void> open(Json row) async {
+    if (opening) return;
+    opening = true;
+    try {
+      await widget.open(row);
+    } catch (e) {
+      if (mounted) toast(context, humanError(e));
+    } finally {
+      opening = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.session.removeListener(reload);
+    scroll.dispose();
+    search.dispose();
+    index.dispose();
+    super.dispose();
+  }
+
+  String summary() {
+    final count = index.total;
+    if (count == null) return 'Across all your books';
+    if (count == 0) return index.filtered ? 'No matches' : 'None yet';
+    if (index.filtered) return count == 1 ? '1 match' : '$count matches';
+    final books = index.books.length;
+    return '$count ${count == 1 ? 'highlight' : 'highlights'} in $books ${books == 1 ? 'book' : 'books'}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context), tv = d.couch;
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: tv ? 1500 : 980),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: d.mobile ? 18 : 32),
+          child: ListenableBuilder(
+            listenable: index,
+            builder: (c, _) {
+              final count = index.total ?? 0;
+              final empty = index.rows.isEmpty;
+              return CustomScrollView(
+                controller: scroll,
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  text(
+                                    context.words.settingsHighlights,
+                                    tv
+                                        ? 54
+                                        : d.mobile
+                                        ? 30
+                                        : 36,
+                                    bold: true,
+                                    lines: 1,
+                                  ),
+                                  text(
+                                    summary(),
+                                    tv ? 24 : 14,
+                                    color: muted,
+                                    lines: 1,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (!tv &&
+                                !widget.session.api.isDisplay &&
+                                count > 0)
+                              IconButton(
+                                tooltip:
+                                    context.words.notesHighlightsExportLabel,
+                                onPressed: () => showPanel<void>(
+                                  context,
+                                  ExportHighlights(
+                                    index.repo,
+                                    index.filter,
+                                    count,
+                                  ),
+                                ),
+                                icon: const WpGlyph(Icons.share_outlined),
+                              ),
+                          ],
+                        ),
+                        gap(12),
+                        TextField(
+                          controller: search,
+                          onChanged: index.search,
+                          style: TextStyle(fontSize: tv ? 24 : 16),
+                          decoration: InputDecoration(
+                            hintText: context.words.notesHighlightsSearch,
+                            prefixIcon: const WpGlyph(Icons.search),
+                            suffixIcon: search.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: context.words.notesClearSearch,
+                                    onPressed: () {
+                                      search.clear();
+                                      index.search('');
+                                    },
+                                    icon: const WpGlyph(Icons.close),
+                                  ),
+                          ),
+                        ),
+                        gap(8),
+                        HighlightFilters(index, clear),
+                        gap(8),
+                      ],
+                    ),
+                  ),
+                  SliverList.builder(
+                    itemCount: index.rows.length,
+                    itemBuilder: (c, i) {
+                      final row = index.rows[i];
+                      return Passage(
+                        row,
+                        (tag) {
+                          index.tag = tag;
+                          index.reset();
+                        },
+                        row['href'] != null ? () => open(row) : null,
+                        autofocus: tv && i == 0 && !search.selection.isValid,
+                        key: ValueKey(row['id']),
+                      );
+                    },
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 16, bottom: 52),
+                      child: Column(
+                        children: [
+                          if (index.loading)
+                            const LinearProgressIndicator()
+                          else if (index.error != null) ...[
+                            Text(humanError(index.error!)),
+                            TextButton(
+                              onPressed: empty ? reload : index.more,
+                              child: Text(context.words.commonTryAgain),
+                            ),
+                          ] else if (empty) ...[
+                            text(
+                              index.filtered
+                                  ? context.words.notesHighlightsNoMatchTitle
+                                  : context.words.notesHighlightsEmptyTitle,
+                              tv ? 30 : 20,
+                              bold: true,
+                            ),
+                            gap(12),
+                            text(
+                              index.filtered
+                                  ? context.words.notesHighlightsNoMatch
+                                  : tv
+                                  ? context.words.notesHighlightsEmptyTv
+                                  : context.words.notesHighlightsEmpty,
+                              tv ? 23 : 16,
+                              color: muted,
+                              align: TextAlign.center,
+                            ),
+                            if (index.filtered)
+                              TextButton(
+                                onPressed: clear,
+                                child: Text(context.words.notesShowAll),
+                              ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}

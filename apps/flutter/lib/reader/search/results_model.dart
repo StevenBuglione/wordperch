@@ -1,0 +1,105 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import '../../data/api.dart';
+import '../../data/browse.dart';
+import '../../data/catalog.dart';
+import '../../data/recent_searches.dart';
+import '../notebook_index.dart';
+
+enum Scope { top, books, people, series, authors, notes }
+
+class SearchResults {
+  SearchResults(Matches hits, this.notes, bool canAsk)
+    : suggestion = hits.suggestion,
+      books = hits.books,
+      best = hits.top ?? hits.books.firstOrNull,
+      people = canAsk ? hits.people : const [],
+      series = hits.groups.where((g) => g.type == GroupType.series).toList(),
+      authors = hits.groups.where((g) => g.type == GroupType.author).toList();
+  final CatalogBook? best;
+  final String? suggestion;
+  final List<CatalogBook> books;
+  final List<Json> people, notes;
+  final List<CollectionRef> series, authors;
+  late final counts = {
+    Scope.top: -1,
+    Scope.books: books.length,
+    Scope.people: people.length,
+    Scope.series: series.length,
+    Scope.authors: authors.length,
+    Scope.notes: notes.length,
+  }..removeWhere((_, n) => n == 0);
+  bool get empty => best == null && counts.length == 1;
+}
+
+/// Keep one projected note index for the lifetime of a search. Slow note
+/// pages must neither delay the catalogue nor resurrect a previous query.
+class ResultsModel extends ChangeNotifier {
+  ResultsModel(this.browse, this.index, this.canAsk, this.recent) {
+    index.addListener(_project);
+    unawaited(index.load(all: true));
+    if (recent != null) unawaited(_history(recent!.load()));
+  }
+  final Browse browse;
+  final NotebookIndex index;
+  final bool canAsk;
+  final RecentSearches? recent;
+  String query = '';
+  SearchResults? result;
+  Object? error;
+  Matches? _hits;
+  bool _saved = false, _closed = false;
+  int _version = 0;
+  bool get waiting => query.isNotEmpty && result == null && error == null;
+
+  Future<void> _history(Future<void> task) async {
+    await task;
+    if (!_closed) notifyListeners();
+  }
+
+  Future<void> clear() => _history(recent!.clear());
+  void _project() {
+    final hits = _hits;
+    if (hits == null || _closed) return;
+    final found = SearchResults(hits, index.visible, canAsk);
+    result = found;
+    if (!_saved && !found.empty && recent != null && query.length >= 2) {
+      _saved = true;
+      unawaited(_history(recent!.add(query)));
+    }
+    notifyListeners();
+  }
+
+  Future<void> find(String term, {bool refresh = false}) async {
+    if (_closed || (!refresh && term == query)) return;
+    final run = ++_version;
+    final same = query == term;
+    query = term;
+    _saved = false;
+    _hits = null;
+    error = null;
+    if (!same) result = null;
+    index.query(query);
+    if (refresh) index.reset();
+    notifyListeners();
+    if (term.isEmpty) return;
+    try {
+      final hits = await browse.search(query);
+      if (_closed || run != _version) return;
+      _hits = hits;
+      _project();
+    } catch (e) {
+      if (_closed || run != _version) return;
+      error = e;
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    index.removeListener(_project);
+    index.dispose();
+    super.dispose();
+  }
+}

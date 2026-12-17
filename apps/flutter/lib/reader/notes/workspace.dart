@@ -1,0 +1,87 @@
+import 'package:flutter/material.dart';
+import '../../kit.dart';
+import '../components.dart';
+
+/// Keep the same detail subtree when rotation adds or removes the list.
+class NoteWorkspace extends StatelessWidget {
+  const NoteWorkspace({
+    required this.single,
+    required this.split,
+    required this.toolbar,
+    required this.empty,
+    required this.browse,
+    required this.detail,
+    super.key,
+  });
+  final bool single, split;
+  final Widget toolbar, browse, detail;
+  final Widget? empty;
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context), tv = d.couch, short = d.short;
+    final side = single
+        ? 0.0
+        : tv
+        ? 96.0
+        : short
+        ? 14.0
+        : d.mobile
+        ? 20.0
+        : 40.0;
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: tv ? 1920 : 1500),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            side,
+            0,
+            side,
+            single || short || d.mobile
+                ? 0
+                : tv
+                ? 60
+                : 32,
+          ),
+          child: LayoutBuilder(
+            builder: (c, box) {
+              final small = box.maxHeight < (tv ? 290 : 152);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!single && (!small || short && box.maxHeight >= 62)) ...[
+                    toolbar,
+                    gap(
+                      tv
+                          ? 22
+                          : short
+                          ? 4
+                          : 14,
+                    ),
+                  ],
+                  Expanded(
+                    child:
+                        empty ??
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (!single)
+                              Expanded(flex: tv ? 94 : 88, child: browse),
+                            if (split) gap(tv ? 52 : 30),
+                            if (single || split)
+                              Expanded(
+                                key: const ValueKey('detail'),
+                                flex: 123,
+                                child: detail,
+                              ),
+                          ],
+                        ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}

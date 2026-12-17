@@ -1,0 +1,305 @@
+import 'package:flutter/material.dart';
+import '../../data/api.dart';
+import '../../data/browse.dart';
+import '../../kit.dart';
+import '../artwork.dart';
+import '../collection_page.dart';
+import '../components.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
+import '../shelves.dart';
+import 'results_model.dart';
+import 'result_tiles.dart';
+
+class ResultList extends StatefulWidget {
+  const ResultList(
+    this.session,
+    this.open,
+    this.hits,
+    this.term, {
+    required this.person,
+    required this.note,
+    required this.ask,
+    required this.suggest,
+    super.key,
+  });
+  final LibrarySession session;
+  final BookAction open;
+  final SearchResults hits;
+  final String term;
+  final ValueChanged<Json> person, note;
+  final VoidCallback? ask;
+  final ValueChanged<String> suggest;
+  @override
+  State<ResultList> createState() => _Results();
+}
+
+class _Results extends State<ResultList> {
+  Scope selected = Scope.top;
+  SearchResults get hits => widget.hits;
+  Scope get scope => hits.counts.containsKey(selected) ? selected : Scope.top;
+  bool get top => scope == Scope.top;
+  bool get tv => displayOf(context).couch;
+  ReaderStrings get w => context.words;
+  String label(Scope item) => switch (item) {
+    Scope.top => tv ? w.tvSearchTop : w.librarySearchTopResults,
+    Scope.books => tv ? w.tvSearchBooks : w.libraryBooks,
+    Scope.people => tv ? w.tvSearchPeople : w.libraryPeople,
+    Scope.series => tv ? w.tvSearchSeries : w.librarySeries,
+    Scope.authors => tv ? w.tvSearchAuthors : w.libraryAuthors,
+    Scope.notes => tv ? w.tvSearchNotes : w.libraryNotes,
+  };
+  Widget heading(String title) => Semantics(
+    header: true,
+    child: text(title, tv ? 24 : 15, bold: true, color: muted),
+  );
+  Widget column(List<Widget> children) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: tv ? 6 : 14,
+    children: children,
+  );
+  Widget pair(Widget a, Widget b) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 32,
+    children: [
+      Expanded(child: a),
+      Expanded(child: b),
+    ],
+  );
+  Widget get ask => AskMatch(widget.term, widget.ask!);
+
+  List<Widget> groupRows(Scope kind, List<CollectionRef> groups) => [
+    if (groups.isNotEmpty && (top || scope == kind)) ...[
+      heading(label(kind)),
+      for (final group in groups.take(
+        top
+            ? 3
+            : tv
+            ? 6
+            : groups.length,
+      ))
+        GroupMatch(
+          widget.session,
+          group,
+          () => showGroup(
+            context,
+            widget.session,
+            widget.open,
+            group.type,
+            group.id,
+          ),
+        ),
+    ],
+  ];
+  List<Widget> get people => [
+    if (hits.people.isNotEmpty && (top || scope == Scope.people)) ...[
+      heading(label(Scope.people)),
+      for (final p in hits.people.take(
+        top
+            ? (tv ? 2 : 3)
+            : tv
+            ? 6
+            : hits.people.length,
+      ))
+        PersonMatch(p, () => widget.person(p)),
+    ],
+  ];
+  List<Widget> get notes => [
+    if (hits.notes.isNotEmpty && (top || scope == Scope.notes)) ...[
+      if (!tv) heading(w.librarySearchInNotes),
+      for (final n in hits.notes.take(
+        tv
+            ? (top ? 1 : 2)
+            : top
+            ? 3
+            : hits.notes.length,
+      ))
+        NoteMatch(n, () => widget.note(n)),
+    ],
+  ];
+
+  List<Widget> standard() {
+    final best = hits.best;
+    final paired =
+        top &&
+        best != null &&
+        !displayOf(context).mobile &&
+        hits.notes.isNotEmpty;
+    final rest = hits.books.where((b) => !top || b.id != best?.id);
+    final lead = [
+      if (top && best != null) ...[
+        heading(w.librarySearchTopResult),
+        BookMatch(widget.session, best, () => widget.open(best), best: true),
+        if (paired && widget.ask != null) ask,
+      ],
+    ];
+    return [
+      if (paired) pair(column(lead), column(notes)) else ...lead,
+      ...people,
+      if (!paired) ...notes,
+      ...groupRows(Scope.series, hits.series),
+      ...groupRows(Scope.authors, hits.authors),
+      if ((top || scope == Scope.books) && rest.isNotEmpty) ...[
+        heading(w.libraryBooks),
+        for (final b in rest.take(top ? 6 : hits.books.length))
+          BookMatch(widget.session, b, () => widget.open(b)),
+      ],
+      if (top && !paired && widget.ask != null) ask,
+    ];
+  }
+
+  List<Widget> television() {
+    final seen = <String>{};
+    final books = [
+      ?hits.best,
+      ...hits.books,
+    ].where((b) => seen.add(b.id)).take(top ? 4 : 5).toList();
+    final series = groupRows(Scope.series, hits.series),
+        authors = groupRows(Scope.authors, hits.authors);
+    final cards = notes;
+    return [
+      if ((top || scope == Scope.books) && books.isNotEmpty)
+        LayoutBuilder(
+          builder: (context, box) {
+            final width = (box.maxWidth / 6).clamp(46.0, 180.0);
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: width * .18,
+              children: [
+                for (final book in books)
+                  Press(
+                    book.title,
+                    () => widget.open(book),
+                    SizedBox(
+                      width: width,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 8,
+                        children: [
+                          BookCover(widget.session, book, width * 1.45),
+                          text(book.title, 24, bold: true, lines: 1),
+                          text(
+                            book.percent > 0
+                                ? '${book.percent}%'
+                                : book.author ?? '',
+                            22,
+                            color: muted,
+                            lines: 1,
+                          ),
+                        ],
+                      ),
+                    ),
+                    radius: 10,
+                  ),
+              ],
+            );
+          },
+        ),
+      if (series.isNotEmpty && authors.isNotEmpty)
+        pair(column(series), column(authors))
+      else ...[
+        ...series,
+        ...authors,
+      ],
+      if (people.isNotEmpty) column(people),
+      if (cards.length == 2) pair(cards.first, cards.last) else ...cards,
+      if (top && widget.ask != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: ask,
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> empty() {
+    final term = widget.term,
+        near = hits.suggestion,
+        canAsk = widget.ask != null;
+    return [
+      heading(
+        tv ? w.tvSearchNoMatches(term) : w.librarySearchNoMatchesFor(term),
+      ),
+      if (!tv)
+        text(
+          near != null
+              ? (canAsk
+                    ? w.librarySearchDidYouMeanAsk(near)
+                    : w.librarySearchDidYouMean(near))
+              : (canAsk ? w.librarySearchShorterAsk : w.librarySearchShorter),
+          16,
+          color: muted,
+        )
+      else if (near == null)
+        text(w.tvSearchTryShorter, 26, color: muted),
+      if (near != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: action(
+            tv ? w.tvSearchDidYouMean(near) : w.librarySearchFor(near),
+            Icons.search,
+            () => widget.suggest(near),
+            tv: tv,
+          ),
+        ),
+      if (canAsk) ask,
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = hits.empty
+        ? empty()
+        : tv
+        ? television()
+        : standard();
+    final theme = Tones.of(context);
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: tv ? 12 : 8,
+              children: [
+                for (final entry in hits.counts.entries)
+                  ChoiceChip(
+                    showCheckmark: false,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    label: Text(
+                      [
+                        label(entry.key),
+                        if (!tv && entry.value > 0) '${entry.value}',
+                      ].join('  '),
+                      style: type(tv ? 22 : 15, bold: true, color: theme.ink),
+                    ),
+                    backgroundColor: theme.ink.withValues(alpha: .06),
+                    selectedColor: theme.ink.withValues(alpha: .16),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: tv ? 16 : 6,
+                      vertical: tv ? 14 : 8,
+                    ),
+                    selected: scope == entry.key,
+                    onSelected: (_) => setState(() => selected = entry.key),
+                    shape: const StadiumBorder(),
+                    side: BorderSide.none,
+                  ),
+              ],
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.only(top: tv ? 28 : 14, bottom: 44),
+          sliver: SliverList.separated(
+            key: ValueKey(scope),
+            itemCount: rows.length,
+            separatorBuilder: (_, _) => gap(tv ? 32 : 14),
+            itemBuilder: (_, i) => rows[i],
+          ),
+        ),
+      ],
+    );
+  }
+}

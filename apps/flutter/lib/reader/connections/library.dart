@@ -1,0 +1,153 @@
+import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
+import '../reader_exit.dart';
+import '../session_host.dart';
+import '../plugins/views.dart';
+import '../../data/reader_automations.dart';
+import 'automations.dart';
+import 'package:flutter/material.dart';
+import '../../data/reader_grants.dart';
+import '../account_controls.dart';
+import '../components.dart';
+import '../library_session.dart';
+import '../linked_libraries.dart';
+import 'form.dart';
+import 'grants.dart';
+
+class LibraryConnections extends StatelessWidget {
+  const LibraryConnections(this.session, {super.key});
+  final LibrarySession session;
+  @override
+  Widget build(BuildContext context) {
+    final api = session.api;
+    final personal = !api.isDisplay && !displayOf(context).couch;
+    final agents = session.reader.canAsk;
+    Widget destination(String title, String description, Widget page) =>
+        ListTile(
+          title: Text(title),
+          subtitle: Text(description),
+          trailing: const WpGlyph(Icons.chevron_right),
+          onTap: () => showPage<void>(context, page),
+        );
+    Widget grant(ReaderGrant kind, String description) => destination(
+      kind.title,
+      description,
+      GrantPage(api, kind, agents: agents),
+    );
+    return Subpage(
+      context.words.settingsSectionLibrary,
+      Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              AccountGroup(context.words.settingsConnection, [
+                ListTile(
+                  title: Text(context.words.settingsServer),
+                  subtitle: Text(api.server.host),
+                ),
+                if (SessionHost.serverChange(context) case final change?)
+                  ListTile(
+                    title: Text(context.words.settingsUseOtherServer),
+                    subtitle: Text(context.words.settingsUseOtherServerNote),
+                    trailing: const WpGlyph(Icons.chevron_right),
+                    onTap: () => changeReaderServer(context, session, change),
+                  ),
+                if (personal)
+                  destination(
+                    context.words.settingsYourLibraries,
+                    context.words.clientConnectAnotherLibraryAccount,
+                    LibraryAccounts(session),
+                  ),
+              ]),
+              if (!session.offline)
+                PluginSurface(PluginViews(api, PluginSlot.settings)),
+              if (personal) ...[
+                AccountGroup(context.words.settingsOtherApps, [
+                  grant(ReaderGrant.app, context.words.settingsReadingAppsNote),
+                ]),
+                AccountGroup(context.words.settingsYourPlugins, [
+                  destination(
+                    context.words.settingsPlugins,
+                    context.words.clientTurnOnPluginsYourServerSOwner,
+                    _PluginList(ReaderPlugins(api)),
+                  ),
+                ]),
+                AccountGroup(context.words.settingsYourAutomations, [
+                  destination(
+                    context.words.settingsAutomations,
+                    context.words.settingsAutomationsNote,
+                    Automations(ReaderAutomations(api)),
+                  ),
+                ]),
+                if (agents)
+                  AccountGroup(context.words.settingsYourAgents, [
+                    grant(
+                      ReaderGrant.agent,
+                      context.words.clientLetAnAIAppLookUpYour,
+                    ),
+                  ]),
+                AccountGroup(context.words.settingsYourScripts, [
+                  grant(
+                    ReaderGrant.script,
+                    context.words.clientLetYourScriptsReadYourLibraryNotes,
+                  ),
+                ]),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _permission(String value) => switch (value) {
+  'library:read' => 'Read book titles and details in the library',
+  'storage' => 'Keep its own data on your server',
+  'text:read' => 'Read passages only as far as you’ve read',
+  _ when value.startsWith('network:') =>
+    'Send requests to ${value.substring(8)}',
+  _ => value,
+};
+
+class _PluginList extends StatelessWidget {
+  const _PluginList(this.plugins);
+  final ReaderPlugins plugins;
+  @override
+  Widget build(BuildContext context) => AccountPanel(
+    context.words.settingsPlugins,
+    plugins.load,
+    (c, list, change) => ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        AccountGroup(context.words.settingsPluginsAllowed, [
+          if (list.isEmpty)
+            ListTile(
+              title: Text(context.words.settingsNoneYet),
+              subtitle: Text(context.words.clientWhenYourServerSOwnerAllowsA),
+            ),
+          for (final row in list)
+            SwitchListTile.adaptive(
+              value: row['on'] == true,
+              title: Text(row['name'] as String),
+              subtitle: Text(
+                [
+                  if ((row['description'] ?? '') != '') row['description'],
+                  if ((row['publisher'] ?? '') != '')
+                    'From ${row['publisher']}',
+                  for (final p in row['permissions'] as List? ?? [])
+                    _permission(p as String),
+                ].join('\n'),
+              ),
+              onChanged: (on) =>
+                  change(() => plugins.choose(list, row['id'] as String, on)),
+            ),
+        ]),
+        Text(context.words.clientAPluginRunsForYouOnlyWhile),
+      ],
+    ),
+  );
+}

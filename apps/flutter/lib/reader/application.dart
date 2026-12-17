@@ -1,0 +1,276 @@
+import 'dart:async';
+import '../data/reader_account.dart';
+import 'i18n/language.dart';
+import '../domain/ai_account.dart';
+import 'offline_home.dart';
+import 'welcome.dart';
+import 'device_style.dart';
+import 'owner_page.dart';
+import 'setup_page.dart';
+import 'session_host.dart';
+import 'television.dart';
+import 'pair_screen.dart';
+import 'package:appflowy_editor/appflowy_editor.dart'
+    show AppFlowyEditorLocalizations;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import '../data/access.dart';
+import '../data/api.dart';
+import '../data/catalog.dart';
+import '../kit.dart';
+import 'access_page.dart';
+import 'components.dart';
+import 'workspace.dart';
+
+String? invitationFrom(Uri here) {
+  final fragment = Uri.tryParse(here.fragment);
+  final name =
+      here.queryParameters['invite'] ?? fragment?.queryParameters['invite'];
+  return name == null || name.trim().isEmpty ? null : name;
+}
+
+class ReaderApplication extends StatefulWidget {
+  const ReaderApplication(
+    this.api, {
+    super.key,
+    this.navigate,
+    this.invitation,
+    this.takePair,
+    this.takeHandoff,
+    this.startPath = const [],
+    this.history,
+    this.style,
+    this.signInCode,
+    this.changeServer,
+    this.browser = kIsWeb,
+  });
+  final Api api;
+  final String? invitation, signInCode;
+  final String? Function()? takePair;
+  final SignInLink? Function()? takeHandoff;
+  final List<String> startPath;
+  final BrowserHistory? history;
+  final DeviceStyle? style;
+  final ValueChanged<Uri>? navigate;
+  final bool browser;
+  final VoidCallback? changeServer;
+  @override
+  State<ReaderApplication> createState() => _ReaderApplication();
+}
+
+typedef _Start = ({
+  Entrance? entrance,
+  ReaderIdentity? reader,
+  OfflineLibrary? offline,
+});
+
+class _ReaderApplication extends State<ReaderApplication> {
+  late final access = Access(
+    widget.api,
+    browser: widget.browser,
+    navigate: widget.navigate,
+    result: widget.signInCode,
+  );
+  late Future<_Start> start;
+  var generation = 0;
+  late ReaderNavigation routes = ReaderNavigation(widget.history);
+  late var link = ReaderLocation(widget.startPath);
+  bool entered = false;
+  @override
+  void initState() {
+    super.initState();
+    widget.style?.addListener(_restyle);
+    start = _restore();
+  }
+
+  void _language(int version) {
+    if (!mounted || version != generation) return;
+    unawaited(
+      widget.style?.restoreLanguage(
+        ReaderAccount(widget.api),
+        () => mounted && generation == version,
+      ),
+    );
+  }
+
+  Future<_Start> _restore() async {
+    final version = generation;
+    ReaderIdentity? identity;
+    try {
+      identity = await access.restore();
+      if (identity != null || widget.api.isDisplay) _language(version);
+    } on ApiFailure catch (e) {
+      if (!e.unavailable || link.key == 'admin' || link.key == 'setup') rethrow;
+      final offline = await offlineLibrary(widget.api);
+      if (offline == null) rethrow;
+      return (reader: null, entrance: null, offline: offline);
+    }
+    return (
+      reader: identity,
+      offline: null,
+      entrance: identity == null && !widget.api.isDisplay
+          ? await access.entrance()
+          : null,
+    );
+  }
+
+  void reset([ReaderIdentity? identity]) {
+    widget.api.onUnauthorized = null;
+    if (!mounted) return;
+    PaintingBinding.instance.imageCache.clear();
+    PaintingBinding.instance.imageCache.clearLiveImages();
+    setState(() {
+      generation++;
+      if (identity != null) _language(generation);
+      if (entered || const {'setup', 'admin', 'signin'}.contains(link.key)) {
+        link = ReaderLocation.home;
+      }
+      routes.close();
+      routes = ReaderNavigation(widget.history);
+      start = identity == null
+          ? _restore()
+          : Future.value((reader: identity, entrance: null, offline: null));
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.api.onUnauthorized = null;
+    routes.close();
+    widget.style?.removeListener(_restyle);
+    widget.api.close();
+    super.dispose();
+  }
+
+  Tones get tones => widget.style?.tones ?? Tones.dark;
+  void _restyle() => setState(() {});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    key: ValueKey(generation),
+    debugShowCheckedModeBanner: false,
+    navigatorObservers: [routes],
+    onGenerateInitialRoutes: (_) {
+      final path = widget.browser && generation == 0
+          ? widget.startPath
+          : const <String>[];
+      return [
+        MaterialPageRoute<void>(
+          settings: RouteSettings(
+            name: '/${path.map(Uri.encodeComponent).join('/')}',
+          ),
+          builder: _entry,
+        ),
+      ];
+    },
+    onGenerateRoute: (_) => null,
+    builder: (c, child) => StyleScope(
+      widget.style,
+      child: AccessibleInterface(
+        ToneScope(
+          tones,
+          child: SessionHost(
+            reset,
+            changeServer: widget.changeServer,
+            child: widget.api.isDisplay ? Television(child: child!) : child!,
+          ),
+        ),
+      ),
+    ),
+    title: 'WordPerch',
+    supportedLocales: readerLocales,
+    locale: languageLocale(widget.style?.language ?? deviceLanguage),
+    localizationsDelegates: const [
+      ReaderStringsDelegate(),
+      AppFlowyEditorLocalizations.delegate,
+      ...GlobalMaterialLocalizations.delegates,
+    ],
+    theme: readerTheme(tones),
+  );
+
+  Widget _entry(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Pending(
+        start,
+        (s) => Builder(
+          builder: (context) {
+            if (s.offline case final saved?) {
+              return OfflineHome(widget.api.server, saved, reset);
+            }
+            if (widget.browser && !widget.api.isDisplay) {
+              final route = generation == 0
+                  ? widget.startPath
+                  : const <String>[];
+              final ownerPath = route.firstOrNull == 'admin';
+              final setup =
+                  route.firstOrNull == 'setup' ||
+                  [
+                    AccessForm.claim,
+                    AccessForm.recover,
+                    AccessForm.connect,
+                  ].contains(s.entrance?.form);
+              if (setup ||
+                  (ownerPath &&
+                      s.reader == null &&
+                      s.entrance?.admin != true)) {
+                routes.root(ReaderLocation.setup);
+                return SetupPage(
+                  access,
+                  reading: s.reader != null,
+                  done: reset,
+                  openAdmin: () => showPage<void>(
+                    context,
+                    OwnerPage(access, reader: s.reader != null),
+                    location: ReaderLocation.admin,
+                  ),
+                );
+              }
+              if (ownerPath) {
+                routes.root(ReaderLocation(route, 'Administration'));
+                return OwnerPage(
+                  access,
+                  reader: s.reader != null,
+                  initial: route.elementAtOrNull(1),
+                );
+              }
+            }
+            if (s.reader case final reader?) {
+              final style = StyleScope.of(context);
+              if (!widget.api.isDisplay &&
+                  style != null &&
+                  !style.settings.welcomed) {
+                return Welcome(reader.name);
+              }
+              entered = true;
+              widget.api.onUnauthorized = reset;
+              return Workspace(
+                access,
+                reader,
+                reset,
+                initial: link,
+                takeHandoff: widget.browser ? widget.takeHandoff : null,
+                takePair: widget.browser ? widget.takePair : null,
+              );
+            }
+            if (widget.api.isDisplay) {
+              return PairScreen(widget.api, reset, widget.changeServer);
+            }
+            routes.root(
+              link.key == 'home' ? ReaderLocation.signIn : link.public,
+            );
+            return AccessPage(
+              access,
+              s.entrance!,
+              reset,
+              invitation: generation == 0 ? widget.invitation : null,
+              navigate: widget.navigate,
+              changeServer: widget.changeServer,
+            );
+          },
+        ),
+        retry: reset,
+        alternative: widget.changeServer,
+      ),
+    ),
+  );
+}

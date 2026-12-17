@@ -1,0 +1,331 @@
+import '../ui/wp_glyph.dart';
+import 'home_hero.dart';
+import 'i18n/language.dart';
+import 'catch_up.dart';
+import 'plugins/views.dart';
+import '../domain/home_rows.dart';
+import 'collections/shelf_index.dart';
+import 'collections/arrange.dart';
+import 'device_style.dart';
+import 'on_tv.dart';
+import 'package:flutter/material.dart';
+import '../data/catalog.dart';
+import '../data/api.dart';
+import '../data/discovery.dart';
+import '../kit.dart';
+import 'artwork.dart';
+import 'components.dart';
+import 'library_session.dart';
+
+typedef BookAction = void Function(CatalogBook book);
+
+class DiscoveryView extends StatelessWidget {
+  const DiscoveryView(
+    this.session,
+    this.details,
+    this.read,
+    this.library,
+    this.notebook,
+    this.ask, {
+    this.resume,
+    super.key,
+  });
+  final LibrarySession session;
+  final BookAction details, read;
+  final VoidCallback library;
+  final OpenStudyNote notebook;
+  final AskFromBook ask;
+  final FocusNode? resume;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session,
+    builder: (c, _) => Pending(session.home, (home) {
+      final d = displayOf(context), book = home.featured;
+      final rows =
+          StyleScope.of(context)?.settings.homeRows ?? HomeRows.read(null);
+      if (book == null && home.groups.isEmpty) {
+        return Notice(
+          home.noLibrary
+              ? context.words.clientThisAccountHasNoLibraryAccess
+              : home.offline
+              ? context.words.clientYourLibraryIsOffline
+              : context.words.clientYourLibraryIsEmpty,
+          retry: session.refresh,
+        );
+      }
+      return BookLight(
+        session,
+        book,
+        RefreshIndicator(
+          onRefresh: () async {
+            session.refresh();
+            try {
+              await session.home;
+            } on ApiFailure {
+              /* Pending renders the connection error. */
+            }
+          },
+          child: ListView(
+            key: const PageStorageKey('discovery'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              if (home.offline)
+                ListTile(
+                  leading: WpGlyph(Icons.cloud_off),
+                  title: Text(context.words.clientLibraryOffline),
+                ),
+              if (book != null)
+                HomeHero(
+                  session,
+                  book,
+                  () => details(book),
+                  home.canRead ? () => read(book) : null,
+                  passage: home.passage,
+                  source: home.passageChapter,
+                  resume: resume,
+                )
+              else
+                Padding(
+                  padding: EdgeInsets.fromLTRB(d.inset, 28, d.inset, 16),
+                  child: text(
+                    context.words.clientYourLibrary,
+                    d.couch ? 54 : 34,
+                    book: true,
+                  ),
+                ),
+              if (!session.api.isDisplay) OnTv(session),
+              for (final group in rows.layout)
+                if (group == 'catchup' && book != null && !session.offline)
+                  CatchUp(
+                    session,
+                    home,
+                    book,
+                    notebook,
+                    ask,
+                    key: ValueKey(('catchup', book.id)),
+                  )
+                else if (group == 'personal' && !session.offline)
+                  FutureBuilder(
+                    key: const ValueKey('personal'),
+                    future: session.personal(StyleScope.pace(context).wpm),
+                    builder: (context, snapshot) => Column(
+                      children: [
+                        if (snapshot.hasData)
+                          for (final item in snapshot.data!.entries)
+                            BookShelf(
+                              session,
+                              item.value,
+                              details,
+                              key: ValueKey(item.key),
+                              seeAll: d.couch
+                                  ? null
+                                  : () => openShelf(
+                                      context,
+                                      session,
+                                      details,
+                                      item.key,
+                                      item.value.title,
+                                    ),
+                            ),
+                      ],
+                    ),
+                  )
+                else
+                  for (final (index, row)
+                      in (home.groups[group] ?? const <BookRow>[]).indexed)
+                    BookShelf(
+                      session,
+                      row,
+                      details,
+                      key: ValueKey((group, index)),
+                      upNext: group == 'upnext',
+                      seeAll: group == 'recent' && !d.couch ? library : null,
+                    ),
+              if (d.couch && !session.offline)
+                PluginSurface(PluginViews(session.api, PluginSlot.home)),
+              gap(34),
+            ],
+          ),
+        ),
+      );
+    }, retry: session.refresh),
+  );
+}
+
+class BookShelf extends StatefulWidget {
+  const BookShelf(
+    this.session,
+    this.row,
+    this.open, {
+    super.key,
+    this.upNext = false,
+    this.seeAll,
+    this.seriesBook,
+  });
+  final bool upNext;
+  final VoidCallback? seeAll;
+  final String? seriesBook;
+  final LibrarySession session;
+  final BookRow row;
+  final BookAction open;
+  @override
+  State<BookShelf> createState() => _BookShelf();
+}
+
+class _BookShelf extends State<BookShelf> {
+  final scroll = ScrollController();
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
+  }
+
+  void move(int direction) {
+    if (!scroll.hasClients) return;
+    final target =
+        (scroll.offset + direction * scroll.position.viewportDimension * .78)
+            .clamp(0.0, scroll.position.maxScrollExtent);
+    final duration = motion(context, 335);
+    if (duration == Duration.zero) {
+      scroll.jumpTo(target);
+    } else {
+      scroll.animateTo(target, duration: duration, curve: curve);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context), row = widget.row;
+    final height = d.couch
+        ? 290.0
+        : d.mobile
+        ? 186.0
+        : 232.0;
+    final arrows =
+        d.wide &&
+        !d.couch &&
+        (height * .675 + 18) * row.books.length > d.w - d.inset * 2;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: d.inset),
+          child: Row(
+            children: [
+              Expanded(
+                child: text(
+                  switch (row.builtIn) {
+                    'recent' => context.words.libraryRecentlyAdded,
+                    'also' => context.words.libraryHomeAlsoReading,
+                    'upnext' => context.words.libraryUpNext,
+                    _ => row.title,
+                  },
+                  d.couch
+                      ? 32
+                      : d.mobile
+                      ? 21
+                      : 25,
+                  bold: true,
+                ),
+              ),
+              if (widget.seeAll != null)
+                TextButton(
+                  onPressed: widget.seeAll,
+                  child: Text(
+                    widget.seriesBook == null
+                        ? context.words.libraryHomeSeeAll
+                        : context.words.librarySeeSeries,
+                  ),
+                ),
+              if (widget.upNext)
+                TextButton(
+                  onPressed: () => showPage<void>(
+                    context,
+                    Arrange(widget.session, upNext: true),
+                    location: const ReaderLocation([
+                      'shelf',
+                      'upnext',
+                    ], 'Up next'),
+                  ),
+                  child: Text(context.words.libraryHomeEdit),
+                ),
+              if (row.reason?.isNotEmpty == true)
+                circle(
+                  context.words.clientWhyThisRow,
+                  Icons.info_outline,
+                  () => showPanel<void>(context, Text(row.reason!)),
+                  flat: true,
+                ),
+              if (arrows) ...[
+                circle(
+                  context.words.clientScrollLeft,
+                  Icons.chevron_left,
+                  () => move(-1),
+                ),
+                gap(10),
+                circle(
+                  context.words.clientScrollRight,
+                  Icons.chevron_right,
+                  () => move(1),
+                ),
+              ],
+            ],
+          ),
+        ),
+        SizedBox(
+          height: height + 46,
+          child: ListView.separated(
+            padding: EdgeInsets.fromLTRB(d.inset, 15, d.inset, 31),
+            controller: scroll,
+            scrollDirection: Axis.horizontal,
+            itemCount: row.books.length,
+            separatorBuilder: (_, _) => gap(d.couch ? 26 : 16),
+            itemBuilder: (c, i) {
+              final book = row.books[i];
+              if (widget.seriesBook != null) {
+                final selected = widget.seriesBook == book.id;
+                final child = Stack(
+                  children: [
+                    Opacity(
+                      opacity: selected ? .65 : 1,
+                      child: BookCover(widget.session, book, height),
+                    ),
+                    Positioned(
+                      left: 6,
+                      bottom: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: pane(fill: Colors.black87),
+                        child: Text('${i + 1}', style: type(d.couch ? 24 : 14)),
+                      ),
+                    ),
+                  ],
+                );
+                return Semantics(
+                  selected: selected,
+                  child: selected
+                      ? child
+                      : Press(
+                          book.title,
+                          () => widget.open(book),
+                          child,
+                          radius: 10,
+                        ),
+                );
+              }
+              return Press(
+                book.title,
+                () => widget.open(book),
+                BookCover(widget.session, book, height),
+                radius: 10,
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}

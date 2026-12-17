@@ -1,0 +1,201 @@
+import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
+import 'package:flutter/material.dart';
+import '../../data/ai_accounts.dart';
+import '../../data/free_models.dart';
+import '../../kit.dart';
+import '../chat/terms.dart';
+import '../components.dart';
+import '../../data/reading_models.dart';
+import '../../data/spending.dart';
+import 'consent.dart';
+import 'model_controls.dart';
+import '../panel_row.dart';
+import 'sign_in.dart';
+
+class AccountDetail extends StatefulWidget {
+  const AccountDetail(
+    this.remote,
+    this.id,
+    this.reader,
+    this.initial, {
+    super.key,
+  });
+  final AiAccounts remote;
+  final String id, reader;
+  final AccountList initial;
+  @override
+  State<AccountDetail> createState() => _AccountDetailState();
+}
+
+class _AccountDetailState extends State<AccountDetail> {
+  late AccountList list = widget.initial;
+  bool busy = false;
+  String? notice;
+  Future<void> refresh() async {
+    final latest = await widget.remote.list();
+    if (mounted) setState(() => list = latest);
+  }
+
+  Future<void> change(
+    AiAccount a, {
+    bool remove = false,
+    bool qr = false,
+  }) async {
+    if (busy || !mounted || (!list.personal && !qr)) return;
+    setState(() {
+      busy = true;
+      notice = null;
+    });
+    try {
+      if (remove) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: Text('${a.disconnect} · ${a.label}?'),
+            content: Text(
+              a.key
+                  ? 'Remove the key from WordPerch on all your devices? To disable it at the provider, visit ${a.domain}.'
+                  : 'Disconnect this account from WordPerch on all your devices? You can check access at ${a.domain}.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: Text(context.words.commonCancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: Text(a.disconnect),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || confirmed != true) return;
+        if (!await widget.remote.disconnect(a)) {
+          notice = 'Couldn’t confirm removal. Check access at ${a.domain}.';
+        }
+      } else {
+        final ok = await connectAccount(
+          context,
+          widget.remote,
+          a,
+          widget.reader,
+          qrOnly: qr,
+        );
+        if (!mounted || !ok) return;
+        if (list.personal &&
+            (a.id == 'openai' ||
+                a.id == 'openrouter' && list.freeOnly == false)) {
+          await promptForKey(
+            context,
+            Spending(widget.remote.api, widget.remote.reader),
+            a.id,
+          );
+        } else if (a.id == 'openrouter' &&
+            list.personal &&
+            list.freeOnly == true) {
+          await reviewTerms(
+            context,
+            FreeModels(widget.remote.api, widget.remote.reader),
+          );
+        }
+      }
+      if (mounted) await refresh();
+    } catch (e) {
+      notice = humanError(e);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = list.find(widget.id);
+    if (a == null) {
+      return Subpage(
+        context.words.settingsAccount,
+        Notice(context.words.clientThisAccountIsNoLongerOffered),
+      );
+    }
+    final tv = displayOf(context).couch || !list.personal;
+    return Subpage(
+      a.label,
+      Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: tv ? 1100 : 680),
+          child: ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              PanelRow(
+                ListTile(
+                  title: Text(context.words.settingsAccount),
+                  subtitle: Text(a.status),
+                ),
+              ),
+              if (busy) const LinearProgressIndicator(),
+              if (notice != null)
+                Semantics(
+                  liveRegion: true,
+                  child: text(notice!, 16, color: gold),
+                ),
+              if (a.available && !tv) ...[
+                if (a.canStart || a.key)
+                  ListTile(
+                    title: Text(
+                      a.key && a.linked
+                          ? context.words.settingsReplaceKey
+                          : a.action,
+                    ),
+                    subtitle: Text(a.domain),
+                    onTap: busy ? null : () => change(a),
+                  ),
+                if (a.linked || a.key && a.state == 'needs_sign_in')
+                  ListTile(
+                    title: Text(a.disconnect),
+                    subtitle: Text(context.words.clientOnAllYourDevices),
+                    onTap: busy ? null : () => change(a, remove: true),
+                  ),
+              ],
+              if (a.canStart && !a.key)
+                PanelRow(
+                  ListTile(
+                    title: Text(context.words.optionsAiScanTitle),
+                    leading: const Icon(Icons.qr_code),
+                    onTap: busy ? null : () => change(a, qr: true),
+                  ),
+                ),
+              if (!tv && a.available)
+                ListTile(
+                  title: Text('Open ${a.label}'),
+                  subtitle: Text(a.domain),
+                  trailing: const WpGlyph(Icons.open_in_new),
+                  onTap: () => openProvider(context, Uri.https(a.domain)),
+                ),
+              if (!tv && a.available)
+                ModelControls(
+                  ReadingModels(widget.remote.api, widget.remote.reader),
+                  account: a,
+                  key: ObjectKey(list),
+                ),
+              if (a.cost != null)
+                PanelRow(
+                  ListTile(
+                    title: Text(context.words.settingsWhoPays),
+                    subtitle: Text(a.cost!),
+                  ),
+                ),
+              if (a.privacy != null)
+                PanelRow(
+                  ListTile(
+                    title: Text(context.words.settingsWhatItReceives),
+                    subtitle: Text(a.privacy!),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

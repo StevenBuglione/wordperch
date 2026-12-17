@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="apps/web-kmp/src/wasmJsMain/resources/brand/app-192.png" width="88" height="88" alt="WordPerch app icon">
+  <img src="design/brand/web/brand/app-192.png" width="88" height="88" alt="WordPerch app icon">
 </p>
 
 <h1 align="center">WordPerch</h1>
@@ -43,10 +43,10 @@ WordPerch is in **beta**. [Release notes](https://github.com/StevenBuglione/word
 
 | Device | How to read | Current status |
 | --- | --- | --- |
-| Desktop or mobile browser | Open `/reader/` on your server. Setup and administration are built in. | Kotlin/Wasm web app tested in Chromium on Linux. Requires a browser with WebAssembly GC. |
-| Android phone or tablet | Use the [Android app](apps/android) with touch controls and your device’s reading voices. | Android 8.0 or later. Debug and unsigned release APKs build. |
+| Desktop or mobile browser | Open `/reader/` on your server. Setup and administration are built in. | The Flutter reader uses CanvasKit. See [browser checks](docs/contributing/flutter-client.md#mobile-browser-startup). |
+| Android phone or tablet | Use the [Android app](apps/flutter/android) with touch controls and your device’s reading voices. | Android 8.0 or later. Debug and unsigned release APKs build. |
 | Android TV | Pair the TV with your reader account and navigate with a directional remote. | Same Android APK with a TV layout. Tested in the emulator. |
-| iPhone or iPad | Build the [native app](apps/ios) or use the web reader in a compatible browser. | Native target is iOS and iPadOS 17 or later. Current native builds and Safari still need device verification. |
+| iPhone or iPad | Build the [native app](apps/flutter/ios) or use the web reader in a compatible browser. | Native target is iOS and iPadOS 17 or later. Current native builds and Safari still need device verification. |
 
 ## Try WordPerch
 
@@ -80,11 +80,11 @@ Model-backed features depend on the permissions and models available to each rea
 
 ## Build and contribute
 
-WordPerch uses Kotlin Multiplatform and Compose for the shared reading experience. The [Kotlin server](services/server) serves the [web client](apps/web-kmp) and connects to Kavita. Android and Apple clients share the same [screens](ui/screens) and [UI kit](ui/kit).
+The [Kotlin server](services/server) connects to Kavita and serves the browser reader at `/reader/`. The browser, phone, tablet and TV clients use [Flutter](apps/flutter). They share [reader screens](apps/flutter/lib/reader) and [controls](apps/flutter/lib/kit.dart). The [migration record](docs/contributing/flutter-client.md) distinguishes tested previews from installed builds. Existing installations stay on their current client until the upgrade and rollback checks pass.
 
 Choose a [task ready to start](https://github.com/users/StevenBuglione/projects/1/views/2), [propose an improvement](https://github.com/StevenBuglione/wordperch/issues/new/choose) or see the [release plan](https://github.com/users/StevenBuglione/projects/1/views/4). Our [planning guide](docs/contributing/planning.md) explains how we track progress and review changes.
 
-Start with the [code map](docs/contributing/README.md#find-the-code), [run a sample library](docs/contributing/README.md#run-a-sample-library) or [open the Playground](docs/tv-redesign/ux-lockdown-handoff.md). [Install Lefthook](docs/contributing/releases.md#install-the-git-hooks) and run checks locally. GitHub Actions runs only Google Release Please to prepare release notes, version changes and GitHub prereleases.
+Start with the [code map](docs/contributing/README.md#find-the-code), [run a sample library](docs/contributing/README.md#run-a-sample-library) or [open the Playground](apps/flutter/README.md). [Install Lefthook](docs/contributing/releases.md#install-the-git-hooks) and run checks locally. GitHub Actions runs only Google Release Please to prepare release notes, version changes and GitHub prereleases.
 
 Read [how WordPerch handles your data](PRIVACY.md) before connecting a private library or optional service.
 

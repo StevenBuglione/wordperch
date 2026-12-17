@@ -1,0 +1,111 @@
+"""Save a note at a checkpoint and reload the original pin through the release client."""
+import re
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+from flutter_reader import accessible, button, click, focus_field, open_reader, reading_server
+
+
+def verify(engine, width, height):
+    errors, writes = [], []
+    with reading_server(flutter=True) as (wp, _), engine.launch() as browser:
+        page = open_reader(browser, wp.origin, width, height, errors)
+        page.set_default_timeout(12000)
+        try:
+            for label in ("Close book", "Back", "Notebook", "Chapter 1 The Lantern"):
+                click(page, label)
+
+            def record(request):
+                path = urlsplit(request.url).path
+                if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+                    # Home refreshes the read-only study progress snapshot by POST.
+                    if path.endswith("/study") and request.post_data_json == {"mode": "progress"}:
+                        return
+                    writes.append(path)
+
+            page.on("request", record)
+            click(page, "Pin note")
+            expect(button(page, "Unpin note")).to_be_visible()
+            if width < 845:
+                expect(button(page, "Home")).to_have_count(0)
+                click(page, "Back to notes")
+            page.reload()
+            accessible(page)
+            click(page, "Chapter 1 The Lantern")
+            expect(button(page, "Unpin note")).to_be_visible()
+            click(page, "Unpin note")
+            if width < 845:
+                click(page, "Back to notes")
+            click(page, "New note")
+            click(page, "The Lantern")
+            # Empty Flutter fields include the localized hint in their accessible name.
+            field = page.get_by_role("textbox", name=re.compile("^Thought(?: Write a thought or add a #tag)?$"))
+            focus_field(page, field)
+            text = "Who kept the lantern lit? #return"
+            page.keyboard.type(text)
+            expect(field).to_have_value(text)
+            # Switching the entry form must keep both inputs on the device.
+            page.get_by_role("tab", name="Flashcard", exact=True).click()
+            question = page.get_by_role("textbox", name="Question", exact=True)
+            answer = page.get_by_role("textbox", name=re.compile("^Answer(?: Write the answer)?$"))
+            # A newly displayed Answer must never expose the previous Thought.
+            # Flutter attaches the full value to each DOM input on focus.
+            expect(answer).to_have_value("")
+            focus_field(page, question)
+            expect(question).to_have_value(text)
+            focus_field(page, answer)
+            expect(answer).to_have_value("")
+            page.get_by_role("tab", name="Note", exact=True).click()
+            focus_field(page, field)
+            expect(field).to_have_value(text)
+            assert not any(path.endswith(("/notes", "/progress")) for path in writes), writes
+            with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as saved:
+                click(page, "Save")
+            assert saved.value.ok, saved.value.status
+            payload = saved.value.request.post_data_json
+            assert payload["body"] == text
+            assert payload["quote"] and payload["end"] - payload["start"] == len(payload["quote"].encode("utf-16-le")) // 2
+            click(page, "#return")
+            expect(page.get_by_role("textbox").first).to_be_visible()
+            expect(button(page, "Edit note")).to_have_count(int(width >= 845))
+            assert sum(path.endswith("/notes") for path in writes) == 1, writes
+            assert all(path.endswith(("/prepare", "/notes")) and "/intelligence/" not in path for path in writes), writes
+            writes.clear()
+            click(page, "Select notes")
+            selected = page.get_by_role("checkbox", name="Chapter 1 The Lantern", exact=True)
+            expect(selected).not_to_be_checked()
+            selected.click()
+            expect(selected).to_be_checked()
+            click(page, "Suggest for 1")
+            click(page, "Suggest changes")
+            click(page, "Show as text")
+            click(page, "Show changes")
+            choice = page.get_by_role("switch").first
+            expect(choice).not_to_be_checked()
+            choice.click()
+            expect(button(page, "Apply 1 change")).to_be_visible()
+            assert not writes, writes
+            with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as created:
+                click(page, "Apply 1 change")
+            card = created.value.json()
+            assert created.value.ok and card["body"].endswith("\n\n#flashcard")
+            assert card["id"] != saved.value.json()["id"]
+            assert card["body"].startswith("Who kept the lantern lit?")
+            assert card["quote"] == payload["quote"]
+            with page.expect_response(lambda r: r.request.method == "DELETE") as removed:
+                click(page, "Undo")
+            assert removed.value.ok and removed.value.url.endswith("/notes/" + card["id"])
+            assert len(writes) == 2, writes
+            click(page, "Done")
+            expect(button(page, "Select notes")).to_be_visible()
+            assert not errors, errors
+            print(engine.name, "pin reload, saved paragraph, exact tag, local suggestion, apply and undo passed", flush=True)
+        except Exception:
+            print(page.locator("body").aria_snapshot()[-1450:], flush=True)
+            raise
+
+
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        verify(pw.chromium, 1194, 834)
+        verify(pw.webkit, 402, 874)

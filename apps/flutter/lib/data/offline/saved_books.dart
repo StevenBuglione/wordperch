@@ -1,0 +1,238 @@
+import 'dart:convert';
+import '../api.dart';
+import '../progress.dart';
+import 'book_files.dart';
+import 'saved_copy.dart';
+import 'storage.dart';
+
+const _index = 'saved.books',
+    _listed = 'saved.placesListed',
+    _reader = 'notes.lastReader';
+
+Future<String?> lastReader(QueueStore store, Uri server) async {
+  final prefix = ownerKey(server, '', display: false);
+  String? value;
+  await store.access([_reader], (bucket) => value = bucket[_reader]);
+  return value?.startsWith(prefix) == true && value!.length > prefix.length
+      ? value!.substring(prefix.length)
+      : null;
+}
+
+/// The files and the small Kotlin preference index occupy different stores.
+/// Serialize changes across tabs. Publish new entries only after the entire
+/// book is readable and keep the previous copy on a failed index write.
+class SavedBooks {
+  SavedBooks(this.store, this.files, this.owner);
+  final QueueStore store;
+  final BookFiles files;
+  final String owner;
+  void _check(Bucket b) {
+    if (b[_reader] != owner) throw const StorageFailure();
+  }
+
+  List<SavedEntry> _decode(String? source) {
+    final entries = (jsonDecode(source ?? '[]') as List)
+        .cast<Json>()
+        .map(SavedEntry.new)
+        .toList();
+    final seen = <String>{};
+    for (final e in entries) {
+      fileName('book-${e.id}');
+      if (!seen.add(e.id) ||
+          e.edition.isEmpty ||
+          e.bytes < 0 ||
+          e.date < 0 ||
+          e.pages < 0 ||
+          e.book.title.isEmpty) {
+        throw const StorageFailure();
+      }
+    }
+    return entries;
+  }
+
+  /// SavedEntry predates reader-specific queues. Never reassign a pending
+  /// position (including one from before the index migration) at sign-in.
+  Future<bool> connect() async {
+    var restored = false;
+    await store.sendInTurn('books', () async {
+      await store.access(['search.recent', _reader, _index, _listed], (bucket) {
+        restored = bucket[_reader] == owner;
+        if (restored) return;
+        final entries = _decode(bucket[_index]);
+        if (entries.isNotEmpty &&
+            (bucket[_listed] == null || entries.any((e) => e.waiting))) {
+          return;
+        }
+        // The legacy search list has no owner field. Clear before switching readers.
+        bucket['search.recent'] = null;
+        bucket[_reader] = owner;
+      });
+    });
+    return restored;
+  }
+
+  Future<T> _run<T>(Future<T> Function(List<SavedEntry> entries) work) async {
+    late T result;
+    await store.sendInTurn('books', () async {
+      String? raw;
+      var migrate = false;
+      await store.access([_reader, _index, _listed], (bucket) {
+        _check(bucket);
+        raw = bucket[_index];
+        migrate = bucket[_listed] == null;
+      });
+      final entries = _decode(raw);
+      if (migrate && entries.isNotEmpty) {
+        for (var i = 0; i < entries.length; i++) {
+          final entry = entries[i];
+          final copy = await _read(entry);
+          if (copy?.waiting == true && !entry.waiting) {
+            entries[i] = SavedEntry({...entry.data, 'placeUnsent': true});
+          }
+        }
+        await _publish(entries, listed: true);
+      }
+      result = await work(entries);
+    });
+    return result;
+  }
+
+  Future<void> _publish(List<SavedEntry> entries, {bool listed = false}) =>
+      store.access([_reader, _index, if (listed) _listed], (bucket) {
+        _check(bucket);
+        bucket[_index] = jsonEncode([for (final entry in entries) entry.data]);
+        if (listed) bucket[_listed] = '1';
+      });
+  Future<List<SavedEntry>> list() => _run(
+    (entries) async => entries..sort((a, b) => b.date.compareTo(a.date)),
+  );
+  Future<SavedCopy?> open(String id) =>
+      _run((entries) => _read(entries.where((e) => e.id == id).firstOrNull));
+  Future<SavedCopy?> _read(SavedEntry? entry) async {
+    if (entry == null) return null;
+    final source = await files.read('book-${entry.id}');
+    if (source == null) return null;
+    final copy = SavedCopy(jsonDecode(source) as Json, files);
+    if (copy.id != entry.id ||
+        copy.edition != entry.edition ||
+        copy.manifest['editionId'] != entry.edition) {
+      throw const StorageFailure();
+    }
+    return copy;
+  }
+
+  Future<void> _replace(
+    String id,
+    String value,
+    List<SavedEntry> entries,
+  ) async {
+    final path = 'book-$id';
+    final old = await files.read(path);
+    await files.put(path, value);
+    try {
+      await _publish(entries);
+    } catch (_) {
+      if (old != null) {
+        await files.put(path, old);
+      } else {
+        await files.remove(path);
+      }
+      rethrow;
+    }
+  }
+
+  Future<bool> place(
+    String id,
+    String edition,
+    Checkpoint value, {
+    required bool waiting,
+    Checkpoint? replacing,
+  }) => _run((entries) async {
+    final index = entries.indexWhere((e) => e.id == id && e.edition == edition);
+    if (index < 0) return false;
+    final copy = await _read(entries[index]);
+    if (copy == null ||
+        replacing != null && (!copy.waiting || copy.place != replacing)) {
+      return false;
+    }
+    if (replacing == null &&
+        copy.waiting &&
+        copy.place!.revision > value.revision) {
+      return false;
+    }
+    final source = jsonEncode({
+      ...copy.data,
+      'place': encodePlace(value),
+      'placeUnsent': waiting,
+    });
+    entries[index] = SavedEntry({
+      ...entries[index].data,
+      'placeUnsent': waiting,
+    });
+    await _replace(id, source, entries);
+    return true;
+  });
+
+  Future<bool> keep(
+    Json data, {
+    bool automatic = false,
+    Future<int> Function()? pages,
+  }) => _run((entries) async {
+    final id = data['bookId'] as String;
+    final old = entries.where((e) => e.id == id).firstOrNull;
+    if (old != null && (!old.automatic || old.waiting)) return false;
+    if (automatic && entries.any((e) => e.automatic && e.waiting)) return false;
+    final replaced = entries
+        .where((e) => e.id != id && automatic && e.automatic)
+        .toList();
+    entries.removeWhere((e) => e.id == id || replaced.contains(e));
+    final source = jsonEncode(data);
+    final count = ((data['pages'] as Json?)?['pages'] as List?)?.length ?? 0;
+    try {
+      final size = source.length + (await pages?.call() ?? 0);
+      entries.add(
+        SavedEntry({
+          for (final key in [
+            'bookId',
+            'title',
+            'author',
+            'editionId',
+            'savedAt',
+          ])
+            if (data[key] != null) key: data[key],
+          'bytes': size,
+          if (count > 0) 'pages': count,
+          if (automatic) 'automatic': true,
+          if (data['placeUnsent'] == true) 'placeUnsent': true,
+        }),
+      );
+      await _replace(id, source, entries);
+    } catch (_) {
+      await _removePages(id, count);
+      rethrow;
+    }
+    for (final item in replaced) {
+      await files.remove('book-${item.id}');
+    }
+    return true;
+  });
+
+  Future<void> _removePages(String id, int count) async {
+    for (var i = 1; i <= count; i++) {
+      await files.remove('page-$id-$i');
+    }
+  }
+
+  Future<int> remove([String? id]) => _run((entries) async {
+    final targets = entries.where((e) => id == null || e.id == id).toList();
+    final removable = targets.where((e) => !e.waiting).toList();
+    if (removable.isEmpty) return targets.length;
+    entries.removeWhere(removable.contains);
+    await _publish(entries);
+    for (final e in removable) {
+      await files.remove('book-${e.id}');
+      await _removePages(e.id, e.pages);
+    }
+    return targets.length - removable.length;
+  });
+}

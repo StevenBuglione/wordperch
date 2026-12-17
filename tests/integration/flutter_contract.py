@@ -1,0 +1,70 @@
+"""Exercise the Dart repositories against the packaged Kotlin server on loopback."""
+from contextlib import contextmanager
+from pathlib import Path
+import subprocess
+import signal
+
+from intelligence_demo import STORY, fixture_server, sample_publication, stop, synthetic_reading, wait_for_server
+
+
+@contextmanager
+def reading_server(*, flutter=False, publication=None, owner=False, separate_libraries=False,
+                   markdown=False, setup_data=None, companion=False, web_root=None):
+    with fixture_server(compare=True, flutter=flutter) as (tmp, books, server, _, env, wp):
+        if web_root is not None:
+            # Preserve the current/web link across a staged reader switch.
+            env["WORDPERCH_WEB_DIR"] = str(web_root.absolute())
+        books.separate_libraries = separate_libraries
+        books.epub = publication.read_bytes() if publication else sample_publication(
+            ["The lantern by the quay glowed steadily. " * 260, STORY, "Jory watched Mara leave. Mara called to Jory. A last ferry crossed."]
+        )
+
+        def admin(task):
+            return subprocess.check_output([server, "admin", task], env=env, stderr=subprocess.DEVNULL, text=True).strip()
+
+        dictionary = tmp / "dictionary.tsv"
+        dictionary.write_text("lantern\tnoun\tA lamp in a protective case.\n", encoding="utf-8")
+        env["WORDPERCH_DICTIONARY"] = str(dictionary)
+        if companion:
+            # The fixed fixture uses a temporary home and a loopback-only server.
+            env.update(WORDPERCH_CONNECTOR_DEMO="1", WORDPERCH_PLAN_TRIAL="1",
+                       WORDPERCH_COMPANION_PRACTICE="1")
+        if markdown:
+            wp.markdown = tmp / "markdown"
+            env["WORDPERCH_AUTOMATION_EXPORT_DIR"] = str(wp.markdown)
+        admin("init-key")
+        claim = admin("claim")
+        process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            @contextmanager
+            def interrupt():
+                # Freeze only this synthetic process, including established keep-alive
+                # connections. Removing adb reverse would leave open sockets usable.
+                process.send_signal(signal.SIGSTOP)
+                try:
+                    yield
+                finally:
+                    process.send_signal(signal.SIGCONT)
+
+            wp.interrupt = interrupt
+            wait_for_server(wp, process)
+            _, owner_session = wp.request("setup/claim", body=dict(code=claim, name="Synthetic"), status=201)
+            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            book = synthetic_reading(tmp / "db", in_context=True, prepare_only=publication is not None,
+                                     open_book=lambda b: wp.request(f"books/{b}/prepare", method="POST", session=reader)[0])
+            if setup_data is not None:
+                setup_data(tmp / "db" / "wordperch.sqlite3", book)
+            yield (wp, book, owner_session) if owner else (wp, book)
+        finally:
+            stop(process)
+
+
+def run():
+    root = Path(__file__).resolve().parents[2]
+    with reading_server(flutter=True) as (wp, book):
+        subprocess.run(["dart", "run", "tool/contract_probe.dart", wp.origin, book], cwd=root / "apps/flutter",
+                       check=True, timeout=90)
+
+
+if __name__ == "__main__":
+    run()

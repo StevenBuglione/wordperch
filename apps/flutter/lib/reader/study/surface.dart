@@ -1,0 +1,476 @@
+import '../i18n/language.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../../data/api.dart';
+import '../../data/catalog.dart';
+import '../../data/study.dart';
+import '../../domain/reader_citation.dart';
+import '../../kit.dart';
+import '../components.dart';
+import '../library_session.dart';
+import '../reading_page.dart';
+import 'layout.dart';
+import 'quiz.dart';
+import 'place.dart';
+import 'recap.dart';
+import 'story.dart';
+import 'note_answer.dart';
+
+class StudySurface extends StatefulWidget {
+  const StudySurface(
+    this.session,
+    this.book,
+    this.title,
+    this.initial, {
+    required this.onClose,
+    this.note,
+    this.onUnserved,
+    super.key,
+  });
+  final Json? note;
+  final VoidCallback? onUnserved;
+  final LibrarySession session;
+  final String book, title;
+  final Json initial;
+  final VoidCallback onClose;
+  @override
+  State<StudySurface> createState() => _StudySurfaceState();
+}
+
+class _StudySurfaceState extends State<StudySurface> {
+  late final study = Study(
+    widget.session.api,
+    widget.session.reader.id,
+    widget.book,
+  );
+  final scroll = ScrollController();
+  late Json request = widget.initial;
+  StudyPage? result;
+  StudyRun? active;
+  StudyPlan? plan;
+  Json? scopes;
+  String? error;
+  bool opening = false;
+  bool originalNote = false;
+  StudyPlace place = StudyPlace();
+  StudyPlan? returning;
+  String? quizSession;
+  bool canRestore = false;
+  final kept = <(String, int, String)>{};
+  ({StudyPlan plan, Json input, StudyPlace place})? parent;
+  @override
+  void initState() {
+    super.initState();
+    if (request['mode'] == 'recap' &&
+        request['resumeOnly'] != true &&
+        ![
+          'noteId',
+          'from',
+          'person',
+          'compareTo',
+          'operationId',
+        ].any((k) => request[k] != null)) {
+      loadChoices();
+    } else {
+      change(request);
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(active?.cancel());
+    scroll.dispose();
+    super.dispose();
+  }
+
+  void reset() {
+    if (scroll.hasClients) scroll.jumpTo(0);
+  }
+
+  Future<void> loadChoices() async {
+    Json? choices;
+    try {
+      choices = await study.scopes();
+    } on ApiFailure {
+      /* Older server. */
+    }
+    if (!mounted) return;
+    if (choices?['upTo'] == null) {
+      await change(request);
+    } else {
+      setState(() => scopes = choices);
+    }
+  }
+
+  Future<void> change(
+    Json next, {
+    StudyPlan? restore,
+    StudyPlace? position,
+    String? quiz,
+  }) async {
+    unawaited(active?.cancel());
+    if (restore == null &&
+        next['mode'] == 'quiz' &&
+        result?.blocks.isNotEmpty == true &&
+        plan != null) {
+      parent = (plan: plan!.forReturn(), input: request, place: place);
+    } else if (next['mode'] != 'quiz') {
+      parent = null;
+    }
+    final run = study.start();
+    setState(() {
+      originalNote = false;
+      request = next;
+      place = position ?? StudyPlace();
+      returning = restore;
+      quizSession = quiz;
+      canRestore = false;
+      error = null;
+      scopes = null;
+      result = null;
+      plan = null;
+      active = run;
+    });
+    reset();
+    bool current() => mounted && active == run;
+    try {
+      final answer = restore == null
+          ? await run.read(
+              next,
+              preview: (frame) {
+                if (current()) {
+                  setState(() {
+                    result = frame;
+                    plan = run.plan;
+                  });
+                }
+              },
+            )
+          : await study.restore(restore, quiz: quiz);
+      if (!current()) return;
+      if (restore != null && quiz != null) {
+        final at = place.question;
+        if (at == null ||
+            at < 0 ||
+            at >= answer.results.length &&
+                !(at == answer.questions.length &&
+                    at == answer.results.length)) {
+          throw const FormatException('Invalid quiz position');
+        }
+      }
+      if (current()) {
+        setState(() {
+          result = answer;
+          plan = restore ?? run.plan;
+        });
+      }
+    } catch (e) {
+      if (!current()) return;
+      if (run.unserved &&
+          widget.onUnserved != null &&
+          restore == null &&
+          next == widget.initial &&
+          next['resumeOnly'] != true &&
+          next['choice'] == null) {
+        widget.onUnserved!();
+        return;
+      }
+      setState(() {
+        result = null;
+        originalNote =
+            run.unserved &&
+            restore == null &&
+            widget.note != null &&
+            next.length == 2 &&
+            next['mode'] == 'explain' &&
+            next['noteId'] == widget.note!['id'] &&
+            widget.note!['bookId'] == widget.book;
+        canRestore =
+            restore != null &&
+            e is ApiFailure &&
+            e.status == 503 &&
+            {
+              'upstream_unavailable',
+              'storage_unavailable',
+              'reader_unavailable',
+            }.contains(e.code);
+        error = canRestore
+            ? 'Your library is temporarily unavailable. You can reopen this review without asking a model.'
+            : restore != null
+            ? 'This answer expired or couldn’t be verified. No new request was sent to a model.'
+            : next['resumeOnly'] == true
+            ? 'This quiz is no longer available. No new round was started.'
+            : switch (e is ApiFailure ? e.code : '') {
+                'intelligence_confirmation_required' =>
+                  'This model needs approval before it can use your passages.',
+                'intelligence_conflict' =>
+                  'Your reading or model settings changed. Start again to use the latest version.',
+                'study_unchecked' =>
+                  'This answer didn’t pass WordPerch’s checks, so it isn’t shown.',
+                'provider_grant_required' =>
+                  'You no longer have access to this model. You can still review the original passages.',
+                _ => humanError(e),
+              };
+      });
+    }
+  }
+
+  void finish() {
+    final prior = parent;
+    if (prior != null) {
+      change(prior.input, restore: prior.plan, position: prior.place);
+    } else if (widget.initial['mode'] != 'quiz') {
+      change({...widget.initial, 'choice': 'source'});
+    } else {
+      widget.onClose();
+    }
+  }
+
+  Future<void> read(Json source) async {
+    if (opening) return;
+    opening = true;
+    final current = active;
+    final ids = plan?.forReturn();
+    final quiz = result?.session;
+    final saved = place;
+    final input = request;
+    bool restore = false;
+    try {
+      final book = CatalogBook.fromJson(
+        (await widget.session.catalog.details(widget.book))['book'] as Json,
+      );
+      if (!mounted || current != active || book.id != widget.book) return;
+      final anchor = '${source['href']}#${source['start']}';
+      final citation = ReaderCitation(
+        book.id,
+        anchor,
+        source['quote'] as String,
+        end: source['end'] as int,
+      );
+      if (ids != null) {
+        restore = true;
+        setState(() {
+          result = null;
+          plan = null;
+          active = null;
+          returning = ids;
+        });
+      }
+      await showPage<CatalogBook>(
+        context,
+        ReadingPage(widget.session, book, anchor, citation: citation),
+        location: ReaderLocation(['reader', book.id], book.title),
+      );
+    } catch (e) {
+      if (mounted) toast(context, humanError(e));
+    } finally {
+      if (restore && mounted && active == null) {
+        await change(input, restore: ids, position: saved, quiz: quiz);
+      }
+      opening = false;
+    }
+  }
+
+  Widget content(bool tv) {
+    final page = result;
+    final scope = scopes;
+    final size = tv ? 25.0 : 17.0;
+    void source() => change({...request, 'choice': 'source', 'restart': false});
+    if (originalNote) {
+      return NoteAnswer(widget.session, widget.note!, read, widget.onClose);
+    }
+    if (scope != null) return RecapSetup(request, scope, change);
+    if (error != null || page?.message != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: text(error ?? page!.message!, size),
+          ),
+          gap(18),
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            children: [
+              if (canRestore)
+                action(
+                  context.words.studyRestoreReview,
+                  Icons.refresh,
+                  () => change(
+                    request,
+                    restore: returning,
+                    position: place,
+                    quiz: quizSession,
+                  ),
+                  tv: tv,
+                ),
+              if (returning == null &&
+                  request['resumeOnly'] != true &&
+                  error != null) ...[
+                action(
+                  context.words.commonTryAgain,
+                  Icons.refresh,
+                  () => change(request),
+                  tv: tv,
+                ),
+                if (request['choice'] != 'source')
+                  action(
+                    context.words.studyUsePassages,
+                    Icons.menu_book,
+                    source,
+                    tv: tv,
+                  ),
+              ],
+              action(
+                context.words.commonDone,
+                Icons.check,
+                widget.onClose,
+                tv: tv,
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+    if (page == null || page.preparing) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const LinearProgressIndicator(),
+          gap(16),
+          Semantics(
+            liveRegion: true,
+            child: text(
+              returning != null
+                  ? context.words.clientReopeningYourReview
+                  : switch (request['mode']) {
+                      'quiz' => 'Preparing your questions…',
+                      'recap' => 'Looking at what you’ve read…',
+                      _ => 'Reading your passage…',
+                    },
+              size,
+              color: muted,
+            ),
+          ),
+          if (page != null && page.sources.isNotEmpty) ...[
+            gap(12),
+            text(
+              page.sources.last['quote'] as String,
+              tv ? 28 : 19,
+              book: true,
+            ),
+            if (plan?.model != null)
+              text('${plan!.recipient} · ${plan!.model}', size, color: muted),
+          ],
+          if (active != null)
+            action(
+              context.words.studyStop,
+              Icons.stop,
+              returning != null || request['choice'] == 'source'
+                  ? widget.onClose
+                  : source,
+              tv: tv,
+            ),
+        ],
+      );
+    }
+    if (page.mode == 'resume') {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          text(context.words.clientContinueYourQuiz, tv ? 35 : 24, book: true),
+          gap(12),
+          StudyMeter(page.results.length, page.questions.length),
+          gap(18),
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            children: [
+              action(
+                context.words.studyContinue,
+                Icons.play_arrow,
+                () => change(studyIntent('Resume my quiz.')!),
+                tv: tv,
+                primary: true,
+              ),
+              action(
+                context.words.studyNewQuiz,
+                Icons.refresh,
+                () => change({...request, 'restart': true}),
+                tv: tv,
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+    if (!checkedStudy(page)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          text(context.words.studyFallbackTitle, tv ? 34 : 23, book: true),
+          gap(12),
+          text(
+            context.words.clientThisAnswerDidnTPassWordPerchS,
+            size,
+            color: muted,
+          ),
+          for (final s in page.sources) ...[
+            gap(18),
+            text(s['quote'] as String, size, book: true),
+            action(
+              context.words.studyReadPassage,
+              Icons.menu_book,
+              () => read(s),
+              tv: tv,
+            ),
+          ],
+          action(context.words.commonDone, Icons.check, finish, tv: tv),
+        ],
+      );
+    }
+    if (page.mode == 'quiz') {
+      final round = {...request};
+      if (round.remove('resumeOnly') == true) round.remove('choice');
+      return StudyQuiz(
+        study,
+        round,
+        page,
+        key: ObjectKey(page),
+        change: change,
+        reset: reset,
+        place: place,
+        read: read,
+        done: finish,
+      );
+    }
+    return StudyStory(
+      study,
+      widget.session,
+      widget.title,
+      page,
+      request,
+      plan,
+      key: ObjectKey(page),
+      place: place,
+      kept: kept,
+      change: change,
+      read: read,
+      move: (index) {
+        place.cursor = index;
+        reset();
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch;
+    return SingleChildScrollView(
+      controller: scroll,
+      padding: EdgeInsets.all(tv ? 32 : 16),
+      child: StudyMotion(content(tv)),
+    );
+  }
+}

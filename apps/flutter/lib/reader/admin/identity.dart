@@ -1,0 +1,217 @@
+import '../i18n/language.dart';
+import 'package:flutter/material.dart';
+import 'common.dart';
+import 'permissions.dart';
+
+class OwnerIdentity extends StatelessWidget {
+  const OwnerIdentity(this.api, {super.key});
+  final Api api;
+  Future<void> provider(
+    BuildContext c,
+    Json data,
+    OwnerSectionState page,
+  ) async {
+    final input = await ownerForm(c, c.words.adminIdentityProvider, [
+      OwnerField(
+        'name',
+        c.words.adminName,
+        value: data['name'] as String? ?? '',
+      ),
+      OwnerField(
+        'issuer',
+        c.words.adminIssuer,
+        value: data['issuer'] as String? ?? '',
+      ),
+      OwnerField(
+        'clientId',
+        c.words.adminClientId,
+        value: data['clientId'] as String? ?? '',
+      ),
+      OwnerField(
+        'clientSecret',
+        c.words.adminClientSecret,
+        secret: true,
+        optional: true,
+        hint: data['hasSecret'] == true
+            ? 'Leave blank to keep the existing secret.'
+            : 'Leave blank for a public client.',
+      ),
+      OwnerField(
+        'adminGroups',
+        c.words.adminAdminGroups,
+        optional: true,
+        value: listText(data['adminGroups']),
+        hint: 'Separate with commas. Members may administer this server.',
+      ),
+      OwnerField(
+        'readerGroups',
+        c.words.adminReaderGroups,
+        optional: true,
+        value: listText(data['readerGroups']),
+        hint: 'Separate with commas.',
+      ),
+    ]);
+    if (input == null || !c.mounted) return;
+    final secret = input.remove('clientSecret');
+    await page.send(
+      Operation.setAdminSignIn,
+      body: {
+        ...input,
+        if (secret != null && secret.isNotEmpty) 'clientSecret': secret,
+        'roleClaim': data['roleClaim'] ?? 'groups',
+        for (final key in ['adminGroups', 'readerGroups'])
+          key: splitWords(input[key]!),
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      OwnerSection(api, Operation.adminSignIn, (c, data, page) {
+        final fixed = data['source'] == 'environment',
+            configured = data['source'] != null;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            section(
+              context.words.adminIdentityProvider,
+              fixed ? 'Configured in the server environment.' : null,
+            ),
+            panel([
+              if (configured) ...[
+                text(data['name'] as String? ?? '', 18, bold: true),
+                SelectableText(data['issuer'] as String? ?? ''),
+                SelectableText('Client ID  ${data['clientId']}'),
+              ],
+              if (!fixed) ...[
+                Text(context.words.adminRedirectUri),
+                SelectableText(data['redirectUri'] as String),
+                gap(12),
+                Text(context.words.clientBackChannelLogoutURI),
+                SelectableText(data['logoutUri'] as String),
+                actions([
+                  OutlinedButton(
+                    onPressed: () => provider(c, data, page),
+                    child: Text(
+                      configured
+                          ? context.words.clientEditProvider
+                          : context.words.clientAddProvider,
+                    ),
+                  ),
+                  if (configured)
+                    TextButton(
+                      onPressed: () async {
+                        if (await confirm(
+                          c,
+                          context.words.clientRemoveIdentityProvider,
+                          context.words.clientReadersWillNoLongerBeAbleTo,
+                          context.words.commonRemove,
+                        )) {
+                          await page.send(Operation.removeAdminSignIn);
+                        }
+                      },
+                      child: Text(context.words.commonRemove),
+                    ),
+                ]),
+              ],
+            ]),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.words.adminSignInWithKavita),
+              value: data['passwordSignIn'] == true,
+              onChanged: configured && data['passwordSignInForced'] != true
+                  ? (on) =>
+                        page.send(Operation.setPasswordSignIn, body: {'on': on})
+                  : null,
+            ),
+            if (data['passwordSignIn'] == false)
+              Text(context.words.clientUseTheServerRecoveryCodeIfYou),
+            if (configured) _Groups(page, items(data, 'groups')),
+          ],
+        );
+      });
+}
+
+class _Groups extends StatefulWidget {
+  const _Groups(this.page, this.groups);
+  final OwnerSectionState page;
+  final List<Json> groups;
+  @override
+  State<_Groups> createState() => _GroupsState();
+}
+
+class _GroupsState extends State<_Groups> {
+  late final rows = [for (final g in widget.groups) Map<String, dynamic>.of(g)];
+  bool dirty = false;
+  Future<void> add() async {
+    final result = await ownerForm(context, context.words.adminAddGroup, [
+      OwnerField('name', context.words.clientGroupName),
+    ], ok: context.words.adminAddGroup);
+    if (!mounted || result == null) return;
+    final name = result['name']!;
+    if (rows.any((g) => g['group'] == name)) return;
+    setState(() {
+      rows.add({
+        'group': name,
+        for (final permission in accessRights.keys) permission: true,
+      });
+      dirty = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      section(
+        context.words.adminPermissionsByGroup,
+        'Readers receive the combined permissions of their groups on sign-in. Individual overrides take precedence.',
+      ),
+      for (final g in rows)
+        panel([
+          text(g['group'] as String, 18, bold: true),
+          Text(
+            g['libraries'] == null
+                ? context.words.adminAllLibraries
+                : listText(g['libraries']),
+          ),
+          for (final right in accessRights.entries)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(right.value),
+              value: g[right.key] != false,
+              onChanged: (v) => setState(() {
+                g[right.key] = v;
+                dirty = true;
+              }),
+            ),
+          actions([
+            TextButton(
+              onPressed: () => setState(() {
+                rows.remove(g);
+                dirty = true;
+              }),
+              child: Text(context.words.commonRemove),
+            ),
+          ]),
+        ]),
+      actions([
+        TextButton(onPressed: add, child: Text(context.words.adminAddGroup)),
+        FilledButton(
+          onPressed: !dirty || widget.page.busy
+              ? null
+              : () async {
+                  final ok = await widget.page.change(() async {
+                    await widget.page.api.call(
+                      Operation.setGroupPermissions,
+                      body: rows,
+                    );
+                  });
+                  if (ok && mounted) setState(() => dirty = false);
+                },
+          child: Text(context.words.adminSaveGroups),
+        ),
+      ]),
+    ],
+  );
+}

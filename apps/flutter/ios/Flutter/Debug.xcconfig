@@ -1,0 +1,2 @@
+#include "Generated.xcconfig"
+WORDPERCH_ACCOUNTS = $(SRCROOT)/../../../shared/accounts/src/ios/swift

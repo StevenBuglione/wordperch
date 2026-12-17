@@ -1,0 +1,355 @@
+import '../../ui/wp_glyph.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../../data/api.dart';
+import '../../data/catalog.dart';
+import '../../data/offline/platform_store.dart';
+import '../../data/offline/storage.dart';
+import '../../data/recent_searches.dart';
+import '../../kit.dart';
+import '../components.dart';
+import '../cover_grid.dart';
+import '../i18n/language.dart';
+import '../library_session.dart';
+import '../notebook_index.dart';
+import '../shelves.dart';
+import 'results_model.dart';
+import 'result_list.dart';
+import 'tv_keyboard.dart';
+
+class LibrarySearch extends StatefulWidget {
+  const LibrarySearch(
+    this.session,
+    this.open, {
+    required this.initial,
+    required this.close,
+    required this.change,
+    required this.visit,
+    required this.ask,
+    this.last,
+    super.key,
+  });
+  final LibrarySession session;
+  final BookAction open;
+  final void Function(
+    CatalogBook book,
+    String? href,
+    String? quote,
+    String? person,
+  )
+  visit;
+  final void Function(CatalogBook? book, String? question) ask;
+  final CatalogBook? last;
+  final VoidCallback close;
+  final ValueChanged<String> change;
+  final String initial;
+  @override
+  State<LibrarySearch> createState() => _LibrarySearch();
+}
+
+class _LibrarySearch extends State<LibrarySearch> {
+  late final session = widget.session;
+  late final input = TextEditingController(text: widget.initial);
+  late final model = ResultsModel(
+    session.browse,
+    NotebookIndex(session.notebook),
+    session.reader.canAsk,
+    session.api.isDisplay
+        ? null
+        : RecentSearches(
+            platformStore(),
+            ownerKey(session.api.server, session.reader.id, display: false),
+          ),
+  );
+  Timer? _wait;
+  CatalogBook? active;
+  List<CatalogBook> titles = const [];
+  int jump = 0;
+  @override
+  void initState() {
+    super.initState();
+    session.addListener(refresh);
+    unawaited(model.find(widget.initial.trim()));
+    unawaited(home());
+  }
+
+  Future<void> home() async {
+    try {
+      final value = await session.home;
+      if (mounted) {
+        setState(() {
+          active = value.askBook;
+          titles = value.titles;
+        });
+      }
+    } catch (_) {
+      /* Suggestions are independent of catalogue availability. */
+    }
+  }
+
+  void refresh() => unawaited(model.find(input.text.trim(), refresh: true));
+  @override
+  void dispose() {
+    session.removeListener(refresh);
+    _wait?.cancel();
+    input.dispose();
+    model.dispose();
+    super.dispose();
+  }
+
+  void changed(String raw, {bool now = false}) {
+    _wait?.cancel();
+    jump++;
+    final value = raw.characters.take(100).toString();
+    if (value != input.text) {
+      input.value = TextEditingValue(
+        text: value,
+        selection: TextSelection.collapsed(offset: value.length),
+      );
+    }
+    final term = value.trim();
+    if (term == model.query) return;
+    void commit() {
+      widget.change(term);
+      unawaited(model.find(term));
+    }
+
+    if (now) {
+      commit();
+    } else {
+      _wait = Timer(
+        Duration(milliseconds: session.api.isDisplay ? 350 : 250),
+        commit,
+      );
+    }
+  }
+
+  Future<void> visit(Json match, {bool person = false}) async {
+    final id = match['bookId'] as String?;
+    if (id == null || (person && !session.reader.canAsk)) return;
+    final run = ++jump;
+    try {
+      final book = CatalogBook.fromJson(
+        (await session.catalog.details(id))['book'] as Json,
+      );
+      if (!mounted ||
+          run != jump ||
+          book.id != id ||
+          !TickerMode.valuesOf(context).enabled ||
+          ModalRoute.isCurrentOf(context) == false) {
+        return;
+      }
+      final href = match['href'] as String?;
+      if (!person && href == null) {
+        widget.open(book);
+        return;
+      }
+      widget.visit(
+        book,
+        href,
+        match['quote'] as String?,
+        person ? match['name'] as String : null,
+      );
+    } catch (e) {
+      if (mounted && run == jump) toast(context, humanError(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = displayOf(context), w = context.words;
+    final book = widget.last ?? active;
+    final results = ListenableBuilder(
+      listenable: model,
+      builder: (context, _) {
+        if (model.waiting) {
+          return const SliverToBoxAdapter(
+            child: Center(child: CircularProgressIndicator.adaptive()),
+          );
+        }
+        if (model.error != null) {
+          return SliverToBoxAdapter(
+            child: Notice(humanError(model.error!), retry: refresh),
+          );
+        }
+        if (model.result case final SearchResults hits) {
+          return ResultList(
+            session,
+            widget.open,
+            hits,
+            model.query,
+            key: ValueKey(model.query),
+            suggest: (v) => changed(v, now: true),
+            note: (item) => visit(item),
+            person: (item) => visit(item, person: true),
+            ask: session.reader.canAsk
+                ? () =>
+                      widget.ask(book, w.librarySearchAskQuestion(model.query))
+                : null,
+          );
+        }
+        if (d.couch) {
+          return SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                text(w.tvSearchTitle, 34, bold: true),
+                gap(16),
+                text(w.tvSearchBody, 26, color: muted),
+              ],
+            ),
+          );
+        }
+        final past = model.recent?.items ?? [];
+        return SliverList.list(
+          children: [
+            if (past.isNotEmpty) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      container: true,
+                      child: text(
+                        w.librarySearchRecent,
+                        15,
+                        color: muted,
+                        bold: true,
+                      ),
+                    ),
+                  ),
+                  Semantics(
+                    container: true,
+                    child: action(w.librarySearchClear, null, model.clear),
+                  ),
+                ],
+              ),
+              for (final term in past)
+                Press(
+                  term,
+                  () => changed(term, now: true),
+                  SizedBox(
+                    height: 48,
+                    child: Row(
+                      spacing: 12,
+                      children: [
+                        const WpGlyph(Icons.history, size: 18, color: muted),
+                        Expanded(child: text(term, 16, lines: 1)),
+                      ],
+                    ),
+                  ),
+                ),
+            ] else if (book != null) ...[
+              text(w.librarySearchCurrentBook, 15, color: muted, bold: true),
+              gap(12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: action(
+                  book.title,
+                  Icons.menu_book_outlined,
+                  () => widget.open(book),
+                ),
+              ),
+              if (session.reader.canAsk) ...[
+                gap(10),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: action(
+                    w.librarySearchAskBook,
+                    Icons.auto_awesome_outlined,
+                    () => widget.ask(book, null),
+                  ),
+                ),
+              ],
+            ] else ...[
+              gap(24),
+              const WpGlyph(Icons.search, size: 32),
+              gap(12),
+              text(
+                w.librarySearchYourLibrary,
+                22,
+                align: TextAlign.center,
+                bold: true,
+              ),
+              gap(8),
+              text(
+                w.librarySearchHint,
+                16,
+                color: muted,
+                align: TextAlign.center,
+              ),
+              gap(16),
+              Center(
+                child: action(
+                  w.libraryBrowseLibrary,
+                  Icons.local_library_outlined,
+                  widget.close,
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+    final inset = libraryInset(context);
+    if (d.couch) {
+      return Padding(
+        padding: EdgeInsets.fromLTRB(d.w * .047, d.h * .06, d.w * .047, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: d.w * .302,
+              child: TvKeyboard(input, titles, changed),
+            ),
+            gap(d.w * .031),
+            Expanded(child: CustomScrollView(slivers: [results])),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: inset),
+      child: CustomScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.only(top: d.mobile ? 50 : 18, bottom: 14),
+              child: TextField(
+                controller: input,
+                autocorrect: false,
+                style: type(16, color: Tones.of(context).ink),
+                inputFormatters: [LengthLimitingTextInputFormatter(100)],
+                textInputAction: TextInputAction.search,
+                onChanged: changed,
+                onSubmitted: (v) => changed(v, now: true),
+                decoration: InputDecoration(
+                  hintText: w.librarySearchPlaceholder,
+                  filled: true,
+                  isDense: true,
+                  fillColor: Tones.of(context).ink.withValues(alpha: .06),
+                  prefixIcon: const WpGlyph(Icons.search, size: 20),
+                  prefixIconConstraints: const BoxConstraints(
+                    minHeight: 44,
+                    minWidth: 44,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    vertical: 10,
+                    horizontal: 16,
+                  ),
+                  border: const OutlineInputBorder(
+                    borderSide: BorderSide.none,
+                    borderRadius: BorderRadius.all(Radius.circular(24)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          results,
+        ],
+      ),
+    );
+  }
+}

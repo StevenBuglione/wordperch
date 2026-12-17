@@ -15,7 +15,16 @@ ROOT = Path(__file__).resolve().parents[2]
 class RepositoryTest(unittest.TestCase):
     def test_gradle_projects_have_build_files(self):
         settings = (ROOT / "settings.gradle.kts").read_text()
-        for group in re.findall(r"^include\(([^)]*)\)", settings, re.MULTILINE):
+        self.assertNotIn("ui/clients.settings.gradle.kts", settings)
+        for path in ("ui/clients.settings.gradle.kts", "apps/web-kmp/build.gradle.kts",
+                     "apps/android/build.gradle.kts", "apps/personal/build.gradle.kts",
+                     "apps/ios/project.yml", "build-logic/src/main/kotlin/wordperch.compose.gradle.kts"):
+            with self.subTest(path=path):
+                self.assertFalse((ROOT / path).exists())
+        for name in ("pubspec.lock", "lib/reader_main.dart", "lib/native_main.dart",
+                     "lib/playground.dart", "lib/main.dart"):
+            self.assertTrue((ROOT / "apps/flutter" / name).is_file(), name)
+        for group in re.findall(r"^[ \t]*include\(([^)]*)\)", settings, re.MULTILINE):
             for project in re.findall(r'":([^"]+)"', group):
                 with self.subTest(project=project):
                     module = ROOT.joinpath(*project.split(":"))

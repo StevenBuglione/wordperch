@@ -1,0 +1,174 @@
+"""Run the release Flutter client and packaged Kotlin server on loopback."""
+from contextlib import ExitStack
+import re
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+from flutter_contract import reading_server
+
+
+def button(page, name):
+    return page.get_by_role("button", name=name, exact=True).first
+
+
+def speed(page, wpm):
+    target = page.get_by_role("slider", name="Playback speed")
+    expect(target).to_have_attribute("aria-valuetext", f"{wpm} wpm")
+    return target
+
+
+def click(page, name):
+    button(page, name).click()
+    page.wait_for_timeout(350)
+
+
+def focus_field(page, field):
+    # Flutter's semantic input can receive DOM focus before the framework
+    # attaches its editing client. Let the focus frame finish before sending
+    # the entire string in one burst. Keep the exact value assertion.
+    field.click()
+    expect(field).to_be_focused()
+    page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done())))")
+
+
+def accessible(page):
+    page.locator("flt-semantics-placeholder").first.evaluate("(node) => node.click()")
+
+
+def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(), service_workers='allow'):
+    page = browser.new_page(viewport=dict(width=width, height=height), service_workers=service_workers)
+    page.set_default_timeout(9000)
+    page.on("pageerror", lambda e: errors.append(str(e)[:120]))
+
+    def inspect(req):
+        path = urlsplit(req.url).path
+        if req.url.startswith(("http:", "https:")) and not req.url.startswith(origin + "/"):
+            errors.append("Off-origin request")
+        if "/ai/" in path and req.method != "GET" and (req.method, path) not in allowed_ai_writes:
+            errors.append("Unexpected AI write")
+
+    page.on("request", inspect)
+    page.goto(origin + "/reader/")
+    accessible(page)
+    click(page, "Use a Kavita API key")
+    focus_field(page, page.get_by_role("textbox", name="Kavita API key"))
+    page.keyboard.type("synthetic-reader")
+    click(page, "Sign in")
+    click(page, "Start reading")
+    click(page, "The Lantern")
+    click(page, "Start" if width < 900 else "Start reading")
+    expect(button(page, "Reading mode").or_(button(page, "Next page")).first).to_be_visible()
+    expect(button(page, "Play")).to_have_count(0)
+    return page
+
+
+def verify():
+    errors = []
+    with reading_server(flutter=True) as (wp, _), sync_playwright() as pw, ExitStack() as stack:
+        chromium = pw.chromium.launch()
+        stack.callback(chromium.close)
+        webkit = pw.webkit.launch()
+        stack.callback(webkit.close)
+        first = open_reader(chromium, wp.origin, 402, 874, errors)
+        second = open_reader(webkit, wp.origin, 1194, 834, errors)
+        click(first, "Display")
+        click(first, "Sepia Aa")
+        click(first, "Close")
+        first.keyboard.press("PageDown")
+        first.wait_for_timeout(400)
+        click(first, "Reading mode")
+        click(first, "More")
+        click(first, "Add bookmark")
+        click(first, "Reading mode")
+        click(first, "More")
+        expect(button(first, "Remove bookmark")).to_be_visible()
+        first.keyboard.press("Escape")
+        expect(button(first, "Focus")).to_be_visible()
+        click(first, "Focus")
+        expect(button(first, "Play")).to_be_visible()
+        control = speed(first, 350)
+        box = control.bounding_box()
+        first.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        speed(first, 400)
+        click(first, "Play")
+        expect(button(first, "Close book")).to_have_count(0)
+        first.mouse.click(200, 380)
+        click(first, "Close book")
+        expect(button(first, "Resume")).to_be_visible()
+        click(second, "Contents")
+        click(second, "Bookmarks")
+        second.get_by_text(re.compile(r"Chapter 1")).first.click()
+        expect(button(second, "Remove bookmark")).to_be_visible()
+        click(second, "Remove bookmark")
+        expect(button(second, "Add bookmark")).to_be_visible()
+        second.keyboard.press("PageDown")
+        second.wait_for_timeout(400)
+        click(second, "Close book")
+        click(second, "Other device")
+        expect(button(second, "Continue reading")).to_be_visible()
+        for page in (first, second):
+            page.reload()
+            accessible(page)
+            resume = "Resume" if page == first else "Continue reading"
+            expect(button(page, resume)).to_be_visible()
+            click(page, resume)
+            if page == second:
+                expect(button(page, "Reading mode")).to_be_visible()
+                click(page, "Reading mode")
+                click(page, "Focus")
+            expect(button(page, "Play")).to_be_visible()
+            speed(page, 400 if page == first else 350)
+            click(page, "Close book")
+            # A reload now restores the detail page underneath the reader.
+            expect(button(page, "Book actions")).to_be_visible()
+            click(page, "Back")
+            click(page, "Library")
+            expect(button(page, "The Lantern")).to_be_visible()
+            expect(page.get_by_role("progressbar", name=re.compile(r"\d+% read"))).to_be_attached()
+            click(page, "Chats")
+            click(page, "New chat")
+            expect(button(page, "Send")).to_be_visible()
+            click(page, "Back")
+            click(page, "Notebook")
+            click(page, "Chapter 1 The Lantern")
+            click(page, "Edit note")
+            question = page.get_by_role("textbox", name="Question", exact=True)
+            question.click()
+            expect(question).to_have_value(re.compile("Who agreed"))
+            field = page.get_by_role("textbox", name="Answer", exact=True)
+            expect(field).to_be_visible()
+            if page == first:
+                field.click()
+                expect(field).to_have_value(re.compile("Jory promised"))
+                page.keyboard.press("Control+Home")
+                page.keyboard.type("Remember this. ")
+                expect(field).to_have_value(re.compile("Remember this"))
+                click(page, "Save")
+                click(page, "Back to notes")
+                expect(button(page, "Chapter 1 The Lantern")).to_be_visible()
+            else:
+                field.click()
+                expect(field).to_have_value(re.compile("Remember this"))
+                click(page, "Close")
+            if page == first:
+                click(page, "Home")
+            click(page, "Account")
+            click(page, "Settings")
+            page.get_by_role("button", name=re.compile("^Notifications( Inbox)?$")).first.click()
+            if page == first:
+                click(page, "Quiet hours 10 PM to 7 AM")
+                click(page, "9 PM to 7 AM")
+            expect(button(page, "Quiet hours 9 PM to 7 AM")).to_be_attached()
+            if page.viewport_size["width"] < 600:
+                click(page, "Back")
+            click(page, "Home")
+            click(page, "Account")
+            click(page, "Sign out")
+            expect(button(page, "Sign in")).to_be_visible()
+        assert not errors, errors
+        print("Chromium and WebKit passed reader, conditional save, conflict, session restore, tabs, cross-browser bookmarks, per-device speed, preferences, note handoff and sign-out.")
+
+
+if __name__ == "__main__":
+    verify()

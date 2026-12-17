@@ -37,6 +37,7 @@ import wordperch.server.study.*
 import io.ktor.http.CacheControl
 import io.ktor.http.ContentType
 import io.ktor.http.Cookie
+import io.ktor.http.content.EntityTagVersion
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
@@ -48,6 +49,7 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.http.content.CompressedFileType
 import io.ktor.server.http.content.staticFiles
 import io.ktor.server.http.content.LocalPathContent
+import io.ktor.server.plugins.conditionalheaders.ConditionalHeaders
 import io.ktor.server.plugins.partialcontent.PartialContent
 import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
@@ -79,9 +81,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.io.readByteArray
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.File
+import java.io.OutputStream
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.DigestInputStream
+import java.security.MessageDigest
 import java.sql.SQLException
 import java.time.Instant
 import kotlin.io.path.Path
@@ -89,7 +95,7 @@ import kotlin.system.exitProcess
 import kotlin.time.Duration.Companion.seconds
 
 
-/** The shared Compose application from apps/web-kmp is served at /reader/. */
+/** The selected, verified client distribution is served at /reader/. */
 internal data class WebConfig(val origins: Set<String>, val base: String, val web: Path, val voiceTrial: Boolean = false) {
     init {
         require(origins.isNotEmpty())
@@ -106,19 +112,32 @@ internal data class WebConfig(val origins: Set<String>, val base: String, val we
     }
 
     /** Reject a legacy web root before the server starts accepting reader sessions. */
-    fun requireWasmClient() {
+    fun requireReaderClient() {
         fun present(name: String) = Files.isRegularFile(web.resolve(name)) && Files.size(web.resolve(name)) > 0L
         val page = if (present("index.html")) Files.readString(web.resolve("index.html")) else ""
+        fun module(path: Path) = Files.isRegularFile(path) && Files.newInputStream(path).use {
+            it.readNBytes(8).contentEquals(byteArrayOf(0, 97, 115, 109, 1, 0, 0, 0))
+        }
+        // Keep the release bundle valid for rollback throughout the migration.
+        // Only the reader build carries this marker. The Playground cannot serve live users.
+        if ("flutter_bootstrap.js" in page) {
+            // The loopback trial and reader must never accept each other's Flutter bundle.
+            val reader = "wordperch-flutter-reader" in page
+            val lab = "wordperch-flutter-voice-lab" in page
+            require(lab == voiceTrial && reader != lab && "wordperch.js" !in page &&
+                listOf("flutter_bootstrap.js", "main.dart.js", "canvaskit/canvaskit.js",
+                    "assets/AssetManifest.bin.json", "assets/FontManifest.json").all(::present) &&
+                module(web.resolve("canvaskit/canvaskit.wasm"))) {
+                "Build the WordPerch reader with tools/dev/flutter-reader. The Playground is not a reader bundle."
+            }
+            return
+        }
         require(listOf("wordperch.js", "sw.js").all { it in page && present(it) } &&
             Files.newDirectoryStream(web, "*.wasm").use { modules ->
                 val files = modules.toList()
-                files.isNotEmpty() && files.all { module ->
-                    Files.isRegularFile(module) && Files.newInputStream(module).use {
-                        it.readNBytes(8).contentEquals(byteArrayOf(0, 97, 115, 109, 1, 0, 0, 0))
-                    }
-                }
+                files.isNotEmpty() && files.all(::module)
             }) {
-            "Build :apps:web-kmp:verifyWebDistribution and set WORDPERCH_WEB_DIR to apps/web-kmp/build/dist/wasmJs/productionExecutable."
+            "Build with tools/dev/flutter-reader and set WORDPERCH_WEB_DIR to apps/flutter/build/reader, or restore a verified rollback bundle."
         }
     }
 }
@@ -189,7 +208,7 @@ private fun run(args: Array<String>) {
         origins, env["WORDPERCH_BASE_PATH"].orEmpty(), Path(env["WORDPERCH_WEB_DIR"] ?: "web").toAbsolutePath(),
         voiceTrial = voiceTrial(env),
     )
-    config.requireWasmClient()
+    config.requireReaderClient()
     val setup = LibrarySetup(
         store, env["WORDPERCH_KEY_FILE"]?.let(::Path), assets,
         env["WORDPERCH_ALLOW_PRIVATE_HTTP"] == "true", env["WORDPERCH_ALLOW_READER_ADMISSION"] == "true",
@@ -569,7 +588,7 @@ internal fun Application.wordperch(
             get("/reader") {
                 call.respondRedirect("${config.base}/reader/")
             }
-            // Serve precompressed Compose assets with the MIME type needed for Wasm streaming.
+            // Serve precompressed browser assets with the MIME type needed for Wasm streaming.
             staticFiles("/reader/", config.web.toFile(), index = "index.html") {
                 preCompressed(CompressedFileType.GZIP)
                 contentType { file ->
@@ -579,19 +598,38 @@ internal fun Application.wordperch(
                         else -> null
                     }
                 }
+                // Flutter keeps fixed asset names across builds. Revalidate by
+                // content even if the worker is blocked or a rollback restores older files.
+                etag { resource -> (resource as? File)?.readerTag() }
                 // A fresh loader points to immutable, content-hashed Wasm files.
                 cacheControl { file ->
                     when {
                         hashedAsset.matches(file.name) -> listOf(CacheControl.MaxAge(31_536_000, visibility = CacheControl.Visibility.Public), immutable)
-                        file.name == "index.html" || file.extension == "js" -> listOf(CacheControl.NoCache(null))
+                        file.readerName().needsRevalidation() -> listOf(CacheControl.NoCache(null))
                         else -> listOf(CacheControl.MaxAge(86_400, visibility = CacheControl.Visibility.Public))
                     }
                 }
-            }
+            }.install(ConditionalHeaders)
         }
     }
 }
 
+
+// Do not memoize by file name, size and mtime. All three can survive a
+// switch of the current release link. Hash each encoded representation
+// separately, including the loader and worker that select a release.
+private fun File.readerTag(): EntityTagVersion? {
+    val asset = readerName()
+    if (hashedAsset.matches(asset) || !asset.needsRevalidation()) return null
+    val digest = MessageDigest.getInstance("SHA-256")
+    DigestInputStream(inputStream(), digest).use { it.transferTo(OutputStream.nullOutputStream()) }
+    return EntityTagVersion(digest.digest().toHexString())
+}
+
+private fun File.readerName() = name.removeSuffix(".gz")
+
+private val revalidatedExtensions = setOf("js", "wasm", "json", "bin", "mjs")
+private fun String.needsRevalidation() = this == "index.html" || substringAfterLast('.') in revalidatedExtensions
 
 /** A build output named by its content hash, such as `6c56c39d16176f79727d.wasm`. */
 private val hashedAsset = Regex("^[0-9a-f]{16,}\\.[a-z0-9.]+$")

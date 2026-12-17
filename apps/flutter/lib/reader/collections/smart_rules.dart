@@ -1,0 +1,226 @@
+import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
+import 'package:flutter/material.dart';
+import '../../data/browse.dart';
+import '../../domain/shelf_draft.dart';
+import '../../kit.dart';
+
+class SmartRules extends StatelessWidget {
+  const SmartRules(
+    this.draft,
+    this.changed,
+    this.browse,
+    this.libraries,
+    this.wpm, {
+    super.key,
+  });
+  final ShelfDraft draft;
+  final VoidCallback changed;
+  final Browse browse;
+  final Map<String, String> libraries;
+  final int wpm;
+  Widget options(String title, String field, Map<String, String> choices) {
+    final picked = draft.selected[field]!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        gap(20),
+        Text(title),
+        gap(6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final entry in choices.entries)
+              FilterChip(
+                label: Text(entry.value),
+                selected: picked.contains(entry.key),
+                onSelected: (v) {
+                  if (v) {
+                    picked.add(entry.key);
+                  } else {
+                    picked.remove(entry.key);
+                  }
+                  changed();
+                },
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget bound(String label, String value, ValueChanged<String> set) =>
+      Expanded(
+        child: TextFormField(
+          initialValue: value,
+          decoration: InputDecoration(labelText: label),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (v) {
+            set(v);
+            changed();
+          },
+        ),
+      );
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      options('Read state', 'states', ShelfDraft.choices['states']!),
+      options('Rating', 'ratings', ShelfDraft.choices['ratings']!),
+      options('Format', 'formats', ShelfDraft.choices['formats']!),
+      if (libraries.isNotEmpty) options('Library', 'libraries', libraries),
+      gap(20),
+      Text(context.words.clientAddedToTheLibrary),
+      gap(6),
+      Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          for (final e in ShelfDraft.recent.entries)
+            ChoiceChip(
+              label: Text(e.value),
+              selected: (draft.days ?? 0) == e.key,
+              onSelected: (_) {
+                draft.days = e.key == 0 ? null : e.key;
+                changed();
+              },
+            ),
+        ],
+      ),
+      gap(20),
+      Text('Length in hours at $wpm wpm'),
+      gap(8),
+      Row(
+        children: [
+          bound('Shortest', draft.min, (v) => draft.min = v),
+          gap(10),
+          bound('Longest', draft.max, (v) => draft.max = v),
+        ],
+      ),
+      for (final field in ['genres', 'authors', 'series'])
+        Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: _RulePicker(
+            field,
+            draft.selected[field]!,
+            browse,
+            changed,
+            key: ValueKey(field),
+          ),
+        ),
+    ],
+  );
+}
+
+class _RulePicker extends StatefulWidget {
+  const _RulePicker(
+    this.field,
+    this.selected,
+    this.browse,
+    this.changed, {
+    super.key,
+  });
+  final String field;
+  final Set<String> selected;
+  final Browse browse;
+  final VoidCallback changed;
+  @override
+  State<_RulePicker> createState() => _RulePickerState();
+}
+
+class _RulePickerState extends State<_RulePicker> {
+  final input = TextEditingController();
+  Map<String, String> names = {};
+  bool get free => widget.field == 'genres';
+  @override
+  void initState() {
+    super.initState();
+    if (!free) load();
+  }
+
+  Future<void> load() async {
+    try {
+      final result = await widget.browse.index(
+        widget.field == 'authors' ? GroupType.author : GroupType.series,
+      );
+      if (mounted) {
+        setState(() => names = {for (final row in result) row.id: row.name});
+      }
+    } catch (_) {
+      /* Retain the saved IDs if the catalogue index is unavailable. */
+    }
+  }
+
+  void choose(String value) {
+    final id = free
+        ? value.trim().replaceFirst(RegExp('^#+'), '').trim()
+        : value;
+    if (id.isEmpty || id.length > 200) return;
+    if (!free ||
+        !widget.selected.any((e) => e.toLowerCase() == id.toLowerCase())) {
+      widget.selected.add(id);
+    }
+    input.clear();
+    widget.changed();
+  }
+
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = input.text.trim().toLowerCase();
+    final matches = names.entries
+        .where(
+          (e) =>
+              !widget.selected.contains(e.key) &&
+              e.value.toLowerCase().contains(q),
+        )
+        .take(8);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          controller: input,
+          onChanged: (_) => setState(() {}),
+          onSubmitted: free ? choose : null,
+          decoration: InputDecoration(
+            labelText: free
+                ? context.words.clientAddAGenre
+                : 'Find ${widget.field}',
+            suffixIcon: free
+                ? IconButton(
+                    tooltip: context.words.clientAddGenre,
+                    icon: const WpGlyph(Icons.add),
+                    onPressed: q.isEmpty ? null : () => choose(input.text),
+                  )
+                : null,
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final id in widget.selected)
+              InputChip(
+                label: Text(free ? id : names[id] ?? 'Unknown'),
+                onDeleted: () {
+                  widget.selected.remove(id);
+                  widget.changed();
+                },
+              ),
+            if (q.isNotEmpty)
+              for (final e in matches)
+                ActionChip(
+                  label: Text(e.value),
+                  onPressed: () => choose(e.key),
+                ),
+          ],
+        ),
+      ],
+    );
+  }
+}

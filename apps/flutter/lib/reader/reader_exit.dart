@@ -1,0 +1,56 @@
+import 'i18n/language.dart';
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../data/offline/platform_store.dart';
+import '../data/offline/storage.dart';
+import 'account_controls.dart';
+import 'components.dart';
+import 'intelligence/departure.dart';
+import 'library_session.dart';
+
+Future<void> signOutReader(
+  BuildContext context,
+  LibrarySession session,
+  VoidCallback finish,
+) async {
+  if (!await reviewOnExit(context, session, Departure.signOut) ||
+      !context.mounted) {
+    return;
+  }
+  try {
+    await session.alerts.forget();
+    await session.api.signOut();
+    if (platformStore() case final store?) await rememberOwner(store, null);
+    if (context.mounted) finish();
+  } catch (e) {
+    if (!context.mounted) return;
+    unawaited(session.alerts.retryAfterFailedExit());
+    toast(context, humanError(e));
+  }
+}
+
+Future<void> changeReaderServer(
+  BuildContext context,
+  LibrarySession session,
+  VoidCallback change,
+) async {
+  if (!await reviewOnExit(context, session, Departure.server) ||
+      !context.mounted) {
+    return;
+  }
+  if (!await confirmChange(
+        context,
+        context.words.settingsChangeServerTitle,
+        'This signs you out of ${session.api.server.host} on this device. Your library stays on that server.',
+        context.words.settingsChange,
+      ) ||
+      !context.mounted) {
+    return;
+  }
+  try {
+    if (platformStore() case final store?) await rememberOwner(store, null);
+    if (context.mounted) change();
+  } catch (e) {
+    if (context.mounted) toast(context, humanError(e));
+  }
+}

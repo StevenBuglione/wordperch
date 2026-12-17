@@ -1,0 +1,171 @@
+import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
+import 'package:flutter/material.dart';
+import 'common.dart';
+
+String describe(String value) => switch (value) {
+  'library:read' => 'Read the library catalog',
+  'storage' => 'Keep its own data on this server',
+  'text:read' => 'Read book text',
+  _ when value.startsWith('network:') => 'Connect to ${value.substring(8)}',
+  _ => value,
+};
+Widget permissions(BuildContext context, Json entry) {
+  final grants = (entry['permissions'] as List? ?? []).cast<String>();
+  final added = entry['newPermissions'] as List? ?? [];
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (grants.isEmpty) Text(context.words.clientNoPermissionsRequested),
+      for (final grant in grants)
+        Text('${added.contains(grant) ? "New · " : "• "}${describe(grant)}'),
+    ],
+  );
+}
+
+class PluginRegistries extends StatelessWidget {
+  const PluginRegistries(this.outer, {super.key});
+  final OwnerSectionState outer;
+  Future<void> add(BuildContext c, OwnerSectionState page) async {
+    final data = await ownerForm(
+      c,
+      c.words.adminAddRegistry,
+      [
+        OwnerField('label', c.words.adminName),
+        OwnerField('url', c.words.clientRegistryURL),
+        OwnerField('key', c.words.clientPublicSigningKey),
+      ],
+      detail: 'Use the publisher’s verified public key.',
+      ok: c.words.adminAddRegistry,
+    );
+    if (data != null && c.mounted) {
+      await page.send(
+        Operation.pluginRegistryAdd,
+        body: {
+          'label': data['label'],
+          'url': data['url'],
+          'publicKeys': [data['key']],
+        },
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => OwnerSection(
+    outer.api,
+    Operation.pluginRegistriesList,
+    (c, data, page) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        section(context.words.clientPluginRegistries),
+        for (final registry in items(data, 'registries'))
+          _Registry(registry, page, outer, key: ValueKey(registry['id'])),
+        actions([
+          TextButton.icon(
+            onPressed: () => add(c, page),
+            icon: const WpGlyph(Icons.add),
+            label: Text(context.words.adminAddRegistry),
+          ),
+        ]),
+      ],
+    ),
+  );
+}
+
+class _Registry extends StatefulWidget {
+  const _Registry(this.registry, this.page, this.outer, {super.key});
+  final Json registry;
+  final OwnerSectionState page, outer;
+  @override
+  State<_Registry> createState() => _RegistryState();
+}
+
+class _RegistryState extends State<_Registry> {
+  Future<Json>? open;
+  Map<String, String> get path => {'registry': widget.registry['id'] as String};
+  void browse() => setState(
+    () =>
+        open = widget.page.api.get(Operation.pluginRegistryListing, path: path),
+  );
+  Future<void> install(Json entry) async {
+    await widget.page.change(() async {
+      await widget.page.api.call(
+        Operation.pluginRegistryInstall,
+        path: path,
+        body: {
+          'plugin': entry['id'],
+          'version': entry['version'],
+          'permissions': entry['permissions'] ?? <String>[],
+        },
+      );
+      if (mounted) {
+        browse();
+        await widget.outer.reload();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => panel([
+    text(widget.registry['label'] as String, 17, bold: true),
+    SelectableText(widget.registry['url'] as String),
+    for (final key in items(widget.registry, 'keys'))
+      Text('${key['id']} · ${dateAt(key['addedAt'] as int?)}'),
+    actions([
+      OutlinedButton(
+        onPressed: open == null ? browse : () => setState(() => open = null),
+        child: Text(
+          open == null ? context.words.adminBrowse : context.words.commonClose,
+        ),
+      ),
+      TextButton(
+        onPressed: () async {
+          if (await confirm(
+            context,
+            context.words.clientRemoveRegistry,
+            context.words.clientInstalledPluginsWillStayOnTheServer,
+            context.words.commonRemove,
+          )) {
+            await widget.page.send(Operation.pluginRegistryRemove, path: path);
+          }
+        },
+        child: Text(context.words.commonRemove),
+      ),
+    ]),
+    if (open != null)
+      Pending(
+        open!,
+        (value) => Column(
+          children: [
+            for (final entry in items(value, 'plugins'))
+              panel([
+                text('${entry['name']} · ${entry['version']}', 16, bold: true),
+                Text('${entry['publisher']} · ${entry['description'] ?? ""}'),
+                permissions(context, entry),
+                if (entry['problem'] case final String issue) Text(issue),
+                if (['install', 'update'].contains(entry['action']))
+                  actions([
+                    OutlinedButton(
+                      onPressed: () => install(entry),
+                      child: Text(
+                        entry['action'] == 'install'
+                            ? context.words.clientApproveAndInstall
+                            : (entry['newPermissions'] as List? ?? []).isEmpty
+                            ? context.words.adminUpdate
+                            : context.words.clientApproveAndUpdate,
+                      ),
+                    ),
+                  ])
+                else
+                  Text(
+                    entry['action'] == 'installed'
+                        ? context.words.adminInstalled
+                        : context.words.settingsUnavailable,
+                  ),
+              ]),
+          ],
+        ),
+        retry: browse,
+      ),
+  ]);
+}

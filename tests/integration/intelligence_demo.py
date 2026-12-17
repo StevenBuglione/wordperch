@@ -1,6 +1,6 @@
 """Packaged synthetic trial on loopback. Build the packaged server, connector and production Wasm app first."""
 import argparse
-from base64 import b64encode
+from base64 import b64decode, b64encode
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -64,14 +64,23 @@ class Books(BaseHTTPRequestHandler):
 
     def do_GET(self):
         body = []
+        other = self.headers.get("x-api-key") == "synthetic-other"
+        archive = other and getattr(self.server, "separate_libraries", False)
+        if getattr(self.server, "separate_libraries", False) and self.path.startswith("/api/Image/"):
+            image = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAFUlEQVQI12P8//8/AwMDEwMDA4ICADkbAwPRhX8nAAAAAElFTkSuQmCC")
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(image)))
+            self.end_headers()
+            self.wfile.write(image)
+            return
         if self.path == "/api/Account":
-            other = self.headers.get("x-api-key") == "synthetic-other"
             body = dict(id=2 if other else 1, username="other" if other else "reader",
                         kavitaVersion="0.9.1.4", createdUtc="2026-01-01T00:00:00Z", roles=["Download"])
         elif self.path == "/api/Library/libraries":
-            body = [dict(id=1, name="Stories")]
+            body = [dict(id=2, name="Archive")] if archive else [dict(id=1, name="Stories")]
         elif self.path.startswith("/api/Series/v2?"):
-            body = [dict(id=1, libraryId=1, name="The Lantern")]
+            body = [] if archive else [dict(id=1, libraryId=1, name="The Lantern")]
         elif self.path == "/api/Series/1":
             body = dict(id=1, libraryId=1, name="The Lantern")
         elif self.path == "/api/Series/volumes?seriesId=1" and getattr(self.server, "epub", None):
@@ -450,7 +459,7 @@ def exercise_link(wp, reader, connector, env):
         os.close(slave)
 
 
-def synthetic_reading(state, *, note_trial=False, open_book=None, in_context=False, text=STORY, note_text=None):
+def synthetic_reading(state, *, note_trial=False, open_book=None, in_context=False, text=STORY, note_text=None, prepare_only=False):
     """Seed only this test's new, single-reader database with one confirmed passage."""
     book, edition = str(uuid4()), str(uuid4())
     start, chapter = 0, text
@@ -470,6 +479,8 @@ def synthetic_reading(state, *, note_trial=False, open_book=None, in_context=Fal
                          VALUES(?,'1','1',?,?,1,'The Lantern','lantern','2026-01-01')""", (source,book,book))
             db.commit()
             edition = open_book(book)["editionId"]
+            if prepare_only:
+                return book
             [(href, chapter)] = db.execute("SELECT href, text FROM reading_resource WHERE edition_id=?", (edition,)).fetchall()
             assert href == "a.xhtml"
             if in_context:
@@ -1628,7 +1639,7 @@ def check_upgrade(previous, tmp, wp, base, env, server, connector):
 
 
 @contextmanager
-def fixture_server(*, compare=False):
+def fixture_server(*, compare=False, flutter=False):
     """Create disposable books and a packaged server environment. The caller owns the JVM."""
     os.umask(0o077)
     assert shutil.which("java"), "Run with a JDK on PATH."
@@ -1641,8 +1652,12 @@ def fixture_server(*, compare=False):
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
         server = binary(tmp, "services/server", "wordperch")
-        web = ROOT / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
-        assert (web / "wordperch.js").is_file(), "Run :apps:web-kmp:verifyWebDistribution first."
+        if flutter:
+            web = ROOT / "apps/flutter/build/reader"
+            assert (web / "main.dart.js").is_file(), "Run tools/dev/flutter-reader first."
+        else:
+            web = ROOT / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
+            assert (web / "wordperch.js").is_file(), "Run :apps:web-kmp:verifyWebDistribution first."
         base = {"HOME": folder, "PATH": os.environ["PATH"], "LANG": "C.UTF-8"}
         env = dict(base, WORDPERCH_STATE_DIR=str(tmp / "db"), WORDPERCH_ASSETS_DIR=str(tmp / "assets"),
                    WORDPERCH_PLUGINS_DIR=str(tmp / "plugins"), WORDPERCH_WEB_DIR=str(web),

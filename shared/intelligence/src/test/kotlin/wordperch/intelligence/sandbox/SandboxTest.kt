@@ -168,6 +168,16 @@ class SandboxGateTest {
 }
 
 class EngineDiscoveryTest {
+    @Test
+    fun aPendingCallLogAssertionSurvivesALaterRequest() {
+        val engine = FakeEngine()
+        engine.exchange("GET", "/version")
+        val pending = engine.calls.iterator()
+        engine.exchange("GET", "/info")
+        assertEquals(listOf("/version"), pending.asSequence().map { it.path }.toList())
+        assertEquals(listOf("/version", "/info"), engine.calls.map { it.path })
+    }
+
     private val podman = EngineSocket(EngineKind.PODMAN, Path.of("/run/user/1000/podman/podman.sock"), rootless = true)
     private val docker = EngineSocket(EngineKind.DOCKER, Path.of("/run/user/1000/docker.sock"), rootless = true)
     private val rootful = EngineSocket(EngineKind.DOCKER, Path.of("/run/docker.sock"), rootless = false)

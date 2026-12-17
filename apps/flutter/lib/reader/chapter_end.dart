@@ -1,0 +1,182 @@
+import 'i18n/language.dart';
+import 'package:flutter/material.dart';
+import '../data/api.dart';
+import '../data/catalog.dart';
+import '../kit.dart';
+import 'components.dart';
+import 'debrief.dart';
+import 'display_options.dart';
+import 'finished_book.dart';
+import 'library_session.dart';
+import 'reading_session.dart';
+
+class ChapterEnd extends StatefulWidget {
+  const ChapterEnd(this.session, this.book, this.reader, {super.key});
+  final LibrarySession session;
+  final CatalogBook book;
+  final ReadingSession reader;
+  @override
+  State<ChapterEnd> createState() => _ChapterEnd();
+}
+
+class _ChapterEnd extends State<ChapterEnd> {
+  bool busy = false;
+  Future<void> finish() async {
+    if (busy) return;
+    setState(() => busy = true);
+    final r = widget.reader, where = widget.reader.section;
+    try {
+      try {
+        await r.complete('page');
+      } on ApiFailure catch (e) {
+        if (mounted) {
+          toast(
+            context,
+            e.code == 'chapter_not_read'
+                ? context.words.clientPartOfThisChapterHasnTBeen
+                : humanError(e),
+          );
+        }
+      }
+      if (!mounted ||
+          where != r.section ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      final last = where + 1 == r.edition.chapters.length;
+      if (last) {
+        r.seek(r.text.length);
+      } else {
+        await r.load(where + 1, 0);
+      }
+      final ok = await r.save();
+      if (!mounted) return;
+      if (!ok) {
+        toast(context, context.words.clientYourPlaceChangedOnAnotherDevice);
+        return;
+      }
+      if (last && ModalRoute.of(context)?.isCurrent == true) {
+        await finishBook(context, widget.session, widget.book);
+      }
+      if (mounted &&
+          displayOf(context).couch &&
+          ModalRoute.of(context) is DialogRoute<void> &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) toast(context, humanError(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch, r = widget.reader;
+    final number = r.chapter(r.href);
+    final done = r.completed.contains(r.href),
+        last = r.section + 1 == r.edition.chapters.length;
+    final label = number == null
+        ? (last ? 'Finish' : 'Continue')
+        : done
+        ? (last ? 'Finish the book' : 'Next chapter')
+        : 'Complete chapter';
+    final ink = pageInk(r);
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: tv ? 38 : 26),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            header: true,
+            child: text(
+              number == null
+                  ? context.words.readerChapterEndOfSection
+                  : 'End of Chapter $number',
+              tv ? 40 : 20,
+              color: ink,
+              book: true,
+              align: TextAlign.center,
+              lines: 2,
+            ),
+          ),
+          if (done && number != null) ...[
+            gap(10),
+            text(
+              context.words.readerChapterCompleted,
+              tv ? 25 : 15,
+              color: ink,
+              lines: 2,
+            ),
+          ],
+          gap(16),
+          if (busy)
+            const CircularProgressIndicator.adaptive()
+          else
+            Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              alignment: WrapAlignment.center,
+              children: [
+                action(
+                  label,
+                  done || number == null ? null : Icons.check,
+                  finish,
+                  primary: true,
+                  first: tv,
+                  tv: tv,
+                ),
+                if (number != null && widget.session.reader.canAsk)
+                  action(
+                    context.words.readerChapterLookBack,
+                    null,
+                    () => lookBack(
+                      context,
+                      widget.session,
+                      widget.book,
+                      r,
+                      number,
+                    ),
+                    tv: tv,
+                    tint: ink,
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> lookBack(
+  BuildContext context,
+  LibrarySession session,
+  CatalogBook book,
+  ReadingSession r,
+  int number,
+) async {
+  final target = await showPage<(String, int)>(
+    context,
+    Builder(
+      builder: (c) => Debrief(
+        session,
+        book,
+        number,
+        (href, offset) => Navigator.pop(c, (href, offset)),
+      ),
+    ),
+    location: ReaderLocation([
+      'debrief',
+      book.id,
+      '$number',
+    ], 'Chapter $number'),
+  );
+  if (!context.mounted || target == null) return;
+  try {
+    final index = r.edition.chapters.indexOf(target.$1);
+    if (index >= 0) await r.load(index, target.$2);
+  } catch (e) {
+    if (context.mounted) toast(context, humanError(e));
+  }
+}

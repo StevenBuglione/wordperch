@@ -1,0 +1,261 @@
+import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
+import 'device_accounts.dart';
+import '../connections/credentials.dart';
+import 'package:flutter/material.dart';
+import '../../data/ai_accounts.dart';
+import '../../data/reading_models.dart';
+import 'account_detail.dart';
+import 'model_controls.dart';
+import '../../kit.dart';
+
+import '../components.dart';
+import '../library_session.dart';
+import '../panel_row.dart';
+import 'sign_in.dart';
+
+/// Supplied only by an isolated launcher, never by a URL or server response.
+class AccountPreview extends InheritedWidget {
+  const AccountPreview({
+    required this.buildPanel,
+    required super.child,
+    super.key,
+  });
+  final Widget Function(LibrarySession) buildPanel;
+  @override
+  bool updateShouldNotify(AccountPreview oldWidget) =>
+      buildPanel != oldWidget.buildPanel;
+}
+
+class IntelligenceAccounts extends StatefulWidget {
+  const IntelligenceAccounts(
+    this.session, {
+    this.fromChat = false,
+    this.link,
+    super.key,
+  });
+  final LibrarySession session;
+  final bool fromChat;
+  final SignInLink? link;
+  @override
+  State<IntelligenceAccounts> createState() => _IntelligenceAccountsState();
+}
+
+class _IntelligenceAccountsState extends State<IntelligenceAccounts> {
+  late final remote = AiAccounts(widget.session.api, widget.session.reader.id);
+  late Future<AccountList> request = remote.list(withVault: !widget.fromChat);
+  @override
+  void initState() {
+    super.initState();
+    if (widget.link != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => receive(widget.link!),
+      );
+    }
+  }
+
+  Future<void> receive(SignInLink link) async {
+    try {
+      final list = await request;
+      if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+      final account = list.find(link.provider);
+      if (account == null ||
+          !account.canStart ||
+          account.linked ||
+          !list.personal) {
+        toast(context, account?.status ?? 'This account isn’t available.');
+        return;
+      }
+      await open(list, account, link: link);
+    } catch (_) {
+      /* Leave the current account list's retry available. */
+    }
+  }
+
+  void reload() {
+    if (mounted) {
+      setState(() => request = remote.list(withVault: !widget.fromChat));
+    }
+  }
+
+  Future<void> open(
+    AccountList list,
+    AiAccount account, {
+    SignInLink? link,
+  }) async {
+    final s = widget.session;
+    if (widget.fromChat || link != null) {
+      if (!list.personal || !account.canStart) return;
+      final connected = await connectAccount(
+        context,
+        remote,
+        account,
+        s.reader.name,
+        reference: link?.reference,
+      );
+      if (!mounted) return;
+      if (connected && widget.fromChat) {
+        Navigator.pop(context);
+        return;
+      }
+    } else {
+      await showPage<void>(
+        context,
+        AccountDetail(remote, account.id, s.reader.name, list),
+      );
+    }
+    reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final chat = widget.fromChat, tv = displayOf(context).couch;
+    if (!chat && !tv && !widget.session.api.isDisplay && widget.link == null) {
+      final preview = context
+          .dependOnInheritedWidgetOfExactType<AccountPreview>();
+      if (preview != null) return preview.buildPanel(widget.session);
+    }
+    final title = chat ? 'Connect an account' : 'Intelligence';
+    final body = Pending(request, (list) {
+      final accounts = chat ? chatAccounts(list.all).toList() : list.all;
+      if (accounts.isEmpty && chat) {
+        return Notice(context.words.aiConnectNone);
+      }
+      final local = remote.api.personal;
+      final served = {
+        for (final a in list.all) a.id,
+        for (final a in list.retired) a.provider,
+      };
+      return ListView(
+        padding: EdgeInsets.symmetric(horizontal: tv ? 40 : 18, vertical: 16),
+        children: [
+          if (!chat)
+            ModelControls(
+              ReadingModels(remote.api, remote.reader),
+              key: ObjectKey(list),
+            ),
+          if (!chat && (accounts.isNotEmpty || list.retired.isNotEmpty))
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Semantics(
+                header: true,
+                child: text(
+                  context.words.clientAccounts,
+                  tv ? 26 : 17,
+                  color: muted,
+                  bold: true,
+                ),
+              ),
+            ),
+          for (final account in accounts)
+            AccountRow(
+              account,
+              chat: chat,
+              freeOnly: list.freeOnly,
+              open:
+                  account.available &&
+                      (!chat ||
+                          account.canStart && !account.linked && list.personal)
+                  ? () => open(list, account)
+                  : null,
+            ),
+          if (!chat)
+            for (final secret in list.retired)
+              VaultRow(widget.session, secret, reload, manage: list.personal),
+          if (!chat && !tv && local != null && !local.sampleOnly)
+            for (final provider in local.supported)
+              if (!served.contains(provider.name))
+                DeviceAccountRow(
+                  local,
+                  remote.reader,
+                  provider,
+                  key: ValueKey((local, remote.reader, provider)),
+                ),
+        ],
+      );
+    }, retry: reload);
+    if (chat) {
+      return Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: text(title, 21, bold: true),
+                ),
+              ),
+              IconButton(
+                tooltip: context.words.commonClose,
+                icon: const WpGlyph(Icons.close),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ],
+          ),
+          Expanded(child: body),
+        ],
+      );
+    }
+    return Subpage(
+      title,
+      Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: tv ? 1220 : 720),
+          child: body,
+        ),
+      ),
+    );
+  }
+}
+
+class AccountRow extends StatelessWidget {
+  const AccountRow(
+    this.account, {
+    required this.chat,
+    required this.freeOnly,
+    this.open,
+    super.key,
+  });
+  final AiAccount account;
+  final bool chat;
+  final bool? freeOnly;
+  final VoidCallback? open;
+  @override
+  Widget build(BuildContext context) {
+    final a = account;
+    final tv = displayOf(context).couch;
+    final cost = a.chatCost(freeOnly), handling = a.chatPrivacy(freeOnly);
+    return PanelRow(
+      ListTile(
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: tv ? 20 : 8,
+          vertical: tv ? 18 : 8,
+        ),
+        leading: CircleAvatar(
+          radius: tv ? 28 : 20,
+          child: ExcludeSemantics(
+            child: text(a.badge, tv ? 20 : 14, bold: true, color: base),
+          ),
+        ),
+        title: text(
+          [a.label, if (!chat && a.harness != null) a.harness!].join(' · '),
+          tv ? 26 : 17,
+          bold: true,
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 5,
+          children: [
+            text(a.status, tv ? 21 : 14, color: muted),
+            if (chat && cost != null) text(cost, 14, color: muted),
+            if (chat && handling != null) text(handling, 14, color: muted),
+            if (chat && open != null) text(a.action, 15, bold: true),
+          ],
+        ),
+        trailing: open == null ? null : const WpGlyph(Icons.chevron_right),
+        onTap: open,
+      ),
+    );
+  }
+}

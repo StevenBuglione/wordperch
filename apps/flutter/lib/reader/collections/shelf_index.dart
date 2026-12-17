@@ -1,0 +1,144 @@
+import '../../ui/wp_glyph.dart';
+import '../i18n/language.dart';
+import 'package:flutter/material.dart';
+import '../../data/api.dart';
+import '../../data/browse.dart';
+import '../../data/discovery.dart';
+import '../../domain/shelf_draft.dart';
+import '../../kit.dart';
+import '../components.dart';
+import '../library_session.dart';
+import '../shelves.dart';
+import 'shelf_editor.dart';
+import 'shelf_page.dart';
+import 'arrange.dart';
+
+void openShelf(
+  BuildContext context,
+  LibrarySession session,
+  BookAction open,
+  String id,
+  String title, {
+  bool list = false,
+}) {
+  showPage<void>(
+    context,
+    ShelfPageView(session, open, id, title, list: list),
+    location: ReaderLocation([
+      'shelf',
+      list ? 'list' : 'shelf',
+      id,
+      title,
+    ], title),
+  );
+}
+
+class ShelfIndex extends StatelessWidget {
+  const ShelfIndex(
+    this.session,
+    this.open,
+    this.result, {
+    required this.lists,
+    super.key,
+  });
+  final LibrarySession session;
+  final BookAction open;
+  final Json result;
+  final bool lists;
+  @override
+  Widget build(BuildContext context) {
+    final mine = items(result, 'mine'), shared = items(result, 'shared');
+    final libraries = {
+      for (final row in items(result, 'libraries'))
+        row['id'] as String: row['name'] as String,
+    };
+    final d = displayOf(context);
+    final tv = session.api.isDisplay;
+    Future<void> create(bool smart) async {
+      final row = await showPage<Json>(context, ShelfEditor(session, smart));
+      if (row != null && context.mounted) {
+        openShelf(
+          context,
+          session,
+          open,
+          row['id'] as String,
+          row['name'] as String,
+        );
+      }
+    }
+
+    Widget tile(Json row) {
+      final id = providerId(row['id']);
+      final title = row[lists ? 'title' : 'name'] as String;
+      final n = row[lists ? 'count' : 'books'];
+      final meta = [
+        if (row['kind'] == 'smart')
+          'Smart shelf · ${ShelfDraft(true, original: row).describe(libraries)}',
+        if (n != null) '$n ${n == 1 ? 'book' : 'books'}',
+        if (row['owner'] != null)
+          'Shared by ${row['owner']}'
+        else if (row['shared'] == true)
+          'Shared with your household',
+        if (row['home'] == true) 'On Home',
+      ].join(' · ');
+      return ListTile(
+        title: Text(title, style: TextStyle(fontSize: d.couch ? 26 : 18)),
+        subtitle: Text(meta, style: TextStyle(fontSize: d.couch ? 20 : 14)),
+        trailing: const WpGlyph(Icons.chevron_right),
+        onTap: () => openShelf(context, session, open, id, title, list: lists),
+      );
+    }
+
+    return SliverPadding(
+      padding: EdgeInsets.fromLTRB(d.inset, 0, d.inset, 40),
+      sliver: SliverList.list(
+        children: [
+          if (!tv && !lists)
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                action(
+                  context.words.libraryShelfNewCollection,
+                  Icons.add,
+                  () => create(false),
+                ),
+                action(
+                  context.words.libraryShelfNewSmart,
+                  Icons.add,
+                  () => create(true),
+                ),
+                if (mine.length > 1)
+                  action(
+                    context.words.libraryShelfArrangeShelves,
+                    Icons.swap_vert,
+                    () => showPage<void>(context, Arrange(session)),
+                  ),
+              ],
+            ),
+          if (mine.isEmpty && shared.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: Notice(
+                lists
+                    ? context.words.clientNoReadingListsYet
+                    : tv
+                    ? context.words.libraryShelfNoneTv
+                    : context.words.libraryShelfNoneNote,
+              ),
+            ),
+          for (final row in mine) tile(row),
+          if (shared.isNotEmpty) ...[
+            gap(20),
+            text(
+              context.words.libraryShelfSharedWithYou,
+              d.couch ? 26 : 19,
+              bold: true,
+            ),
+            for (final row in shared) tile(row),
+          ],
+        ],
+      ),
+    );
+  }
+}

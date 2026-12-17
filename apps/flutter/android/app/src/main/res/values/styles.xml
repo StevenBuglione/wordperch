@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Keep the same canvas from the Android starting window to the first Flutter frame. -->
+    <color name="canvas">#0A0A0B</color>
+    <style name="NormalTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/canvas</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <style name="LaunchTheme" parent="NormalTheme" />
+</resources>

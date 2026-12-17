@@ -1,4 +1,4 @@
-"""Start a fresh, local Android test device and install only the debug package."""
+"""Start a fresh, local Android test device and install the specified test package."""
 from contextlib import contextmanager
 import os
 from pathlib import Path
@@ -8,7 +8,6 @@ import time
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2]
-APK = ROOT / "apps/android/build/outputs/apk/debug/android-debug.apk"
 
 
 def free_pair():
@@ -24,13 +23,15 @@ def free_pair():
 
 
 @contextmanager
-def emulator_app(tmp, *, tv):
+def emulator_app(tmp, *, tv, apk, tablet=False):
+    if tv and tablet:
+        raise ValueError("Choose one device class")
     image = "android-tv" if tv else "default"
-    profile = "tv_1080p" if tv else "pixel_6"
+    profile = "tv_1080p" if tv else "pixel_tablet" if tablet else "pixel_6"
     sdk = Path(os.environ.get("ANDROID_HOME", ROOT / ".android-sdk/libexec/android-sdk")).resolve()
     manager = next((sdk / "cmdline-tools").glob("*/bin/avdmanager"), None)
-    if not manager or not APK.is_file():
-        raise RuntimeError("Build :apps:android:assembleDebug and install Android SDK command line tools first")
+    if not manager or not apk.is_file():
+        raise RuntimeError("Build the test APK and install Android SDK command line tools first")
     name = "Study" + uuid4().hex[:12]
     avd, home = tmp / "avd", tmp / "android"
     avd.mkdir()
@@ -68,7 +69,7 @@ def emulator_app(tmp, *, tv):
             time.sleep(1)
         else:
             raise RuntimeError("Disposable Android emulator failed to boot")
-        if b"Success" not in adb("install", "--no-streaming", APK):
+        if b"Success" not in adb("install", "--no-streaming", apk):
             raise RuntimeError("Debug app installation failed")
         yield adb
     finally:

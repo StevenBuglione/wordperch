@@ -7,7 +7,7 @@ import java.util.concurrent.TimeUnit
 import wordperch.intelligence.*
 import wordperch.study.providers.*
 
-/** Runs in the local Compose window. Browser requests cannot answer the prompt. */
+/** Runs in the local desktop window. Browser requests cannot answer the prompt. */
 fun interface PassageReview {
     fun allowOnce(accountNumber: Int, model: String, passage: String, expires: Long): Boolean
 }

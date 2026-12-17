@@ -1,0 +1,211 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import '../../data/ai_accounts.dart';
+
+enum ConnectionStep {
+  confirm,
+  starting,
+  device,
+  paste,
+  key,
+  qr,
+  connected,
+  expired,
+  refused,
+  cancelled,
+  failed,
+}
+
+class SignInController extends ChangeNotifier {
+  SignInController(
+    this.accounts,
+    this.account,
+    this.surface, {
+    required this.qrOnly,
+    String? reference,
+  }) : _reference = reference {
+    if (reference != null) {
+      step = ConnectionStep.confirm;
+    } else {
+      unawaited(start());
+    }
+  }
+  final AiAccounts accounts;
+  final AiAccount account;
+  final String surface;
+  final bool qrOnly;
+  String? _reference;
+  SignInOffer? offer;
+  Uri? qr;
+  Timer? _timer;
+  ConnectionStep step = ConnectionStep.starting;
+  bool saving = false, invalid = false, _closed = false;
+  int _generation = 0;
+  int get _now => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  void _show(ConnectionStep next) {
+    if (_closed) return;
+    _timer?.cancel();
+    step = next;
+    notifyListeners();
+  }
+
+  Future<void> _cancel(SignInOffer? previous) async {
+    if (previous == null) return;
+    try {
+      await accounts.cancel(account, previous.flow);
+    } catch (_) {
+      /* A flow may have just expired. */
+    }
+  }
+
+  Future<void> start({bool scan = false}) async {
+    if (_closed || saving) return;
+    final version = ++_generation;
+    final old = offer;
+    offer = null;
+    qr = null;
+    invalid = false;
+    _show(ConnectionStep.starting);
+    await _cancel(old);
+    if (_closed || version != _generation) return;
+    try {
+      if (qrOnly || scan || accounts.api.isDisplay) {
+        final handoff = await accounts.handoff(account, surface);
+        if (_closed || version != _generation) return;
+        qr = handoff.url;
+        _show(ConnectionStep.qr);
+        _poll(version, handoff.expires);
+      } else if (account.key) {
+        _show(ConnectionStep.key);
+      } else {
+        final reference = _reference;
+        _reference = null;
+        final signIn = await accounts.begin(
+          account,
+          surface,
+          reference: reference,
+        );
+        if (_closed || version != _generation) {
+          await _cancel(signIn);
+          return;
+        }
+        if (!signIn.validPage || signIn.expires <= _now) {
+          await _cancel(signIn);
+          if (version == _generation) {
+            _show(
+              signIn.validPage ? ConnectionStep.expired : ConnectionStep.failed,
+            );
+          }
+          return;
+        }
+        offer = signIn;
+        _show(
+          signIn.code == null ? ConnectionStep.paste : ConnectionStep.device,
+        );
+        _poll(version, signIn.expires);
+      }
+    } catch (_) {
+      if (version == _generation) _show(ConnectionStep.failed);
+    }
+  }
+
+  void _poll(int version, int expires) {
+    _timer = Timer(const Duration(seconds: 3), () async {
+      if (_closed || version != _generation) return;
+      if (_now >= expires) {
+        offer = null;
+        qr = null;
+        _show(ConnectionStep.expired);
+        return;
+      }
+      if (saving || step == ConnectionStep.paste) {
+        _poll(version, expires);
+        return;
+      }
+      String? state;
+      try {
+        state = step == ConnectionStep.qr
+            ? (await accounts.connected(account.id) ? 'connected' : 'waiting')
+            : await accounts.progress(account, offer!.flow);
+      } catch (_) {
+        /* Retry the status read while the code is valid. */
+      }
+      if (_closed || version != _generation) return;
+      final next = switch (state) {
+        'connected' => ConnectionStep.connected,
+        'refused' => ConnectionStep.refused,
+        'cancelled' => ConnectionStep.cancelled,
+        'expired' => ConnectionStep.expired,
+        _ => null,
+      };
+      if (next != null) {
+        offer = null;
+        qr = null;
+        _show(next);
+      } else {
+        _poll(version, expires);
+      }
+    });
+  }
+
+  Future<void> submit(String value) async {
+    if (_closed ||
+        saving ||
+        qrOnly ||
+        accounts.api.isDisplay ||
+        value.isEmpty ||
+        !(step == ConnectionStep.key || step == ConnectionStep.paste)) {
+      return;
+    }
+    saving = true;
+    invalid = false;
+    notifyListeners();
+    final version = ++_generation;
+    _timer?.cancel();
+    SignInOffer? pending = offer;
+    try {
+      pending ??= await accounts.begin(account, surface, reference: _reference);
+      _reference = null;
+      if (_closed || version != _generation || pending.expires <= _now) {
+        await _cancel(pending);
+        if (!_closed) _show(ConnectionStep.expired);
+        return;
+      }
+      offer = pending;
+      final state = await accounts.complete(
+        account,
+        pending.flow,
+        surface,
+        value,
+      );
+      offer = null;
+      _show(
+        state == 'connected'
+            ? ConnectionStep.connected
+            : ConnectionStep.refused,
+      );
+    } catch (_) {
+      offer = null;
+      await _cancel(pending);
+      if (!_closed) {
+        invalid = true;
+        if (!account.key) _show(ConnectionStep.failed);
+      }
+    } finally {
+      saving = false;
+      if (!_closed) notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    _generation++;
+    _timer?.cancel();
+    if (!saving) unawaited(_cancel(offer));
+    offer = null;
+    qr = null;
+    _reference = null;
+    super.dispose();
+  }
+}

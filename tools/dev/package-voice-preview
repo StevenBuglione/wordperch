@@ -3,9 +3,16 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
+if [[ $# -eq 0 ]]; then set -- --flutter; fi
 python3 -I tools/dev/codex_voice_check.py
-tools/dev/gradlew --console=plain -PwordperchVoiceLab=true :apps:web-kmp:verifyWebDistribution :services:server:distZip
-target="$root/apps/web-kmp/build/voiceLab/desktop"
+case "$*" in
+  --flutter)
+    tools/dev/gradlew --console=plain :services:server:distZip
+    tools/dev/flutter-reader --voice-lab
+    target="$root/apps/flutter/build/voice-desktop"
+    ;;
+  *) echo "usage: tools/dev/package-voice-preview [--flutter]" >&2; exit 2 ;;
+esac
 mkdir -p "$target"
 nix build --out-link "$target/python" --impure --expr 'let pkgs = (builtins.getFlake "nixpkgs").legacyPackages.${builtins.currentSystem}; in pkgs.python3.withPackages (ps: [ps.playwright])'
 nix build --out-link "$target/jdk" nixpkgs#jdk17
@@ -15,7 +22,10 @@ nix build --out-link "$target/speech" nixpkgs#espeak-ng
     printf 'cd %q || exit 1\n' "$root"
     printf 'unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS JDK_JAVA_OPTIONS\n'
     printf 'export PATH=%q:%q:$PATH\n' "$target/jdk/bin" "$target/speech/bin"
-    printf '%q -I tools/dev/codex_voice_lab.py --try-sample\n' "$target/python/bin/python3"
+    if [[ -n ${WORDPERCH_VOICE_CLI:-} ]]; then
+        printf 'export WORDPERCH_VOICE_CLI=%q\n' "$WORDPERCH_VOICE_CLI"
+    fi
+    printf '%q -I tools/dev/codex_voice_lab.py --try-sample %s\n' "$target/python/bin/python3" "${1:-}"
     cat <<'END'
 case $? in
     0) ;;
@@ -31,7 +41,7 @@ Type=Application
 Name=WordPerch Voice Preview
 Comment=Try one sample bookmark with your ChatGPT plan. Microphone off.
 Exec="$target/wordperch-voice"
-Icon=$root/apps/web-kmp/src/wasmJsMain/resources/brand/app-512.png
+Icon=$root/design/brand/icon-1024.png
 Terminal=false
 Categories=Education;Literature;
 DESKTOP

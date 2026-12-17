@@ -5,8 +5,9 @@ import {existsSync, readFileSync} from 'node:fs';
 
 const read = name => readFileSync(new URL('../../' + name, import.meta.url));
 const source = name => read(name).toString('utf8');
-const web = 'apps/web-kmp/src/wasmJsMain/resources/';
-const android = 'apps/android/src/main/res/';
+const web = 'design/brand/web/';
+const host = 'apps/flutter/web_reader/';
+const android = 'apps/flutter/android/app/src/main/res/';
 function png(path, width, height = width, type = 2) {
     const data = read(path);
     assert.equal(data.toString('hex', 0, 8), '89504e470d0a1a0a', path);
@@ -15,7 +16,7 @@ function png(path, width, height = width, type = 2) {
 }
 
 test('Apple catalog keeps solid black for both full color appearances and supplies a grayscale tint', () => {
-    const root = 'apps/ios/WordPerch/Assets.xcassets/AppIcon.appiconset/';
+    const root = 'apps/flutter/ios/Runner/Assets.xcassets/AppIcon.appiconset/';
     const {images} = JSON.parse(source(root + 'Contents.json'));
     const modes = new Map(images.map(icon => [icon.appearances?.[0].value ?? 'any', icon]));
     assert.equal(images.length, 3);
@@ -42,13 +43,13 @@ test('Android adaptive icon uses a black field, with matching normal and themed 
         assert.ok(paths.length);
         assert.deepEqual(Array.from(drawable.matchAll(/android:pathData="([^"]+)"/g), m => m[1]), paths);
     }
-    assert.match(source('apps/android/src/main/AndroidManifest.xml'), /android:banner="@mipmap\/tv_banner"/);
+    assert.match(source('apps/flutter/android/app/src/main/AndroidManifest.xml'), /android:banner="@mipmap\/tv_banner"/);
     for (const [density,width] of Object.entries({mdpi:160,hdpi:240,xhdpi:320,xxhdpi:480,xxxhdpi:640}))
         png(android + 'mipmap-' + density + '/tv_banner.png', width, width*9/16);
 });
 
 test('reader installs under its own path with web icons and a touch icon', () => {
-    const page = source(web + 'index.html');
+    const page = source(host + 'index.html');
     const manifest = JSON.parse(source(web + 'manifest.webmanifest'));
     for (const name of ['scope','id','start_url']) assert.equal(manifest[name], './');
     assert.equal(manifest.display, 'standalone');
@@ -66,11 +67,29 @@ test('reader installs under its own path with web icons and a touch icon', () =>
     }
 });
 
+test('container source builds include the shared install assets', () => {
+    const dockerfile = source('deploy/Dockerfile');
+    const includes = source('.dockerignore').split(/\r?\n/);
+    assert.ok(includes.includes('!' + web + '**'));
+    assert.ok(dockerfile.split(/\r?\n/).includes('COPY ' + web + ' ' + web));
+    assert.match(dockerfile, /\.\/gradlew --no-daemon --console=plain :services:server:installDist/);
+    assert.match(dockerfile, /^RUN tools\/dev\/flutter-reader$/m);
+    assert.match(dockerfile, /^COPY --from=reader \S+\/apps\/flutter\/build\/reader \/opt\/wordperch\/web$/m);
+    assert.doesNotMatch(dockerfile, /apps\/(web-kmp|personal|android|ios)|COPY ui\//);
+    assert.ok(includes.includes('apps/flutter/assets/*.jpg'));
+    assert.ok(includes.includes('!apps/flutter/web_reader/**'));
+    for (const entry of ['!ui/**', '!apps/flutter/**', '!apps/web-kmp/**', '!apps/android/**']) {
+        assert.equal(includes.includes(entry), false, entry);
+    }
+});
+
 test('launcher artwork stays out of shared screens, startup and alerts', () => {
-    assert.doesNotMatch(source(web + 'index.html').split('<body>')[1], /brand\//);
-    assert.doesNotMatch(source(web + 'sw.js'), /brand\//);
+    assert.doesNotMatch(source(host + 'index.html').split('<body>')[1], /brand\//);
+    assert.doesNotMatch(source(host + 'sw.js'), /brand\//);
     assert.doesNotMatch(source(android + 'drawable/ic_alert.xml'), /launcher|design\/brand/);
-    assert.match(source(android + 'values-v31/themes.xml'), /windowSplashScreenAnimatedIcon">@android:color\/transparent/);
+    assert.match(source(android + 'values-v31/styles.xml'), /windowSplashScreenAnimatedIcon">@android:color\/transparent/);
     assert.equal(existsSync(new URL('../../ui/kit/src/commonMain/composeResources/drawable/wordperch_mark.png', import.meta.url)), false);
-    assert.doesNotMatch(source('ui/screens/src/commonMain/kotlin/wordperch/ui/screens/setup/SignIn.kt'), /WordPerchLockup|wordperch_mark/);
+    const signIn = 'ui/screens/src/commonMain/kotlin/wordperch/ui/screens/setup/SignIn.kt';
+    if (existsSync(signIn)) assert.doesNotMatch(source(signIn), /WordPerchLockup|wordperch_mark/);
+    assert.doesNotMatch(source('apps/flutter/lib/reader/welcome.dart'), /brand\/|wordperch_mark|app-512/);
 });

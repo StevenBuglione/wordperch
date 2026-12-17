@@ -1,10 +1,12 @@
 # Reader and UI handoff
 
-Read [the screen map](../../ui/screens/README.md) first. The shared Compose app owns the experience on web, Android, Android TV, iPhone and iPad. [Reader behavior and motion](premium-reader.md) describes the interactions in detail. Source for the library, playback and study controls lives in the same module.
+This handoff records the Kotlin implementation. For the Flutter port, use the [Playground guide](../../apps/flutter/README.md) and [client checks](../contributing/flutter-client.md). The Kotlin sources linked below refer to the shipping baseline.
+
+Read [the screen map](https://github.com/StevenBuglione/wordperch/blob/db864662113a2885e69f3836181da25b6b8e7a00/ui/screens/README.md) first. The shared Compose app owns the experience on web, Android, Android TV, iPhone and iPad. [Reader behavior and motion](premium-reader.md) describes the interactions in detail. Source for the library, playback and study controls lives in the same module.
 
 ## Preview a change
 
-The [desktop Playground](../../ui/catalog) runs the real screens against [synthetic books](../../design/fixtures/sample.json). On the NixOS workstation, use `tools/dev/playground.sh`. On other development machines with the desktop toolchain installed, run the Gradle task directly.
+The [desktop Playground](https://github.com/StevenBuglione/wordperch/tree/db864662113a2885e69f3836181da25b6b8e7a00/ui/catalog) runs the real screens against [synthetic books](../../design/fixtures/sample.json). On the NixOS workstation, use `tools/dev/playground.sh`. On other development machines with the desktop toolchain installed, run the Gradle task directly.
 
 ```sh
 ./gradlew :ui:catalog:hotRunDesktop --mainClass wordperch.ui.catalog.PlaygroundKt --auto
@@ -14,7 +16,7 @@ Choose the device and screen in the sidebar. Save shared UI changes to reload. F
 
 ## Sheets
 
-Every sheet opens in the kit's [`WpModal`](../../ui/kit/src/commonMain/kotlin/wordperch/ui/kit/Modal.kt), usually with a [`WpSheet`](../../ui/kit/src/commonMain/kotlin/wordperch/ui/kit/Navigation.kt) inside. Don't draw a sheet's own scrim, insets or Back handling.
+Every sheet opens in the kit's [`WpModal`](https://github.com/StevenBuglione/wordperch/blob/db864662113a2885e69f3836181da25b6b8e7a00/ui/kit/src/commonMain/kotlin/wordperch/ui/kit/Modal.kt), usually with a [`WpSheet`](https://github.com/StevenBuglione/wordperch/blob/db864662113a2885e69f3836181da25b6b8e7a00/ui/kit/src/commonMain/kotlin/wordperch/ui/kit/Navigation.kt) inside. Don't draw a sheet's own scrim, insets or Back handling.
 
 - **Dismissal.** Back, Escape, a scrim tap and a downward swipe each take one step. A page inside a sheet goes first: an X-Ray person, a Book menu page or an account under review. Then the sheet closes. Register those inner pages with `BackLayer`, or pass `back` to `WpSheet`.
 - **Drafts and approvals.** Guard unsaved writing with `rememberDraftGuard` and `DraftPrompt`. Pass `hold` while an approval or request runs, so nothing closes the sheet.
@@ -27,7 +29,7 @@ Every sheet opens in the kit's [`WpModal`](../../ui/kit/src/commonMain/kotlin/wo
 
 Back always takes one step, in the order of `AppModel.back()`. First a sheet or a page inside it closes, then a menu or a panel, then a screen's own step (`backStep`), and then the screen itself. The back button, Escape, a remote's Back, Android's system Back and the back swipe all use that order.
 
-- **Back swipe.** On an iPhone and iPad, a swipe from the leading edge goes back ([`BackSwipe`](../../ui/screens/src/commonMain/kotlin/wordperch/ui/screens/BackSwipe.kt)). The screen follows the finger, and the one beneath shows through with a slight parallax and shade. Letting go past 35% of the width goes back, and so does a quick flick. Anything shorter springs back. A drag that starts away from the edge, runs up or down, or uses two fingers stays with the screen.
+- **Back swipe.** On an iPhone and iPad, a swipe from the leading edge goes back ([`BackSwipe`](https://github.com/StevenBuglione/wordperch/blob/db864662113a2885e69f3836181da25b6b8e7a00/ui/screens/src/commonMain/kotlin/wordperch/ui/screens/BackSwipe.kt)). The screen follows the finger, and the one beneath shows through with a slight parallax and shade. Letting go past 35% of the width goes back, and so does a quick flick. Anything shorter springs back. A drag that starts away from the edge, runs up or down, or uses two fingers stays with the screen.
 - **Steps inside a screen.** When Back would close something in place, such as a phone's Settings section page, a Notes filter or a docked panel, the screen gives a little under the finger and Back takes that step on release. A screen that sets `backStep` also sets `backStepWants`, which says without acting whether the step would close something. With that, the swipe knows when it would leave the screen.
 - **The reader.** In the reader, a horizontal swipe turns the page. So the back swipe never starts there, from any part of the page. Only the reader's back button goes back. A book being read is also never drawn beneath a swipe, because drawing it would start reading. Back then plays its usual move.
 - **Sheets** close with a downward swipe, as described under Sheets. The back swipe doesn't start while one is open.
@@ -51,7 +53,7 @@ Back always takes one step, in the order of `AppModel.back()`. First a sheet or 
 ./gradlew :apps:web-kmp:verifyWebDistribution
 ```
 
-For a smaller run across phone portrait, phone landscape, tablet, TV and web, use the scene keys in [Render.kt](../../ui/catalog/src/desktopMain/kotlin/wordperch/ui/catalog/Render.kt). The following command uses the sample library. Its images and text records go to `ui/catalog/build/catalog/`.
+For a smaller run across phone portrait, phone landscape, tablet, TV and web, use the scene keys in [Render.kt](https://github.com/StevenBuglione/wordperch/blob/db864662113a2885e69f3836181da25b6b8e7a00/ui/catalog/src/desktopMain/kotlin/wordperch/ui/catalog/Render.kt). The following command uses the sample library. Its images and text records go to `ui/catalog/build/catalog/`.
 
 ```sh
 WP_LIVE=1 WP_PARITY_ONLY=home,book,notebook,focus,listen,listen-sleep,page-display,page-contents,word-define,word-translate,xray-entry,passage-note,book-report,account-leave-detail,book-more,note-save,settings,settings-pick,note-conflict-under,swipe-book,swipe-reader,swipe-settings,quiz,sign-in ./gradlew :ui:catalog:render

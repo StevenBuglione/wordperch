@@ -1,0 +1,230 @@
+import 'i18n/language.dart';
+import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
+import '../data/api.dart';
+import '../data/catalog.dart';
+import '../data/discovery.dart';
+import '../kit.dart';
+import 'components.dart';
+import 'library_session.dart';
+import 'ask.dart';
+
+/// Only a reader-initiated question opens a chat with the chapter prompt.
+class Debrief extends StatefulWidget {
+  const Debrief(this.session, this.book, this.chapter, this.read, {super.key});
+  final LibrarySession session;
+  final CatalogBook book;
+  final int chapter;
+  final void Function(String href, int offset) read;
+  @override
+  State<Debrief> createState() => _Debrief();
+}
+
+class _Debrief extends State<Debrief> {
+  late Future<Json> result = fetch();
+  final pending = <String>{}, saved = <String>{};
+  final keys = <String, String>{};
+  Future<Json> fetch() =>
+      widget.session.browse.debrief(widget.book.id, widget.chapter);
+  Future<void> save(Json item, String key) async {
+    if (pending.contains(key) || saved.contains(key)) return;
+    setState(() => pending.add(key));
+    try {
+      final quote = item['quote'] as String;
+      await widget.session.notes.add(widget.book.id, {
+        'id': keys.putIfAbsent(key, () => const Uuid().v4()),
+        'href': item['href'],
+        'start': item['start'],
+        'end': item['end'],
+        'quote': quote.endsWith('…')
+            ? quote.substring(0, quote.length - 1)
+            : quote,
+        'body': '',
+        'chapter': widget.chapter,
+      });
+      saved.add(key);
+      if (mounted) toast(context, context.words.studyDebriefSaved);
+    } catch (e) {
+      if (mounted) toast(context, humanError(e));
+    } finally {
+      if (mounted) setState(() => pending.remove(key));
+    }
+  }
+
+  void ask(String prompt) {
+    if (!widget.session.reader.canAsk) return;
+    showPage<void>(
+      context,
+      Subpage(
+        context.words.appTabAsk,
+        AskPage(
+          widget.session,
+          book: widget.book,
+          question: prompt,
+          askNow: true,
+        ),
+      ),
+      location: ReaderLocation(['ask', widget.book.id], 'Ask'),
+    );
+  }
+
+  String question(Json item) {
+    final who = (item['names'] as List? ?? []).take(3).join(' and ');
+    if (who.isNotEmpty) {
+      return "What's happening with $who in Chapter ${widget.chapter}?";
+    }
+    final quote = (item['quote'] as String).characters.take(160).join();
+    return 'What does this passage in Chapter ${widget.chapter} mean: “$quote”';
+  }
+
+  Widget moment(Json item, bool tv) {
+    final key = '${item['href']}#${item['start']}';
+    return Container(
+      padding: EdgeInsets.all(tv ? 32 : 20),
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: Tones.of(context).control,
+        borderRadius: BorderRadius.circular(tv ? 26 : 18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          text(item['title'] as String, tv ? 22 : 15, lines: 2, bold: true),
+          gap(12),
+          text(
+            item['quote'] as String,
+            tv ? 28 : 18,
+            lines: 6,
+            book: true,
+            height: 1.45,
+          ),
+          gap(16),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              if (item['kind'] != 'note')
+                if (saved.contains(key))
+                  Text(context.words.libraryFilterSaved)
+                else if (pending.contains(key))
+                  const CircularProgressIndicator.adaptive()
+                else
+                  action(
+                    context.words.commonSave,
+                    Icons.edit_note,
+                    () => save(item, key),
+                    tv: tv,
+                  ),
+              if (widget.session.reader.canAsk)
+                action(
+                  context.words.appTabAsk,
+                  null,
+                  () => ask(question(item)),
+                  tv: tv,
+                ),
+              action(
+                context.words.studyReadIt,
+                null,
+                () => widget.read(item['href'] as String, item['start'] as int),
+                tv: tv,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch;
+    return Subpage(
+      'Chapter ${widget.chapter}',
+      Pending(result, (data) {
+        final moments = items(data, 'moments'),
+            met = (data['met'] as List?) ?? [];
+        final footer = Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 12,
+          runSpacing: 10,
+          children: [
+            if (widget.session.reader.canAsk) ...[
+              action(
+                context.words.libraryHomeRecap,
+                null,
+                () => ask('Recap chapter ${widget.chapter}'),
+                tv: tv,
+              ),
+              action(
+                context.words.studyQuiz,
+                null,
+                () => ask('Quiz me on chapter ${widget.chapter}'),
+                tv: tv,
+              ),
+            ],
+            action(
+              context.words.studyKeepReading,
+              null,
+              () => Navigator.pop(context),
+              tv: tv,
+              primary: true,
+              first: tv,
+            ),
+          ],
+        );
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: tv ? 1210 : 840),
+            child: Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.all(18),
+                    children: [
+                      text(
+                        widget.book.title,
+                        tv ? 34 : 22,
+                        book: true,
+                        lines: 2,
+                      ),
+                      gap(18),
+                      if (met.isNotEmpty) ...[
+                        Text(
+                          'Met in this chapter — ${met.join(', ')}.',
+                          style: TextStyle(fontSize: tv ? 24 : 16),
+                        ),
+                        gap(14),
+                      ],
+                      if (moments.isEmpty) ...[
+                        text(
+                          context.words.studyChapterComplete,
+                          tv ? 40 : 24,
+                          book: true,
+                        ),
+                        gap(20),
+                      ],
+                      for (final item in moments) moment(item, tv),
+                      if (tv) footer,
+                    ],
+                  ),
+                ),
+                if (!tv)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * .37,
+                    ),
+                    child: SingleChildScrollView(
+                      primary: false,
+                      padding: const EdgeInsets.fromLTRB(10, 8, 10, 14),
+                      child: footer,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      }, retry: () => setState(() => result = fetch())),
+    );
+  }
+}

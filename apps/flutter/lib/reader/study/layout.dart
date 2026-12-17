@@ -1,0 +1,110 @@
+import 'package:flutter/material.dart';
+import '../../kit.dart';
+import '../components.dart';
+
+/// Both panes share the same scroll owner on small and wide displays.
+class StudyColumns extends StatelessWidget {
+  const StudyColumns(this.main, this.side, {super.key});
+  final Widget main, side;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final tv = displayOf(context).couch;
+      if (box.maxWidth < (tv ? 960 : 718)) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [main, gap(24), side],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(flex: 6, child: main),
+          SizedBox(width: tv ? 32 : 20),
+          Expanded(flex: 5, child: side),
+        ],
+      );
+    },
+  );
+}
+
+class StudyMotion extends StatelessWidget {
+  const StudyMotion(this.child, {super.key});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 240),
+    tween: Tween(begin: 0, end: 1),
+    child: child,
+    builder: (_, v, child) => Opacity(
+      opacity: v,
+      child: Transform.translate(offset: Offset(0, (1 - v) * 9), child: child),
+    ),
+  );
+}
+
+class Options extends StatelessWidget {
+  const Options(
+    this.labels,
+    this.selected,
+    this.pick, {
+    this.semantics = const {},
+    super.key,
+  });
+  final Map<String, String> labels, semantics;
+  final String? selected;
+  final ValueChanged<String> pick;
+  @override
+  Widget build(BuildContext context) {
+    final tv = displayOf(context).couch;
+    return Wrap(
+      spacing: tv ? 14 : 8,
+      runSpacing: 6,
+      children: [
+        for (final e in labels.entries)
+          ChoiceChip(
+            label: Text(
+              e.value,
+              semanticsLabel: semantics[e.key],
+              style: TextStyle(fontSize: tv ? 22 : 15),
+            ),
+            selected: selected == e.key,
+            showCheckmark: false,
+            onSelected: (_) {
+              if (selected != e.key) pick(e.key);
+            },
+          ),
+      ],
+    );
+  }
+}
+
+class StudyMeter extends StatelessWidget {
+  const StudyMeter(this.position, this.total, {super.key});
+  final int position, total;
+  @override
+  Widget build(BuildContext context) {
+    final tones = Tones.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: LinearProgressIndicator(
+            value: position / total,
+            minHeight: 5,
+            borderRadius: BorderRadius.circular(4),
+            backgroundColor: tones.surface(context),
+            color: tones.accent,
+          ),
+        ),
+        const SizedBox(width: 14),
+        text(
+          '$position of $total',
+          displayOf(context).couch ? 22 : 15,
+          color: muted,
+        ),
+      ],
+    );
+  }
+}

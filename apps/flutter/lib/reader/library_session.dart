@@ -1,0 +1,161 @@
+import '../data/answer_saves.dart';
+import '../data/alerts/alerts.dart';
+import '../data/conversations.dart';
+import '../data/task_feed.dart';
+import '../data/reader_fonts.dart';
+import '../data/offline/font_cache.dart';
+import '../data/shelf_repository.dart';
+import 'tv_link.dart';
+import '../data/offline/downloads.dart';
+import '../data/offline/saved_books.dart';
+import '../data/offline/platform_store.dart';
+import 'dart:async';
+import '../data/offline/notes.dart';
+import '../data/offline/cards.dart';
+import '../data/offline/storage.dart';
+import '../data/reading_settings.dart';
+import '../data/browse.dart';
+import '../data/reader_account.dart';
+import '../data/notebook.dart';
+import 'package:flutter/material.dart';
+import '../data/access.dart';
+import '../data/api.dart';
+import '../data/catalog.dart';
+import '../data/discovery.dart';
+import '../data/notes.dart';
+
+/// Scoped to a single reader. Drop all presentation caches on account changes.
+class LibrarySession extends ChangeNotifier {
+  LibrarySession(this.access, this.reader, {this.offline = false});
+  final bool offline;
+  Downloads? downloads;
+  TvLink? tv;
+  void Function()? cancelReconnect;
+  Future<void> _connect(QueueStore store) async {
+    if (api.isDisplay) {
+      await rememberOwner(store, null);
+      return;
+    }
+    try {
+      if (offline || _disposed) return;
+      if (await downloads!.books.connect() && !_disposed) {
+        await downloads?.sendPlaces();
+      }
+    } catch (_) {
+      /* Server reading is independent of device storage. */
+    }
+  }
+
+  void resumePending(void Function(String) notice) {
+    final store = platformStore();
+    if (store == null) return;
+    final owner = ownerKey(api.server, reader.id, display: api.isDisplay);
+    if (!api.isDisplay) {
+      downloads = Downloads(
+        SavedBooks(store, platformFiles(), owner),
+        api,
+        reader.id,
+        allowed: !offline && reader.permissions['download'] != false,
+      );
+      if (!offline) {
+        cancelReconnect = store.listen((key) {
+          if (key.isEmpty) unawaited(downloads!.sendPlaces());
+        });
+      }
+    }
+    unawaited(_connect(store));
+    if (!api.isDisplay) {
+      notes.queue =
+          NoteQueue(
+              store,
+              owner,
+              () async => (await Accounts(api).me()).id == reader.id,
+              notes.submit,
+            )
+            ..notice = notice
+            ..start();
+    }
+    notebook.reviews = CardQueue(store, owner, notebook.grade)
+      ..notice = notice
+      ..start();
+  }
+
+  TaskFeed? _feed;
+  TaskFeed? get activity {
+    if (_disposed || offline || !reader.canAsk) return null;
+    return _feed ??= TaskFeed(Conversations(api, reader.id))..start();
+  }
+
+  final Access access;
+  final ReaderIdentity reader;
+  Api get api => access.api;
+  late final fonts = _fonts();
+  ReaderFonts _fonts() {
+    final store = platformStore();
+    return ReaderFonts(
+      api,
+      reader.id,
+      cache: store == null || api.isDisplay
+          ? null
+          : FontCache(reader.id, store, platformFiles()),
+    );
+  }
+
+  late final account = ReaderAccount(api);
+  late final alerts = DeviceAlerts(account, reader.id);
+  late final shelves = ShelfRepository(api);
+  late final browse = Browse(api);
+  late final catalog = Catalog(api);
+  late final notebook = Notebook(notes);
+  late final answerSaves = AnswerSaves(notes);
+  late final notes = Annotations(api, reader.id);
+  final _covers = <String, Future<MemoryImage?>>{};
+  // Delay a refresh until a mounted Home or refresh gesture can listen.
+  // A local Notebook edit can finish while the server is unreachable.
+  final _personal = <int, Future<Map<String, BookRow>>>{};
+  Future<Map<String, BookRow>> personal(int wpm) =>
+      _personal.putIfAbsent(wpm, () => shelves.homeRows(wpm));
+  Future<Discovery>? _home;
+  Future<Discovery> get home => _home ??= Discovery.load(api);
+  late Future<bool> admin = access.owner().then((v) => v != null);
+  bool _disposed = false;
+  final _ways = <String, Future<ReadingWay>>{};
+  Future<ReadingWay> openingWay(String id) => _ways[id] ??=
+      ReadingSettings.open(id, reader: reader.id).then((s) => s.way);
+  Future<MemoryImage?> cover(String id) {
+    final found = _covers.remove(id);
+    if (_covers.length >= 36) _covers.remove(_covers.keys.first);
+    return _covers[id] = found ?? _load(id);
+  }
+
+  Future<MemoryImage?> _load(String id) async {
+    try {
+      final bytes = await catalog.cover(id);
+      return bytes == null || bytes.isEmpty ? null : MemoryImage(bytes);
+    } on ApiFailure {
+      return null;
+    }
+  }
+
+  void refresh() {
+    if (_disposed) return;
+    _ways.clear();
+    _home = null;
+    _personal.clear();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    alerts.dispose();
+    _feed?.dispose();
+    cancelReconnect?.call();
+    downloads?.dispose();
+    tv?.dispose();
+    notebook.reviews?.dispose();
+    notes.queue?.dispose();
+    _covers.clear();
+    super.dispose();
+  }
+}
