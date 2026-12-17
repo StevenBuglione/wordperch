@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/api/models.g.dart' show ConsentTerms;
 import 'package:wordperch_playground/data/reading_models.dart';
 import 'package:wordperch_playground/data/spending.dart';
 import 'package:wordperch_playground/domain/model_review.dart';
@@ -74,15 +75,19 @@ void main() {
       [r'$0.000001', r'$0.005', r'$0.02', r'$0.10', r'$1'],
     );
     expect(spendText(10000, 'EUR'), '0.01 EUR');
-    final termsNow = ProviderTerms('openrouter', {
-      ...terms(),
-      'consent': {
-        'provider': 'openrouter',
-        'revision': 3,
-        'perTask': 35000,
-        'daily': 251000,
-      },
-    });
+    final termsNow = ProviderTerms(
+      'openrouter',
+      ConsentTerms.fromJson({
+        ...terms(),
+        'consent': {
+          'provider': 'openrouter',
+          'revision': 3,
+          'perTask': 35000,
+          'daily': 251000,
+          'acceptedAt': 1,
+        },
+      }),
+    );
     expect(termsNow.bounds.requests, [10000, 20000, 35000, 50000, 100000]);
     expect(termsNow.bounds.days, [100000, 200000, 251000, 500000, 1000000]);
     expect(termsNow.changed(termsNow.bounds), isFalse);
@@ -94,16 +99,22 @@ void main() {
     ]) {
       expect(() => termsNow.change(bounds), throwsA(isA<ApiFailure>()));
     }
-    expect(termsNow.change(const SpendBounds(50000, 100000)), {
+    expect(termsNow.change(const SpendBounds(50000, 100000)).toJson(), {
       'perTask': 50000,
       'daily': 100000,
       'revision': 3,
     });
-    final external = ProviderTerms('openai', terms(metered: false));
+    final external = ProviderTerms(
+      'openai',
+      ConsentTerms.fromJson(terms(metered: false)),
+    );
     expect(external.company, 'OpenAI');
-    expect(external.change(external.bounds), {'revision': null});
+    expect(external.change(external.bounds).toJson(), isEmpty);
     expect(
-      () => ProviderTerms('openrouter', terms(metered: false)),
+      () => ProviderTerms(
+        'openrouter',
+        ConsentTerms.fromJson(terms(metered: false)),
+      ),
       throwsA(isA<ApiFailure>()),
     );
   });
@@ -188,7 +199,7 @@ void main() {
       intercept: (r) async => fail('Unexpected request to ${r.url.path}'),
     );
     final remote = Spending(api, 'r');
-    final t = ProviderTerms('openrouter', terms());
+    final t = ProviderTerms('openrouter', ConsentTerms.fromJson(terms()));
     await expectLater(remote.read('openrouter'), throwsA(isA<ApiFailure>()));
     await expectLater(remote.allow(t, t.bounds), throwsA(isA<ApiFailure>()));
     await expectLater(
@@ -213,7 +224,7 @@ void main() {
             children: [
               ConsentPanel(
                 Spending(api, 'r'),
-                ProviderTerms('openrouter', terms()),
+                ProviderTerms('openrouter', ConsentTerms.fromJson(terms())),
               ),
             ],
           ),
@@ -260,7 +271,10 @@ void main() {
                   ModelControls(ReadingModels(api, 'r')),
                   ConsentPanel(
                     Spending(api, 'r'),
-                    ProviderTerms('openai', terms(metered: false)),
+                    ProviderTerms(
+                      'openai',
+                      ConsentTerms.fromJson(terms(metered: false)),
+                    ),
                   ),
                 ],
               ),

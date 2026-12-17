@@ -1,4 +1,5 @@
 import 'api.dart';
+import 'api/calls.g.dart';
 import '../domain/spending.dart';
 export '../domain/spending.dart';
 
@@ -6,35 +7,32 @@ class Spending {
   const Spending(this.api, this.reader);
   final Api api;
   final String reader;
-  Map<String, String> _path(String id) {
+  String _provider(String id) {
     if (api.isDisplay || !const {'openrouter', 'openai'}.contains(id)) {
       throw const ApiFailure(403, 'reader_consent_unavailable');
     }
-    return {'provider': id};
+    return id;
   }
 
   Future<ProviderTerms> read(String id) async => ProviderTerms(
     id,
-    await api.get(Operation.getAiConsent, reader: reader, path: _path(id)),
+    await ApiCalls(api).getAiConsent(provider: _provider(id), reader: reader),
   );
   Future<void> allow(ProviderTerms terms, SpendBounds bounds) async {
-    final response = (await api.call(
-      Operation.allowAiProvider,
+    final response = await ApiCalls(api).allowAiProvider(
+      provider: _provider(terms.id),
       reader: reader,
-      path: _path(terms.id),
       body: terms.change(bounds),
-    )).object;
-    if (response['provider'] != terms.id || response['revision'] is! int) {
+    );
+    if (response.provider != terms.id) {
       throw const ApiFailure(502, 'invalid_consent_response');
     }
   }
 
   Future<void> withdraw(ProviderTerms terms) async {
     if (!terms.given) return;
-    await api.call(
-      Operation.withdrawAiProvider,
-      reader: reader,
-      path: _path(terms.id),
-    );
+    await ApiCalls(
+      api,
+    ).withdrawAiProvider(provider: _provider(terms.id), reader: reader);
   }
 }

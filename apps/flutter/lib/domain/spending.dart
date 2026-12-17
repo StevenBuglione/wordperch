@@ -1,4 +1,5 @@
 import '../data/api.dart';
+import '../data/api/models.g.dart' as wire;
 
 /// Server amounts are integer millionths. No rounding on display or write.
 String spendText(int amount, [String currency = 'USD']) {
@@ -24,27 +25,24 @@ class SpendBounds {
 }
 
 class ProviderTerms {
-  ProviderTerms(String provider, Json value)
+  ProviderTerms(String provider, wire.ConsentTerms value)
     : id = provider,
-      label = value['label'] as String,
-      recipients = (value['recipients'] as List).cast<String>(),
-      handling = value['dataHandling'] as String,
-      cost = value['cost'] as String,
-      currency = value['currency'] as String? ?? 'USD',
-      metered = value['metered'] as bool? ?? true,
-      keys = Uri.parse(value['keysPage'] as String),
-      limits = Uri.tryParse(value['limitsPage'] as String? ?? '') {
-    final given = value['consent'] as Json?;
-    final defaults = value['defaults'] as Json?;
-    revision = given == null ? null : given['revision'] as int;
+      label = value.label,
+      recipients = value.recipients,
+      handling = value.dataHandling,
+      cost = value.cost,
+      currency = value.currency ?? 'USD',
+      metered = value.metered ?? true,
+      keys = Uri.parse(value.keysPage),
+      limits = Uri.tryParse(value.limitsPage ?? '') {
+    final given = value.consent;
+    final defaults = value.defaults;
+    revision = given?.revision;
     bounds = given != null && metered
-        ? SpendBounds(given['perTask'] as int, given['daily'] as int)
-        : SpendBounds(
-            defaults?['perTask'] as int? ?? 20000,
-            defaults?['daily'] as int? ?? 200000,
-          );
-    if (value['provider'] != id ||
-        given != null && given['provider'] != id ||
+        ? SpendBounds(given.perTask ?? 0, given.daily ?? 0)
+        : SpendBounds(defaults?.perTask ?? 20000, defaults?.daily ?? 200000);
+    if (value.provider != id ||
+        given != null && given.provider != id ||
         recipients.isEmpty ||
         !{'openrouter', 'openai'}.contains(id) ||
         metered != (id == 'openrouter') ||
@@ -71,13 +69,16 @@ class ProviderTerms {
       (!given ||
           metered &&
               (bounds.request != next.request || bounds.day != next.day));
-  Json change(SpendBounds next) {
+  wire.ConsentChange change(SpendBounds next) {
     if (!changed(next)) {
       throw const ApiFailure(400, 'intelligence_spend_invalid');
     }
-    return {
-      'revision': revision,
-      if (metered) ...{'perTask': next.request, 'daily': next.day},
-    };
+    return metered
+        ? wire.ConsentChange(
+            revision: revision,
+            perTask: next.request,
+            daily: next.day,
+          )
+        : wire.ConsentChange(revision: revision);
   }
 }
