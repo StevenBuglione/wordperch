@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/data/api/models.g.dart' as wire;
 import 'package:wordperch_playground/data/offline/book_files.dart';
 import 'package:wordperch_playground/data/offline/font_cache.dart';
 import 'package:wordperch_playground/data/reader_fonts.dart';
@@ -20,19 +21,24 @@ final face = <String, dynamic>{
   'family': 'River',
   'size': data.length,
   'sha256': sha256.convert(data).toString(),
+  'format': 'ttf',
+  'fileName': 'river.ttf',
+  'createdAt': 1,
 };
+FontCatalog catalog(Json raw) => FontCatalog(wire.ReaderFonts.fromJson(raw));
+
 void main() {
   test(
     'matches Kotlin family names and stamps across renames, removal and replacement',
     () {
-      final first = FontCatalog({
+      final first = catalog({
         'fonts': [
           {...face, 'id': other, 'weight': 700, 'italic': true},
           face,
         ],
       });
       expect(first.stamp('font:River'), 'font:River|$id,$other');
-      final next = FontCatalog({
+      final next = catalog({
         'fonts': [
           {...face, 'id': other},
           {...face, 'family': 'Sea'},

@@ -1,13 +1,15 @@
+import '../data/api/models.g.dart' as wire;
+
 class ReaderFont {
-  ReaderFont.fromJson(Map<String, dynamic> data)
-    : id = data['id'] as String,
-      family = data['family'] as String,
-      style = data['style'] as String,
-      weight = (data['weight'] as int?) ?? 400,
-      italic = data['italic'] == true,
-      size = data['size'] as int,
-      sha = data['sha256'] as String,
-      scripts = (data['scripts'] as List? ?? []).cast<String>();
+  ReaderFont(wire.ReaderFont data)
+    : id = data.id,
+      family = data.family,
+      style = data.style,
+      weight = data.weight ?? 400,
+      italic = data.italic == true,
+      size = data.size,
+      sha = data.sha256,
+      scripts = data.scripts ?? const [];
   final String id, family, style, sha;
   final List<String> scripts;
   final bool italic;
@@ -15,13 +17,10 @@ class ReaderFont {
 }
 
 class FontCatalog {
-  FontCatalog(Map<String, dynamic> raw)
-    : maxFonts = raw['maxFonts'] as int? ?? 40,
-      maxTotalBytes = raw['maxTotalBytes'] as int? ?? 200 * 1024 * 1024,
-      faces = (raw['fonts'] as List? ?? [])
-          .cast<Map<String, dynamic>>()
-          .map(ReaderFont.fromJson)
-          .toList() {
+  FontCatalog(wire.ReaderFonts raw)
+    : maxFonts = raw.maxFonts ?? 40,
+      maxTotalBytes = raw.maxTotalBytes ?? 200 * 1024 * 1024,
+      faces = [...?raw.fonts?.map(ReaderFont.new)] {
     faces.sort((a, b) {
       final name = a.family.toLowerCase().compareTo(b.family.toLowerCase());
       if (name != 0) return name;

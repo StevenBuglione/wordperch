@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import '../../domain/reader_font.dart';
 import '../api.dart';
+import '../api/models.g.dart' show ReaderFonts;
 import 'book_files.dart';
 import 'storage.dart';
 
@@ -18,7 +19,9 @@ class FontCache {
   Future<FontCatalog?> restore() async {
     try {
       final data = await files.read(_list);
-      return data == null ? null : FontCatalog(jsonDecode(data) as Json);
+      return data == null
+          ? null
+          : FontCatalog(ReaderFonts.fromJson(jsonDecode(data) as Json));
     } catch (_) {
       return null;
     }
@@ -35,10 +38,10 @@ class FontCache {
     });
   }
 
-  Future<void> remember(Json raw, FontCatalog catalog) async {
+  Future<void> remember(ReaderFonts raw, FontCatalog catalog) async {
     final active = catalog.faces.map((face) => face.id).toSet();
     try {
-      await files.put(_list, jsonEncode(raw));
+      await files.put(_list, jsonEncode(raw.toJson()));
       final deleted = <String>{};
       await _update((ids) {
         deleted.addAll(ids.difference(active));

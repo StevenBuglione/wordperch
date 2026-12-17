@@ -4,6 +4,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart' show FontLoader;
 import '../domain/reader_font.dart';
 import 'api.dart';
+import 'api/calls.g.dart';
+import 'api/models.g.dart' as wire;
 import 'offline/font_cache.dart';
 
 typedef RegisterFamily =
@@ -35,7 +37,7 @@ class ReaderFonts {
       : _pending ??= refresh().whenComplete(() => _pending = null);
   Future<FontCatalog> refresh() async {
     try {
-      return await _apply(await api.get(Operation.readerFonts));
+      return await _apply(await ApiCalls(api).readerFonts());
     } on ApiFailure catch (e) {
       if (!e.unavailable) rethrow;
       final prior = catalog ?? await cache?.restore();
@@ -44,7 +46,7 @@ class ReaderFonts {
     }
   }
 
-  Future<FontCatalog> _apply(Json raw) async {
+  Future<FontCatalog> _apply(wire.ReaderFonts raw) async {
     final next = FontCatalog(raw);
     catalog = next;
     await cache?.remember(raw, next);
@@ -71,16 +73,15 @@ class ReaderFonts {
       throw const ApiFailure(400, 'font_bad_name');
     }
     await _apply(
-      await api.get(
-        Operation.renameReaderFont,
-        path: {'id': id},
-        body: {'family': label},
+      await ApiCalls(api).renameReaderFont(
+        id: id,
+        body: wire.FontRename(family: label),
       ),
     );
   }
 
   Future<void> remove(String id) async {
-    await api.call(Operation.removeReaderFont, path: {'id': id});
+    await ApiCalls(api).removeReaderFont(id: id);
     await refresh();
   }
 
@@ -113,10 +114,7 @@ class ReaderFonts {
     for (final face in faces) {
       var data = await cache?.load(face);
       if (data == null) {
-        final reply = await api.call(
-          Operation.readerFontFile,
-          path: {'id': face.id},
-        );
+        final reply = await ApiCalls(api).readerFontFile(id: face.id);
         data = reply.bytes;
         if (!FontCache.valid(face, data)) {
           throw const ApiFailure(422, 'font_unreadable');
