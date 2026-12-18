@@ -169,6 +169,30 @@ def show():
         print(f"{name:12} {roles:22} {state}")
 
 
+MANIFEST = ".wordperch-remote-files"
+
+
+def forget(target, where, files):
+    """Removes there the files an earlier run sent that are gone here, and only those.
+
+    rsync with a file list never deletes, so a file removed from the checkout would otherwise stay on the machine and
+    be built or tested as if it still existed. The machine keeps the list each run sent; a file on the last list and
+    not on this one is removed. Build output, caches and anything else the machine made are never touched. The first
+    run, with no list yet, removes the files Git itself has deleted.
+    """
+    now = set(files.split(b"\0")) - {b""}
+    before = subprocess.run([*SSH, target, f"cat {shlex.quote(where)}/{MANIFEST} 2>/dev/null"], capture_output=True).stdout
+    if before:
+        sent = set(before.split(b"\0")) - {b""}
+    else:
+        sent = set(subprocess.run(["git", "log", "--diff-filter=D", "--name-only", "--format=", "-z", "HEAD"], cwd=REPO,
+                                  capture_output=True).stdout.replace(b"\n", b"\0").split(b"\0")) - {b""}
+    gone = sorted(p for p in sent - now if b".." not in p.split(b"/") and not p.startswith(b"/"))
+    if gone:
+        subprocess.run([*SSH, target, f"cd {shlex.quote(where)} && xargs -0 rm -f --"], input=b"\0".join(gone), check=True)
+    subprocess.run([*SSH, target, f"cat > {shlex.quote(where)}/{MANIFEST}"], input=b"\0".join(sorted(now)), check=True)
+
+
 def run(arg):
     every = machines()
     m = every.get(arg.machine) or sys.exit(f"{arg.machine} isn't in {INVENTORY}")
@@ -188,6 +212,7 @@ def run(arg):
     subprocess.run([*SSH, target, f"mkdir -p {shlex.quote(where)}"], check=True)
     subprocess.run(["rsync", "-a", "--from0", "--files-from=-", "-e", " ".join(SSH), "./", f"{target}:{where}/"],
                    cwd=REPO, input=files, check=True)
+    forget(target, where, files)
     # rsync only adds and updates files. Remove the ones a later revision deleted, or a reused builder
     # directory keeps building them (a deleted Gradle script plugin still breaks the build there).
     gone = subprocess.run(["git", "log", "--diff-filter=D", "--name-only", "-z", "--format="], cwd=REPO,
