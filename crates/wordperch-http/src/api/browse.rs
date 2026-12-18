@@ -735,7 +735,7 @@ fn union(mut a: Vec<String>, b: Vec<String>) -> Vec<String> {
 
 /// `SeriesVolumes.missing`: the whole numbers from 1 up to the highest volume owned (or `expected`, when higher) that
 /// no owned book carries; empty when the numbering can't be a run of volumes.
-fn missing(owned: &[Option<f64>], expected: Option<i32>) -> Vec<i64> {
+pub(super) fn missing(owned: &[Option<f64>], expected: Option<i32>) -> Vec<i64> {
     let numbers: Vec<f64> = owned
         .iter()
         .flatten()

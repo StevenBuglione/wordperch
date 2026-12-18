@@ -44,6 +44,9 @@ pub(in crate::api) struct Layout {
     /// Each page's chapter.
     pub(in crate::api) pages: Vec<String>,
     pub(in crate::api) name: &'static str,
+    /// The series and issue number a comic's ComicInfo.xml gives, when it has one.
+    series: Option<String>,
+    number: Option<String>,
 }
 
 impl Layout {
@@ -57,11 +60,14 @@ impl Layout {
             .iter()
             .map(|p| p.get("href").and_then(Value::as_str).map(str::to_owned))
             .collect::<Option<Vec<_>>>()?;
+        let named = |key: &str| value.get(key).and_then(Value::as_str).map(str::to_owned);
         Some(Self {
             json: json.to_owned(),
             text,
             comic,
             pages,
+            series: named("series"),
+            number: named("number"),
             name: match (comic, text) {
                 (true, _) => "comic",
                 (false, true) => "pdf",
@@ -250,6 +256,23 @@ pub(in crate::api) async fn layout(api: &Arc<Api>, digest: &str) -> Result<Arc<L
     Layout::parse(&json)
         .map(Arc::new)
         .ok_or_else(|| Unread::Internal("unreadable layout".into()))
+}
+
+/// The series and issue number of the book with original `digest`, as its ComicInfo.xml gives them (`nextIssue`'s
+/// `layoutOf`): `None` without an original, for a book that isn't a comic or a PDF, or for one with no series.
+pub(in crate::api) async fn comic_issue(
+    api: &Arc<Api>,
+    digest: &str,
+) -> Result<Option<(String, Option<String>)>, Unread> {
+    let original = api.prepare.dirs.original(digest);
+    if !std::fs::symlink_metadata(&original).is_ok_and(|m| m.file_type().is_file()) {
+        return Ok(None);
+    }
+    match layout(api, digest).await {
+        Ok(layout) if layout.comic => Ok(layout.series.clone().map(|series| (series, layout.number.clone()))),
+        Ok(_) | Err(Unread::Reader(_)) => Ok(None),
+        Err(other) => Err(other),
+    }
 }
 
 /// Draws page `page` (from 1) `width` pixels wide into `target`, through a temporary file beside it.

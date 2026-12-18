@@ -23,6 +23,7 @@ mod books;
 mod catalog;
 mod catalog_sync;
 mod covers;
+mod detail;
 mod export;
 mod inbox;
 mod intelligence;
@@ -260,6 +261,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(tv::scenarios());
     all.extend(leases::scenarios());
     all.extend(catalog::scenarios());
+    all.extend(detail::scenarios());
     all.extend(inbox::scenarios());
     all.extend(covers::scenarios());
     all.extend(export::scenarios());
@@ -295,6 +297,8 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(plugins::scenarios());
     all.extend(plugin_access::scenarios());
     all.extend(automations::scenarios());
+    // Late: it counts the reader's reading up to their place.
+    all.push(detail::late_scenario());
     // Last: they leave the reading-app, agent and sign-in buckets empty for up to a minute.
     all.push(opds::limit_scenario());
     all.push(mcp::limit_scenario());

@@ -179,8 +179,8 @@ fn pdf(cx: &Context<'_>) -> anyhow::Result<()> {
     let tv = cx.state.get("prepare-tv").context("no TV")?;
     let _download = Download::set(&cx.descriptor.kavita, "pdf")?;
     settle(cx, "pdf")?;
-    // A TV's open is Kotlin's route. A PDF is read again on every open that fetches it, so behind the front door the
-    // TV's edition is the front door's `-2` only if Kotlin asked the front door to prepare it.
+    // A PDF is read again on every open that fetches it: behind the front door the TV's edition is the front door's
+    // `-2`, as the reader's is.
     let opened = cx
         .client
         .post(
@@ -423,6 +423,18 @@ fn comics(cx: &Context<'_>) -> anyhow::Result<()> {
         );
         let edition = text(copy, "editionId")?;
         comic_pages(cx, &edition, pages)?;
+        // The issue after it, by its ComicInfo when its library keeps it alone; a TV opens it in its layout.
+        cx.client
+            .get(cx.reader(), &format!("/api/v2/books/{}/next-issue", cx.book))?
+            .expect(200)?;
+        let tv = cx.state.get("prepare-tv").context("no TV")?;
+        cx.client
+            .post(
+                As::Cookie(&tv),
+                &format!("/api/v2/display/books/{}/open", cx.book),
+                &json!({}),
+            )?
+            .expect(200)?;
         let original = cx
             .client
             .get(cx.reader(), &format!("/api/v2/editions/{edition}/content"))?

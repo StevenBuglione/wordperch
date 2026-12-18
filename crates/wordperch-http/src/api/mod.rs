@@ -27,6 +27,7 @@ mod browse;
 mod catalog;
 mod catalog_sync;
 mod covers;
+mod detail;
 mod display;
 mod edition;
 mod export;
@@ -271,6 +272,7 @@ enum Route {
     Annotation(annotations::Route),
     Book(books::Route),
     Cover(covers::Route),
+    BookPage(detail::Route),
     Reading(reading::Route),
     Owner(owner::Route),
     LibrarySetup(library_setup::Route),
@@ -540,6 +542,7 @@ impl Api {
             Route::Annotation(route) => annotations::serve(self, request, route).await,
             Route::Book(route) => books::serve(self, request, route).await,
             Route::Cover(route) => covers::serve(self, request, route).await,
+            Route::BookPage(route) => detail::serve(self, request, route).await,
             Route::Reading(route) => reading::serve(self, request, route).await,
             Route::Owner(route) => owner::serve(self, request, route).await,
             Route::LibrarySetup(route) => library_setup::serve(self, request, route).await,
@@ -660,6 +663,7 @@ impl Api {
             (method, local) if local.starts_with("me/reading-apps") => {
                 Route::ReadingApps(reading_apps::route(method, local)?)
             }
+            (method, local) if detail::route(method, local).is_some() => Route::BookPage(detail::route(method, local)?),
             (method, local) => match (
                 reading::route(method, local),
                 catalog::route(method, local),

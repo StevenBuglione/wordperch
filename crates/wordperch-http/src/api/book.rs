@@ -156,6 +156,17 @@ pub(super) async fn with_book_titled(api: &Arc<Api>, reader: &Reader, book: &str
         .map(|opened| opened.title)
 }
 
+/// Kotlin's `withBook` up to its action, for a reader who holds no loan of `book`: the action then asks Kavita what
+/// it needs with the reader's account, and the caller closes with [`current`]. A borrowed book goes to Kotlin.
+pub(super) async fn own_open(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Own, Stop> {
+    let (p, b) = (reader.grant.id.clone(), book.to_owned());
+    if api.db(move |store| store.read(|db| lent(db, &p, &b))).await? {
+        return Err(Stop::Forward);
+    }
+    open_loan(api, reader, book).await?;
+    own_copy(api, reader, book, false).await.map(|(own, _)| own)
+}
+
 /// `withBook(grant, book) { _, row, _, _ -> row.name }` for a reader who holds no loan of `book`: the series' name
 /// as Kavita gives it (`aiThreadBook`).
 pub(super) async fn series_name(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<String, Stop> {
@@ -265,6 +276,18 @@ pub(super) struct Own {
     pub(super) series: Series,
     pub(super) chapter: String,
     pub(super) title: String,
+}
+
+impl Own {
+    /// The name of the library the copy's series is in, as the reader's account lists it (`withBook`'s `label`).
+    pub(super) fn label(&self) -> String {
+        let section = query::qualify(&self.series.library_id);
+        self.upstream
+            .libraries
+            .iter()
+            .find(|(id, _)| *id == section)
+            .map_or_else(String::new, |(_, name)| name.clone())
+    }
 }
 
 /// A series' books in reading order, asked for alongside the reader's account when the caller will need them.

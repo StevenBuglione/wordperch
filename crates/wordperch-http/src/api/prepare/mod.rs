@@ -35,6 +35,17 @@ use wordperch_reading::prepared::{self, Contents};
 
 pub(in crate::api) use files::Dirs;
 
+/// The series and issue number a prepared comic names (`nextIssue`); a failure of the server's own is internal.
+pub(in crate::api) async fn comic_issue(
+    api: &Arc<Api>,
+    digest: &str,
+) -> Result<Option<(String, Option<String>)>, Stop> {
+    pages::comic_issue(api, digest).await.map_err(|unread| match unread {
+        Unread::Reader(code) => refused(code),
+        Unread::Internal(why) => internal(why),
+    })
+}
+
 use super::Api;
 use super::account::Stop;
 use super::book::{WHOLE_SERIES, refused};
