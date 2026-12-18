@@ -134,6 +134,14 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         push: wordperch_http::PushOptions::read(&raw, public).map_err(anyhow::Error::msg)?,
         push_round: wordperch_http::push_round_every(&raw).map_err(anyhow::Error::msg)?,
         automation: wordperch_http::AutomationOptions::read(&raw),
+        intelligence: wordperch_http::api::Intelligence {
+            rust: match var("WORDPERCH_RUST_INTELLIGENCE").as_deref() {
+                None | Some("off") => false,
+                Some("on") => true,
+                Some(_) => bail!("WORDPERCH_RUST_INTELLIGENCE must be on or off"),
+            },
+            ai_providers: var("WORDPERCH_AI_PROVIDERS").is_some_and(|v| v.split(',').any(|p| !p.trim().is_empty())),
+        },
     })
 }
 
@@ -141,8 +149,9 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
 /// instead while it answers its routes: providers' sessions, the active library's catalogue syncs, recording the
 /// covers readers open on the sign-in wall (N5-1: the front door records every cover either server serves), preparing
 /// books and drawing their pages, backup jobs, the push round, and automations' sends to webhooks, Readwise and
-/// Markdown folders (plugin hooks stay Kotlin's).
-fn kotlin_off(rust_routes: bool) -> Option<String> {
+/// Markdown folders (plugin hooks stay Kotlin's). With Rust's Intelligence on, the start-up AI task sweep is Rust's
+/// once it swept (`ai_swept`).
+fn kotlin_off(rust_routes: bool, ai_swept: bool) -> Option<String> {
     let set = std::env::var("WORDPERCH_KOTLIN_OFF").unwrap_or_default();
     let mut names: Vec<&str> = set.split(',').map(str::trim).filter(|n| !n.is_empty()).collect();
     for runner in [
@@ -158,6 +167,9 @@ fn kotlin_off(rust_routes: bool) -> Option<String> {
         if rust_routes && !names.contains(&runner) {
             names.push(runner);
         }
+    }
+    if ai_swept && !names.contains(&"ai-sweep") {
+        names.push("ai-sweep");
     }
     (!names.is_empty()).then(|| names.join(","))
 }
@@ -194,6 +206,12 @@ fn share_boot(api: &mut Option<ApiConfig>) -> anyhow::Result<String> {
 
 async fn serve(mut settings: Settings) -> anyhow::Result<()> {
     let boot_id = share_boot(&mut settings.api)?;
+    // Rust's Intelligence sweeps the AI tasks the last start left running before Kotlin starts, as S9 will (#268).
+    let ai_swept = settings
+        .api
+        .as_ref()
+        .filter(|api| api.intelligence.rust)
+        .is_some_and(|api| wordperch_http::api::sweep_ai_tasks(&api.state));
     let listener = tokio::net::TcpListener::bind(settings.bind)
         .await
         .with_context(|| format!("could not listen on {}", settings.bind))?;
@@ -213,7 +231,7 @@ async fn serve(mut settings: Settings) -> anyhow::Result<()> {
         public_port: settings.bind.port(),
         boot_id,
         secret: random_hex(32)?,
-        off: kotlin_off(settings.api.is_some()),
+        off: kotlin_off(settings.api.is_some(), ai_swept),
     };
     let (ready_tx, ready) = watch::channel(false);
     let (stop_tx, stop) = watch::channel(false);
@@ -298,6 +316,7 @@ mod tests {
             push: wordperch_http::PushOptions::read(&|_| None, "").unwrap(),
             push_round: std::time::Duration::from_secs(60),
             automation: wordperch_http::AutomationOptions::read(&|_| None),
+            intelligence: wordperch_http::api::Intelligence::default(),
         });
         let boot = share_boot(&mut api).unwrap();
         assert_eq!(api.unwrap().boot, boot);

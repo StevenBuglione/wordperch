@@ -316,12 +316,15 @@ impl Threads {
 
     /// `favor`: the models the reader starred, at most 24, each once and each a usable choice.
     pub fn favor(&self, reader: &str, favorites: &[ModelChoice]) -> Result<()> {
-        let distinct = favorites.iter().enumerate().all(|(i, f)| !favorites[..i].contains(f));
-        let usable = favorites
-            .iter()
-            .all(|f| matches!(usable(Some(f)), Ok(Some(u)) if &u == f));
-        if favorites.len() > 24 || !distinct || !usable {
-            return Err(Error::Failure("invalid_preferences"));
+        let refused = Err(Error::Failure("invalid_preferences"));
+        if favorites.len() > 24 || favorites.iter().enumerate().any(|(i, f)| favorites[..i].contains(f)) {
+            return refused;
+        }
+        // In order, as Kotlin's `any`: an account that isn't offered is `invalid_ai_thread`, a blank one isn't usable.
+        for favorite in favorites {
+            if usable(Some(favorite))?.as_ref() != Some(favorite) {
+                return refused;
+            }
         }
         self.tasks
             .store()

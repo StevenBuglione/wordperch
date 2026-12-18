@@ -97,6 +97,9 @@ def server_for(kind, kotlin, env):
     # `off` gives every route back to Kotlin, for checking that the front door alone changes nothing.
     if routes := os.environ.get("WORDPERCH_RUST_ROUTES"):
         env["WORDPERCH_RUST_ROUTES"] = routes
+    # `on` lets Rust answer Intelligence's AI task and conversation routes (#268), dark until S9.
+    if intelligence := os.environ.get("WORDPERCH_RUST_INTELLIGENCE"):
+        env["WORDPERCH_RUST_INTELLIGENCE"] = intelligence
     return rust, env
 
 
@@ -350,6 +353,54 @@ def ai_rows(state: Path, book: str):
                    (AI(31), reader, bytes.fromhex("5eed" * 16), now - 900, now - 600, now - 300))
 
 
+TASKS = "5eedb000-0000-4000-8000-0000000000{:02d}".format
+
+
+def ai_task_rows(state: Path, book: str):
+    """More finished Intelligence work for the task and conversation routes (#268, M8 slice 7a), under ids
+    `5eedb000-…`: a refused task, a stopped one, one of a kind this build doesn't know, one past the week the list shows;
+    a conversation in each other mode, one with no model chosen, and messages with every kind of part and context.
+    Nothing is queued or running, so the start-up sweep leaves it all alone."""
+    ms = int(time.time()) * 1000
+    compact = {"separators": (",", ":")}
+    with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
+        (reader,) = db.execute("SELECT id FROM library_reader").fetchone()
+        for n, kind, status, title, problem, stopped, age in (
+                (1, "ask", "refused", "Ask again", "intelligence_limit_daily", None, 0),
+                (2, "recap", "stopped", "Recap so far", "ai_task_stopped", "reader", 0),
+                (3, "lantern_magic", "done", "Something new", None, None, 0),
+                (4, "quiz", "done", "Last week's quiz", None, None, 8 * 86_400_000)):
+            db.execute("INSERT INTO ai_task(id, principal_id, kind, status, origin, title, book_id, book_title, steps,"
+                       " started_at, finished_at, problem, stopped_by) VALUES(?, ?, ?, ?, 'reader', ?, ?, 'The Lantern',"
+                       " '[]', ?, ?, ?, ?)", (TASKS(n), reader, kind, status, title, book, ms - age - 6000 + n,
+                                              ms - age - 5000 + n, problem, stopped))
+        threads = ((11, "Explain “keel”", "explain", None, None), (12, "", "xray", book, None),
+                   (13, "Quiz me", "quiz", book, json.dumps({"account": "account:claude"}, **compact)))
+        for n, title, mode, book_id, choice in threads:
+            db.execute("INSERT INTO ai_thread(id, principal_id, title, mode, book_id, book_title, choice, created_at,"
+                       " updated_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                       (TASKS(n), reader, title or "New conversation", mode, book_id,
+                        "The Lantern" if book_id else None, choice, ms - 4000 + n, ms - 3000 + n))
+        context = json.dumps([{"kind": "book", "label": "The Lantern", "book": book},
+                              {"kind": "passage", "label": "Chapter 1", "book": book, "upToChapter": 1,
+                               "quote": "the key", "locator": "epubcfi(/6/2)"}], **compact)
+        parts = json.dumps([
+            {"type": "openui", "program": "root = Card([title])", "components": ["Card", "Title"]},
+            {"type": "action", "action": {"id": "a1", "contract": "note.create", "title": "Save a note",
+                                          "preview": "The keel", "confirmLabel": "Save"}},
+            {"type": "card", "kind": "quiz", "data": {"questions": ["Q1"], "n": 1}},
+            {"type": "problem", "code": "openrouter_free_busy", "message": "Busy.", "retryable": True},
+            {"type": "reasoning", "text": "Thinking.", "seconds": 3, "source": "summary"},
+            {"type": "tool_call", "callId": "c1", "tool": "search_book", "label": "Searching the book",
+             "state": "done", "result": "3 passages", "count": 3}], **compact)
+        for n, role, body, ctx, text, seq in ((21, "reader", json.dumps([{"type": "text", "text": "What is a keel?"}]),
+                                               context, "What is a keel?", 1),
+                                              (22, "assistant", parts, None, "", 2)):
+            db.execute("INSERT INTO ai_message(id, thread_id, principal_id, role, parts, text, created_at, seq, context)"
+                       " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)", (TASKS(n), TASKS(11), reader, role, body, text,
+                                                             ms - 2000 + n, seq, ctx))
+
+
 METADATA = "5eed5000-0000-4000-8000-0000000000{:02d}".format
 
 
@@ -506,6 +557,7 @@ def main():
         study_rows(tmp)
         assistant_rows(tmp)
         ai_rows(tmp, book)
+        ai_task_rows(tmp, book)
         receivers = Receivers().start()
         env.update(receivers.env())
         fresh, fresh_env, fresh_owner = fresh_install(wp.server, env, tmp)

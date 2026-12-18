@@ -13,6 +13,7 @@
 
 mod account;
 mod admission;
+mod ai;
 mod annotations;
 mod assistant;
 mod automations;
@@ -61,6 +62,8 @@ use wordperch_store::Store;
 
 use crate::proxy::Upstream;
 
+pub use ai::sweep_before_start as sweep_ai_tasks;
+
 /// What the account routes need from the installation.
 #[derive(Debug)]
 pub struct ApiConfig {
@@ -97,6 +100,18 @@ pub struct ApiConfig {
     pub push_round: std::time::Duration,
     /// What the owner decides about readers' automations (`WORDPERCH_AUTOMATION_*`).
     pub automation: wordperch_notify::automations::Options,
+    /// Whether Rust answers Intelligence's model routes, and what it leaves to Kotlin.
+    pub intelligence: Intelligence,
+}
+
+/// Intelligence's switches (M8).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Intelligence {
+    /// `WORDPERCH_RUST_INTELLIGENCE=on`: Rust answers the AI task and conversation routes (slice 7a). Off by default
+    /// until S9; Kotlin answers them then.
+    pub rust: bool,
+    /// `WORDPERCH_AI_PROVIDERS` names a provider: readers may have AI accounts, whose routes stay Kotlin's (S6).
+    pub ai_providers: bool,
 }
 
 /// The routes Rust answers, and what they share.
@@ -136,6 +151,8 @@ pub struct Api {
     access_written: std::sync::Mutex<std::collections::HashMap<String, i64>>,
     /// Preparing books: the files fetched and verified, the originals kept, pages drawn and one-time links (M6).
     prepare: prepare::State,
+    /// The reader's AI tasks and conversations, on the shared store once first needed (M8 slice 7a).
+    threads: OnceLock<Arc<wordperch_intelligence::threads::Threads>>,
 }
 
 /// Which of Rust's routes a request names, with its path parameter.
@@ -191,6 +208,7 @@ enum Route {
     Push(push::Route),
     Automations(automations::Route),
     Assistant(assistant::Route),
+    Ai(ai::Route),
 }
 
 impl Route {
@@ -273,6 +291,7 @@ impl Api {
             format_checked,
             access_written: std::sync::Mutex::default(),
             prepare: prepare::State::new(config_assets),
+            threads: OnceLock::new(),
         }
     }
 
@@ -420,6 +439,7 @@ impl Api {
             Route::Push(route) => push::serve(self, request, route).await,
             Route::Automations(route) => automations::serve(self, request, route).await,
             Route::Assistant(route) => assistant::serve(self, request, route).await,
+            Route::Ai(route) => ai::serve(self, request, route).await,
         }?;
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),
@@ -497,6 +517,9 @@ impl Api {
                 Route::Jobs(jobs::route(method, local)?)
             }
             (method, local) if study::route(method, local).is_some() => Route::Study(study::route(method, local)?),
+            (method, local) if self.config.intelligence.rust && ai::route(method, local).is_some() => {
+                Route::Ai(ai::route(method, local)?)
+            }
             (method, local) if assistant::route(method, local).is_some() => {
                 Route::Assistant(assistant::route(method, local)?)
             }
@@ -549,6 +572,16 @@ impl Api {
         }
         let store = Arc::new(Store::open(self.config.state.join(wordperch_store::DATABASE_FILE))?);
         Ok(self.store.get_or_init(|| store).clone())
+    }
+
+    /// The AI task store and conversations, made once on the shared store.
+    fn threads(&self) -> Result<Arc<wordperch_intelligence::threads::Threads>, wordperch_accounts::Error> {
+        if let Some(threads) = self.threads.get() {
+            return Ok(threads.clone());
+        }
+        let tasks = wordperch_intelligence::tasks::store::Tasks::new(self.store()?);
+        let threads = Arc::new(wordperch_intelligence::threads::Threads::new(tasks));
+        Ok(self.threads.get_or_init(|| threads).clone())
     }
 
     /// Runs `work` on the database from a blocking thread.

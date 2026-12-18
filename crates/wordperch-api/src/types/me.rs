@@ -403,22 +403,22 @@ pub struct AiPart {
     #[wire(optional)]
     pub label: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[wire(optional, nullable)]
     pub chapter: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[wire(optional, nullable)]
     pub quote: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[wire(optional, nullable)]
     pub href: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[wire(optional, nullable)]
     pub start: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[wire(optional, nullable)]
     pub end: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[wire(optional, nullable)]
     pub seconds: Option<i64>,
     /// reasoning: streaming or done. tool_call: running, done, failed or refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -429,7 +429,7 @@ pub struct AiPart {
     pub source: Option<AiPartSource>,
     /// Epoch milliseconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional, format = "int64")]
+    #[wire(optional, nullable, format = "int64")]
     pub started_at: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]
@@ -443,17 +443,17 @@ pub struct AiPart {
     pub input: Option<String>,
     /// One short line summing up what it found, or why it was refused.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[wire(optional, nullable)]
     pub result: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[wire(optional, nullable)]
     pub count: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[wire(optional, nullable)]
     pub chars: Option<i64>,
     /// A citation's marker in the answer's text, such as [2].
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
+    #[wire(optional, nullable)]
     pub n: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[wire(optional)]

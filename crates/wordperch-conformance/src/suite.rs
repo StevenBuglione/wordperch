@@ -9,6 +9,7 @@
 //! [`Context::pace`] for room in the bucket's window, and the rate-limit scenario runs last.
 
 mod admission;
+mod ai_tasks;
 mod annotations;
 mod assistant;
 mod automations;
@@ -239,6 +240,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(jobs::scenarios());
     all.extend(study::scenarios());
     all.extend(intelligence::scenarios());
+    all.extend(ai_tasks::scenarios());
     all.extend(metadata::scenarios());
     all.extend(opds::scenarios());
     all.extend(assistant::scenarios());

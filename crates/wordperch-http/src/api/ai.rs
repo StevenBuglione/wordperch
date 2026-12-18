@@ -1,0 +1,521 @@
+//! The reader's AI tasks and saved conversations (M8 slice 7a, Kotlin `intelligence/AiTaskRoutes.kt`): the task
+//! list, one task, its NDJSON stream and Stop; conversations listed, made, read, changed, deleted and stopped; the
+//! chat's model menu and its favourites. A paired TV has each under `/api/v2/display`.
+//!
+//! Built dark: Rust takes these only with `WORDPERCH_RUST_INTELLIGENCE=on` (see [`super::Intelligence`]),
+//! and never while a local model is configured. Sending a message (`…/threads/{id}/messages`) and the owner's
+//! background tasks stay with Kotlin until S7b. A reader's own AI accounts are Kotlin's too (S6): while the operator
+//! lists a provider (`WORDPERCH_AI_PROVIDERS`) or the owner turned on readers' OpenCode in Admin
+//! (`ai.reader_opencode`), every route that lists or resolves an account goes to Kotlin, and Rust answers only the
+//! task list, one task and the stream.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::body::Body;
+use axum::extract::Request;
+use axum::http::request::Parts;
+use axum::http::{HeaderValue, Method, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use rusqlite::OptionalExtension as _;
+use tokio::io::AsyncWriteExt as _;
+use wordperch_accounts::Error;
+use wordperch_intelligence::assistant::KOTLIN_ANSWERS;
+use wordperch_intelligence::catalog::{self, Favorites};
+use wordperch_intelligence::preferences;
+use wordperch_intelligence::tasks::model::Event;
+use wordperch_intelligence::tasks::wire::{self, Mode, Wire};
+use wordperch_intelligence::threads::{self, Filter, NewThread, ReaderAccounts, ThreadChange, Threads};
+
+use super::Api;
+use super::account::{Call, Private, Stop, act, early, finish, id_in, token, trusted, untrusted};
+use super::reading::param;
+use super::support::private;
+
+/// How often the stream says it is still there (`AI_TASK_PING_MS`).
+const PING: Duration = Duration::from_secs(25);
+/// The lines a slow reader may fall behind by before the oldest go (the stream's `Channel(256, DROP_OLDEST)`).
+const BEHIND: usize = 256;
+
+/// One route; `display` for a paired TV's twin.
+#[derive(Debug, Clone)]
+pub(super) enum Route {
+    Tasks { display: bool },
+    Events { display: bool },
+    Task { id: String, display: bool },
+    Cancel { id: String, display: bool },
+    Threads { display: bool },
+    Create { display: bool },
+    Models { display: bool },
+    Favorites { display: bool },
+    Thread { id: String, display: bool },
+    Change { id: String, display: bool },
+    Delete { id: String, display: bool },
+    Stop { id: String, display: bool },
+}
+
+impl Route {
+    /// Whether the route lists or resolves a reader's AI accounts, which stay Kotlin's while any may exist.
+    const fn accounts(&self) -> bool {
+        !matches!(
+            self,
+            Self::Tasks { .. } | Self::Events { .. } | Self::Task { .. } | Self::Favorites { .. }
+        )
+    }
+}
+
+/// `local` is the path after `/api/v2/`.
+pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
+    let (display, rest) = match local.strip_prefix("display/") {
+        Some(rest) => (true, rest),
+        None => (false, local),
+    };
+    let rest = rest.strip_prefix("me/ai/")?;
+    let id = |raw: &str| super::segment(raw);
+    Some(match (method, rest) {
+        (&Method::GET, "tasks") => Route::Tasks { display },
+        (&Method::GET, "tasks/events") => Route::Events { display },
+        (&Method::GET, "threads") => Route::Threads { display },
+        (&Method::POST, "threads") => Route::Create { display },
+        (&Method::GET, "models") => Route::Models { display },
+        (&Method::PUT, "models/favorites") => Route::Favorites { display },
+        (method, rest) if rest.starts_with("tasks/") => {
+            let path = rest.strip_prefix("tasks/")?;
+            match (method, path.split_once('/')) {
+                (&Method::GET, None) => Route::Task { id: id(path)?, display },
+                (&Method::POST, Some((task, "cancel"))) => Route::Cancel { id: id(task)?, display },
+                _ => return None,
+            }
+        }
+        (method, rest) if rest.starts_with("threads/") => {
+            let path = rest.strip_prefix("threads/")?;
+            match (method, path.split_once('/')) {
+                (&Method::GET, None) => Route::Thread { id: id(path)?, display },
+                (&Method::PATCH, None) => Route::Change { id: id(path)?, display },
+                (&Method::DELETE, None) => Route::Delete { id: id(path)?, display },
+                (&Method::POST, Some((thread, "stop"))) => Route::Stop {
+                    id: id(thread)?,
+                    display,
+                },
+                _ => return None,
+            }
+        }
+        _ => return None,
+    })
+}
+
+/// Answers a route, or gives the request back for Kotlin.
+pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+    let (parts, body) = request.into_parts();
+    let mut call = Call { parts, body };
+    if api.config.local_model || (route.accounts() && accounts_possible(api).await) {
+        return Err(call.back());
+    }
+    let ndjson_only = ndjson_only(&call.parts);
+    let result = match route {
+        Route::Tasks { display } => tasks_route(api, &call.parts, display).await,
+        Route::Events { display } => events_route(api, &call.parts, display).await,
+        Route::Task { id, display } => task_route(api, &call.parts, id, display).await,
+        Route::Cancel { id, display } => cancel_route(api, &call.parts, id, display).await,
+        Route::Threads { display } => threads_route(api, &call.parts, display).await,
+        Route::Create { display } => create_route(api, &mut call, display).await,
+        Route::Models { display } => models_route(api, &call.parts, display).await,
+        Route::Favorites { display } => favorites_route(api, &mut call, display).await,
+        Route::Thread { id, display } => thread_route(api, &call.parts, id, display).await,
+        Route::Change { id, display } => change_route(api, &mut call, id, display).await,
+        Route::Delete { id, display } => delete_route(api, &call.parts, id, display).await,
+        Route::Stop { id, display } => stop_route(api, &call.parts, id, display).await,
+    };
+    let result = result.map_err(|stop| match stop {
+        Stop::Fail(Error::Failure(KOTLIN_ANSWERS)) => Stop::Forward,
+        stop => stop,
+    });
+    finish(call, Private::Before, result).map(|reply| if ndjson_only { refused_json(reply) } else { reply })
+}
+
+/// Whether a reader may have AI accounts of their own: the operator lists a provider, or the owner turned on readers'
+/// OpenCode (`ServerSettings.readerOpenCode`, a strict `true`). Kotlin's `AccountRoutes.routesFor` is empty otherwise.
+async fn accounts_possible(api: &Arc<Api>) -> bool {
+    if api.config.intelligence.ai_providers {
+        return true;
+    }
+    let setting = api
+        .db(|store| {
+            store.read(|db| {
+                Ok(db
+                    .query_row(
+                        "SELECT value FROM server_setting WHERE name='ai.reader_opencode'",
+                        [],
+                        |r| r.get::<_, String>(0),
+                    )
+                    .optional()?)
+            })
+        })
+        .await;
+    match setting {
+        Ok(value) => value.as_deref() == Some("true"),
+        Err(error) => {
+            // A setting that can't be read is Kotlin's to judge.
+            tracing::warn!(%error, "readers' OpenCode setting couldn't be read; Kotlin answers");
+            true
+        }
+    }
+}
+
+/// Whether the request accepts only NDJSON: Ktor's content negotiation then has no converter for a JSON reply.
+fn ndjson_only(parts: &Parts) -> bool {
+    let Some(accept) = parts.headers.get(header::ACCEPT).and_then(|v| v.to_str().ok()) else {
+        return false;
+    };
+    let types: Vec<&str> = accept
+        .split(',')
+        .map(|t| t.split(';').next().unwrap_or_default().trim())
+        .filter(|t| !t.is_empty())
+        .collect();
+    !types.is_empty()
+        && types.iter().all(|t| {
+            !t.eq_ignore_ascii_case("application/json") && !t.eq_ignore_ascii_case("application/*") && *t != "*/*"
+        })
+}
+
+/// A JSON reply Ktor could not send to a request that accepts no JSON: `406 Not Acceptable`, empty, with the
+/// headers the route set first. Streams and empty replies are unaffected.
+fn refused_json(reply: Response) -> Response {
+    let json = reply
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|t| t.as_bytes().starts_with(b"application/json"));
+    if !json {
+        return reply;
+    }
+    let (mut parts, _) = reply.into_parts();
+    parts.status = StatusCode::NOT_ACCEPTABLE;
+    parts.headers.remove(header::CONTENT_TYPE);
+    parts.headers.remove(header::CONTENT_LENGTH);
+    Response::from_parts(parts, Body::empty())
+}
+
+/// A reply the route made after `privateResponse()` gets those headers again, as Kotlin's `call.error` adds its own.
+fn again(stop: Stop) -> Stop {
+    match stop {
+        Stop::Reply(mut reply) => {
+            private(reply.headers_mut());
+            Stop::Reply(reply)
+        }
+        stop => stop,
+    }
+}
+
+/// `trustedMutation`, after `privateResponse()`.
+fn trust(api: &Api, parts: &Parts) -> Result<(), Stop> {
+    if trusted(api, parts) {
+        Ok(())
+    } else {
+        Err(again(untrusted()))
+    }
+}
+
+/// `library.aiTaskReader(cookie, display)`: the reader, still signed in the same way.
+async fn reader_id(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<(String, Option<String>), Stop> {
+    let token = token(api, parts, display).await?;
+    let id = act(api, token.clone(), display, false, |_, grant, _| Ok(grant.id.clone())).await?;
+    Ok((id, token))
+}
+
+/// `reader()` before the reply is private: its refusal carries the private headers once.
+async fn early_reader(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<(String, Option<String>), Stop> {
+    early(reader_id(api, parts, display).await)
+}
+
+/// The conversations, built on the shared store the first time they're needed.
+async fn on_threads<T: Send + 'static>(
+    api: &Arc<Api>,
+    work: impl FnOnce(&Arc<Threads>) -> wordperch_accounts::Result<T> + Send + 'static,
+) -> Result<T, Stop> {
+    let threads = api.threads()?;
+    Ok(tokio::task::spawn_blocking(move || work(&threads))
+        .await
+        .unwrap_or_else(|_| Err(Error::Internal("the request's database work failed")))?)
+}
+
+/// `aiAccounts(reader)` with no account routes: none, and the reader's default model (read as Kotlin reads it).
+fn accounts(reader: String) -> impl Fn(&rusqlite::Connection) -> wordperch_accounts::Result<ReaderAccounts> {
+    move |db| ReaderAccounts::read(db, &reader, Vec::new())
+}
+
+/// A JSON reply in the routes' encoding, private.
+fn reply(value: &impl Wire) -> Response {
+    let mut response = (StatusCode::OK, Body::from(wire::text(value, Mode::Full))).into_response();
+    response
+        .headers_mut()
+        .insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
+    private(response.headers_mut());
+    response
+}
+
+/// `GET …/ai/tasks`: what is running and what ran this week.
+async fn tasks_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+    let (reader, _) = early_reader(api, parts, display).await?;
+    let list = on_threads(api, move |t| t.tasks().list(&reader)).await?;
+    Ok(reply(&list))
+}
+
+/// `GET …/ai/tasks/{id}`.
+async fn task_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) -> Result<Response, Stop> {
+    let (reader, _) = early_reader(api, parts, display).await?;
+    early(id_in(&id, 1..=64, "ai_task_not_found"))?;
+    let task = on_threads(api, move |t| t.tasks().get(&reader, &id)).await?;
+    Ok(reply(&task.ok_or(Error::Failure("ai_task_not_found"))?))
+}
+
+/// `POST …/ai/tasks/{id}/cancel`: Stop. A conversation's answer stops too.
+async fn cancel_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) -> Result<Response, Stop> {
+    trust(api, parts)?;
+    let (reader, _) = reader_id(api, parts, display).await?;
+    id_in(&id, 1..=64, "ai_task_not_found")?;
+    let task = on_threads(api, move |t| {
+        t.stop_task(&reader, &id, &accounts(reader.clone()))?;
+        t.tasks().cancel(&reader, &id)
+    })
+    .await?;
+    Ok(reply(&task))
+}
+
+/// `GET …/ai/tasks/events`: one NDJSON stream of the reader's tasks, the snapshot first, a ping after 25 quiet seconds.
+async fn events_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+    let (reader, _) = early_reader(api, parts, display).await?;
+    let mut feed = on_threads(api, move |t| t.tasks().subscribe(&reader)).await?;
+    let (mut writer, out) = tokio::io::duplex(64 * 1024);
+    tokio::spawn(async move {
+        let mut lines = std::collections::VecDeque::from([feed.snapshot.clone()]);
+        loop {
+            while let Some(event) = lines.pop_front() {
+                if writer.write_all(wire::line(&event).as_bytes()).await.is_err() || writer.flush().await.is_err() {
+                    return;
+                }
+            }
+            match tokio::time::timeout(PING, feed.next()).await {
+                Ok(Some(event)) => lines.push_back(event),
+                Ok(None) => return,
+                Err(_) => lines.push_back(Event::Ping),
+            }
+            if lines.len() > BEHIND {
+                lines.pop_front();
+            }
+        }
+    });
+    let mut response = (
+        StatusCode::OK,
+        Body::from_stream(tokio_util::io::ReaderStream::new(out)),
+    )
+        .into_response();
+    response
+        .headers_mut()
+        .insert(header::CONTENT_TYPE, HeaderValue::from_static("application/x-ndjson"));
+    private(response.headers_mut());
+    Ok(response)
+}
+
+/// `GET …/ai/threads?book=&mode=&q=&archived=`.
+async fn threads_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+    let (reader, _) = early_reader(api, parts, display).await?;
+    let filter = early((|| {
+        Ok(Filter {
+            book: param(parts, "book")?,
+            mode: param(parts, "mode")?,
+            q: param(parts, "q")?,
+            archived: param(parts, "archived")?.as_deref() == Some("true"),
+        })
+    })())?;
+    let list = on_threads(api, move |t| {
+        t.tasks()
+            .store()
+            .read(|db| t.list(db, &reader, &filter, &accounts(reader.clone())))
+    })
+    .await?;
+    Ok(reply(&list))
+}
+
+/// `POST …/ai/threads`: a new conversation, about a book the reader may open when it names one.
+async fn create_route(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Response, Stop> {
+    trust(api, &call.parts)?;
+    let (reader, token) = reader_id(api, &call.parts, display).await?;
+    let input: NewThread = call.json(4096).await.map_err(again)?;
+    let title = match &input.book {
+        Some(book) => {
+            let opened = super::catalog::reader(api, token, display).await?;
+            Some(super::book::series_name(api, &opened, book).await?)
+        }
+        None => None,
+    };
+    let id = wordperch_accounts::uuid()?;
+    let thread = on_threads(api, move |t| {
+        t.create(&reader, &input, title.as_deref(), &id, &accounts(reader.clone()))
+    })
+    .await?;
+    Ok(reply(&thread))
+}
+
+/// `GET …/ai/models`: the chat's model menu. With no account of the reader's, it lists none; the reader's settings,
+/// choices and recent models are still read as Kotlin reads them.
+async fn models_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+    let (_, token) = early_reader(api, parts, display).await?;
+    let models = act(api, token, display, false, |db, grant, _| {
+        let settings = preferences::read(db, &grant.id)?.settings;
+        let chosen = threads::chosen(db, &grant.id)?;
+        let recent = threads::recent(db, &grant.id)?;
+        Ok(catalog::of(&catalog::Inputs {
+            settings: Some(&settings),
+            chosen: &chosen,
+            recent: &recent,
+            ..catalog::Inputs::default()
+        }))
+    })
+    .await?;
+    Ok(reply(&models))
+}
+
+/// `PUT …/ai/models/favorites`: the models the reader starred, echoed back.
+async fn favorites_route(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Response, Stop> {
+    trust(api, &call.parts)?;
+    let (reader, _) = reader_id(api, &call.parts, display).await?;
+    let input: Favorites = call.json(16_384).await.map_err(again)?;
+    let favorites = input.favorites.clone();
+    on_threads(api, move |t| t.favor(&reader, &favorites)).await?;
+    Ok(reply(&input))
+}
+
+/// `GET …/ai/threads/{id}`: the conversation and its messages.
+async fn thread_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) -> Result<Response, Stop> {
+    let (reader, _) = early_reader(api, parts, display).await?;
+    id_in(&id, 1..=64, "ai_thread_not_found")?;
+    let page = on_threads(api, move |t| {
+        t.tasks()
+            .store()
+            .read(|db| t.page(db, &reader, &id, &accounts(reader.clone())))
+    })
+    .await?;
+    Ok(reply(&page))
+}
+
+/// `PATCH …/ai/threads/{id}`: its title, pin, archive or model.
+async fn change_route(api: &Arc<Api>, call: &mut Call, id: String, display: bool) -> Result<Response, Stop> {
+    trust(api, &call.parts)?;
+    let (reader, _) = reader_id(api, &call.parts, display).await?;
+    let input: ThreadChange = call.json(4096).await.map_err(again)?;
+    id_in(&id, 1..=64, "ai_thread_not_found")?;
+    let thread = on_threads(api, move |t| t.change(&reader, &id, &input, &accounts(reader.clone()))).await?;
+    Ok(reply(&thread))
+}
+
+/// `DELETE …/ai/threads/{id}`: 204, private.
+async fn delete_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) -> Result<Response, Stop> {
+    trust(api, parts)?;
+    let (reader, _) = reader_id(api, parts, display).await?;
+    id_in(&id, 1..=64, "ai_thread_not_found")?;
+    on_threads(api, move |t| t.delete(&reader, &id, &accounts(reader.clone()))).await?;
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    private(response.headers_mut());
+    Ok(response)
+}
+
+/// `POST …/ai/threads/{id}/stop`: the answer being written stops.
+async fn stop_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) -> Result<Response, Stop> {
+    trust(api, parts)?;
+    let (reader, _) = reader_id(api, parts, display).await?;
+    id_in(&id, 1..=64, "ai_thread_not_found")?;
+    let thread = on_threads(api, move |t| t.stop(&reader, &id, &accounts(reader.clone()))).await?;
+    Ok(reply(&thread))
+}
+
+/// The task sweep's place (S9): before the Kotlin child starts, so no task either process runs is swept. `true` when
+/// it ran, or there was nothing to sweep; Kotlin's own sweep then stays off (`ai-sweep`).
+pub fn sweep_before_start(state: &std::path::Path) -> bool {
+    let file = state.join(wordperch_store::DATABASE_FILE);
+    if !file.exists() {
+        return true;
+    }
+    if wordperch_store::upgrade_interrupted(state) {
+        return false;
+    }
+    let swept = wordperch_store::Store::open(&file)
+        .map_err(Error::from)
+        .and_then(|store| {
+            store.write(|tx| {
+                wordperch_intelligence::tasks::store::sweep(tx, wordperch_intelligence::tasks::store::now_ms())
+            })
+        });
+    match swept {
+        Ok(count) => {
+            tracing::info!(count, "AI tasks left running by the last start were marked failed");
+            true
+        }
+        Err(error) => {
+            tracing::warn!(%error, "the AI task sweep failed; Kotlin sweeps instead");
+            false
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn accept(value: &str) -> Parts {
+        let request = axum::http::Request::builder()
+            .header(header::ACCEPT, value)
+            .body(())
+            .unwrap();
+        request.into_parts().0
+    }
+
+    #[test]
+    fn only_a_request_that_takes_no_json_is_refused_json() {
+        for value in [
+            "application/x-ndjson",
+            "text/plain",
+            "text/*",
+            "application/x-ndjson, text/plain;q=0.5",
+        ] {
+            assert!(ndjson_only(&accept(value)), "{value}");
+        }
+        for value in [
+            "application/json",
+            "APPLICATION/JSON",
+            "application/*",
+            "*/*",
+            "application/x-ndjson, */*;q=0.1",
+        ] {
+            assert!(!ndjson_only(&accept(value)), "{value}");
+        }
+        let none = axum::http::Request::builder().body(()).unwrap().into_parts().0;
+        assert!(!ndjson_only(&none));
+    }
+
+    #[test]
+    fn routes_are_matched_as_ktor_matches_them() {
+        let get = &Method::GET;
+        assert!(matches!(
+            route(get, "me/ai/tasks/events"),
+            Some(Route::Events { display: false })
+        ));
+        assert!(matches!(
+            route(get, "display/me/ai/tasks"),
+            Some(Route::Tasks { display: true })
+        ));
+        assert!(matches!(route(get, "me/ai/tasks/a%20b"), Some(Route::Task { id, .. }) if id == "a b"));
+        assert!(matches!(
+            route(&Method::POST, "me/ai/threads/t/stop"),
+            Some(Route::Stop { .. })
+        ));
+        for (method, path) in [
+            (&Method::POST, "me/ai/threads/t/messages"),
+            (get, "me/ai/tasks/"),
+            (get, "me/ai/openrouter"),
+            (get, "me/ai/tasks/a/b"),
+            (&Method::GET, "admin/ai/tasks"),
+        ] {
+            assert!(route(method, path).is_none(), "{path}");
+        }
+    }
+}

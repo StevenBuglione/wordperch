@@ -367,7 +367,6 @@ fn favorites_are_kept_in_the_settings() {
     assert_eq!(saved, (2, "{}".into()));
     for bad in [
         vec![favorite.clone(), favorite.clone()],
-        vec![ModelChoice::account("ollama")],
         vec![ModelChoice::account(" ")],
     ] {
         assert!(matches!(
@@ -375,6 +374,18 @@ fn favorites_are_kept_in_the_settings() {
             Err(Error::Failure("invalid_preferences"))
         ));
     }
+    let unknown = [ModelChoice::account(" "), ModelChoice::account("ollama")];
+    assert!(
+        matches!(
+            threads.favor("ann", &unknown),
+            Err(Error::Failure("invalid_preferences"))
+        ),
+        "the first refusal wins"
+    );
+    assert!(matches!(
+        threads.favor("ann", &unknown[1..]),
+        Err(Error::Failure("invalid_ai_thread"))
+    ));
 }
 
 #[tokio::test]

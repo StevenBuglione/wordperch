@@ -776,6 +776,49 @@ No route moves in slice 0. It gives the later slices what they compare against a
   | `wordperch-openui` vectors | 162 named, 9 large and 1,500 fuzzed programs, 1,357 layouts, 15 pages and the forms: 0 differences |
   | `tools/dev/rust-gate`, `fixture-parity` | Pass |
 
+#### AI tasks, conversations and the model menu (slice 7a)
+
+- **Built dark.** With `WORDPERCH_RUST_INTELLIGENCE=on` the front door answers these routes; unset or `off` (the default until S9) they go to Kotlin untouched, as does every one of them while `WORDPERCH_LOCAL_OLLAMA_MODEL` is set. Any other value refuses to start.
+- **Routes Rust answers** (`crates/wordperch-http/src/api/ai.rs`), each also under `/api/v2/display` for a paired TV, in Kotlin's order, with the private headers twice wherever Kotlin made the reply private before it failed:
+  - `GET /me/ai/tasks`, `GET /me/ai/tasks/{id}` and `POST /me/ai/tasks/{id}/cancel` (Stop, which also stops a conversation's answer still waiting for its model);
+  - `GET /me/ai/tasks/events`: the NDJSON stream, the snapshot first, then each change, step, piece of text, reasoning, tool call, conversation and message, and `{"type":"ping"}` after 25 quiet seconds; a reader who falls 256 lines behind loses the oldest;
+  - `GET` and `POST /me/ai/threads` (`?book=`, `?mode=`, `?q=`, `?archived=true`), `GET`, `PATCH` and `DELETE /me/ai/threads/{id}`, `POST /me/ai/threads/{id}/stop`;
+  - `GET /me/ai/models` and `PUT /me/ai/models/favorites` (#241).
+  - A request whose `Accept` takes no JSON (only `application/x-ndjson`, say) gets Ktor's `406` with no body wherever Kotlin's reply, refusal or success, would be JSON; the stream itself is unaffected.
+- **What stays in Kotlin.** Sending a message (`POST …/threads/{id}/messages`) and the owner's background tasks (`/admin/ai/tasks`) until S7b; readers' own AI accounts (S6). While the operator lists a provider in `WORDPERCH_AI_PROVIDERS` or the owner turned on readers' OpenCode in Admin (`ai.reader_opencode`), every route that lists or resolves an account goes to Kotlin — all but the task list, one task, the stream and the favourites. With no account, a conversation's model resolves to none and the menu lists no account, as Kotlin's do. A stored row Kotlin couldn't read (an unknown status, JSON that doesn't parse, settings with an unknown key) goes to Kotlin, which answers 500.
+- **The crate** (`wordperch-intelligence`): `tasks` (the shapes in Kotlin's field order, both encodings — `Full` for replies, `Lean` for the stream and the stored JSON columns, defaults and nulls left out with `type` first — what a reader is told about each problem, and the store: `ai_task` rows, the live tasks with Stop, a broadcast of 512 events, trails of reasoning and tool calls, retention and the sweep), `threads` (conversations, their messages and the one answer being written per conversation), `catalog` (the menu, accounts' model lists, prices and OpenRouter's public list, cached six hours), `preferences` (the reader's model settings, read strictly as Kotlin's `Json` does) and `gate` (below).
+- **The model-call gate** (`gate::run_local`, Kotlin's `runLocal` and `dispatchLocal`): one call as one AI task, or within the task the caller runs. The provider calls `Receipt::sending` at the moment it would send; that checks the reader's choice still holds (settings and the book's privacy revisions, the book not private), the caller's evidence, a comparison's confirmation, then in the same transaction the request limits, the Free-models acceptance, the consent and spend bound (`reserve`: the per-call bound less what the compared call cost, against the day's), and writes the `ai_operation` receipt. The receipt is settled as the call ends: completed, cancelled (Stop, or a fenced job), unknown, failed, refused (no charge) or withdrawn when nothing was sent. Where models don't run (`runs` false) the call is refused with its provider's `*_unavailable` before any task starts. Nothing in this slice calls the gate; `gate::scripted` is a provider that sends nothing, for tests.
+- **The sweep.** With the setting on, the front door marks the tasks the last start left queued or running failed (`server_restarted`) before it starts Kotlin, and tells Kotlin not to (`ai-sweep` in `WORDPERCH_KOTLIN_OFF`), which is where S9 puts it. If its sweep fails, Kotlin sweeps as before.
+- **Dark-mode limits, until S7b.** Tasks live in each process's memory. While messages are still Kotlin's, an answer Kotlin writes is listed by Rust from its row, but Rust's stream doesn't carry its live steps or text, and Rust's Stop doesn't reach it. That is why the setting stays off.
+- **API for S7b and S8.**
+
+  | Item | What it does |
+  | --- | --- |
+  | `Tasks::new(store) -> Arc<Tasks>`; `Tasks::start(Start) -> Arc<Handle>` | A task (`Start { reader, id, kind, title, origin, book, provider, thread, message, … }`); an operation id another reader used is `operation_reused`, the same reader's running one is handed back |
+  | `Tasks::run(&handle, work)`, `Tasks::within(current, link, start, work)` | Runs `work` until it ends or Stop; the task ends done, stopped, refused or failed by the error's code (`problems::outcome`) |
+  | `Handle::{running, queued, step, sent, text, reasoning, tool, provider, book_title, set_cancellable, stop_signal, end}` | What the task shows as it runs; every change is written and published |
+  | `Tasks::subscribe(reader) -> Subscription`, `Tasks::announce(reader, Event)` | The stream's snapshot and events; a conversation or message event for the reader |
+  | `Tasks::trail(id)` | The reasoning and tool calls an answer keeps, read once |
+  | `Threads::send(reader, id, &Outgoing, accounts, Answerer)` | Saves the reader's message and writes the answer in the background as the operation's task; `Answerer` is the model's turn (`Question` in, `Answer` out) |
+  | `gate::run_local(tasks, current, library, provider, Call, Request, runs)` | One model call through the gate; `Provider::run(reader, request, receipt)`, `Receipt::{sending, ceiling, reference, settle, task}`, `Library::{book_title, evidence}` |
+  | `catalog::{of, OpenRouterList, account, open_router_account}` | The menu, once accounts move; `OpenRouterList::new(fetch)` takes the download of `openrouter::Addresses::read().models` |
+
+- **Contract.** Every task, conversation and menu route, the reader's and the TV's, declares `406`. A message part's citation fields (`chapter`, `quote`, `href`, `start`, `end`, `n`), a reasoning part's `seconds` and `startedAt`, and a tool call's `result`, `count`, `chars` and `seconds` may be `null`, as Kotlin writes them. The Dart client is unchanged.
+- **Vectors.** `crates/wordperch-intelligence/tests/vectors.rs` writes every one of the 52 frames of `tests/fixtures/intelligence/stream.json` byte for byte, and reads OpenRouter's list (25 models), its seven broken bodies, the 15 accounts and the 40 OpenRouter accounts of `catalog.json` exactly as Kotlin does. `tests/tasks.rs` runs the store, conversations and the gate on the real schema with the scripted provider.
+- **Conformance.** `serve.py` passes `WORDPERCH_RUST_INTELLIGENCE` to the front door and seeds `ai_task_rows` beside slice 0's `ai_rows` (ids `5eedb000-…`): a refused, a stopped, an unknown kind's and a week-old task, a conversation in each other mode, one with another account chosen, and messages with every kind of part and context. `suite/ai_tasks.rs` covers the list, each task, the stream, Stop, conversations listed every way, read, made (about a book or not), changed, stopped and deleted, the menu and favourites, every refusal (signed out, forged cookies, untrusted `Origin`, 415, missing and over-long ids, a book that isn't there), the 406s and a paired TV. No mask was added.
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | `wordperch-intelligence` vectors and store tests | 52 stream frames and every catalogue case: 0 differences; 23 tests pass |
+  | Kotlin alone (`--server kotlin --oidc`) | 145 of 145 scenarios, 3,678 exchanges, fresh install 2 of 2, 0 contract problems |
+  | `--compare kotlin,rust --oidc`, `WORDPERCH_RUST_INTELLIGENCE=on` | 3,678 exchanges, 0 differences, 0 contract problems; fresh pair 28 exchanges, 0 differences |
+  | The same with the setting off | 3,678 exchanges, 0 differences, 0 contract problems; fresh pair 0 differences |
+  | The same with `WORDPERCH_RUST_ROUTES=off` | 3,678 exchanges, 0 differences, 0 contract problems; fresh pair 0 differences |
+  | Kotlin child stopped with `SIGSTOP` | With the setting on, the front door answers the task list, one task, the conversations, the menu and the stream's snapshot at once; off, each waits on Kotlin |
+  | `TaskStreamVectorsTest`, `CatalogVectorsTest`, `AiTaskTest`, `AiThreadTest`, `OpenRouterModelsTest`, `FrontDoorTest`, `ContractCoverageTest` locally and on venus | Pass |
+  | `tools/dev/rust-gate`, `fixture-parity` | Pass |
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |

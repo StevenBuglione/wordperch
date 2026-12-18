@@ -154,6 +154,19 @@ pub(super) async fn with_book_titled(api: &Arc<Api>, reader: &Reader, book: &str
         .map(|opened| opened.title)
 }
 
+/// `withBook(grant, book) { _, row, _, _ -> row.name }` for a reader who holds no loan of `book`: the series' name
+/// as Kavita gives it (`aiThreadBook`).
+pub(super) async fn series_name(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<String, Stop> {
+    let (p, b) = (reader.grant.id.clone(), book.to_owned());
+    if api.db(move |store| store.read(|db| lent(db, &p, &b))).await? {
+        return Err(Stop::Forward);
+    }
+    open_loan(api, reader, book).await?;
+    let (own, _) = own_copy(api, reader, book, false).await?;
+    current(api, reader).await?;
+    Ok(own.series.name)
+}
+
 /// `opensOwn`: whether the reader opens `book` through their own access, not a loan (`ownBook`, with no loans
 /// read). Only `book_not_found` is a no; any other refusal stands.
 pub(super) async fn opens_own(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<bool, Stop> {
