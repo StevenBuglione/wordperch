@@ -223,6 +223,12 @@ def package_server(dest, mode, previous):
     if mode == "keep" and not rust.is_symlink():
         shutil.copytree(previous / "server", dest / "server", symlinks=True)
         return "reused from build " + previous.name
+    if mode == "keep" and (previous / "kotlin").is_dir():
+        # A release from before M10 slice S8: its front door, its Kotlin child and the script that joins them, as is.
+        keep_store_path(dest / "rust", os.readlink(rust))
+        shutil.copytree(previous / "kotlin", dest / "kotlin", symlinks=True)
+        shutil.copytree(previous / "server", dest / "server", symlinks=True)
+        return "reused from build " + previous.name + " (the Rust front door with its Kotlin child)"
     if mode == "keep":
         keep_store_path(dest / "rust", os.readlink(rust))
     else:
