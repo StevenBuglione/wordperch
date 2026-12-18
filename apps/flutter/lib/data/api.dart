@@ -205,7 +205,9 @@ class Api {
           archive.length > 64 * 1024 * 1024) {
         throw ArgumentError('Invalid plugin upload');
       }
-      headers['content-type'] = 'application/java-archive';
+      // Plugins are WebAssembly components (#269). The generated client
+      // carries no request media type, so the transport names it here.
+      headers['content-type'] = 'application/wasm';
       request.bodyBytes = archive;
     } else if (body != null) {
       headers['content-type'] = 'application/json; charset=utf-8';

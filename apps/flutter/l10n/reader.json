@@ -139,6 +139,10 @@
     "en": "Check the name, dates and tags.",
     "es": "Revisa el nombre, las fechas y las etiquetas."
   },
+  "clientChooseAWebAssemblyPluginPackage": {
+    "en": "Choose a WebAssembly plugin package (.wasm).",
+    "es": "Elige un paquete de complemento WebAssembly (.wasm)."
+  },
   "clientChoosingBooksSendsTheirTextToYour": {
     "en": "Choosing books sends their text to your server’s own model. Nothing leaves your server.",
     "es": "Al elegir libros, se envía su texto al modelo de tu servidor. Nada sale de tu servidor."
@@ -250,6 +254,10 @@
   "clientCouldnTVerifyTheKeyCheckIt": {
     "en": "Couldn’t verify the key. Check it and try again.",
     "es": "No se pudo verificar la clave. Revísala e inténtalo de nuevo."
+  },
+  "clientCouldntInstallThisPlugin": {
+    "en": "Couldn’t install this plugin. %1$s",
+    "es": "No se pudo instalar este complemento. %1$s"
   },
   "clientCountTheTextUpToYourSaved": {
     "en": "Count the text up to your saved place as read to include it in X-Ray.",
@@ -470,6 +478,10 @@
   "clientItsBooksWillLeaveYourShelvesUntil": {
     "en": "Its books will leave your shelves until you connect it again.",
     "es": "Sus libros desaparecerán de tus estanterías hasta que vuelvas a conectarla."
+  },
+  "clientJavaPluginsNoLongerRun": {
+    "en": "Java plugins no longer run on WordPerch. Install this plugin’s WebAssembly (.wasm) version.",
+    "es": "Los complementos de Java ya no funcionan en WordPerch. Instala la versión WebAssembly (.wasm) de este complemento."
   },
   "clientJustifyText": {
     "en": "Justify text",
@@ -766,6 +778,10 @@
   "clientPersonalCredits": {
     "en": "Personal credits",
     "es": "Créditos personales"
+  },
+  "clientPluginPackagesCanBeUpTo64MB": {
+    "en": "Plugin packages can be up to 64 MB.",
+    "es": "Los paquetes de complementos pueden ocupar hasta 64 MB."
   },
   "clientPluginRegistries": {
     "en": "Plugin registries",
@@ -1127,6 +1143,10 @@
     "en": "This erases saved Ask entries and completed AI operations across your devices. Notes and separate chat threads stay in place.",
     "es": "Se borrarán las consultas guardadas y las operaciones de IA completadas en todos tus dispositivos. Se conservarán las notas y las conversaciones independientes."
   },
+  "clientThisFileIsntAWordPerchPlugin": {
+    "en": "This file isn’t a WordPerch plugin package.",
+    "es": "Este archivo no es un paquete de complemento de WordPerch."
+  },
   "clientThisIsTheLastIssueInYour": {
     "en": "This is the last issue in your library.",
     "es": "Este es el último número de tu biblioteca."
@@ -1326,6 +1346,10 @@
   "clientYourServerCanTAnswerWithThis": {
     "en": "Your server can’t answer with this account yet.",
     "es": "Tu servidor aún no puede responder con esta cuenta."
+  },
+  "clientYourServerCantInstallWebAssemblyPlugins": {
+    "en": "Your server can’t install WebAssembly plugins yet. Update WordPerch on your server, then try again.",
+    "es": "Tu servidor aún no puede instalar complementos WebAssembly. Actualiza WordPerch en tu servidor e inténtalo de nuevo."
   },
   "clientYourServerSOwnerHasTurnedLending": {
     "en": "Your server’s owner has turned lending off.",

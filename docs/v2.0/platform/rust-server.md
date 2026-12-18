@@ -1212,6 +1212,28 @@ The contract now describes the one planned wire change: `adminInstallPlugin` (`P
   | `tools/dev/flutter-review check` | Pass: format, analysis, 1,790 tests |
   | `tools/dev/rust-gate check` | Pass: format, boundaries, contract, Dart client, clippy, 530 tests, doctests, dependencies, guest dependencies, workspace-hack |
 
+#### Admin's plugin upload (slice 7b)
+
+The Flutter client now uploads WebAssembly packages. No route moves, and the admin screen keeps its existing layout.
+
+- **Upload.** Admin → Plugins → Install plugin suggests `.wasm,application/wasm` (64 MiB). The picker doesn't restrict the choice, so the server still decides. The hand-written transport in `api.dart` sends the bytes as `application/wasm`.
+- **Refusals.** Admin reads the 422 reply's `detail` and shows a toast in English or Spanish (`l10n/reader.json`):
+  - a JAR (the file starts `PK\x03\x04`), refused with 422 `invalid_plugin` by the WebAssembly host or 415 by Kotlin, gets "Java plugins no longer run on WordPerch. Install this plugin's WebAssembly (.wasm) version.";
+  - 415 `expected_plugin_jar` (Kotlin, before the cut-over) gets "Your server can't install WebAssembly plugins yet.";
+  - 415 `expected_plugin_package` gets "Choose a WebAssembly plugin package (.wasm).";
+  - any other 422 `invalid_plugin` shows the server's reason;
+  - 413 says packages can be up to 64 MB.
+
+  Every other failure keeps the shared `humanError` text.
+- **Kotlin's window.** Until the cut-over, Kotlin answers every upload from this client with 415 `expected_plugin_jar`, so the browser can't install a plugin on Kotlin. An owner who needs a JAR before the cut-over sends it with `curl -H 'Content-Type: application/java-archive'`, as `flutter_plugins.py` installs its view fixture. This only affects the Preview, which is the only place a new client meets Kotlin.
+- **`tests/integration/flutter_plugins.py`** uploads the `probe` component and the view-lab JAR through Admin in Chromium and WebKit. It checks that each request is `application/wasm` and checks each toast. It then runs the reader-view checks as before. It works out the answering host from the reply: 201 means the WebAssembly host, which must list `fixture.probe` as awaiting approval and refuse the JAR with 422 `invalid_plugin`. 415 `expected_plugin_jar` is Kotlin's code alone and means the Kotlin window. Any other answer fails. On the current main it covers only the Kotlin window. The WebAssembly branch and the view-lab component (`plugins/fixtures/view-lab/view-lab.wasm`, slice 4) wait for slices 6 and 10.
+
+  | Check | Result |
+  | --- | --- |
+  | `test/plugin_upload_test.dart` | 6 tests pass: the request media type and bytes, a cancelled choice, the JAR on each host, the Kotlin refusal, a server reason in Spanish, the message table |
+  | `tests/integration/flutter_plugins.py` (Kotlin) | Pass in Chromium (1194×834) and WebKit (402×874): Kotlin window, JAR refused as Java, reader view, settings action and reload |
+  | `tools/dev/flutter-review check` | Pass: format, analysis, 1,796 tests |
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |

@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import '../../ui/wp_glyph.dart';
 import '../i18n/language.dart';
 import 'package:flutter/material.dart';
@@ -6,44 +7,121 @@ import '../../data/picker.dart'
 import 'common.dart';
 import 'plugin_registry.dart';
 
+const maxPluginBytes = 64 * 1024 * 1024;
+
+/// Plugins are WebAssembly components (#269). The picker only suggests the
+/// type: the owner can still choose any file, and the server decides.
+Future<Uint8List?> pickPluginPackage() =>
+    pickFile('.wasm,application/wasm', maxPluginBytes);
+
+/// A JAR starts with a ZIP local file header.
+bool javaArchive(Uint8List bytes) =>
+    bytes.length >= 4 &&
+    bytes[0] == 0x50 &&
+    bytes[1] == 0x4b &&
+    bytes[2] == 3 &&
+    bytes[3] == 4;
+
+/// Why an upload was refused, in the owner's language. A JAR is refused by
+/// the WebAssembly host with 422 `invalid_plugin`, and by a server that
+/// still runs Java plugins with 415 `expected_plugin_jar` (it takes no
+/// `application/wasm`): either way the owner needs the WebAssembly build.
+String pluginRefusal(
+  ReaderStrings words,
+  ApiFailure failure, {
+  bool java = false,
+  String? detail,
+}) => switch (failure) {
+  ApiFailure(status: 413) => words.clientPluginPackagesCanBeUpTo64MB,
+  ApiFailure(status: 415) || ApiFailure(code: 'invalid_plugin') when java =>
+    words.clientJavaPluginsNoLongerRun,
+  ApiFailure(code: 'expected_plugin_jar') =>
+    words.clientYourServerCantInstallWebAssemblyPlugins,
+  ApiFailure(status: 415) => words.clientChooseAWebAssemblyPluginPackage,
+  ApiFailure(code: 'invalid_plugin') =>
+    detail == null || detail.trim().isEmpty
+        ? words.clientThisFileIsntAWordPerchPlugin
+        : words.clientCouldntInstallThisPlugin(detail.trim()),
+  _ => humanError(failure),
+};
+
 class OwnerPlugins extends StatelessWidget {
-  const OwnerPlugins(this.api, {super.key});
+  const OwnerPlugins(this.api, {super.key, this.pick = pickPluginPackage});
   final Api api;
+  final Future<Uint8List?> Function() pick;
+
+  /// The 422 reply carries a reason worth showing; every other refusal is
+  /// known by its status and code.
+  Future<void> install(ReaderStrings words, OwnerSectionState page) async {
+    String? refusal;
+    await page.change(() async {
+      Uint8List? bytes;
+      try {
+        bytes = await pick();
+        if (bytes == null || !page.mounted) return;
+        final reply = await api.call(
+          Operation.adminInstallPlugin,
+          archive: bytes,
+          allow: const {422},
+        );
+        if (reply.status != 422) return;
+        Json problem = const {};
+        try {
+          problem = reply.object;
+        } on ApiFailure {
+          /* keep the status for a reply that isn't JSON */
+        }
+        final code = problem['code'];
+        final detail = problem['detail'];
+        refusal = pluginRefusal(
+          words,
+          ApiFailure(422, code is String ? code : 'http_422'),
+          java: javaArchive(bytes),
+          detail: detail is String ? detail : null,
+        );
+      } on ApiFailure catch (e) {
+        refusal = pluginRefusal(
+          words,
+          e,
+          java: bytes != null && javaArchive(bytes),
+        );
+      }
+    });
+    if (refusal case final message? when page.mounted) {
+      toast(page.context, message);
+    }
+  }
+
   @override
-  Widget build(
-    BuildContext context,
-  ) => OwnerSection(api, Operation.getAdminPlugins, (c, data, page) {
-    final plugins = items(data, 'plugins');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        actions([
-          OutlinedButton.icon(
-            onPressed: () => page.change(() async {
-              final bytes = await pickFile(
-                '.jar,application/java-archive',
-                64 * 1024 * 1024,
-              );
-              if (bytes != null && page.mounted) {
-                await api.call(Operation.adminInstallPlugin, archive: bytes);
-              }
-            }),
-            icon: const WpGlyph(Icons.add),
-            label: Text(context.words.clientInstallPlugin),
-          ),
-        ]),
-        section(context.words.adminInstalled),
-        if (plugins.isEmpty) Text(context.words.clientNoPluginsInstalled),
-        for (final plugin in plugins)
-          _Plugin(
-            plugin,
-            page,
-            key: ValueKey((plugin['id'], plugin['version'], plugin['status'])),
-          ),
-        PluginRegistries(page),
-      ],
-    );
-  });
+  Widget build(BuildContext context) =>
+      OwnerSection(api, Operation.getAdminPlugins, (c, data, page) {
+        final plugins = items(data, 'plugins');
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            actions([
+              OutlinedButton.icon(
+                onPressed: () => install(context.words, page),
+                icon: const WpGlyph(Icons.add),
+                label: Text(context.words.clientInstallPlugin),
+              ),
+            ]),
+            section(context.words.adminInstalled),
+            if (plugins.isEmpty) Text(context.words.clientNoPluginsInstalled),
+            for (final plugin in plugins)
+              _Plugin(
+                plugin,
+                page,
+                key: ValueKey((
+                  plugin['id'],
+                  plugin['version'],
+                  plugin['status'],
+                )),
+              ),
+            PluginRegistries(page),
+          ],
+        );
+      });
 }
 
 class _Plugin extends StatefulWidget {
