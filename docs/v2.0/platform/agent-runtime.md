@@ -62,7 +62,7 @@ When either side of a tunnel ends, the proxy closes both at once. A cancelled or
 
 `buildEgressImage` builds the proxy image `FROM scratch` from a static build of the proxy, tagged and labelled with the binary's SHA-256. Nothing is pulled.
 
-The proxy ships with the server ([#154](https://github.com/StevenBuglione/wordperch/issues/154)). `:services:server:egressJar` compiles it with the local Go as static `linux/amd64` and `linux/arm64` binaries, with `GOPROXY=off`, so nothing is downloaded. They go in `lib/wordperch-egress-*.jar` on the distribution's classpath. `buildBundledEgressImage` picks the build that matches the engine's architecture: on macOS and Windows, that is the architecture of the engine's Linux VM. A server built without Go has no proxy, and agent programs then refuse to start. Household releases pass `-Pwordperch.egress=required`, so their build fails instead. `tools/dev/gradlew` brings Go from the local Nix store. Elsewhere, put Go 1.26 on `PATH` or set `WORDPERCH_GO`. The Docker image in `deploy/Dockerfile` is built without the proxy.
+The proxy ships with the server ([#154](https://github.com/StevenBuglione/wordperch/issues/154)). Nix builds it with the other Go helpers (`agentHelpers` in `flake.nix`) as static `linux/amd64` and `linux/arm64` binaries, with nothing downloaded, and `nix build .#wordperch-server` puts them in `libexec/wordperch/agent` beside the server (`crates/wordperch-agents/src/helpers.rs`; `WORDPERCH_AGENT_HELPERS` names another folder). The server picks the build that matches the engine's architecture: on macOS and Windows, that is the architecture of the engine's Linux VM. A server without the helpers has no proxy, and agent programs then refuse to start. Until M10, the Kotlin server's `:services:server:egressJar` built the same programs into `lib/wordperch-egress-*.jar`.
 
 ### Proxy supervision
 
@@ -239,6 +239,8 @@ On December 14, 2026 the Claude lab's `--images` passed on rootless Podman and r
 No lab image was left behind.
 
 ## Verification
+
+The Gradle checks below ran on the Kotlin runtime, archived with the Kotlin server at `337dcb69`. The Rust runtime (`crates/wordperch-agents`) is tested against a fake engine with `tools/dev/cargo nextest run -p wordperch-agents`; its live engine checks, and `tools/dev/claude_reader_lab.py` used below, were archived with the Kotlin server and need porting to Rust before the next live run.
 
 ```sh
 # Unit tests use an engine in memory. The live checks run only when the sockets are named, because tests cannot find them.

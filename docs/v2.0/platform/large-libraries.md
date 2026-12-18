@@ -13,7 +13,7 @@ These are server times at the 95th percentile on the development workstation, me
 | Search | 200 ms | `GET /api/v2/search` for titles, series, writers, other scripts, accents and a word that matches nothing |
 | Resume | 100 ms | `POST /api/v2/books/{id}/prepare` for a prepared book, then `GET /api/v2/editions/{id}/progress` |
 
-`LargeLibraryBenchmarkTest` in `:services:server:test` fails when a path goes over its budget. It writes a report with the sample size and the p50, p95 and maximum for each path. Set `WP_BENCHMARK_REPORT` to a file path to keep a copy.
+`LargeLibraryBenchmarkTest` in the Kotlin server failed when a path went over its budget. It wrote a report with the sample size and the p50, p95 and maximum for each path (`WP_BENCHMARK_REPORT` kept a copy). M10 archived it with the Kotlin server; the Rust server has no budget test yet ([Kotlin test ledger](kotlin-test-ledger.md)).
 
 ## The benchmark library
 

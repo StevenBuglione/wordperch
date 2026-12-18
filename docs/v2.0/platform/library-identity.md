@@ -148,6 +148,6 @@ Several libraries at once need each reader to have a link to each library. Today
 - `./tools/verify fixture-parity` passes.
 
 ```
-tools/dev/gradlew :services:server:test
+tools/dev/gradlew :services:server:test   # the Kotlin server, archived in M10; see the Kotlin test ledger for its Rust ports
 ./tools/verify fixture-parity
 ```

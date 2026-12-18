@@ -35,7 +35,7 @@ The check verifies the files in the image, opens the owner setup page under `/pr
 
 ## Disposable stock library
 
-Build the Rust server (`tools/dev/rust-gate conformance-build`, then set `WORDPERCH_RUST_SERVER`) and the browser distribution with `tools/dev/flutter-reader`. Every disposable server check runs the Rust server unless `WORDPERCH_TEST_SERVER=kotlin` asks for the archived Kotlin server (build it with `tools/dev/gradlew :services:server:installDist`) ([`tests/integration/servers.py`](../../tests/integration/servers.py)). Run the following from the repository root with Docker, Java 17 and Python Playwright available.
+Build the Rust server (`tools/dev/rust-gate conformance-build`, then set `WORDPERCH_RUST_SERVER`) and the browser distribution with `tools/dev/flutter-reader`. Every disposable server check runs the Rust server ([`tests/integration/servers.py`](../../tests/integration/servers.py)). Run the following from the repository root with Docker and Python Playwright available.
 
 ```sh
 tools/verify household --flutter --subpath
@@ -48,7 +48,7 @@ Despite its name, `tools/verify household` provisions a temporary stock Kavita a
 
 The local restore check uses the same recovery set as the second-host rehearsal, entirely in a temporary folder. It needs the pinned stock image already present and a Linux host able to run that image’s Kavita binary, including ICU and OpenSSL. It verifies the restored release files served over loopback, two independent readers, positions, originals, notes, bookmarks, session revocation, display reapproval, new writes and incomplete recovery sets. No device or deployed state is involved.
 
-Build the packaged service and Open Library plugin with `./gradlew :services:server:installDist :plugins:open-library:jar`, then run `tools/dev/flutter-reader`. With Docker and Playwright available, run `python3 tests/integration/flutter_kavita.py`. This starts the existing sample stack on a free loopback port with a temporary home. It ignores private library settings, loads ten generated EPUBs into the pinned stock Kavita container and signs in to the Flutter reader from separate Chromium and WebKit browser sessions. Chromium turns a page and bookmarks it. WebKit must resume the same title at that bookmark and remove it. The sample container and state are removed on exit.
+Build the Rust server as for the [disposable stock library](#disposable-stock-library), then run `tools/dev/flutter-reader`. With Docker and Playwright available, run `python3 tests/integration/flutter_kavita.py`. This starts the existing sample stack on a free loopback port with a temporary home. It ignores private library settings, loads ten generated EPUBs into the pinned stock Kavita container and signs in to the Flutter reader from separate Chromium and WebKit browser sessions. Chromium turns a page and bookmarks it. WebKit must resume the same title at that bookmark and remove it. The sample container and state are removed on exit.
 
 For a manual sample run, leave `WORDPERCH_DEV_KAVITA` unset and use `python3 -I tools/dev/stack.py --flutter`. The flag selects the verified production browser bundle. Missing, mixed or preview files stop startup. When that flag is omitted, only a checkout that includes the original Kotlin build module uses the old client. Removing the module also switches the desktop launchers to Flutter.
 
@@ -213,7 +213,7 @@ Run `tests/integration/flutter_spending.py` with the release build. Only the syn
 
 For a generated recap or explanation, About this answer pauses narration and opens that operation’s receipt. The action is hidden for sources alone, paired displays and TV. The receipt shows a substituted model when reported. Checking, marking and undoing use only the signed-in reader’s usage route. Back returns to the same paragraph.
 
-Run `tests/integration/flutter_receipt.py` for a synthetic cached answer in both release browsers, `flutter_study.py` for the source-only path and `flutter_usage.py` for receipt changes on the Kotlin server.
+Run `tests/integration/flutter_receipt.py` for a synthetic cached answer in both release browsers, `flutter_study.py` for the source-only path and `flutter_usage.py` for receipt changes on the server.
 
 Settings → Intelligence → Recent activity reads the signed-in reader’s own requests. Activity keeps the result separate from the charge. The server can recheck a provider receipt. The client never resubmits the original question. A reader can record that an unknown request was not charged and undo the mark. Neither action changes a provider’s bill.
 
@@ -227,7 +227,7 @@ The Notebook and passage editor bind the server’s existing Entry forms to Note
 
 The production editor stores plain text. Its AppFlowy keyboard commands preserve literal Markdown, paragraph breaks and inline tags. The Playground keeps rich formatting. When screen reader semantics are active the production editor uses native multiline fields. Run the Flutter tests in `annotation_input_test.dart` and `study_forms_test.dart` for composition, paste, format conversion, suggestions and save/reopen. The browser checks in `tests/integration/flutter_reader.py` and `tests/integration/flutter_notebook.py` exercise field selection, form switching and server writes.
 
-Notebook keeps the AppFlowy draft mounted when switching to Practice or Explain. Practice uses the saved entry locally. Explain sends the saved note identifier to the Kotlin server. The paired display uses the display routes. Study narration requests a device voice and never advances reading progress.
+Notebook keeps the AppFlowy draft mounted when switching to Practice or Explain. Practice uses the saved entry locally. Explain sends the saved note identifier to the server. The paired display uses the display routes. Study narration requests a device voice and never advances reading progress.
 
 `data/study.dart` prepares one operation per action. A stream can reattach to the same running or completed operation once. Only an absent prepare route can select the older protocol. Restore, resume-only and comparisons cannot take that fallback. The ordinary automatic path accepts only a verified local model or sources. The comparison path checks the first answer, exact passages, recipient, billing and any required confirmation. The server checks the edition and reading boundaries. The client checks the snapshot structure, citations, text and quiz answers before presenting results.
 
@@ -269,7 +269,7 @@ Android restores the existing alarm identities, UnifiedPush keys and registratio
 
 The Android upgrade rehearsal inserts a new book into the disposable Inbox after sending the app to the background. It forces job 4701, checks the news notification and opens the Inbox. The iOS test injects a local silent notification into each simulator and waits for a new authenticated request. These rehearsals cannot establish delivery through a real distributor or APNs.
 
-Run `tests/integration/flutter_alerts.py` against the browser release. The OS notification, subscription and delivery endpoints are synthetic. Account preferences use the disposable Kotlin server. Run `test/reader_alerts_test.dart` from the Flutter suite for local days, reminder timing, permission refusal and sign-out during registration. Real push delivery requires separate device verification.
+Run `tests/integration/flutter_alerts.py` against the browser release. The OS notification, subscription and delivery endpoints are synthetic. Account preferences use the disposable server. Run `test/reader_alerts_test.dart` from the Flutter suite for local days, reminder timing, permission refusal and sign-out during registration. Real push delivery requires separate device verification.
 
 ## Connected accounts
 
@@ -293,7 +293,7 @@ Kotlin’s plugin host still owns the approved code and all actions. Flutter ren
 
 Admin → Plugins → Install plugin picks a WebAssembly package (`.wasm`) and sends it as `application/wasm` ([#269](https://github.com/StevenBuglione/wordperch/issues/269)). Admin names each refusal: a JAR gets “Java plugins no longer run on WordPerch”, a server that still runs Java plugins (Kotlin, until the M9 cut-over, answers 415 `expected_plugin_jar`) gets “Your server can’t install WebAssembly plugins yet”, and any other invalid package shows the server’s reason. `test/plugin_upload_test.dart` covers each refusal in English and Spanish.
 
-Build the permissionless fixture with `tools/dev/gradlew :plugins:testing:view-lab:jar` and run `tests/integration/flutter_plugins.py` against the assembled release. It first uploads the `probe` component and the view-lab JAR through Admin. It checks the `application/wasm` request and the message for each refusal; on the WebAssembly host it expects the component to wait for approval. It then installs and approves the view fixture on a disposable server only. It checks the reader slot, an unprivileged title, a settings counter after reload and the absence of rejected and owner-only entries. The Flutter tests exercise the remaining catalog shapes, nested endpoint paths, the TV remote and failed writes.
+Run `tests/integration/flutter_plugins.py` against the assembled release, with the permissionless view-lab fixture committed in `plugins/fixtures/view-lab`. It first uploads the `probe` component through Admin, and a synthetic `view-lab.jar` ZIP to check that a JAR is refused. It checks the `application/wasm` request and the message for each refusal; on the WebAssembly host it expects the component to wait for approval. It then installs and approves the view fixture on a disposable server only. It checks the reader slot, an unprivileged title, a settings counter after reload and the absence of rejected and owner-only entries. The Flutter tests exercise the remaining catalog shapes, nested endpoint paths, the TV remote and failed writes.
 
 ## Taking your data with you
 
@@ -305,7 +305,7 @@ The reader can export a ZIP, a Markdown folder or the existing JSON archive from
 
 Book actions uses the server’s loan state and household list. The borrower can renew once or give the book back. The lender can recall each loan. A paired display has no loan actions. The book page shows the owner and due date. Original files open with a short-lived single-use link. The client validates the route and reconstructs the address on the current server. Both manual and automatic offline downloads recheck the book’s detail because shelf summaries can omit the loan.
 
-Run `tests/integration/flutter_loans.py` with the browser test environment. It uses two disposable accounts with disjoint libraries and a synthetic cover. A missing cover is a known Kotlin server edge case. With this fixture serving JSON instead of an image, calling the cover endpoint on a borrowed book ended the loan as though the lender had lost access. This reproduces with the API alone. The Flutter port leaves the server unchanged.
+Run `tests/integration/flutter_loans.py` with the browser test environment. It uses two disposable accounts with disjoint libraries and a synthetic cover. A missing cover is a known server edge case. With this fixture serving JSON instead of an image, calling the cover endpoint on a borrowed book ended the loan as though the lender had lost access. This reproduces with the API alone. The Flutter port leaves the server unchanged.
 
 ## Reader fonts
 
@@ -333,7 +333,7 @@ Use `python3 tests/integration/flutter_setup.py` and `python3 tests/integration/
 
 ### TV remote
 
-The paired Flutter display uses the existing `display/now` route. It reports changes at most four times a second, refreshes an unchanged reading state every two seconds and refreshes Home every ten seconds. The Kotlin server supplies the passage, checks the reader’s access and consumes pending commands. The display sends the anchor, never its own passage text. Page mode saves after a settled turn, and playback saves every ten seconds. A 30-second comparison offers the position on a later chapter or more than 400 UTF-16 units ahead.
+The paired Flutter display uses the existing `display/now` route. It reports changes at most four times a second, refreshes an unchanged reading state every two seconds and refreshes Home every ten seconds. The server supplies the passage, checks the reader’s access and consumes pending commands. The display sends the anchor, never its own passage text. Page mode saves after a settled turn, and playback saves every ten seconds. A 30-second comparison offers the position on a later chapter or more than 400 UTF-16 units ahead.
 
 Home shows an active TV. Open Remote from Devices or a live TV, or use Read on in a book’s actions. The remote follows the passage, turns pages, controls Focus and Listen, opens Ask with the book, saves an anchored note or opens the same book locally. A draft retains the passage on which it started even if playback advances. The TV never uses a reader-only endpoint.
 
@@ -351,7 +351,7 @@ The reader starts paused. Speech follows the current chapter in short ranges, us
 
 On TV, Listen shares the Page and Focus controls. It centers the current sentence and keeps the current word highlighted when follow is enabled. While playing, the bar hides after 4.5 seconds of inactivity on the transport. Accessibility detail, a menu or the timeline keeps it visible. Up or Down restores the controls. Left and Right step one sentence during uninterrupted playback. The timeline previews ten seconds at the chosen rate. Select confirms the word and Back discards it. More opens voice, speed and sleep options. The TV emulator check uses the D-pad without starting device speech. The widget checks use synthetic speech events.
 
-Run `python3 tests/integration/flutter_listen.py` against the release browser bundle. It replaces the speech engine with deterministic callbacks, pauses, injects a late event and checks the saved UTF-16 offset against the Kotlin server. The Android upgrade check opens voice selection and preserves Listen speed across a rollback. Neither proves that speech is audible. Verify playback, interruptions and voice availability on real hardware before cutover.
+Run `python3 tests/integration/flutter_listen.py` against the release browser bundle. It replaces the speech engine with deterministic callbacks, pauses, injects a late event and checks the saved UTF-16 offset against the server. The Android upgrade check opens voice selection and preserves Listen speed across a rollback. Neither proves that speech is audible. Verify playback, interruptions and voice availability on real hardware before cutover.
 
 ## Ebook layout
 
@@ -393,7 +393,7 @@ The server supplies page images, word boxes, series information and the mapping 
 
 | Boundary | Responsibility |
 | --- | --- |
-| Kotlin server | Authorization, SQLite migrations, accounts, Kavita access, canonical text and manifests, confirmed reading reach, revision checks and provider qualification |
+| Server | Authorization, SQLite migrations, accounts, Kavita access, canonical text and manifests, confirmed reading reach, revision checks and provider qualification |
 | Dart domain | UTF-16 offsets, complete-character boundaries, reattaching places on an edition change, streaks, series gaps and shelf rules, tested against shared examples |
 | Dart data | Scoped HTTP transport, conditional writes, catalog, content integrity, notes and progress. All paths and verbs derive from the checked-in v2 contract. A generated operation does not imply a complete feature. |
 | Browser | Same-origin requests and HttpOnly session storage |
@@ -404,14 +404,14 @@ The client checks edition identity, contiguous block boundaries and the digest o
 
 ## Verify locally
 
-For browser and Android comparisons, [the reference builder](../../tests/integration/flutter_shipping.py) extracts the shipping UI from [db864662](https://github.com/StevenBuglione/wordperch/commit/db864662113a2885e69f3836181da25b6b8e7a00) into a temporary directory. Keep that commit reachable locally. A shallow clone missing it must fetch history before running a comparison. These tests build with the archived Gradle wrapper, a disposable Android home and no build cache. They do not accept previously built Kotlin packages from the checkout. Ordinary Flutter checks only need the current Flutter reader and Kotlin server.
+For browser and Android comparisons, [the reference builder](../../tests/integration/flutter_shipping.py) extracts the shipping UI from [db864662](https://github.com/StevenBuglione/wordperch/commit/db864662113a2885e69f3836181da25b6b8e7a00) into a temporary directory. Keep that commit reachable locally. A shallow clone missing it must fetch history before running a comparison. These tests build with the archived Gradle wrapper, a disposable Android home and no build cache. They do not accept previously built Kotlin packages from the checkout. Ordinary Flutter checks only need the current Flutter reader and server.
 
-Use the pinned Flutter SDK from `tools/dev/flutter-review` on PATH, with a JDK for the server probe. From the repository root run
+Use the pinned Flutter SDK from `tools/dev/flutter-review` on PATH, with the Rust server built and `WORDPERCH_RUST_SERVER` naming it for the server probe. From the repository root run
 
 ```sh
 tools/dev/flutter-review check
 ./tools/verify fixture-parity
-tools/dev/gradlew :services:server:distZip
+tools/dev/cargo build -p wordperch-server -p wordperch-content-helper
 tools/dev/flutter-reader
 python3 tests/integration/flutter_contract.py
 ```
@@ -457,10 +457,9 @@ The table shows medians of three pairs in Chromium 156 on Linux with software gr
 
 A desktop pilot before revalidation reported 4,017,395 warm bytes for Flutter. WebKit and Firefox passed the conditional HTTP checks but reported substantially more warm transfer than Chromium. The script also reports browser animation callback intervals. At desktop size the median of the run-level 95th percentiles during scrolling was 33 ms for Kotlin and 50 ms for Flutter. Both measured about 17 ms during Focus and typing. The results include automation and scheduling delays. They cannot establish how many frames reached a device display.
 
-Use an isolated home for the browser release rehearsal. The test creates one automatically. It needs a JDK, Chromium and Playwright WebKit in the same test environment as `flutter_reader.py`.
+Use an isolated home for the browser release rehearsal. The test creates one automatically. It needs a JDK, Chromium and Playwright WebKit in the same test environment as `flutter_reader.py`. It stages the Kotlin package that `tests/integration/kotlin_server_archive.py` builds from the archived Kotlin server, so nothing else needs building first.
 
 ```sh
-tools/dev/gradlew :services:server:installDist :services:server:distZip
 tools/dev/flutter-reader
 python3 -m unittest discover -s tests/integration -p test_household.py
 python3 tests/integration/flutter_shell_update.py
@@ -643,7 +642,7 @@ On the same API 36 Pixel 6 emulator with five measured cold starts per build, Ko
 
 For an explicitly authorized BRAVIA compatibility check, build with `tools/dev/flutter-native tv-preview` and run `tools/dev/lock bravia -- python3 tests/integration/flutter_bravia.py --verify-install`. This uses the isolated `com.wordperch.app.preview` ID. It requires a connected TV with the original app, no existing preview and support for package replacement prevention. It checks the hash, selected ARM ABI and Leanback registration and then removes its own preview. It does not launch the app or verify navigation and playback. If the connection is interrupted, inspect the preview slot before trying again.
 
-For a separately authorized navigation check, add `--verify-navigation` to the install check with a JDK and the disposable Kotlin server fixture available. The TV must be idle at the launcher. `--wake-idle` explicitly permits waking a sleeping display there. The test starts the preview, enters a loopback address through an ADB reverse tunnel, pairs only to the synthetic library, advances a page, verifies a nonzero position on that server and checks Back. It drops the tunnel on exit. If it woke an idle launcher it restores standby while that launcher remains idle. It stops sending input if another app takes focus. Run `python3 tests/integration/test_flutter_bravia.py` to test these guards without a TV.
+For a separately authorized navigation check, add `--verify-navigation` to the install check with a JDK and the disposable server fixture available. The TV must be idle at the launcher. `--wake-idle` explicitly permits waking a sleeping display there. The test starts the preview, enters a loopback address through an ADB reverse tunnel, pairs only to the synthetic library, advances a page, verifies a nonzero position on that server and checks Back. It drops the tunnel on exit. If it woke an idle launcher it restores standby while that launcher remains idle. It stops sending input if another app takes focus. Run `python3 tests/integration/test_flutter_bravia.py` to test these guards without a TV.
 
 The local 0.1.0 (201) ARM debug preview on BRAVIA, Android 12 API 31 with a 1080p logical display, passed launch, pairing, D-pad page turn, persisted progress and Back to Home. The script removed the preview and verified the unchanged original package path. These results cover ADB key events and Android UI accessibility labels. Physical keypad feel, assistive speech, media interruption and a signed in-place upgrade require separate verification.
 
@@ -744,7 +743,7 @@ Keep plugin migrations under review. The current AppFlowy dependency tree uses a
 
 Run `python3 tests/integration/flutter_retirement.py` from a committed checkout with the Android, Flutter, Linux, Node, ImageMagick, Docker and Playwright prerequisites. Install Chromium, WebKit and Firefox for the same Python environment. The test exports the committed tree unchanged to a temporary directory. It fails if the former UI modules, Compose convention plugin or old client lockfile reappear. The server, shared contracts, translations, account bridges, migrations and fixtures must build from the export alone.
 
-Read the dependency audit in [the migration record](flutter-migration.md#source-retirement). The Kotlin reading fixtures still run on Node and the JVM. Their Wasm dependency lock lives at `kotlin-js-store/server/package-lock.json`. Verify with `tools/dev/gradlew :kotlinWasmStorePackageLock :shared:core:wasmJsNodeTest :shared:core:desktopTest`.
+Read the dependency audit in [the migration record](flutter-migration.md#source-retirement). Since M10 the reading fixtures run in Dart and Rust only (`./tools/verify fixture-parity`); the Kotlin runs on Node and the JVM went with the Gradle modules of `shared/core`.
 
 The suite also checks contributor links, release targets, the Android and iOS version fields and Conventional Commit hooks. The iOS project uses the Flutter build version directly.
 

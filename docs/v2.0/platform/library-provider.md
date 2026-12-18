@@ -95,8 +95,10 @@ What this decided:
 - `LibraryProviderFlowTest` runs the same flows through `Library` with `InMemoryLibraryProvider`: sign-in and password exchange, shelves and catalog sync, section and age visibility, covers, preparing books with their hashes, opening at the library's own position, reading lists and download rights. It also runs them with a provider that declares no optional capabilities.
 
 ```
-tools/dev/gradlew :plugins:testing:library-contract:test :plugins:kavita:test :plugins:library-protocol:test :services:plugin-host:test :services:server:test
+tools/dev/cargo nextest run -p wordperch-testkit -p wordperch-kavita -p wordperch-plugins
 ```
+
+The Kotlin modules these checks first ran in were archived with the Kotlin server in M10; the Rust kit in `crates/wordperch-testkit/src/library` runs the same contract.
 
 ## Next deliverables
 

@@ -94,7 +94,7 @@ The reference server serves the contract library through the in-memory provider.
 
 1. Start a test instance of your server that holds exactly the contract library. `ContractLibrary` lists every account with its secret and password, section, series, author, collection, reading list and saved position. `Book.content` holds each book's EPUB bytes and `Series.cover` each cover. All of it is synthetic.
 2. Answer each account's secret as its reader link. Apply each account's sections, age limit and download right as the protocol describes.
-3. From a WordPerch checkout, run:
+3. From a checkout of the [archived Kotlin server](https://github.com/StevenBuglione/wordperch/tree/337dcb69a751f28594397e3bdcaa7b81f43d4de7) (M10 removed this runner and it has no Rust port yet), run:
 
    ```
    tools/dev/gradlew :plugins:library-protocol:test --tests '*ExternalServerConformanceTest' -PlibraryUrl=http://127.0.0.1:8080/wordperch-library

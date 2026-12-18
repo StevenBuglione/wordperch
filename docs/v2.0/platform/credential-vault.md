@@ -72,7 +72,7 @@ A status's `state` is `linked`, `needs_relink` (the provider refused it, so `use
 - the expiry and relink states;
 - that the audit has no value column and survives deletion.
 
-As a mutation check, a planted debug log of the secret fails two of its tests. Run `tools/dev/gradlew :services:server:test`.
+As a mutation check, a planted debug log of the secret failed two of its tests in the Kotlin server, archived in M10. The [Kotlin test ledger](kotlin-test-ledger.md) lists what the Rust tests cover.
 
 ## Kavita keys in the vault (second slice)
 

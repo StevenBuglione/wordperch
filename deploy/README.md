@@ -2,15 +2,17 @@
 
 This checkout builds a development image with the browser owner-setup page. See the [implementation status](../docs/v2.0/IMPLEMENTATION_STATUS.md) before using it with a library you depend on.
 
-The [development image](Dockerfile) builds the Flutter release reader and the Kotlin server in separate stages. The web build checks out Flutter 3.47.4 at the pinned release commit, enforces `pubspec.lock` and seals the offline bundle. The runtime serves the Flutter reader from `/opt/wordperch/web`. The Playground and test controls stay outside the image. The development image still omits the optional Go agent programs.
+The [development image](Dockerfile) builds the Flutter release reader and adds it to the Rust server's Nix image (`.#wordperch-image`), which carries the server, its content helper, pdfium, the agent runtime's Go helpers, the CA bundle, the time zones and a busybox shell. The web build checks out Flutter 3.47.4 at the pinned release commit, enforces `pubspec.lock` and seals the offline bundle. The runtime serves the Flutter reader from `/opt/wordperch/web`. The Playground and test controls stay outside the image.
 
 For an existing private installation, see [household releases, device updates and recovery](household/README.md).
 
 ## Start and claim
 
-Run these commands from the repository root with Docker Engine and Compose v2. Compose reads [the base configuration](../compose.yaml) by default. Optional overrides live in this directory. Pass the base file first so relative paths resolve from the repository root.
+Run these commands from the repository root with Docker Engine, Compose v2 and Nix. Compose reads [the base configuration](../compose.yaml) by default. Optional overrides live in this directory. Pass the base file first so relative paths resolve from the repository root. First load the server's Nix image and tag it `wordperch-server:local` (or name another tag in `WORDPERCH_SERVER_IMAGE`); the build adds the reader to it.
 
 ```sh
+docker tag "$(docker load -q -i "$(nix build --no-link --print-out-paths .#wordperch-image)" \
+  | sed -n 's/^Loaded image: //p')" wordperch-server:local
 docker compose up --build -d --wait
 docker compose exec wordperch wordperch admin init-key
 docker compose exec wordperch wordperch admin claim
@@ -18,7 +20,7 @@ docker compose exec wordperch wordperch admin claim
 
 Open `http://127.0.0.1:8785` on the Docker host or forward its loopback port from a headless host. Setup walks through five steps: owner, library, preview, invite and read. Enter the claim code in the browser form for the first one. Setup remembers where it stopped, and server admin shows a **Finish setting up** card until it is done. The code expires after 15 minutes, can be used once, and accepts ten failed guesses before requiring a new code. Keep it on the host or copy it directly into the form. After establishing the owner, use `docker compose exec wordperch wordperch admin recover` to recover the existing owner session. Using that recovery code revokes prior owner sessions. It preserves the owner's identity.
 
-The application uses distinct named volumes for state and assets. Use local disk for the SQLite volume. If you change the host port, update `WORDPERCH_HOST_PORT` before starting Compose and open that port in the browser. The readiness endpoint is `/health/ready`. For a setup problem, check `docker compose ps` and `docker compose logs wordperch`.
+The application uses distinct named volumes for state and assets. Use local disk for the SQLite volume. If you change the host port, update `WORDPERCH_HOST_PORT` before starting Compose and open that port in the browser. The readiness endpoint is `/health/ready`, which Compose's health check polls with the image's busybox `wget`. For a setup problem, check `docker compose ps` and `docker compose logs wordperch`.
 
 ## Managed Kavita
 
@@ -40,7 +42,7 @@ For an upstream Kavita signed by a household CA, set `KAVITA_CA_PEM` to the abso
 docker compose -f compose.yaml -f deploy/compose.kavita-ca.yaml up -d --build
 ```
 
-The mounted trust bundle applies to WordPerch's Kavita client and replaces that client's default roots. The browser's inbound WordPerch HTTPS trust is separate. A native JVM installation can set `WORDPERCH_KAVITA_CA_FILE` directly. After replacing a CA bundle, recreate the service so it reloads the trust configuration. [Ktor TLS configuration](https://ktor.io/docs/client-ssl.html)
+The mounted trust bundle applies to WordPerch's Kavita client and replaces that client's default roots. The browser's inbound WordPerch HTTPS trust is separate. A native installation can set `WORDPERCH_KAVITA_CA_FILE` directly. After replacing a CA bundle, recreate the service so it reloads the trust configuration. [Ktor TLS configuration](https://ktor.io/docs/client-ssl.html)
 
 ## Sign-in with your identity provider
 

@@ -141,8 +141,11 @@ can't reach. A plugin hook can send cards to an AnkiConnect the reader exposes, 
 ## Verification
 
 ```bash
-tools/dev/gradlew :services:server:test --tests 'wordperch.server.Automation*' :services:plugin-host:test :plugins:kit:test
+tools/dev/cargo nextest run -p wordperch-notify
+python3 tests/integration/conformance.py   # includes the automations scenarios
 ```
+
+These replaced the Kotlin checks described below (`AutomationsTest` and its neighbours) when M10 archived the Kotlin server; the [Kotlin test ledger](kotlin-test-ledger.md) maps each one.
 
 `AutomationsTest` runs with synthetic readers, a stand-in receiver on this machine, a scratch export folder and the
 hook recorder plugin. It covers:

@@ -4,6 +4,8 @@ The [local preview](implementation.md) has a separate verification record. The r
 
 The original Compose walkthroughs and test commands in this historical record use [the shipping Kotlin checkout](https://github.com/StevenBuglione/wordperch/tree/db864662113a2885e69f3836181da25b6b8e7a00). Use [the Flutter verification guide](../../contributing/flutter-client.md) for the current build. Earlier qualification results do not grant a Flutter client access to a live provider.
 
+The server commands here (`tools/dev/gradlew :services:server:…`, `distZip`, `labClasses`) ran on the Kotlin server, which M10 archived at [`337dcb69`](https://github.com/StevenBuglione/wordperch/tree/337dcb69a751f28594397e3bdcaa7b81f43d4de7). With it went the Kotlin live labs, `tools/dev/claude_reader_lab.py` and `intelligence-lab`'s `openrouter-server` and `openrouter-recap`, which need porting to Rust before the next live run. Each live run still needs the owner's approval.
+
 [Implementation plan](../11-intelligence.md) · [Integration contracts](contracts.md) · [Provider review record](providers.md#decision-record)
 
 This is a future test plan. No new provider, account, transport or physical device is certified here. Record new results alongside [implementation status](../IMPLEMENTATION_STATUS.md) and the relevant [G1–G8 release evidence](https://github.com/StevenBuglione/wordperch/blob/f86a1a24c88119d4d1da02a0d471597c9531cca4/docs/v2.0/06-delivery-verification.md).

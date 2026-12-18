@@ -291,13 +291,13 @@ For an incident, revoke the affected grant, stop generation, remove the model va
 
 ## Verification
 
-From the repository root on the NixOS workstation, run the following with a configured Android SDK. Other JDK 17 hosts can substitute `./gradlew` for the workstation wrapper.
+From the repository root, run the following. Since M10 the server is the Rust server; the Kotlin tests this record cites are archived with it.
 
 ```sh
-tools/dev/gradlew :services:server:test :shared:intelligence:test :shared:client:desktopTest
-tools/dev/gradlew :services:server:distZip
+tools/dev/rust-gate check
+tools/dev/cargo build -p wordperch-server -p wordperch-content-helper
 tools/dev/flutter-reader
-nix shell nixpkgs#jdk17 -c python3 -I tests/integration/intelligence_demo.py
+WORDPERCH_RUST_SERVER=target/debug/wordperch python3 -I tests/integration/intelligence_demo.py
 python3 -I tests/integration/queue_visibility.py --iterations 4200
 WP_LIVE=1 WP_PARITY_ONLY=word-define,word-translate,xray-entry,xray-description,intelligence,account-chatgpt,account-signed-in,account-revoked,account-identity,account-router,account-removed,account-claude,account-google,connector,plan-ready,plan-choices,plan-pending,plan-answer,model-override,activity,note-conflict,note-later,model-picker,highlight-confirm,highlight-pending,highlight-answer,highlight-declined,highlight-saved,highlight-plan-models,highlight-plan-review,highlight-plan-pending,highlight-plan-answer,highlight-plan-limit,explain,recap,quiz,quiz-return,quiz-results-return,quiz-recap-return,recap-preparing,recap-stopped,recap-blocked,quiz-preparing,quiz-short,explain-preparing,explain-saved,saved-study,cards-home,cards-due,cards-prompt,cards-answer,cards-done tools/dev/gradlew :ui:catalog:render
 ```

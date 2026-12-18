@@ -6,7 +6,7 @@ From M3, the Rust front door serves some routes itself and passes the rest to th
 
 **Scope.** The audit read `services/server/src/main/kotlin` and the modules the server uses: `shared/core`, `shared/intelligence`, `services/plugin-host`, `plugins/api`, `plugins/kavita` and `plugins/library-protocol`. Line numbers are as of commit `d758be19`.
 
-**Paths.** Paths start below `services/server/src/main/kotlin/wordperch/server/`. A path that starts with `shared/`, `services/` or `plugins/api/` starts at the repository root.
+**Paths.** Paths start below `services/server/src/main/kotlin/wordperch/server/` in the [archived Kotlin server](https://github.com/StevenBuglione/wordperch/tree/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server). A path that starts with `shared/`, `services/` or `plugins/api/` starts at the repository root.
 
 ## Severity
 
@@ -244,7 +244,7 @@ These need no hook, but the Rust port must know about them:
 
 ## Recommended order and hooks
 
-1. **M3: the plumbing first.** No cache depends on the routes M3 serves. The Kotlin server has three hooks M4 onwards need ([#263](https://github.com/StevenBuglione/wordperch/issues/263)). Each is off unless its variable is set, so a Kotlin server started on its own behaves as before, and a value that isn't valid stops it before it starts. The [server's README](../../contributing/rust.md#server-map) lists them.
+1. **M3: the plumbing first.** No cache depends on the routes M3 serves. The Kotlin server has three hooks M4 onwards need ([#263](https://github.com/StevenBuglione/wordperch/issues/263)). Each is off unless its variable is set, so a Kotlin server started on its own behaves as before, and a value that isn't valid stops it before it starts. The [server's README](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/README.md#behind-the-rust-front-door) listed them.
    - **A shared boot ID, `WORDPERCH_BOOT_ID`** (S10). The front door makes one per start and passes it to the Kotlin child: 16 to 128 of `A-Z a-z 0-9 _ -`. Every lease owner takes it from `BootId.current` (`frontdoor/FrontDoor.kt`): the library's `sharedBoot`, which shared reading, its evidence writer and voice bookmark turns use, and the evidence writer's default. Without it, each start makes a random ID as before. S20 doesn't use it: the `ai-sweep` switch below covers it.
    - **An invalidate route, `POST /internal/invalidate`**, mounted only when `WORDPERCH_INTERNAL_SECRET` is set (32 to 512 visible ASCII characters). The front door makes the secret at each start and never passes `/internal/` through. The route sits outside `WORDPERCH_BASE_PATH` and `/api/v2`, so it isn't in the contract, and API keys, reader permissions and rate limits don't apply to it. The secret goes in the `X-WordPerch-Internal` header, compared in constant time. A request without it, with another one or with another method gets the same `404` as a path that doesn't exist. The body is `{"scopes": [...], "reader": "...", "book": "..."}`. Every scope is checked before any applies. The answer is `204`; `400` with `invalid_scope`, `invalid_request` or `reader_required`; or `500` with `invalidate_failed` when a scope failed, after the others applied, so the front door tries again. The scopes:
      - `identity`: `IdentityProvider.reload()`;
@@ -288,3 +288,7 @@ These need no hook, but the Rust port must know about them:
 - S10: shared reading resets;
 - S20: AI tasks reported failed;
 - S23: deleted data kept in study memory.
+
+## Since M10
+
+The Rust server runs alone since M10 slice S8 ([#270](https://github.com/StevenBuglione/wordperch/issues/270)). There is no Kotlin child, no `/internal/` hook, no shared boot ID and no `WORDPERCH_KOTLIN_OFF`, so every finding above is single-process now: what Rust keeps in memory is written only by Rust. This record stays as the audit the port followed. The Kotlin code it cites is archived at [`337dcb69`](https://github.com/StevenBuglione/wordperch/tree/337dcb69a751f28594397e3bdcaa7b81f43d4de7).

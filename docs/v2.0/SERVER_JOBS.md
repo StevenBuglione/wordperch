@@ -12,7 +12,7 @@ Long-running work on the server runs as jobs (#150). The owner watches and steer
 
 A backup writes the same verified snapshot as `wordperch backup create-with-originals`. It goes to a new `wordperch-<UTC time>` folder in `WORDPERCH_BACKUP_DIR`, which defaults to `<state>/backups`. Only the server's user can read that folder. A cancelled or interrupted backup leaves no folder behind. Copy finished backups off the machine as described in [operations](WP-10-OPERATIONS.md).
 
-Another lane can add a kind (offline caching for #93, say) by implementing `JobKind` in `services/server/.../jobs/Jobs.kt` and registering it with `Jobs.register`. The kind's `run` reports progress with `JobRun.progress` and must leave finished work in place, so that the next run continues from it.
+Another lane can add a kind (offline caching for #93, say) by adding a `Kind` to `KINDS` and `Registered::kind` in `crates/wordperch-jobs/src/kinds.rs`, and a runner that claims its jobs (`wordperch_jobs::claim`) and reports progress (`wordperch_jobs::report`). A run must leave finished work in place, so that the next run continues from it.
 
 ## States and controls
 

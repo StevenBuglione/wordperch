@@ -1,6 +1,6 @@
 # Moving the WordPerch client to Flutter
 
-[Objective #249](https://github.com/StevenBuglione/wordperch/issues/249) covers the Playground and the user interface. The Kotlin server owns the library, accounts, durable state and migrations throughout. Flutter owns all client UI and the Playground. Installed builds remain on their existing release until separately upgraded.
+[Objective #249](https://github.com/StevenBuglione/wordperch/issues/249) covers the Playground and the user interface. The server owns the library, accounts, durable state and migrations throughout: the Kotlin server during the migration, the Rust server since M10. Flutter owns all client UI and the Playground. Installed builds remain on their existing release until separately upgraded.
 
 ## 1. Compare before converting
 

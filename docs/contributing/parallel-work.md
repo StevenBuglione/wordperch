@@ -23,7 +23,7 @@ tools/dev/task finish 63                       # removes the worktree once its c
 
 - **Claiming.** `--claim` moves the issue to In progress on the [project](https://github.com/users/StevenBuglione/projects/1). Before starting, skip any issue that is already In progress, or that `tools/dev/task list` shows on this machine.
 - **One owner.** Each task has exactly one agent or person. To hand a task over, pass the worktree path. Don't start a second worktree for the same issue.
-- **Setup.** Each worktree gets the `.android-sdk` link that `tools/dev/gradlew` needs. Gradle and Kotlin daemons start per worktree.
+- **Setup.** Each worktree gets the `.android-sdk` link the Android build needs, and its own Rust build folders ([Rust development](rust.md#build-folders-and-disk-space)).
 - **Publishing.** Rebase on `origin/main` just before pushing. If the push is rejected because `main` moved, fetch, rebase and rerun the checks your change touches. Never force-push.
 
 ### Check before and after pushing
@@ -35,16 +35,16 @@ One gate checks `main`, so task lanes don't each run the full suite.
   - the tests of the modules you changed;
   - renders of only the scenes you changed (`WP_PARITY_ONLY=...`).
 
-  A new migration also needs `UpgradeContinuityTest` and `InterruptedMigrationTest`. A change to the server's library, reading or access paths also runs `tools/verify household` on this computer: it starts a real Kavita, which the builders can't download. Build `:services:server:installDist` and `:apps:web-kmp:verifyWebDistribution` from the same tree first, and run it as the household build does: `CHROME_BIN=$(which chromium) WORDPERCH_READING_LOAD_SECONDS=90 tools/verify household`. The Nix store's Playwright Chromium stalls the Wasm reader on Home on the NixOS workstation, and the longer allowance covers a loaded machine. A change to `tools/release` still runs its full household checks first.
+  A new migration also needs `wordperch-store`'s `continuity` and `interrupted` tests. A change to the server's library, reading or access paths also runs `tools/verify household` on this computer: it starts a real Kavita, which the builders can't download. Build the server (`tools/dev/cargo build -p wordperch-server -p wordperch-content-helper`, with `WORDPERCH_RUST_SERVER` naming it) and the reader (`tools/dev/flutter-reader`) from the same tree first, and run it as the household build does: `CHROME_BIN=$(which chromium) WORDPERCH_READING_LOAD_SECONDS=90 tools/verify household`. The Nix store's Playwright Chromium stalls the Wasm reader on Home on the NixOS workstation, and the longer allowance covers a loaded machine. A change to `tools/release` still runs its full household checks first.
 - **After pushing,** don't rerun the full suite. `tools/dev/main-gate` runs it once for each new `main` commit on a builder:
   - For commits containing the Kotlin web host, it runs `check` for every module, `verifyWebDistribution` and the Android debug build.
-  - After the Kotlin host is removed, it runs `tools/dev/flutter-gate` through the same builder. This requires Flutter 3.47.4 on the builder’s path or in `~/.cache/wordperch/flutter-review/sdk/bin`, plus the Android SDK, JDK 17, Git, Python and rsync. Install it on a builder with `tools/dev/remote run <machine> -- python3 tools/dev/builder-setup --flutter`, which checks Google's published SHA-256. It runs its independent checks side by side in four lanes (Kotlin, Rust, Flutter review then Android, the web reader), then the Kotlin-vs-Rust comparison, and prints how long each step took. Run the command locally first to check the server, contract tests, Dart formatting, generated files, analysis, Flutter tests and fresh web and unsigned Android packages. No signing or device installation runs here.
+  - After the Kotlin host is removed, it runs `tools/dev/flutter-gate` through the same builder. This requires Flutter 3.47.4 on the builder’s path or in `~/.cache/wordperch/flutter-review/sdk/bin`, plus the Android SDK, JDK 17, Git, Python and rsync. Install it on a builder with `tools/dev/remote run <machine> -- python3 tools/dev/builder-setup --flutter`, which checks Google's published SHA-256. It runs its independent checks side by side in lanes (Rust, Flutter review then Android, the web reader, and the comparison of two Rust servers), and prints how long each step took. Run the command locally first to check the server, contract tests, Dart formatting, generated files, analysis, Flutter tests and fresh web and unsigned Android packages. No signing or device installation runs here.
   - results: one line per commit in `~/.cache/wordperch/main-gate.log`. A household update of a commit the gate passed skips that suite and only builds and smoke-tests the packages.
 - **When the gate fails,** the lane whose commit broke it fixes forward at once, and the other lanes keep going. Household updates take only commits the gate passed.
 
 ### How many at once
 
-On one workstation, run about one Gradle-heavy task per 6 cores and 24 GB of memory, so four on a 24-core, 128 GB machine. Browser checks and documentation work are light; run those alongside.
+On one workstation, run about one build-heavy task per 6 cores and 24 GB of memory, so four on a 24-core, 128 GB machine. Browser checks and documentation work are light; run those alongside.
 
 Never run `gradlew --stop`, `pkill java` or `pkill -f gradle`, and never kill a Gradle or Java process you didn't start. `--stop` stops every daemon of that Gradle version for the whole user, so it ends other worktrees' builds and tests with exit 143. To stop your own run, end only the processes your command started.
 
@@ -100,8 +100,8 @@ tools/dev/remote run builder -- tools/dev/flutter-review check
    tools/dev/remote setup builder --accept-android-license
    ```
 
-   It installs Temurin JDK 17 and the Android SDK packages `tools/android/sdk.nix` pins, checking each download against its published checksum. It then writes `env.sh`, which `remote` sources before every command. On a machine without Nix, `tools/dev/gradlew` runs the plain wrapper with that JDK and SDK.
-3. Run a small build there, for example `tools/dev/remote run builder --role "" -- tools/dev/gradlew :shared:core:desktopTest`, then add the `build` role.
+   It installs Temurin JDK 17 and the Android SDK packages `tools/android/sdk.nix` pins, checking each download against its published checksum. It then writes `env.sh`, which `remote` sources before every command. The Android build uses that JDK and SDK.
+3. Install the Rust and Flutter toolchains there with `tools/dev/remote run builder --role "" -- python3 tools/dev/builder-setup --rust` and `--flutter`, run a small build such as `tools/dev/rust-gate check`, then add the `build` role.
 
 **Machines without internet.** Mark a machine `relay = true` when its network can't reach the internet. For the length of each job, its HTTPS downloads then go through your computer:
 - A relay on your computer accepts only HTTPS tunnels.
@@ -114,12 +114,12 @@ Each slot gets its own relay port (relay_port, then the next ports up), so its s
 | --- | --- | --- |
 | Workstation (also the household host) | Task worktrees, emulators, browser checks, release jobs | Testing development features against the reading installation |
 | Mac | iOS compilation, simulators and signed archives, one job at a time | General Gradle work while an archive is signing |
-| Spare Linux builders | Gradle tests, renders, packaging | Anything needing the household data or paired devices |
+| Spare Linux builders | Rust and Flutter tests, renders, packaging | Anything needing the household data or paired devices |
 | The household server, wherever it runs | Releases through `tools/release/household` | Development builds or experiments |
 
 ## Household releases without blocking work
 
-`household update` builds from a checkout sitting on `origin/main`, so a release started from a development worktree holds that checkout for the whole batch. Before promoting, it checks that `main` still contains the tested commit. Pushes made during the batch are fine; a rewritten `main` stops it.
+`household update` builds from a checkout sitting on `origin/main`, so a release started from a development worktree holds that checkout for the whole batch. Before promoting, it checks that `main` still contains the tested commit. Pushes made during the batch are fine; a rewritten `main` stops it. Since M10 removed the Kotlin server from `main`, `household update` can't build the server from `main`: the household keeps its installed Kotlin build until the owner authorises a migration to the Rust server.
 
 Run releases from their own clone instead:
 
@@ -145,7 +145,7 @@ One session acts as the coordinator. It:
 
 Each task session follows "Run one task". Good lanes to run side by side, because they touch different areas:
 - shared UI in `ui/screens`;
-- server and storage in `services/server`;
+- server and storage in `crates`;
 - Intelligence and voice under `docs/v2.0/intelligence`;
 - documentation or decisions;
 - device checks that need a lock.

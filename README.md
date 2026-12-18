@@ -50,11 +50,13 @@ WordPerch is in **beta**. [Release notes](https://github.com/StevenBuglione/word
 
 ## Try WordPerch
 
-For a fresh development install, use Git, Docker Engine and Docker Compose v2. You can connect an existing Kavita server or [run Kavita alongside WordPerch](deploy/README.md#managed-kavita).
+For a fresh development install, use Git, Nix, Docker Engine and Docker Compose v2. Nix builds the server's image; tag it `wordperch-server:local` and Compose adds the reader to it. You can connect an existing Kavita server or [run Kavita alongside WordPerch](deploy/README.md#managed-kavita).
 
 ```sh
 git clone https://github.com/StevenBuglione/wordperch.git
 cd wordperch
+docker tag "$(docker load -q -i "$(nix build --no-link --print-out-paths .#wordperch-image)" \
+  | sed -n 's/^Loaded image: //p')" wordperch-server:local
 docker compose up --build -d --wait
 docker compose exec wordperch wordperch admin init-key
 docker compose exec wordperch wordperch admin claim
@@ -80,7 +82,7 @@ Model-backed features depend on the permissions and models available to each rea
 
 ## Build and contribute
 
-The [Kotlin server](https://github.com/StevenBuglione/wordperch/tree/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server) connects to Kavita and serves the browser reader at `/reader/`. The browser, phone, tablet and TV clients use [Flutter](apps/flutter). They share [reader screens](apps/flutter/lib/reader) and [controls](apps/flutter/lib/kit.dart). The [migration record](docs/contributing/flutter-client.md) distinguishes tested previews from installed builds. Existing installations stay on their current client until the upgrade and rollback checks pass.
+The [Rust server](crates) connects to Kavita and serves the browser reader at `/reader/`. The browser, phone, tablet and TV clients use [Flutter](apps/flutter). They share [reader screens](apps/flutter/lib/reader) and [controls](apps/flutter/lib/kit.dart). The [migration record](docs/contributing/flutter-client.md) distinguishes tested previews from installed builds. Existing installations stay on their current client until the upgrade and rollback checks pass.
 
 Choose a [task ready to start](https://github.com/users/StevenBuglione/projects/1/views/2), [propose an improvement](https://github.com/StevenBuglione/wordperch/issues/new/choose) or see the [release plan](https://github.com/users/StevenBuglione/projects/1/views/4). Our [planning guide](docs/contributing/planning.md) explains how we track progress and review changes.
 
