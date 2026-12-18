@@ -171,4 +171,55 @@ mod tests {
         assert!(!api(dir.path(), true, Some("https://other.test")).serves_library().await);
         assert_eq!(sources(&db), ["http://kavita.test"]);
     }
+
+    /// The library's start-up writes (`library_start`) run only when Kotlin would build the `Library`: with the key,
+    /// a legacy Kavita key moves into the vault and the first library's ISBNs are filled; without it nothing changes.
+    #[test]
+    fn the_start_up_writes_wait_for_a_served_library() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = migrated(dir.path());
+        db.execute_batch(
+            "INSERT INTO installation(singleton,id) VALUES (1,'test-installation');
+             INSERT INTO library_connection(id, generation, base_url) VALUES('c1', 1, 'https://kavita.test');
+             INSERT INTO library_active_source VALUES(1, 'c1');
+             INSERT INTO library_series(id) VALUES('w1');
+             INSERT INTO library_copy VALUES('w1', 'w1', 'c1', '9', '1', 'origin', 0, NULL);
+             INSERT INTO catalog_series(connection_id, upstream_id, library_id, name, sort_name, added_at, changed_at, seen)
+                 VALUES('c1', '9', '90', 'T', 'T', '', '', 0);
+             INSERT INTO catalog_book(connection_id, upstream_series, upstream_chapter, copy_id, book_id, position, title,
+                 sort_title, isbn, added_at) VALUES('c1', '9', '1', 'w1', 'w1', 0, 'T', 'T', '0-306-40615-2', '');",
+        )
+        .unwrap();
+        let state = |db: &rusqlite::Connection| -> (Option<String>, i64) {
+            let isbn = db
+                .query_row("SELECT isbn13 FROM catalog_book", [], |r| r.get(0))
+                .unwrap();
+            let in_vault = db
+                .query_row("SELECT key_in_vault FROM library_reader", [], |r| r.get(0))
+                .unwrap();
+            (isbn, in_vault)
+        };
+        let keyless = api(dir.path(), false, None);
+        // Sealed with a key the server doesn't have yet: written after the keyless start.
+        let key_file = dir.path().join("key");
+        let keyset = wordperch_crypto::tink::Keyset::generate().unwrap();
+        let sealed = keyset
+            .aead()
+            .unwrap()
+            .encrypt(
+                b"synthetic-kavita-key",
+                &wordperch_crypto::aad::kavita_key("c1", "r1", "5"),
+            )
+            .unwrap();
+        db.execute(
+            "INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('r1','c1',5,'ann',?,1)",
+            [sealed],
+        )
+        .unwrap();
+        super::super::library_start::before_serving(&keyless.config);
+        assert_eq!(state(&db), (None, 0), "no key: Kotlin builds no Library");
+        keyset.write_new(&key_file).unwrap();
+        super::super::library_start::before_serving(&api(dir.path(), true, None).config);
+        assert_eq!(state(&db), (Some("9780306406157".to_owned()), 1));
+    }
 }

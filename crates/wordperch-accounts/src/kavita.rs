@@ -156,6 +156,76 @@ pub fn unlink(tx: &Transaction<'_>, principal: &str, handle: &str, now: i64) -> 
     Ok(())
 }
 
+/// `Library.moveKeysIntoVault`, run once at start when the library is served: every Kavita key still sealed in
+/// `library_reader` by servers before #91 (`key_in_vault=0`) moves into its reader's vault, audited as the server's,
+/// and a random link generation takes its place. `PRAGMA secure_delete` is on while the old values are overwritten,
+/// so SQLite zeroes what they leave in the file. A key that doesn't open with this installation key stays as it is
+/// until the reader signs in again. Returns how many keys moved.
+///
+/// # Errors
+/// The database refused a read or write, or a key that opened isn't one the vault takes (Kotlin's start then fails
+/// to serve the library; here the caller rolls the transaction back).
+pub fn move_keys_into_vault(tx: &Transaction<'_>, aead: &Aead, now: i64) -> Result<usize> {
+    let legacy = legacy_keys(tx)?;
+    if legacy.is_empty() {
+        return Ok(0);
+    }
+    tx.execute_batch("PRAGMA secure_delete=ON")?;
+    let moved = move_each(tx, aead, &legacy, now);
+    tx.execute_batch("PRAGMA secure_delete=OFF")?;
+    moved
+}
+
+/// A reader row whose Kavita key is still sealed in it: id, connection, upstream id and the sealed key.
+type Legacy = (String, String, String, Vec<u8>);
+
+fn legacy_keys(tx: &Transaction<'_>) -> Result<Vec<Legacy>> {
+    let mut query =
+        tx.prepare("SELECT id,connection_id,upstream_id,key_ciphertext FROM library_reader WHERE key_in_vault=0")?;
+    let rows = query.query_map([], |row| {
+        Ok((
+            row.get(0)?,
+            row.get(1)?,
+            text_of(row.get_ref(2)?),
+            reader::column_bytes(row.get_ref(3)?),
+        ))
+    })?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
+/// A column as JDBC's `getString` reads it: the upstream id is stored as an integer.
+fn text_of(value: rusqlite::types::ValueRef<'_>) -> String {
+    match value {
+        rusqlite::types::ValueRef::Integer(n) => n.to_string(),
+        rusqlite::types::ValueRef::Real(n) => n.to_string(),
+        rusqlite::types::ValueRef::Text(b) | rusqlite::types::ValueRef::Blob(b) => {
+            String::from_utf8_lossy(b).into_owned()
+        }
+        rusqlite::types::ValueRef::Null => "null".to_owned(),
+    }
+}
+
+fn move_each(tx: &Transaction<'_>, aead: &Aead, legacy: &[Legacy], now: i64) -> Result<usize> {
+    let mut moved = 0;
+    for (id, connection, upstream, sealed) in legacy {
+        let scope = wordperch_crypto::aad::kavita_key(connection, id, upstream);
+        let Ok(opened) = aead.decrypt(sealed, &scope) else {
+            continue;
+        };
+        // `decodeToString` replaces bytes that aren't UTF-8.
+        let key = zeroize::Zeroizing::new(String::from_utf8_lossy(&opened).into_owned());
+        vault::link_by_server(tx, aead, id, vault::KAVITA, &key, now)?;
+        let mut generation = vec![0; 32];
+        getrandom::fill(&mut generation).map_err(|e| Error::Random(e.to_string()))?;
+        tx.execute(
+            "UPDATE library_reader SET key_ciphertext=?,key_in_vault=1 WHERE id=?",
+            params![generation, id],
+        )?;
+        moved += 1;
+    }
+    Ok(moved)
+}
+
 fn constant_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }

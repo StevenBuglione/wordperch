@@ -241,3 +241,69 @@ fn a_search_finds_writers_by_their_own_names_and_offers_a_spelling() {
         })
         .unwrap();
 }
+
+/// `Catalog.fillIsbn13` at start: entries of the library stored before #187 get their checked ISBN-13 once; an ISBN
+/// that isn't one, an entry already filled and another library's entries stay as they were.
+#[test]
+fn entries_stored_before_isbn13_are_filled_once_for_their_library() {
+    let (_dir, store) = store();
+    store
+        .write(|tx| {
+            tx.execute_batch("INSERT INTO library_connection(id, generation, base_url) VALUES('c2', NULL, 'https://other.test');")?;
+            let books = [
+                ("c1", "1", Some("0-306-40615-2"), None),
+                ("c1", "2", Some("978-0-306-40615-7"), None),
+                ("c1", "3", Some("0-306-40615-3"), None),
+                ("c1", "4", None, None),
+                ("c1", "5", Some("0306406152"), Some("9781234567897")),
+                ("c2", "6", Some("0306406152"), None),
+            ];
+            for (connection, n, isbn, isbn13) in books {
+                let copy = format!("copy-{n}");
+                tx.execute("INSERT INTO library_series(id) VALUES(?)", [&copy])?;
+                tx.execute(
+                    "INSERT INTO library_copy VALUES(?, ?, ?, ?, '1', 'origin', 0, NULL)",
+                    rusqlite::params![copy, copy, connection, n],
+                )?;
+                tx.execute(
+                    "INSERT INTO catalog_series(connection_id, upstream_id, library_id, name, sort_name, added_at, changed_at, seen)
+                     VALUES(?, ?, '90', 'T', 'T', '', '', 0)",
+                    rusqlite::params![connection, n],
+                )?;
+                tx.execute(
+                    "INSERT INTO catalog_book(connection_id, upstream_series, upstream_chapter, copy_id, book_id, position, title,
+                     sort_title, isbn, added_at, isbn13) VALUES(?, ?, '1', ?, ?, 0, 'T', 'T', ?, '', ?)",
+                    rusqlite::params![connection, n, copy, copy, isbn, isbn13],
+                )?;
+            }
+            Ok::<_, wordperch_accounts::Error>(())
+        })
+        .unwrap();
+    let filled = store
+        .write(|tx| sync::fill_isbn13(tx, "c1").map_err(wordperch_store::StoreError::from))
+        .unwrap();
+    assert_eq!(filled, 2);
+    let isbn13 = store
+        .read(|db| {
+            Ok::<_, wordperch_store::StoreError>(rows(
+                db,
+                "SELECT upstream_series || '=' || coalesce(isbn13, '-') FROM catalog_book ORDER BY upstream_series",
+            ))
+        })
+        .unwrap();
+    assert_eq!(
+        isbn13,
+        [
+            "1=9780306406157",
+            "2=9780306406157",
+            "3=-",
+            "4=-",
+            "5=9781234567897",
+            "6=-"
+        ]
+    );
+    let again = store
+        .write(|tx| sync::fill_isbn13(tx, "c1").map_err(wordperch_store::StoreError::from))
+        .unwrap();
+    assert_eq!(again, 0);
+}

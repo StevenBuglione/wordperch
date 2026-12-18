@@ -37,6 +37,7 @@ mod home;
 mod jobs;
 mod keys;
 mod library_setup;
+mod library_start;
 mod limit;
 pub(crate) use fallback::{Respelled, decoded as decoded_segment};
 mod lists;
@@ -145,10 +146,13 @@ pub struct Startup {
 }
 
 impl Startup {
-    /// Runs once the database is migrated and before the server listens: the AI task sweep, then the agent host with
+    /// Runs once the database is migrated and before the server listens: the library's start-up writes
+    /// ([`library_start`]), the AI task sweep, then the agent host with
     /// its container sweep (`AgentRuntime::sweep`), which then starts the image updates and the proxies' supervision
     /// as Kotlin's did.
     pub async fn before_serving(config: &ApiConfig) -> Self {
+        // Kotlin's `LibrarySetup.load` built the `Library` (its key move and ISBN fill) before anything else started.
+        library_start::before_serving(config);
         let ai_swept = ai::sweep_before_start(&config.state);
         let agent_host = agents::before_serving(&config.state).await;
         Self { ai_swept, agent_host }

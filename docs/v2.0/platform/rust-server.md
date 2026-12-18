@@ -2114,6 +2114,16 @@ The four kinds of request the pass-through audit (S8) still found reaching Kotli
   | `tools/dev/rust-gate check`, rebased on S3c and S5g | Pass in 279 s: 1,070 tests |
   | Routes-on comparison | Left to the combined S8 run (the owner's trimmed verification) |
 
+#### Kotlin's start-up writes (slice S8d)
+
+Venus's main gate found the Kotlin server's start-up wrote two things the child used to write for Rust. Both now run once in `Startup::before_serving` (`api/library_start.rs`), after the migrations and before the AI task sweep, only when Kotlin's `LibrarySetup.load` would have built the `Library`: a first library (or `WORDPERCH_KAVITA_URL`), an address that parses, the installation key and a usable CA bundle. Each runs in its own transaction, and a failure is logged and leaves that step's rows alone.
+
+- **Kavita keys into the vault** (`wordperch_accounts::kavita::move_keys_into_vault`, Kotlin `Library.moveKeysIntoVault`). Each `library_reader` row with `key_in_vault=0` is opened with the installation key and `<connection>/<reader>/<upstream>` (`aad::kavita_key`). It is linked into the reader's vault, audited as `server`, and 32 random bytes of link generation replace it. `PRAGMA secure_delete` is on while this happens. A key that doesn't open stays as it is.
+- **ISBN-13 for old catalogue entries** (`catalog::sync::fill_isbn13`, Kotlin `Catalog.fillIsbn13`). Every `catalog_book` row of the first library with an ISBN and no `isbn13` gets `matching::isbn13`. Production opens no other library (`SharedLibraries.NONE`), so Kotlin built no other `Catalog`.
+- **The rest of Kotlin's start-up has a Rust twin.** The AI task sweep (`server_restarted`), the agent containers' sweep and the daily image updates, the evicting of originals once the library is served, the home editions and the job queue's recovery are all ported. `PluginProviderSource.refresh` only keeps plugins' providers in memory. `DeviceCodeAccounts` is never built outside tests (M8). The first library from `WORDPERCH_KAVITA_URL` is written when it is first served.
+- **Tests.** The `kavita-key` vector Kotlin sealed (`tests/fixtures/crypto/vectors.json`), a key Rust sealed and one sealed for another reader, moved once. Six catalogue rows: ISBN-10, ISBN-13, a bad check digit, none, already filled and another library's. `api::served`: nothing is written without the key, and both steps run with it.
+- **Results.** Clippy (`-D warnings`) on the touched crates is clean, their tests pass and `sql-check` prepares 906 statements. `tools/dev/rust-gate conformance` on c0139e2f found `kotlin-1` and `rust-2` at 5,285 exchanges, 0 differences and 0 contract problems, and the fresh pair at 28, 0 and 0. Before this change, the main gate found 4 differences in `catalog_book` (series 9013 and 9014).
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone ran migrations. Since M10 slice S1 Rust runs them and writes Flyway's history as Flyway does, so the Kotlin server can still reopen the database (`tests/integration/kotlin_reopen.py`).
 
 | Milestone | Scope |

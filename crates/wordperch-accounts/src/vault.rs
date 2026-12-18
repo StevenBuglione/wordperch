@@ -164,6 +164,19 @@ pub fn link_labelled(
     link_as(tx, aead, principal, (slot, secret, label), "reader", now)
 }
 
+/// Kotlin's `link(..., actor = "server")`: [`link`] audited as the server's, for the keys the server moves itself
+/// (`Library.moveKeysIntoVault`).
+pub fn link_by_server(
+    tx: &Transaction<'_>,
+    aead: &Aead,
+    principal: &str,
+    slot: Slot,
+    secret: &str,
+    now: i64,
+) -> Result<String> {
+    link_as(tx, aead, principal, (slot, secret, None), "server", now)
+}
+
 /// Compare-and-swap (Kotlin `replaceIf`, #170, #175): replaces `principal`'s secret in `slot` with `secret` only
 /// while it is still exactly `expected` and usable, in the caller's transaction, audited as the server's. Returns
 /// whether it did. A sign-in, a removal or a refusal recorded since `expected` was read wins.

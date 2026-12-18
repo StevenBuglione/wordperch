@@ -15,6 +15,28 @@ use super::text::{self, FORMAT, WHOLE_SERIES};
 use crate::copies::{self, Copy};
 use crate::{events, matching};
 
+/// `Catalog.fillIsbn13`, run once at start for the library readers sign in to: entries of `connection` stored
+/// before #187 get their checked ISBN-13, so new copies can match them. An ISBN that isn't one stays without.
+/// Returns how many entries were filled.
+pub fn fill_isbn13(db: &Connection, connection: &str) -> rusqlite::Result<usize> {
+    let found: Vec<(i64, String)> = {
+        let mut query = db.prepare(
+            "SELECT rowid, isbn FROM catalog_book WHERE isbn13 IS NULL AND isbn IS NOT NULL AND connection_id=?",
+        )?;
+        let rows = query.query_map([connection], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
+        rows.filter_map(|row| {
+            row.map(|(id, isbn)| matching::isbn13(Some(&isbn)).map(|isbn| (id, isbn)))
+                .transpose()
+        })
+        .collect::<rusqlite::Result<_>>()?
+    };
+    let mut update = db.prepare("UPDATE catalog_book SET isbn13=? WHERE rowid=?")?;
+    for (row, isbn) in &found {
+        update.execute(params![isbn, row])?;
+    }
+    Ok(found.len())
+}
+
 /// A reader's last sync of a library (`SyncState`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SyncState {

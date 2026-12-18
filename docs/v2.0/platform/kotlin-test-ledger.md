@@ -101,7 +101,7 @@ Paths are under `services/server/src/test/kotlin/wordperch/server/`.
 | `InterruptedMigrationTest` | 1 | ported | `crates/wordperch-store/tests/interrupted.rs` (slice S1): a process stopped at the end of every migration, and after the first statement and before the commit of each one outside a transaction, then started again. `tests/integration/kotlin_reopen.py` also kills the front door and the Kotlin server mid-upgrade and starts the other. |
 | `JobsTest` | 10 | ported | `crates/wordperch-jobs/tests/queue.rs` names it. |
 | `KavitaCatalogTest` | 7 | ported | `crates/wordperch-kavita/tests/library_contract.rs` (writer and collection filters), `crates/wordperch-kavita/src/catalog.rs` (reading order), `src/setup.rs` (titles). |
-| `KavitaKeysInVaultTest` | 2 | to port (S1) | Data-migration test. |
+| `KavitaKeysInVaultTest` | 2 | partly ported (S8d) | The move at start (the first test): `crates/wordperch-accounts/tests/sessions.rs` (a key Kotlin sealed, one Rust sealed, one that doesn't open) and `api::served` tests (only once the library is served). |
 | `KavitaLoginTest` | 3 | ported | `crates/wordperch-kavita/tests/library_contract.rs` (`passwords_are_exchanged_only_when_declared`); `crates/wordperch-conformance/src/suite/admission.rs`. |
 | `KavitaPlaceTest` | 5 | ported | `crates/wordperch-domain/tests/reading_rules.rs` (`kavitas_place_matches_kotlin`) and `crates/wordperch-kavita/src/time.rs`. |
 | `LargeLibraryBenchmarkTest` | 1 | to port (S4) | Rust has no large-library budget test. |
@@ -198,7 +198,7 @@ Paths are under `services/server/src/test/kotlin/wordperch/server/`.
 
 Each slice must port these classes, or the named part of a **partial** row.
 
-- **S1**: `CardReviewTest`, `IntelligenceAccessTest` (partial: the version 48 upgrade), `KavitaKeysInVaultTest` (the move into the vault runs in Kotlin's `LibrarySetup`, not a migration), `LibraryMembersMigrationTest` (partial), `LibrarySourceTest` (partial), `WorkCopyMigrationTest` (partial). The migrations themselves are ported; these need the library and Intelligence code they call.
+- **S1**: `CardReviewTest`, `IntelligenceAccessTest` (partial: the version 48 upgrade), `LibraryMembersMigrationTest` (partial), `LibrarySourceTest` (partial), `WorkCopyMigrationTest` (partial). The migrations themselves are ported; these need the library and Intelligence code they call.
 - **S2d**: `AgentImagesTest` (partial).
 - **S3a**: `ApiKeysTest`.
 - **S3c**: `QualifiedIdRoutingTest`.

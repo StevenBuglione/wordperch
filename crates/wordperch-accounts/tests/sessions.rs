@@ -458,3 +458,112 @@ fn setup_tracks_the_household() {
         .unwrap();
     assert_eq!(stored, r#"{"skipped":[],"seen":["preview"],"dismissed":false}"#);
 }
+
+/// The Kotlin server's `kavita-key` vector (`tests/fixtures/crypto/vectors.json`, made by `CryptoVectorsTest` with a
+/// throwaway keyset): the installation key and one key sealed in `library_reader` as servers before #91 sealed it.
+fn kotlin_sealed_kavita_key() -> (wordperch_crypto::tink::Aead, serde_json::Value) {
+    use base64::Engine as _;
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/crypto/vectors.json");
+    let vectors: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let keyset = base64::engine::general_purpose::STANDARD
+        .decode(vectors["keyset"].as_str().unwrap())
+        .unwrap();
+    let entry = vectors["aead"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["use"] == "kavita-key")
+        .unwrap()
+        .clone();
+    (wordperch_crypto::tink::Aead::from_keyset_bytes(&keyset).unwrap(), entry)
+}
+
+/// `Library.moveKeysIntoVault`: a Kotlin-sealed key and a Rust-sealed one move into their readers' vaults, audited
+/// as the server's, with a random link generation in their place; one that doesn't open stays; a second start moves
+/// nothing.
+#[test]
+fn legacy_kavita_keys_move_into_the_vault_and_unopened_ones_stay() {
+    use base64::Engine as _;
+    use wordperch_accounts::{Error, kavita, vault};
+    let (_dir, store) = store();
+    let now = 3_000_000;
+    let (aead, entry) = kotlin_sealed_kavita_key();
+    let context = &entry["context"];
+    let connection = context["connection"].as_str().unwrap();
+    let kotlin_sealed = base64::engine::general_purpose::STANDARD
+        .decode(entry["ciphertext"].as_str().unwrap())
+        .unwrap();
+    let rust_sealed = aead
+        .encrypt(
+            concat!("synthetic-", "kavita-key-b").as_bytes(),
+            &wordperch_crypto::aad::kavita_key(connection, "reader-b", "13"),
+        )
+        .unwrap();
+    // Sealed for another reader: it doesn't open for reader-c.
+    let misplaced = aead
+        .encrypt(
+            b"synthetic-kavita-key-c",
+            &wordperch_crypto::aad::kavita_key(connection, "reader-x", "14"),
+        )
+        .unwrap();
+    store
+        .write(|tx| {
+            tx.execute(
+                "INSERT INTO library_connection(id, generation, base_url) VALUES(?, 1, 'http://kavita.test')",
+                [connection],
+            )?;
+            tx.execute("INSERT INTO library_active_source VALUES(1, ?)", [connection])?;
+            let reader = "INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES(?,?,?,?,?,1)";
+            tx.execute(reader, params![context["reader"].as_str().unwrap(), connection, context["upstream"].as_str().unwrap(), "ada", kotlin_sealed])?;
+            tx.execute(reader, params!["reader-b", connection, "13", "bea", rust_sealed])?;
+            tx.execute(reader, params!["reader-c", connection, "14", "cal", misplaced])?;
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+    let moved = store.write(|tx| kavita::move_keys_into_vault(tx, &aead, now)).unwrap();
+    assert_eq!(moved, 2);
+    let row = |id: &str| {
+        store
+            .read(|db| {
+                Ok::<_, Error>(db.query_row(
+                    "SELECT key_ciphertext, key_in_vault FROM library_reader WHERE id=?",
+                    [id],
+                    |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, i64>(1)?)),
+                )?)
+            })
+            .unwrap()
+    };
+    let peek = |id: &str| {
+        store
+            .read(|db| vault::peek(db, &aead, id, vault::KAVITA, false, now))
+            .unwrap()
+            .map(|k| k.as_str().to_owned())
+    };
+    let kotlin_key = String::from_utf8(
+        base64::engine::general_purpose::STANDARD
+            .decode(entry["plaintext"].as_str().unwrap())
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(peek("reader-a"), Some(kotlin_key));
+    assert_eq!(peek("reader-b").as_deref(), Some("synthetic-kavita-key-b"));
+    for id in ["reader-a", "reader-b"] {
+        let (generation, in_vault) = row(id);
+        assert_eq!((generation.len(), in_vault), (32, 1), "{id}");
+    }
+    assert_eq!(row("reader-c"), (misplaced, 0), "a key that doesn't open stays");
+    assert_eq!(peek("reader-c"), None);
+    let actors: Vec<(String, String)> = store
+        .read(|db| {
+            let mut q = db.prepare("SELECT action, actor FROM credential_audit ORDER BY principal_id")?;
+            let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            Ok::<_, Error>(rows.collect::<rusqlite::Result<_>>()?)
+        })
+        .unwrap();
+    assert_eq!(actors, vec![("linked".to_owned(), "server".to_owned()); 2]);
+    assert_eq!(
+        store.write(|tx| kavita::move_keys_into_vault(tx, &aead, now)).unwrap(),
+        0
+    );
+    assert_eq!(row("reader-c").1, 0);
+}
