@@ -196,3 +196,232 @@ fn manifests_are_written_as_kotlin_writes_them() {
     );
     assert!(Manifest::parse(r#"{"format":1,"schema":1,"sha256":"a","bytes":1,"capturedAt":"x","extra":1}"#).is_err());
 }
+
+/// `backup create|verify|restore` print the manifest as one line of compact JSON, as Kotlin's default `Json` does.
+#[test]
+fn the_commands_print_the_manifest_on_one_line() {
+    let two = Manifest::parse(&fs::read_to_string(common::fixtures().join("backup-manifest-2.json")).unwrap()).unwrap();
+    let line = two.to_line();
+    assert!(line.starts_with(r#"{"format":2,"schema":"#), "{line}");
+    assert!(line.contains(r#","originals":[{"sha256":""#), "{line}");
+    assert_eq!(Manifest::parse(&line).unwrap(), two);
+    let one = Manifest::parse(&fs::read_to_string(common::fixtures().join("backup-manifest-1.json")).unwrap()).unwrap();
+    assert_eq!(
+        one.to_line(),
+        format!(
+            r#"{{"format":1,"schema":{},"sha256":"{}","bytes":{},"capturedAt":"{}"}}"#,
+            one.schema, one.sha256, one.bytes, one.captured_at
+        )
+    );
+}
+
+/// `BackupRecoveryTest.productionCommandLogicVerifiesAndRestoresToNewStateWithoutOldSessions`, and what the restore
+/// resets: the copy is a new state folder without the old server's sign-ins, codes and job queue, in a single-file
+/// journal, with its originals; a folder that exists, or a damaged snapshot, is refused and leaves nothing.
+#[test]
+fn a_restore_is_a_new_state_without_the_old_servers_sessions() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, digests) = install(dir.path(), &[b"Synthetic original one"]);
+    store
+        .write(|tx| {
+            tx.execute_batch(
+                "INSERT OR IGNORE INTO installation(singleton, id) VALUES(1, 'installation');
+                 INSERT INTO admin_session VALUES(X'01', 4102444800);
+                 INSERT INTO bootstrap_challenge VALUES(1, X'02', 4102444800, 0, 1);
+                 INSERT INTO installation_audit(action, occurred_at) VALUES('fixture-pre-backup', 1);
+                 INSERT INTO server_job(id, kind, subject, title, state, position, created_at)
+                     VALUES('job', 'backup', 'server', 'Back up the server', 'queued', 1, 1);",
+            )
+            .map_err(wordperch_store::StoreError::from)
+        })
+        .unwrap();
+    let snap = dir.path().join("snapshot");
+    let manifest = snapshot::write(
+        &store,
+        &snap,
+        Some(&dir.path().join("assets")),
+        &mut |_, _| true,
+        &captured,
+    )
+    .unwrap();
+    let target = dir.path().join("restored");
+    assert_eq!(
+        snapshot::restore(&snap, &target, wordperch_store::migrations()).unwrap(),
+        manifest
+    );
+    assert_eq!(
+        fs::read(target.join(format!("originals/{}.epub", digests[0]))).unwrap(),
+        b"Synthetic original one"
+    );
+    assert_eq!(fs::metadata(&target).unwrap().permissions().mode() & 0o777, 0o700);
+    assert!(!target.join("wordperch.sqlite3-wal").exists());
+    let db = Connection::open(target.join("wordperch.sqlite3")).unwrap();
+    let count = |sql: &str| db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(count("SELECT count(*) FROM admin_session"), 0);
+    assert_eq!(count("SELECT count(*) FROM bootstrap_challenge"), 0);
+    assert_eq!(count("SELECT count(*) FROM server_job"), 0);
+    assert_eq!(
+        count("SELECT count(*) FROM installation_audit WHERE action='fixture-pre-backup'"),
+        1
+    );
+    let mode: String = db.query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap();
+    assert_eq!(mode, "delete");
+    drop(db);
+    // The live database is untouched.
+    assert_eq!(
+        store
+            .read(|db| {
+                db.query_row("SELECT count(*) FROM admin_session", [], |r| r.get::<_, i64>(0))
+                    .map_err(wordperch_store::StoreError::from)
+            })
+            .unwrap(),
+        1
+    );
+
+    let again = snapshot::restore(&snap, &target, wordperch_store::migrations()).unwrap_err();
+    assert_eq!(again.to_string(), "Choose a new destination directory.");
+    let mut bytes = fs::read(snap.join("wordperch.sqlite3")).unwrap();
+    bytes.push(1);
+    fs::write(snap.join("wordperch.sqlite3"), bytes).unwrap();
+    let damaged = dir.path().join("damaged");
+    let refused = snapshot::restore(&snap, &damaged, wordperch_store::migrations()).unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "The database snapshot does not match its checksum manifest."
+    );
+    assert!(!damaged.exists());
+}
+
+/// A build restores only snapshots it can read: one with a migration newer than all of its own is refused with the
+/// sentence the start uses, and no folder is left (`UpgradeContinuityTest.anOlderBuildRefusesANewerDatabase...`).
+#[test]
+fn an_older_build_refuses_a_newer_snapshot() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, _) = install(dir.path(), &[]);
+    let snap = dir.path().join("snapshot");
+    let manifest = snapshot::write(&store, &snap, None, &mut |_, _| true, &captured).unwrap();
+    let all = wordperch_store::migrations();
+    let older = &all[..all.len() - 1];
+    let target = dir.path().join("restored-by-older");
+    let refused = snapshot::restore(&snap, &target, older).unwrap_err();
+    assert!(matches!(refused, SnapshotError::Schema(_)), "{refused:?}");
+    assert_eq!(
+        refused.to_string(),
+        format!(
+            "This database is at schema {}, made by a newer WordPerch. This build reads schema {} at most. Nothing \
+             was changed. Start the newer build, or restore a backup from before that upgrade together with the \
+             build that made it.",
+            manifest.schema,
+            older.last().unwrap().version
+        )
+    );
+    assert!(!target.exists());
+    let left = fs::read_dir(dir.path())
+        .unwrap()
+        .filter(|e| {
+            e.as_ref()
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .starts_with(snapshot::STAGING_PREFIX)
+        })
+        .count();
+    assert_eq!(left, 0);
+    // The build that made it restores it.
+    let restored = snapshot::restore(&snap, &dir.path().join("restored"), all).unwrap();
+    assert_eq!(restored.schema, manifest.schema);
+}
+
+/// `IntelligenceAccessTest.version48UpgradeKeepsOnlyExplicitPermissionsAndRestoreDropsThem`, its restore half: a
+/// snapshot at schema 48, with the compact manifest Kotlin's default `Json` writes, restores without the local
+/// model grants, and the restored state then migrates to the newest schema.
+#[test]
+fn a_restore_drops_local_model_grants_from_an_old_snapshot() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = dir.path().join("old");
+    let v48 = wordperch_store::migrations()
+        .iter()
+        .find(|m| m.version.as_str() == "48")
+        .unwrap();
+    wordperch_store::Migrator::new(&old, &dir.path().join("assets"))
+        .target(&v48.version)
+        .run()
+        .unwrap();
+    let db = Connection::open(old.join("wordperch.sqlite3")).unwrap();
+    db.execute_batch(
+        "INSERT INTO library_connection(id, generation, base_url) VALUES('c1', 1, 'http://127.0.0.1:1234');
+         INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES
+             ('reader1','c1',1,'Reader',x'01',1), ('reader2','c1',2,'Reader',x'01',1), ('reader3','c1',3,'Reader',x'01',1);
+         INSERT INTO local_provider_grant VALUES('reader1','fixture',1,0),('reader2','fixture',1,1);",
+    )
+    .unwrap();
+    drop(db);
+    let snap = dir.path().join("snapshot");
+    fs::create_dir(&snap).unwrap();
+    let file = snap.join("wordperch.sqlite3");
+    fs::copy(old.join("wordperch.sqlite3"), &file).unwrap();
+    let bytes = fs::read(&file).unwrap();
+    fs::write(
+        snap.join("manifest.json"),
+        format!(
+            r#"{{"format":1,"schema":48,"sha256":"{}","bytes":{},"capturedAt":"2026-12-18T00:00:00.123456Z"}}"#,
+            sha(&bytes),
+            bytes.len()
+        ),
+    )
+    .unwrap();
+    let restored = dir.path().join("restored");
+    let manifest = snapshot::restore(&snap, &restored, wordperch_store::migrations()).unwrap();
+    assert_eq!(manifest.schema, 48);
+    let grants = |state: &Path| {
+        Connection::open(state.join("wordperch.sqlite3"))
+            .unwrap()
+            .query_row("SELECT count(*) FROM local_provider_grant", [], |r| r.get::<_, i64>(0))
+            .unwrap()
+    };
+    assert_eq!(grants(&restored), 0);
+    assert_eq!(grants(&old), 2);
+    let migrated = wordperch_store::migrate(&restored, &dir.path().join("assets-restore")).unwrap();
+    assert_eq!(
+        migrated.version.as_ref(),
+        wordperch_store::migrations().last().map(|m| &m.version)
+    );
+}
+
+/// `IntelligenceAccessTest.restoringTheServerRequiresFreshAuthorization`, its store half: a model run the snapshot
+/// caught unfinished is restored as `unknown` and finished, so the restored server never resumes it.
+#[test]
+fn a_restore_ends_unfinished_model_runs_as_unknown() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, _) = install(dir.path(), &[]);
+    store
+        .write(|tx| {
+            tx.execute_batch(
+                "INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active)
+                     VALUES('one','synthetic','1','Reader',x'01',1);
+                 INSERT INTO ai_operation(principal_id,id,book_id,task,model,destination,state,started_at)
+                     VALUES('one','run','series','ask','fixture','local','running',1);",
+            )
+            .map_err(wordperch_store::StoreError::from)
+        })
+        .unwrap();
+    let snap = dir.path().join("snapshot");
+    snapshot::write(&store, &snap, None, &mut |_, _| true, &captured).unwrap();
+    let restored = dir.path().join("restored");
+    snapshot::restore(&snap, &restored, wordperch_store::migrations()).unwrap();
+    let (state, finished): (String, Option<i64>) = Connection::open(restored.join("wordperch.sqlite3"))
+        .unwrap()
+        .query_row("SELECT state, finished_at FROM ai_operation", [], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .unwrap();
+    assert_eq!(state, "unknown");
+    assert!(finished.is_some_and(|at| at > 1_700_000_000));
+    let live: String = store
+        .read(|db| {
+            db.query_row("SELECT state FROM ai_operation", [], |r| r.get(0))
+                .map_err(wordperch_store::StoreError::from)
+        })
+        .unwrap();
+    assert_eq!(live, "running");
+}

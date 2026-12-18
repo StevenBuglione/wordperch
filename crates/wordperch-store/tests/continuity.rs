@@ -3,8 +3,8 @@
 //! later migration one at a time by `migrate`. After each step, everything a reader made must read back the same,
 //! and the schema must be the one Flyway made at that step (`tests/fixtures/store/schema.json`).
 //!
-//! Restoring a snapshot at the newest schema, and an older build refusing a newer snapshot, are `backup restore`'s
-//! and come with it (M10 slice S2a).
+//! Restoring a snapshot at the newest schema keeps it all too, less what a restore drops (M10 slice S2a, with
+//! `backup restore`); an older build refusing a newer snapshot is in `tests/snapshot.rs`.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers in common/ fail the test the way a test would"
@@ -20,7 +20,8 @@ use std::path::PathBuf;
 
 use rusqlite::Connection;
 use serde_json::Value;
-use wordperch_store::{DATABASE_FILE, Migrator, migrate, migrations};
+use wordperch_store::snapshot;
+use wordperch_store::{DATABASE_FILE, Migrator, Store, migrate, migrations};
 
 use readers::Rows;
 
@@ -175,4 +176,39 @@ fn an_older_build_refuses_a_newer_database_and_changes_nothing() {
     migrate(&walk.state, &walk.assets).unwrap();
     let db = Connection::open(&database).unwrap();
     assert_eq!(readers::read(&db, walk.newest), walk.facts);
+}
+
+#[test]
+fn restore_at_the_newest_schema_keeps_what_readers_made() {
+    let walk = walk();
+    migrate(&walk.state, &walk.assets).unwrap();
+    let store = Store::open(walk.state.join(DATABASE_FILE)).unwrap();
+    let root = walk.state.parent().unwrap().to_owned();
+    let snap = root.join("snapshot");
+    let manifest = snapshot::write(&store, &snap, None, &mut |_, _| true, &|| {
+        "2026-12-18T00:00:00Z".to_owned()
+    })
+    .unwrap();
+    assert_eq!(u64::try_from(manifest.schema).unwrap(), walk.newest);
+    assert_eq!(snapshot::verify(&snap).unwrap(), manifest);
+    let restored = root.join("restored");
+    snapshot::restore(&snap, &restored, migrations()).unwrap();
+    migrate(&restored, &root.join("restored-assets")).unwrap();
+    let db = Connection::open(restored.join(DATABASE_FILE)).unwrap();
+    assert_eq!(readers::read(&db, walk.newest), walk.facts);
+    // What restore deliberately drops: sign-ins, queued grades, and the review rows' IDs.
+    assert_eq!(
+        readers::rows(
+            &db,
+            "SELECT (SELECT count(*) FROM reader_session), (SELECT count(*) FROM ai_card_action)"
+        ),
+        [[Some("0".to_owned()), Some("0".to_owned())]]
+    );
+    let live = Connection::open(walk.state.join(DATABASE_FILE)).unwrap();
+    assert_eq!(
+        readers::rows(&live, "SELECT count(*) FROM reader_session"),
+        [[Some("1".to_owned())]]
+    );
+    let ids = "SELECT id FROM ai_card_review ORDER BY note_id";
+    assert_ne!(readers::rows(&live, ids), readers::rows(&db, ids));
 }

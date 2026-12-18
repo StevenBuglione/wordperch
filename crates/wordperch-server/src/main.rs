@@ -4,6 +4,7 @@
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
 
+mod commands;
 mod kotlin;
 mod relay;
 
@@ -29,9 +30,9 @@ mod release {
     include!(concat!(env!("OUT_DIR"), "/release.rs"));
 }
 
-/// WordPerch server. Without a command it serves; every command runs on the Kotlin server until the switchover.
+/// WordPerch server. Without a command it serves.
 #[derive(Parser)]
-#[command(name = "wordperch", version = VERSION.trim(), about)]
+#[command(name = "wordperch", version = VERSION.trim(), about, disable_help_subcommand = true)]
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
@@ -44,8 +45,9 @@ enum Command {
         #[command(subcommand)]
         action: Plugins,
     },
-    /// `agents check` and `relay` run here (M10); `admin claim|recover|init-key` and `backup ...` run on the Kotlin
-    /// server, as does any other command line, which Kotlin answers with its usage.
+    /// The Kotlin server's command lines (`commands.rs`): `admin ...`, `backup ...`, `agents check` and `relay` run
+    /// here (M10), `backup export-since|import-writes` still on the Kotlin server, and any other command line is
+    /// answered with Kotlin's usage.
     #[command(external_subcommand)]
     Kotlin(Vec<OsString>),
 }
@@ -63,9 +65,8 @@ enum Plugins {
     },
 }
 
-/// The settings the Kotlin server reads too, with its defaults.
+/// The server's settings, which the Kotlin server reads too, with its defaults. Commands read none of them.
 struct Settings {
-    kotlin: PathBuf,
     bind: SocketAddr,
     base: String,
     web: PathBuf,
@@ -76,14 +77,7 @@ struct Settings {
 impl Settings {
     fn from_env() -> anyhow::Result<Self> {
         let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
-        let kotlin = var("WORDPERCH_KOTLIN_SERVER")
-            .map(PathBuf::from)
-            .context("set WORDPERCH_KOTLIN_SERVER to the Kotlin server's bin/wordperch")?;
-        let port: u16 = var("WORDPERCH_PORT")
-            .as_deref()
-            .unwrap_or("8785")
-            .parse()
-            .context("WORDPERCH_PORT")?;
+        let port = port(&var)?;
         let address = var("WORDPERCH_BIND_ADDRESS").unwrap_or_else(|| "127.0.0.1".into());
         let bind = format!("{address}:{port}")
             .parse()
@@ -94,18 +88,37 @@ impl Settings {
             bail!("WORDPERCH_BASE_PATH must start with / and not end with one");
         }
         let web = std::path::absolute(var("WORDPERCH_WEB_DIR").unwrap_or_else(|| "web".into()))?;
-        let api = match var("WORDPERCH_RUST_ROUTES").as_deref() {
-            Some("off") => None,
-            None | Some("on") => Some(api_config(&var, port)?),
-            Some(_) => bail!("WORDPERCH_RUST_ROUTES must be on or off"),
-        };
         Ok(Self {
-            kotlin,
             bind,
             base,
             web,
-            api,
+            api: routes(&var, port)?,
         })
+    }
+}
+
+/// `WORDPERCH_KOTLIN_SERVER`, which only serving needs.
+fn kotlin_program() -> anyhow::Result<PathBuf> {
+    std::env::var_os("WORDPERCH_KOTLIN_SERVER")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .context("set WORDPERCH_KOTLIN_SERVER to the Kotlin server's bin/wordperch")
+}
+
+fn port(var: &impl Fn(&str) -> Option<String>) -> anyhow::Result<u16> {
+    var("WORDPERCH_PORT")
+        .as_deref()
+        .unwrap_or("8785")
+        .parse()
+        .context("WORDPERCH_PORT")
+}
+
+/// The account routes' settings, or `None` when `WORDPERCH_RUST_ROUTES=off` passes them all to Kotlin.
+fn routes(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Result<Option<ApiConfig>> {
+    match var("WORDPERCH_RUST_ROUTES").as_deref() {
+        Some("off") => Ok(None),
+        None | Some("on") => api_config(var, port).map(Some),
+        Some(_) => bail!("WORDPERCH_RUST_ROUTES must be on or off"),
     }
 }
 
@@ -252,59 +265,23 @@ fn main() -> anyhow::Result<()> {
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_env("WORDPERCH_LOG").unwrap_or_else(|_| "info".into()))
         .with_writer(std::io::stderr)
         .init();
-    // Before the server's settings, which the check never needs (M10 slice S2d).
-    if let Some(Command::Kotlin(args)) = &cli.command
-        && is_agents_check(args)
-    {
-        return agents_check();
-    }
-    // The relay reads only its own `WORDPERCH_RELAY_*` settings (M10 slice S2c).
-    if let Some(Command::Kotlin(args)) = &cli.command
-        && args.len() == 1
-        && args[0] == "relay"
-    {
-        relay::command();
-    }
-    let settings = Settings::from_env()?;
     match cli.command {
-        Some(Command::Kotlin(args)) => return Err(kotlin::exec_command(&settings.kotlin, &args)),
+        // Commands read no server setting (M10 slice S2a): only those the Kotlin server still runs need its path.
+        Some(Command::Kotlin(args)) => {
+            commands::run(commands::Line::parse(&args));
+            Err(kotlin::exec_command(&kotlin_program()?, &args))
+        }
         Some(Command::Plugins {
             action: Plugins::Install { file, grant },
-        }) => return install_plugin(settings, &file, &grant),
-        None => migrate_store(),
-    }
-    tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()?
-        .block_on(serve(settings))
-}
-
-/// Exactly `agents check`, as Kotlin matches it: anything else on that command line is Kotlin's to refuse.
-fn is_agents_check(args: &[OsString]) -> bool {
-    args.len() == 2 && args[0] == "agents" && args[1] == "check"
-}
-
-/// `wordperch agents check` (#208): which listed AI providers this host can offer, as one JSON line, with its
-/// progress on standard error. A check that can't run fails as Kotlin's command does: its message and exit code 1.
-#[expect(
-    clippy::print_stdout,
-    clippy::print_stderr,
-    reason = "the command's answer and progress, as Kotlin prints them"
-)]
-fn agents_check() -> anyhow::Result<()> {
-    let check = wordperch_intelligence::providers::check::Check::system();
-    let answer = tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()?
-        .block_on(check.run(&|line| eprintln!("{line}")));
-    match answer {
-        Ok(line) => {
-            println!("{line}");
-            Ok(())
-        }
-        Err(problem) => {
-            eprintln!("WordPerch could not start or run the command: {problem}");
-            std::process::exit(1)
+        }) => install_plugin(&file, &grant),
+        None => {
+            let kotlin = kotlin_program()?;
+            let settings = Settings::from_env()?;
+            migrate_store();
+            tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .build()?
+                .block_on(serve(settings, kotlin))
         }
     }
 }
@@ -339,18 +316,21 @@ fn migrate_store() {
 }
 
 /// `wordperch plugins install`: the Preview's release command installs the plugins it ships this way, with the
-/// server stopped. Nothing is installed where the front door doesn't run plugins.
+/// server stopped. It reads only the account routes' settings, and migrates the database first, whatever the switches
+/// say. Nothing is installed where the front door doesn't run plugins: that rollback goes with the switches (D7).
 #[expect(
     clippy::print_stdout,
     reason = "the command's answer, for the release command to show"
 )]
-fn install_plugin(settings: Settings, file: &std::path::Path, grants: &[String]) -> anyhow::Result<()> {
+fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<()> {
     let bytes = std::fs::read(file).with_context(|| format!("could not read {}", file.display()))?;
-    let Some(api) = settings.api else {
+    let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
+    let api = routes(&var, port(&var)?)?;
+    migrate_store();
+    let Some(api) = api else {
         println!("WORDPERCH_RUST_ROUTES=off leaves plugins to Kotlin: nothing installed");
         return Ok(());
     };
-    migrate_store();
     let installed = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?
@@ -375,7 +355,7 @@ fn share_boot(api: &mut Option<ApiConfig>) -> anyhow::Result<String> {
     Ok(boot)
 }
 
-async fn serve(mut settings: Settings) -> anyhow::Result<()> {
+async fn serve(mut settings: Settings, kotlin: PathBuf) -> anyhow::Result<()> {
     let boot_id = share_boot(&mut settings.api)?;
     // Running Intelligence, the front door sweeps the AI tasks and containers the last start left, and starts its
     // agent host, before Kotlin starts, which then runs no model or agent (`intelligence-runs`, #268).
@@ -398,7 +378,7 @@ async fn serve(mut settings: Settings) -> anyhow::Result<()> {
         .map(|l| l.local_addr().map(|a| format!("http://{a}")))
         .transpose()?;
     let child = kotlin::Kotlin {
-        program: settings.kotlin,
+        program: kotlin,
         port: free_port()?,
         front_door,
         public_port: settings.bind.port(),
@@ -478,21 +458,21 @@ fn random_hex(bytes: usize) -> anyhow::Result<String> {
 mod tests {
     use super::*;
 
-    /// Only the exact command line runs in Rust; Kotlin keeps answering every other one with its usage.
+    /// Every command line but `plugins` reaches Kotlin's matching, `help` included.
     #[test]
-    fn only_the_exact_agents_check_runs_here() {
-        let line = |args: &[&str]| args.iter().map(OsString::from).collect::<Vec<_>>();
-        assert!(is_agents_check(&line(&["agents", "check"])));
-        for other in [
-            &["agents"][..],
-            &["agents", "check", "now"],
-            &["agents", "Check"],
-            &["admin", "check"],
+    fn command_lines_reach_kotlins_matching() {
+        for line in [
+            &["agents", "check"][..],
+            &["help"],
+            &["backup", "verify", "s"],
+            &["nothing"],
         ] {
-            assert!(!is_agents_check(&line(other)), "{other:?}");
+            let cli = Cli::try_parse_from(std::iter::once("wordperch").chain(line.iter().copied())).unwrap();
+            assert!(
+                matches!(cli.command, Some(Command::Kotlin(ref args)) if args.len() == line.len()),
+                "{line:?}"
+            );
         }
-        let cli = Cli::try_parse_from(["wordperch", "agents", "check"]).unwrap();
-        assert!(matches!(cli.command, Some(Command::Kotlin(ref args)) if is_agents_check(args)));
     }
 
     /// The ID Rust's routes check reading leases against is the one the Kotlin child is given, and Kotlin's

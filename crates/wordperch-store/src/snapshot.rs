@@ -1,11 +1,12 @@
 //! Verified snapshots of the database and the originals (Kotlin `ops/DatabaseBackup.kt`): the folder `backup
-//! create-with-originals` and a backup job write, and `backup verify` and `backup restore` read.
+//! create`, `backup create-with-originals` and a backup job write, and `backup verify` and `backup restore` read.
 //!
 //! A snapshot is a folder holding `wordperch.sqlite3`, `originals/<sha256>.epub` for each original the database's
 //! editions name (format 2), and `manifest.json`. It is staged in a hidden folder beside its destination and moved
 //! into place in one step, so a snapshot that stopped partway leaves only that staging folder. Every check is
 //! Kotlin's, in its order, and the manifest's bytes are what Kotlin writes (`tests/fixtures/store/backup-manifest-*`),
-//! so the Kotlin server's `backup verify` and `backup restore` accept a snapshot written here.
+//! so the Kotlin server's `backup verify` and `backup restore` accept a snapshot written here, and [`restore`] accepts
+//! one Kotlin wrote.
 
 use std::fs::{self, DirBuilder, File};
 use std::io::{self, Read as _, Write as _};
@@ -13,9 +14,12 @@ use std::os::unix::fs::{DirBuilderExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension as _};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 
+use crate::error::{SchemaError, StoreError};
+use crate::history;
+use crate::migration::Migration;
 use crate::store::{DATABASE_FILE, Store};
 
 /// The snapshot's manifest file.
@@ -30,7 +34,7 @@ const HEX: &[u8; 16] = b"0123456789abcdef";
 pub const MAX_ORIGINAL_BYTES: u64 = 512 * 1024 * 1024;
 
 /// What a snapshot holds (`DatabaseBackupManifest`).
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Manifest {
     /// 1: the database alone; 2: with the originals.
@@ -41,12 +45,12 @@ pub struct Manifest {
     pub bytes: u64,
     /// When it was taken, as Java's `Instant.toString()` writes it.
     pub captured_at: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub originals: Vec<Original>,
 }
 
 /// One original in a snapshot (`OriginalBackup`).
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Original {
     pub sha256: String,
@@ -66,6 +70,9 @@ pub enum SnapshotError {
     /// SQLite failed (an `SQLException`).
     #[error("SQLite failed: {0}")]
     Sqlite(String),
+    /// A newer build made the snapshot, so this build may not restore it (`requireKnownSchema`).
+    #[error(transparent)]
+    Schema(#[from] SchemaError),
     /// The caller stopped it between steps.
     #[error("the snapshot was stopped")]
     Stopped,
@@ -77,9 +84,12 @@ impl From<rusqlite::Error> for SnapshotError {
     }
 }
 
-impl From<crate::StoreError> for SnapshotError {
-    fn from(error: crate::StoreError) -> Self {
-        Self::Sqlite(error.to_string())
+impl From<StoreError> for SnapshotError {
+    fn from(error: StoreError) -> Self {
+        match error {
+            StoreError::Schema(error) => Self::Schema(error),
+            error => Self::Sqlite(error.to_string()),
+        }
     }
 }
 
@@ -117,6 +127,12 @@ impl Manifest {
         }
         text.push_str("\n}\n");
         text
+    }
+
+    /// The manifest as the commands print it: one line of compact JSON, as Kotlin's default `Json` writes it, with
+    /// `originals` left out when empty.
+    pub fn to_line(&self) -> String {
+        serde_json::to_string(self).unwrap_or_default()
     }
 
     /// A manifest as `backup verify` reads it: every field Kotlin's has, and no other.
@@ -209,6 +225,120 @@ pub fn verify(source: &Path) -> Result<Manifest, SnapshotError> {
         check(info.originals.is_empty(), "Invalid SQLite-only snapshot.")?;
     }
     Ok(info)
+}
+
+/// Restores the snapshot in `source` into `destination`, a new state folder, as `backup restore` does: the
+/// snapshot is verified, copied with its originals and checked again, a snapshot a newer build made (one with a
+/// migration newer than all of `migrations`) is refused, and what belongs only to the running server is reset. The
+/// folder appears only once all of that succeeded.
+pub fn restore(source: &Path, destination: &Path, migrations: &[Migration]) -> Result<Manifest, SnapshotError> {
+    let info = verify(source)?;
+    publish(destination, |staging| {
+        let file = staging.join(DATABASE_FILE);
+        copy_new(&source.join(DATABASE_FILE), &file)?;
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600))?;
+        check(
+            file_digest(&file)? == info.sha256,
+            "The database snapshot changed during restore.",
+        )?;
+        if info.format == 2 {
+            check(
+                copy_originals(&file, source, staging, &mut |_| true)? == info.originals,
+                "An EPUB changed during restore.",
+            )?;
+        }
+        // A snapshot from a newer build needs that build: this one would start on it and write through a schema it
+        // does not know.
+        let rows = history::history(&open_immutable(&file)?)?.unwrap_or_default();
+        history::newer(&rows, migrations)?;
+        reset(&file)?;
+        inspect(&file)?;
+        Ok(info.clone())
+    })
+}
+
+/// The restored copy's resets, in one transaction, then its journal back to a single file. Kotlin opens it with
+/// plain JDBC, so foreign keys aren't enforced.
+fn reset(file: &Path) -> Result<(), SnapshotError> {
+    let mut db = Connection::open(file)?;
+    let tx = db.transaction()?;
+    tx.execute_batch("PRAGMA defer_foreign_keys=ON")?;
+    let table = |name: &str| -> rusqlite::Result<bool> {
+        Ok(tx
+            .query_row(
+                "SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?",
+                [name],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some())
+    };
+    // What belongs to the server the snapshot was taken from: sign-ins, devices, pairings and work in flight, in
+    // Kotlin's order.
+    for name in [
+        "admin_session",
+        "bootstrap_challenge",
+        "library_replacement_review",
+        "shared_reading_receipt",
+        "shared_reading",
+        "voice_bookmark_turn",
+        "display_command_receipt",
+        "display_reader_session",
+        "display_device",
+        "display_pairing",
+        "reading_evidence_writer",
+        "reader_session",
+        "local_provider_grant",
+    ] {
+        if table(name)? {
+            tx.execute(&format!("DELETE FROM {name}"), [])?;
+        }
+    }
+    if table("ai_operation")? {
+        tx.execute(
+            "UPDATE ai_operation SET state='unknown',finished_at=unixepoch() WHERE finished_at IS NULL",
+            [],
+        )?;
+    }
+    // Keep the reader's review dates, but never replay grades queued against the library before the restore.
+    if table("ai_card_review")? {
+        tx.execute("DELETE FROM ai_card_action", [])?;
+        tx.execute("UPDATE ai_card_review SET id=lower(hex(randomblob(16)))", [])?;
+    }
+    // A snapshot may predate activity receipts. V26 already had schedules and jobs.
+    if table("metadata_schedule")? {
+        tx.execute(
+            "UPDATE metadata_schedule SET paused=1,etag=lower(hex(randomblob(16)))",
+            [],
+        )?;
+        tx.execute(
+            "UPDATE metadata_job SET state='blocked',fence=NULL,reason='restored_work_requires_review' \
+             WHERE state IN ('queued','running')",
+            [],
+        )?;
+    }
+    // The restored server starts with an empty job queue (#150): nothing half-run from the snapshot resumes.
+    if table("server_job")? {
+        tx.execute("DELETE FROM server_job", [])?;
+    }
+    if table("study_prompt_job")? {
+        tx.execute(
+            "UPDATE study_prompt_job SET state='failed',fence=NULL,reason='restored_work_requires_review' \
+             WHERE state IN ('queued','running')",
+            [],
+        )?;
+    }
+    tx.commit()?;
+    db.query_row("PRAGMA journal_mode=DELETE", [], |_| Ok(()))?;
+    Ok(())
+}
+
+/// `Files.copy`: a new file with `from`'s bytes.
+fn copy_new(from: &Path, to: &Path) -> Result<(), SnapshotError> {
+    let mut input = File::open(from)?;
+    let mut output = fs::OpenOptions::new().write(true).create_new(true).open(to)?;
+    io::copy(&mut input, &mut output)?;
+    Ok(())
 }
 
 /// Kotlin's `inspectDatabase`: SQLite's integrity and foreign-key checks pass, and the newest migration that
@@ -383,7 +513,13 @@ pub fn file_digest(path: &Path) -> io::Result<String> {
 /// Runs `action` in a new staging folder beside `destination` and moves it there once it succeeds; the staging
 /// folder is removed whatever happens (Kotlin's `publishDirectory`).
 fn publish<T>(destination: &Path, action: impl FnOnce(&Path) -> Result<T, SnapshotError>) -> Result<T, SnapshotError> {
-    let target = std::path::absolute(destination)?;
+    // `toAbsolutePath().normalize()`: an empty path is the working folder.
+    let destination = if destination.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        destination
+    };
+    let target = crate::migrate::normalized(&std::path::absolute(destination)?);
     check(
         fs::symlink_metadata(&target).is_err(),
         "Choose a new destination directory.",

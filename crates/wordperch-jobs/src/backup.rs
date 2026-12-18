@@ -32,8 +32,8 @@ impl From<SnapshotError> for Ended {
         match error {
             SnapshotError::Io(_) => Self::Failed("backup_write_failed"),
             SnapshotError::Check(_) => Self::Failed("backup_check_failed"),
-            // Kotlin's `SQLException` is neither: the queue records it as unexpected.
-            SnapshotError::Sqlite(_) => Self::Failed("unexpected_error"),
+            // Kotlin's `SQLException` is neither: the queue records it as unexpected. A backup never refuses a schema.
+            SnapshotError::Sqlite(_) | SnapshotError::Schema(_) => Self::Failed("unexpected_error"),
             SnapshotError::Stopped => Self::Superseded,
         }
     }

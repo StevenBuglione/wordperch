@@ -156,7 +156,8 @@ async fn live(port: u16) -> bool {
         .is_ok_and(|ok| ok.unwrap_or(false))
 }
 
-/// Replaces this process with the Kotlin server running a command line: every command, until M10 moves them.
+/// Replaces this process with the Kotlin server running a command line: `backup export-since|import-writes`, until
+/// M10 slice S2b moves them.
 pub(crate) fn exec_command(program: &PathBuf, args: &[OsString]) -> anyhow::Error {
     let error = std::process::Command::new(program)
         .args(args)

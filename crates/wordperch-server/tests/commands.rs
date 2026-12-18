@@ -1,0 +1,228 @@
+//! The `wordperch` binary's own command lines (M10 slice S2a), run as a household runs them: only the state and
+//! assets folders set, no server setting and no Kotlin server. Each answer is Kotlin's: the same lines on standard
+//! output, the same reason on standard error and the same exit code.
+#![allow(clippy::unwrap_used, reason = "a failed step fails the test")]
+
+use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use wordperch_store::rusqlite::Connection;
+
+const FAILED: &str = "WordPerch could not start or run the command: ";
+
+struct Install {
+    _dir: tempfile::TempDir,
+    root: PathBuf,
+}
+
+/// What a command printed: exit code, standard output, and the last line of standard error (Kotlin's log lines
+/// come before it there).
+struct Ran {
+    code: i32,
+    out: String,
+    err: String,
+}
+
+impl Install {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_owned();
+        Self { _dir: dir, root }
+    }
+
+    fn state(&self) -> PathBuf {
+        self.root.join("state")
+    }
+
+    fn run(&self, args: &[&str], key: Option<&Path>) -> Ran {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_wordperch"));
+        command
+            .args(args)
+            .current_dir(&self.root)
+            .env_remove("WORDPERCH_KOTLIN_SERVER")
+            .env_remove("WORDPERCH_KEY_FILE")
+            .env("WORDPERCH_STATE_DIR", self.state())
+            .env("WORDPERCH_ASSETS_DIR", self.root.join("assets"))
+            // A server setting no command reads: a command must not fail on it.
+            .env("WORDPERCH_PORT", "not a port");
+        if let Some(key) = key {
+            command.env("WORDPERCH_KEY_FILE", key);
+        }
+        let output = command.output().unwrap();
+        let err = String::from_utf8(output.stderr).unwrap();
+        Ran {
+            code: output.status.code().unwrap(),
+            out: String::from_utf8(output.stdout).unwrap(),
+            err: err.lines().last().unwrap_or_default().to_owned(),
+        }
+    }
+
+    fn ok(&self, args: &[&str]) -> String {
+        let ran = self.run(args, None);
+        assert_eq!(ran.code, 0, "{args:?}: {}", ran.err);
+        ran.out
+    }
+
+    fn refused(&self, args: &[&str], reason: &str) {
+        let ran = self.run(args, None);
+        assert_eq!((ran.code, ran.out.as_str()), (1, ""), "{args:?}");
+        assert_eq!(ran.err, format!("{FAILED}{reason}"), "{args:?}");
+    }
+}
+
+/// An unknown command line answers Kotlin's usage and leaves the folders uncreated: a typo never makes or upgrades a
+/// database (`database_backup.py`).
+#[test]
+fn an_unknown_command_line_is_refused_and_touches_nothing() {
+    let install = Install::new();
+    let usage = "Usage: wordperch [relay|admin claim|admin recover|admin init-key|agents check|backup create \
+                 <directory>|backup create-with-originals <directory>|backup verify <directory>|backup restore \
+                 <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|backup import-writes \
+                 <writes.json>]";
+    for line in [
+        &["backup", "unknown", "snapshot"][..],
+        &["admin", "claim", "now"],
+        &["help"],
+        &["backup", "create"],
+    ] {
+        install.refused(line, usage);
+    }
+    assert!(!install.state().exists() && !install.root.join("assets").exists());
+}
+
+/// `admin init-key` writes a new owner-only Tink keyset that the server reads, and never replaces one.
+#[test]
+fn init_key_writes_a_new_private_key() {
+    let install = Install::new();
+    let ran = install.run(&["admin", "init-key"], None);
+    assert_eq!(
+        (ran.code, ran.err.as_str()),
+        (
+            1,
+            "WordPerch could not start or run the command: Required value was null."
+        )
+    );
+    let key = install.root.join("key");
+    let ran = install.run(&["admin", "init-key"], Some(&key));
+    assert_eq!((ran.code, ran.out.as_str(), ran.err.as_str()), (0, "", ""));
+    assert_eq!(fs::metadata(&key).unwrap().permissions().mode() & 0o777, 0o600);
+    let first = fs::read(&key).unwrap();
+    wordperch_crypto::tink::Keyset::read(&key).unwrap().aead().unwrap();
+    let ran = install.run(&["admin", "init-key"], Some(&key));
+    assert_eq!((ran.code, ran.err), (1, format!("{FAILED}{}", key.display())));
+    assert_eq!(fs::read(&key).unwrap(), first, "an existing key is kept");
+    assert!(!install.state().exists(), "the key never opens the database");
+}
+
+/// `admin claim` and `admin recover` create and migrate the database first, then print a one-time code, each only
+/// for the state it fits.
+#[test]
+fn claim_and_recover_print_a_code_for_the_state_they_fit() {
+    let install = Install::new();
+    install.refused(
+        &["admin", "recover"],
+        "This installation has no owner. Use admin claim.",
+    );
+    assert!(
+        install.state().join("wordperch.sqlite3").is_file(),
+        "the database was made first"
+    );
+    let code = install.ok(&["admin", "claim"]);
+    assert_eq!(code.len(), 44, "{code:?}");
+    assert!(code.ends_with('\n'));
+    let db = Connection::open(install.state().join("wordperch.sqlite3")).unwrap();
+    db.execute("UPDATE installation SET owner='Fixture Owner'", []).unwrap();
+    install.refused(&["admin", "claim"], "An owner already exists. Use admin recover.");
+    assert_eq!(install.ok(&["admin", "recover"]).trim().len(), 43);
+    let audit: Vec<String> = db
+        .prepare("SELECT action FROM installation_audit ORDER BY id")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(audit, ["claim-issued", "recovery-issued"]);
+}
+
+/// `backup create`, `verify` and `restore` print the same manifest as one JSON line; a restore is a new folder
+/// without the old server's codes; a destination that exists or a damaged snapshot is refused with Kotlin's reason.
+#[test]
+fn backups_are_created_verified_and_restored() {
+    let install = Install::new();
+    install.ok(&["admin", "claim"]);
+    let snapshot = install.root.join("snapshot");
+    let created = install.ok(&["backup", "create", "snapshot"]);
+    assert!(
+        created.starts_with(r#"{"format":1,"schema":"#) && created.ends_with("\"}\n"),
+        "{created}"
+    );
+    assert_eq!(install.ok(&["backup", "verify", snapshot.to_str().unwrap()]), created);
+    install.refused(&["backup", "create", "snapshot"], "Choose a new destination directory.");
+    let restored = install.root.join("restored");
+    assert_eq!(install.ok(&["backup", "restore", "snapshot", "restored"]), created);
+    let db = Connection::open(restored.join("wordperch.sqlite3")).unwrap();
+    let codes: i64 = db
+        .query_row("SELECT count(*) FROM bootstrap_challenge", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(codes, 0, "the restore drops the issued code");
+    install.refused(
+        &["backup", "restore", "snapshot", "restored"],
+        "Choose a new destination directory.",
+    );
+    let mut bytes = fs::read(snapshot.join("wordperch.sqlite3")).unwrap();
+    bytes.extend_from_slice(b"invalid fixture trailer");
+    fs::write(snapshot.join("wordperch.sqlite3"), bytes).unwrap();
+    let damaged = "The database snapshot does not match its checksum manifest.";
+    install.refused(&["backup", "verify", "snapshot"], damaged);
+    install.refused(&["backup", "restore", "snapshot", "rejected"], damaged);
+    assert!(!install.root.join("rejected").exists());
+    install.refused(
+        &["backup", "verify", "nothing-here"],
+        "The snapshot must contain a regular database and manifest.",
+    );
+}
+
+/// `backup create-with-originals` copies the originals the editions name, and the restore brings them back.
+#[test]
+fn a_backup_with_originals_restores_them() {
+    let install = Install::new();
+    install.ok(&["admin", "claim"]);
+    let original = b"Synthetic original for the command line.";
+    let digest = wordperch_store::snapshot::file_digest(&{
+        let path = install.root.join("original");
+        fs::write(&path, original).unwrap();
+        path
+    })
+    .unwrap();
+    fs::create_dir_all(install.root.join("assets/originals")).unwrap();
+    fs::write(install.root.join(format!("assets/originals/{digest}.epub")), original).unwrap();
+    let db = Connection::open(install.state().join("wordperch.sqlite3")).unwrap();
+    db.execute_batch(&format!(
+        "INSERT INTO library_connection(id, generation, base_url) VALUES('synthetic',1,'https://fixture.example');
+         INSERT INTO library_series(id) VALUES('series');
+         INSERT INTO reading_edition(id,series_id,source_sha256,text_version) VALUES('edition','series','{digest}','text-v1');"
+    ))
+    .unwrap();
+    let created = install.ok(&["backup", "create-with-originals", "paired"]);
+    assert!(
+        created.starts_with(r#"{"format":2,"#)
+            && created.ends_with(&format!(
+                "\"originals\":[{{\"sha256\":\"{digest}\",\"bytes\":{}}}]}}\n",
+                original.len()
+            )),
+        "{created}"
+    );
+    assert_eq!(install.ok(&["backup", "restore", "paired", "paired-state"]), created);
+    assert_eq!(
+        fs::read(install.root.join(format!("paired-state/originals/{digest}.epub"))).unwrap(),
+        original
+    );
+    fs::remove_file(install.root.join(format!("assets/originals/{digest}.epub"))).unwrap();
+    install.refused(
+        &["backup", "create-with-originals", "missing"],
+        "A referenced original EPUB is missing or too large.",
+    );
+    assert!(!install.root.join("missing").exists());
+}

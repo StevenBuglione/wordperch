@@ -119,12 +119,15 @@ fn settings_are_refused_with_kotlins_messages_in_its_order() {
     assert_eq!(fails(&mut relay(&set)), failure("Address already in use"));
 }
 
-/// Only `relay` alone is the relay; Kotlin answers any longer command line with its usage until it is retired.
+/// Only `relay` alone is the relay; any longer command line gets Kotlin's usage (slice S2a).
 #[test]
 fn only_relay_alone_runs_here() {
     let (status, stderr) = fails(relay(&[]).arg("now"));
     assert_eq!(status, Some(1));
-    assert!(stderr.contains("WORDPERCH_KOTLIN_SERVER"), "{stderr}");
+    assert!(
+        stderr.contains("WordPerch could not start or run the command: Usage: wordperch [relay|"),
+        "{stderr}"
+    );
 }
 
 /// A running relay, killed when dropped.

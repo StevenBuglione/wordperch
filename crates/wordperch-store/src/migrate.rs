@@ -211,7 +211,7 @@ impl Folders {
 }
 
 /// `..` and `.` removed without reading the file system, as Java's `Path.normalize()` does.
-fn normalized(path: &Path) -> PathBuf {
+pub(crate) fn normalized(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for part in path.components() {
         match part {

@@ -25,7 +25,7 @@ The port is gradual, behind a Rust front door.
 
 ### The front door (M3)
 
-`wordperch` without a command serves; any command (`backup …`, `admin …`) replaces the process with the Kotlin server running it, until M10. `agents check` and `relay` run in Rust since M10 ([slice S2c](#the-relay-slice-s2c), [slice S2d](#agents-check-slice-s2d)). `WORDPERCH_KOTLIN_SERVER` names the Kotlin distribution's `bin/wordperch`. Rust reads the same `WORDPERCH_*` settings as Kotlin: bind address, port, base path and web folder.
+`wordperch` without a command serves. Since M10 the commands run in Rust ([slice S2a](#the-admin-and-backup-commands-slice-s2a), [slice S2c](#the-relay-slice-s2c), [slice S2d](#agents-check-slice-s2d)), except `backup export-since` and `import-writes`, which replace the process with the Kotlin server running them until slice S2b. `WORDPERCH_KOTLIN_SERVER` names the Kotlin distribution's `bin/wordperch`. Rust reads the same `WORDPERCH_*` settings as Kotlin: bind address, port, base path and web folder.
 
 - **What Rust answers.** Rust answers a request only when it can answer exactly as Kotlin does; everything else goes to Kotlin unchanged.
   - Rust answers only `GET` requests without an `Authorization` header, because Kotlin's API-key check runs on every path. From M7, a single `Basic` header under `{base}/opds` is the one exception ([OPDS](#opds-for-reading-apps-slice-s3)).
@@ -550,7 +550,7 @@ Slices 1 to 5 can be built in parallel after P. Slice 6 needs all of them.
 
   A failure is recorded with Kotlin's reasons: `backup_write_failed` for a file error, `backup_check_failed` for a refused check, and `unexpected_error` for a database error. `tests/fixtures/store/backup-manifest-*.json` hold the manifests; `BackupRecoveryTest` checks Kotlin writes them, and the store's tests check Rust does.
 - **Pruning.** Both processes delete finished jobs after a week and failures after a month, at start and hourly. The delete is the same, so running it twice is harmless.
-- **What stays in Kotlin.** The `backup` CLI (`create`, `verify`, `restore`) until M10. The whole-queue `jobs` switch is unused: each kind moves with its own switch.
+- **What stays in Kotlin.** The `backup` commands moved to Rust in M10 ([slice S2a](#the-admin-and-backup-commands-slice-s2a)). The whole-queue `jobs` switch is unused: each kind moves with its own switch.
 - **Comparison mask.** The list an owner's request replies with is read while the runner wakes, in either process, so a new or resumed backup may still wait or already run. `compare::open_backup` masks only a `queued` or `running` backup's state, progress, estimate, actions and start, and only in the scenarios named `a backup…`.
 - **Conformance.** `serve.py` seeds jobs titled `Seeded: …`: a failure of each kind, one two days old of a kind no server runs, and three waiting jobs of that kind. The other scenarios' waits pass them by. `suite/jobs.rs` covers:
   - refusals for nobody, a reader, a cross-site owner, an unknown action and an unavailable one, and the reader and TV routes signed out;
@@ -1785,6 +1785,46 @@ The front door answers the three routes that take a reader's data away or put it
   | Kotlin alone (`--server kotlin --oidc`), before S4 and S5a | 201 of 201 scenarios, 4,753 exchanges, fresh install 2 of 2, 0 contract problems |
   | Kotlin child stopped with `SIGSTOP` | Both imports, a 65-unit book ID, an unknown book and a signed-out `DELETE me` answered in 0.2 to 12 ms. Forgetting a book answered `204` after 30 s: hook `study` tries Kotlin three times, 10 s each, before the rows go |
   | `tools/dev/rust-gate check`, before S4 and S5a | Pass in 483 s: 949 tests |
+
+#### The admin and backup commands (slice S2a)
+
+`admin init-key`, `admin claim`, `admin recover`, `backup create`, `backup create-with-originals`, `backup verify` and `backup restore` run in Rust (`crates/wordperch-server/src/commands.rs`, Kotlin `Main.kt`'s `run`). Only `backup export-since` and `import-writes` still replace the process with the Kotlin server, until slice S2b.
+
+- **No server settings.** The settings are split: serving reads `WORDPERCH_KOTLIN_SERVER` and the server's settings, and `plugins install` reads only the account routes' settings. A command reads only what it needs: the state and assets folders (`Folders::from_env`) and, for `init-key`, `WORDPERCH_KEY_FILE`. This folds in S2c's `relay` and S2d's `agents check`, which had been matched ahead of the settings one at a time. `plugins install` now migrates before it looks at the switches. Its "`…=off` leaves plugins to Kotlin" answers go with the switches in S8 (D7).
+- **Matching.** Command lines are matched as Kotlin matches them: the exact words and number of arguments. Anything else, `help` included (clap's help subcommand is off), gets Kotlin's usage: "WordPerch could not start or run the command: Usage: wordperch […]" on standard error, exit 1, and nothing created. `--help`, `--version` and other flags before the command stay clap's, as before.
+- **Answers.** Kotlin's, byte for byte. The backup commands print the manifest as one line of compact JSON (`Manifest::to_line`, with `originals` left out when empty). `claim` and `recover` print the 43-character code. `init-key` prints nothing. Each failure prints "WordPerch could not start or run the command: …" and exits 1, with Kotlin's reason for every check it makes itself:
+  - the owner states ("An owner already exists. Use admin recover.", "This installation has no owner. Use admin claim.");
+  - `Required value was null.` without a key file, and the bare path of a key file that exists, is missing or isn't allowed (Java's `FileSystemException`);
+  - every snapshot check, and "Choose a new destination directory.";
+  - the newer-schema sentence.
+- **The database.** `claim`, `recover` and `backup create*` create and migrate the database first, as Kotlin's lazy `store` did. `verify` and `restore` never open the live database, and `init-key` never touches it. `wordperch_accounts::owner::issue` writes the code's verifier (15 minutes, no attempts) and the `claim-issued` or `recovery-issued` audit row in one transaction.
+- **Restore** (`wordperch_store::snapshot::restore`). It follows Kotlin's `restoreDatabaseBackup` step for step:
+  1. Verify the snapshot.
+  2. Stage a new folder beside the destination, refusing one that exists.
+  3. Copy the database (owner-only) and check its digest again, then copy the originals and check that they match the manifest.
+  4. Refuse a snapshot that has a migration newer than this build's, with the start's sentence.
+  5. In one transaction, without foreign-key enforcement (Kotlin used plain JDBC), clear the 13 tables of sessions, devices, codes and grants. Also mark unfinished AI runs `unknown`, drop queued card grades and give reviews new IDs, pause metadata schedules and block their running jobs, empty the job queue, and fail study prompt jobs.
+  6. Set `journal_mode=DELETE`, run the integrity and foreign-key checks, and move the folder into place.
+
+  Destinations are made absolute and normalised as Java's `toAbsolutePath().normalize()` does, for `backup create` too.
+- **Both directions.** A snapshot either server writes is verified and restored by the other with the same output. `tests/integration/database_backup.py` checks this with `WORDPERCH_TEST_SERVER=rust` (`crossed`): the plain and with-originals snapshots, every table compared after the restore, and the restored state recovered on both servers. Its `same_refusals` runs nine failing command lines on both and compares the exit codes and messages. With `rust`, the script's own command half now runs on the front door's binary.
+- **Kept differences.**
+  - *Unreadable manifest.* A manifest that isn't valid JSON, or has a field of the wrong type, is refused with "Invalid database backup manifest.", where Kotlin printed kotlinx's parser message.
+  - *File and SQLite errors.* Those outside Kotlin's own checks name the operating system's or SQLite's reason, where Kotlin printed the JDK's or the driver's. A snapshot that can't be staged named a random temporary path in Kotlin, so it was never stable.
+- **Tests.**
+  - `crates/wordperch-server/tests/commands.rs` runs the binary with no server setting: usage refusals that create nothing, `init-key`, `claim` and `recover`, and `backup` create, verify and restore, with and without originals, each with its refusals.
+  - `wordperch-store/tests/snapshot.rs` covers the restore's resets and refusals, an older build refusing a newer snapshot, a schema-48 snapshot with a compact manifest losing its local-model grants, unfinished runs ended as `unknown`, and the one-line manifest.
+  - `continuity.rs` restores the walked database at the newest schema (the last case of `UpgradeContinuityTest`).
+  - `wordperch-accounts` covers issuing codes.
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | `wordperch-store`, `wordperch-server`, `wordperch-accounts`, `wordperch-jobs` | 132 tests pass |
+  | `database_backup.py`, `WORDPERCH_TEST_SERVER=rust` | Pass: the commands on Rust, Kotlin restoring Rust's backups and Rust restoring Kotlin's, 9 refusals alike, the backup jobs (with the child stopped too) |
+  | `database_backup.py` on Kotlin | Pass |
+  | `tools/dev/rust-gate check` | Pass in 1,347 s: 1,010 tests |
+  | `cargo xtask sql-check`, after rebasing onto S1b | Pass: 884 statements, the restore's resets among them |
 
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone ran migrations. Since M10 slice S1 Rust runs them and writes Flyway's history as Flyway does, so the Kotlin server can still reopen the database (`tests/integration/kotlin_reopen.py`).
 

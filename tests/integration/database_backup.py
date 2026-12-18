@@ -1,8 +1,10 @@
 """Exercise installed backup commands against isolated WordPerch state, and backups the owner starts in Admin → Jobs.
 
-The backup jobs run on the server WORDPERCH_TEST_SERVER names (kotlin, the default, or rust: the front door at
-WORDPERCH_RUST_SERVER, which runs backups itself, #267). Each must verify and restore with the installed commands. On
-the front door a backup also runs while its Kotlin child is stopped (SIGSTOP), which shows the front door runs it.
+The commands and backup jobs run on the server WORDPERCH_TEST_SERVER names (kotlin, the default, or rust: the front
+door at WORDPERCH_RUST_SERVER, which runs the `admin` and `backup` commands itself since M10 slice S2a and backups
+itself, #267). Each backup must verify and restore with the installed commands. On the front door a backup also runs
+while its Kotlin child is stopped (SIGSTOP), which shows the front door runs it, and each server's commands restore
+what the other's wrote, with the same answers and refusals, so a rollback either way keeps its backups.
 """
 import json
 from hashlib import sha256
@@ -22,6 +24,10 @@ from kavita_contract import WordPerch  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 BIN = ROOT / "services/server/build/install/wordperch/bin/wordperch"
+KIND = os.environ.get("WORDPERCH_TEST_SERVER", "kotlin")
+RUST = Path(os.environ.get("WORDPERCH_RUST_SERVER", ROOT / "target/release/wordperch"))
+# The installed commands: the front door's own on rust, Kotlin's otherwise.
+CLI = RUST if KIND == "rust" else BIN
 # What a restore clears or rewrites (DatabaseBackup.restore): sessions, devices, the job queue and pending work.
 VOLATILE = {"admin_session", "bootstrap_challenge", "library_replacement_review", "shared_reading_receipt",
             "shared_reading", "voice_bookmark_turn", "display_command_receipt", "display_reader_session",
@@ -37,7 +43,7 @@ def run():
 
         def command(*args, state=active, expected=0):
             env = {**os.environ, "WORDPERCH_STATE_DIR": str(state), "WORDPERCH_ASSETS_DIR": str(directory / "assets")}
-            run = subprocess.run([BIN, *args], env=env, text=True, capture_output=True, timeout=20)
+            run = subprocess.run([CLI, *args], env=env, text=True, capture_output=True, timeout=20)
             assert run.returncode == expected, run.stderr
             return run.stdout.strip().splitlines()[-1] if run.stdout.strip() else ""
 
@@ -153,7 +159,7 @@ def restored_alike(directory: Path, command, live: Path, backup: Path, fingerpri
 
 def jobs():
     """Backups the owner starts in Admin → Jobs, restored with the installed commands."""
-    kind = os.environ.get("WORDPERCH_TEST_SERVER", "kotlin")
+    kind = KIND
     with TemporaryDirectory(prefix="wordperch-backup-job-") as temp:
         directory = Path(temp)
         state, assets, backups = directory / "state", directory / "assets", directory / "backups"
@@ -168,7 +174,7 @@ def jobs():
                "WORDPERCH_PORT": str(port), "WORDPERCH_LOCAL_PORT": str(port)}
 
         def command(*args, expected=0):
-            run = subprocess.run([BIN, *args], env=env, text=True, capture_output=True, timeout=60)
+            run = subprocess.run([CLI, *args], env=env, text=True, capture_output=True, timeout=60)
             assert run.returncode == expected, run.stderr
             return run.stdout.strip().splitlines()[-1] if run.stdout.strip() else ""
         command("admin", "init-key")
@@ -176,9 +182,7 @@ def jobs():
         fingerprint, original = synthetic_original(state, assets)
         server = [BIN]
         if kind == "rust":
-            rust = Path(os.environ.get("WORDPERCH_RUST_SERVER", ROOT / "target/release/wordperch"))
-            assert rust.is_file(), "Set WORDPERCH_RUST_SERVER to the Rust server, or build it (docs/contributing/rust.md)."
-            server, env["WORDPERCH_KOTLIN_SERVER"] = [rust], str(BIN)
+            server, env["WORDPERCH_KOTLIN_SERVER"] = [RUST], str(BIN)
         log = (directory / "server.log").open("w")
         process = subprocess.Popen(server, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -224,6 +228,89 @@ def frozen_kotlin(directory, command, state, backups, rust, original, first):
     print("With its Kotlin child stopped, the front door ran a backup that verified and restored.")
 
 
+def installed(binary: Path, state: Path, assets: Path, *args, expected=0, env=None):
+    """One command of `binary` on that state: its answer's last line, or its refusal's last line on stderr."""
+    env = {**os.environ, **(env or {}), "WORDPERCH_STATE_DIR": str(state), "WORDPERCH_ASSETS_DIR": str(assets)}
+    run = subprocess.run([binary, *map(str, args)], env=env, text=True, capture_output=True, timeout=60)
+    assert run.returncode == expected, (binary, args, run.stderr)
+    stream = run.stdout if expected == 0 else run.stderr
+    assert expected == 0 or run.stdout == "", run.stdout
+    return stream.strip().splitlines()[-1] if stream.strip() else ""
+
+
+def crossed():
+    """Each server's commands verify and restore what the other's wrote, and answer alike, so a rollback either way
+    (to the Kotlin server, or forward to Rust) keeps every backup."""
+    with TemporaryDirectory(prefix="wordperch-backup-crossed-") as temp:
+        directory = Path(temp)
+        for writer, reader in ((RUST, BIN), (BIN, RUST)):
+            name = "rust" if writer == RUST else "kotlin"
+            state, assets = directory / f"{name}-state", directory / f"{name}-assets"
+            installed(writer, state, assets, "admin", "claim")
+            with sqlite3.connect(state / "wordperch.sqlite3") as db:
+                db.execute("UPDATE installation SET owner='Fixture Owner' WHERE singleton=1")
+            fingerprint, original = synthetic_original(state, assets)
+            for create in ("create", "create-with-originals"):
+                snapshot = directory / f"{name}-{create}"
+                made = installed(writer, state, assets, "backup", create, snapshot)
+                # Byte for byte the same answer from both servers.
+                assert made == installed(reader, state, assets, "backup", "verify", snapshot)
+                assert made == installed(writer, state, assets, "backup", "verify", snapshot)
+                target = directory / f"{name}-{create}-restored"
+                assert made == installed(reader, state, assets, "backup", "restore", snapshot, target)
+                if create == "create-with-originals":
+                    assert json.loads(made)["originals"] == [{"sha256": fingerprint, "bytes": len(original)}]
+                    assert (target / "originals" / (fingerprint + ".epub")).read_bytes() == original
+                with sqlite3.connect(state / "wordperch.sqlite3") as a, sqlite3.connect(target / "wordperch.sqlite3") as b:
+                    tables = [t for (t,) in a.execute("SELECT name FROM sqlite_schema WHERE type='table'")]
+                    for table in tables:
+                        if table not in VOLATILE and not table.startswith("sqlite_"):
+                            rows = [sorted(map(repr, db.execute(f'SELECT * FROM "{table}"'))) for db in (a, b)]
+                            assert rows[0] == rows[1], f"{table} differs after {name}'s {create} restored"
+                # The restored state starts on either server.
+                for binary in (reader, writer):
+                    assert len(installed(binary, target, directory / "restored-assets", "admin", "recover")) == 43
+            print(f"The {'Kotlin' if reader == BIN else 'Rust'} commands verified and restored {name}'s backups.")
+
+
+def same_refusals():
+    """Both servers refuse the same command lines with the same reason and exit code, and print the same usage."""
+    with TemporaryDirectory(prefix="wordperch-backup-refusals-") as temp:
+        directory = Path(temp)
+        answers = {}
+        for binary in (BIN, RUST):
+            root = directory / ("kotlin" if binary == BIN else "rust")
+            state, assets = root / "state", root / "assets"
+            root.mkdir()
+            seen = [installed(binary, state, assets, "backup", "unknown", root, expected=1),
+                    installed(binary, state, assets, "admin", "init-key", expected=1),
+                    installed(binary, state, assets, "admin", "recover", expected=1)]
+            installed(binary, state, assets, "admin", "claim")
+            with sqlite3.connect(state / "wordperch.sqlite3") as db:
+                db.execute("UPDATE installation SET owner='Fixture Owner' WHERE singleton=1")
+            seen.append(installed(binary, state, assets, "admin", "claim", expected=1))
+            installed(binary, state, assets, "backup", "create", root / "snapshot")
+            seen += [installed(binary, state, assets, "backup", "create", root / "snapshot", expected=1),
+                     installed(binary, state, assets, "backup", "restore", root / "snapshot", state, expected=1),
+                     installed(binary, state, assets, "backup", "verify", root / "nothing", expected=1)]
+            with (root / "snapshot" / "wordperch.sqlite3").open("ab") as file:
+                file.write(b"invalid fixture trailer")
+            seen.append(installed(binary, state, assets, "backup", "verify", root / "snapshot", expected=1))
+            key = root / "key"
+            assert installed(binary, state, assets, "admin", "init-key", env={"WORDPERCH_KEY_FILE": str(key)}) == ""
+            assert key.stat().st_mode & 0o777 == 0o600
+            seen.append(installed(binary, state, assets, "admin", "init-key", expected=1,
+                                  env={"WORDPERCH_KEY_FILE": str(key)}).replace(str(root), "<root>"))
+            answers[binary] = seen
+        assert answers[BIN] == answers[RUST], (answers[BIN], answers[RUST])
+        print(f"Both servers refused {len(answers[BIN])} command lines alike.")
+
+
 if __name__ == "__main__":
+    if KIND == "rust":
+        assert RUST.is_file(), "Set WORDPERCH_RUST_SERVER to the Rust server, or build it (docs/contributing/rust.md)."
     run()
+    if KIND == "rust":
+        crossed()
+        same_refusals()
     jobs()

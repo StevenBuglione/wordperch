@@ -102,6 +102,74 @@ fn claims_once_then_recovers() {
     assert_eq!(audit, ["owner-established", "recovery-completed"]);
 }
 
+/// `wordperch admin claim|recover` (Kotlin `Store.issue`): a code only for the state it fits, which a claim then
+/// redeems, each issue audited; a new code replaces the last and its attempts.
+#[test]
+fn the_command_issues_codes_a_claim_redeems() {
+    let (_dir, store) = store();
+    let now = 1_000_000;
+    let issue = |recovery| store.write(|tx| owner::issue(tx, recovery, now));
+    assert_eq!(
+        issue(true).unwrap_err().to_string(),
+        "This installation has no owner. Use admin claim."
+    );
+    let first = issue(false).unwrap();
+    assert!(wordperch_accounts::token_shaped(&first), "{first}");
+    assert_eq!(
+        store
+            .write(|tx| owner::claim(tx, &"b".repeat(43), "Owner", now))
+            .unwrap(),
+        Claim::Invalid
+    );
+    let code = issue(false).unwrap();
+    let (expiry, attempts, recovery): (i64, i64, i64) = store
+        .read(|db| {
+            db.query_row("SELECT expiry, attempts, recovery FROM bootstrap_challenge", [], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })
+            .map_err(wordperch_accounts::Error::from)
+        })
+        .unwrap();
+    assert_eq!((expiry, attempts, recovery), (now + 900, 0, 0));
+    assert_eq!(
+        store.write(|tx| owner::claim(tx, &first, "Owner", now)).unwrap(),
+        Claim::Invalid,
+        "the new code replaced the first"
+    );
+    assert!(matches!(
+        store.write(|tx| owner::claim(tx, &code, "Owner", now)).unwrap(),
+        Claim::Success(_)
+    ));
+    assert_eq!(
+        issue(false).unwrap_err().to_string(),
+        "An owner already exists. Use admin recover."
+    );
+    let recovery = issue(true).unwrap();
+    assert!(matches!(
+        store
+            .write(|tx| owner::claim(tx, &recovery, "Ignored", now + 899))
+            .unwrap(),
+        Claim::Success(_)
+    ));
+    let audit: Vec<String> = store
+        .read(|db| {
+            let mut q = db.prepare("SELECT action FROM installation_audit ORDER BY id")?;
+            let rows = q.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            Ok::<_, wordperch_accounts::Error>(rows)
+        })
+        .unwrap();
+    assert_eq!(
+        audit,
+        [
+            "claim-issued",
+            "claim-issued",
+            "owner-established",
+            "recovery-issued",
+            "recovery-completed"
+        ]
+    );
+}
+
 fn reader_with_session(store: &Store, token: &str, expiry: i64) {
     store
         .write(|tx| {

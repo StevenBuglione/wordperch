@@ -38,6 +38,32 @@ pub fn for_session(db: &Connection, token: Option<&str>, now: i64) -> Result<Opt
         .flatten())
 }
 
+/// How long a code from `wordperch admin claim|recover` lasts.
+pub const CODE_SECONDS: i64 = 15 * 60;
+
+/// Issues the one-time code `wordperch admin claim` (`recovery` false) or `admin recover` (true) prints, as Kotlin's
+/// `Store.issue`: it replaces any earlier code, resets the attempts and records the issue in the audit. Claiming needs
+/// an installation without an owner, recovering one with an owner; otherwise the command's message is the error.
+pub fn issue(db: &Transaction<'_>, recovery: bool, now: i64) -> Result<String> {
+    let claimed = name(db)?.is_some();
+    if claimed != recovery {
+        return Err(crate::Error::Internal(if claimed {
+            "An owner already exists. Use admin recover."
+        } else {
+            "This installation has no owner. Use admin claim."
+        }));
+    }
+    let token = secret_token()?;
+    db.execute(
+        "INSERT INTO bootstrap_challenge VALUES(1, ?, ?, 0, ?) \
+         ON CONFLICT(singleton) DO UPDATE SET verifier=excluded.verifier, expiry=excluded.expiry, \
+         recovery=excluded.recovery, attempts=0",
+        params![verifier(&token).as_slice(), now + CODE_SECONDS, recovery],
+    )?;
+    audit(db, if recovery { "recovery-issued" } else { "claim-issued" }, now)?;
+    Ok(token)
+}
+
 /// Claims the installation for `name`, or recovers it, with a code from `wordperch admin claim|recover`.
 pub fn claim(db: &Transaction<'_>, token: &str, name: &str, now: i64) -> Result<Claim> {
     let claimed = self::name(db)?.is_some();
