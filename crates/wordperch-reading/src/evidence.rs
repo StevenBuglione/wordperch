@@ -378,6 +378,33 @@ pub fn acknowledge(
     Ok(ack)
 }
 
+/// `countReadToPlace`: the reader says they've read everything before their saved place in `edition`, so it is saved
+/// as read, section by section up to the place; refused `reading_place_required` without one. The reach after.
+pub fn count_read_to_place(db: &Connection, user: &str, edition: &str) -> Result<ReadingReach> {
+    let place = position::checkpoint(db, user, edition)?.ok_or(Error::Failure("reading_place_required"))?;
+    let hrefs = position::section_hrefs(db, edition)?;
+    let ranges = wordperch_domain::reading::reach::read_to_place::<Error>(
+        &hrefs,
+        Some((place.href.as_str(), place.offset)),
+        |href| evidence_text(db, edition, href),
+    )?;
+    for range in ranges {
+        let text = evidence_text(db, edition, &range.href)?;
+        save_range(
+            db,
+            user,
+            edition,
+            &range.href,
+            &text,
+            ReadRange {
+                start: range.start,
+                end: range.end,
+            },
+        )?;
+    }
+    Ok(confirmed_reach(db, user, edition)?.view())
+}
+
 /// `EvidenceWriter.stop`: ends the lease `epoch` that `session` holds on `edition`, if it does.
 pub fn stop_writer(db: &Connection, user: &str, session: &[u8], edition: &str, epoch: &str) -> Result<()> {
     db.execute(

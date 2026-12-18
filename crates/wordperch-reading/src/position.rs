@@ -220,8 +220,29 @@ pub fn opening(
     Ok(checkpoint::opening_checkpoint(ours, theirs))
 }
 
+/// `openingPlace`: where a TV opens `edition`, the place saved most recently here or in Kavita's reader (with `live`,
+/// Kavita's own reader's place read just now).
+pub fn opening_place(
+    db: &Connection,
+    user: &str,
+    edition: &str,
+    connection: &str,
+    live: Option<&ProgressLocator>,
+) -> Result<Option<kavita::ReadPlace>> {
+    let hrefs = section_hrefs(db, edition)?;
+    let ours = checkpoint(db, user, edition)?.map(|c| kavita::our_place(&c.href, c.offset, c.saved_at.unwrap_or(0)));
+    let theirs = match book_of(db, edition)? {
+        None => None,
+        Some(book) => {
+            let stored = kavita_progress(db, user, connection, &book).ok().flatten();
+            kavita::kavita_place_from(&hrefs, stored.as_ref(), live, |href| section_text(db, edition, href))?
+        }
+    };
+    Ok(kavita::latest_place(ours, theirs))
+}
+
 /// Kavita's synced progress for `user` in `book` (`kavitaProgressFor`): none until their first sync finished.
-fn kavita_progress(db: &Connection, user: &str, connection: &str, book: &str) -> Result<Option<KavitaProgress>> {
+pub fn kavita_progress(db: &Connection, user: &str, connection: &str, book: &str) -> Result<Option<KavitaProgress>> {
     if !sync::ready(db, user, connection)? {
         return Ok(None);
     }

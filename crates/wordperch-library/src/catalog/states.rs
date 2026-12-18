@@ -16,17 +16,41 @@ pub struct BookState {
     pub recency: i64,
 }
 
-/// What the reader's newest edition of a book says (`EditionSummary`), as far as the catalogue needs it.
+/// What the reader's newest edition of a book says (`EditionSummary`).
 #[derive(Debug, Clone)]
 pub struct Summary {
+    pub edition: String,
     pub author: Option<String>,
+    /// The saved place's section, when the reader saved one.
+    pub href: Option<String>,
     pub percent: i32,
     pub checkpoint: bool,
+    pub position: Position,
     pub recency: i64,
+    /// The saved place's offset in `href`, and when it was saved (0 for none, or one saved before times were kept).
+    pub offset: i32,
+    pub saved_at: i64,
 }
 
-/// Each section's href, length and words, in spine order (`sectionWords`).
-fn section_words(db: &Connection, edition: &str) -> rusqlite::Result<Vec<(String, i64)>> {
+/// Sections shorter than this are front or back matter, not chapters (`CHAPTER_MIN_CHARS`).
+pub const CHAPTER_MIN_CHARS: i64 = 1000;
+
+/// Reading time at a steady pace of about 250 words a minute (`minutesFor`).
+pub fn minutes_for(chars: i64) -> i32 {
+    i32::try_from((chars + 1499) / 1500).unwrap_or(i32::MAX)
+}
+
+/// One section of an edition as `sectionWords` measures it: its length in characters and its words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SectionWords {
+    pub href: String,
+    pub length: i64,
+    pub words: i64,
+}
+
+/// Each section's href, length and words, in spine order (`sectionWords`). A word is counted at each space, line
+/// break or tab after the first, as SQLite counts it.
+pub fn section_words(db: &Connection, edition: &str) -> rusqlite::Result<Vec<SectionWords>> {
     db.prepare(
         "SELECT href, LENGTH(text),
         CASE WHEN LENGTH(t) = 0 THEN 0 ELSE 1 + LENGTH(t) - LENGTH(REPLACE(REPLACE(REPLACE(t, ' ', ''), char(10), ''), char(9), '')) END
@@ -34,34 +58,90 @@ fn section_words(db: &Connection, edition: &str) -> rusqlite::Result<Vec<(String
         ORDER BY r",
     )?
     .query_map([edition], |r| {
-        Ok((
-            r.get::<_, String>(0)?,
-            r.get::<_, Option<i64>>(1)?.unwrap_or(0).max(0),
-        ))
+        Ok(SectionWords {
+            href: r.get(0)?,
+            length: r.get::<_, Option<i64>>(1)?.unwrap_or(0).max(0),
+            words: r.get::<_, Option<i64>>(2)?.unwrap_or(0).max(0),
+        })
     })?
     .collect()
 }
 
-/// How far into `edition` a place is, in percent (`readingPosition(...).percent`).
-fn percent(db: &Connection, edition: &str, href: Option<&str>, offset: i64) -> rusqlite::Result<i32> {
-    let sections = section_words(db, edition)?;
-    let total: i64 = sections.iter().map(|s| s.1).sum();
-    let Some(href) = href.filter(|h| sections.iter().any(|s| s.0 == *h)) else {
-        return Ok(0);
+/// Where a place sits in an edition (`ReadingPosition`): percent, chapter, and time and words left.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Position {
+    pub percent: i32,
+    pub chapter: Option<i32>,
+    pub chapters: i32,
+    pub minutes_left: i32,
+    pub minutes: i32,
+    pub words_left: i32,
+    pub words: i32,
+}
+
+/// Kotlin's `Long.toInt()`: the low 32 bits.
+#[expect(clippy::cast_possible_truncation, reason = "Kotlin's Long.toInt")]
+const fn int(value: i64) -> i32 {
+    value as i32
+}
+
+fn count(n: usize) -> i32 {
+    i32::try_from(n).unwrap_or(i32::MAX)
+}
+
+/// `readingPosition`: where `href` at `offset` sits in `edition`. A place in no section of it is the start.
+pub fn position(db: &Connection, edition: &str, href: Option<&str>, offset: i32) -> rusqlite::Result<Position> {
+    Ok(position_in(&section_words(db, edition)?, href, offset))
+}
+
+/// [`position`] over sections already read.
+pub fn position_in(sections: &[SectionWords], href: Option<&str>, offset: i32) -> Position {
+    let total: i64 = sections.iter().map(|s| s.length).sum();
+    let words: i64 = sections.iter().map(|s| s.words).sum();
+    let chapters = count(sections.iter().filter(|s| s.length >= CHAPTER_MIN_CHARS).count());
+    let Some(href) = href.filter(|h| sections.iter().any(|s| s.href == *h)) else {
+        return Position {
+            percent: 0,
+            chapter: None,
+            chapters,
+            minutes_left: minutes_for(total),
+            minutes: minutes_for(total),
+            words_left: int(words),
+            words: int(words),
+        };
     };
-    let mut read = 0;
-    for (h, length) in &sections {
-        if h == href {
-            read += offset.clamp(0, *length);
+    let (mut read, mut words_read, mut chapter) = (0_i64, 0_i64, 0_i32);
+    for section in sections {
+        if section.length >= CHAPTER_MIN_CHARS {
+            chapter += 1;
+        }
+        if section.href == href {
+            let into = i64::from(offset).clamp(0, section.length);
+            read += into;
+            if section.length > 0 {
+                words_read += section.words * into / section.length;
+            }
             break;
         }
-        read += length;
+        read += section.length;
+        words_read += section.words;
     }
-    if total <= 0 {
-        let index = sections.iter().position(|s| s.0 == href).unwrap_or(0);
-        return Ok(i32::try_from(index * 100 / sections.len()).unwrap_or(0));
+    // A scanned PDF has pages but no text: how far in is how many of its pages come before this one (#124).
+    let percent = if total <= 0 {
+        let index = sections.iter().position(|s| s.href == href).unwrap_or(0);
+        count(index * 100 / sections.len())
+    } else {
+        int(read * 100 / total).clamp(0, 100)
+    };
+    Position {
+        percent,
+        chapter: Some(chapter.max(1)),
+        chapters,
+        minutes_left: minutes_for(total - read),
+        minutes: minutes_for(total),
+        words_left: int(words - words_read).max(0),
+        words: int(words),
     }
-    Ok(i32::try_from((read * 100 / total).clamp(0, 100)).unwrap_or(0))
 }
 
 /// The first creator in an edition's metadata, as Kotlin's lenient JSON reads it.
@@ -76,7 +156,7 @@ fn first_creator(fields: Option<&str>) -> Option<String> {
 }
 
 /// An edition with its metadata, and where the reader is in it.
-type Edition = (String, Option<String>, Option<String>, Option<i64>);
+type Edition = (String, Option<String>, Option<String>, Option<i32>, Option<i64>);
 
 /// For each of `books`, the reader's edition with a saved place, else the newest (`loadEditionSummaries`).
 pub fn summaries(db: &Connection, principal: &str, books: &[String]) -> rusqlite::Result<HashMap<String, Summary>> {
@@ -94,14 +174,15 @@ pub fn summaries(db: &Connection, principal: &str, books: &[String]) -> rusqlite
             LIMIT 1
         ",
                 params![principal, book],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
             )
             .optional()?;
-        let Some((edition, fields, href, offset)) = edition else {
+        let Some((edition, fields, href, offset, saved_at)) = edition else {
             continue;
         };
         let offset = if href.is_some() { offset.unwrap_or(0) } else { 0 };
-        let percent = percent(db, &edition, href.as_deref(), offset)?;
+        let saved_at = if href.is_some() { saved_at.unwrap_or(0) } else { 0 };
+        let position = position(db, &edition, href.as_deref(), offset)?;
         let recency = if href.is_none() {
             0
         } else {
@@ -115,9 +196,14 @@ pub fn summaries(db: &Connection, principal: &str, books: &[String]) -> rusqlite
             book.clone(),
             Summary {
                 author: first_creator(fields.as_deref()),
-                percent,
+                percent: position.percent,
                 checkpoint: href.is_some(),
+                position,
                 recency,
+                edition,
+                href,
+                offset,
+                saved_at,
             },
         );
     }

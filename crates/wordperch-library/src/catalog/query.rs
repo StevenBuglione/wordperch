@@ -121,6 +121,11 @@ pub struct Book {
     pub summary: Option<String>,
     pub genres: Vec<String>,
     pub year: Option<i32>,
+    pub language: Option<String>,
+    pub isbn: Option<String>,
+    /// The words and pages Kavita counted, 0 when it didn't.
+    pub word_count: i64,
+    pub pages: i32,
     /// The series' name, for a series of more than one book.
     pub series_name: Option<String>,
     pub series_books: i64,
@@ -167,6 +172,10 @@ fn read_book(r: &Row<'_>, age: usize) -> rusqlite::Result<Book> {
         summary: summary.map(|s| text::plain_text(&s)).filter(|s| !kotlin::is_blank(s)),
         genres: strings(r.get(7)?),
         year: r.get(8)?,
+        language: r.get(9)?,
+        isbn: r.get(10)?,
+        word_count: r.get::<_, Option<i64>>(11)?.unwrap_or(0),
+        pages: r.get::<_, Option<i32>>(12)?.unwrap_or(0),
         series_name: if count > 1 { Some(r.get(15)?) } else { None },
         series_books: count,
         library_id: qualify(&r.get::<_, String>(17)?),
