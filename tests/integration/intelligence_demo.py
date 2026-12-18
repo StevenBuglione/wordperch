@@ -764,7 +764,8 @@ def abandon_jobs(state, book):
             visibility,provider_profile,state,fence,lease_until,created_at,updated_at)
             VALUES(?,?,?,?,?,'chapter_summary','en','private','removed','running','old-chapter',?,?,?)""",
             (chapter, batch, owner, book, edition, now - 1, now - 1500, now - 1400))
-        db.executemany("""INSERT INTO ai_operation VALUES(?,?,?,?,'removed','local',?,?,?)""", [
+        db.executemany("""INSERT INTO ai_operation(principal_id,id,book_id,task,model,destination,state,started_at,
+            finished_at) VALUES(?,?,?,?,'removed','local',?,?,?)""", [
             (owner, study, book, "study_prompt", "started", now - 1400, None),
             (owner, chapter, book, "chapter_summary", "started", now - 1400, None),
             (owner, str(uuid4()), book, "explain", "completed", now - 1500, now - 1498),

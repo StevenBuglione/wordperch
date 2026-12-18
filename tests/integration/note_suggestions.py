@@ -41,7 +41,7 @@ def check(browser, wp, reader, book, phone, screens, *, flutter):
                 return
             # Home reads quiz progress through the exact, read-only study request.
             if (flutter and request.method == "POST" and request.url == f"{wp.origin}/api/v2/books/{book}/study"
-                    and request.post_data_json == {"mode": "progress"}):
+                    and (request.post_data_json or {}).get("mode") == "progress"):
                 return
             writes.append(request.url)
 

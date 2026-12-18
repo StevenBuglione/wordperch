@@ -11,6 +11,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from flutter_reader import accessible
 import intelligence_demo as demo
 from tv_study import CHAPTER, EXPLANATION, RECAP, seed
 
@@ -111,6 +112,8 @@ def exercise(browser, wp, reader, out, sizes, *, touch=True, citation_only=False
         page.on("pageerror", lambda e: errors.append(e.name))
         page.on("request", lambda r: requests.append(r.method) if "/intelligence/" in r.url else None)
         page.goto(wp.origin + "/reader/#/")
+        # Flutter builds its accessibility tree, which every check below reads, only once asked to.
+        accessible(page)
 
         def capture(name):
             if out:
@@ -287,6 +290,7 @@ def check_book_privacy(page, wp, reader, book, capture):
     changes = []
     page.on("request", lambda r: changes.append(r) if r.method == "PUT" and r.url.endswith(path) else None)
     page.reload()
+    accessible(page)
     page.get_by_role("heading", name=EXPLANATION, exact=True).wait_for()
     page.wait_for_timeout(350)
     activate(page.get_by_role("tab", name="Explain", exact=True))
