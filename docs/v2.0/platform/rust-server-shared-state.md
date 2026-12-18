@@ -169,6 +169,8 @@ The cut-over (slice 9) moves S20, S21, S22, S24, S26 and S28 to the front door t
 
 Kotlin's `plugins` switch (slice 0, #269) covers S29, the plugins' schedules and their hook deliveries. With it set, Kotlin builds no plugin host: it loads, watches and runs no plugin and touches no plugin file, serves no plugin route, lists no plugin assistant in its providers and delivers to no hook. Kotlin refuses to start with `plugins` but not `automations`, since its round would then mark every hook "The plugin isn't running." while the front door's host runs it. The front door doesn't set it yet; the cut-over sets both. The `plugins` scope of `POST /internal/invalidate` then does nothing.
 
+The registries (slice 3) keep no state in memory: `wordperch_plugins::registry::Registries` reads `plugin_registry`, `plugin_registry_key`, `plugin_registry_install` and `plugin_reader_choice` on every call and writes the same rows Kotlin does, `permissions_json` sorted the same way, so the two servers can't disagree about a registry, an origin or a reader's choice. Nothing calls it until the plugin routes move.
+
 ## Checked, with no state to share
 
 These read the database on every use: reader sessions, owner sessions, paired TVs and pairing codes, API keys, agent tokens, reading-app passwords, reader permissions, group permissions, sign-in emails, the owner claim's attempt count, pending provider sign-ins, server settings, plugin storage, AI usage limits, and the study and metadata job claims.

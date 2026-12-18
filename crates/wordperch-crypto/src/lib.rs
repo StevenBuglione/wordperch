@@ -12,7 +12,7 @@
 //!
 //! - [`webpush`]: Web Push message encryption and VAPID signing.
 //!
-//! Still to come, with the routes that need them: ed25519 plugin signatures (M9). The study-operation HMAC in `StudyOperations.kt` uses a key made fresh in each process, so it needs
+//! Plugin package signatures (ed25519) are checked in `wordperch_plugins::signing` (M9). The study-operation HMAC in `StudyOperations.kt` uses a key made fresh in each process, so it needs
 //! no compatibility.
 //!
 //! `tests/fixtures/crypto/vectors.json` holds vectors made by the Kotlin code with a throwaway key, and Rust-made

@@ -4422,9 +4422,22 @@ dependencies = [
 name = "wordperch-plugins"
 version = "0.0.0"
 dependencies = [
+ "base64 0.23.1",
+ "reqwest",
+ "ring",
+ "rustls",
+ "serde",
+ "serde_json",
  "sha2 0.11.3",
+ "tempfile",
+ "thiserror",
  "tokio",
  "wasmtime",
+ "webpki-roots",
+ "wordperch-crypto",
+ "wordperch-domain",
+ "wordperch-store",
+ "wordperch-testkit",
  "workspace-hack",
 ]
 

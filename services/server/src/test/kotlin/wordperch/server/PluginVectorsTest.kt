@@ -127,7 +127,9 @@ class PluginVectorsTest {
 
     /**
      * ed25519 as [PluginSignatures.verify] decides it (R5): a package signature by RFC 8032's first test key, and the
-     * cases a stricter verifier may decide differently. `jdkAccepts` is the JDK's answer; ring's may only be stricter.
+     * cases a stricter verifier may decide differently. `jdkAccepts` is the JDK's answer. `rustAccepts` is what the Rust
+     * host's `wordperch_plugins::signing` must answer: the JDK's, except where Rust is stricter by design (a 65-byte
+     * signature, a small-order key), as `docs/v2.0/platform/plugin-publishing.md` records.
      */
     @Test fun `plugin signatures verify as the JDK decides`() {
         val seed = hex.parseHex(RFC8032_SEED)
@@ -155,9 +157,9 @@ class PluginVectorsTest {
                 case("another package digest", public, sha256.replaceRange(0, 1, if (sha256[0] == '0') "1" else "0"), signature)
                 case("the digest in capitals", public, sha256.uppercase(), signature)
                 case("a 63-byte signature", public, sha256, signature.copyOf(63))
-                case("a 65-byte signature", public, sha256, signature + byteArrayOf(0))
+                case("a 65-byte signature", public, sha256, signature + byteArrayOf(0), rustAccepts = false)
                 case("a non-canonical S (S + L)", public, sha256, signature.copyOfRange(0, 32) + addOrder(signature.copyOfRange(32, 64)))
-                case("the identity as key, R = identity, S = 0", identity, sha256, identity + ByteArray(32))
+                case("the identity as key, R = identity, S = 0", identity, sha256, identity + ByteArray(32), rustAccepts = false)
                 case("a point of order 2 as key, R = identity, S = 0", orderTwo, sha256, identity + ByteArray(32))
                 case("a 31-byte key", public.copyOf(31), sha256, signature)
             }
@@ -166,10 +168,14 @@ class PluginVectorsTest {
         check("crypto/plugin-signatures.json", vectors)
     }
 
-    private fun kotlinx.serialization.json.JsonArrayBuilder.case(name: String, key: ByteArray, sha256: String, signature: ByteArray) {
+    /** One case; [rustAccepts] is false only where the Rust host refuses what the JDK accepts (R5). */
+    private fun kotlinx.serialization.json.JsonArrayBuilder.case(
+        name: String, key: ByteArray, sha256: String, signature: ByteArray, rustAccepts: Boolean? = null,
+    ) {
+        val jdk = PluginSignatures.verify(key, sha256, signature)
         addJsonObject {
             put("name", name); put("publicKey", b64.encodeToString(key)); put("sha256", sha256)
-            put("signature", b64.encodeToString(signature)); put("jdkAccepts", PluginSignatures.verify(key, sha256, signature))
+            put("signature", b64.encodeToString(signature)); put("jdkAccepts", jdk); put("rustAccepts", rustAccepts ?: jdk)
         }
     }
 

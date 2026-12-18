@@ -15,8 +15,23 @@ workspace = true
 # precompiled cache needs the unsafe Component::deserialize), `wat`, `pooling-allocator` or WASI: plugins import only
 # wordperch:plugin/* and are compiled when installed and at start.
 wasmtime = { version = "=51.0.2", default-features = false, features = ["async", "component-model", "cranelift", "runtime", "std"] }
+# Registries and package signatures (slice 3): ed25519 from ring, which rustls already brings (no OpenSSL or aws-lc).
+base64 = "0.23"
+reqwest.workspace = true
+ring = "0.17"
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+thiserror.workspace = true
+tokio = { version = "1", features = ["rt"] }
+webpki-roots.workspace = true
+wordperch-crypto = { path = "../wordperch-crypto" }
+wordperch-domain = { path = "../wordperch-domain" }
+wordperch-store = { path = "../wordperch-store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-sha2 = "0.11"
+tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+wordperch-testkit = { path = "../wordperch-testkit" }

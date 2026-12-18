@@ -55,6 +55,21 @@ java tools/plugins/SignPluginPackage.java sign publisher.key word-lookup-2.0.0.j
 
 It prints the `package` and `signature` parts of the index entry. The signed message is the UTF-8 text `wordperch-plugin-package-v1:` followed by the package's SHA-256 in lowercase hex. You can sign with any ed25519 tool that signs that exact message. Sign the final bytes you upload: any change after signing, even re-zipping, makes WordPerch refuse the package.
 
+### What WordPerch checks in a signature
+
+A signature is 64 bytes of ed25519 over that exact message, by a key the owner added for your registry, and nothing else verifies. The Rust plugin host (#269) is stricter than the Java server in two cases that no real key or signature can produce, so a package signed with any ed25519 tool is unaffected:
+
+| Case | Java server | Rust server |
+| --- | --- | --- |
+| A signature longer than 64 bytes, such as 65 | accepted (the extra byte was ignored) | refused |
+| A public key of small order, such as the identity point, with any signature | the identity key was accepted with a signature of the identity point and zero | refused |
+| A signature whose S isn't reduced (S + L) | refused | refused |
+| A signature shorter than 64 bytes | refused | refused |
+| A key of order 2 | refused | refused |
+| The digest written in capitals | accepted (the message uses the lowercase digest) | accepted |
+
+`tests/fixtures/crypto/plugin-signatures.json` records each case with RFC 8032's published test key.
+
 ## 4. Write the index
 
 ```json
