@@ -484,7 +484,7 @@ def fallback_rows(state: Path):
     it with Ktor's reply to an exception no handler takes (`suite::fallback`, #270)."""
     now = int(time.time())
     with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
-        (reader,) = db.execute("SELECT id FROM library_reader").fetchone()
+        (reader,) = db.execute("SELECT id FROM library_reader WHERE name='reader'").fetchone()
         db.execute("INSERT INTO ai_thread(id, principal_id, title, mode, archived, created_at, updated_at)"
                    " VALUES(?, ?, 'Unreadable', 'ask', 1, ?, ?)", (FALLBACK(1), reader, now, now))
         db.execute("INSERT INTO ai_message(id, thread_id, principal_id, role, parts, created_at, seq)"
