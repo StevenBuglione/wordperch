@@ -1422,6 +1422,61 @@ Built dark behind a new front-door setting, `WORDPERCH_RUST_PLUGINS` (`on` or `o
   | `wordperch-notify` unit tests | Every outcome text against a stand-in (the 200 cut on a surrogate pair, no host), tests, offers per reader, the built-in targets' JSON |
   | `wordperch-server` unit tests | `kotlin_off` adds `automations` and `plugins` only with plugins on and routes on; the plugins folder as Kotlin reads it |
 
+#### The contract kits (slice 8)
+
+The Kotlin contract kits are ported to Rust, case for case, and pass on Kavita, on M8's providers and on the two WebAssembly contract components. They are M9's done-when. Nothing in the server changes and no route moves. Every run uses stand-ins only: no account, no live provider, no agent program, no network beyond loopback.
+
+- **The library seam** (`wordperch-library-protocol::provider`). `LibraryProvider` is Kotlin's interface: `kind`, `capabilities`, the 15 calls with `PageRequest`, `LibraryFailure` codes and a `ContentSink`. It is implemented by:
+  - `wordperch-kavita` (`provider.rs`, `browse.rs`). `download` now shares its fetch with a streaming `content`, checks the size limit on every 32 KiB part, and doesn't flush a file it refuses as `incomplete_epub`.
+  - `wordperch_plugins::library_provider::WasmLibraryProvider`, a component of the test-only `library-plugin` world. It runs on the host's engine with its deadline, fuel and 16 MiB memory. A trap answers `upstream_contract`; running out of time or fuel answers `upstream_unavailable` and starts a fresh instance.
+
+  `library_provider` is its own module. Nothing wires it into the host's `Library` seam, which slice 6 owns, and Rust opens no library from a plugin until #209.
+- **The kits** (`wordperch-testkit`):
+  - `library::` (`library_contract!`, 19 checks) has the contract's library data, `FakeKavita`, an in-memory provider and the contract's upstream for the component.
+  - `provider::` is behind the `provider-contract` feature, so only the crates that run it build `wordperch-intelligence` into the testkit:
+    - `contract` (`provider_contract!`, 20 checks);
+    - `modality` (`speech_contract!`, `transcription_contract!` and `image_description_contract!`: 7 shared checks plus 2 each, 13 in all);
+    - `voice` (`realtime_voice_contract!` 4 and `action_contract!` 4, 8 in all);
+    - `declaration`, Kotlin's `ProviderDeclaration` with every `problems()` rule;
+    - `watch`, the secrets check;
+    - `adapter`, a server `AccountProvider` with its whole declaration;
+    - `fake` and `standin`, Kotlin's `FakeProvider` and modality stand-ins.
+
+  Each macro writes one `#[tokio::test]` per check, and after each check no code, key or token may appear in a log, a failure or a result.
+- **The whole declaration.** The server's `providers::Declaration` keeps only what its routes show. The contract needs the whole one, so each M8 subject restates its Kotlin `DECLARATION`. `Adapter::new` refuses the restatement unless id, label, recipient, payer, cost, data handling, tasks, monogram and `via` agree with what the server shows.
+- **Steering.** A subject drives each steered check (count, ungrounded, limited, interrupted, revoked), or waives it with a reason of at least 12 characters, as in Kotlin. The waivers are Kotlin's, word for word:
+  - Claude: limited ("Claude Code picks its model inside the program, which reports no output limit before a task starts") and interrupted.
+  - Codex: the same two, for its turns.
+
+  OpenCode and the WebAssembly Hello Provider drive every steer.
+- **By design.**
+  - The secrets check watches `tracing` events and span fields. Kotlin also captured standard output, but the workspace forbids printing.
+  - Kotlin's `cancelAndJoin` waits for a cancelled task's cleanup, while Rust drops the future at once. After a cancel, the kit retries for up to 5 s while the provider answers `unavailable`, because Codex frees the reader's step only when its teardown ends.
+  - Kotlin threw from request constructors; here a modality request built from bad input is an `Invalid` error.
+  - The fake engine (`testkit::engine`) gained stand-in programs that answer each line a container reads, and transcripts that end a moment after their last output. These drive Claude's one-code login, OpenCode's relay formats and Codex's device sign-in.
+- **Not ported, and why.**
+  - `LibraryProviderFlowTest`: Rust's `Library` reaches Kavita directly (#209), so it maps to the kit's Kavita run.
+  - The Chicory (interpreted) variant of `WasmLibraryProviderTest` and its "Wasm off unless told" switch: the host has one engine and no such switch.
+  - OpenRouter on its own: Rust never builds OpenRouter's in-process run (#157). Its key sign-in, pre-send checks and generation record run through the OpenCode subject.
+  - Ollama and OpenAI-key providers: not ported in M8.
+  - Speech, transcription and image description on a server provider: no provider implements them, in Rust or in Kotlin. The "image" code in Claude and Codex is about container images.
+  - Live voice and actions on Talk (`CodexProvider::voice`): Talk's events name no turn, and it takes no language, model or offered actions. It has no `Ended` event or session count. Its only stand-in is a fixed App Server transcript, so it can't answer the speech a check plays. Kotlin's `CodexProvider` didn't implement the voice interface either.
+- **Results.** Counts are checks passing out of the kit's total.
+
+  | Kit | Implementation | Passing |
+  | --- | --- | --- |
+  | Library (19) | In-memory, every capability; minimal; text ids | 19/19 each |
+  | Library (19) | Kavita on `FakeKavita` (`wordperch-kavita` `tests/library_contract.rs`) | 19/19 |
+  | Library (19) | `hello-library-contract` (`wordperch-plugins` `tests/library_contract.rs`), plus 2 of `WasmLibraryProviderTest` | 19/19 + 2 |
+  | Provider (20) | `FakeProvider`, household fake, account-models fake | 20/20 each |
+  | Provider (20) | Claude, Codex, OpenCode on their stand-ins (`wordperch-intelligence` `tests/provider_contract.rs`) | 20/20 each; Claude and Codex waive 2 steers |
+  | Provider (20) | `hello-provider-contract` (`wordperch-plugins` `tests/provider_contract.rs`), plus Kotlin's unreachable-model test | 20/20 + 1 |
+  | Modality (13) | Speech, transcription and figures stand-ins (7 + 2 each) | 9/9 each |
+  | Voice (8) | Voice stand-in, and with the bookmark action (7 shared + 4 live) | 11/11 each |
+  | Voice (8) | Bookmark-action stand-in (actions) | 4/4 |
+
+  `tools/dev/rust-gate check` passes in 214 s: format, boundaries, contract, Dart client, clippy, 906 tests (3 skipped), doctests, dependencies, guests, guest packages, the plugin kit and workspace-hack.
+
 #### The plugin kit and author docs (slice 9)
 
 The plugin kit makes WebAssembly plugins, and the author docs describe plugin API 2. Nothing in the server changes and no route moves.
