@@ -446,7 +446,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
         "WORDPERCH_PUBLIC_ORIGIN": "",
         "WORDPERCH_KAVITA_CA_FILE": str(ca_file) if ca_file else "",
     }
-    # The server WORDPERCH_TEST_SERVER names (#270): Rust's own commands, with the Kotlin server as its child until S8.
+    # The server WORDPERCH_TEST_SERVER names (#270).
     executable = installed_server(env)
     subprocess.run([str(executable), "admin", "init-key"], check=True, env=env)
     code = subprocess.check_output([str(executable), "admin", "claim"], text=True, env=env).strip()

@@ -37,7 +37,7 @@ The descriptor (JSON):
 `plugin_fixtures` names each plugin fixture's builds that exist (#269), null where one doesn't: the JAR Kotlin loads
 (plugins/testing/<name>, built by Gradle's `:plugins:testing:<name>:jar`) and its WebAssembly twin the front door loads
 (plugins/fixtures/<name>, committed). A scenario installs the one its server runs: each server's `plugins` is `wasm`
-when the front door runs plugins (unless `WORDPERCH_RUST_PLUGINS=off`), else `jar`.
+for the Rust server, `jar` for the archived Kotlin one.
 startup_ms runs from starting the process to its first ready health check. `reader` is the prepared reader's Kavita
 account; `other` is a second account that is not a reader yet; `third` is a reader whose first catalogue sync is
 held back (live_reader), so their library is always listed live. Kavita's login trades any one's username and
@@ -72,7 +72,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flutter_contract import reading_server  # noqa: E402
-from intelligence_demo import KAVITA_ACCOUNTS, stop  # noqa: E402
+from intelligence_demo import KAVITA_ACCOUNTS, binary, stop  # noqa: E402
 from kavita_contract import WordPerch  # noqa: E402
 from oidc_provider import TestProvider  # noqa: E402
 from receivers import Receivers  # noqa: E402
@@ -97,30 +97,14 @@ def own_temp(env):
 
 def server_for(kind, kotlin, env):
     """The executable and environment that run a server of [kind] on a prepared state copy. [kotlin] is the packaged
-    Kotlin server: run alone, or as the Rust server's child until slice S8."""
+    archived Kotlin server, for comparisons."""
     env = own_temp(env)
-    if kind == "kotlin":
-        env.pop("WORDPERCH_KOTLIN_SERVER", None)
-        return kotlin, env
-    rust = rust_server()
-    env["WORDPERCH_KOTLIN_SERVER"] = str(kotlin)
-    # `off` gives every route back to Kotlin, for checking that the front door alone changes nothing.
-    if routes := os.environ.get("WORDPERCH_RUST_ROUTES"):
-        env["WORDPERCH_RUST_ROUTES"] = routes
-    # `off` gives Intelligence back to Kotlin (#268); unset, the front door runs it, as it does by default since S9.
-    if intelligence := os.environ.get("WORDPERCH_RUST_INTELLIGENCE"):
-        env["WORDPERCH_RUST_INTELLIGENCE"] = intelligence
-    # `off` gives plugins, their routes and hooks, and the JARs back to Kotlin (#269); unset, the front door runs the
-    # WebAssembly plugins, as it does by default since the cut-over (M9 slice 10).
-    if plugins := os.environ.get("WORDPERCH_RUST_PLUGINS"):
-        env["WORDPERCH_RUST_PLUGINS"] = plugins
-    return rust, env
+    return (kotlin if kind == "kotlin" else rust_server()), env
 
 
 def plugin_build(kind):
-    """Which plugin package a server of [kind] installs: `wasm` where the front door runs plugins, else `jar`."""
-    runs = os.environ.get("WORDPERCH_RUST_PLUGINS") != "off" and os.environ.get("WORDPERCH_RUST_ROUTES") != "off"
-    return "wasm" if kind == "rust" and runs else "jar"
+    """Which plugin package a server of [kind] installs: `wasm` for Rust, `jar` for the archived Kotlin server."""
+    return "wasm" if kind == "rust" else "jar"
 
 
 def ready(wp, process, seconds=120):
@@ -701,7 +685,7 @@ def main():
         receivers = Receivers().start()
         env.update(receivers.env())
         fresh, fresh_env, fresh_owner = fresh_install(wp.server, env, tmp)
-        kotlin = wp.kotlin
+        kotlin = (wp.kotlin or binary(tmp / "kotlin-server", "services/server", "wordperch")) if "kotlin" in kinds else None
         plans, fresh_plans = plan(kinds, tmp, env), plan(kinds, fresh, fresh_env)
         processes = []
         provider = TestProvider().start() if arg.oidc else None

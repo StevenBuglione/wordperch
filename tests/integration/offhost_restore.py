@@ -10,8 +10,8 @@ For a Flutter recovery rehearsal on the same Linux host, with the pinned image a
     tools/dev/flutter-reader
     python3 -I tests/integration/offhost_restore.py local --flutter
 
-The server is the one WORDPERCH_TEST_SERVER names (tests/integration/servers.py): the Rust server by default, packaged
-with the Kotlin server it runs as its child until M10 slice S8, or the Kotlin server alone. A Rust build from a Nix
+The server is the one WORDPERCH_TEST_SERVER names (tests/integration/servers.py): the Rust server by default, or the
+archived Kotlin server. A Rust build from a Nix
 shell links against the Nix store, so `rehearse` needs a target with the same store paths (or a `nix build`).
 
 `rehearse` builds the source side on this computer: the pinned stock Kavita in Docker with two
@@ -313,9 +313,9 @@ def build_source(work, bundle, kavita_port, media_path, *, flutter=False):
 
     kotlin = ROOT / "services/server/build/install/wordperch"
     web = fixture.reader_distribution(flutter=flutter)
-    if not (kotlin / "bin/wordperch").exists():
+    if servers.server_kind() == "kotlin" and not (kotlin / "bin/wordperch").exists():
         sys.exit("Build first: tools/dev/gradlew :services:server:installDist")
-    if not os.environ.get("JAVA_HOME") and not shutil.which("java"):
+    if servers.server_kind() == "kotlin" and not os.environ.get("JAVA_HOME") and not shutil.which("java"):
         sys.exit("The server needs Java 17: set JAVA_HOME, or on NixOS run under `nix shell nixpkgs#jdk17 -c`.")
     started = time.monotonic()
     install = servers.packaged_server(work / "server", kotlin)

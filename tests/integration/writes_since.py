@@ -5,7 +5,7 @@
     nix shell nixpkgs#jdk17 -c python3 -I tests/integration/writes_since.py
 
 Since M10 slice S2b the `wordperch` binary runs both commands itself (wordperch_store::writes), with no server
-settings and without the Kotlin child. This replays the rollback of Kotlin's WritesSinceTest on disposable installs
+settings. This replays the rollback of Kotlin's WritesSinceTest on disposable installs
 in a temporary folder, with synthetic readers and no library, account or network: readers write on a server after
 its snapshot (Kotlin's `backup create`); four copies are restored from that snapshot (Kotlin's `backup restore`) and
 written to again; then each server exports, and each export is imported by each server.

@@ -5,9 +5,9 @@
     python3 -I tests/integration/server_image.py --kind kotlin --revision 00275a34   # an older Kotlin build
 
 It prints the local tag it made, for upgrade_restore.py, portable_restore.py and flutter_container.py. The base is the
-Nix image (`nix build .#wordperch-image-kotlin-child`, decision D10): the Rust server with a shell, the CA bundle, the
-time zones and a JDK. On it go the Kotlin server, which the Rust server runs as its child until slice S8 or which runs
-alone for `--kind kotlin`, and the web reader in /opt/wordperch/web.
+Nix image (`nix build .#wordperch-image`, decision D10): the Rust server with a shell, the CA bundle and the time
+zones; for `--kind kotlin`, `.#wordperch-image-kotlin`, which adds a JDK, and the Kotlin server in /opt/wordperch/kotlin
+first on the path. The web reader goes in /opt/wordperch/web.
 
 The Kotlin server is this checkout's `tools/dev/gradlew :services:server:installDist`, or for --revision one built from
 that commit with its own wrapper in a disposable `git archive`, as flutter_shipping.py builds the shipping UI. The web
@@ -29,21 +29,23 @@ from uuid import uuid4
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from servers import KINDS, KOTLIN_INSTALL, ROOT, server_kind  # noqa: E402
 
-BASE = "wordperch-image-kotlin-child"
-# Where the Dockerfile's image kept the server and reader, so the checks' paths stay as they were.
+BASE = {"rust": "wordperch-image", "kotlin": "wordperch-image-kotlin"}
+# Where the Dockerfile's image kept the server and reader, so the checks' paths stay as they were. The Kotlin server
+# alone is `wordperch` by coming first on the path.
 LAYER = """FROM {base}
-COPY --chown=0:0 kotlin /opt/wordperch/kotlin
 COPY --chown=0:0 web /opt/wordperch/web
-ENV {env}
+"""
+KOTLIN_LAYER = """COPY --chown=0:0 kotlin /opt/wordperch/kotlin
+ENV PATH=/opt/wordperch/kotlin/bin:/bin
 """
 
 
-def nix_base(work):
-    """Loads the Nix image and returns its reference."""
+def nix_base(work, kind):
+    """Loads the Nix image for a server of [kind] and returns its reference."""
     flake = subprocess.run([ROOT / "tools/dev/rust-flake", "source"], check=True, capture_output=True,
                            text=True).stdout.strip()
     link = work / "base"
-    subprocess.run(["nix", "build", "--out-link", link, f"{flake}#{BASE}"], check=True)
+    subprocess.run(["nix", "build", "--out-link", link, f"{flake}#{BASE[kind]}"], check=True)
     loaded = subprocess.run(["docker", "load", "--quiet", "--input", link], check=True, capture_output=True,
                             text=True).stdout
     return loaded.strip().splitlines()[-1].removeprefix("Loaded image: ")
@@ -83,10 +85,11 @@ def build(kind=None, revision=None):
         work = Path(folder)
         context = work / "context"
         context.mkdir()
-        kotlin = older_kotlin(work, revision) if revision else KOTLIN_INSTALL.parents[1]
-        if not (kotlin / "bin/wordperch").is_file():
-            sys.exit("Build first: tools/dev/gradlew :services:server:installDist")
-        shutil.copytree(kotlin, context / "kotlin", symlinks=True)
+        if kind == "kotlin":
+            kotlin = older_kotlin(work, revision) if revision else KOTLIN_INSTALL.parents[1]
+            if not (kotlin / "bin/wordperch").is_file():
+                sys.exit("Build first: tools/dev/gradlew :services:server:installDist")
+            shutil.copytree(kotlin, context / "kotlin", symlinks=True)
         if revision:
             stand_in_reader(context / "web")
         else:
@@ -94,10 +97,8 @@ def build(kind=None, revision=None):
             if not (reader / "main.dart.js").is_file():
                 sys.exit("Build first: tools/dev/flutter-reader")
             shutil.copytree(reader, context / "web", symlinks=True)
-        # Rust names its child; the Kotlin server alone is `wordperch` by coming first on the path.
-        env = ("WORDPERCH_KOTLIN_SERVER=/opt/wordperch/kotlin/bin/wordperch" if kind == "rust"
-               else "PATH=/opt/wordperch/kotlin/bin:/bin")
-        (context / "Dockerfile").write_text(LAYER.format(base=nix_base(work), env=env))
+        layers = LAYER.format(base=nix_base(work, kind)) + (KOTLIN_LAYER if kind == "kotlin" else "")
+        (context / "Dockerfile").write_text(layers)
         subprocess.run(["docker", "build", "--pull=false", "--quiet", "--tag", tag, context], check=True,
                        stdout=subprocess.DEVNULL, env=dict(os.environ, DOCKER_BUILDKIT="1"))
     return tag

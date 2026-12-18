@@ -12,8 +12,8 @@ so their requests come from the server's own loopback origin.
   python3 -I tools/dev/stack.py --flutter  # runs until Ctrl-C, then removes everything
 
 The stack only serves the verified Flutter reader. The server is the one WORDPERCH_TEST_SERVER names
-(tests/integration/servers.py): the Rust server at WORDPERCH_RUST_SERVER by default, running the Kotlin server above as
-its child until M10 slice S8, or the Kotlin server alone with `kotlin`. Only the Kotlin server needs the plugin's JAR.
+(tests/integration/servers.py): the Rust server at WORDPERCH_RUST_SERVER by default, or the archived Kotlin server with
+`kotlin`. Only the Kotlin server needs its build and the plugin's JAR.
 
 With WORDPERCH_DEV_KAVITA=<origin> it starts only the server, for a Kavita you already run. The owner
 claims the server with the code in .dev-stack/claim.code, then connects that Kavita on the owner page
@@ -266,9 +266,8 @@ def main():
         sys.exit(problem)
     kotlin = ROOT / "services/server/build/install/wordperch/bin/wordperch"
     plugin = next((ROOT / "plugins/open-library/build/libs").glob("open-library*.jar"), None)
-    if not kotlin.exists() or plugin is None and server_kind() == "kotlin":
+    if server_kind() == "kotlin" and (not kotlin.exists() or plugin is None):
         sys.exit("Build first: ./gradlew :services:server:installDist :plugins:open-library:jar")
-    # Every server_env inherits the Rust server's WORDPERCH_KOTLIN_SERVER.
     executable = installed_server(os.environ, kotlin)
     web = reader_build(ROOT, recover=args.action == "recover")
     if args.action == "recover":

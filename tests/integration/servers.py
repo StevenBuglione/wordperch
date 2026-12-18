@@ -2,8 +2,7 @@
 
 WORDPERCH_TEST_SERVER names it: `rust`, the default, is the `wordperch` binary at WORDPERCH_RUST_SERVER (default
 target/release/wordperch), which prepares and migrates an install with its own commands and serves it; `kotlin` is the
-packaged Kotlin server alone, kept until slice S9 archives it. Until slice S8 removes the child, the Rust server still
-starts the Kotlin server named by WORDPERCH_KOTLIN_SERVER to serve, so a check running Rust needs that build too.
+packaged Kotlin server alone, kept until slice S9 archives it.
 """
 import os
 from pathlib import Path
@@ -33,33 +32,30 @@ def rust_server():
 
 
 def installed_server(env, kotlin=KOTLIN_INSTALL):
-    """The executable for the server WORDPERCH_TEST_SERVER names, given the Kotlin server's [kotlin] executable. For
-    Rust, [env] gains WORDPERCH_KOTLIN_SERVER, its child until slice S8."""
+    """The executable for the server WORDPERCH_TEST_SERVER names, given the Kotlin server's [kotlin] executable.
+    [env] is the server's environment, which neither needs changed."""
+    del env
     if server_kind() == "kotlin":
         return Path(kotlin)
-    env["WORDPERCH_KOTLIN_SERVER"] = str(kotlin)
     return rust_server()
 
 
-# A packaged server's bin/wordperch when Rust serves: as a Preview release lays it out (tools/release/preview), the Rust
-# server beside the Kotlin server it runs as its child until slice S8.
+# A packaged server's bin/wordperch when Rust serves, as a Preview release lays it out (tools/release/preview).
 FRONT_DOOR = """#!/bin/sh
-# The Rust server, running the Kotlin server in ../kotlin as its child. Written by tests/integration/servers.py.
+# The Rust server. Written by tests/integration/servers.py.
 release="$(cd "$(dirname "$0")/.." && pwd -P)"
-export WORDPERCH_KOTLIN_SERVER="$release/kotlin/bin/wordperch"
 exec "$release/rust/bin/wordperch" "$@"
 """
 
 
 def packaged_server(dest, kotlin=KOTLIN_INSTALL.parents[1]):
     """A self-contained server folder at [dest] whose bin/wordperch runs the server WORDPERCH_TEST_SERVER names, for
-    checks that copy a release elsewhere. [kotlin] is the Kotlin server's installDist folder. For Rust it holds the
-    Rust binary and its content helper in rust/bin, and the Kotlin server in kotlin/."""
+    checks that copy a release elsewhere. [kotlin] is the Kotlin server's installDist folder, copied for `kotlin`.
+    For Rust it holds the Rust binary and its content helper in rust/bin."""
     if server_kind() == "kotlin":
         shutil.copytree(kotlin, dest, symlinks=True)
         return dest
     rust = rust_server()
-    shutil.copytree(kotlin, dest / "kotlin", symlinks=True)
     (dest / "rust/bin").mkdir(parents=True)
     for program in (rust, rust.with_name("wordperch-content-helper")):
         if program.is_file():

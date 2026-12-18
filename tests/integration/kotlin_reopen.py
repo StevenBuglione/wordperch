@@ -1,25 +1,25 @@
-"""Kotlin's Flyway reopens what the Rust front door migrated, and either finishes what the other left (#270, M10 S1).
+"""Kotlin's Flyway reopens what the Rust server migrated, and either finishes what the other left (#270, M10 S1).
 
     tools/dev/gradlew :services:server:installDist
     tools/dev/cargo build -p wordperch-server          # or set WORDPERCH_RUST_SERVER to a build of it
     nix shell nixpkgs#jdk17 -c python3 -I tests/integration/kotlin_reopen.py
 
-Since M10 slice S1 the `wordperch` binary migrates the database (wordperch_store::migrate) before it starts the
-Kotlin server as its child. That child still runs Flyway, which must find nothing to apply and accept the history
-Rust wrote. Each check runs on a disposable install in its own temporary folder, with a synthetic web reader and no
+Since M10 slice S1 the `wordperch` binary migrates the database (wordperch_store::migrate), and since slice S8 it
+serves alone. The archived Kotlin server, a rollback away, still runs Flyway, which must find nothing to apply and
+accept the history Rust wrote. Each check runs on a disposable install in its own temporary folder, with a synthetic web reader and no
 library, account or network:
 
-  new       the front door on an empty state folder: Rust creates the database, the child's Flyway logs that the
-            schema is up to date, and every history row is the one Flyway writes (tests/fixtures/store).
-  alone     the Kotlin server on its own, without the front door, on that database: it migrates nothing, answers
+  new       the Rust server on an empty state folder: Rust creates the database, and every history row is the one
+            Flyway writes (tests/fixtures/store).
+  alone     the Kotlin server on that database: its Flyway logs that the schema is up to date, it migrates nothing, answers
             /health/ready, and leaves the history and the installation row as they were.
   older     a database as Kotlin's Flyway left it after its first 60 migrations (made here from the migration files
-            and Flyway's recorded rows): the front door finishes it and the child validates it.
-  killed    the front door, and the Kotlin server, killed (SIGKILL) at several moments of that upgrade, timed from
+            and Flyway's recorded rows): the Rust server finishes it and the Kotlin server validates it.
+  killed    the Rust server, and the Kotlin server, killed (SIGKILL) at several moments of that upgrade, timed from
             the start and from the moment the copy from before the upgrade appears; after each kill the other
             server starts, finishes the upgrade, and answers /health/ready.
   lock      while another process holds the schema lock (`.schema.lock`, a POSIX record lock, the kind Kotlin's
-            FileChannel.lock() takes), the front door waits and changes nothing.
+            FileChannel.lock() takes), the Rust server waits and changes nothing.
   newer     a database from a newer build: both servers refuse it with the same sentence and leave it byte for byte.
 
 It prints one JSON report and exits 1 if a check failed.
@@ -98,11 +98,8 @@ class Install:
         return self.state / "wordperch.sqlite3"
 
     def start(self, kind):
-        """Starts the front door (`rust`, with the Kotlin server as its child) or the Kotlin server alone, in a process
-        group of its own so a kill reaches the child too."""
+        """Starts the Rust or the Kotlin server, in a process group of its own so a kill reaches any child too."""
         env = dict(self.env)
-        if kind == "rust":
-            env["WORDPERCH_KOTLIN_SERVER"] = str(self.kotlin)
         log = self.home / f"{kind}-{len(self.logs)}.log"
         self.logs.append(log)
         with open(log, "wb") as out:
@@ -204,7 +201,7 @@ def finished(install, label):
 
 
 def up_to_date(log, label):
-    """The child's Flyway applied nothing: it found the schema at the newest version."""
+    """Kotlin's Flyway applied nothing: it found the schema at the newest version."""
     assert 'Schema "main" is up to date. No migration necessary.' in log, f"{label}: Flyway's log:\n{flyway(log)}"
     assert "Migrating schema" not in log, f"{label}: Flyway migrated:\n{flyway(log)}"
 
@@ -215,25 +212,25 @@ def flyway(log):
 
 def check_new_then_alone(install):
     """`new` and `alone`."""
-    log = install.run("rust")
-    up_to_date(log, "new")
+    install.run("rust")
     finished(install, "new")
     installation = query(install.database, "SELECT id FROM installation")
     log = install.run("kotlin")
     up_to_date(log, "alone")
     finished(install, "alone")
     assert query(install.database, "SELECT id FROM installation") == installation, "alone: the installation changed"
-    # And the front door again, after Kotlin opened it: nothing to apply.
-    up_to_date(install.run("rust"), "again")
+    # And Rust again, after Kotlin opened it: nothing to apply.
+    install.run("rust")
     finished(install, "again")
     return {"historyRows": len(EXPECTED), "installedBy": "''", "kotlinApplied": 0}
 
 
 def check_older(install):
     flyway_left(install.database, 60)
-    log = install.run("rust")
-    up_to_date(log, "older")
+    install.run("rust")
     finished(install, "older")
+    up_to_date(install.run("kotlin"), "older")
+    finished(install, "older, then Kotlin")
     return {"from": 60, "applied": NEWEST - 60}
 
 
@@ -288,8 +285,6 @@ def check_lock(install):
 
 def refusal(install, kind):
     env = dict(install.env)
-    if kind == "rust":
-        env["WORDPERCH_KOTLIN_SERVER"] = str(install.kotlin)
     run = subprocess.run([install.rust if kind == "rust" else install.kotlin], env=env, capture_output=True, text=True,
                          timeout=180)
     lines = [line for line in (run.stdout + run.stderr).splitlines() if line.startswith(REFUSAL)]

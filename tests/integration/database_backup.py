@@ -2,15 +2,13 @@
 
 The commands and backup jobs run on the server WORDPERCH_TEST_SERVER names (rust, the default since M10 slice S7: the
 front door at WORDPERCH_RUST_SERVER, which runs the `admin` and `backup` commands itself since M10 slice S2a and backups
-itself, #267; or kotlin, until slice S9). Each backup must verify and restore with the installed commands. On the front door a backup also runs
-while its Kotlin child is stopped (SIGSTOP), which shows the front door runs it, and each server's commands restore
-what the other's wrote, with the same answers and refusals, so a rollback either way keeps its backups.
+itself, #267; or kotlin, until slice S9). Each backup must verify and restore with the installed commands, and each
+server's commands restore what the other's wrote, with the same answers and refusals, so a rollback either way keeps its backups.
 """
 import json
 from hashlib import sha256
 import os
 from pathlib import Path
-import signal
 import socket
 import sqlite3
 import subprocess
@@ -118,15 +116,6 @@ def synthetic_original(state: Path, assets: Path):
     return fingerprint, original
 
 
-def kotlin_child(rust: int) -> int:
-    """The Kotlin server the front door runs."""
-    children = []
-    for task in Path(f"/proc/{rust}/task").iterdir():
-        children += (task / "children").read_text().split()
-    assert len(children) == 1, f"the front door runs {children}"
-    return int(children[0])
-
-
 def wait_done(db_path: Path, job: str, seconds=60):
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
@@ -183,7 +172,7 @@ def jobs():
         fingerprint, original = synthetic_original(state, assets)
         server = [BIN]
         if kind == "rust":
-            server, env["WORDPERCH_KOTLIN_SERVER"] = [RUST], str(BIN)
+            server = [RUST]
         log = (directory / "server.log").open("w")
         process = subprocess.Popen(server, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -205,28 +194,8 @@ def jobs():
             (first,) = list(backups.iterdir())
             restored_alike(directory, command, state / "wordperch.sqlite3", first, fingerprint, original)
             print(f"A backup job on {kind} verified and restored with the installed commands.")
-            if kind == "rust":
-                frozen_kotlin(directory, command, state, backups, process.pid, (fingerprint, original), first)
         finally:
             stop(process)
-
-
-def frozen_kotlin(directory, command, state, backups, rust, original, first):
-    """A backup queued while the Kotlin child is stopped runs all the same: the front door runs backups."""
-    child = kotlin_child(rust)
-    os.kill(child, signal.SIGSTOP)
-    try:
-        now = int(time.time())
-        with sqlite3.connect(state / "wordperch.sqlite3") as db:
-            (position,) = db.execute("SELECT coalesce(max(position), 0) + 1 FROM server_job").fetchone()
-            db.execute("INSERT INTO server_job(id, kind, subject, title, state, position, created_at)"
-                       " VALUES('frozen', 'backup', 'server', 'Back up the server', 'queued', ?, ?)", (position, now))
-        wait_done(state / "wordperch.sqlite3", "frozen")
-    finally:
-        os.kill(child, signal.SIGCONT)
-    (second,) = [b for b in backups.iterdir() if b != first]
-    restored_alike(directory, command, state / "wordperch.sqlite3", second, *original)
-    print("With its Kotlin child stopped, the front door ran a backup that verified and restored.")
 
 
 def installed(binary: Path, state: Path, assets: Path, *args, expected=0, env=None):
