@@ -16,7 +16,7 @@ use crate::client::As;
 /// The held-back reader's Kavita key (`intelligence_demo.KAVITA_ACCOUNTS["third"]`).
 const LIVE: &str = "synthetic-third";
 /// The paused sync that holds the reader's first one back (`serve.py`'s `LIVE_SYNC`).
-const HELD: &str = "5ef04800-0000-4000-8000-000000000001";
+const HELD: &str = "5ef04000-0000-4000-8000-000000000001";
 
 pub(super) fn scenarios() -> Vec<Scenario> {
     vec![

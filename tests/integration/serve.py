@@ -217,7 +217,7 @@ def seeded_jobs(state: Path):
                         1 if failure else 0, now - 7200 + offset, finished))
 
 
-LIVE_SYNC = "5ef04800-0000-4000-8000-000000000001"
+LIVE_SYNC = "5ef04000-0000-4000-8000-000000000001"
 
 
 def live_reader(state: Path):

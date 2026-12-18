@@ -121,10 +121,12 @@ The push round and the VAPID key moved in slice 4 (#267). The front door sets Ko
 
 The automation round moved in slice 5 (#267), except plugin hooks. Kotlin's `automation-sends` switch, set by the front door whenever it answers its own routes, makes Kotlin's round take only deliveries to plugin hooks, and the front door's round only the others, so each automation's queue is sent by exactly one process (S16). Both prune finished deliveries, which is the same delete.
 
-The `backup` kind moved in slice 2 (#267). Kotlin's `backup-runs` switch leaves every `backup` job to the front door, which puts back only that kind's runs at start (S14). Controls stay row changes, so either process stops the other's run at its next report. What a job offers depends on the kinds Kotlin registers, which the front door asks Kotlin about. Both processes prune finished jobs, which is the same delete.
+The `backup` kind moved in slice 2 (#267). Kotlin's `backup-runs` switch leaves every `backup` job to the front door. Controls stay row changes, so a run stops at its next report.
+
+The whole queue moved in M10 slice 4 (#270). The front door sets Kotlin's `jobs` and `catalog-sync` switches, so only the front door puts back interrupted runs at start, of every kind, and only it prunes and runs jobs (S14). It also queues every catalogue sync, for every library (S7). What a job offers depends on the front door's own kind registry and its own rule for whether a library is served. Kotlin is no longer asked about either.
 The database-only routes moved in M7's first slice (reading-app passwords, study notes and jobs, metadata batches, jobs, schedules, fields and bundles, curator and local-model grants) read and write rows only: Kotlin keeps none of them in memory, the OPDS sign-in reads each reading-app password from the database, and none of these routes is in a rate-limit bucket. Rust's copy of the expiry sweep (study and metadata halves) runs every minute beside Kotlin's; each step is a conditional update or delete, so running it in both processes changes nothing twice. They need no hook.
 
-Every `/opds` route moved in slice 3 (#267), so the front door spends the `reading-apps` bucket (S4) for each of them, refused sign-ins and the redirect included. A feed Rust hands to Kotlin (a reader whose first catalogue sync hasn't finished, a `live.` cursor, a borrowed book, an `Authorization` header that isn't `Basic`) also spends from Kotlin's bucket and carries Kotlin's count, so a household gets slightly more room, never less. OPDS keeps nothing else in memory: passwords, their last use and the download log are rows (`reading_app_password`, `reading_app_download`), and a book's original is prepared by the front door already (S12, S13). An OPDS cover never goes on the sign-in wall, in either server.
+Every `/opds` route moved in slice 3 (#267), so the front door spends the `reading-apps` bucket (S4) for each of them, refused sign-ins and the redirect included. A feed Rust hands to Kotlin (an `Authorization` header that isn't `Basic`) also spends from Kotlin's bucket and carries Kotlin's count, so a household gets slightly more room, never less. Since M10 slice 4, a reader whose first catalogue sync hasn't finished, a `live.` cursor and a borrowed book are answered in Rust. OPDS keeps nothing else in memory: passwords, their last use and the download log are rows (`reading_app_password`, `reading_app_download`), and a book's original is prepared by the front door already (S12, S13). An OPDS cover never goes on the sign-in wall, in either server.
 
 ### Intelligence (M8)
 
@@ -230,8 +232,8 @@ These need no hook, but the Rust port must know about them:
      - `plugins`: `PluginHost.reconcile()`.
    - **Single-runner switches, `WORDPERCH_KOTLIN_OFF`**: a comma-separated list of the runners Kotlin leaves to the front door. An unknown name stops the server.
      - `provider-sessions`: the one-minute `ProviderSessions` round (S3);
-     - `catalog-sync`: catalogue syncs. A reader's request starts none, and the job queue doesn't run the `catalog_sync` kind (S7);
-     - `jobs`: the job queue's `recover()` at start and its runs. Kotlin still records and controls jobs (S14);
+     - `catalog-sync`: catalogue syncs. A reader's request starts none, and the job queue doesn't run the `catalog_sync` kind (S7). Set by the front door since M10 slice 4, which queues and runs every library's syncs;
+     - `jobs`: the job queue's `recover()` at start, its pruning and its runs (S14). Set by the front door since M10 slice 4, which runs the whole queue;
      - `push`: the push round (S15);
      - `automations`: the automation delivery round (S16);
      - `home-editions`: the hourly Home edition build, and the build after the owner turns the model on. Home still saves the rules' edition for a day it lacks (S17);
