@@ -177,16 +177,15 @@ def forget(target, where, files):
 
     rsync with a file list never deletes, so a file removed from the checkout would otherwise stay on the machine and
     be built or tested as if it still existed. The machine keeps the list each run sent; a file on the last list and
-    not on this one is removed. Build output, caches and anything else the machine made are never touched. The first
-    run, with no list yet, removes the files Git itself has deleted.
+    not on this one is removed, and so is any file Git has deleted or renamed away. Build output, caches and anything
+    else the machine made are never touched.
     """
     now = set(files.split(b"\0")) - {b""}
     before = subprocess.run([*SSH, target, f"cat {shlex.quote(where)}/{MANIFEST} 2>/dev/null"], capture_output=True).stdout
-    if before:
-        sent = set(before.split(b"\0")) - {b""}
-    else:
-        sent = set(subprocess.run(["git", "log", "--diff-filter=D", "--name-only", "--format=", "-z", "HEAD"], cwd=REPO,
-                                  capture_output=True).stdout.replace(b"\n", b"\0").split(b"\0")) - {b""}
+    # What Git deleted or renamed away is always included, so a file sent before the list existed is removed too.
+    deleted = subprocess.run(["git", "log", "--no-renames", "--diff-filter=D", "--name-only", "--format=", "-z", "HEAD"],
+                             cwd=REPO, capture_output=True).stdout.replace(b"\n", b"\0")
+    sent = (set(before.split(b"\0")) | set(deleted.split(b"\0"))) - {b""}
     gone = sorted(p for p in sent - now if b".." not in p.split(b"/") and not p.startswith(b"/"))
     if gone:
         subprocess.run([*SSH, target, f"cd {shlex.quote(where)} && xargs -0 rm -f --"], input=b"\0".join(gone), check=True)

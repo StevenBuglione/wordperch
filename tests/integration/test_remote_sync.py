@@ -58,7 +58,7 @@ class Forget(unittest.TestCase):
         self.assertFalse((self.there / "old/template.json").exists())
         self.assertTrue((self.there / "build/output.bin").exists(), "the machine's own files stay")
 
-    def test_the_first_run_removes_only_what_git_deleted(self):
+    def test_without_a_list_only_what_git_deleted_is_removed(self):
         self.put(self.repo, "gone.txt", "kept.txt")
         self.git("add", ".")
         self.git("commit", "-qm", "add")
@@ -69,6 +69,19 @@ class Forget(unittest.TestCase):
         self.assertFalse((self.there / "gone.txt").exists())
         self.assertTrue((self.there / "kept.txt").exists())
         self.assertTrue((self.there / "cache/thing").exists())
+
+    def test_a_file_git_renamed_away_is_removed_even_after_the_first_run(self):
+        self.put(self.repo, "old/plugin.json")
+        self.git("add", ".")
+        self.git("commit", "-qm", "add")
+        (self.repo / "new").mkdir()
+        self.git("mv", "old/plugin.json", "new/plugin.json")
+        self.git("commit", "-qm", "move")
+        (self.there / self.remote.MANIFEST).write_bytes(b"new/plugin.json")
+        self.put(self.there, "old/plugin.json", "new/plugin.json")
+        self.sync("new/plugin.json")
+        self.assertFalse((self.there / "old/plugin.json").exists())
+        self.assertTrue((self.there / "new/plugin.json").exists())
 
     def test_a_path_that_climbs_out_is_never_removed(self):
         outside = self.tmp / "outside.txt"
