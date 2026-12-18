@@ -13,6 +13,7 @@ from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import intelligence_demo as demo  # noqa: E402
+from servers import installed_server  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -26,7 +27,7 @@ def library(*, flutter=False):
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
-        server = demo.binary(tmp, "services/server", "wordperch")
+        server = str(installed_server(None))
         web = ROOT / ("apps/flutter/build/reader" if flutter else "apps/web-kmp/build/dist/wasmJs/productionExecutable")
         env = dict(HOME=folder, PATH=os.environ["PATH"], LANG="C.UTF-8",
                    WORDPERCH_STATE_DIR=str(tmp / "db"), WORDPERCH_ASSETS_DIR=str(tmp / "assets"),

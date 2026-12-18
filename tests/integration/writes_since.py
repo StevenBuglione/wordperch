@@ -1,6 +1,5 @@
 """`backup export-since` and `backup import-writes` agree across the Kotlin and Rust servers (#11, #270, M10 S2b).
 
-    tools/dev/gradlew :services:server:installDist
     tools/dev/cargo build -p wordperch-server          # or set WORDPERCH_RUST_SERVER to a build of it
     nix shell nixpkgs#jdk17 -c python3 -I tests/integration/writes_since.py
 
@@ -135,10 +134,10 @@ AFTER_ROLLBACK = [
 
 
 def programs():
-    kotlin = ROOT / "services/server/build/install/wordperch/bin/wordperch"
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import kotlin_server_archive  # noqa: E402  The archived Kotlin server, built from its last commit on first use.
+    kotlin = kotlin_server_archive.executable()
     rust = Path(os.environ.get("WORDPERCH_RUST_SERVER", ROOT / "target/debug/wordperch"))
-    if not kotlin.is_file():
-        sys.exit("Build first: tools/dev/gradlew :services:server:installDist")
     if not rust.is_file():
         sys.exit("Build first: tools/dev/cargo build -p wordperch-server, or set WORDPERCH_RUST_SERVER")
     if not os.environ.get("JAVA_HOME") and not shutil.which("java"):

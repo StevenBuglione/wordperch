@@ -2,10 +2,10 @@
 
 Every check runs the server WORDPERCH_TEST_SERVER names (#270, M10 slice S7): `rust`, the default, is the `wordperch`
 binary at WORDPERCH_RUST_SERVER (default target/release/wordperch), which prepares, migrates and serves the install
-itself; `kotlin` is the packaged Kotlin server alone, kept until slice S9 archives it. Build the one you run first:
+itself; `kotlin` is the archived Kotlin server alone, which kotlin_server_archive.py builds from its last commit on first
+use (slice S9). Build the Rust server and the reader first:
 
     tools/dev/rust-gate conformance-build   # or tools/dev/cargo build --release -p wordperch-server
-    tools/dev/gradlew :services:server:distZip   # only for `kotlin`
     tools/dev/flutter-reader                # the web reader every server serves"""
 import argparse
 from base64 import b64decode, b64encode
@@ -30,7 +30,7 @@ from zipfile import ZipFile, ZipInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kavita_contract import WordPerch
-from servers import rust_server, server_kind
+from servers import kotlin_server, rust_server, server_kind
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -432,22 +432,6 @@ class ComparisonBooks(Books):
         self.server.inferences.append((model, json.dumps(request["messages"])))
         content = json.dumps(dict(items=[dict(component="Recap", source=0, point=self.answers[model])]))
         self.send_json(dict(model=model, done=True, done_reason="stop", message=dict(role="assistant", content=content)))
-
-
-def binary(tmp, project, name, root=ROOT):
-    path = max((root / project / "build/distributions").glob(name + "*.zip"), key=lambda p: p.stat().st_mtime)
-    folder = tmp / project
-    with ZipFile(path) as archive:
-        archive.extractall(folder)
-    executable = next(folder.glob("*/bin/" + name))
-    # The device-side connector was retired (#260). A server distribution never carries its account code.
-    root = executable.parents[1]
-    for jar in (root / "lib").glob("*.jar"):
-        with ZipFile(jar) as archive:
-            assert not any(entry.startswith("wordperch/connector/") for entry in archive.namelist()), \
-                "Connector code in server distribution"
-    executable.chmod(0o700)
-    return str(executable)
 
 
 def stop(process):
@@ -1075,7 +1059,7 @@ def fixture_server(*, compare=False, flutter=True):
     """Create disposable books and a packaged server environment. The caller owns the server process.
 
     The server is the one WORDPERCH_TEST_SERVER names (server_kind); `wp.kind` says which runs, and `wp.kotlin` is
-    the unpacked Kotlin server when that is the one (else None). Every server serves the Flutter web reader: the
+    the archived Kotlin server when that is the one (else None). Every server serves the Flutter web reader: the
     Compose one it once chose with `flutter=False` (apps/web-kmp) is retired."""
     os.umask(0o077)
     kind = server_kind()
@@ -1092,7 +1076,7 @@ def fixture_server(*, compare=False, flutter=True):
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
-        kotlin = binary(tmp, "services/server", "wordperch") if rust is None else None
+        kotlin = str(kotlin_server()) if rust is None else None
         base = {"HOME": folder, "PATH": os.environ["PATH"], "LANG": "C.UTF-8"}
         env = dict(base, WORDPERCH_STATE_DIR=str(tmp / "db"), WORDPERCH_ASSETS_DIR=str(tmp / "assets"),
                    WORDPERCH_PLUGINS_DIR=str(tmp / "plugins"), WORDPERCH_WEB_DIR=str(web),

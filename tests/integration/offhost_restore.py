@@ -1,12 +1,10 @@
 """Rehearse recovering WordPerch and Kavita on a second Linux host from disposable content (#10).
 
-    tools/dev/gradlew :services:server:installDist
     tools/dev/flutter-reader
     python3 -I tests/integration/offhost_restore.py rehearse --host NAME --flutter
 
 For a Flutter recovery rehearsal on the same Linux host, with the pinned image already local:
 
-    tools/dev/gradlew :services:server:installDist
     tools/dev/flutter-reader
     python3 -I tests/integration/offhost_restore.py local --flutter
 
@@ -313,14 +311,11 @@ def build_source(work, bundle, kavita_port, media_path, *, flutter=False):
     import kavita_contract as fixture  # noqa: E402 (Docker helpers and the pinned image, source side only)
     import servers  # noqa: E402 (the server WORDPERCH_TEST_SERVER names, source side only)
 
-    kotlin = ROOT / "services/server/build/install/wordperch"
     web = fixture.reader_distribution(flutter=flutter)
-    if servers.server_kind() == "kotlin" and not (kotlin / "bin/wordperch").exists():
-        sys.exit("Build first: tools/dev/gradlew :services:server:installDist")
     if servers.server_kind() == "kotlin" and not os.environ.get("JAVA_HOME") and not shutil.which("java"):
         sys.exit("The server needs Java 17: set JAVA_HOME, or on NixOS run under `nix shell nixpkgs#jdk17 -c`.")
     started = time.monotonic()
-    install = servers.packaged_server(work / "server", kotlin)
+    install = servers.packaged_server(work / "server")
     subprocess.run([sys.executable, "-I", str(ROOT / "tests/fixtures/generate.py"), str(work / "fixture")], check=True)
     media = work / "fixture/library"
     volume = "wordperch-offhost-" + token_urlsafe(6).lower().replace("_", "x").replace("-", "x")

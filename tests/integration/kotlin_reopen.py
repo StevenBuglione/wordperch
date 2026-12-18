@@ -1,12 +1,12 @@
 """Kotlin's Flyway reopens what the Rust server migrated, and either finishes what the other left (#270, M10 S1).
 
-    tools/dev/gradlew :services:server:installDist
     tools/dev/cargo build -p wordperch-server          # or set WORDPERCH_RUST_SERVER to a build of it
     nix shell nixpkgs#jdk17 -c python3 -I tests/integration/kotlin_reopen.py
 
 Since M10 slice S1 the `wordperch` binary migrates the database (wordperch_store::migrate), and since slice S8 it
-serves alone. The archived Kotlin server, a rollback away, still runs Flyway, which must find nothing to apply and
-accept the history Rust wrote. Each check runs on a disposable install in its own temporary folder, with a synthetic web reader and no
+serves alone. The archived Kotlin server (kotlin_server_archive.py builds it from its last commit on first use), a
+rollback away, still runs Flyway, which must find nothing to apply and accept the history Rust wrote. It is opt-in, not
+part of the per-commit gate. Each check runs on a disposable install in its own temporary folder, with a synthetic web reader and no
 library, account or network:
 
   new       the Rust server on an empty state folder: Rust creates the database, and every history row is the one
@@ -53,10 +53,10 @@ def free_port():
 
 
 def programs():
-    kotlin = ROOT / "services/server/build/install/wordperch/bin/wordperch"
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import kotlin_server_archive  # noqa: E402
+    kotlin = kotlin_server_archive.executable()
     rust = Path(os.environ.get("WORDPERCH_RUST_SERVER", ROOT / "target/debug/wordperch"))
-    if not kotlin.is_file():
-        sys.exit("Build first: tools/dev/gradlew :services:server:installDist")
     if not rust.is_file():
         sys.exit("Build first: tools/dev/cargo build -p wordperch-server, or set WORDPERCH_RUST_SERVER")
     if not os.environ.get("JAVA_HOME") and not shutil.which("java"):

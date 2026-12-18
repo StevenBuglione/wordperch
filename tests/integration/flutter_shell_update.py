@@ -13,6 +13,7 @@ import time
 from tempfile import TemporaryDirectory
 
 from flutter_shipping import shipping_web
+import kotlin_server_archive
 from flutter_reader import accessible, button, reading_server, sync_playwright
 
 
@@ -42,7 +43,8 @@ def verify(browser, previous):
         release["BUILDS"].mkdir()
         apk = root / "placeholder.apk"
         apk.write_bytes(b"device package sentinel")
-        release["stage"](200, "0" * 40, ROOT / "services/server/build/install/wordperch", previous, apk)
+        # The household still installs the Kotlin server: stage the archived build (kotlin_server_archive.py).
+        release["stage"](200, "0" * 40, kotlin_server_archive.install(), previous, apk)
         kotlin = release["release"](200)
         first = release["stage_web"](200, "1" * 40, FLUTTER / "build/reader")
         alternate(root / "alternate")

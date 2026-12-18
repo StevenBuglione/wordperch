@@ -1,7 +1,7 @@
 """Build a local WordPerch server image for the image checks (#270, M10 slice S7).
 
     python3 -I tests/integration/server_image.py                          # the Rust server (WORDPERCH_TEST_SERVER)
-    python3 -I tests/integration/server_image.py --kind kotlin            # the Kotlin server alone
+    python3 -I tests/integration/server_image.py --kind kotlin            # the archived Kotlin server alone
     python3 -I tests/integration/server_image.py --kind kotlin --revision 00275a34   # an older Kotlin build
 
 It prints the local tag it made, for upgrade_restore.py, portable_restore.py and flutter_container.py. The base is the
@@ -9,7 +9,7 @@ Nix image (`nix build .#wordperch-image`, decision D10): the Rust server with a 
 zones; for `--kind kotlin`, `.#wordperch-image-kotlin`, which adds a JDK, and the Kotlin server in /opt/wordperch/kotlin
 first on the path. The web reader goes in /opt/wordperch/web.
 
-The Kotlin server is this checkout's `tools/dev/gradlew :services:server:installDist`, or for --revision one built from
+The Kotlin server is the archived one (kotlin_server_archive.py, its last commit), or for --revision one built from
 that commit with its own wrapper in a disposable `git archive`, as flutter_shipping.py builds the shipping UI. The web
 reader is this checkout's `tools/dev/flutter-reader` build; with --revision it is a stand-in that passes the older
 server's check for a Wasm reader, since the restore checks never open it. Nothing is pulled: the base comes from Nix
@@ -27,7 +27,7 @@ from tempfile import TemporaryDirectory, TemporaryFile
 from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from servers import KINDS, KOTLIN_INSTALL, ROOT, server_kind  # noqa: E402
+from servers import KINDS, ROOT, kotlin_server, server_kind  # noqa: E402
 
 BASE = {"rust": "wordperch-image", "kotlin": "wordperch-image-kotlin"}
 # Where the Dockerfile's image kept the server and reader, so the checks' paths stay as they were. The Kotlin server
@@ -86,9 +86,7 @@ def build(kind=None, revision=None):
         context = work / "context"
         context.mkdir()
         if kind == "kotlin":
-            kotlin = older_kotlin(work, revision) if revision else KOTLIN_INSTALL.parents[1]
-            if not (kotlin / "bin/wordperch").is_file():
-                sys.exit("Build first: tools/dev/gradlew :services:server:installDist")
+            kotlin = older_kotlin(work, revision) if revision else kotlin_server().parents[1]
             shutil.copytree(kotlin, context / "kotlin", symlinks=True)
         if revision:
             stand_in_reader(context / "web")
@@ -107,7 +105,7 @@ def build(kind=None, revision=None):
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--kind", choices=KINDS, help="the server (default: WORDPERCH_TEST_SERVER, else rust)")
-    parser.add_argument("--revision", help="build the Kotlin server from this commit instead of this checkout")
+    parser.add_argument("--revision", help="build the Kotlin server from this commit instead of the archived one")
     arg = parser.parse_args()
     if arg.revision and (arg.kind or server_kind()) != "kotlin":
         parser.error("--revision builds an older Kotlin server: use it with --kind kotlin")

@@ -2,7 +2,7 @@
 
 WORDPERCH_TEST_SERVER names it: `rust`, the default, is the `wordperch` binary at WORDPERCH_RUST_SERVER (default
 target/release/wordperch), which prepares and migrates an install with its own commands and serves it; `kotlin` is the
-packaged Kotlin server alone, kept until slice S9 archives it.
+archived Kotlin server alone, built from its last commit by kotlin_server_archive.py (slice S9).
 """
 import os
 from pathlib import Path
@@ -11,8 +11,6 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 KINDS = ("rust", "kotlin")
-# The Kotlin server as `tools/dev/gradlew :services:server:installDist` leaves it.
-KOTLIN_INSTALL = ROOT / "services/server/build/install/wordperch/bin/wordperch"
 
 
 def server_kind():
@@ -31,12 +29,19 @@ def rust_server():
     return rust.resolve()
 
 
-def installed_server(env, kotlin=KOTLIN_INSTALL):
-    """The executable for the server WORDPERCH_TEST_SERVER names, given the Kotlin server's [kotlin] executable.
-    [env] is the server's environment, which neither needs changed."""
+def kotlin_server():
+    """The archived Kotlin server's bin/wordperch, built once from its commit (kotlin_server_archive.py)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import kotlin_server_archive  # noqa: E402
+    return kotlin_server_archive.executable()
+
+
+def installed_server(env):
+    """The executable for the server WORDPERCH_TEST_SERVER names. [env] is the server's environment, which neither
+    needs changed."""
     del env
     if server_kind() == "kotlin":
-        return Path(kotlin)
+        return kotlin_server()
     return rust_server()
 
 
@@ -48,12 +53,12 @@ exec "$release/rust/bin/wordperch" "$@"
 """
 
 
-def packaged_server(dest, kotlin=KOTLIN_INSTALL.parents[1]):
+def packaged_server(dest):
     """A self-contained server folder at [dest] whose bin/wordperch runs the server WORDPERCH_TEST_SERVER names, for
-    checks that copy a release elsewhere. [kotlin] is the Kotlin server's installDist folder, copied for `kotlin`.
-    For Rust it holds the Rust binary and its content helper in rust/bin."""
+    checks that copy a release elsewhere. For `kotlin` it is a copy of the archived Kotlin distribution; for Rust it
+    holds the Rust binary and its content helper in rust/bin."""
     if server_kind() == "kotlin":
-        shutil.copytree(kotlin, dest, symlinks=True)
+        shutil.copytree(kotlin_server().parents[1], dest, symlinks=True)
         return dest
     rust = rust_server()
     (dest / "rust/bin").mkdir(parents=True)

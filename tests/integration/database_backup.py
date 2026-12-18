@@ -2,8 +2,9 @@
 
 The commands and backup jobs run on the server WORDPERCH_TEST_SERVER names (rust, the default since M10 slice S7: the
 front door at WORDPERCH_RUST_SERVER, which runs the `admin` and `backup` commands itself since M10 slice S2a and backups
-itself, #267; or kotlin, until slice S9). Each backup must verify and restore with the installed commands, and each
-server's commands restore what the other's wrote, with the same answers and refusals, so a rollback either way keeps its backups.
+itself, #267; or kotlin, the archived Kotlin server, which kotlin_server_archive.py builds from its last commit on
+first use). Each backup must verify and restore with the installed commands, and each server's commands restore what
+the other's wrote, with the same answers and refusals, so a rollback either way keeps its backups.
 """
 import json
 from hashlib import sha256
@@ -19,10 +20,11 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from intelligence_demo import stop  # noqa: E402
 from kavita_contract import WordPerch  # noqa: E402
-from servers import server_kind  # noqa: E402
+from servers import kotlin_server, server_kind  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-BIN = ROOT / "services/server/build/install/wordperch/bin/wordperch"
+# The archived Kotlin server's commands, which must restore what Rust's wrote and the other way round.
+BIN = kotlin_server()
 KIND = server_kind()
 RUST = Path(os.environ.get("WORDPERCH_RUST_SERVER") or ROOT / "target/release/wordperch").resolve()
 # The installed commands: the front door's own on rust, Kotlin's otherwise.
