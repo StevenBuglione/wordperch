@@ -1,6 +1,6 @@
 # Working on several items at once
 
-WordPerch work used to run one item at a time in one checkout. A full screen render took about 47 minutes on a single JVM. A household update held the checkout on `origin/main` until it finished. Emulators and paired devices were used without coordination. This guide lets several agents, in any coding harness, or people work in parallel without stepping on each other. It uses four tools:
+This guide lets several agents, in any coding harness, or people work in parallel without stepping on each other. It uses four tools:
 
 | Tool | What it does |
 | --- | --- |
@@ -31,9 +31,8 @@ tools/dev/task finish 63                       # removes the worktree once its c
 One gate checks `main`, so task lanes don't each run the full suite.
 
 - **Before pushing,** after a clean rebase, run:
-  - compilation for every target your change touches (desktop, Wasm, Android, and iOS when shared UI changes);
-  - the tests of the modules you changed;
-  - renders of only the scenes you changed (`WP_PARITY_ONLY=...`).
+  - compilation for every target your change touches (the server, the web reader, Android, and iOS when native code changes);
+  - the tests of the crates and Flutter code you changed (`tools/dev/rust-gate check`, `tools/dev/flutter-review check`).
 
   A new migration also needs `wordperch-store`'s `continuity` and `interrupted` tests. A change to the server's library, reading or access paths also runs `tools/verify household` on this computer: it starts a real Kavita, which the builders can't download. Build the server (`tools/dev/cargo build -p wordperch-server -p wordperch-content-helper`, with `WORDPERCH_RUST_SERVER` naming it) and the reader (`tools/dev/flutter-reader`) from the same tree first, and run it as the household build does: `CHROME_BIN=$(which chromium) WORDPERCH_READING_LOAD_SECONDS=90 tools/verify household`. The Nix store's Playwright Chromium stalls the Wasm reader on Home on the NixOS workstation, and the longer allowance covers a loaded machine. A change to `tools/release` still runs its full household checks first.
 - **After pushing,** don't rerun the full suite. `tools/dev/main-gate` runs it once for each new `main` commit on a builder:
@@ -45,13 +44,13 @@ One gate checks `main`, so task lanes don't each run the full suite.
 
 On one workstation, run about one build-heavy task per 6 cores and 24 GB of memory, so four on a 24-core, 128 GB machine. Browser checks and documentation work are light; run those alongside.
 
-Never run `gradlew --stop`, `pkill java` or `pkill -f gradle`, and never kill a Gradle or Java process you didn't start. `--stop` stops every daemon of that Gradle version for the whole user, so it ends other worktrees' builds and tests with exit 143. To stop your own run, end only the processes your command started.
+The Android host's Gradle build shares its daemons between worktrees. Never run `gradle --stop`, `pkill java` or `pkill -f gradle`, and never kill a Gradle or Java process you didn't start. `--stop` stops every daemon of that Gradle version for the whole user, so it ends other worktrees' Android builds with exit 143. To stop your own run, end only the processes your command started.
 
-If builds start swapping or a render shard fails with an out-of-memory error, stop a task, not a shard. `tools/dev/task list` shows what is running on this machine.
+If builds start swapping or fail with an out-of-memory error, stop a task. `tools/dev/task list` shows what is running on this machine.
 
 ### Check the screens
 
-Run `tools/dev/flutter-review check` in the current checkout. For [side-by-side review](../../apps/flutter/README.md), run `tools/dev/flutter-review build` once, then `tools/dev/flutter-review rebuild` after Dart changes. Only the first command that builds the comparison needs the pinned Kotlin checkout. The baseline generator writes to the frozen checkout, so run a single generator there at a time.
+Run `tools/dev/flutter-review check` in the current checkout. For [side-by-side review](../../apps/flutter/README.md), run `tools/dev/flutter-review build` once, then `tools/dev/flutter-review rebuild` after Dart changes.
 
 ## Shared devices and machines
 
@@ -88,7 +87,7 @@ tools/dev/remote run builder -- tools/dev/flutter-review check
 - **Who accepts work.** A machine needs the `build` role, or the role named with `--role`, and it must not be marked `no-dev`.
 - **Single-slot machines** are locked per job.
 - **Credentials stay at home.** Don't put Kavita keys, provider credentials or household files on a builder.
-- **Room to build.** `run` refuses a machine whose home has less than `min_free_gb` free (25 GB by default). A build keeps about 17 GB of Gradle caches, and a full disk breaks whatever else the machine runs.
+- **Room to build.** `run` refuses a machine whose home has less than `min_free_gb` free (25 GB by default). A build keeps several gigabytes of Rust, Flutter and Gradle caches, and a full disk breaks whatever else the machine runs.
 
 ### Add a Linux builder
 
@@ -112,13 +111,13 @@ Each slot gets its own relay port (relay_port, then the next ports up), so its s
 | Machine role | Use it for | Never |
 | --- | --- | --- |
 | Workstation (also the household host) | Task worktrees, emulators, browser checks, release jobs | Testing development features against the reading installation |
-| Mac | iOS compilation, simulators and signed archives, one job at a time | General Gradle work while an archive is signing |
+| Mac | iOS compilation, simulators and signed archives, one job at a time | Other builds while an archive is signing |
 | Spare Linux builders | Rust and Flutter tests, renders, packaging | Anything needing the household data or paired devices |
 | The household server, wherever it runs | Releases through `tools/release/household` | Development builds or experiments |
 
 ## Household releases without blocking work
 
-`household update` builds from a checkout sitting on `origin/main`, so a release started from a development worktree holds that checkout for the whole batch. Before promoting, it checks that `main` still contains the tested commit. Pushes made during the batch are fine; a rewritten `main` stops it. Since M10 removed the Kotlin server from `main`, `household update` can't build the server from `main`: the household keeps its installed Kotlin build until the owner authorises a migration to the Rust server.
+`household update` builds from a checkout sitting on `origin/main`, so a release started from a development worktree holds that checkout for the whole batch. Before promoting, it checks that `main` still contains the tested commit. Pushes made during the batch are fine; a rewritten `main` stops it.
 
 Run releases from their own clone instead:
 
@@ -143,7 +142,7 @@ One session acts as the coordinator. It:
 - batches releases.
 
 Each task session follows "Run one task". Good lanes to run side by side, because they touch different areas:
-- shared UI in `ui/screens`;
+- the Flutter clients in `apps/flutter`;
 - server and storage in `crates`;
 - Intelligence and voice under `docs/v2.0/intelligence`;
 - documentation or decisions;

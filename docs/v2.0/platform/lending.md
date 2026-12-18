@@ -43,7 +43,7 @@ A borrowed book's detail has `loan` (`lender`, `dueAt`, `canRenew`). Home has a 
 
 ## Verification
 
-- `LendingTest` covers lending, reading through the lender, refused downloads, renewing once, giving back, lending again with the place and note kept, recall, expiry, Inbox notes, the lender losing access, the owner's switch and the age limit, with synthetic readers through a fake Kavita.
-- `HomeRowOrderTest` checks where the Borrowed row goes and that hiding it works.
-- `UpgradeContinuityTest` seeds open and ended loans at schema 70 and checks they survive later upgrades.
-- Render scenes `book-borrowed`, `book-borrowed-menu`, `book-lend`, `admin-lending` and `home-borrowed`.
+- The conformance suite's "a book is lent, and lending refuses in order" (`crates/wordperch-conformance/src/suite/books.rs`) covers lending and its refusals with synthetic readers through a stand-in Kavita.
+- `crates/wordperch-library/tests/loans.rs` covers renewing once, ending when due, Inbox notes and the owner's switch, against the real schema.
+- `crates/wordperch-store/tests/continuity.rs` checks that loans survive every upgrade.
+- `apps/flutter/test/reader_loans_test.dart` covers the book page's loan line and actions, and `saved_books_test.dart` that a borrowed book is never kept on the device.

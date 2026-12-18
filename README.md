@@ -82,7 +82,7 @@ Model-backed features depend on the permissions and models available to each rea
 
 ## Build and contribute
 
-The [Rust server](crates) connects to Kavita and serves the browser reader at `/reader/`. The browser, phone, tablet and TV clients use [Flutter](apps/flutter). They share [reader screens](apps/flutter/lib/reader) and [controls](apps/flutter/lib/kit.dart). The [migration record](docs/contributing/flutter-client.md) distinguishes tested previews from installed builds. Existing installations stay on their current client until the upgrade and rollback checks pass.
+The [Rust server](crates) connects to Kavita and serves the browser reader at `/reader/`. The browser, phone, tablet and TV clients use [Flutter](apps/flutter). They share [reader screens](apps/flutter/lib/reader) and [controls](apps/flutter/lib/kit.dart). The [client verification guide](docs/contributing/flutter-client.md) covers browser, device and upgrade checks.
 
 Choose a [task ready to start](https://github.com/users/StevenBuglione/projects/1/views/2), [propose an improvement](https://github.com/StevenBuglione/wordperch/issues/new/choose) or see the [release plan](https://github.com/users/StevenBuglione/projects/1/views/4). Our [planning guide](docs/contributing/planning.md) explains how we track progress and review changes.
 

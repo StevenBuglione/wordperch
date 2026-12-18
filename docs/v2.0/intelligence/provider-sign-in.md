@@ -17,7 +17,7 @@ Each reader signs in to an AI provider with their own account, from any of their
   - **Paste the provider's code** (`PASTE_CODE`, such as Claude's `claude auth login`). The code is passed once to that reader's own sign-in on the server.
   - **OAuth relayed by the app** (`OAUTH_RELAY`). Designed, but no provider uses it yet.
   - **API key.** The vault's own route, `PUT /api/v2/me/credentials/{kind}/{provider}`.
-- **Endpoints and client.** A device-code provider declares its sign-in in its manifest, as `ProviderDeclaration.deviceSignIn` (plugin API 1.6). It names one host, the device, token and optional registration endpoints, the host of the page the reader is sent to, and the scope. Every address must be https on that host or under it, on the default port, with no user part. Core refuses a declaration that strays at registration, builds the sign-in only from those addresses (`DeviceAuthorization.declared`), and checks the page the provider names again on every sign-in. It never follows a redirect. The client is one of two kinds:
+- **Endpoints and client.** A device-code provider declares its sign-in in its manifest, as `DeviceSignIn` in its declaration. It names one host, the device, token and optional registration endpoints, the host of the page the reader is sent to, and the scope. Every address must be https on that host or under it, on the default port, with no user part. Core refuses a declaration that strays at registration, builds the sign-in only from those addresses (`DeviceAuthorization.declared`), and checks the page the provider names again on every sign-in. It never follows a redirect. The client is one of two kinds:
   - a public client id the provider publishes for self-hosted apps (`clientId`);
   - a registration endpoint (`registrationEndpoint`), where core registers this household once, as a public client for the device and refresh grants (RFC 7591). It keeps the id in the server's settings, so a restart doesn't register again. It asks for no secret and keeps none, even if the provider sends one.
 
@@ -50,34 +50,13 @@ Every route acts for the caller alone and names no other reader. Mutations need 
 
 Tests use stand-in providers with synthetic tokens. No real provider or account is used.
 
-- `AiSignInRoutesTest`:
-  - a paste-code sign-in is single-use, and another reader can't finish it;
-  - the connection shows on every one of the reader's devices, the TV included, and on no other reader's;
-  - signing out on any device removes it;
-  - the TV is refused every sign-in step, but may show a QR code that only its reader's phone can redeem;
-  - QR references are single-use and bound to their reader;
-  - an unknown provider or another site is refused;
-  - no answer carries the token or the code.
-- `DeviceSignInTest`:
-  - a device-code sign-in follows pending, slow down, pending, then granted, and stops polling after that; its progress reads `connected`, and `cancelled` to another reader;
-  - the access and refresh tokens are sealed in the reader's vault, and no answer carried them;
-  - signing out empties the vault slot;
-  - a refusal stops polling;
-  - a sign-in page on another host is refused before the reader sees it;
-  - a cancelled sign-in never polls;
-  - plain http is allowed only for loopback stand-ins.
-- `DeviceTokenRefreshTest`:
-  - a declared provider is registered once as a public client, with no secret kept, and its id is used for every reader;
-  - a declaration off its host, or over http, is refused before any call, and core only ever calls the declared host;
-  - tokens are refreshed five minutes early plus each one's jitter, by the sweep or by a task, and only when due;
-  - a rotated refresh token replaces the old one, and a kept one stays;
-  - a short-lived token is never refreshed before half its life;
-  - a failure that may pass keeps the token until it expires, then asks for a new sign-in;
-  - a refused refresh turns the row into `needs_sign_in`, through the vault, and is not tried again.
-- `ProviderDeclarationTest`: device sign-in endpoints off their host, over http, with a user part or another port, with both or neither client kind, or on a provider without reader sign-in are refused.
+- The AI accounts [conformance suite](../../../crates/wordperch-conformance/src/suite/ai_accounts.rs) runs against the server: a reader's AI accounts are listed for them and their TV, a reader connects an OpenRouter key and signs out, and a TV hands a sign-in to the reader's phone.
+- [`providers_readers.rs`](../../../crates/wordperch-intelligence/tests/providers_readers.rs): sign-ins belong to one reader and expire, and a QR reference is redeemed once, by the same reader.
+- [`providers_codex.rs`](../../../crates/wordperch-intelligence/tests/providers_codex.rs): a device sign-in connects the reader, a waiting sign-in holds the reader's step until cancelled, the device prompt is read only from OpenAI's hosts, a refreshed sign-in is written back only for the same account, and a refused sign-in asks the reader to sign in again.
+- `DeviceSignIn::problems` in the provider contract kit ([`declaration.rs`](../../../crates/wordperch-testkit/src/provider/declaration.rs)) refuses device sign-in endpoints off their host or over http, and a declaration with both or neither of a client id and a registration endpoint.
+- [`reader_accounts_test.dart`](../../../apps/flutter/test/reader_accounts_test.dart) checks each device's connection sheet and its states in the Flutter client.
 
-- `AiConnectTest`: each row's state, each ending's words and the server's refusals in plain words.
-- **Playground renders** (`WP_LIVE=1 WP_PARITY_ONLY=ai-… :ui:catalog:renderParallel`). They cover phone, phone landscape, tablet, web and TV: the account list; and, off the TV, the code, the QR code, done, expired, refused, cancelled, the key field and Disconnect. On the TV they cover the list and Show QR.
+The generic device-code route for a declared provider, with one-time client registration and the refresh sweep, is not in the current server. Codex runs its own device sign-in.
 
 ## Each reader's own Claude plan
 
@@ -97,13 +76,13 @@ Tests use stand-in providers with synthetic tokens. No real provider or account 
   - **Open Claude** opens `claude.ai` as an ordinary link.
 - **The phone that scans.** Before it starts anything, it shows the reader's name, Claude and `claude.ai`, and asks the reader to continue. The server refuses another reader's phone. The screen that showed the code turns Connected, or Expired.
 - **While Explain runs.** The request card reads "Explain with Claude" and "Uses your Claude plan · 1 passage", with Stop beside it.
-- **Verified with a stand-in Claude** in a fake engine (`ClaudeSignInRoutesTest`), with no real account:
+- **Verified with a stand-in Claude** in a fake engine, with no real account ([`providers_claude.rs`](../../../crates/wordperch-intelligence/tests/providers_claude.rs), [`providers_readers.rs`](../../../crates/wordperch-intelligence/tests/providers_readers.rs) and the AI settings [conformance suite](../../../crates/wordperch-conformance/src/suite/ai_settings.rs)):
   - the switch is off by default and hides every route;
   - each of readers A and B signs in to their own profile only;
   - a wrong code ends the sign-in;
   - the owner's session is refused;
   - the TV may only show a QR code, which only its reader's phone redeems, once and in time.
-- **Screens.** `ClaudePlanTest` and `StudyRouteTest` check the wording. The Playground renders `ai-claude`, `ai-claude-plan`, `ai-claude-paste`, `ai-claude-scan`, `ai-claude-confirm` and `admin-containers-claude` at phone, phone landscape, tablet, web and TV sizes. The paste and confirm scenes are not rendered on TV.
+- **Screens.** The Flutter account tests ([`reader_accounts_test.dart`](../../../apps/flutter/test/reader_accounts_test.dart)) check the connection sheet and its wording on each device size.
 
 ## Still to do
 

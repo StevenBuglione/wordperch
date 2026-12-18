@@ -8,13 +8,13 @@ Decision record for [#149](https://github.com/StevenBuglione/wordperch/issues/14
   - an agent token opens `/mcp` only;
   - a script key never opens `/mcp`.
 
-  An agent token keeps its id, label, digest, switch, dates and logs through the upgrade. `UpgradeContinuityTest` checks this.
+  An agent token keeps its id, label, digest, switch, dates and logs through the upgrade. `crates/wordperch-store/tests/continuity.rs` checks this.
 - **Making a key.** A reader makes keys in Settings → Library and server → **API keys**. The owner makes them in Admin → **API keys**. Keys are made only from a signed-in browser or app session, with the server's own `Origin`. A key can't make, list or revoke keys.
   - Each key has a name of up to 60 characters, at least one scope and a lifetime: 30 days, 90 days, a year, or none (1 to 3,650 days through the API).
   - A reader's key can also be limited to some of the reader's libraries, up to 50.
   - The secret is `wpk_` plus 43 base64url characters. It is shown once and stored only as a SHA-256 digest with its last four characters.
   - A reader or the owner may have 20 live keys.
-- **Scopes.** Each scope opens a fixed list of routes. A request to any other route gets `403 api_key_scope` before it reaches the route. The list is [`ApiRoutes`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/keys/ApiKeys.kt).
+- **Scopes.** Each scope opens a fixed list of routes. A request to any other route gets `403 api_key_scope` before it reaches the route. The list is `scope_for` in [`wordperch_accounts::keys`](../../../crates/wordperch-accounts/src/keys.rs).
 
   | Scope | Who | Opens |
   | --- | --- | --- |
@@ -25,7 +25,7 @@ Decision record for [#149](https://github.com/StevenBuglione/wordperch/issues/14
   | `admin` | Owner | The overview, readers and their permissions, settings, feedback, jobs, libraries, AI usage and Home rows, and starting a backup or steering a job |
 
   Neither kind of key reaches setup, recovery, sign-in, keys, MCP, exports, uploads or book text. A key's changes carry no `Origin`, so the server takes the key's scope as the proof a browser's `Origin` gives.
-- **Acting as the reader.** A reader's key goes through the same grant as the reader's sign-in. That covers their libraries narrowed by the owner's [permissions](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/auth/ReaderPermissions.kt) and their age limit, then narrowed again to the key's own libraries. A deactivated reader's keys stop. So does a key whose reader belongs to a library the server no longer serves.
+- **Acting as the reader.** A reader's key goes through the same grant as the reader's sign-in. That covers their libraries narrowed by the owner's [permissions](../../../crates/wordperch-accounts/src/permissions.rs) and their age limit, then narrowed again to the key's own libraries. A deactivated reader's keys stop. So does a key whose reader belongs to a library the server no longer serves.
 - **Ending a key.** An expired or revoked key gets `401 api_key_invalid`, as does an unknown one. Revoked and expired keys stay listed with their log. Removing a reader's profile removes their keys and logs.
 - **The log.** Every request a key makes is written to `api_key_use` after the response, with its method, path and status. Refused requests are included. Settings and Admin show each key's last three requests and its count. Uses older than 90 days are pruned as new ones are written.
 
@@ -37,7 +37,7 @@ Decision record for [#149](https://github.com/StevenBuglione/wordperch/issues/14
 
 ## Verification
 
-`ApiKeysTest` runs against a stand-in Kavita with synthetic books. It covers:
+The conformance suite's key scenarios ([`suite/keys.rs`](../../../crates/wordperch-conformance/src/suite/keys.rs) and [`suite/script_keys.rs`](../../../crates/wordperch-conformance/src/suite/script_keys.rs)) run against a stand-in Kavita with synthetic books. They cover:
 
 - read-only and note-writing keys;
 - refused routes, MCP included;
@@ -46,4 +46,4 @@ Decision record for [#149](https://github.com/StevenBuglione/wordperch/issues/14
 - what each holder may ask for;
 - the owner's admin key.
 
-`AgentMcpTest` runs unchanged against the renamed table. Settings and Admin are rendered in the Playground as `api-keys`, `api-keys-made`, `keys-admin` and `keys-admin-made`.
+The MCP scenarios (`suite/mcp.rs`) use agent tokens from the same table.

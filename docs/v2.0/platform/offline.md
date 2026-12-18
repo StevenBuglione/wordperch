@@ -57,19 +57,10 @@ Decision record for [#93](https://github.com/StevenBuglione/wordperch/issues/93)
 
 ## Verification
 
-- `OfflineCopiesTest` (server) runs against a Kavita stand-in that can go down:
-  - a book the reader opened still reads while Kavita returns 503 (its text, chapter markup, a picture and the place), and other books and other readers are refused;
-  - a refusal seen online ends offline access, as do the 30-day grace period and deactivation;
-  - opening a book prepares the next in its series, which then reads offline;
-  - with a 1 GB cap, the least recently read go first and Continue reading is never evicted, and a backup made afterwards skips the evicted original, still verifies and restores without it;
-  - the cap accepts only the offered sizes.
-
-  Removing each safeguard in turn (the fallback, revoking on refusal, protecting Continue reading, leaving evicted originals out of backups) makes these tests fail.
-- `OfflineBooksTest` (shared UI) covers devices:
+- The conformance suite runs against a Kavita stand-in that can go down. "a book reads on while its library is down" (`suite/reading.rs`) and "a book opens from the copy kept while its library is down" (`suite/prepare.rs`) check that a book the reader opened still reads while Kavita returns 503, and that other books and other readers are refused.
+- `apps/flutter/test/saved_books_test.dart` covers devices:
   - automatic keeping holds only the current and next chapter, fetches only what's new and is replaced by the next book;
   - a book kept whole is left as it is;
-  - storage that answers later, as IndexedDB does, still opens a kept book and sends a place read offline on reconnect;
-  - removing one book, or all of them with Remove downloads, keeps only books with a place still to send.
-
-  `SavedPlacesTest` covers upgrading devices that kept places before this change. `OfflineComicTest` covers comics kept with their pages.
-- Render scenes `offline-details`, `offline-kept`, `offline-covers`, `offline-library-down`, `offline-settings`, `offline-comic` and `admin-offline-copies` (phone and tablet; the TV has none of these).
+  - a place read offline is sent on reconnect;
+  - removing one book, or all of them with Remove downloads, keeps only books with a place still to send;
+  - comics kept with their pages, and borrowed books never kept.

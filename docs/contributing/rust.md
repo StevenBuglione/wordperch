@@ -94,29 +94,28 @@ RUST_MIN_FREE_GB=20                       # refuse to build on a fuller disk
 
 `tools/dev/rust-gate check` stops before the release build. Use it in a task lane before handing work over: the main gate builds what ships for every `main` commit anyway.
 
-The comparison's binaries (`rust-gate conformance` and `conformance-build`) use the `gate` profile: release optimisation without fat LTO and one codegen unit, which only the shipped binary needs. In the main gate the comparison (two Rust servers, `--compare rust,rust`) is a lane of its own. It starts as soon as these binaries and the reader exist, while the Rust checks and the shipping build still run. `tools/dev/rust-gate compare-kotlin` compares Rust with the archived Kotlin server on demand.
+The comparison's binaries (`rust-gate conformance` and `conformance-build`) use the `gate` profile: release optimisation without fat LTO and one codegen unit, which only the shipped binary needs. In the main gate the comparison (two Rust servers, `--compare rust,rust`) is a lane of its own. It starts as soon as these binaries and the reader exist, while the Rust checks and the shipping build still run.
 
 **Builders without direct internet.** A builder that gets its downloads through `tools/dev/remote`'s relay can't use Nix, because its Nix daemon doesn't see the relay. On these machines, run `tools/dev/remote run <machine> -- python3 tools/dev/builder-setup --rust` once. It installs the same stable toolchain and cargo tools with rustup, in the user's home. The gate there builds the release with `cargo build --release` instead of Nix.
 
 ## Encryption vectors
 
-`wordperch-crypto` must read and write every encrypted value exactly as the Kotlin server did. `tests/fixtures/crypto/vectors.json` proves it. It holds:
-- throwaway Tink keysets made by the Kotlin code;
+`wordperch-crypto` must read and write every encrypted value in the stored format: Tink keysets and ciphertexts, the vault's data keys and the token digests. `tests/fixtures/crypto/vectors.json` proves it. It holds:
+- throwaway Tink keysets;
 - ciphertexts for each use of the installation key;
 - a vault data key and secrets sealed by `CredentialVault` itself;
 - token verifiers, webhook signatures and the other digests;
 - a `rust` section of values the crate made.
 
-The crate's tests open and check every vector. Until M10, `CryptoVectorsTest` also opened every vector in Kotlin, including the `rust` ones. No test reads a real key.
+The crate's tests open and check every vector. No test reads a real key.
 
-The Kotlin vectors are frozen since M10. To make them again, run the first step in a checkout of the [archived Kotlin server](https://github.com/StevenBuglione/wordperch/tree/337dcb69a751f28594397e3bdcaa7b81f43d4de7) (`KOTLIN_SERVER` in `tests/integration/kotlin_server_archive.py`) and copy the file back, then run the second step here. The second step must follow the first, because the Kotlin step makes new keys.
+Every section but `rust` is fixed: it records the format existing installations store, and nothing writes it again. To write the `rust` section again, run:
 
 ```sh
-tools/dev/gradlew -q :services:server:test --tests 'wordperch.server.CryptoVectorsTest' -Pwordperch.test.writeCryptoVectors=true
 tools/dev/cargo nextest run -p wordperch-crypto --run-ignored only write_rust_vectors
 ```
 
-The first command writes the Kotlin vectors and then fails, because the new file has no `rust` section yet. Then run `tools/dev/cargo nextest run -p wordperch-crypto` without the flags. It must pass.
+Then run `tools/dev/cargo nextest run -p wordperch-crypto` without the flags. It must pass.
 
 ## The contract and the Dart client
 
@@ -167,12 +166,9 @@ Describe one with a `WebSocket` in `crates/wordperch-api/src/operations/`, and i
 python3 tests/integration/conformance.py                         # the suite against the Rust server
 python3 tests/integration/conformance.py --compare rust,rust --oidc  # two servers, as the main gate runs it
 python3 tests/integration/conformance.py --load 30 --workers 8   # latency, throughput and memory, as JSON
-tools/dev/rust-gate compare-kotlin                                # against the archived Kotlin server, on demand
 ```
 
-Only the archived Kotlin server needs a JDK (`nix shell nixpkgs#jdk17 -c ...` on the workstation).
-
-- **Servers.** `tests/integration/serve.py` prepares the same synthetic install as `flutter_contract.py` (the Kavita stand-in, an owner, a reader, a prepared book) with the Rust server's own commands and migrations, so both sides start from one install. It stops that server, copies the state with SQLite's backup API, starts each requested server on its own copy, and writes a descriptor. Apart from their ports, state folders and recovery codes, the servers of a pair are identical. Use it directly to drive servers from another tool. The descriptor holds:
+- **Servers.** `tests/integration/serve.py` prepares the same synthetic install as `flutter_contract.py` (the Kavita stand-in, an owner, a reader, a prepared book) with the Rust server's own commands and migrations, so every server starts from one install. It stops that server, copies the state with SQLite's backup API, starts each requested server on its own copy, and writes a descriptor. Apart from their ports, state folders and recovery codes, the servers of a pair are identical. Use it directly to drive servers from another tool. The descriptor holds:
   - `servers`: each server's `origin`, `database`, `pid`, `startup_ms`, and a `recovery_code` from that server's own `admin recover`, run against its own copy before it starts;
   - `owner_cookie`, `reader_cookie` and `book`, the prepared owner, reader and book;
   - `kavita` and `kavita_accounts`: the stand-in's address and its accounts, `reader` (the prepared reader's) and `other` (not a reader yet), each with a `key`, a `username` and a `password`. The stand-in answers Kavita's `POST /api/Account/login` with the account's key, or 401;
@@ -184,41 +180,32 @@ Only the archived Kotlin server needs a JDK (`nix shell nixpkgs#jdk17 -c ...` on
   - Encrypted or random values are compared by presence only: ciphertexts, nonces, verifiers, digests and key hints. Random blobs keep their length.
   - Secrets in replies are masked: 43-character tokens, `wpk_`, `wpa_` and `wpt_` keys, and the 8-character pairing `code`. Error codes such as `{"code":"owner_exists"}` are never masked.
   - Headers are compared too, every value in order, so a header sent twice must be sent twice: `Set-Cookie` with its value masked and its attributes kept, `Cache-Control`, `X-Content-Type-Options`, `Content-Type`, `Content-Security-Policy`, `Location` with random query values (`state`, `nonce`, `code_challenge`, ...) masked, `Retry-After` (seconds masked, as they count down), `X-RateLimit-Limit` and `-Remaining`, `X-RateLimit-Reset` (masked), and `Vary` in any order. `Date`, `Connection` and `Transfer-Encoding` are ignored; instead of `Content-Length`, a body that isn't JSON is compared byte for byte.
-  - Flyway's history and FTS shadow tables are skipped.
+  - The migration history (`flyway_schema_history`) and FTS shadow tables are skipped.
 
-  The main gate runs `--compare rust,rust --oidc`, plus the fresh pair, through `tools/dev/rust-gate conformance`: two Rust servers, so a reply that changes from run to run shows up. `tools/dev/rust-gate compare-kotlin` runs `--compare kotlin,rust --oidc` against the Kotlin server built from the archive, for a question about how Kotlin behaved.
+  The main gate runs `--compare rust,rust --oidc`, plus the fresh pair, through `tools/dev/rust-gate conformance`: two Rust servers, so a reply that changes from run to run shows up.
 - **Rate limits.** Each bucket is one installation-wide window per server process, so a scenario that calls a limited route first makes room in the window. When a window is within 20 seconds of its end, or has too little room left, both servers of a comparison wait for their own window to end. The first server decides, so both count from the same point. The `reader-sign-in` scenario runs last, because it leaves that bucket empty for up to a minute.
 - **OpenID Connect.** With `--oidc`, `serve.py` starts one OIDC stand-in (`tests/integration/oidc_provider.py`) on loopback, shared by every server, and sets it up on each the way an owner does in Admin (`PUT /api/v2/admin/sign-in`). The stand-in uses only Python's standard library. It signs RS256 ID tokens and back-channel logout tokens with a fixed test key kept in the file, so it must never be used for anything real. Its authorization endpoint signs in the configured test user without a prompt, and its token endpoint checks PKCE and rotates refresh tokens. A test controls it through `{issuer}/control`: it chooses the next user, makes the token endpoint fail, revokes refresh tokens, expires tokens and mints logout tokens. The descriptor then has an `oidc` entry, and the `oidc:` scenarios run. They cover the owner's sign-in settings, the browser round trip (followed by hand, with each cookie's attributes and each `Location` checked), linking, and back-channel logout. Without `--oidc` they are skipped. They make about 40 calls to the 60-a-minute `oidc-sign-in` bucket on each server.
-- **Load.** `--load` cycles a reader's read routes from several workers after one warm-up pass and reports each route's p50, p95 and p99, requests per second, start-up time, and the resident memory of the server's whole process tree (a server and its children count as one). The Kotlin baseline is in [rust-baseline.md](../v2.0/platform/rust-baseline.md).
-- **Contract coverage.** The contract is generated from the Rust wire types, and `cargo xtask contract --check` refuses a stale one. It replaced Kotlin's `ContractCoverageTest` in M10, which also checked nulls: Ktor writes every property, so a schema had to allow `null` wherever the Kotlin property was nullable.
+- **Load.** `--load` cycles a reader's read routes from several workers after one warm-up pass and reports each route's p50, p95 and p99, requests per second, start-up time, and the resident memory of the server's whole process tree (a server and its children count as one). The recorded baseline is in [rust-baseline.md](../v2.0/platform/rust-baseline.md).
+- **Contract coverage.** The contract is generated from the Rust wire types, and `cargo xtask contract --check` refuses a stale one. The conformance suite checks each reply against it, so a `null` the contract forbids fails.
 
 ## Storage
 
-`crates/wordperch-store` opens the SQLite database in the format the Kotlin server left.
+`crates/wordperch-store` opens the installation's SQLite database. Its format is part of the compatibility promise: existing installations open unchanged.
 
-- **Connections.** Each connection gets the settings the Kotlin store set: foreign keys on, a 5-second busy timeout and the WAL journal. Reads use a small pool of `query_only` connections. Writes use one connection, one `BEGIN IMMEDIATE` transaction at a time. Keep writes short: a write that waits longer than the busy timeout fails with `storage_unavailable`.
-- **Migrations.** `build.rs` embeds the Flyway migrations in `crates/wordperch-store/migrations`, moved from the Kotlin server in M10 with their names and bytes unchanged, so Flyway's checksums stay the same. Since M10 Rust runs them and writes Flyway's history as Flyway does. `Store::verify` checks `flyway_schema_history` against the embedded files, using Flyway's checksums, and refuses a database from a newer build. A new migration needs no Rust code: add the file to `crates/wordperch-store/migrations` and extend the frozen store fixtures as described below.
-- **Proof against Kotlin.** `FlywayHistoryFixtureTest`, in the archived Kotlin server, migrated a temporary database with the real Kotlin `Store` and wrote these fixtures from what Flyway wrote and what a Kotlin connection reported:
+- **Connections.** Each connection gets the same settings: foreign keys on, a 5-second busy timeout and the WAL journal. Reads use a small pool of `query_only` connections. Writes use one connection, one `BEGIN IMMEDIATE` transaction at a time. Keep writes short: a write that waits longer than the busy timeout fails with `storage_unavailable`.
+- **Migrations.** `build.rs` embeds the SQL migrations in `crates/wordperch-store/migrations`. The runner records each one in the `flyway_schema_history` table that existing databases carry, with a CRC32 checksum of the file. `Store::verify` checks that history against the embedded files and refuses a database from a newer build. A new migration needs no Rust code: add the file to `crates/wordperch-store/migrations` and extend the store fixtures as described below.
+- **Store fixtures.** These files record the database format existing installations have:
   - `tests/fixtures/store/flyway-history.json`, every history row with its checksum;
   - `tests/fixtures/store/connection-pragmas.json`, the connection settings;
-  - `tests/fixtures/store/flyway-table.json`, Flyway's history table and index as it creates them on SQLite, and every column of every row it writes (`installed_by` is empty; `installed_on` and `execution_time` are recorded by type and shape);
-  - `tests/fixtures/store/schema.json`, the whole schema Flyway migrates an empty database to, the file's own settings, and a digest of the schema after each migration of `UpgradeContinuityTest`'s walk.
+  - `tests/fixtures/store/flyway-table.json`, the history table and its index, and every column of every row the runner writes (`installed_by` is empty; `installed_on` and `execution_time` are recorded by type and shape);
+  - `tests/fixtures/store/schema.json`, the whole schema an empty database migrates to, the file's own settings, and a digest of the schema after each migration.
 
-  The crate's tests compare its checksums, its connections and the schema its embedded migrations make, step by step, with the same files. After adding a migration, or updating Flyway or the SQLite driver, write the fixtures again:
-
-  ```sh
-  WORDPERCH_WRITE_STORE_FIXTURES=1 tools/dev/gradlew :services:server:test \
-    --tests 'wordperch.server.install.FlywayHistoryFixtureTest' --rerun
-  ```
-
-  `-Pwordperch.test.writeStoreFixtures=true` does the same as the variable.
-
-  That command needs the Kotlin server, retired in M10: run it in the archived commit (`tests/integration/kotlin_server_archive.py`). The fixtures are Flyway's own records up to V84 and stay frozen. No writer exists for a migration added after the retirement, which only Rust ever applies: in the commit that adds the migration, extend `flyway-history.json`, `flyway-table.json` and `schema.json` by hand with the row the Rust runner writes (its checksum is `wordperch_store::migrations()`'s) and the schema it migrates to. A writer for this is a follow-up.
-- **Backups.** `wordperch_store::snapshot` writes and verifies the backup folder Kotlin's `backup create-with-originals` writes. `tests/fixtures/store/backup-manifest-*.json` are manifests as Kotlin writes them, byte for byte. `BackupRecoveryTest` checked that Kotlin wrote each one so, and the crate's tests check that Rust does.
+  The crate's tests compare its checksums, its connections and the schema its embedded migrations make, step by step, with the same files. No tool writes them: in the commit that adds a migration, extend `flyway-history.json`, `flyway-table.json` and `schema.json` by hand with the row the runner writes (its checksum is `wordperch_store::migrations()`'s) and the schema it migrates to.
+- **Backups.** `wordperch_store::snapshot` writes and verifies the backup folder that `wordperch backup create-with-originals` makes. `tests/fixtures/store/backup-manifest-*.json` are manifests in that format, byte for byte, and the crate's tests check that the server writes each one so.
 
 ## Server map
 
-[`wordperch-server`](../../crates/wordperch-server/src/main.rs) is the entry point for the server, its `admin`, `backup`, `plugins` and `agents` commands, and the notification relay. It serves the Flutter web reader at `/reader/` and the [v2 API](../../contracts/v2/setup.openapi.json) under `/api/v2/`, both beneath a configured base path. [`wordperch-http`](../../crates/wordperch-http/src/api) holds the routes, one module per area with the table in `api/mod.rs`; the crates below hold the rules and the storage behind them. `cargo xtask deps-check` keeps their boundaries. The retired Kotlin server's map is in its [archived README](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/README.md).
+[`wordperch-server`](../../crates/wordperch-server/src/main.rs) is the entry point for the server, its `admin`, `backup`, `plugins` and `agents` commands, and the notification relay. It serves the Flutter web reader at `/reader/` and the [v2 API](../../contracts/v2/setup.openapi.json) under `/api/v2/`, both beneath a configured base path. [`wordperch-http`](../../crates/wordperch-http/src/api) holds the routes, one module per area with the table in `api/mod.rs`; the crates below hold the rules and the storage behind them. `cargo xtask deps-check` keeps their boundaries.
 
 | Concern | Source |
 | --- | --- |
@@ -240,13 +227,13 @@ Only the archived Kotlin server needs a JDK (`nix shell nixpkgs#jdk17 -c ...` on
 | Jobs, database backup and restore | [wordperch-jobs](../../crates/wordperch-jobs), [snapshot](../../crates/wordperch-store/src/snapshot.rs), [writes](../../crates/wordperch-store/src/writes.rs), [commands](../../crates/wordperch-server/src/commands.rs) |
 | Storage and migrations | [wordperch-store](../../crates/wordperch-store), [migrations](../../crates/wordperch-store/migrations) |
 
-Preserve reader and edition scope across routes and storage. `wordperch-domain` defines the reading anchors and study rules both sides of the API use. For a persistent change, add a migration to [`crates/wordperch-store/migrations`](../../crates/wordperch-store/migrations) numbered above every one on `main` (the pre-push hook refuses a lower one), and never change an applied one: installed databases carry its Flyway checksum. Older libraries can contain imported vault notes and receipts. The notebook still reads those notes, and account deletion must clean up their records.
+Preserve reader and edition scope across routes and storage. `wordperch-domain` defines the reading anchors and study rules both sides of the API use. For a persistent change, add a migration to [`crates/wordperch-store/migrations`](../../crates/wordperch-store/migrations) numbered above every one on `main` (the pre-push hook refuses a lower one), and never change an applied one: installed databases carry its checksum. Older libraries can contain imported vault notes and receipts. The notebook still reads those notes, and account deletion must clean up their records.
 
-Build with `tools/dev/cargo build --release -p wordperch-server -p wordperch-content-helper`; the command is `target/release/wordperch`. Use the [sample stack](README.md#run-a-sample-library) for a local browser and Kavita, or [Compose](../../deploy/README.md) for an isolated installation.
+Build with `tools/dev/cargo build --release -p wordperch-server -p wordperch-content-helper`; the command is `target/release/wordperch`. Use the [sample stack](README.md#run-a-sample-library) for a local browser and Kavita, or [Docker Compose](../../deploy/README.md) for an isolated installation.
 
 ## WordPerch Preview
 
-`tools/release/preview` builds, switches and verifies the numbered Preview builds that every milestone ships, for the web PWA and the BRAVIA app:
+`tools/release/preview` builds, switches and verifies the numbered Preview builds, for the web PWA and the BRAVIA app:
 
 ```sh
 tools/release/preview status
@@ -272,9 +259,9 @@ An update does these steps in order:
 
 The TV is in the household: an update without `--tv` never touches it, and every TV step (`--tv`, `install-tv`, `check tv`) refuses before 8 a.m. Eastern. Set `WORDPERCH_TV_ANY_HOUR=1` only when the owner has asked for a TV step at that hour.
 
-From M9, `--server rust` also copies the committed WebAssembly plugins the Preview runs (Open Library, `plugins/open-library/openlibrary.wasm`) from the commit into the release's `plugins` folder. Between steps 5 and 6, with the Preview stopped, the new server's `wordperch plugins install` puts each one in the Preview's plugins folder and approves exactly the permissions it requests (Open Library: `library:read`, `network:openlibrary.org` and `storage`). It leaves a package already installed with those grants alone (so a plugin the owner turned off stays off), and never removes a JAR: an old `openlibrary.jar` stays in the folder for a rollback to Kotlin's plugins, and Admin lists a leftover JAR whose id no WebAssembly plugin took as failed. The command's own output goes to `build/plugins-N.log` in the Preview folder. A failed install doesn't stop the update: the build goes live without that plugin and the update reports it.
+`--server rust` also copies the committed WebAssembly plugins the Preview runs (Open Library, `plugins/open-library/openlibrary.wasm`) from the commit into the release's `plugins` folder. Between steps 5 and 6, with the Preview stopped, the new server's `wordperch plugins install` puts each one in the Preview's plugins folder and approves exactly the permissions it requests (Open Library: `library:read`, `network:openlibrary.org` and `storage`). It leaves a package already installed with those grants alone, so a plugin the owner turned off stays off. The command's own output goes to `build/plugins-N.log` in the Preview folder. A failed install doesn't stop the update: the build goes live without that plugin and the update reports it.
 
-With `--server rust`, the release holds `rust`, a Nix output registered as a garbage-collector root, and `server/bin/wordperch`, a script that starts it, so the Preview's own launcher doesn't change. Since M10 slice S8 the Rust server runs alone: a new release has no `kotlin` folder. `--server keep` carries both forward. Earlier releases keep their Kotlin server, so `rollback` returns to one of them like any other.
+With `--server rust`, the release holds `rust`, a Nix output registered as a garbage-collector root, and `server/bin/wordperch`, a script that starts it, so the Preview's own launcher doesn't change. `--server keep` carries the current server forward. `rollback` returns to the previous release.
 
 To run the server yourself, build it with `tools/dev/cargo build -p wordperch-server -p wordperch-content-helper` (the helper sits next to the server; PDFs and comics need it) and run `target/debug/wordperch` with an installation's `WORDPERCH_*` settings. `tests/integration/serve.py --server rust` does this against a disposable install.
 

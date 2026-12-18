@@ -10,12 +10,12 @@ Settings → Automations. A plugin can offer more targets as hooks.
 
 | Piece | Where |
 |---|---|
-| Typed events | `ReaderEvent` and `ReaderEvents` in `plugins/api` (plugin API 1.9). Emitted from the reader's change: `ReaderNoteStore.insert`, `ReaderAccountStore.mark`, `completeChapter`, the quiz's last answer, and catalog sync. |
-| Outbox | `automation`, `automation_event` and `automation_delivery` (migration V68). Written by `Automations.emit` and delivered by `AutomationService.round`, which runs every two seconds. |
-| Targets | `MarkdownTarget`, `WebhookTarget`, `ReadwiseTarget` and `HookTarget` in `services/server/.../automation`. |
-| Plugin hooks | `ExtensionPoint.Hooks`, `Hook`, `HookFailure`, the `events:<kind>` permissions, and `PluginHttp.post`. |
+| Typed events | `reader-event` in the `hooks` interface of `plugins/wit/plugin.wit`. Written with the reader's change: saving a note, marking a book finished, completing a chapter, the quiz's last answer, and catalog sync (`wordperch_library::events`). |
+| Outbox | `automation`, `automation_event` and `automation_delivery` (migration V68). Kept by `wordperch_notify::automations` and delivered by the round in `wordperch-http` (`api/automations.rs`), which runs every two seconds. |
+| Targets | A webhook, Readwise and Markdown in `wordperch_notify::targets`; plugin hooks in `wordperch_notify::hooks`. |
+| Plugin hooks | The `hooks` interface (`deliver`, `hook-failure`), the `events:<kind>` permissions, and the `http` interface's `post`. |
 | Reader API | `/api/v2/me/automations`: list, create, change (pause, rename, events), delete, `deliveries`, `test` and `retry`. |
-| Settings | Settings → Automations in `ui/screens` through `shared/client`. Not on a TV. |
+| Settings | Settings → Automations (`apps/flutter/lib/reader/connections/automations.dart`). Not on a TV. |
 | Owner settings | `WORDPERCH_AUTOMATION_EXPORT_DIR`: where Markdown exports go. `WORDPERCH_AUTOMATION_ALLOW_PRIVATE=true`: lets webhooks reach the home network. |
 
 ## The event model
@@ -37,7 +37,7 @@ Settings → Automations. A plugin can offer more targets as hooks.
   note sends its new words, a deleted note sends nothing, and a book made private since sends no text.
 - **Idempotency.** `automation_event` is unique on reader, kind and subject. Saving the same note again, or completing
   a chapter again, is not a new event. The event id is the idempotency key: webhooks get it as `X-WordPerch-Delivery`,
-  and hooks get it as `ReaderEvent.id`.
+  and hooks get it as `reader-event.id`.
 - **Delivery.**
   - Each automation gets each event once in `automation_delivery`, at least once and in order.
   - The worker takes only the oldest waiting event of each automation. A failing event holds back later ones, so a
@@ -133,7 +133,7 @@ no export folder set by the owner. Then it lists each automation with:
 | Markdown folder | One file per book under `<export root>/<reader digest>/<folder>/`. | Front matter (`title`, `authors`, `wordperch-book`, `finished`, `updated`, `tags`), then the reader's highlights and notes grouped by chapter. Rewritten atomically from current state, so repeats change nothing. Readers' folders are named by a digest of their id. |
 | Signed webhook | Each event as JSON. | `X-WordPerch-Signature: sha256=<hex>`, an HMAC-SHA256 keyed with the secret over `<timestamp>.<body>`, with `X-WordPerch-Timestamp`. |
 | Readwise | Highlights and notes, to `POST /api/v2/highlights/`. | `Authorization: Token …`. Each highlight has `text`, `title`, `author`, `note`, `category: books`, `source_type: wordperch`, `location` (chapter) and `highlighted_at`. |
-| Plugin hook | Each event the reader chose, to `Hook.deliver`. | `HookFailure(retry, retryAfterSeconds)` controls retries. |
+| Plugin hook | Each event the reader chose, to the hook's `deliver`. | `hook-failure` (`retry`, `retry-after-seconds`) controls retries. |
 
 Anki is not built in. It has no HTTP API of its own, and AnkiConnect runs on the reader's computer, which the server
 can't reach. A plugin hook can send cards to an AnkiConnect the reader exposes, or to a sync service.
@@ -145,23 +145,16 @@ tools/dev/cargo nextest run -p wordperch-notify
 python3 tests/integration/conformance.py   # includes the automations scenarios
 ```
 
-These replaced the Kotlin checks described below (`AutomationsTest` and its neighbours) when M10 archived the Kotlin server; the [Kotlin test ledger](kotlin-test-ledger.md) maps each one.
-
-`AutomationsTest` runs with synthetic readers, a stand-in receiver on this machine, a scratch export folder and the
-hook recorder plugin. It covers:
+The unit tests in `wordperch-notify` cover backoff, target order, address rules, the answers each target maps to and
+what a reader is told of each hook delivery. The conformance suite's automation scenarios
+(`crates/wordperch-conformance/src/suite/automations.rs`) run with synthetic readers, the stand-in receivers of
+`tests/integration/receivers.py` and a scratch export folder. They cover:
+- adding, changing, testing and retrying automations;
 - signatures and idempotency keys;
-- backoff, `Retry-After`, order, giving up, and retry;
-- pause and restart;
-- private books and caps;
-- isolation between readers;
-- book visibility for `book.added`;
-- address rules;
-- the Readwise shape and token check;
-- Markdown output;
-- a plugin hook end to end.
+- the Readwise shape and Markdown output;
+- sending readers' events in order.
 
-`AutomationRoutesTest` covers the HTTP API, and `HookPluginTest` covers the host's checks on hooks. Readwise and real
-accounts are never contacted.
+Readwise and real accounts are never contacted.
 
 ## Later
 

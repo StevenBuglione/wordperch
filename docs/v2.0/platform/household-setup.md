@@ -38,7 +38,7 @@ The Library step puts each Kavita failure into plain words with what to try next
 
 ## The second reader
 
-Issue #196 covers a reader after the owner. They open the invitation link, sign in with their own Kavita account and land on their own Home. `HouseholdReadersTest` walks this end to end, from claiming the server to the second reader opening a book, and prints the seven steps. Signing in again needs no invitation and is the same reader.
+Issue #196 covers a reader after the owner. They open the invitation link, sign in with their own Kavita account and land on their own Home. The conformance suite's admission scenarios (`crates/wordperch-conformance/src/suite/admission.rs`) cover invitations and the second reader's sign-in. `tests/integration/flutter_setup.py` drives setup on an unclaimed, disposable installation. Signing in again needs no invitation and is the same reader.
 
 When something stops them, the reader is told which case it is:
 
@@ -53,8 +53,8 @@ None of these answers names an account or repeats a key.
 
 A device that connects to a server with no owner or no library shows **Finish setting up on the web**, with the setup address and a QR code that opens it. **Check again** connects once setup is done. The TV then shows its pairing code.
 
-The TV drops a code it no longer shows. That happens on **New code**, on **Use a different server** and on leaving the screen. A phone holding the old code is told no TV is waiting with it. If the TV loses the answer after a phone approves, it asks again with the same code and gets the same TV back with a new credential. It never creates a second TV. A TV that was removed or signed out can't come back that way. `HouseholdReadersTest` cancels, reconnects and resumes the handoff, and checks that it ends with one owner, one library connection, the same readers and one TV.
+The TV drops a code it no longer shows. That happens on **New code**, on **Use a different server** and on leaving the screen. A phone holding the old code is told no TV is waiting with it. If the TV loses the answer after a phone approves, it asks again with the same code and gets the same TV back with a new credential. It never creates a second TV. A TV that was removed or signed out can't come back that way. The conformance suite's pairing scenarios (`suite/pairing.rs`) cover the handoff.
 
 ## Measured
 
-The render harness walks from an empty server to a book open in the reader with a stand-in Kavita, counting every tap and every field filled. It took 14 on the phone, phone landscape, tablet and web frames, under the target of 15. The `setup-walk` scene fails if the count reaches 15.
+On December 14, 2026, a walk from an empty server to a book open in the reader, with a stand-in Kavita, took 14 taps and filled fields on the phone, phone landscape, tablet and web, under the target of 15. No test checks the count yet.

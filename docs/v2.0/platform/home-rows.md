@@ -9,10 +9,10 @@ The server builds the rows as data. Clients draw them with the design system's e
 
 | Part | Code |
 | --- | --- |
-| A reader's rows, and how an edition's rows narrow to them | [`HomeShelves`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/library/HomeShelves.kt) |
-| Holidays, seasons and theme words | [`HomeCalendar`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/library/HomeCalendar.kt) |
-| Editions, rotation, tagging and the model | [`HomeEditions`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/library/HomeEditions.kt) |
-| The owner's controls | [`HomeRoutes`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/library/HomeRoutes.kt) |
+| A reader's rows, and how an edition's rows narrow to them | [`wordperch_library::home::shelves`](../../../crates/wordperch-library/src/home/shelves.rs) |
+| Holidays, seasons and theme words | [`wordperch_library::home::calendar`](../../../crates/wordperch-library/src/home/calendar.rs) |
+| Editions, rotation, tagging and the model | [`wordperch_library::home::editions`](../../../crates/wordperch-library/src/home/editions.rs) |
+| The owner's controls | [`crates/wordperch-http/src/api/home`](../../../crates/wordperch-http/src/api/home) |
 
 `GET /api/v2/home` and `/api/v2/display/home` return the rows as `shelves`.
 
@@ -127,20 +127,8 @@ Phones, tablets and the web show horizontal shelves, and a TV shows focusable ra
 
 ## Verification
 
-- `HomeShelvesTest` covers each reader rule, the limits and their priority, taste, Because you read, and narrowing an edition to what a reader may open.
-- `HomeEditionsTest` uses a synthetic catalog and a scripted model to cover:
-  - holiday windows and peaks, whole-word matching, and the owner's dates;
-  - turning themes off, pinning, rotation and freezing;
-  - the model's titles, order and combined rows;
-  - what the model is sent, and each rejected answer;
-  - tagging once per change;
-  - the model staying silent while it is off.
-- `CatalogTest` checks that Kavita's tags reach the catalog.
-- `HomeRouteTest` checks that the first Home of the day makes and keeps the edition and still answers, for a reader whose Home writes as it reads.
-- `HomeRowOrderTest` covers where leading themed rows go.
-- These render scenes run at every size:
-  - `home-curated`: the why lines, and the leading row placed before Next in your series;
-  - `home-curated-off` and `home-curated-settings`;
-  - `admin-home`: a theme turned off, one pinned, and the layout frozen.
+- The unit tests in `wordperch_library::home` cover holiday windows and peaks, seasons across the year and whole-word matching.
+- The conformance suite (`crates/wordperch-conformance/src/suite/home.rs`) covers Home for a reader and their TV, the owner's controls (a theme turned off, one pinned, the layout frozen) and the owner's dates.
+- `apps/flutter/test/reader_shelves_test.dart` covers the device's row settings and their order.
 
 The Playground's sample server sends three curated rows, the holiday one leading.

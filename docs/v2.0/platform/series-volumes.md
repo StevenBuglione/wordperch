@@ -14,12 +14,12 @@
 
 ## Where missing volumes come from
 
-[`SeriesVolumes`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/shared/core/src/commonMain/kotlin/wordperch/reader/SeriesVolumes.kt) in `shared/core` decides, so the server and every client agree. It reads only what the library already has:
+The same rule runs on the server (`missing` in `crates/wordperch-http/src/api/browse.rs` and `crates/wordperch-library/src/home/shelves.rs`) and in the Flutter client (`SeriesVolumes` in `apps/flutter/lib/domain/reading_statistics.dart`), so they agree. It reads only what the library already has:
 
 1. **The series' own numbering.** Every whole number from 1 up to the highest volume owned that no owned book carries. A fractional volume (2.5) counts as owned but never implies another fraction is missing. Volume 0, a prologue, is never asked for.
 2. **The series' expected count.** Library providers may now report `SeriesMetadata.totalCount`. Kavita fills it from ComicInfo's `Count` ([library contract](../../../contracts/library/v1.openapi.json)). Volumes after the last one owned, up to that count, are missing too. The server reads it when a reader opens the series, with the reader's own key, and waits at most 2.5 seconds. It keeps the count on `catalog_series` (V76) and reads it again once the series changes or a week has passed. A slow or failed read keeps the last count known, and the page still opens. Only this server's own library is asked, so a series from another connected library uses its numbering alone.
 
-Nothing is looked up on the web. Outside metadata sources ([`MetadataSource`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/plugins/api/src/main/kotlin/wordperch/plugin/api/Extensions.kt)) only suggest per-book metadata for the owner to review, so they don't supply series counts yet. A granted source could later add one, through the same `SeriesMetadata.totalCount`.
+Nothing is looked up on the web. Outside metadata sources (the `metadata` interface in [`plugins/wit/plugin.wit`](../../../plugins/wit/plugin.wit)) only suggest per-book metadata for the owner to review, so they don't supply series counts yet. A granted source could later add one, through the same `SeriesMetadata.totalCount`.
 
 Numbering that can't be a run of volumes adds no placeholders. That covers numbers above 1,000, such as years or catalog codes, and more than 100 gaps.
 
@@ -36,12 +36,5 @@ Missing is counted against the reader's own libraries and age limit. A volume an
 
 ## Checks
 
-- Server tests:
-  - [`SeriesVolumesTest`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/test/kotlin/wordperch/server/SeriesVolumesTest.kt) covers numbering out of order, gaps, the expected count and its caching, a failed count, a second reader without the library, next-issue skips and the setting.
-  - `HomeShelvesTest` covers Next in your series' note.
-- Core: `SeriesVolumesTest` covers the rules and their wording.
-- UI: `SeriesVolumesTextTest` covers the volume order and status words.
-- Renders:
-  - `series-gaps`, `series-tab`, `series-gaps-hidden`, `home-curated-series-gap` and `reader-comic-end-gap`, at phone, phone landscape, tablet, TV and web.
-  - On a TV, `series-gaps` checks that focus lands on a placeholder and that Select opens nothing.
-- All series are synthetic.
+- The conformance suite (`crates/wordperch-conformance/src/suite/detail.rs` and `home.rs`) covers numbering out of order, gaps, the expected count, next-issue skips, Next in your series' note and the setting.
+- `apps/flutter/test/reading_contract_test.dart` covers the client's rule against the same cases.

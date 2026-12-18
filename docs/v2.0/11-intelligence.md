@@ -1,11 +1,11 @@
 # WordPerch Intelligence · Implementation plan
 
-See the [current implementation, verification commands and rollback](intelligence/implementation.md) before using this plan. The supported browser is the shared Kotlin/Wasm client in `apps/web-kmp`.
+See the [current implementation, verification commands and rollback](intelligence/implementation.md) before using this plan. The browser reader is the Flutter web build in `apps/flutter`.
 
 **Proposal for WordPerch 2.0 · December 12, 2026**
 The baseline is the working tree on `codex/premium-reader` at `c117cdd`, including the pending reading and study changes. This is a delivery plan. Account controls have a private preview. No external reading provider is certified for release.
 
-**Current focus.** The [Notes model preview](intelligence/provider-lab.md#retired-device-side-previews) passed on Linux with a fictional highlight and the reader’s ChatGPT plan. The device-side runtime behind it, including the personal computer connector below, was [retired in #260](intelligence/implementation.md#device-side-runtime-retired-2026-12-17) on December 17, 2026. Real reading tasks and distribution remain unqualified. [Live voice via Codex App Server](intelligence/providers.md#live-voice-through-codex-app-server) has a [separate private build](intelligence/provider-lab.md#live-kotlin-voice-preview) with a verified subscription audio path on one Linux account. The current text grant does not establish voice entitlement.
+**Current focus.** The [Notes model preview](intelligence/provider-lab.md#retired-device-side-previews) passed on Linux with a fictional highlight and the reader’s ChatGPT plan. The device-side runtime behind it, including the personal computer connector below, was [retired in #260](intelligence/implementation.md#device-side-runtime-retired-2026-12-17) on December 17, 2026. Real reading tasks and distribution remain unqualified. [Live voice via Codex App Server](intelligence/providers.md#live-voice-through-codex-app-server) had a [separate private build](intelligence/provider-lab.md#live-voice-preview) with a verified subscription audio path on one Linux account. The current text grant does not establish voice entitlement.
 
 **Outcome.** A reader connects an account once on a device they control, chooses a model, opens a highlight and gets a useful explanation grounded in what they have read. Another reader in the same household can never spend that allowance. A reader without an AI account can still enjoy the book, study from the source and keep their progress.
 
@@ -75,7 +75,7 @@ OpenUI composes native, approved views. Add one small component family at a time
 | TV and paired displays | Large focus targets and one model list. Use QR or short-code handoff for setup. Show a generic personal connection label. Require verified reader approval for personal spending. Back closes the current layer and restores focus. Keep local tasks usable without a phone. |
 | Personal computer | A separate, minimal connector shows the paired installation, approved devices, active provider, current request and disconnect. It can be quit at any time. The development Playground remains separate. |
 
-Use the existing Compose surfaces, typography and motion tokens. Animate the selected control into its sheet, preserve content anchors during streaming and announce only meaningful status changes. Reduced motion uses an immediate transition or gentle fade. Reading never starts playing because a sheet closes, a provider returns or a device reconnects.
+Use the existing Flutter surfaces, typography and motion tokens. Animate the selected control into its sheet, preserve content anchors during streaming and announce only meaningful status changes. Reduced motion uses an immediate transition or gentle fade. Reading never starts playing because a sheet closes, a provider returns or a device reconnects.
 
 ## Implementation sequence
 

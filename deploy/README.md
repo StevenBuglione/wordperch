@@ -42,7 +42,7 @@ For an upstream Kavita signed by a household CA, set `KAVITA_CA_PEM` to the abso
 docker compose -f compose.yaml -f deploy/compose.kavita-ca.yaml up -d --build
 ```
 
-The mounted trust bundle applies to WordPerch's Kavita client and replaces that client's default roots. The browser's inbound WordPerch HTTPS trust is separate. A native installation can set `WORDPERCH_KAVITA_CA_FILE` directly. After replacing a CA bundle, recreate the service so it reloads the trust configuration. [Ktor TLS configuration](https://ktor.io/docs/client-ssl.html)
+The mounted trust bundle applies to WordPerch's Kavita client and replaces that client's default roots. The browser's inbound WordPerch HTTPS trust is separate. A native installation can set `WORDPERCH_KAVITA_CA_FILE` directly. After replacing a CA bundle, recreate the service so it reloads the trust configuration.
 
 ## Sign-in with your identity provider
 

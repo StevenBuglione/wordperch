@@ -54,7 +54,7 @@ A status's `state` is `linked`, `needs_relink` (the provider refused it, so `use
 ## First deliverable (this slice)
 
 - Migration `V54__reader_credential_vault.sql`: `reader_vault_key`, `reader_credential` and `credential_audit`.
-- `vault/CredentialVault.kt` and `vault/VaultRoutes.kt`:
+- `wordperch_accounts::vault` (`crates/wordperch-accounts/src/vault.rs`), over the primitives in `wordperch_crypto::vault`, and its routes:
   - `GET /api/v2/me/credentials`
   - `PUT /api/v2/me/credentials/{kind}/{provider}`
   - `DELETE /api/v2/me/credentials/{handle}`
@@ -63,7 +63,7 @@ A status's `state` is `linked`, `needs_relink` (the provider refused it, so `use
 - The owner's `GET /api/v2/admin/readers` lists each reader's secrets by slot and state.
 - Profile deletion removes the reader's secrets and data key.
 
-**Verification.** `CredentialVaultTest` uses synthetic secrets only. It captures every log event at every level, plus standard output and error, then checks:
+**Verification.** The conformance suite's vault scenarios ([`suite/vault.rs`](../../../crates/wordperch-conformance/src/suite/vault.rs)) use synthetic secrets only. They check:
 
 - that no secret, or any part of one, appears in a response, header, log line, the database files or a backup;
 - that the replaced handle stays stable;
@@ -72,11 +72,9 @@ A status's `state` is `linked`, `needs_relink` (the provider refused it, so `use
 - the expiry and relink states;
 - that the audit has no value column and survives deletion.
 
-As a mutation check, a planted debug log of the secret failed two of its tests in the Kotlin server, archived in M10. The [Kotlin test ledger](kotlin-test-ledger.md) lists what the Rust tests cover.
-
 ## Kavita keys in the vault (second slice)
 
-Each reader's Kavita Auth Key lives in their `library/kavita` slot. Every library call, the catalog sync and a paired TV read it through `CredentialVault.use`.
+Each reader's Kavita Auth Key lives in their `library/kavita` slot. Every library call, the catalog sync and a paired TV read it through the vault (`wordperch_accounts::kavita`).
 
 **Upgrading.** Migration `V59__kavita_keys_in_vault.sql` adds `library_reader.key_in_vault`. SQL can't open the old sealed keys, so the server moves them itself when it starts with the installation key loaded:
 
@@ -88,7 +86,7 @@ A row that hasn't moved yet is read the old way, so a half-upgraded database kee
 
 **Signing in, replacing and removing.** Signing in with Kavita links the key, or keeps the link when the key is the same. When Kavita refuses a key, the reader's sessions end, as before, and the slot shows `needs_relink`. Replacing the key from Settings checks it with Kavita first: it must belong to the same Kavita account. Removing it signs the reader out on every device, because WordPerch can't reach their library without it. Deleting a profile removes the key with the rest of the vault.
 
-**Verification.** `KavitaKeysInVaultTest` builds a pre-vault database with two synthetic keys, a session and a paired TV, then restarts the server on it. It checks:
+**Verification.** `crates/wordperch-accounts/tests/sessions.rs` and the conformance suite's Kavita key scenarios ([`suite/kavita_key.rs`](../../../crates/wordperch-conformance/src/suite/kavita_key.rs)) start from a pre-vault database with synthetic keys. They check:
 
 - that both keys moved, the rows hold neither the key nor the old ciphertext, and neither appears anywhere in the database files after a checkpoint;
 - that the existing session, the TV and the owner's library list work;
@@ -98,9 +96,9 @@ A row that hasn't moved yet is read the old way, so a half-upgraded database kee
 
 ## Other libraries' accounts
 
-Since #186, a reader can link their own account on another library whose readers use their own accounts. `VaultSlot` is a class rather than an enum, so these slots can exist per library. The four fixed slots keep their kind, provider and method, so stored secrets open as before.
+Since #186, a reader can link their own account on another library whose readers use their own accounts. These slots exist per library. The four fixed slots keep their kind, provider and method, so stored secrets open as before.
 
-- **The slot.** Each such library has the slot `library/member-<key>`, from `VaultSlot.library(connection)`, with the method `api_key`.
+- **The slot.** Each such library has the slot `library/member-<key>`, with the method `api_key`.
 - **Linking.** It isn't one a reader pastes into the general list: **Settings → Library and server → Your libraries** links it, after the library accepts the key. `library_member_account` records which account it is.
 - **In Settings.** Connected accounts lists only Kavita's slot. A key removed there counts as unlinked.
 
@@ -117,9 +115,8 @@ Since #186, a reader can link their own account on another library whose readers
 - **Since #27.** This page lists only the library account. AI keys appear in the one list under **Settings → Intelligence → Your AI accounts**. A key the server no longer offers stays there, with **Remove**, until the reader removes it.
 
 **Verification.**
-- The Playground renders `accounts`, `accounts-detail`, `accounts-replace` and `accounts-remove` on phone and tablet, `accounts` on TV, and `limits-accounts` on all three. The `limits-accounts` scene shows no AI key.
-- `ConnectedAccountsTest` covers each row's wording.
-- `CredentialVaultTest` checks the TV list and that another TV token can't reach it.
+- `apps/flutter/test/reader_vault_test.dart` covers each row's wording, Replace and Remove.
+- The conformance vault scenarios check the TV list and that another TV token can't reach it.
 
 ## Next slices
 

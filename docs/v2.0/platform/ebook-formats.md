@@ -1,6 +1,6 @@
 # Reading KEPUB and FB2, and Kindle books
 
-**Implementation record · December 14, 2026 · [#126](https://github.com/StevenBuglione/wordperch/issues/126).** WordPerch reads KEPUB and FictionBook 2 (FB2) books by converting each, once, on the server, to the EPUB the reader already uses. The original is kept as it came for **Download original**. Kindle books (MOBI, AZW3) are refused with a clear message for now; [the findings below](#mobi-and-azw3) explain why. The code is `services/server/src/main/kotlin/wordperch/server/content/Ebooks.kt`.
+**Implementation record · December 14, 2026 · [#126](https://github.com/StevenBuglione/wordperch/issues/126).** WordPerch reads KEPUB and FictionBook 2 (FB2) books by converting each, once, on the server, to the EPUB the reader already uses. The original is kept as it came for **Download original**. Kindle books (MOBI, AZW3) are refused with a clear message for now; [the findings below](#mobi-and-azw3) explain why. The code is `crates/wordperch-content/src/ebooks`.
 
 ## Server ingestion
 
@@ -23,15 +23,14 @@
 | `invalid_fb2` | An FB2 that isn't well-formed XML, or whose root isn't `FictionBook`. | This FB2 book can't be opened |
 | `unsupported_epub_encryption` | An EPUB or KEPUB with `META-INF/encryption.xml` (Adobe or Kobo DRM), as before. | (unchanged) |
 
-All are 422 errors. A refusal is about the file, so no reader offers "Try again" (`bookProblem` in `ui/screens/.../Support.kt`).
+All are 422 errors. A refusal is about the file, so no reader offers "Try again".
 
 ## MOBI and AZW3
 
-The decision was to read Kindle books only through a pure-JVM parser under a compatible licence, and never through a native Calibre binary. As of December 2026 no such parser keeps a book's chapters and pictures:
+WordPerch reads Kindle books only with a parser under a licence compatible with its own, and never through a native Calibre binary. As of December 2026 no such parser keeps a book's chapters and pictures:
 
-- **Apache Tika's `MobiParser`** (Apache 2.0) decodes PalmDOC and HUFF/CDIC text and reports encryption. Its documentation says that KF8 text "is taken as its records hold it, without reassembling skeletons and fragments", and that of a KF8 book only the HTML flow is read, not its stylesheets. It emits pictures as separate embedded documents, not linked to their place in the text. That gives a text dump of an AZW3 rather than chapters with pictures, and it pulls in the whole Tika parser stack.
-- **lib-mobi** (Java, Apache 2.0) reads MOBI and AZW3 header data only, not the text.
-- Libraries that convert KF8 fully are in other languages (libmobi in C under the LGPL, KindleUnpack in Python under the GPL, and Go, Dart and JavaScript parsers), so they can't run inside the server as pure JVM code.
+- The parsers that convert KF8 fully are libmobi (C, LGPL) and KindleUnpack (Python, GPL).
+- The permissively licensed ones read the headers only, or give a text dump of an AZW3 with its pictures cut loose from their place in the text.
 
 MOBI and AZW3 are therefore tracked in [#210](https://github.com/StevenBuglione/wordperch/issues/210). The likely path is a WordPerch-owned clean-room KF8 reader: Palm database records, PalmDOC and HUFF/CDIC decompression, KF8 skeleton and fragment reassembly, resource records and the `kindle:embed` and `kindle:pos:fid` links, written into an EPUB the same way as FB2. Until then a Kindle book is refused as one, so it never fails silently.
 
@@ -43,15 +42,13 @@ MOBI and AZW3 are therefore tracked in [#210](https://github.com/StevenBuglione/
 - `lighthouse.fb2`, in windows-1251, with a nested section, epigraph, poem, table, emphasis, a note, a cover and an inline picture; and `lighthouse.fb2.zip`.
 - `plain.azw3` and `locked.azw3`: Kindle headers without and with encryption; `broken.fb2`: malformed XML.
 
-`EbooksTest` (server) checks:
+`crates/wordperch-content/tests/vectors/ebooks.rs` and the conformance suite's prepare scenarios (`crates/wordperch-conformance/src/suite/prepare.rs`) check:
 
 - detection;
 - that a KEPUB's chapters, text, markup and pictures equal the plain EPUB's, and that unwrapping takes only Kobo's markup;
 - the FB2's chapters, headings, notes, pictures, cover, metadata and encoding;
 - that conversion gives the same bytes every time, and an FB2 in a zip the same book;
 - the whole prepare flow: KEPUB text block for block equal to the EPUB's, the converted copy made again the same once deleted, downloads as they came, and each refusal.
-
-`PdfProblemTest` checks each refusal's title on the devices.
 
 ## Not yet
 

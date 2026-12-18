@@ -40,7 +40,7 @@ A task is one run that sends a reader's text, a book's text or audio to a model.
 
 ## API
 
-The paired TV uses the same routes under `/api/v2/display/me/ai/tasks`. The types are in `shared/core` (`wordperch.study.AiTasks.kt`), and the routes are in the [API contract](../../../contracts/v2/setup.openapi.json).
+The paired TV uses the same routes under `/api/v2/display/me/ai/tasks`. The types are in [`wordperch-api`](../../../crates/wordperch-api/src/types/me.rs), and the routes are in the [API contract](../../../contracts/v2/setup.openapi.json).
 
 | Route | Answer |
 |---|---|
@@ -53,13 +53,13 @@ The paired TV uses the same routes under `/api/v2/display/me/ai/tasks`. The type
 
 ## Client
 
-`wordperch.client.AiActivity` (in `shared/client`) follows the stream for the signed-in reader:
-- `tasks` lists running tasks first, then ended ones, newest first in each.
-- `running` is the count the indicator shows.
-- `task(id)` and `answer(id)` follow one task and its text so far.
-- `cancel(id)` stops a task; `refresh()` reads the list again.
+[`TaskFeed`](../../../apps/flutter/lib/data/task_feed.dart) follows the stream for the signed-in reader or the paired display:
+- It reads the task list first, then applies each frame.
+- Its activity list ([`ActivityList`](../../../apps/flutter/lib/domain/activity.dart)) splits running, queued and ended tasks, newest ended first, and counts the running tasks the indicator shows.
+- It passes thread and message frames on to the open conversation.
+- `cancelTask(id)` stops a task.
 
-It reconnects with backoff and reads the list again after each reconnect. Against a server without these routes, `supported` turns false and nothing is retried.
+It reconnects with backoff and reads the list again after each reconnect. A disconnect retries reads only, never a question or action. When the server answers `401`, `403`, `404` or `405`, it clears the list and stops retrying.
 
 ## Conversations
 
@@ -102,7 +102,7 @@ Saved conversations (#211) are threads the reader keeps on their server: `ai_thr
 | `GET /api/v2/me/ai/models` | `AiModels`: the accounts and models the menu offers, the default per mode, starred and recent models. |
 | `PUT /api/v2/me/ai/models/favorites` | `AiModelFavorites`: the starred models, at most 24. |
 
-The paired TV has the same routes under `/api/v2/display/me/ai`, and answers Ask and Explain there. In `shared/client`, `AiConversations` keeps the thread list, the model sheet and each open thread current from the task stream. It sends, stops, renames, archives, picks models and deletes. In the apps, `ServerAiChats` gives the chat (`AppModel.aiChats`) these conversations for whoever is signed in, and Activity's Open goes to a task's thread.
+The paired TV has the same routes under `/api/v2/display/me/ai`, and answers Ask and Explain there. In the Flutter client, [`Conversations`](../../../apps/flutter/lib/data/conversations.dart) reads the thread list, the reader's tasks and the model menu, and sends, stops, changes, picks models and deletes. `TaskFeed` keeps open threads current from the task stream, and Activity's Open goes to a task's thread.
 
 ## Not yet
 

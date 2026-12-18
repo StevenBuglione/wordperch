@@ -5,29 +5,29 @@
 WordPerch has to stay publishable on the App Store and Google Play while its server accepts plugins. It does that the
 way Nextcloud, Plex, Jellyfin and Home Assistant do: the phone, tablet and TV apps are clients of the reader's own
 server. Plugins run on that server. The apps draw what a plugin sends as data with their own reviewed components, and
-send the reader's taps back to the server. This record states the rules, how the code meets each one today, the test
-that keeps them, and the checklist every new extension point has to pass.
+send the reader's taps back to the server. This record states the rules, how the code meets each one today, and the checklist every new extension point has to
+pass.
 
 ## Store builds
 
 | Build | Store | Made from |
 |---|---|---|
-| Android phone, tablet and TV | Google Play | `apps/android` and the shared `ui/screens`, `ui/kit`, `ui/tokens`, `shared/client` and `shared/core` |
-| iPhone and iPad | App Store | `apps/ios` and the `WordPerchUI` framework built from the same shared modules |
+| Android phone, tablet and TV | Google Play | `apps/flutter` with the Android host in `apps/flutter/android` |
+| iPhone and iPad | App Store | `apps/flutter` with the iOS host in `apps/flutter/ios` |
 
-The web reader (`apps/web-kmp`, served by the reader's server at `/reader/`) is not a store build. It is the only
-client that offers setup and the server's admin (`Platform.canAdminister`), so plugin installation, registries and
-developer mode live there.
+The web reader (`apps/flutter/web_reader`, served by the reader's server at `/reader/`) is not a store build. Server
+setup happens there. Admin, where plugin installation, registries and developer mode live, is shown only to the
+server's owner.
 
 ## The rules
 
 | # | Rule | How the code meets it | Store guideline |
 |---|---|---|---|
-| 1 | **Plugins run only on the server.** No plugin code, Wasm, JavaScript or native library is downloaded to or run on a device. | Plugins load into the server's plugin host (`services/plugin-host`). No store build depends on `plugins/*`, `services/*`, a Wasm runtime, a JavaScript engine or a web view. | Apple 2.5.2; Google Play Device and Network Abuse |
-| 2 | **Plugin UI is data.** A plugin describes UI with the closed catalog of [Plugin UI as data](plugin-ui.md), and the apps render it with `ui/kit`. No web views, no markup, no expressions. | `ViewNode` in `shared/client` holds only text, numbers, switches, lists and https links that open in the browser. A part the app doesn't know is skipped. | Apple 2.5.2 and 4.7; Google Play Device and Network Abuse |
+| 1 | **Plugins run only on the server.** No plugin code, Wasm, JavaScript or native library is downloaded to or run on a device. | Plugins load into the server's WebAssembly host (`crates/wordperch-plugins`). No store build depends on `plugins/*`, `crates/*`, a Wasm runtime, a JavaScript engine or a web view. | Apple 2.5.2; Google Play Device and Network Abuse |
+| 2 | **Plugin UI is data.** A plugin describes UI with the closed catalog of [Plugin UI as data](plugin-ui.md), and the apps render it with their own widgets. No web views, no markup, no expressions. | A view node (`apps/flutter/lib/reader/plugins/node.dart`) holds only text, numbers, switches, lists and https links that open in the browser. A part the app doesn't know is skipped. | Apple 2.5.2 and 4.7; Google Play Device and Network Abuse |
 | 3 | **Actions are requests to the reader's server.** A button, switch or choice posts to `/api/v2/plugin-views/…/actions`; the plugin runs there and answers with data. | [Plugin UI as data, Actions](plugin-ui.md#actions). | Apple 2.5.2 |
-| 4 | **No plugin store in the store apps.** The apps never browse, rank, recommend, price or install plugins. Registries, installs and the owner's approval of each version's permissions happen in the server's web admin ([registry](plugin-registry.md), #95). | Admin is offered only where `Platform.canAdminister` is true, which only the web reader sets. A reader's Settings → Plugins lists only plugins the owner already installed, to turn on or off for themselves. | Apple 3.2.2(i) and 4.7.4 |
-| 5 | **Nothing is sold in the apps.** WordPerch sells nothing. AI accounts (#101) are the reader's own, created and paid for on the provider's site; the apps sign in to them or hold a key, and the server keeps the secrets ([credential vault](credential-vault.md)). Plugins can't take payments or unlock app features. | No purchase, plan or checkout surface exists in `ui/screens`. Links to providers go to sign-in, key or usage settings, never to pricing, plans or checkout. | Apple 3.1.1 and 3.1.3; Google Play Payments |
+| 4 | **No plugin store in the store apps.** The apps never browse, rank, recommend, price or install plugins. Registries, installs and the owner's approval of each version's permissions happen in the server's web admin ([registry](plugin-registry.md), #95). | Admin is offered only to the server's owner. A reader's Settings → Plugins lists only plugins the owner already installed, to turn on or off for themselves. | Apple 3.2.2(i) and 4.7.4 |
+| 5 | **Nothing is sold in the apps.** WordPerch sells nothing. AI accounts (#101) are the reader's own, created and paid for on the provider's site; the apps sign in to them or hold a key, and the server keeps the secrets ([credential vault](credential-vault.md)). Plugins can't take payments or unlock app features. | No purchase, plan or checkout surface exists in `apps/flutter/lib`. Links to providers go to sign-in, key or usage settings, never to pricing, plans or checkout. | Apple 3.1.1 and 3.1.3; Google Play Payments |
 | 6 | **Your own content.** Listings and onboarding describe connecting to your own server and library. WordPerch supplies no books and promotes no source of them. | Setup asks for the address of the reader's own server. | Apple 5.2; Google Play Intellectual Property |
 | 7 | **The owner answers for what they install.** Plugins come from registries the owner trusts, or from developer mode. Readers see each contribution under its plugin's name. | `PluginViewOut.pluginName` heads every card and sheet. | Apple 4.7 |
 
@@ -60,18 +60,17 @@ developer mode live there.
 | Store apps without plugin UI | Readers on phones and TVs would lose what plugins add. Data-only UI keeps it at no store cost. |
 | Selling AI access in the apps | In-app purchase for a service WordPerch doesn't run; readers already hold their own accounts. |
 
-## The test
+## The check
 
-`DeviceBundleTest` in `ui/screens` fails when a store build:
+No automated test checks the store builds yet. Before a store submission, check that a store build:
 
-- depends on a plugin, the plugin host, the server or the server's Intelligence module;
-- declares a Wasm runtime, JavaScript engine, web view, script host or compiler;
-- contains code that loads classes or libraries, opens a web view, imports the plugin API, installs packages, or offers
-  the server's admin;
-- links a provider's pricing, plans, billing or checkout page;
-- receives a plugin part outside the approved catalog, or a part with a field that carries code or markup.
+- doesn't depend on a plugin, the plugin host or the server's crates;
+- declares no Wasm runtime, JavaScript engine, web view, script host or compiler;
+- contains no code that loads libraries, opens a web view, imports the plugin API or installs packages;
+- links no provider's pricing, plans, billing or checkout page;
+- renders no plugin part outside the approved catalog, and no part with a field that carries code or markup.
 
-Adding a part to the catalog means changing the test's approved list, which brings the change to this record.
+Adding a part to the catalog brings the change to this record.
 
 ## Checklist for a new extension point
 
@@ -83,7 +82,7 @@ it ships, and the release review checks them again:
 3. Does it add a way to buy, unlock or steer to payment in the apps? It must not.
 4. Does it make the store apps list or offer plugins that aren't installed? It must not.
 5. Can the reader see which plugin a contribution comes from, and turn a registry plugin off for themselves?
-6. Does `DeviceBundleTest` still pass, with any new part added to its approved list and to this record?
+6. Is any new part added to this record?
 
 ## Not in this decision
 

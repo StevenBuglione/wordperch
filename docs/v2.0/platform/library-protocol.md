@@ -2,7 +2,7 @@
 
 [Provider contract](library-provider.md) · [Core boundary](core-boundary.md) · [OpenAPI document](../../../contracts/library/v1.openapi.json)
 
-A library server that speaks this protocol connects to WordPerch with no adapter. It is the HTTP form of [`LibraryProvider`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/plugins/api/src/main/kotlin/wordperch/plugin/api/library/LibraryProvider.kt): one operation per method, the same capabilities and the same failure codes. [`contracts/library/v1.openapi.json`](../../../contracts/library/v1.openapi.json) is the normative description. `LibraryProtocolTest` fails when it and the Kotlin contract disagree.
+This protocol lets a library server connect to WordPerch with no adapter. It is the HTTP form of the library provider contract, `LibraryProvider` in [`wordperch_library_protocol::provider`](../../../crates/wordperch-library-protocol/src/provider.rs): one operation per method, the same capabilities and the same failure codes. [`contracts/library/v1.openapi.json`](../../../contracts/library/v1.openapi.json) is the normative description. The server has no client for the protocol yet: today it reads Kavita only.
 
 This page explains the rules the schema cannot express. Where they differ, the OpenAPI document wins for shapes and this page wins for behaviour.
 
@@ -82,27 +82,13 @@ This page explains the rules the schema cannot express. Where they differ, the O
 
 ## Conformance
 
-`LibraryProviderContract` in [`plugins/testing/library-contract`](https://github.com/StevenBuglione/wordperch/tree/337dcb69a751f28594397e3bdcaa7b81f43d4de7/plugins/testing/library-contract) is the conformance suite. It runs one synthetic library (`ContractLibrary`) through a provider and checks every rule above that a provider can break. It runs against:
+The library provider contract kit, [`wordperch_testkit::library`](../../../crates/wordperch-testkit/src/library), is the conformance suite. It runs one synthetic library through a provider and checks every rule above that a provider can break. It runs against:
 
-- the in-memory reference provider;
-- the Kavita provider, through a fake Kavita;
-- the protocol client, `ProtocolLibraryProvider` in [`plugins/library-protocol`](https://github.com/StevenBuglione/wordperch/tree/337dcb69a751f28594397e3bdcaa7b81f43d4de7/plugins/library-protocol), over HTTP against `LibraryProtocolServer`, the reference server.
+- the in-memory reference provider (`crates/wordperch-testkit/tests/library_contract.rs`);
+- the Kavita provider, through a stand-in Kavita (`crates/wordperch-kavita/tests/library_contract.rs`);
+- the Hello Library WebAssembly sample (`crates/wordperch-plugins/tests/library_contract.rs`).
 
-The reference server serves the contract library through the in-memory provider. It checks every request and response against the OpenAPI document with `LibraryProtocolSchema`, and answers 500 to any exchange that breaks it. `ProtocolFaultsTest` covers what the contract library never does wrong: a mismatched digest, a short body, a length past the limit, another major version and unlisted operations.
-
-### Running the suite against your own server
-
-1. Start a test instance of your server that holds exactly the contract library. `ContractLibrary` lists every account with its secret and password, section, series, author, collection, reading list and saved position. `Book.content` holds each book's EPUB bytes and `Series.cover` each cover. All of it is synthetic.
-2. Answer each account's secret as its reader link. Apply each account's sections, age limit and download right as the protocol describes.
-3. From a checkout of the [archived Kotlin server](https://github.com/StevenBuglione/wordperch/tree/337dcb69a751f28594397e3bdcaa7b81f43d4de7) (M10 removed this runner and it has no Rust port yet), run:
-
-   ```
-   tools/dev/gradlew :plugins:library-protocol:test --tests '*ExternalServerConformanceTest' -PlibraryUrl=http://127.0.0.1:8080/wordperch-library
-   ```
-
-   Without `-PlibraryUrl` the test is skipped.
-
-The suite checks optional operations only when your discovery document lists their capability. It checks that the rest fail as unsupported without a request. To compare answers side by side, start `LibraryProtocolServer` from a test and send it the same requests: it is the reference for every shape and status.
+There is no reference HTTP server or protocol client yet, so the suite can't run against your own server. That comes with the protocol client.
 
 ## Survey sources
 

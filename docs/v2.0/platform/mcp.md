@@ -15,7 +15,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   - It is sent as `Authorization: Bearer wpa_…`. It opens `/mcp` and nothing else. The reader's own sign-in, a reading-app password and a TV's pairing never open `/mcp`.
   - A reader may have 10 active tokens. Revoking one stops its next call. Removing the reader's profile removes their tokens and the tokens' logs. Deactivating the reader stops every token.
   - The page appears on phones, tablets and the web, never on a TV. It shows the MCP address, each token's label, its last four characters, its last use, its recent activity and its change count. Each token has an **Allow changes** switch and a Revoke action.
-- **The reader's permissions.** Every tool uses the reader's own grants: their Kavita libraries, narrowed by the owner's [permissions](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/auth/ReaderPermissions.kt), and their age limit. A book the reader can't see is "not found" to their agent. When the owner turns AI off for a reader (the `intelligence` permission), that reader's agents get `403` and the reader can't make a token or turn on changes. Revoking a token is always allowed.
+- **The reader's permissions.** Every tool uses the reader's own grants: their Kavita libraries, narrowed by the owner's [permissions](../../../crates/wordperch-accounts/src/permissions.rs), and their age limit. A book the reader can't see is "not found" to their agent. When the owner turns AI off for a reader (the `intelligence` permission), that reader's agents get `403` and the reader can't make a token or turn on changes. Revoking a token is always allowed.
 - **Tools.** Read-only by default:
 
   | Tool | Returns |
@@ -29,7 +29,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   | `get_passage` | A short quote, from read text only (see below) |
 
   With **Allow changes** on, the token also lists `create_note` and `add_bookmark`. With it off, those tools aren't listed, and a call to one is a JSON-RPC `-32602` error, not a write. No tool deletes or overwrites anything, so no tool needs a confirmation step. Every tool declares `readOnlyHint`, `destructiveHint: false` and `openWorldHint: false`.
-- **The spoiler fence.** Book text reaches an agent only from the reader's confirmed reading: the same [`confirmedReach`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/reading/ReadingEvidence.kt) prefix that limits Ask and study.
+- **The spoiler fence.** Book text reaches an agent only from the reader's confirmed reading: the same [`confirmed_reach`](../../../crates/wordperch-reading/src/evidence.rs) prefix that limits Ask and study.
   - `get_passage` refuses an offset past that prefix and cuts at the reader's place.
   - A note's quote and a bookmark's quote must be found in read text. A bookmark without a quote goes at the reader's saved place.
   - A book the reader marked private from AI gives agents no text, no notes and no writes. Its sections show 0 characters read.
@@ -41,10 +41,10 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
 
 [#215](https://github.com/StevenBuglione/wordperch/issues/215) answers each chat question as an agent with WordPerch's book tools. The server gives that agent a token of its own for each turn. The agent never sees the reader's `wpa_` tokens or sign-in.
 
-- **Turn tokens.** [`TurnTokens.mint`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/mcp/TurnTokens.kt) makes a `wpt_` token for one reader, one book and one turn.
+- **Turn tokens.** `mint` in [`wordperch_mcp::turn`](../../../crates/wordperch-mcp/src/turn.rs) makes a `wpt_` token for one reader, one book and one turn.
   - It is kept in memory only, as a SHA-256 digest, so a restart ends every turn.
   - It opens `/mcp` with the turn's tools and nothing else.
-  - `TurnTokens.revoke(turn)` ends it at once. It also stops on its own 30 seconds after the turn's time is up.
+  - Revoking the turn ends it at once. It also stops on its own 30 seconds after the turn's time is up.
 - **Tools.** A turn token lists only these. Each tool works on the turn's book, and a `book_id` for any other book gets `book_not_in_turn`.
 
   | Tool | Returns |
@@ -58,7 +58,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   | `list_notes` | The reader's notes in the book |
 
   No turn tool writes. Changes stay behind the reader's **Allow changes** and their own tokens.
-- **The fence, in the tools.** Every call rebuilds the reader's Ask scope through [`Library.turnScope`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/library/Library.kt). That is the same `askScope` and `confirmedReach` place that Ask, X-Ray and recaps use. So a call:
+- **The fence, in the tools.** Every call rebuilds the reader's Ask scope (`crates/wordperch-http/src/api/mcp/tools.rs`). That is the same `ask_scope` and `confirmed_reach` place that Ask, X-Ray and recaps use. So a call:
   - never returns text past the reader's place;
   - refuses a chapter past it with `passage_not_read`;
   - stops as soon as the book is made private from AI, the reader loses the library, or the owner turns AI off.
@@ -82,7 +82,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
   - `turn_budget_used` answers 429.
 - **Not yet.** `search_book` is whole-word only: the server has no embedding index for semantic search. Harness wiring for turn tokens (the Claude agent runtime, Codex and OpenCode) comes in its own slice.
 
-`AgentMcpTest` covers each turn tool with synthetic books:
+The conformance suite (`crates/wordperch-conformance/src/suite/mcp.rs`) and `crates/wordperch-mcp/tests/vectors.rs` cover each turn tool with synthetic books:
 - what a turn token lists, and the reader's tools it can't call;
 - refusals before the reader opens the book and past their place;
 - whole-word and all-words search;
@@ -95,12 +95,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
 
 ## Alternatives considered
 
-- **The official MCP Kotlin SDK on the server.** `io.modelcontextprotocol:kotlin-sdk-server` is on Maven Central, but it doesn't fit this server:
-  - Its Ktor endpoints need the app-wide content negotiation set to the SDK's JSON. That conflicts with the server's own JSON settings, and Ktor allows only one.
-  - It mounts at the application root instead of the configured base path.
-  - Its stateless handler is private.
-
-  The protocol subset WordPerch needs is small: `initialize`, `ping`, `tools/list` and `tools/call` over stateless HTTP. It is a hand-written JSON-RPC layer in [`Mcp.kt`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/mcp/Mcp.kt). The official SDK **client** is a test-only dependency and serves as the stand-in agent, so interoperability is checked against the reference implementation.
+- **The official MCP Rust SDK (`rmcp`) as the server.** The protocol subset WordPerch needs is small: `initialize`, `ping`, `tools/list` and `tools/call` over stateless HTTP, at the server's configured base path. It is a hand-written JSON-RPC layer in [`wordperch_mcp::rpc`](../../../crates/wordperch-mcp/src/rpc.rs), so every reply matches its recorded vectors byte for byte. The official `rmcp` **client** is a test dependency and serves as the stand-in agent (`wordperch_testkit::mcp`), so interoperability is checked against the reference implementation.
 - **OAuth 2.1 authorization (the MCP authorization spec).** Some clients can sign in this way without pasting a token. It would need an authorization server, dynamic client registration and consent screens. Readers already understand per-app passwords from #129. A token per agent gives the same revocable, labelled, per-reader grant. OAuth is listed under Later.
 - **Propose-only writes ([#106](https://github.com/StevenBuglione/wordperch/issues/106)).** #106 suggests that plugins propose changes and the reader accepts them. For this slice the owner chose direct writes behind a per-token switch that is off by default:
   - the two writes only add;
@@ -137,7 +132,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
 
 ## Verification
 
-[`AgentMcpTest`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/test/kotlin/wordperch/server/AgentMcpTest.kt) runs the official MCP Kotlin client (`kotlin-sdk-client` 0.16.0) and raw JSON-RPC against the server. It uses a stand-in Kavita with synthetic books and two readers. It covers:
+The conformance suite's MCP scenarios ([`suite/mcp.rs`](../../../crates/wordperch-conformance/src/suite/mcp.rs)) speak raw JSON-RPC and run the official `rmcp` client against the server. They use a stand-in Kavita with synthetic books and two readers. They cover:
 
 - tokens: shown once, stored as a digest, revoked, other readers refused, and other credentials refused;
 - the tool list with and without Allow changes;
@@ -148,9 +143,7 @@ Decision record for [#109](https://github.com/StevenBuglione/wordperch/issues/10
 - the owner's AI switch;
 - protocol versions, notifications, batches, parse errors, `Origin`, `GET` and `DELETE`, body size and `no-store`.
 
-`ContractCoverageTest` keeps the Settings routes in the [HTTP contract](../../../contracts/v2/setup.openapi.json).
-
-The Settings page has catalog scenes `ai-agents` and `ai-agents-made` for phone and tablet, against synthetic tokens.
+The Settings routes are in the [HTTP contract](../../../contracts/v2/setup.openapi.json), which `cargo xtask contract` writes from the server's own types.
 
 No desktop AI app was run against a live server for this slice. [Connecting an AI app](mcp-clients.md) records the client settings to use.
 

@@ -2,7 +2,7 @@
 
 Decision record for [#95](https://github.com/StevenBuglione/wordperch/issues/95). A server owner can install plugins from a registry they trust. WordPerch checks each package's signature and digest before anything runs. The owner approves what each plugin may do, and each reader then decides whether to use it. [Publishing a plugin](plugin-publishing.md) shows publishers how to build an index and sign packages.
 
-Third-party plugins still don't ship in 1.0 ([#88](https://github.com/StevenBuglione/wordperch/issues/88)). This slice builds the trust chain and the approval flow on today's plugin host. Moving plugins into the WebAssembly host ([#94](https://github.com/StevenBuglione/wordperch/issues/94), done in [#269](https://github.com/StevenBuglione/wordperch/issues/269)) changed none of it but three details: a package is one WebAssembly component (`.wasm`) instead of a JAR, an entry's plugin API range must start at 2 (entries for 1.x are listed as unavailable, "…this server has 2.0."), and the server asks for packages with `Accept: application/json, application/wasm`. The signature, index format, trust, approval and readers' choices are unchanged.
+Third-party plugins still don't ship in 1.0 ([#88](https://github.com/StevenBuglione/wordperch/issues/88)). This record covers the trust chain and the approval flow of the WebAssembly plugin host. A package is one WebAssembly component (`.wasm`). An entry's plugin API range must start at 2; entries for 1.x are listed as unavailable ("…this server has 2.0."). The server asks for packages with `Accept: application/json, application/wasm`.
 
 ## Decision
 
@@ -10,7 +10,7 @@ Third-party plugins still don't ship in 1.0 ([#88](https://github.com/StevenBugl
 - **The signature.** A publisher signs the UTF-8 bytes of `wordperch-plugin-package-v1:` followed by the package's SHA-256 in lowercase hex. The prefix keeps a package signature from being reused for anything else. An entry names the signing key by its id: the first 16 hex characters of the SHA-256 of the 32 raw public-key bytes.
 - **Trust.** The server trusts a registry's packages only when they're signed by a key the owner added for that registry in Admin → Plugins → Registries. A registry has one to five keys. WordPerch's own key list (`DEFAULT_REGISTRY_KEYS`) is shipped, applies to every registry, and is empty for now. There's no trust on first use: adding a registry means pasting its publisher's public key.
 - **Fetching.** The server reads registries and packages only over HTTPS and follows no redirects. Package addresses resolve relative to the index. The index is capped at 1 MB and 500 entries. A package is capped at the size its entry states and at the plugin host's 64 MiB.
-- **Listing.** Browsing a registry checks every entry against the owner's keys, this server's plugin API version (`PluginApi.MAJOR.MINOR`) and what is installed. Each entry is marked with one of:
+- **Listing.** Browsing a registry checks every entry against the owner's keys, this server's plugin API version (major and minor) and what is installed. Each entry is marked with one of:
   - **Install**;
   - **Update**: a newer version of a plugin installed from the same registry;
   - **Installed**;
@@ -27,27 +27,26 @@ Third-party plugins still don't ship in 1.0 ([#88](https://github.com/StevenBugl
 - **Approval is exactly what the owner saw.** The install request carries the permission list shown to the owner. The server installs only if it equals the listing's current list (`permissions_changed` otherwise) and grants exactly that. So an update that asks for more needs a new approval of the whole new list, and one that asks for the same installs as an update. Each install records its registry, version, digest, signing key, publisher and permissions.
 - **Each reader turns a plugin on for themselves.** A plugin from a registry is available, not on. It reaches a reader only once they turn it on in Settings → Library and server → Plugins. That covers its home and book views, its endpoints, its metadata suggestions and its AI provider. Turning it off stops it at their next request. Plugins the owner uploads directly keep working for the whole household as before; that's the developer path. Bundled plugins, such as the Kavita library provider, aren't registry plugins and are unaffected.
 - **Uninstalling keeps data.** Removing a plugin keeps what it stored and readers' choices to use it, so reinstalling brings it back as they left it. The owner can choose **Remove and delete data**, which deletes both. Removing a registry forgets it and its keys. Plugins already installed from it keep running.
-- **Children.** A reader's choice is among plugins the owner already approved, and the owner's [permissions](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/auth/ReaderPermissions.kt) for that reader still apply. AI providers need both the owner's grant and the reader's choice. Approving per reader is Later.
+- **Children.** A reader's choice is among plugins the owner already approved, and the owner's [permissions](../../../crates/wordperch-accounts/src/permissions.rs) for that reader still apply. AI providers need both the owner's grant and the reader's choice. Approving per reader is Later.
 
 ## Answers to the research questions
 
 - **Who runs the default registry?** Nobody yet. WordPerch ships an empty key list, so no registry is trusted by default. When a WordPerch-run registry exists, its key goes in that list and a release ships it.
 - **How are other registries added, and how is the index mirrored?** The owner adds an index address and its publisher's public key in Admin. Because trust sits in the package signatures, a mirror is a plain copy at another address with the same key.
 - **Children's accounts.** Readers, including children, can only turn on what the owner approved, under the permissions the owner set for them. A per-reader allowlist is Later.
-- **Screens.** Admin → Plugins lists installed plugins, then Registries: add one (name, index address, public key), browse it, and Install, Update or see why not. Settings → Library and server → Plugins lists the approved plugins with their publisher and what each may do, each with a switch. Neither appears on a TV. The catalog scenes are `plugins-registry` and `plugins-reader`.
+- **Screens.** Admin → Plugins lists installed plugins, then Registries: add one (name, index address, public key), browse it, and Install, Update or see why not. Settings → Library and server → Plugins lists the approved plugins with their publisher and what each may do, each with a switch. Neither appears on a TV.
 
 ## Alternatives considered
 
 - **TUF or Sigstore.** TUF protects against freeze and rollback attacks on the index, with role separation and threshold signing. Sigstore ties signatures to an identity and a transparency log. Both need infrastructure, online services or both that a household server and a small publisher don't have. WordPerch already refuses downgrades, and a pinned installed digest catches a changed package for the same version (`package_changed`). Revisit when there's a WordPerch-run registry with several publishers.
 - **Signing the index rather than each package.** That proves the list is current, but it leaves packages unverifiable once copied. Signing each package lets mirrors and copies stay verifiable. Signing the index too could be added on top.
 - **Automatic updates.** Not now. Every install and update is the owner's action, so a compromised publisher key can't push code by itself.
-- **Developer mode for unsigned files.** Uploading a package in Admin stays the developer path, as it was before (a WebAssembly component since #269; a JAR is refused there with a reason). A separate mode adds nothing while the owner is the only one who can upload.
+- **Developer mode for unsigned files.** Uploading a WebAssembly component in Admin stays the developer path. A separate mode adds nothing while the owner is the only one who can upload.
 - **Readers installing plugins themselves.** Rejected: the owner approves once for the household, and readers choose among approved plugins.
 
 ## Dependencies
 
-- Builds on the [plugin host](https://github.com/StevenBuglione/wordperch/tree/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/plugin-host) and its permission approval (migration V30).
-- Doesn't need #94: the same checks apply when packages become Wasm modules.
+- Builds on the [plugin host](../../../crates/wordperch-plugins) and its permission approval (migration V30).
 - Third-party plugins stay out of 1.0 (#88).
 
 ## Storage
@@ -60,7 +59,7 @@ Migration V63 adds four tables:
 
 ## Verification
 
-[PluginRegistryTest](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/test/kotlin/wordperch/server/PluginRegistryTest.kt) runs a stand-in registry on loopback with synthetic greeter packages and a key made in the test. It never fetches a real registry. It covers:
+The host's registries (`wordperch_plugins::registry`) are tested against the loopback stand-in `wordperch_testkit::registry` in `crates/wordperch-plugins/tests/registry.rs` and `tests/registry_host.rs`, with synthetic greeter packages and a key made in the test. They never fetch a real registry. They cover:
 
 - adding and removing a registry, and that only the owner may;
 - listing a signed, an untrusted, an unsigned and an incompatible package;
@@ -71,9 +70,7 @@ Migration V63 adds four tables:
 - uninstalling that keeps data, and uninstalling with deletion;
 - an AI provider needing both the owner's grant and the reader's choice.
 
-The upgrade walk checks the new tables. [The signing tool](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/tools/plugins/SignPluginPackage.java) was checked against the server's verification on a synthetic package.
-
-Since #269 the Rust host's registries (`wordperch_plugins::registry`) cover these cases against the loopback stand-in `wordperch_testkit::registry` in `crates/wordperch-plugins/tests/registry.rs` and `tests/registry_host.rs`. `wordperch-plugin sign` and `SignPluginPackage.java` print identical lines for the same key and package, and `tests/fixtures/crypto/plugin-signatures.json` records where the Rust host is stricter ([Publishing a plugin](plugin-publishing.md#what-wordperch-checks-in-a-signature)).
+The upgrade walk checks the new tables. `crates/wordperch-plugins/tests/signing.rs` checks `wordperch-plugin sign` against the host's verification, and `tests/fixtures/crypto/plugin-signatures.json` records the signatures the host refuses ([Publishing a plugin](plugin-publishing.md#what-wordperch-checks-in-a-signature)).
 
 ## Later
 

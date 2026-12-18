@@ -40,16 +40,15 @@ A queued Kavita sync doesn't store the reader's key. After a restart or a resume
 
 ## Verification
 
-- `JobsTest` covers:
-  - queue order and one open job per subject;
-  - pause, resume and cancel, including a kind that can't pause;
-  - reordering;
-  - failures with advice and trying again;
-  - restart recovery and the attempt limit;
-  - clean shutdown;
-  - the reader's filtered list;
+- `crates/wordperch-jobs/tests/queue.rs` runs the queue on the real schema. It covers:
+  - reordering waiting jobs;
+  - pausing and cancelling a run, which stops at its next report;
+  - a backup that can't pause while it runs;
+  - failures with advice, and a resume that starts the attempts again;
+  - the reader's filtered list, without names or controls;
   - the time-left estimate;
-  - the once-a-day window.
-- `InterruptedJobTest` runs the library and queue in a child JVM. A database trigger halts that JVM in the middle of a Kavita sync, a PDF's pages and a backup. A fresh start on the same files must then finish each job: the sync finds the reader's key by itself, pages drawn before the kill aren't drawn again, and the backup leaves one verified folder and no staging.
-- `JobTextTest` checks the wording of states, progress and controls.
-- The Playground renders `jobs-admin` (phone, tablet and web) and `jobs-reader` (every device, TV included).
+  - keeping finished jobs a week and failures a month;
+  - the backup job's verified snapshot;
+  - restart recovery: a run a dead process left goes back in the queue with its checkpoint, and one that keeps dying fails.
+- The conformance suite's jobs scenarios (`crates/wordperch-conformance/src/suite/jobs.rs`) check over HTTP who may see and change jobs, the owner's controls, a reader's and their TV's own list, and a backup started from Admin → Jobs.
+- `owner_test.dart` and `account_test.dart` cover the Admin → Jobs page and a reader's Background jobs.
