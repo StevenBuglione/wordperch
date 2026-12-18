@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Isolated build context. A live reader must never package sample jackets,
-# the comparison host, review commands or captured Kotlin frames.
+# the review host or review commands.
 set -euo pipefail
 cd "$(dirname "$0")/../../apps/flutter"
 export FLUTTER_SUPPRESS_ANALYTICS=true

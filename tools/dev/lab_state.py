@@ -3,7 +3,7 @@
 Each provider's lab keeps one 0700 folder under ~/.local/state/wordperch/lab (or $XDG_STATE_HOME/wordperch/lab).
 Automated tests never use a real account: sealed_tests.py and tools/dev/sealed-test set WORDPERCH_TEST=1. Under it a
 lab's entry point refuses to start, and this lookup refuses any location outside the test's own sealed home or the
-temporary directory. The Kotlin labs that shared this rule (shared/lab) were archived with the Kotlin server (#270).
+temporary directory.
 """
 import os
 from pathlib import Path

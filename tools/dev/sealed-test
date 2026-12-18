@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs one Rust test process in a sealed temporary home (#163, #268): nextest starts every test binary through this
-# (.config/nextest.toml). Like tools/dev/sealed_tests.py (and the retired Kotlin server's Gradle test tasks), it gives
+# (.config/nextest.toml). Like tools/dev/sealed_tests.py, it gives
 # the process a fresh owner-only home with XDG folders and a temporary folder, removes AI provider keys,
 # profile overrides and the keyring's bus, and sets WORDPERCH_TEST=1 so nothing reads a real lab profile. The home is
 # removed when the test ends. There is deliberately no switch to turn it off.

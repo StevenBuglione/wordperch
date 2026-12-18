@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run a developer-only provider check outside the household server, Playground and CI.
-# The device-side ChatGPT and OpenRouter checks went with the connector (#260), and the Kotlin server's OpenRouter
-# and Recap labs with the Kotlin server (#270, M10); see Git history.
+# The device-side ChatGPT and OpenRouter checks went with the connector (#260), and the earlier server's OpenRouter
+# and Recap labs with that server (#270, M10); see Git history.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 if [[ ${1:-} == desktop ]]; then

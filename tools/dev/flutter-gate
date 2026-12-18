@@ -9,8 +9,6 @@
 #   reader   the web reader (built from its own staged copy of the app)
 #   compare  the conformance suite on two Rust servers, compared (tools/dev/rust-gate conformance-run): it starts as
 #            soon as the comparison's binaries and the reader exist, while the Rust checks and the shipping build run
-# The Kotlin server and its lane were retired in M10 (#270); tools/dev/rust-gate compare-kotlin compares Rust with the
-# archived build on demand.
 # Each lane's log is printed whole once every lane has finished, in that order, so the main gate's log reads as before.
 set -euo pipefail
 cd "$(dirname "$0")/../.."

@@ -27,6 +27,7 @@ __pycache__/
 *.sqlite3-*
 *.mobileprovision
 
+# The Flutter Android host's Gradle and Kotlin caches.
 .gradle/
 .kotlin/
 
@@ -39,8 +40,8 @@ __pycache__/
 /data/
 *.hprof
 
-# Folders the retired Kotlin and 1.x clients leave behind in older checkouts. They can hold personal sign-in
-# covers and builds, so they stay ignored.
+# Folders that earlier clients, since removed from the repository, leave behind in older checkouts. They can hold
+# personal sign-in covers and builds, so they stay ignored.
 /ui/
 /apps/ios/
 /ios/
