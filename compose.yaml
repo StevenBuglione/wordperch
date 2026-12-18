@@ -4,6 +4,9 @@ services:
     build:
       context: .
       dockerfile: deploy/Dockerfile
+      # The Nix image of the Rust server, loaded and tagged first (see deploy/Dockerfile).
+      args:
+        WORDPERCH_SERVER_IMAGE: ${WORDPERCH_SERVER_IMAGE:-wordperch-server:local}
     user: "10001:10001"
     read_only: true
     tmpfs:
@@ -34,7 +37,7 @@ services:
       - wordperch-assets:/var/lib/wordperch/assets
       - wordperch-secrets:/var/lib/wordperch/secrets
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8785/health/ready"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8785/health/ready"]
       interval: 3s
       timeout: 2s
       retries: 20

@@ -72,7 +72,8 @@ test('container source builds include the shared install assets', () => {
     const includes = source('.dockerignore').split(/\r?\n/);
     assert.ok(includes.includes('!' + web + '**'));
     assert.ok(dockerfile.split(/\r?\n/).includes('COPY ' + web + ' ' + web));
-    assert.match(dockerfile, /\.\/gradlew --no-daemon --console=plain :services:server:installDist/);
+    assert.match(dockerfile, /^FROM \$\{WORDPERCH_SERVER_IMAGE\}$/m);
+    assert.doesNotMatch(dockerfile, /gradlew|services\/server/);
     assert.match(dockerfile, /^RUN tools\/dev\/flutter-reader$/m);
     assert.match(dockerfile, /^COPY --from=reader \S+\/apps\/flutter\/build\/reader \/opt\/wordperch\/web$/m);
     assert.doesNotMatch(dockerfile, /apps\/(web-kmp|personal|android|ios)|COPY ui\//);

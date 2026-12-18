@@ -1,3 +1,6 @@
+# The Rust server's Nix image this one adds the web reader to; see the last stage.
+ARG WORDPERCH_SERVER_IMAGE=wordperch-server:local
+
 # Compile the portable web bundle on the builder, even for a different target CPU.
 FROM --platform=$BUILDPLATFORM docker.io/library/eclipse-temurin:17-jdk-jammy@sha256:8fa8154a51eb54bcc7d2579576ed1003beeb81e1efd6b9b2e2bee92d3e42ece3 AS reader
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -19,28 +22,11 @@ COPY --chown=builder:builder gradle/wordperch-version.txt gradle/
 COPY design/brand/web/ design/brand/web/
 RUN tools/dev/flutter-reader
 
-FROM docker.io/library/eclipse-temurin:17-jdk-jammy@sha256:8fa8154a51eb54bcc7d2579576ed1003beeb81e1efd6b9b2e2bee92d3e42ece3 AS build
-WORKDIR /build
-COPY gradlew build.gradle.kts settings.gradle.kts settings-gradle.lockfile gradle.properties ./
-COPY gradle/ gradle/
-COPY build-logic/ build-logic/
-COPY shared/ shared/
-COPY services/ services/
-COPY plugins/ plugins/
-COPY tools/dev/opencode/ tools/dev/opencode/
-RUN --mount=type=cache,target=/root/.gradle \
-    ./gradlew --no-daemon --console=plain :services:server:installDist
-
-FROM docker.io/library/eclipse-temurin:17-jre-jammy@sha256:fd8fcfc0a08450cb9989b780d5c2d4e62d10d94bb7a0624e41d5431dc09fbaf9
-RUN groupadd --system --gid 10001 wordperch && useradd --system --uid 10001 --gid wordperch wordperch \
-    && install -d -o wordperch -g wordperch -m 0700 /var/lib/wordperch/state /var/lib/wordperch/assets /var/lib/wordperch/secrets
-COPY --from=build /build/services/server/build/install/wordperch /opt/wordperch
+# The server is the Nix image (#270, M10 decision D10): the Rust server and its content helper as the service user
+# 10001, its owner-only state, assets and secrets folders, pdfium, the agent runtime's helpers, the CA bundle, the time
+# zones and a busybox shell, with the WORDPERCH_* defaults this file used to set. Load and name it first:
+#   docker tag "$(docker load -q -i "$(nix build --no-link --print-out-paths .#wordperch-image)" \
+#     | sed -n 's/^Loaded image: //p')" wordperch-server:local
+# This stage adds only the web reader.
+FROM ${WORDPERCH_SERVER_IMAGE}
 COPY --from=reader /home/builder/apps/flutter/build/reader /opt/wordperch/web
-ENV PATH="/opt/wordperch/bin:${PATH}" \
-    WORDPERCH_STATE_DIR="/var/lib/wordperch/state" \
-    WORDPERCH_ASSETS_DIR="/var/lib/wordperch/assets" \
-    WORDPERCH_WEB_DIR="/opt/wordperch/web" \
-    WORDPERCH_BIND_ADDRESS="0.0.0.0" \
-    WORDPERCH_PORT="8785"
-USER 10001:10001
-CMD ["wordperch"]
