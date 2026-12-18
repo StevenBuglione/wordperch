@@ -1,0 +1,16 @@
+[package]
+name = "wordperch-sample-hello-provider"
+description = "The Hello Provider sample as a plugin package: it installs and starts. Its AI provider is hello-provider-contract."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wordperch-plugin.workspace = true
+
+[lints]
+workspace = true

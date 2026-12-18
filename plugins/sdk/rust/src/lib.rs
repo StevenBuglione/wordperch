@@ -11,6 +11,8 @@
 //!   [`ViewNode::problems`] as the server checks them. **Endpoints** can be declared and dispatched with a [`Router`].
 //! - **Test** natively with [`test_host::TestHost`]: the same calls the server makes, against fake storage, settings,
 //!   books, a clock and recorded HTTP answers, with the server's permission rules.
+//! - **Helpers**: [`text`] has Kotlin's text rules (UTF-16 lengths, blanks, `trim`), for plugins ported from Kotlin, and
+//!   [`sha256`] a digest without dependencies.
 //!
 //! ```ignore
 //! use wordperch_plugin::{Access, Contributions, Plugin, Request, Response, Router};
@@ -44,7 +46,8 @@ mod imports;
 pub mod manifest;
 mod plugin;
 mod router;
-mod text;
+pub mod sha256;
+pub mod text;
 mod view;
 
 #[cfg(not(target_arch = "wasm32"))]

@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Rebuilds the plugin fixtures' packages from their Rust sources (#269) with `nix build .#plugin-fixtures` (flake.nix):
-# nixpkgs' rustc with the wasm32-unknown-unknown standard library and LLD, in the Nix sandbox, so the bytes don't
-# depend on the machine or the checkout's path. Normal builds never need it: the packages are committed.
+# Rebuilds the plugin packages from their Rust sources (#269) with `nix build .#plugin-fixtures` (flake.nix): nixpkgs'
+# rustc with the wasm32-unknown-unknown standard library and LLD, in the Nix sandbox, so the bytes don't depend on the
+# machine or the checkout's path. Normal builds never need it: the packages are committed.
 #
-#   plugins/fixtures/build            rebuild every fixture's <name>/<name>.wasm and SHA256SUMS
+#   plugins/fixtures/build            rebuild every package and SHA256SUMS
 #   plugins/fixtures/build --check    fail if a rebuilt byte differs from what is committed
 #
-# Each fixture is a crate here with a plugin.json. The derivation builds the `wordperch-plugin` command (plugins/sdk/cli)
-# and packs each fixture's module with it: a component with plugin.json in its `wordperch-plugin` custom section.
+# The packages are each test fixture here (<name>/<name>.wasm), Open Library (../open-library/openlibrary.wasm) and the
+# samples (../samples-rs/<dir>/<plugin id>.wasm); SHA256SUMS lists them all, relative to this folder. Each is a crate
+# with a plugin.json. The derivation builds the `wordperch-plugin` command (plugins/sdk/cli) and packs each module with
+# it: a component with plugin.json in its `wordperch-plugin` custom section.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
@@ -16,13 +18,12 @@ check=false
 built=$(nix build --no-link --print-out-paths "$("$repo/tools/dev/rust-flake" plugins)#plugin-fixtures")
 if $check; then
   (cd "$here" && sha256sum --check --quiet SHA256SUMS)
-  diff -u "$here/SHA256SUMS" "$built/SHA256SUMS"
-  echo "plugin fixtures: rebuilt bytes match SHA256SUMS"
+  diff -u "$here/SHA256SUMS" "$built/fixtures/SHA256SUMS"
+  echo "plugin packages: rebuilt bytes match SHA256SUMS"
   exit 0
 fi
-for package in "$built"/*/*.wasm; do
-  name=$(basename "$(dirname "$package")")
-  install -m 644 "$package" "$here/$name/$name.wasm"
-done
-install -m 644 "$built/SHA256SUMS" "$here/SHA256SUMS"
+while read -r _ package; do
+  install -m 644 -D "$built/fixtures/$package" "$here/$package"
+done <"$built/fixtures/SHA256SUMS"
+install -m 644 "$built/fixtures/SHA256SUMS" "$here/SHA256SUMS"
 cat "$here/SHA256SUMS"

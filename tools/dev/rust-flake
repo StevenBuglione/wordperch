@@ -21,7 +21,8 @@ if [[ $kind == source ]]; then
     # The agent runtime's Go helpers, which the server package carries (#268).
     tools/dev/opencode/go.mod tools/dev/opencode/{egress,prepare,claudelaunch,relay,tools})
 elif [[ $kind == plugins ]]; then
-  files+=(gradle/wordperch-version.txt plugins/Cargo.toml plugins/Cargo.lock plugins/wit plugins/sdk plugins/fixtures)
+  files+=(gradle/wordperch-version.txt plugins/Cargo.toml plugins/Cargo.lock plugins/wit plugins/sdk plugins/fixtures
+    plugins/samples-rs plugins/open-library/{Cargo.toml,plugin.json,src})
 fi
 (cd "$repo" && rsync -a --delete-excluded --relative --exclude target/ "${files[@]}" "$stage/")
 # Remove files that left the list or the repository since the last run.

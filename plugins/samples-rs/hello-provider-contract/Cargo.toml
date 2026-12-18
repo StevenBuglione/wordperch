@@ -1,0 +1,18 @@
+[package]
+name = "wordperch-sample-hello-provider-contract"
+description = "Test only: Hello Provider's AI provider as a component of the provider-plugin world, for the provider contract kit."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+# Not on the SDK: its bindings are for the plugin world, and a component carries the worlds of every crate it links.
+[dependencies]
+wit-bindgen.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

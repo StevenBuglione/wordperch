@@ -1,0 +1,8 @@
+{
+  "id": "hello-provider",
+  "name": "Hello Provider",
+  "version": "0.1.0",
+  "api": 2,
+  "description": "Explains passages and answers questions about them on a model that runs on your own server. Passages stay on your server.",
+  "permissions": ["text:read"]
+}

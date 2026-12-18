@@ -1,19 +1,25 @@
 //! Text rules as the Kotlin plugin API applies them, so a plugin's checks here agree with the server's: lengths count
-//! UTF-16 code units (Kotlin's `String.length`) and "blank" uses Kotlin's `Char.isWhitespace`.
+//! UTF-16 code units (Kotlin's `String.length`) and "blank" uses Kotlin's `Char.isWhitespace`. Plugins ported from
+//! Kotlin use them to keep their old behaviour exactly.
 
 /// The length Kotlin reports for `text`: UTF-16 code units, so an emoji counts as two.
-pub(crate) fn length(text: &str) -> usize {
+pub fn length(text: &str) -> usize {
     text.encode_utf16().count()
 }
 
 /// Kotlin's `isBlank()`: empty, or only whitespace as Kotlin sees it.
-pub(crate) fn blank(text: &str) -> bool {
+pub fn blank(text: &str) -> bool {
     text.chars().all(whitespace)
+}
+
+/// Kotlin's `trim()`: `text` without leading and trailing whitespace as Kotlin sees it.
+pub fn trim(text: &str) -> &str {
+    text.trim_matches(whitespace)
 }
 
 /// Kotlin's `Char.isWhitespace()`: Java's `isWhitespace` or `isSpaceChar`. It differs from Rust's `char::is_whitespace`
 /// in counting U+001C to U+001F and not counting U+0085.
-fn whitespace(c: char) -> bool {
+pub fn whitespace(c: char) -> bool {
     matches!(
         c,
         '\u{9}'..='\u{d}'
@@ -31,7 +37,7 @@ fn whitespace(c: char) -> bool {
 }
 
 /// `text` cut to at most `limit` UTF-16 code units, as Kotlin's `take(limit)`, without splitting a character.
-pub(crate) fn take(text: &str, limit: usize) -> &str {
+pub fn take(text: &str, limit: usize) -> &str {
     let mut units = 0;
     for (at, c) in text.char_indices() {
         units += c.len_utf16();
@@ -118,5 +124,7 @@ mod tests {
         assert!(!blank("\u{85}"));
         assert_eq!(take("ab📚c", 3), "ab");
         assert_eq!(take("ab📚c", 4), "ab📚");
+        assert_eq!(trim("\u{1f} a b\u{a0}\n"), "a b");
+        assert_eq!(trim("\u{85}a"), "\u{85}a");
     }
 }

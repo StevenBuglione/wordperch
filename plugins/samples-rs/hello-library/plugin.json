@@ -1,0 +1,8 @@
+{
+  "id": "hello-library",
+  "name": "Hello Library",
+  "version": "0.1.0",
+  "api": 2,
+  "description": "Reads books from a Hello Library library. Sends each reader's library credential only to library.example.",
+  "permissions": ["network:library.example"]
+}

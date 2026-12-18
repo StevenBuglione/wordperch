@@ -1,0 +1,8 @@
+{
+  "id": "hello-provider-contract",
+  "name": "Hello Provider contract",
+  "version": "0.1.0",
+  "api": 2,
+  "description": "Test only, never installed: Hello Provider's AI provider as a component of the provider-plugin world (plugins/wit/provider.wit), which the provider contract kit runs. The server refuses it as a plugin.",
+  "permissions": ["text:read"]
+}

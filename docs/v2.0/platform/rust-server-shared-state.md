@@ -179,6 +179,8 @@ The plugin SDK (slice 1) runs inside a plugin or in a plugin's own tests. It kee
 
 The test plugins' WebAssembly twins (slice 4) keep state where their JARs did: storage rows, and view-lab's counts in memory, here in each reader's instance rather than one map, so a count is lost when the host stops that instance as the JAR's were when it unloaded.
 
+Open Library and the samples (slice 5) keep state only in `plugin_storage`, in Kotlin's rows. Open Library's cache is `search:<SHA-256 of the address>` → `{"at":…,"body":…}`, so the JAR and the component read each other's rows, and one plugin id means only one of them runs. The one difference is that a 200 answer that isn't JSON is no longer stored, and a stored one that doesn't parse is fetched again. Hello Assistant's rows are `reader/<id or owner>/…`, the keys Kotlin's sample wrote. Nothing is kept in memory between calls.
+
 ## Checked, with no state to share
 
 These read the database on every use: reader sessions, owner sessions, paired TVs and pairing codes, API keys, agent tokens, reading-app passwords, reader permissions, group permissions, sign-in emails, the owner claim's attempt count, pending provider sign-ins, server settings, plugin storage, AI usage limits, and the study and metadata job claims.

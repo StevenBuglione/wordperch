@@ -1287,6 +1287,51 @@ Tests: each fixture's crate has native tests on the SDK's test host (10 in all).
   | `plugins/fixtures/build --check` | All ten rebuilt fixtures match `SHA256SUMS`; the four earlier ones are unchanged |
   | `tools/dev/rust-gate check` | Pass: format, boundaries, contract, Dart client, clippy, 592 tests, doctests, dependencies, guest dependencies, guests, guest packages, workspace-hack |
 
+#### Open Library and the samples in WebAssembly (slice 5)
+
+Open Library and the plugin kit's three samples are WebAssembly components on the SDK. Nothing in the server changes and no route moves. The Kotlin `plugins/open-library` module and `plugins/samples` stay until M10.
+
+- **Where the packages live.** Each is committed beside its source and built by `plugins/fixtures/build` (`nix build .#plugin-fixtures`). `SHA256SUMS` lists every package, relative to `plugins/fixtures`, and `build --check` compares them:
+  - `plugins/open-library/openlibrary.wasm` (crate `wordperch-open-library`, `src/*.rs` and `plugin.json` beside the Kotlin module; Gradle reads only `src/main`);
+  - `plugins/samples-rs/<dir>/<plugin id>.wasm` for `hello-assistant`, `hello-library`, `hello-provider`, and the test-only `hello-library-contract` and `hello-provider-contract`.
+
+  The fixtures stay at `<name>/<name>.wasm`, packed with `--fixture`. Everything else is packed without it, its file named by its plugin id. The derivation builds the fixtures as one set and every other package alone, since Cargo unifies the features of the crates it builds together. So adding a package never changes another's bytes. Its `$out` mirrors `plugins/` (`fixtures/…`, `open-library/…`, `samples-rs/…`, `fixtures/SHA256SUMS`). `tools/dev/rust-flake plugins` stages the new folders, but only Open Library's Rust files.
+- **The Preview's `openlibrary.wasm`** is the committed `plugins/open-library/openlibrary.wasm` (152,030 bytes, version 2.0.0, `SHA256SUMS` line `../open-library/openlibrary.wasm`). The Preview release command (slice 10) copies it into the plugins folder and approves `library:read`, `network:openlibrary.org` and `storage`, as R10 says. `tools/dev/stack.py` already copies it beside the JAR. Kotlin lists only `*.jar`, and the Rust host takes the JAR's id for the package.
+- **Open Library** (`openlibrary` 2.0.0, a rewrite for API 2) keeps Kotlin's behaviour:
+  - the search address, with Java's `URLEncoder` rules;
+  - the cache key, `search:<SHA-256 of the address>`, and the value bytes, `{"at":<seconds>,"body":<the answer as a JSON string>}`, for 30 days;
+  - `parseSearch`'s rules: kotlinx's lenient numbers, subjects of at most 40 UTF-16 units, distinct, at most 12; the first 13-character ISBN;
+  - the `warn` log for a status other than 200;
+  - the `book-facts` view, byte for byte.
+
+  A cached row Kotlin wrote is served as it is, and the rows written here are Kotlin's. A rollback, or an upgrade from the JAR, keeps the cache.
+- **The decided difference: cache only a parsed answer.** Kotlin stored a 200 answer before reading it, so an answer that wasn't JSON (an HTML error page) was cached for 30 days and failed every lookup until then. Here the answer is parsed first and stored only if it parses. A cached body that no longer parses, or a row that can't be read, counts as a miss and is fetched again, so a row Kotlin cached that way heals on the next lookup. `tests/fixtures/plugins/openlibrary/rust.json` records this for the `not JSON` case (`stored: []`, with the reason). Both test suites apply it on top of `cases.json`, and Kotlin's own test still reads `cases.json` unchanged.
+- **The samples** behave as their Kotlin sources do:
+  - **`hello-assistant`** has the `hello-assistant` reading assistant on the first-sentence model (`first-sentence-1`). It quotes the passage word for word, refuses an invented quote and keeps the model's error texts. Its three views are `study-style` (Settings), `book-study` (a book's Details) and `chapter-review` (the reader's More menu), with each reader's rows under `reader/<id or owner>/`: `summaries`, `depth`, `study/<book>` and `review/<book>/<Java hashCode of the href, in hex>`. These are the exact keys Kotlin's sample wrote.
+  - **`hello-library`** (`network:library.example`) and **`hello-provider`** (`text:read`) install, start and log Kotlin's "installed" line. Setup opens no library from a plugin (#209) and no AI provider registers from one, as in Kotlin.
+  - Their providers are components of the test-only worlds in `plugins/wit`:
+    - `hello-library-contract` (`library-plugin`) is the #94 spike guest on typed WIT records. Its failures are the contract's codes, and it streams a book to the sink with the receipt's SHA-256.
+    - `hello-provider-contract` (`provider-plugin`) is `HelloProviderProvider` with `Grounding.check`'s rules for its two drafts.
+
+    Neither may link the SDK, whose bindings would add the plugin world, so each includes the SDK's `sha256.rs` or `text.rs` by path. Their `pack-flags` say `--unchecked`, and the host refuses them as plugins. The contract kits (slice 8) run them.
+- **The SDK** exports `text` (Kotlin's `length`, `blank`, `take`, `trim`, `whitespace`) and a dependency-free `sha256`. Making `text` public changed the code generated for the four fixtures that use it (boundary-lab, greeter-v1, hook-recorder, view-lab). Their packages were rebuilt, and their behaviour is unchanged: `tests/fixtures.rs` passes on the new bytes.
+- **Tests.**
+  - Native, on the SDK's test host:
+    - Open Library runs the ten vectors: the requests and headers, the stored rows, the log, the candidates and the view. It also covers a second render from the cache, an unreadable cached row, kotlinx's numbers and the manifest.
+    - Each sample has its own tests: the assistant, its views' per-reader rows and Java hash codes, and the contract providers' codes, paging, streaming and grounding.
+  - In the host, with `http::Recorded` (`network:openlibrary.org` is granted only to that recorded host):
+    - `tests/openlibrary.rs` installs the committed package and runs the ten vectors through `lookup` and `render` against `plugin_storage`. It also serves a row Kotlin wrote without a request, and asks again after an answer that isn't JSON.
+    - `tests/samples.rs` covers Hello Assistant's approval, questions, summaries, views and rows; the other two samples starting; the contract components refused as plugins and run in wasmtime against stand-in imports.
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | Guests' native tests | 29 tests pass: Open Library 6, hello-assistant 10, hello-library 1, hello-provider 1, the library contract 5 and the provider contract 6 (these two include the SDK files they share by path) |
+  | `wordperch-plugins` | 66 tests pass, 8 of them this slice's (`tests/openlibrary.rs` 3, `tests/samples.rs` 5) |
+  | `plugins/fixtures/build --check` | All 16 packages match `SHA256SUMS` |
+  | `./tools/verify fixture-parity` | Pass: Kotlin's `:plugins:open-library:test` on the unchanged `cases.json`, and 210 Rust vector tests |
+  | `tools/dev/rust-gate check` | Pass: format, boundaries, contract, Dart client, clippy, 600 tests, doctests, dependencies, guest dependencies, guests, guest packages, workspace-hack |
+
 #### The upload contract (slice 7a)
 
 The contract now describes the one planned wire change: `adminInstallPlugin` (`POST /api/v2/admin/plugins`) takes a WebAssembly package. No route moves, and Kotlin still serves the upload until the cut-over.

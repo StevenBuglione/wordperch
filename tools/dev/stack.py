@@ -3,7 +3,8 @@
 
 Starts the pinned Kavita image with a small library of original sample books, creates a reader,
 starts the packaged WordPerch server on loopback port 18791 (WORDPERCH_DEV_PORT), connects the library, and installs
-and approves the Open Library plugin. Devices reach it through `adb reverse` or an SSH tunnel,
+and approves the Open Library plugin: the Kotlin server's JAR, and beside it the committed WebAssembly package
+(plugins/open-library/openlibrary.wasm, #269), which only the Rust plugin host reads and which takes the JAR's id there. Devices reach it through `adb reverse` or an SSH tunnel,
 so their requests come from the server's own loopback origin.
 
   ./gradlew :services:server:installDist :plugins:open-library:jar
@@ -338,8 +339,10 @@ def sample(executable, plugin, web, state):
         (state / "owner.cookie").write_text(owner)
         os.chmod(state / "owner.cookie", 0o600)
 
-        # The plugin goes in by copying it to the plugins directory, then the owner approves it.
+        # The plugin goes in by copying it to the plugins directory, then the owner approves it. Kotlin reads only
+        # `*.jar`; the Rust host reads the `.wasm` and keeps the same cache rows.
         shutil.copy(plugin, state / "plugins" / "openlibrary.jar")
+        shutil.copy(ROOT / "plugins/open-library/openlibrary.wasm", state / "plugins" / "openlibrary.wasm")
         until = monotonic() + 15
         while True:
             listed, _ = wp.request("admin/plugins", session=owner)

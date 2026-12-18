@@ -1,0 +1,8 @@
+{
+  "id": "hello-assistant",
+  "name": "Hello Assistant",
+  "version": "0.1.0",
+  "api": 2,
+  "description": "Writes study questions and chapter summaries on a model that runs on your own server. Passages stay on your server.",
+  "permissions": ["text:read", "storage"]
+}
