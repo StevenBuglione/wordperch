@@ -737,21 +737,29 @@ impl View {
     }
 }
 
-/// The series of each of these books, the active library's copy kept (`Catalog.seriesOf`).
-pub fn series_of(db: &Connection, connection: &str, books: &[String]) -> rusqlite::Result<HashMap<String, String>> {
+/// The series of each of these books, the active library's copy kept (`Catalog.seriesOf`), in Kotlin's `buildMap`
+/// order: each book where its first row came, holding its last row's series.
+pub fn series_of(db: &Connection, connection: &str, books: &[String]) -> rusqlite::Result<Vec<(String, String)>> {
     if books.is_empty() {
-        return Ok(HashMap::new());
+        return Ok(Vec::new());
     }
     let sql = format!(
         "SELECT book_id, upstream_series, connection_id FROM catalog_book WHERE book_id IN ({}) ORDER BY connection_id=?",
         marks(books.len())
     );
     let args: Vec<&str> = books.iter().map(String::as_str).chain([connection]).collect();
-    let mut out = HashMap::new();
+    let mut out: Vec<(String, String)> = Vec::new();
+    let mut at: HashMap<String, usize> = HashMap::new();
     let mut statement = db.prepare(&sql)?;
     let mut rows = statement.query(rusqlite::params_from_iter(args))?;
     while let Some(r) = rows.next()? {
-        out.insert(r.get(0)?, qualify(&r.get::<_, String>(1)?));
+        let (book, series): (String, String) = (r.get(0)?, qualify(&r.get::<_, String>(1)?));
+        if let Some(&i) = at.get(&book) {
+            out[i].1 = series;
+        } else {
+            at.insert(book.clone(), out.len());
+            out.push((book, series));
+        }
     }
     Ok(out)
 }

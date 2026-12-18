@@ -824,6 +824,8 @@ pub(super) fn series_groups(
     states: &HashMap<String, BookState>,
     matched: Option<&str>,
 ) -> rusqlite::Result<Vec<SeriesGroup>> {
+    // The order of the IDs asked for changes nothing: `series_of` keeps SQLite's, as Kotlin's `buildMap` does, so a
+    // tie for the current book goes the same way.
     let ids: Vec<String> = states.keys().cloned().collect();
     let of = query::series_of(db, connection, &ids)?;
     Ok(view
@@ -832,7 +834,7 @@ pub(super) fn series_groups(
         .map(|s| {
             let mine: Vec<(&String, &BookState)> = of
                 .iter()
-                .filter(|(_, series)| **series == s.id)
+                .filter(|(_, series)| *series == s.id)
                 .filter_map(|(book, _)| states.get(book).map(|state| (book, state)))
                 .collect();
             let read = i64::try_from(mine.iter().filter(|(_, st)| st.status == "finished").count()).unwrap_or(0);
