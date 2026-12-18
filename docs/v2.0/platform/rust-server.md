@@ -1584,6 +1584,10 @@ The `wordperch` binary creates and migrates the database itself (`wordperch_stor
   | `rust-gate conformance` (gate profile, `--oidc`, fresh pair), before S5a and S5e | `kotlin-1` and `rust-2`: 4,823 exchanges, 0 differences, 0 contract problems; fresh: 28, 0, 0 |
   | `tools/dev/rust-gate check`, after rebasing onto S5a and S5e | Pass in 409 s: 995 tests |
 
+#### Every statement prepared (slice S1b)
+
+`cargo xtask sql-check` (`xtask/src/sql/`), a step of `tools/dev/rust-gate check`, reads the server crates' code with syn, leaving out test code, and prepares every SQL statement it finds against a database `wordperch_store::migrate` creates: literals and constants passed to rusqlite's statement calls, other literals that start with an SQL keyword, and `format!` statements whose holes are constants or locals with a known set of values (each variant is prepared). A failure names the file, line, function and SQLite's message. Statements built from run-time values are listed with a reason in `xtask/src/sql/allowed.rs`, keyed by file and function; an entry that no longer matches fails the check, and only tests check what those functions build. On landing it checked 860 statements in about two seconds and found none broken. This is acceptance item 1's statement-prepare test.
+
 #### The relay (slice S2c)
 
 `wordperch relay` runs in Rust: the service in `crates/wordperch-server/src/relay.rs`, its APNs client in `wordperch_notify::apns`, both ports of Kotlin's `push/Relay.kt`. The binary takes exactly `relay` before it reads any server setting, as it takes `agents check`. The relay reads only the `WORDPERCH_RELAY_*` settings and opens no database. Any longer command line still goes to Kotlin, which answers with its usage. The general split of `Settings::from_env` is left to slice S2a.

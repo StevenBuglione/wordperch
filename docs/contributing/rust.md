@@ -81,12 +81,14 @@ RUST_MIN_FREE_GB=20                       # refuse to build on a fuller disk
 
 1. `cargo fmt --check`
 2. `xtask deps-check`
-3. `clippy -D warnings`
-4. nextest
-5. doctests
-6. `cargo deny`
-7. `hakari verify`
-8. the release build
+3. `xtask contract --check` and `xtask dart --check`
+4. `xtask sql-check`: every SQL statement in the server's code is prepared against a freshly migrated database
+5. `clippy -D warnings`
+6. nextest
+7. doctests
+8. `cargo deny`
+9. `hakari verify`
+10. the release build
 
 `tools/dev/flutter-gate` runs it, so the main gate checks every `main` commit on the builder.
 
