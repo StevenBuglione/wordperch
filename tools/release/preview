@@ -368,10 +368,23 @@ def check(kind, options):
     if kind == "web":
         run(python, "-I", script, "web", *(options or ["chromium", "webkit"]), env=env)
     else:
+        tv_quiet_hours()
         run(REPO / "tools/dev/lock", "bravia", "--", python, "-I", script, "tv", *(options or ["restart", "navigate"]), env=env)
 
 
+def tv_quiet_hours():
+    """Refuses to drive the household's TV before 8 a.m. Eastern unless WORDPERCH_TV_ANY_HOUR=1 is set."""
+    if os.environ.get("WORDPERCH_TV_ANY_HOUR") == "1":
+        return
+    from zoneinfo import ZoneInfo
+    now = datetime.datetime.now(ZoneInfo("America/New_York"))
+    if now.hour < 8:
+        fail(f"the TV is not used before 8 a.m. Eastern (it is {now:%H:%M}); run the TV step after 8, "
+             "or set WORDPERCH_TV_ANY_HOUR=1 when the owner has asked for it now")
+
+
 def update_tv(number, previous):
+    tv_quiet_hours()
     python, env = check_env()
     run(REPO / "tools/dev/lock", "bravia", "--", python, "-I", REPO / "tests/integration/preview_checks.py",
         "install", str(number), str(previous), env=env)
@@ -380,6 +393,8 @@ def update_tv(number, previous):
 # --- commands --------------------------------------------------------------------------------------
 
 def update(arg):
+    if arg.tv:
+        tv_quiet_hours()
     if not (arg.web or arg.tv or arg.server != "keep" or arg.kotlin != "keep"):
         fail("nothing to update: pass --web, --tv, --server rust and/or --kotlin build")
     commit = source_commit(arg.allow_unpublished)
@@ -428,7 +443,10 @@ def update(arg):
     if arg.no_checks:
         say("checks skipped (--no-checks)")
     else:
-        failed += run_checks(skip_tv="TV install" in failed)
+        # The TV is checked only when this update installs it (`--tv`): a web or server update never touches the TV.
+        failed += run_checks(skip_tv=not arg.tv or "TV install" in failed)
+        if not arg.tv:
+            say("TV not touched (no --tv); check it later with `tools/release/preview check tv restart navigate`")
     if failed:
         fail(f"build {number} is live, but the {' and '.join(failed)} failed; rerun with `tools/release/preview "
              "install-tv` or `check`, or `tools/release/preview rollback`")

@@ -233,7 +233,9 @@ An update does these steps in order:
 5. Switches `current`.
 6. Starts the Preview again, rolling back by itself if it doesn't come up.
 7. Updates the TV app in place, under the `bravia` lock. The TV refuses while its screen is off or another app is in use. The web checks still run, and `install-tv` finishes the step later.
-8. Checks both browsers and the TV. Every check runs even if one fails, and any failure is reported at the end. The build stays live: rerun the check, or roll back.
+8. Checks both browsers, and the TV only when this update installed it (`--tv`). Every check runs even if one fails, and any failure is reported at the end. The build stays live: rerun the check, or roll back.
+
+The TV is in the household: an update without `--tv` never touches it, and every TV step (`--tv`, `install-tv`, `check tv`) refuses before 8 a.m. Eastern. Set `WORDPERCH_TV_ANY_HOUR=1` only when the owner has asked for a TV step at that hour.
 
 With `--server rust`, the release holds `rust`, a Nix output registered as a garbage-collector root; `kotlin`, the Kotlin server it runs as its child, taken from the previous release, or built from the same commit with `--kotlin build` (needed whenever the ported routes rely on a Kotlin hook or switch that the previous Kotlin server doesn't have, as from M4 on); and `server/bin/wordperch`, a script that starts the one with the other, so the Preview's own launcher doesn't change. `--server keep` carries all three forward, and `rollback` returns to a Kotlin-only release like any other.
 
