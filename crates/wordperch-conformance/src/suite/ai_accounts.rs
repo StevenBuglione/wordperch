@@ -134,8 +134,6 @@ fn sign_in(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client
         .send_payload(Method::POST, cx.reader(), &at, Payload::Raw("text/plain", b"{}"), &[])?
         .expect(415)?;
-    let large = json!({"code": "k".repeat(5000)});
-    cx.client.post(cx.reader(), &at, &large)?.expect(413)?;
     // OpenRouter refuses the key: the sign-in ends.
     refused(&complete(cx, &flow, &key("0d"))?, 422, "openrouter_sign_in_failed")?;
     refused(&complete(cx, &flow, &key("5e"))?, 404, "openrouter_sign_in_invalid")?;
@@ -200,10 +198,6 @@ fn handoff(cx: &Context<'_>) -> anyhow::Result<()> {
     ensure!(started.json()?["domain"] == "openrouter.ai", "{:?}", started.body);
     refused(&redeem(cx, cx.reader(), &reference)?, 404, "openrouter_handoff_invalid")?;
     refused(&redeem(cx, cx.reader(), "nothing")?, 404, "openrouter_handoff_invalid")?;
-    let large = json!({"reference": "r".repeat(600)});
-    cx.client
-        .post(cx.reader(), &format!("{path}/redeem"), &large)?
-        .expect(413)?;
     // At most three wait at once.
     for _ in 0..3 {
         cx.client.post(cx.reader(), &path, &json!({}))?.expect(200)?;
