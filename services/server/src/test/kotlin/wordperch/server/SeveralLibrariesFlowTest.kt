@@ -144,6 +144,19 @@ class SeveralLibrariesFlowTest {
         (tables - except).associateWith { t -> db.createStatement().use { q -> q.executeQuery("SELECT count(*) FROM \"$t\"").use { r -> r.next(); r.getInt(1) } } }
     }
 
+    /** [rows] once the book prepared in the background has finished writing its editions and text (up to 10 s). */
+    private fun steadyRows(store: Store, except: Set<String>): Map<String, Int> {
+        var last = rows(store, except)
+        val deadline = System.nanoTime() + 10_000_000_000L
+        while (System.nanoTime() < deadline) {
+            Thread.sleep(200)
+            val now = rows(store, except)
+            if (now == last) return now
+            last = now
+        }
+        return last
+    }
+
     @Test fun aLibraryWithAccountsShowsEachReaderWhatTheirOwnAccountThereSees() = scenario(accounts = true) { world ->
         val library = world.library
         val ada = library.signIn(ContractLibrary.reader.secret, null)
@@ -171,7 +184,7 @@ class SeveralLibrariesFlowTest {
 
         // Unlinking takes the books off her shelves and the key out of her vault, and changes nothing else she has.
         val link = setOf("library_member_account", "reader_credential", "credential_audit")
-        val before = rows(world.store, link)
+        val before = steadyRows(world.store, link)
         assertEquals("not_linked", library.unlinkLibraryAccount(ada, "shelf").single().state)
         assertEquals(before, rows(world.store, link))
         assertEquals(own, library.syncedShelf(ada, 3).books.map { it.id }.toSet())

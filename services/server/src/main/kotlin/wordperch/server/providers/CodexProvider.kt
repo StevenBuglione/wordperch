@@ -154,25 +154,33 @@ internal class CodexProvider(
             step.unlock()
         }
         val output = StringBuffer()
+        val readers = java.util.concurrent.CopyOnWriteArrayList<Thread>()
         val prompt: DevicePrompt = try {
             withContext(Dispatchers.IO) {
                 val volume = containers.freshVolume(reader)
                 val started = containers.start(volume, CodexProcess.loginArguments).also { process = it }
                 started.outputStream.close()
-                for (stream in listOf(started.inputStream, started.errorStream)) thread(isDaemon = true, name = "codex-sign-in") {
+                for (stream in listOf(started.inputStream, started.errorStream)) readers += thread(isDaemon = true, name = "codex-sign-in") {
                     runCatching { stream.bufferedReader().forEachLine { if (output.length < 65536) output.append(it).append('\n') } }
                 }
                 val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(promptSeconds)
                 var found = CodexSignIn.prompt(output.toString())
                 while (found == null) {
-                    if (!started.isAlive || System.nanoTime() > deadline) {
+                    val exited = !started.isAlive
+                    // Codex can exit before its last lines are read: read them before deciding why it stopped.
+                    if (exited) {
+                        readers.forEach { it.join(2_000) }
+                        found = CodexSignIn.prompt(output.toString())
+                        if (found != null) break
+                    }
+                    if (exited || System.nanoTime() > deadline) {
                         if (CodexSignIn.settingOff(output.toString())) throw CodexFailure(CodexProblem.SIGN_IN_SETTING, SETTING_OFF)
                         throw CodexFailure(CodexProblem.SIGN_IN, "Codex showed no device sign-in (exit ${if (started.isAlive) "none" else started.exitValue()})")
                     }
                     delay(50)
                     found = CodexSignIn.prompt(output.toString())
                 }
-                found
+                checkNotNull(found)
             }
         } catch (problem: CodexFailure) {
             end()
@@ -197,6 +205,7 @@ internal class CodexProvider(
                     delay(100)
                 }
                 if (running.exitValue() != 0) {
+                    readers.forEach { it.join(2_000) }
                     if (CodexSignIn.settingOff(output.toString())) throw CodexFailure(CodexProblem.SIGN_IN_SETTING, SETTING_OFF)
                     throw CodexFailure(CodexProblem.SIGN_IN, "Codex reported the sign-in failed (exit ${running.exitValue()})")
                 }
