@@ -20,7 +20,7 @@ use tungstenite::client::IntoClientRequest;
 use tungstenite::stream::MaybeTlsStream;
 use tungstenite::{Message, WebSocket};
 
-use super::{As, Client, Reply};
+use super::{As, Client, Judge, Reply};
 
 /// A task stream's keep-alive line, which [`Client::stream`] leaves out.
 pub const PING: &str = r#"{"type":"ping"}"#;
@@ -79,7 +79,7 @@ impl Client {
             raw: None,
         };
         if self.record {
-            self.record("GET", target, &reply, false);
+            self.record("GET", target, &reply, Judge::Status);
         }
         Ok(reply)
     }
@@ -117,7 +117,12 @@ impl Client {
             raw: None,
         };
         if self.record {
-            self.record("POST", target, &reply, !streamed);
+            self.record(
+                "POST",
+                target,
+                &reply,
+                if streamed { Judge::Status } else { Judge::Whole },
+            );
         }
         Ok(reply)
     }
@@ -179,7 +184,7 @@ impl Client {
             Err(error) => bail!("WebSocket {target}: {error}"),
         };
         if self.record {
-            self.record("WEBSOCKET", target, &reply, false);
+            self.record("WEBSOCKET", target, &reply, Judge::Status);
         }
         Ok(reply)
     }

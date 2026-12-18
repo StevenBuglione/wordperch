@@ -127,6 +127,17 @@ tasks.test {
     val writePluginVectors = providers.gradleProperty("wordperch.test.writePluginVectors")
     writePluginVectors.orNull?.let { systemProperty("wordperch.test.writePluginVectors", it) }
     outputs.upToDateWhen { !writePluginVectors.isPresent }
+    // FlywayHistoryFixtureTest checks the store fixtures, schema and history table included (#270);
+    // `-Pwordperch.test.writeStoreFixtures=true` (or WORDPERCH_WRITE_STORE_FIXTURES=1) writes them again.
+    inputs.dir(rootProject.file("tests/fixtures/store")).withPropertyName("storeFixtures").withPathSensitivity(PathSensitivity.RELATIVE)
+    val writeStoreFixtures = providers.gradleProperty("wordperch.test.writeStoreFixtures")
+    writeStoreFixtures.orNull?.let { systemProperty("wordperch.test.writeStoreFixtures", it) }
+    outputs.upToDateWhen { !writeStoreFixtures.isPresent }
+    // ZoneVectorsTest checks the JDK's time-zone vectors for the Rust server (#270); `-Pwordperch.test.writeZoneVectors=true` writes them.
+    inputs.dir(rootProject.file("tests/fixtures/time")).withPropertyName("zoneVectors").withPathSensitivity(PathSensitivity.RELATIVE)
+    val writeZoneVectors = providers.gradleProperty("wordperch.test.writeZoneVectors")
+    writeZoneVectors.orNull?.let { systemProperty("wordperch.test.writeZoneVectors", it) }
+    outputs.upToDateWhen { !writeZoneVectors.isPresent }
     // Claude's live parity check (#175) runs only when every part is named: the engine sockets, and static builds of
     // tools/dev/opencode's egress proxy, volume helper and stand-in Claude. It uses no account.
     // OpenCode's live check (#157) also needs the relay, OpenCode's program, its C library and a free-only lab key.

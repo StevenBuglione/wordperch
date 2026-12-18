@@ -33,8 +33,8 @@ pub(crate) fn history() -> Vec<HistoryRow> {
     serde_json::from_str::<History>(&text).unwrap().rows
 }
 
-/// Flyway's history table for SQLite.
-const HISTORY_TABLE: &str = r#"
+/// Flyway's history table for SQLite, as `tests/fixtures/store/flyway-table.json` records it.
+pub(crate) const HISTORY_TABLE: &str = r#"
 CREATE TABLE "flyway_schema_history" (
     "installed_rank" INT NOT NULL PRIMARY KEY,
     "version" VARCHAR(50),
@@ -60,28 +60,34 @@ pub(crate) fn migrated(dir: &Path, count: usize) -> PathBuf {
     db.execute_batch(HISTORY_TABLE).unwrap();
     let rows = history();
     for (migration, row) in migrations().iter().zip(&rows).take(count) {
-        assert_eq!(
-            migration.script, row.script,
-            "the fixture lists the migrations in order"
-        );
-        if migration.transactional {
-            let tx = db.transaction().unwrap();
-            tx.execute_batch(migration.sql)
-                .unwrap_or_else(|e| panic!("{}: {e}", migration.script));
-            tx.commit().unwrap();
-        } else {
-            db.execute_batch(migration.sql)
-                .unwrap_or_else(|e| panic!("{}: {e}", migration.script));
-        }
-        insert(&db, row);
+        apply(&mut db, migration, row);
     }
     path
 }
 
+/// Runs one migration as Flyway runs it and records it in the history, as `row` of the Kotlin fixture says.
+pub(crate) fn apply(db: &mut Connection, migration: &wordperch_store::Migration, row: &HistoryRow) {
+    assert_eq!(
+        migration.script, row.script,
+        "the fixture lists the migrations in order"
+    );
+    if migration.transactional {
+        let tx = db.transaction().unwrap();
+        tx.execute_batch(migration.sql)
+            .unwrap_or_else(|e| panic!("{}: {e}", migration.script));
+        tx.commit().unwrap();
+    } else {
+        db.execute_batch(migration.sql)
+            .unwrap_or_else(|e| panic!("{}: {e}", migration.script));
+    }
+    insert(db, row);
+}
+
+/// A history row; `installed_by` is empty, as Flyway writes it on SQLite (`flyway-table.json`).
 pub(crate) fn insert(db: &Connection, row: &HistoryRow) {
     db.execute(
         "INSERT INTO flyway_schema_history(installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'wordperch', 0, ?7)",
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, '', 0, ?7)",
         params![row.installed_rank, row.version, row.description, row.kind, row.script, row.checksum, row.success],
     )
     .unwrap();

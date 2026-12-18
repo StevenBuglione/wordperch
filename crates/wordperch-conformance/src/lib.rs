@@ -12,6 +12,7 @@ pub mod client;
 pub mod compare;
 pub mod contract;
 pub mod database;
+pub mod golden;
 pub mod load;
 pub mod receivers;
 pub mod suite;

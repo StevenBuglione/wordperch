@@ -197,16 +197,20 @@ The Kotlin server needs a JDK (`nix shell nixpkgs#jdk17 -c ...` on the workstati
 
 - **Connections.** Each connection gets the settings the Kotlin store sets: foreign keys on, a 5-second busy timeout and the WAL journal. Reads use a small pool of `query_only` connections. Writes use one connection, one `BEGIN IMMEDIATE` transaction at a time. Keep writes short: a Kotlin write that waits longer than the busy timeout fails with `storage_unavailable`.
 - **Migrations.** `build.rs` embeds the Kotlin server's Flyway migrations from `services/server/src/main/resources/db/migration`, so both servers run the same files. Until M10 Rust never migrates. `Store::verify` checks `flyway_schema_history` against the embedded files, using Flyway's checksums, and refuses a database from a newer build. A new migration needs no Rust change.
-- **Proof against Kotlin.** `FlywayHistoryFixtureTest` in `services/server` migrates a temporary database with the real Kotlin `Store`. It checks two fixtures against what Flyway wrote and what a Kotlin connection reports:
+- **Proof against Kotlin.** `FlywayHistoryFixtureTest` in `services/server` migrates a temporary database with the real Kotlin `Store`. It checks these fixtures against what Flyway wrote and what a Kotlin connection reports:
   - `tests/fixtures/store/flyway-history.json`, every history row with its checksum;
-  - `tests/fixtures/store/connection-pragmas.json`, the connection settings.
+  - `tests/fixtures/store/connection-pragmas.json`, the connection settings;
+  - `tests/fixtures/store/flyway-table.json`, Flyway's history table and index as it creates them on SQLite, and every column of every row it writes (`installed_by` is empty; `installed_on` and `execution_time` are recorded by type and shape);
+  - `tests/fixtures/store/schema.json`, the whole schema Flyway migrates an empty database to, the file's own settings, and a digest of the schema after each migration of `UpgradeContinuityTest`'s walk.
 
-  The crate's tests compare its checksums and its connections with the same files. After adding a migration, or updating Flyway or the SQLite driver, write the fixtures again:
+  The crate's tests compare its checksums, its connections and the schema its embedded migrations make, step by step, with the same files. After adding a migration, or updating Flyway or the SQLite driver, write the fixtures again:
 
   ```sh
   WORDPERCH_WRITE_STORE_FIXTURES=1 tools/dev/gradlew :services:server:test \
     --tests 'wordperch.server.install.FlywayHistoryFixtureTest' --rerun
   ```
+
+  `-Pwordperch.test.writeStoreFixtures=true` does the same as the variable.
 - **Backups.** `wordperch_store::snapshot` writes and verifies the backup folder Kotlin's `backup create-with-originals` writes. `tests/fixtures/store/backup-manifest-*.json` are manifests as Kotlin writes them, byte for byte. `BackupRecoveryTest` checks that Kotlin writes each one so, and the crate's tests check that Rust does.
 
 ## WordPerch Preview

@@ -459,6 +459,21 @@ def settings_rows(state: Path, book: str):
                        " VALUES(?, ?, ?, ?, ?, ?, ?)", (reader, SETTINGS(31), tool, book, summary, chars, now - 200 + n))
 
 
+FALLBACK = "5ef00000-0000-4000-8000-0000000000{:02d}".format
+
+
+def fallback_rows(state: Path):
+    """An archived conversation of the reader's whose one message isn't JSON, which no route can read: Kotlin answers
+    it with Ktor's reply to an exception no handler takes (`suite::fallback`, #270)."""
+    now = int(time.time())
+    with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
+        (reader,) = db.execute("SELECT id FROM library_reader").fetchone()
+        db.execute("INSERT INTO ai_thread(id, principal_id, title, mode, archived, created_at, updated_at)"
+                   " VALUES(?, ?, 'Unreadable', 'ask', 1, ?, ?)", (FALLBACK(1), reader, now, now))
+        db.execute("INSERT INTO ai_message(id, thread_id, principal_id, role, parts, created_at, seq)"
+                   " VALUES(?, ?, ?, 'reader', 'not json', ?, 1)", (FALLBACK(2), FALLBACK(1), reader, now))
+
+
 METADATA = "5eed5000-0000-4000-8000-0000000000{:02d}".format
 
 
@@ -617,6 +632,7 @@ def main():
         ai_rows(tmp, book)
         ai_task_rows(tmp, book)
         settings_rows(tmp, book)
+        fallback_rows(tmp)
         receivers = Receivers().start()
         env.update(receivers.env())
         fresh, fresh_env, fresh_owner = fresh_install(wp.server, env, tmp)

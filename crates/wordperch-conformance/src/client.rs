@@ -14,8 +14,9 @@ use crate::contract::Contract;
 mod live;
 pub use live::{Frame, PING};
 
-/// One request and its reply, as both servers in a comparison saw it.
-#[derive(Debug, Clone)]
+/// One request and its reply, as both servers in a comparison saw it. It serialises as a golden recording keeps it
+/// ([`crate::golden`]).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Exchange {
     pub scenario: String,
     pub method: String,
@@ -142,6 +143,18 @@ pub enum Payload<'a> {
     Json(&'a Value),
     /// Bytes with their content type.
     Raw(&'a str, &'a [u8]),
+}
+
+/// How an exchange is judged against the contract.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Judge {
+    /// Its status and body.
+    Whole,
+    /// Its status only: a stream's lines or a socket's frames aren't the declared body.
+    Status,
+    /// Not at all: a request the contract deliberately leaves out, which only the web framework answers
+    /// ([`Client::unlisted`]).
+    Nothing,
 }
 
 /// Pass as a header to send no `Origin` at all.
@@ -313,6 +326,24 @@ impl Client {
         self.send_payload(Method::POST, who, target, Payload::Raw(content_type, body), &[])
     }
 
+    /// A request no operation of the contract describes, recorded and compared but not judged: an unknown path or
+    /// method, `HEAD`, `OPTIONS`, a redirect or a reader file, which the web framework answers on its own, or a reply
+    /// the contract doesn't declare because it is the framework's answer to an exception (#270).
+    pub fn unlisted(
+        &self,
+        method: Method,
+        who: As<'_>,
+        target: &str,
+        headers: &[(&str, &str)],
+    ) -> anyhow::Result<Reply> {
+        let name = method.as_str().to_owned();
+        let reply = self.exchange(method, who, target, Payload::None, headers, false)?;
+        if self.record {
+            self.record(&name, target, &reply, Judge::Nothing);
+        }
+        Ok(reply)
+    }
+
     /// Any request, with any body.
     pub fn send_payload(
         &self,
@@ -391,7 +422,7 @@ impl Client {
             raw,
         };
         if record {
-            self.record(&name, target, &reply, true);
+            self.record(&name, target, &reply, Judge::Whole);
         }
         Ok(reply)
     }
@@ -418,14 +449,21 @@ impl Client {
         request
     }
 
-    /// Logs one exchange, judged against the contract; `judge_body` false judges only its status (a stream's lines
-    /// or a socket's frames aren't the declared body).
-    fn record(&self, method: &str, target: &str, reply: &Reply, judge_body: bool) {
+    /// Logs one exchange, judged against the contract as `judge` says.
+    fn record(&self, method: &str, target: &str, reply: &Reply, judge: Judge) {
         let path = target.split('?').next().unwrap_or(target);
-        let operation = self.contract.operation(method, path);
-        let judged = if judge_body { reply.body.as_ref() } else { None };
+        let operation = self
+            .contract
+            .operation(method, path)
+            .filter(|_| judge != Judge::Nothing);
+        let judged = if judge == Judge::Whole {
+            reply.body.as_ref()
+        } else {
+            None
+        };
         let problems = match operation {
             Some(op) => self.contract.judge(op, reply.status, judged),
+            None if judge == Judge::Nothing => Vec::new(),
             // OpenAPI doesn't describe WebSockets; a socket's refusal is compared, not judged.
             None if method == "WEBSOCKET" => Vec::new(),
             None if path.starts_with("/api/") => vec![format!("{method} {path} is not in the contract")],

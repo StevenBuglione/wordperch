@@ -1,0 +1,201 @@
+//! What Ktor answers on its own, where no route of the Kotlin server does (#270, M10 slice S0): an unknown path or
+//! method, `HEAD` and `OPTIONS` (Kotlin installs no `AutoHeadResponse` and no CORS), the root's and `/reader`'s
+//! redirects, a reader file that isn't there, the voice socket asked without a WebSocket upgrade, a percent escape
+//! that doesn't decode, and an exception no `StatusPages` handler takes (a stored message that isn't JSON,
+//! `tests/integration/serve.py` `fallback_rows`), whose message Ktor sends as plain text.
+//!
+//! Today the front door hands all of these to Kotlin, so both servers of a comparison answer them alike. They are
+//! recorded here so the Rust fallback (slice S3b) can reproduce Ktor's bytes once Kotlin is gone. None of them is an
+//! operation of the contract, or a reply it declares, so they are compared but not judged
+//! ([`crate::client::Client::unlisted`]).
+//!
+//! A `..` segment can't be sent: the client's URL parser removes it, `%2e%2e` included.
+
+use anyhow::ensure;
+use reqwest::Method;
+
+use super::{Context, Scenario};
+use crate::client::{As, Reply};
+
+/// The thread `serve.py` seeds with a message whose parts aren't JSON.
+const UNREADABLE_THREAD: &str = "5ef00000-0000-4000-8000-000000000001";
+
+pub(super) fn scenarios() -> Vec<Scenario> {
+    vec![
+        Scenario {
+            name: "an unknown path or method gets the framework's reply",
+            run: unmatched,
+        },
+        Scenario {
+            name: "HEAD and OPTIONS get the framework's reply",
+            run: head_and_options,
+        },
+        Scenario {
+            name: "the root and /reader redirect to the reader",
+            run: redirects,
+        },
+        Scenario {
+            name: "a reader file that isn't there gets the framework's reply",
+            run: reader_files,
+        },
+        Scenario {
+            name: "the voice socket without an upgrade gets the framework's reply",
+            run: voice_without_upgrade,
+        },
+        Scenario {
+            name: "a percent escape that doesn't decode gets the framework's reply",
+            run: undecodable,
+        },
+        Scenario {
+            name: "an exception no handler takes gets the framework's reply",
+            run: unhandled,
+        },
+    ]
+}
+
+/// Sends each request as `who`, and checks each status.
+fn expect(cx: &Context<'_>, who: As<'_>, requests: &[(Method, &str, u16)]) -> anyhow::Result<()> {
+    for (method, target, status) in requests {
+        let reply = cx.client.unlisted(method.clone(), who, target, &[])?;
+        ensure!(
+            reply.status == *status,
+            "{method} {target}: expected HTTP {status}, got {}",
+            reply.status
+        );
+    }
+    Ok(())
+}
+
+fn unmatched(cx: &Context<'_>) -> anyhow::Result<()> {
+    let reader = As::Cookie(cx.reader);
+    expect(
+        cx,
+        As::Nobody,
+        &[
+            (Method::GET, "/no-such-path", 404),
+            (Method::GET, "/api/v2/no-such-operation", 404),
+            (Method::DELETE, "/api/v2/release", 405),
+            (Method::POST, "/health/live", 405),
+            (Method::PUT, "/health/ready", 405),
+            (Method::POST, "/no-such-path", 404),
+        ],
+    )?;
+    expect(
+        cx,
+        reader,
+        &[
+            (Method::PATCH, "/api/v2/me", 405),
+            (Method::GET, "/api/v2/me/", 404),
+            // Ktor drops an empty segment: this is `/api/v2/me`.
+            (Method::GET, "//api/v2/me", 200),
+        ],
+    )
+}
+
+fn head_and_options(cx: &Context<'_>) -> anyhow::Result<()> {
+    expect(
+        cx,
+        As::Nobody,
+        &[
+            (Method::HEAD, "/health/live", 405),
+            (Method::HEAD, "/health/ready", 405),
+            (Method::HEAD, "/api/v2/release", 405),
+            (Method::HEAD, "/", 404),
+            (Method::HEAD, "/no-such-path", 404),
+            (Method::OPTIONS, "/health/live", 405),
+            (Method::OPTIONS, "/api/v2/me", 405),
+            (Method::OPTIONS, "/no-such-path", 404),
+        ],
+    )?;
+    expect(
+        cx,
+        As::Cookie(cx.reader),
+        &[
+            (Method::HEAD, "/api/v2/me", 405),
+            (Method::OPTIONS, "/api/v2/books", 405),
+        ],
+    )?;
+    // A browser's preflight is no different.
+    let preflight = cx.client.unlisted(
+        Method::OPTIONS,
+        As::Nobody,
+        "/api/v2/me",
+        &[
+            ("Access-Control-Request-Method", "PUT"),
+            ("Access-Control-Request-Headers", "content-type"),
+        ],
+    )?;
+    ensure!(preflight.status == 405, "preflight: {}", preflight.status);
+    Ok(())
+}
+
+fn redirects(cx: &Context<'_>) -> anyhow::Result<()> {
+    for target in ["/", "/?from=home", "/reader", "/reader?x=1"] {
+        let reply = cx.client.unlisted(Method::GET, As::Nobody, target, &[])?;
+        ensure!(
+            reply.status == 302 && location(&reply) == Some("/reader/"),
+            "GET {target}: {} to {:?}",
+            reply.status,
+            location(&reply)
+        );
+    }
+    expect(
+        cx,
+        As::Nobody,
+        &[(Method::POST, "/", 404), (Method::DELETE, "/reader", 405)],
+    )
+}
+
+fn location(reply: &Reply) -> Option<&str> {
+    reply.header_values("location").first().copied()
+}
+
+fn reader_files(cx: &Context<'_>) -> anyhow::Result<()> {
+    expect(
+        cx,
+        As::Nobody,
+        &[
+            (Method::GET, "/reader/missing.js", 404),
+            // A folder of the reader, with and without its slash.
+            (Method::GET, "/reader/assets/", 404),
+            (Method::GET, "/reader/assets", 404),
+            (Method::GET, "/reader/index.html.unknown", 404),
+            (Method::HEAD, "/reader/", 404),
+            (Method::HEAD, "/reader/index.html", 404),
+            (Method::POST, "/reader/", 404),
+            (Method::POST, "/reader/index.html", 404),
+        ],
+    )
+}
+
+fn voice_without_upgrade(cx: &Context<'_>) -> anyhow::Result<()> {
+    const LIVE: &str = "/api/v2/me/voice/live";
+    expect(cx, As::Nobody, &[(Method::GET, LIVE, 400)])?;
+    expect(cx, As::Cookie(cx.reader), &[(Method::GET, LIVE, 400)])?;
+    // Asking for the upgrade without a key isn't an upgrade either.
+    let keyless = cx.client.unlisted(
+        Method::GET,
+        As::Cookie(cx.reader),
+        LIVE,
+        &[("Upgrade", "websocket"), ("Sec-WebSocket-Version", "13")],
+    )?;
+    ensure!(keyless.status == 400, "an upgrade without a key: {}", keyless.status);
+    Ok(())
+}
+
+fn undecodable(cx: &Context<'_>) -> anyhow::Result<()> {
+    expect(
+        cx,
+        As::Cookie(cx.reader),
+        &[
+            (Method::GET, "/api/v2/books/%ZZ", 400),
+            (Method::GET, "/api/v2/search?q=%ZZ", 400),
+            (Method::GET, "/no-such-path/%ZZ", 400),
+        ],
+    )
+}
+
+fn unhandled(cx: &Context<'_>) -> anyhow::Result<()> {
+    let target = format!("/api/v2/me/ai/threads/{UNREADABLE_THREAD}");
+    expect(cx, As::Cookie(cx.reader), &[(Method::GET, &target, 500)])
+}

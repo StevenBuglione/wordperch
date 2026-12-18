@@ -25,6 +25,7 @@ mod catalog_sync;
 mod covers;
 mod detail;
 mod export;
+mod fallback;
 mod inbox;
 mod intelligence;
 pub mod jobs;
@@ -248,6 +249,8 @@ pub fn scenarios() -> Vec<Scenario> {
             run: sessions,
         },
     ];
+    // Ktor's own replies, which the front door hands to Kotlin (#270); they change nothing.
+    all.extend(fallback::scenarios());
     all.extend(recovery::scenarios());
     all.extend(principals::scenarios());
     all.extend(pairing::scenarios());

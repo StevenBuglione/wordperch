@@ -34,6 +34,8 @@ use std::sync::Arc;
 use serde_json::{Map, Value};
 
 use crate::client::Exchange;
+use crate::database;
+use crate::golden::Recording;
 
 /// Columns or keys whose value is random per write on every correct server (an AEAD ciphertext with a fresh
 /// nonce, a random salt, a fresh token hash or verifier, the last characters of a random key). They are compared
@@ -506,6 +508,34 @@ pub fn normalize_text(text: &str, ids: &mut Ids) -> String {
 pub struct Difference {
     pub scenario: String,
     pub what: String,
+}
+
+/// Compares two servers' runs of the same scenarios: their exchanges, then their databases (at most `rows`
+/// differences per table). An identifier both runs saw, such as the prepared book's, compares as itself; any other
+/// compares by the order it first appeared in.
+pub fn recordings(a: &Recording, b: &Recording, rows: usize) -> Vec<Difference> {
+    let seen = |run: &Recording| {
+        let mut out = HashSet::new();
+        for e in &run.exchanges {
+            identifiers(&Value::String(e.target.clone()), &mut out);
+            if let Some(body) = &e.body {
+                identifiers(body, &mut out);
+            }
+        }
+        database::identifiers(&run.database, &mut out);
+        out
+    };
+    let shared: Arc<HashSet<String>> = Arc::new(seen(a).intersection(&seen(b)).cloned().collect());
+    let (mut ids_a, mut ids_b) = (Ids::new(Arc::clone(&shared)), Ids::new(shared));
+    let mut differences = exchanges(&a.exchanges, &b.exchanges, &mut ids_a, &mut ids_b);
+    differences.extend(database::compare(
+        &a.database,
+        &b.database,
+        &mut ids_a,
+        &mut ids_b,
+        rows,
+    ));
+    differences
 }
 
 /// Compares two recordings of the same scenarios, exchange by exchange.

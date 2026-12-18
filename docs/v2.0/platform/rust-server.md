@@ -1526,6 +1526,33 @@ The front door runs plugins by default. `WORDPERCH_RUST_PLUGINS` is on unless it
 
 ### Rust alone (M10)
 
+M10 moves everything still passed to Kotlin, the migrations and every command to Rust, then removes the Kotlin child and archives the Kotlin server ([#270](https://github.com/StevenBuglione/wordperch/issues/270)). Every port lands live while the Kotlin-versus-Rust comparison still guards it. The [Kotlin server test ledger](kotlin-test-ledger.md) lists each Kotlin test class and where its behaviour is tested in Rust, or which slice ports it, or why it is dropped.
+
+#### Recordings and the ledger (slice S0)
+
+Nothing changes in either server. Kotlin records what the later slices must reproduce:
+
+- **Flyway's table, rows and schema** (`FlywayHistoryFixtureTest`, `tests/fixtures/store/flyway-table.json` and `schema.json`). Flyway 13.13.0 creates `flyway_schema_history` and its `success` index with the DDL the store's tests already used. It writes `installed_by` as an empty string, not a user name, `success` as the integer 1, and `installed_on` as text shaped `9999-99-99 99:99:99.999`. `schema.json` is the whole schema of a database migrated from empty, the file's settings (WAL, 4,096-byte pages, UTF-8, versions 0), and a SHA-256 of the schema after each step of `UpgradeContinuityTest`'s walk, which writes readers' data as it goes. The walk ends at the same schema as a new database. `wordperch-store`'s `kotlin_fixtures.rs` already shows that its embedded migrations, run one at a time as the store's tests run them, make the same schema at every one of the 81 steps, and its test helper now writes `installed_by` as Flyway does.
+- **The JDK's time zones** (`ZoneVectorsTest`, `tests/fixtures/time/zones.json`, JDK 17 with tzdb 2026b): `ZoneId.of` for valid, linked, fixed and invalid names and the statistics' zone for each; instants as `ZonedDateTime.toString` writes them with their local date, epoch day and offset, at fixed instants and at each 2024–2026 transition and the second either side, in 32 zones; a digest per zone of 4,000 instants from 1900 to 2100; and `nextRecurringInstantUtc` with `nextRunLocal` for daily and weekly schedules around transitions in 10 zones, plus refusals. The test compares only on the tzdb release the file names.
+- **Ktor's own replies** (`suite/fallback.rs`, seven scenarios). An unknown path is an empty 404, and an unknown method on a known path an empty 405 with no `Allow`, except at `/`, where `POST` and `HEAD` are 404. `HEAD` and `OPTIONS` get 405 on a route and 404 elsewhere (no `AutoHeadResponse`, no CORS). A trailing slash is 404, and an empty segment is dropped (`//api/v2/me` is `/api/v2/me`). `/`, `/?…`, `/reader` and `/reader?…` redirect with an empty 302 to `/reader/`, dropping the query. A missing reader file, a reader folder, an unknown type, and `HEAD` or `POST` on the reader are empty 404s. The voice socket without an upgrade is an empty 400. A percent escape that doesn't decode is a plain-text 400 (`Url decode failed for …`, `Unable to decode query parameters`). An exception no `StatusPages` handler takes is a plain-text 500 holding the exception's message: `serve.py` seeds an archived conversation whose message isn't JSON (`fallback_rows`, ids `5ef00000-…`). These requests are outside the contract, so the client sends them with `Client::unlisted`, which records and compares them without judging. A `..` segment can't be sent, because the client's URL parser removes it.
+- **Golden groundwork** (the first half of slice 6). `Exchange` is `Serialize` and `Deserialize`. A run's side is a `golden::Recording` (server, exchanges, database dump) that saves and reads back unchanged, and the comparison now takes two recordings (`compare::recordings`), so `compare --against` only has to load one from a file.
+- **Not recorded.** A vector pair for `backup export-since` and `import-writes` (S2b) needs both databases of `WritesSinceTest`'s rollback as inputs, which is more than a recording, so S2b ports `WritesSinceTest` directly. Notes search with a bare `OR`, `AND` or `NOT` (#272) is a 503 `storage_unavailable` in Kotlin (its `SQLException` handler), not a 500.
+- **What S1, S3b and S5i build on.**
+  - S1 writes the history table with the DDL in `flyway-table.json`, rows with `installed_by` empty, and checks its `migrate()` against `schema.json`'s schema, settings and step digests.
+  - S3b reproduces the statuses, empty bodies, plain-text bodies and `Location` of `suite/fallback.rs`, and passes the same scenarios with Kotlin gone.
+  - S5i reads `zones.json` from `wordperch-domain` (or wherever the region zones go) and must match it, apart from zones whose rules changed after tzdb 2026b.
+
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | `FlywayHistoryFixtureTest`, `ZoneVectorsTest` | Pass: 4 and 1 tests; the existing `flyway-history.json` and `connection-pragmas.json` came out unchanged |
+  | `wordperch-store`, `wordperch-conformance` tests | Pass: 48, including every migration step against `schema.json` and a recording saved and read back |
+  | `conformance.py --server kotlin --oidc` | 194 of 194 scenarios, 4,488 exchanges, 0 contract problems; fresh 2 of 2. The seven new scenarios: 9, 11, 6, 8, 3, 3 and 1 exchanges |
+  | `rust-gate conformance` (gate profile, `--oidc`, fresh pair) | `kotlin-1` and `rust-2`: 4,488 exchanges, 0 differences, 0 contract problems; fresh: 28, 0, 0 |
+  | `./tools/verify fixture-parity` | Pass: 257 tests |
+  | `tools/dev/rust-gate check` (after rebasing onto S2c) | Pass in 248 s: format, boundaries, contract, Dart client, clippy, 934 tests, doctests, dependencies, guest dependencies, guests, guest packages, plugin kit, workspace-hack |
+
 #### The relay (slice S2c)
 
 `wordperch relay` runs in Rust: the service in `crates/wordperch-server/src/relay.rs`, its APNs client in `wordperch_notify::apns`, both ports of Kotlin's `push/Relay.kt`. The binary takes exactly `relay` before it reads any server setting, as it takes `agents check`. The relay reads only the `WORDPERCH_RELAY_*` settings and opens no database. Any longer command line still goes to Kotlin, which answers with its usage. The general split of `Settings::from_env` is left to slice S2a.
