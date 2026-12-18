@@ -399,7 +399,7 @@ pub(in crate::api) async fn queue_rest(
     }
 }
 
-/// Starts the `pdf_pages` runner: one job at a time, as Kotlin's single lane.
+/// Starts the `pdf_pages` runner once the queue has started: one job at a time, as Kotlin's single lane.
 pub(in crate::api) fn spawn(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {
@@ -407,17 +407,11 @@ pub(in crate::api) fn spawn(api: &Arc<Api>) {
             kind: PDF_PAGES_JOB,
             prefix: "",
         };
-        let mut recovered = false;
+        api.queue.started().await;
         loop {
             tokio::time::sleep(Duration::from_secs(1)).await;
-            if !*api.upstream.ready_signal().borrow() || api.library_served().await != Some(true) {
+            if !*api.upstream.ready_signal().borrow() || !api.serves_library().await {
                 continue;
-            }
-            if !recovered {
-                let _ = api
-                    .db(move |store| store.write(|tx| Ok(wordperch_jobs::recover(tx, share, now())?)))
-                    .await;
-                recovered = true;
             }
             let waiting = api.db(move |store| store.read(|db| Ok(wordperch_jobs::waiting(db, share)?)));
             if !waiting.await.unwrap_or(false) {

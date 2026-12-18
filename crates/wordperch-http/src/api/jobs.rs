@@ -1,6 +1,7 @@
-//! The server's job queue (Kotlin `jobs/JobRoutes.kt`, M7): the owner's list in Admin → Jobs, starting a backup,
-//! pausing, resuming, cancelling and reordering jobs, and a reader's own jobs on their devices; and the `backup`
-//! runner, which Kotlin leaves to the front door under its `backup-runs` switch.
+//! The server's job queue (Kotlin `jobs/JobRoutes.kt` and `Jobs`, M7, M10 slice 4): the owner's list in Admin → Jobs,
+//! starting a backup, pausing, resuming, cancelling and reordering jobs, and a reader's own jobs on their devices; the
+//! queue's start, which puts back every kind's interrupted runs ([`Queue`]); and the `backup` runner. Kotlin runs no
+//! part of the queue: the front door switches it off with `jobs` and `catalog-sync`.
 //!
 //! What a job offers and advises depends on the kinds the queue has registered (S14, [`Registered`]): its catalogue
 //! and pages kinds exist once the server serves a library, by Rust's own rule ([`Api::serves_library`], M10 slice 4).
@@ -147,8 +148,32 @@ async fn mine(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, 
     Ok(ok(&ServerJobs { jobs }))
 }
 
-/// Starts the queue's work in this process: the `backup` runner, one at a time as Kotlin's single lane, and the
-/// pruning of finished jobs, at start and hourly as Kotlin's queue also does (either may; the delete is the same).
+/// The queue's start in this process (Kotlin `Jobs.start`, which the front door switches off with `jobs`): once the
+/// database is there, every run a dead process left goes back in the queue, of every kind, before any runner here
+/// claims a job.
+#[derive(Debug)]
+pub(super) struct Queue {
+    started: tokio::sync::watch::Sender<bool>,
+}
+
+impl Default for Queue {
+    fn default() -> Self {
+        Self {
+            started: tokio::sync::watch::Sender::new(false),
+        }
+    }
+}
+
+impl Queue {
+    /// Waits until the queue has put back what the last process left running.
+    pub(super) async fn started(&self) {
+        let mut started = self.started.subscribe();
+        let _ = started.wait_for(|done| *done).await;
+    }
+}
+
+/// Starts the queue in this process: putting back interrupted runs ([`Queue`]), the `backup` runner, one at a time as
+/// Kotlin's single lane, and the pruning of finished jobs, at start and hourly as Kotlin's queue does.
 pub(super) fn spawn(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {
@@ -156,19 +181,23 @@ pub(super) fn spawn(api: &Arc<Api>) {
             kind: backup::KIND,
             prefix: "",
         };
-        let mut recovered = false;
+        let mut ready = api.upstream.ready_signal();
+        let _ = ready.wait_for(|ready| *ready).await;
         let mut pruned: Option<Instant> = None;
         loop {
-            let _ = tokio::time::timeout(Duration::from_secs(1), WAKE.notified()).await;
-            if !*api.upstream.ready_signal().borrow() {
-                continue;
-            }
-            if !recovered {
-                // Only the backups a dead front door left running: Kotlin's queue no longer touches them.
-                recovered = api
-                    .db(move |store| store.write(|tx| Ok(wordperch_jobs::recover(tx, share, now())?)))
-                    .await
-                    .is_ok();
+            if !*api.queue.started.borrow() {
+                let recovered = api
+                    .db(|store| store.write(|tx| Ok(wordperch_jobs::recover(tx, now())?)))
+                    .await;
+                match recovered {
+                    Ok(count) => {
+                        if count > 0 {
+                            tracing::info!(count, "Resuming interrupted jobs");
+                        }
+                        api.queue.started.send_replace(true);
+                    }
+                    Err(error) => tracing::warn!(%error, "Interrupted jobs could not be put back"),
+                }
             }
             if pruned.is_none_or(|at| at.elapsed() >= Duration::from_secs(3_600)) {
                 let _ = api
@@ -176,22 +205,30 @@ pub(super) fn spawn(api: &Arc<Api>) {
                     .await;
                 pruned = Some(Instant::now());
             }
-            let waiting = api.db(move |store| store.read(|db| Ok(wordperch_jobs::waiting(db, share)?)));
-            if !waiting.await.unwrap_or(false) {
-                continue;
+            if *api.queue.started.borrow() && *api.upstream.ready_signal().borrow() {
+                run_waiting_backup(&api, share).await;
             }
-            let Ok(token) = wordperch_crypto::tokens::secret_token() else {
-                continue;
-            };
-            let token = token[..32].to_owned();
-            let claimed = api
-                .db(move |store| store.write(|tx| Ok(wordperch_jobs::claim(tx, share, &token, now())?)))
-                .await;
-            if let Ok(Some(run)) = claimed {
-                run_backup(&api, run).await;
-            }
+            let _ = tokio::time::timeout(Duration::from_secs(1), WAKE.notified()).await;
         }
     });
+}
+
+/// Claims and runs the first waiting backup, if any.
+async fn run_waiting_backup(api: &Arc<Api>, share: Share<'static>) {
+    let waiting = api.db(move |store| store.read(|db| Ok(wordperch_jobs::waiting(db, share)?)));
+    if !waiting.await.unwrap_or(false) {
+        return;
+    }
+    let Ok(token) = wordperch_crypto::tokens::secret_token() else {
+        return;
+    };
+    let token = token[..32].to_owned();
+    let claimed = api
+        .db(move |store| store.write(|tx| Ok(wordperch_jobs::claim(tx, share, &token, now())?)))
+        .await;
+    if let Ok(Some(run)) = claimed {
+        run_backup(api, run).await;
+    }
 }
 
 /// One backup run, recorded as Kotlin's queue records it: done, failed with the kind's reason, or put back once

@@ -98,17 +98,17 @@ pub const BACKUP: Kind = Kind {
 /// Every kind there is.
 pub const KINDS: [&Kind; 3] = [&CATALOG_SYNC, &PDF_PAGES, &BACKUP];
 
-/// The kinds Kotlin's queue has registered, which decide what a job of each kind offers and advises.
+/// The kinds the queue has registered, which decide what a job of each kind offers and advises, and which kinds run.
 #[derive(Debug, Clone, Copy)]
 pub struct Registered {
-    /// Kotlin serves a library: it registered `pdf_pages`, and `catalog_sync` unless `catalog-sync` is off.
+    /// A library is served: `pdf_pages` is registered, and `catalog_sync` unless catalogue syncs are off.
     pub library: bool,
-    /// Kotlin runs catalogue syncs at all (its `Catalog.syncs`).
+    /// The server runs catalogue syncs at all (Kotlin's `Catalog.syncs`).
     pub catalog_syncs: bool,
 }
 
 impl Registered {
-    /// The kind `id` as Kotlin's queue knows it, or `None` while it has no such kind.
+    /// The kind `id` as the queue knows it, or `None` while it has no such kind.
     pub fn kind(self, id: &str) -> Option<&'static Kind> {
         match id {
             "backup" => Some(&BACKUP),

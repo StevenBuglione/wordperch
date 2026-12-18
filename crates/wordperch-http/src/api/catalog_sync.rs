@@ -1,7 +1,11 @@
-//! The front door's runner for the active library's catalogue syncs (S7, S14; Kotlin `CatalogSyncKind`,
-//! `Catalog.runJob` and `Catalog.syncNow`). Kotlin still queues each reader's sync and lists and controls it in
-//! Admin → Jobs; with `catalog-sync-runs` in its `WORDPERCH_KOTLIN_OFF` it never claims one for the library readers
-//! sign in to, and this runner does.
+//! The front door's runner for catalogue syncs (S7, S14, M10 slice 4; Kotlin `CatalogSyncKind`, `Catalog.runJob` and
+//! `Catalog.syncNow`). Readers' requests queue each reader's sync, and the owner lists and controls it in Admin → Jobs;
+//! Kotlin, with `catalog-sync` in its `WORDPERCH_KOTLIN_OFF`, neither queues nor runs one.
+//!
+//! The runner takes every queued `catalog_sync` job, in the queue's order and eight at once, as Kotlin's kind does.
+//! A job for a library that isn't the one readers sign in to fails with `library_changed`, as Kotlin's does when no
+//! catalogue of its library is open: a replaced source's syncs, and those of a library beside the first, which this
+//! build never serves (`LibraryWiring.shared` is `NONE`, so Kotlin never opened their catalogues either).
 //!
 //! A run finds the reader's key the way Kotlin's resume does (`withUpstream` for a scheduled grant), then writes what
 //! Kotlin's sync writes, statement by statement and transaction by transaction, telling Kotlin to drop what it built
@@ -68,73 +72,49 @@ impl From<Failure> for SyncStop {
     }
 }
 
-/// Starts the runner; it waits for Kotlin to serve a library before it takes anything.
+/// Starts the runner once the queue has started; it takes nothing while no library is served, or with catalogue syncs
+/// off (Kotlin then registers no `catalog_sync` kind).
 pub(super) fn spawn(api: &Arc<Api>) {
+    if !api.config.catalog_syncs {
+        return;
+    }
     let api = api.clone();
     tokio::spawn(async move {
         let running = Arc::new(Mutex::new(HashSet::<String>::new()));
-        let mut recovered = HashSet::new();
+        api.queue.started().await;
         loop {
             tokio::time::sleep(POLL).await;
-            if !*api.upstream.ready_signal().borrow() || api.library_served().await != Some(true) {
+            if !*api.upstream.ready_signal().borrow() || !api.serves_library().await {
                 continue;
             }
-            if let Err(error) = round(&api, &running, &mut recovered).await {
+            if let Err(error) = round(&api, &running).await {
                 tracing::warn!(%error, "The catalogue sync runner could not start work");
             }
         }
     });
 }
 
-/// One look at the queue: what this process left running goes back first, then waiting syncs start while a lane is free.
-async fn round(
-    api: &Arc<Api>,
-    running: &Arc<Mutex<HashSet<String>>>,
-    recovered: &mut HashSet<String>,
-) -> wordperch_accounts::Result<()> {
+/// One look at the queue: waiting syncs start while a lane is free.
+async fn round(api: &Arc<Api>, running: &Arc<Mutex<HashSet<String>>>) -> wordperch_accounts::Result<()> {
     let Some(connection) = api
         .db(|store| store.read(wordperch_accounts::reader::active_connection))
         .await?
     else {
         return Ok(());
     };
-    let prefix = format!("{connection}/");
-    if !recovered.contains(&connection) {
-        let p = prefix.clone();
-        let count = api
-            .db(move |store| {
-                store.write(|tx| Ok(wordperch_jobs::recover(tx, Share { kind: KIND, prefix: &p }, now())?))
-            })
-            .await?;
-        if count > 0 {
-            tracing::info!(count, "Resuming interrupted catalogue syncs");
-        }
-        recovered.insert(connection.clone());
-    }
+    let share = Share { kind: KIND, prefix: "" };
     loop {
         if lock(running).len() >= LANES {
             return Ok(());
         }
-        let p = prefix.clone();
-        let waiting =
-            api.db(move |store| store.read(|db| Ok(wordperch_jobs::waiting(db, Share { kind: KIND, prefix: &p })?)));
+        let waiting = api.db(move |store| store.read(|db| Ok(wordperch_jobs::waiting(db, share)?)));
         if !waiting.await? {
             return Ok(());
         }
         let token = wordperch_crypto::tokens::secret_token().map_err(|e| Error::Random(e.to_string()))?;
         let token = token[..32].to_owned();
-        let p = prefix.clone();
         let claimed = api
-            .db(move |store| {
-                store.write(|tx| {
-                    Ok(wordperch_jobs::claim(
-                        tx,
-                        Share { kind: KIND, prefix: &p },
-                        &token,
-                        now(),
-                    )?)
-                })
-            })
+            .db(move |store| store.write(|tx| Ok(wordperch_jobs::claim(tx, share, &token, now())?)))
             .await?;
         let Some(run) = claimed else { return Ok(()) };
         lock(running).insert(run.id.clone());

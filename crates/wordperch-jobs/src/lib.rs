@@ -1,16 +1,16 @@
 //! The durable job queue and background schedules (Kotlin `jobs/Jobs.kt`), on the shared `server_job` table.
 //!
 //! - The queue's statements: a runner claims a queued job ([`claim`]), reports its progress ([`report`]), finishes
-//!   it ([`finish`]) or puts back one it stopped ([`release`]); at start it puts back what a dead process left running
-//!   ([`recover`]). Each is Kotlin's own, narrowed to the jobs the caller runs ([`Share`]: one kind, with subjects that
-//!   start with a prefix), so both processes can run kinds of one queue (S14).
+//!   it ([`finish`]) or puts back one it stopped ([`release`]), narrowed to the jobs the runner takes ([`Share`]: one
+//!   kind, with subjects that start with a prefix); at start the queue puts back what a dead process left running, of
+//!   every kind ([`recover`]). Each is Kotlin's own statement. Since M10 slice 4 only the front door runs the queue.
 //! - Queuing: [`submit`], [`submit_unless_finished`], [`wants`], [`open_state`].
 //! - What the owner and readers see and do: [`view`] (the lists, actions, advice and estimates) and [`control`]
-//!   (pause, resume, cancel, reorder, and [`control::prune`]), against the table of [`kinds`] Kotlin registers.
+//!   (pause, resume, cancel, reorder, and [`control::prune`]), against the table of [`kinds`] the queue registers.
 //! - The [`backup`] job.
 //!
-//! A run started by either process is stopped by the other only through the row: a pause or cancel clears its token,
-//! and the run sees that at its next report.
+//! A run is stopped only through the row: a pause or cancel clears its token, and the run sees that at its next
+//! report.
 
 pub mod backup;
 pub mod control;
@@ -132,19 +132,16 @@ pub fn release(db: &Connection, run: &Run) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// What a runner that died mid-run left running of `share` goes back in the queue, unless it keeps dying there
-/// (`Jobs.recover`, for these jobs only). Returns how many.
-pub fn recover(db: &Connection, share: Share<'_>, now: i64) -> rusqlite::Result<usize> {
+/// What a process that died mid-run left running, of every kind, goes back in the queue unless it keeps dying there
+/// (`Jobs.recover` at start, now that one process runs the whole queue). Returns how many.
+pub fn recover(db: &Connection, now: i64) -> rusqlite::Result<usize> {
     db.execute(
-        &format!(
-            "UPDATE server_job SET run_token=NULL,
-                 state=CASE WHEN attempts >= ?3 THEN 'failed' ELSE 'queued' END,
-                 failure=CASE WHEN attempts >= ?3 THEN 'interrupted_repeatedly' END,
-                 finished_at=CASE WHEN attempts >= ?3 THEN ?4 END
-             WHERE state='running' AND {}",
-            Share::WHERE
-        ),
-        params![share.kind, share.prefix, MAX_ATTEMPTS, now],
+        "UPDATE server_job SET run_token=NULL,
+             state=CASE WHEN attempts >= ?1 THEN 'failed' ELSE 'queued' END,
+             failure=CASE WHEN attempts >= ?1 THEN 'interrupted_repeatedly' END,
+             finished_at=CASE WHEN attempts >= ?1 THEN ?2 END
+         WHERE state='running'",
+        params![MAX_ATTEMPTS, now],
     )
 }
 

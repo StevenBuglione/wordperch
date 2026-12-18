@@ -303,3 +303,39 @@ fn a_backup_folder_is_named_for_when_it_started() {
         "wordperch-20261217-201503-2"
     );
 }
+
+/// `aRestartResumesWhatADeadProcessLeftRunningUntilItKeepsDying`: at start every kind's run a dead process left goes
+/// back in the queue with its checkpoint, a kind no runner here knows included, and one that keeps dying fails.
+#[test]
+fn a_restart_resumes_what_a_dead_process_left_running_until_it_keeps_dying() {
+    let (_dir, store) = store();
+    for (id, kind) in [
+        ("a", "pdf_pages"),
+        ("b", "catalog_sync"),
+        ("c", "unknown"),
+        ("d", "backup"),
+    ] {
+        submit(&store, id, kind, id, None, 100);
+    }
+    w(&store, |tx| {
+        tx.execute_batch(
+            "UPDATE server_job SET state='running', run_token='dead', attempts=1, done=2, total=3, checkpoint='2'
+                 WHERE id IN ('a','b','c');
+             UPDATE server_job SET state='running', run_token='dead', attempts=5 WHERE id='d';",
+        )
+    });
+    assert_eq!(w(&store, |tx| wordperch_jobs::recover(tx, 500)), 4);
+    for id in ["a", "b", "c"] {
+        let resumed = job(&store, id, ALL, 1_000);
+        assert_eq!((resumed.state.as_str(), resumed.done), ("queued", 2), "{resumed:?}");
+    }
+    let given = job(&store, "d", ALL, 1_000);
+    assert_eq!(
+        (given.state.as_str(), given.failure.as_deref()),
+        ("failed", Some("interrupted_repeatedly"))
+    );
+    assert!(given.advice.as_deref().unwrap().contains("5 times"));
+    let claimed = claim(&store, "pdf_pages", "t", 600);
+    assert_eq!(claimed.checkpoint.as_deref(), Some("2"));
+    assert_eq!(w(&store, |tx| wordperch_jobs::recover(tx, 700)), 1);
+}

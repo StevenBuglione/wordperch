@@ -239,6 +239,8 @@ pub struct Api {
     study: study_ops::State,
     /// The WebAssembly plugin host, while the front door runs plugins (M9).
     plugins: plugins::Held,
+    /// The job queue's start: runners claim nothing before it put back what the last process left running.
+    queue: jobs::Queue,
 }
 
 /// Which of Rust's routes a request names, with its path parameter.
@@ -404,6 +406,7 @@ impl Api {
             open_router: ai::OpenRouterModels::default(),
             study: study_ops::State::default(),
             plugins: plugins::Held::default(),
+            queue: jobs::Queue::default(),
         }
     }
 
