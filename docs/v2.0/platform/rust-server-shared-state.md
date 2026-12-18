@@ -177,6 +177,8 @@ The registries (slice 3) keep no state in memory: `wordperch_plugins::registry::
 
 The plugin SDK (slice 1) runs inside a plugin or in a plugin's own tests. It keeps nothing in the server, and its test host's state belongs to one test.
 
+The test plugins' WebAssembly twins (slice 4) keep state where their JARs did: storage rows, and view-lab's counts in memory, here in each reader's instance rather than one map, so a count is lost when the host stops that instance as the JAR's were when it unloaded.
+
 ## Checked, with no state to share
 
 These read the database on every use: reader sessions, owner sessions, paired TVs and pairing codes, API keys, agent tokens, reading-app passwords, reader permissions, group permissions, sign-in emails, the owner claim's attempt count, pending provider sign-ins, server settings, plugin storage, AI usage limits, and the study and metadata job claims.

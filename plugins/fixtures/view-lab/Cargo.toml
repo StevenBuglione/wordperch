@@ -1,0 +1,17 @@
+[package]
+name = "wordperch-fixture-view-lab"
+description = "The WebAssembly twin of plugins/testing/view-lab: views that keep to, and break, the view catalog's rules."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wordperch-plugin.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

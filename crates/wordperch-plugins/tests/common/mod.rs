@@ -112,6 +112,11 @@ pub(crate) struct Lab {
 
 impl Lab {
     pub(crate) fn new(configure: impl FnOnce(&mut Options)) -> Self {
+        Self::with_clock(Arc::new(|| 1_766_000_000), configure)
+    }
+
+    /// A lab whose plugins read `clock`, such as the real one for a plugin that waits on it.
+    pub(crate) fn with_clock(clock: wordperch_plugins::imports::Clock, configure: impl FnOnce(&mut Options)) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let store = store(dir.path());
         let http = Recorded::new();
@@ -122,7 +127,7 @@ impl Lab {
             http: http.clone(),
             library: Arc::new(OneBook),
             log: Arc::new(move |line| lines.lock().unwrap().push(line.to_owned())),
-            clock: Arc::new(|| 1_766_000_000),
+            clock,
         };
         let mut options = Options::default().for_tests();
         options.poll = Duration::from_millis(100);

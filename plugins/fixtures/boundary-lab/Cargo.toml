@@ -1,0 +1,17 @@
+[package]
+name = "wordperch-fixture-boundary-lab"
+description = "The WebAssembly twin of plugins/testing/boundary-lab: an endpoint that tries each limit and reports what happened."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wordperch-plugin.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

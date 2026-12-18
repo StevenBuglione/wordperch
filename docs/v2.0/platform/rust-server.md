@@ -1254,6 +1254,39 @@ Built dark: no route calls it yet. The plugin routes (slice 6) and the host's in
   | `wordperch-plugins` (`tests/signing.rs`, `tests/registry.rs` and unit tests) | 18 tests pass: each signature vector as `rustAccepts` records, Rust stricter than the JDK only in the two decided cases, every small-order key refused; adding registries and each refusal; listings (installable, unsigned, a foreign key, a flipped bit, an API mismatch, an incomplete listing) and the index refusals; an install and its row; a tampered, redirected, missing, oversized, mislabelled and non-plugin package; permissions changed, a version gone, installed already, update, downgrade, changed package, an id taken; readers' choices, the gate and uninstalls |
   | `PluginVectorsTest` | Pass, with `rustAccepts` written |
 
+#### The test plugins in WebAssembly (slice 4)
+
+The six JAR fixtures under `plugins/testing` have WebAssembly twins under `plugins/fixtures`, written on the SDK from one behaviour table, so the plugin scenarios can install the JAR on Kotlin and the component on the front door (`Context::plugin_package`) and compare the answers with only the package masks. Nothing in the server changes; `serve.py`'s `plugin_fixtures` already names `plugins/fixtures/<name>/<name>.wasm`, and `view-lab.wasm` is where `flutter_plugins.py` looks. Each has the JAR's id, name, version, description and permissions, with `api` 2. None imports `testing`, so a production host installs every one.
+
+| Fixture | Behaviour, as the JAR's |
+| --- | --- |
+| `greeter-v1` (`fixture.greeter` 1.0.0, `storage`) | `GET hello/{name}` answers `{"greeting":"Hello, <name>","version":1,"calls":<n>}` with the count in storage under `calls`; `GET slow` answers `"finished by version 1"`; the `greeting` view on Home is a section "Greeter" with "Hello from version 1"; the `tick` schedule counts its runs in `ticks` every second |
+| `greeter-v2` (2.0.0) | The endpoint only, "Hola, <name>", `"version":2`, counting on from version 1's `calls` |
+| `broken` (`fixture.broken`) | Fails to start: listed `FAILED` with "Could not start: ClassNotFoundException: wordperch.plugin.host.PluginHost" |
+| `hook-recorder` (`fixture.hooks`; `storage`, `events:highlight.created`, `events:book.finished`) | The `recorder` hook records each event id once (`seen:<id>` = the kind, `count`), and refuses a highlight quoting "busy" once with "The recorder is busy.", retry after 5 s; `greedy-refused` = `true` |
+| `view-lab` (`fixture.views`, no permissions) | `counter` (Settings; actions `add`, `break`: a count per reader in memory, and a button naming the undeclared `fly`), `unsafe` (a plain `http` link), `owner` (owner only, action `go`, "For the owner"), `where` (the reader's More menu: `title=withheld`, `book=<id> href=<href>`); any other view's action shows the view as it is, Kotlin's default |
+| `boundary-lab` (`fixture.boundary`, `network:127.0.0.1`) | `GET probe/{port}` reports each limit under the JAR's names (`status <n>`, `PermissionDenied`, `IllegalArgumentException`, `IllegalStateException`); `GET owner` (owner only) answers `"for the owner"` |
+
+Where slice 2's decided behaviour made a literal port impossible, each twin gives the JAR's observable answer, so the comparer's plugin masks are unchanged:
+
+- **Contributions checked as a whole.** The JARs offer something they were never granted and catch the refusal: hook-recorder a `greedy` hook for `book.added`, boundary-lab a metadata source without `library:read`. The Rust host wouldn't start a plugin listing a refused contribution, so each twin checks it first against its own `plugin.json` with the SDK's `contribution_problems` (the owner approves exactly those permissions), leaves it out, and records the refusal as the JAR does: the `greedy-refused` row, `"metadata":"PermissionDenied"`. A twin whose package section was rewritten to grant more would still judge by the `plugin.json` it was built with.
+- **Ungranted imports trap.** boundary-lab's JAR calls storage without the grant and catches `PermissionDenied`; in a component that call traps and would fail the whole probe, so the twin reports `PermissionDenied` without calling.
+- **HTTP refusals are values.** boundary-lab names each `http-error` as Kotlin's exception: an ungranted host is `PermissionDenied`, any other refusal `IllegalArgumentException`, an answer over 4 MiB `IllegalStateException`. Failures the JAR's tests never reach are named as the JDK would most likely throw them: `ConnectException`, `HttpTimeoutException`, and `IOException` otherwise (a reply that isn't UTF-8 fails here, where the JAR read its status).
+- **The broken plugin's words.** The JAR's `Class.forName` of a server class fails behind its class loader; a component has nothing of the server to look up, so the twin's `start` fails with the same text. Only the server log differs: "failed to start: ClassNotFoundException: …" where Kotlin logs the exception's message alone.
+- **No sleep.** The JAR's `slow` waits 1.5 s. The only sleep a component has is the test-only `testing` import, which a production host refuses, and the comparison needs the greeter on one; so `slow` waits on the host's clock until it has moved two seconds on, one to two seconds of host calls (little fuel: the wait is in the host).
+- **Instances per reader.** view-lab's JAR keeps every reader's count in one map until it unloads; the twin keeps them in each reader's instance, so a count also resets when the host stops an idle (10 minutes) or failed instance.
+
+Tests: each fixture's crate has native tests on the SDK's test host (10 in all). `crates/wordperch-plugins/tests/fixtures.rs` runs the committed components in the host, against the table: the greeter's approval, count, view, upgrade with its storage, a slow call finishing on version 1 after the upgrade (with a real clock), its schedule stopping when turned off and its uninstall; broken listed with the JAR's problem, remembered and contained; the recorder's hooks, the `greedy-refused` row, the busy retry and each id once; every view-lab tree byte for byte with Kotlin's JSON; boundary-lab as `PluginBoundaryTest` sees it (loopback stand-ins recorded, a redirect returned, a large answer refused) and as both servers answer outside their tests (everything refused before sending), after checking that a production host accepts all six packages.
+
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | Fixtures' native tests (guests' workspace) | 10 tests pass on the SDK's test host |
+  | `wordperch-plugins` (`tests/fixtures.rs` and the rest) | 58 tests pass, 8 of them the twins in the host |
+  | `plugins/fixtures/build --check` | All ten rebuilt fixtures match `SHA256SUMS`; the four earlier ones are unchanged |
+  | `tools/dev/rust-gate check` | Pass: format, boundaries, contract, Dart client, clippy, 592 tests, doctests, dependencies, guest dependencies, guests, guest packages, workspace-hack |
+
 #### The upload contract (slice 7a)
 
 The contract now describes the one planned wire change: `adminInstallPlugin` (`POST /api/v2/admin/plugins`) takes a WebAssembly package. No route moves, and Kotlin still serves the upload until the cut-over.
