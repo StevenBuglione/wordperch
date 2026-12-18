@@ -53,6 +53,17 @@ impl Hosting {
         }
     }
 
+    /// No agent host: every step is refused with [`NO_ENGINE`], and nothing runs.
+    pub fn unavailable() -> Self {
+        Self {
+            runtime: None,
+            verified: Arc::new(|_| Box::pin(async { Err(Error::refused(NO_ENGINE)) })),
+            proxy: Arc::new(|_| Box::pin(async { Err(Error::refused(NO_ENGINE)) })),
+            prepare: Arc::new(|| Box::pin(async { Err(Error::refused(NO_ENGINE)) })),
+            runs: Arc::new(AgentRuns::default()),
+        }
+    }
+
     /// The runtime, or the refusal every step without an engine gets.
     pub fn runtime(&self) -> Result<&AgentRuntime, Error> {
         self.runtime.as_ref().ok_or_else(|| Error::refused(NO_ENGINE))

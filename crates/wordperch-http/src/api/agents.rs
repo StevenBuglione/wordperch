@@ -12,7 +12,7 @@ use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use regex::Regex;
 use serde_json::json;
-use wordperch_agents::host::{AgentHost, Env, PlanSource, waiting_plans};
+use wordperch_agents::host::{AgentHost, Env};
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, owner};
@@ -47,7 +47,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 pub(super) struct Agents(tokio::sync::OnceCell<Arc<AgentHost>>);
 
 impl Agents {
-    async fn host(&self, api: &Api) -> Option<Arc<AgentHost>> {
+    pub(super) async fn host(&self, api: &Api) -> Option<Arc<AgentHost>> {
         if !runs_here(api) {
             return None;
         }
@@ -55,8 +55,8 @@ impl Agents {
             .0
             .get_or_try_init(|| async {
                 let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
-                // The providers (S6) supply each program's layout and qualification; until then every plan waits.
-                let plans: PlanSource = Arc::new(|_, env, hosting| waiting_plans(env, hosting));
+                // Each program's layout and qualification come from its provider (S6).
+                let plans = wordperch_intelligence::providers::plans::source();
                 AgentHost::system(env, &api.config.state, plans).await.map(Arc::new)
             })
             .await;

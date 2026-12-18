@@ -15,6 +15,7 @@ mod account;
 mod admission;
 mod agents;
 mod ai;
+mod ai_accounts;
 mod ai_settings;
 mod annotations;
 mod assistant;
@@ -159,6 +160,8 @@ pub struct Api {
     threads: OnceLock<Arc<wordperch_intelligence::threads::Threads>>,
     /// The agent host, built at start once Intelligence is Rust's (M8 slice 5).
     agent_host: agents::Agents,
+    /// Readers' own AI accounts, their sign-ins and handoffs (M8 slice 6).
+    ai_accounts: ai_accounts::Held,
 }
 
 /// Which of Rust's routes a request names, with its path parameter.
@@ -215,6 +218,7 @@ enum Route {
     Automations(automations::Route),
     Assistant(assistant::Route),
     Ai(ai::Route),
+    AiAccounts(ai_accounts::Route),
     AiSettings(ai_settings::Route),
     Agents(agents::Route),
 }
@@ -248,6 +252,13 @@ fn admits(route: &Route, request: &Request) -> bool {
     } else {
         !request.headers().contains_key(header::AUTHORIZATION)
     }
+}
+
+/// Intelligence's routes Rust answers once it runs Intelligence: tasks and conversations, then readers' accounts.
+fn intelligence(method: &Method, local: &str) -> Option<Route> {
+    ai::route(method, local)
+        .map(Route::Ai)
+        .or_else(|| ai_accounts::route(method, local).map(Route::AiAccounts))
 }
 
 /// One path segment as Ktor's `{id}` gives it: non-empty and percent-decoded.
@@ -301,6 +312,7 @@ impl Api {
             prepare: prepare::State::new(config_assets),
             threads: OnceLock::new(),
             agent_host: agents::Agents::default(),
+            ai_accounts: ai_accounts::Held::default(),
         }
     }
 
@@ -454,6 +466,7 @@ impl Api {
             Route::Automations(route) => automations::serve(self, request, route).await,
             Route::Assistant(route) => assistant::serve(self, request, route).await,
             Route::Ai(route) => ai::serve(self, request, route).await,
+            Route::AiAccounts(route) => ai_accounts::serve(self, request, route).await,
             Route::AiSettings(route) => ai_settings::serve(self, request, route).await,
             Route::Agents(route) => agents::serve(self, request, route).await,
         }?;
@@ -534,8 +547,8 @@ impl Api {
             }
             (method, local) if local.starts_with("admin/agent-runtime") => Route::Agents(agents::route(method, local)?),
             (method, local) if study::route(method, local).is_some() => Route::Study(study::route(method, local)?),
-            (method, local) if self.config.intelligence.rust && ai::route(method, local).is_some() => {
-                Route::Ai(ai::route(method, local)?)
+            (method, local) if self.config.intelligence.rust && intelligence(method, local).is_some() => {
+                intelligence(method, local)?
             }
             (method, local) if assistant::route(method, local).is_some() => {
                 Route::Assistant(assistant::route(method, local)?)
