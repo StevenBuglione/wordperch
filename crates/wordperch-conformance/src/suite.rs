@@ -90,12 +90,12 @@ impl State {
 /// Decisions both servers of a comparison must take alike, made by whichever runs the scenario first.
 #[derive(Debug, Default)]
 pub struct Shared {
-    decisions: Mutex<HashMap<String, bool>>,
+    decisions: Mutex<HashMap<String, (bool, bool)>>,
 }
 
 impl Shared {
     /// The first server's answer for `key`; the first server's own is `mine`.
-    fn decide(&self, key: String, mine: bool) -> bool {
+    fn decide(&self, key: String, mine: (bool, bool)) -> (bool, bool) {
         *self
             .decisions
             .lock()
