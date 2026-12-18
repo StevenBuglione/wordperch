@@ -2,7 +2,7 @@
 ARG WORDPERCH_SERVER_IMAGE=wordperch-server:local
 
 # Compile the portable web bundle on the builder, even for a different target CPU.
-FROM --platform=$BUILDPLATFORM docker.io/library/eclipse-temurin:17-jdk-jammy@sha256:8fa8154a51eb54bcc7d2579576ed1003beeb81e1efd6b9b2e2bee92d3e42ece3 AS reader
+FROM --platform=$BUILDPLATFORM docker.io/library/ubuntu:jammy@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f AS reader
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl git unzip xz-utils zip libglu1-mesa python3 \
     && rm -rf /var/lib/apt/lists/* \
