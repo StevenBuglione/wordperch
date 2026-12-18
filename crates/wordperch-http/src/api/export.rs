@@ -1,8 +1,8 @@
 //! A reader's export (Kotlin `POST /api/v2/me/export-link` and `GET /api/v2/me/export`): the one-use link and the
 //! file. Both live here because the link's ticket is kept in memory (S11): they move together or not at all.
 //!
-//! A ticket this server doesn't hold goes to Kotlin, which answers it if it made it (a link Kotlin answered, for a
-//! request Rust left to it) and refuses it as Rust would otherwise.
+//! A ticket this server doesn't hold (used, from before a restart, or made up) is refused as Kotlin refuses it:
+//! `sign_in_required`.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -113,7 +113,10 @@ async fn export_file(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> 
 /// must still be active. No session is needed.
 async fn by_ticket(api: &Arc<Api>, ticket: &str) -> Result<export::File, Stop> {
     library(api).await?;
-    let (reader, expires, options) = api.exports.take(ticket).ok_or(Stop::Forward)?;
+    let (reader, expires, options) = api
+        .exports
+        .take(ticket)
+        .ok_or(Stop::Fail(Error::Failure("sign_in_required")))?;
     Ok(api
         .db(move |store| {
             let now = wordperch_accounts::now();

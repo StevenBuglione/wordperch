@@ -448,8 +448,8 @@ async fn highlights(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Resp
     Ok(ok(&page))
 }
 
-/// One-use links to a highlights export, five minutes each (Kotlin's `highlightTickets`). A link Kotlin issued is
-/// not here, and its request goes to Kotlin.
+/// One-use links to a highlights export, five minutes each (Kotlin's `highlightTickets`). A ticket not here is
+/// refused (`sign_in_required`), as Kotlin refuses one it doesn't hold.
 static TICKETS: LazyLock<Mutex<HashMap<String, Ticket>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// A link's reader, when it expires, and what it exports.
@@ -495,7 +495,9 @@ async fn export(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     let query = Query::of(parts);
     let ticket = query.get("ticket").filter(|t| kotlin::utf16_len(t) == 43);
     let (bytes, name) = if let Some(ticket) = ticket {
-        let (principal, expires, request) = tickets().remove(ticket).ok_or(Stop::Forward)?;
+        let (principal, expires, request) = tickets()
+            .remove(ticket)
+            .ok_or(Stop::Fail(Error::Failure("sign_in_required")))?;
         let now = wordperch_accounts::now();
         if expires < now {
             return Err(Stop::Fail(Error::Failure("sign_in_required")));

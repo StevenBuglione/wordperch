@@ -607,7 +607,7 @@ async fn content(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Respo
     let ticket = param(parts, "ticket").filter(|t| kotlin::utf16_len(t) == 43);
     let original = if let Some(ticket) = ticket {
         let taken = lock(&api.prepare.tickets).remove(&ticket);
-        let (reader, wanted, expires) = taken.ok_or(Stop::Forward)?;
+        let (reader, wanted, expires) = taken.ok_or_else(|| refused("sign_in_required"))?;
         if wanted != edition || expires < now() {
             return Err(refused("sign_in_required"));
         }
