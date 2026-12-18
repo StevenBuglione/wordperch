@@ -37,6 +37,10 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: search_notes,
         },
         Scenario {
+            name: "notes search looks for the words FTS5 reads as its own syntax",
+            run: search_operator_words,
+        },
+        Scenario {
             name: "the assistant's turns choose, pace and look up",
             run: turns,
         },
@@ -178,6 +182,12 @@ fn search_notes(cx: &Context<'_>) -> anyhow::Result<()> {
         "+a+",
         "%C3%A9t%C3%A9",
         "lantern+lantern",
+        "or",
+        "not",
+        "and+lantern",
+        "%22lantern%22",
+        "lantern%2A",
+        "%28lantern%29",
     ] {
         search(cx, query)?.expect(200)?;
     }
@@ -193,6 +203,39 @@ fn search_notes(cx: &Context<'_>) -> anyhow::Result<()> {
         401,
         "sign_in_required",
     )
+}
+
+/// `OR`, `AND` and `NOT` are searched for as words, case aside, as their lower-case spelling is (#272). The archived
+/// Kotlin server answers SQLite's FTS5 syntax error with its `SQLException` handler, 503 `storage_unavailable`, so
+/// until the comparison is `rust,rust` these go through a client nothing compares, and only Rust is held to finding
+/// them.
+fn search_operator_words(cx: &Context<'_>) -> anyhow::Result<()> {
+    let quiet = cx.client.unrecorded()?;
+    for (upper, lower) in [
+        ("OR", "or"),
+        ("NOT", "not"),
+        ("AND+lantern", "and+lantern"),
+        ("lantern+OR+lamp", "lantern+or+lamp"),
+        ("lantern+NOT+AND", "lantern+not+and"),
+    ] {
+        let target = format!("/api/v2/notes/search?q={upper}");
+        let reply = quiet.get(cx.reader(), &target)?;
+        if cx.server.kind == "kotlin" {
+            refused(&reply, 503, "storage_unavailable")?;
+            continue;
+        }
+        let found = reply.expect(200)?;
+        let words = quiet
+            .get(cx.reader(), &format!("/api/v2/notes/search?q={lower}"))?
+            .expect(200)?;
+        ensure!(
+            found.json()? == words.json()?,
+            "{target} found {}, {lower} {}",
+            found.json()?,
+            words.json()?
+        );
+    }
+    Ok(())
 }
 
 fn turn(cx: &Context<'_>, body: &Value) -> anyhow::Result<Reply> {

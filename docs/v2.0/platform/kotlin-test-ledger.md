@@ -49,7 +49,7 @@ Paths are under `services/server/src/test/kotlin/wordperch/server/`.
 | `AskPositionTest` | 5 | ported | `crates/wordperch-intelligence/tests/ask_vectors.rs` replays positions and plans on the same `ask-position.json` book. |
 | `AskTest` | 9 | ported | `crates/wordperch-intelligence/tests/ask_vectors.rs` (subjects, passages, drafts strict and not, the brief). |
 | `AskVectorsTest` | 1 | ported | `crates/wordperch-intelligence/tests/ask_vectors.rs` reads `tests/fixtures/assistant/ask.json`. |
-| `AssistantNotebookTest` | 5 | partial | Turns and spoiler-safe lookup in `crates/wordperch-domain/tests/assistant_vectors.rs` and `crates/wordperch-conformance/src/suite/assistant.rs`. The FTS5 notes search is #272. Dictation ingest and Markdown vault sync are Kotlin code no route calls, and the TV presentation case went with display presentation in slice S5f; its audio-ticket half stays as `a5ScopedTvAudioTicketIsolation`. |
+| `AssistantNotebookTest` | 5 | partial | Turns and spoiler-safe lookup in `crates/wordperch-domain/tests/assistant_vectors.rs` and `crates/wordperch-conformance/src/suite/assistant.rs`. The FTS5 notes search, operator words included (#272), is in `crates/wordperch-intelligence/src/assistant/search.rs` and the same suite. Dictation ingest and Markdown vault sync are Kotlin code no route calls, and the TV presentation case went with display presentation in slice S5f; its audio-ticket half stays as `a5ScopedTvAudioTicketIsolation`. |
 | `AssistantVectorsTest` | 1 | ported | `crates/wordperch-domain/tests/assistant_vectors.rs` reads `tests/fixtures/assistant/vectors.json`. |
 | `AutomationRoutesTest` | 1 | conformance | `crates/wordperch-conformance/src/suite/automations.rs` (readers add, change and test automations). |
 | `AutomationsTest` | 12 | conformance | Round behaviour in `crates/wordperch-conformance/src/suite/automations.rs`. Units: backoff in `crates/wordperch-notify/src/automations.rs`, targets and Readwise in `src/targets.rs`, addresses in `src/guard.rs`, plugin hooks in `crates/wordperch-plugins/tests/hooks.rs`. The `automation-sends` case is a Kotlin switch. |
@@ -210,7 +210,7 @@ Each slice must port these classes, or the named part of a **partial** row.
 - **S5d**: `OidcOwnerSetupTest` (partial), `ReaderSignInTest` (partial).
 - **S5e**: `CredentialVaultTest` (partial), `IntelligenceAccessTest` (partial), `NoteDraftTest` (partial), `ReaderAccountTest` (partial), `ReaderArchiveTest`, `ReaderSignInTest` (partial), `ReadingStatsTest` (partial), `ShelvesTest` (partial).
 - **S5g**: `EnrichmentWorkflowTest` (partial).
-- **S5i**: `AssistantNotebookTest` (partial): #272, a follow-up after the cutover.
+- **S5i**: `AssistantNotebookTest` (partial): #272 fixed after the cutover, in Rust only.
 - **S6**: `ChatQualityTest` (partial), `ExplainQualityTest` (partial), `StudyQualityReplayTest` (partial).
 
 S1b has no Kotlin test class: the statement-prepare check is new. No Kotlin test class calls `read-to-place`, so S5c needs a new Rust test or an S6 recording for it.

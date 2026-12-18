@@ -8,8 +8,6 @@ use wordperch_domain::kotlin;
 use wordperch_reading::evidence;
 use wordperch_study::notes;
 
-use super::KOTLIN_ANSWERS;
-
 /// How many hits a search answers.
 const LIMIT: usize = 25;
 /// How many rows FTS5 ranks before the notes outside what the reader has read are skipped.
@@ -28,11 +26,13 @@ pub struct NoteSearchHit {
     pub revision: i32,
 }
 
-/// `[A-Za-z0-9]{2,}` in `query`, each a prefix, every one required.
+/// `[A-Za-z0-9]{2,}` in `query`, each a prefix, every one required. Each word is a quoted string, so FTS5 reads
+/// none as its own syntax: `OR`, `AND` and `NOT` are searched for as words (#272). A word holds only ASCII letters
+/// and digits, never a quote, so quoting it is all FTS5 needs.
 fn match_expression(query: &str) -> Option<String> {
     let mut tokens: Vec<String> = Vec::new();
     for run in kotlin::trim(query).split(|c: char| !c.is_ascii_alphanumeric()) {
-        let token = format!("{run}*");
+        let token = format!("\"{run}\"*");
         if run.len() >= 2 && !tokens.contains(&token) {
             tokens.push(token);
         }
@@ -48,8 +48,7 @@ fn covered(db: &Connection, principal: &str, edition: &str, href: &str, end: i32
     Ok(evidence::confirmed_reach(db, principal, edition)?.prefix(href) >= end)
 }
 
-/// The reader's notes FTS5 ranks for `expression`. A word FTS5 reads as its own syntax (`OR`, `AND`, `NOT`) makes
-/// the statement fail, which Kotlin answers with its own exception.
+/// The reader's notes FTS5 ranks for `expression`, best first.
 fn ranked(db: &Connection, principal: &str, expression: &str) -> rusqlite::Result<Vec<(String, String)>> {
     db.prepare(
         "SELECT f.note_id, f.edition_id
@@ -69,7 +68,7 @@ pub fn search_notes(db: &Connection, principal: &str, query: &str) -> Result<Vec
     let Some(expression) = match_expression(query) else {
         return Ok(Vec::new());
     };
-    let found = ranked(db, principal, &expression).map_err(|_| Error::Failure(KOTLIN_ANSWERS))?;
+    let found = ranked(db, principal, &expression)?;
     let mut hits = Vec::new();
     for (id, edition) in found {
         let note = match notes::read(db, principal, &edition, &id) {
@@ -101,11 +100,56 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_word_is_a_prefix() {
+    fn every_word_is_a_quoted_prefix() {
         assert_eq!(
             match_expression(" Lantern lit, a b2 lantern é9x "),
-            Some("Lantern* AND lit* AND b2* AND lantern* AND 9x*".into())
+            Some(r#""Lantern"* AND "lit"* AND "b2"* AND "lantern"* AND "9x"*"#.into())
         );
         assert_eq!(match_expression("a é"), None);
+        assert_eq!(
+            match_expression("\"OR\" (NOT) {AND}: NEAR^"),
+            Some(r#""OR"* AND "NOT"* AND "AND"* AND "NEAR"*"#.into())
+        );
+    }
+
+    /// The table as `V28__assistant_vault_dictation.sql` makes it, with one note each for two readers.
+    fn notes() -> Connection {
+        let db = Connection::open_in_memory().expect("an in-memory database");
+        db.execute_batch(
+            "CREATE VIRTUAL TABLE note_search_fts USING fts5(note_id UNINDEXED, principal_id UNINDEXED,
+                edition_id UNINDEXED, href UNINDEXED, question, quote, reflection);
+            INSERT INTO note_search_fts VALUES
+                ('n1', 'reader', 'e1', 'c1.xhtml', 'Stay OR go?', 'NOT the lantern', 'AND then the night'),
+                ('n2', 'reader', 'e1', 'c1.xhtml', 'Why the lantern?', 'oranges and notes', 'nothing more'),
+                ('n3', 'other', 'e1', 'c1.xhtml', 'OR', 'NOT', 'AND');",
+        )
+        .expect("the notes");
+        db
+    }
+
+    fn ids(db: &Connection, query: &str) -> Vec<String> {
+        let expression = match_expression(query).expect("an expression");
+        ranked(db, "reader", &expression)
+            .expect("a search SQLite runs")
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect()
+    }
+
+    #[test]
+    fn searches_for_words_fts5_reads_as_operators() {
+        let db = notes();
+        for word in ["OR", "or", "AND", "and", "NOT", "not", "NEAR"] {
+            ids(&db, word);
+        }
+        assert_eq!(ids(&db, "OR go"), ["n1"]);
+        let mut both = ids(&db, "NOT lantern");
+        both.sort();
+        assert_eq!(both, ["n1", "n2"]);
+        assert_eq!(ids(&db, "AND night"), ["n1"]);
+        // Still a prefix of each word, every one required.
+        assert_eq!(ids(&db, "orange not"), ["n2"]);
+        assert_eq!(ids(&db, "lantern stay"), ["n1"]);
+        assert_eq!(ids(&db, "lantern zz"), Vec::<String>::new());
     }
 }

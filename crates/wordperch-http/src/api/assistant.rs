@@ -3,8 +3,8 @@
 //! and the chapter debrief, a book's recap scopes, the search of saved study notes, the assistant's rule-based turns
 //! and clearing what the reader asked. None of them runs a model.
 //!
-//! Where Kotlin answers with an exception of its own, so does Rust (`Error::Unhandled`), except notes search that
-//! SQLite refuses (#272, slice S5i), which goes to Kotlin ([`wordperch_intelligence::assistant::KOTLIN_ANSWERS`]).
+//! Where Kotlin answers with an exception of its own, so does Rust (`Error::Unhandled`). Notes search quotes every
+//! word, so `OR`, `AND` and `NOT` are searched for rather than refused by FTS5 (#272).
 //! Clearing the ask history drops the reader's study memory first, Rust's and (asked) Kotlin's, as its own clearing does.
 
 use std::sync::Arc;
@@ -17,7 +17,7 @@ use wordperch_accounts::reader as accounts;
 use wordperch_accounts::{Error, now};
 use wordperch_domain::intelligence::{debrief, scope::Scope, xray};
 use wordperch_domain::kotlin;
-use wordperch_intelligence::assistant::{self as intelligence, KOTLIN_ANSWERS, TurnRequest};
+use wordperch_intelligence::assistant::{self as intelligence, TurnRequest};
 
 use super::Api;
 use super::account::{Call, Private, Stop, act, early, finish, no_content, ok, token, trusted, untrusted};
@@ -72,15 +72,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Turn => (Private::Before, turn_route(api, &mut call).await),
         Route::ClearHistory => (Private::After, clear_route(api, &call.parts).await),
     };
-    finish(call, private, result.map_err(kotlin_answers))
-}
-
-/// Notes search SQLite refuses (#272) goes to Kotlin until slice S5i quotes the terms.
-fn kotlin_answers(stop: Stop) -> Stop {
-    match stop {
-        Stop::Fail(Error::Failure(KOTLIN_ANSWERS)) => Stop::Unanswered,
-        stop => stop,
-    }
+    finish(call, private, result)
 }
 
 fn refused(code: &'static str) -> Stop {
