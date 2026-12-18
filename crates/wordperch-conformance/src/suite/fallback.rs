@@ -240,7 +240,7 @@ fn undecodable(cx: &Context<'_>) -> anyhow::Result<()> {
         &[
             (Method::GET, "/api/v2/books/%ZZ", 400),
             (Method::GET, "/no-such-path/%ZZ", 400),
-            // Routes the front door answers leave such a query to Kotlin (`support::undecodable`).
+            // Routes the front door answers refuse such a query as Ktor does (`suite::parsing` has more).
             (Method::GET, "/api/v2/search?q=%ZZ", 400),
             (Method::GET, "/api/v2/search?q=%", 400),
             (Method::GET, "/api/v2/books?query=%ZZ", 400),

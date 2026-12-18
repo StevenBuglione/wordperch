@@ -37,6 +37,17 @@ pub fn to_long_or_null(text: &str) -> Option<i64> {
     if negative { Some(value) } else { value.checked_neg() }
 }
 
+/// Kotlin's `String.toULongOrNull()`: an optional `+`, then digits of any script, up to 2^64 - 1.
+pub fn to_ulong_or_null(text: &str) -> Option<u64> {
+    let digits = text.strip_prefix('+').unwrap_or(text);
+    if digits.is_empty() {
+        return None;
+    }
+    digits.chars().try_fold(0_u64, |value, c| {
+        value.checked_mul(10)?.checked_add(u64::from(digit(c)?))
+    })
+}
+
 /// Kotlin's `String.toIntOrNull()`.
 pub fn to_int_or_null(text: &str) -> Option<i32> {
     to_long_or_null(text).and_then(|v| i32::try_from(v).ok())

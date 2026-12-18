@@ -65,7 +65,6 @@ pub(super) async fn agent(api: &Arc<Api>, access: &AgentAccess, call: &Call) -> 
     match run(api, access, call).await {
         Ok(result) => Ok(result),
         Err(Fail::Bad(Bad::Arguments(text))) => Ok(rpc::tool_error(&text, None)),
-        Err(Fail::Bad(Bad::Unsure)) => Err(Stop::Forward),
         Err(Fail::Stop(Stop::Fail(Error::Failure(code)))) => Ok(rpc::refused(code)),
         Err(Fail::Stop(Stop::Library(_))) => Ok(rpc::library_unavailable()),
         Err(Fail::Stop(stop)) => Err(stop),
@@ -846,14 +845,16 @@ pub(super) fn turn(grant: &TurnGrant, call: &Call) -> String {
 /// `BookTools.card`'s checks: a known kind, and an object of at most 16 KiB as written.
 fn card_data(kind: &str, data: Option<&Json>) -> Option<Json> {
     let data = data.filter(|d| matches!(d, Json::Object(_)))?;
-    (CARDS.contains(&kind) && kotlin::utf16_len(&data.to_json()) <= MAX_CARD).then(|| data.clone())
+    let fits = data
+        .to_json()
+        .is_ok_and(|written| kotlin::utf16_len(&written) <= MAX_CARD);
+    (CARDS.contains(&kind) && fits).then(|| data.clone())
 }
 
 fn wrong(grant: &TurnGrant, event: ToolEvent, bad: Bad) -> String {
     grant.emit(event);
     match bad {
         Bad::Arguments(text) => rpc::tool_error(&text, None),
-        Bad::Unsure => rpc::library_unavailable(),
     }
 }
 

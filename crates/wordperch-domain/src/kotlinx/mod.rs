@@ -87,6 +87,45 @@ pub fn element(text: &str) -> Result<Element, Error> {
     Ok(element)
 }
 
+/// `JsonPrimitive.longOrNull` for a literal's content: a whole number as kotlinx's lexer reads one, the exponent
+/// included (`1e2` is 100, `1e` is 1), and nothing after it.
+pub fn long_or_null(content: &str) -> Option<i64> {
+    let mut lexer = lexer::Lexer::new(content);
+    let value = lexer::numeric(&mut lexer).ok()?;
+    lexer.expect_eof().ok()?;
+    Some(value)
+}
+
+/// `JsonPrimitive.intOrNull`: [`long_or_null`] when it fits an `Int`.
+pub fn int_or_null(content: &str) -> Option<i32> {
+    long_or_null(content).and_then(|n| i32::try_from(n).ok())
+}
+
+/// `JsonPrimitive.booleanOrNull`: `true` or `false` in any case, as `String.equals(ignoreCase = true)` compares
+/// (`falſe` is `false`).
+pub fn boolean_or_null(content: &str) -> Option<bool> {
+    let same = |word: &str| {
+        content.chars().count() == word.len()
+            && content.chars().zip(word.chars()).all(|(c, w)| {
+                let upper = single(c.to_uppercase()).unwrap_or(c);
+                c == w || upper == w.to_ascii_uppercase() || single(upper.to_lowercase()).unwrap_or(upper) == w
+            })
+    };
+    if same("true") {
+        Some(true)
+    } else if same("false") {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// A case mapping's one character, as Java's simple mapping gives it.
+fn single(mut chars: impl Iterator<Item = char>) -> Option<char> {
+    let c = chars.next()?;
+    chars.next().is_none().then_some(c)
+}
+
 /// The name that asks [`de::Decoder`] for a primitive's content.
 const LITERAL: &str = "$wordperch::kotlinx::Literal";
 
@@ -138,6 +177,36 @@ impl<'de> serde::de::Visitor<'de> for LiteralVisitor {
     /// Another format's reader (stored JSON read with `serde_json`): the primitive as that reader gives it.
     fn visit_newtype_struct<D: serde::Deserializer<'de>>(self, deserializer: D) -> Result<Literal, D::Error> {
         deserializer.deserialize_any(self)
+    }
+}
+
+/// A JSON object read as kotlinx reads a `Map<String, V>` into its `LinkedHashMap`: the entries in the order first
+/// seen, a key given again keeping its first place and taking the last value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Entries<V>(pub Vec<(String, V)>);
+
+impl<'de, V: serde::Deserialize<'de>> serde::Deserialize<'de> for Entries<V> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Visit<V>(std::marker::PhantomData<V>);
+        impl<'de, V: serde::Deserialize<'de>> serde::de::Visitor<'de> for Visit<V> {
+            type Value = Entries<V>;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a JSON object")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<Entries<V>, A::Error> {
+                let mut entries: Vec<(String, V)> = Vec::new();
+                while let Some((key, value)) = map.next_entry::<String, V>()? {
+                    match entries.iter_mut().find(|(k, _)| *k == key) {
+                        Some(entry) => entry.1 = value,
+                        None => entries.push((key, value)),
+                    }
+                }
+                Ok(Entries(entries))
+            }
+        }
+        deserializer.deserialize_map(Visit(std::marker::PhantomData))
     }
 }
 

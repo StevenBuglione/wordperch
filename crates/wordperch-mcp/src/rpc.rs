@@ -3,7 +3,7 @@
 
 use serde_json::json;
 
-use crate::json::{Json, Parsed, plain_integer, quote};
+use crate::json::{Json, Parsed, quote};
 use crate::tools::{self, Tool};
 
 /// The protocol versions spoken, newest first. An `initialize` asking for another is answered with the newest.
@@ -56,10 +56,11 @@ pub enum Caller {
     Turn,
 }
 
-/// A tool call the caller runs: the request's `id` as written, the tool and its arguments.
+/// A tool call the caller runs: the request's `id` as kotlinx writes it (or the message of the exception writing it
+/// throws once the tool has run), the tool and its arguments.
 #[derive(Debug)]
 pub struct Call {
-    pub id: String,
+    pub id: Result<String, String>,
     pub tool: Tool,
     pub arguments: Vec<(String, Json)>,
 }
@@ -132,6 +133,14 @@ pub fn answer(id: &str, result: &str) -> String {
     format!(r#"{{"jsonrpc":"2.0","id":{id},"result":{result}}}"#)
 }
 
+/// The reply to a tool call: its result, or Ktor's 500 with the message of the exception writing the `id` threw.
+pub fn answered(call: &Call, result: &str) -> Reply {
+    match &call.id {
+        Ok(id) => Reply::new(200, answer(id, result)),
+        Err(message) => Reply::new(500, message.clone()),
+    }
+}
+
 /// A tool's result: its JSON as text and as structured content.
 pub fn result(structured: &str) -> String {
     format!(
@@ -165,7 +174,7 @@ pub fn library_unavailable() -> String {
 }
 
 /// Everything after the token check: the protocol version header, the body's size and form, then the method. A
-/// `Parsed::Unsure` body never reaches here: Kotlin answers it.
+/// `Parsed::Unsure` body (nested too deeply) never reaches here: Kotlin answers it.
 pub fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Caller) -> Outcome {
     if let Some(version) = version.filter(|v| !VERSIONS.contains(v)) {
         let message = format!("Unsupported MCP protocol version {version}.");
@@ -193,8 +202,13 @@ pub fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Cal
     let method = message.get("method").and_then(Json::content);
     let rpc = message.get("jsonrpc").and_then(Json::content);
     if !matches!(message, Json::Object(_)) || rpc != Some("2.0") || (method.is_none() && id.is_none()) {
-        let reply = failure(id.as_deref(), INVALID_REQUEST, "Not a JSON-RPC 2.0 message.");
-        return Outcome::Reply(Reply::new(400, reply));
+        return Outcome::Reply(match id.transpose() {
+            Ok(id) => Reply::new(
+                400,
+                failure(id.as_deref(), INVALID_REQUEST, "Not a JSON-RPC 2.0 message."),
+            ),
+            Err(message) => Reply::new(500, message),
+        });
     }
     let (Some(id), Some(method)) = (id, method) else {
         // A notification, or a client's answer to a request: nothing to send back.
@@ -208,10 +222,12 @@ pub fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Cal
         .get("params")
         .filter(|p| matches!(p, Json::Object(_)))
         .unwrap_or(&empty);
-    match dispatch(caller, method, params) {
-        Ok(Dispatch::Result(result)) => Outcome::Reply(Reply::new(200, answer(&id, &result))),
-        Ok(Dispatch::Call(tool, arguments)) => Outcome::Call(Call { id, tool, arguments }),
-        Err((code, message)) => Outcome::Reply(Reply::new(200, failure(Some(&id), code, &message))),
+    match (dispatch(caller, method, params), id) {
+        (Ok(Dispatch::Call(tool, arguments)), id) => Outcome::Call(Call { id, tool, arguments }),
+        // Writing the reply throws: Ktor's 500 with the exception's message.
+        (_, Err(message)) => Outcome::Reply(Reply::new(500, message)),
+        (Ok(Dispatch::Result(result)), Ok(id)) => Outcome::Reply(Reply::new(200, answer(&id, &result))),
+        (Err((code, message)), Ok(id)) => Outcome::Reply(Reply::new(200, failure(Some(&id), code, &message))),
     }
 }
 
@@ -270,8 +286,6 @@ fn offered(caller: Caller) -> Vec<Tool> {
 pub enum Bad {
     /// Answered as a tool error, so the agent can correct the call.
     Arguments(String),
-    /// kotlinx reads this number its own way: Kotlin answers.
-    Unsure,
 }
 
 /// A tool's arguments, checked as Kotlin's `Arguments` checks them.
@@ -326,10 +340,7 @@ impl<'a> Arguments<'a> {
         };
         let whole = || Bad::Arguments(format!("{name} must be a whole number."));
         let number = match value {
-            Json::Number(raw) => {
-                let n = plain_integer(raw).ok_or(Bad::Unsure)?;
-                i32::try_from(n).map_err(|_| whole())?
-            }
+            Json::Literal(raw) => wordperch_domain::kotlinx::int_or_null(raw).ok_or_else(whole)?,
             _ => return Err(whole()),
         };
         if !(min..=max).contains(&number) {
@@ -342,7 +353,9 @@ impl<'a> Arguments<'a> {
     pub fn flag(&self, name: &str) -> Result<Option<bool>, Bad> {
         match self.get(name) {
             None => Ok(None),
-            Some(Json::Bool(b)) => Ok(Some(*b)),
+            Some(Json::Literal(raw)) => wordperch_domain::kotlinx::boolean_or_null(raw)
+                .map(Some)
+                .ok_or_else(|| Bad::Arguments(format!("{name} must be true or false."))),
             Some(_) => Err(Bad::Arguments(format!("{name} must be true or false."))),
         }
     }

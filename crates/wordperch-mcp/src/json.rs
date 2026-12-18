@@ -1,20 +1,17 @@
-//! A request body as kotlinx.serialization's `Json.parseToJsonElement` reads it (Kotlin `Mcp.kt`), for the JSON Rust
-//! answers: standard JSON whose numbers keep the text they were written with, as kotlinx's `JsonLiteral` does, so an
-//! `id` of `1.5` or `1E2` is sent back exactly as it came.
-//!
-//! kotlinx is more forgiving than standard JSON in ways that are hard to repeat exactly: an unquoted word in a value's
-//! place is a literal, an array goes on reading after its `]`, a duplicate key keeps the last value, and a `\uD800`
-//! escape makes half a character. A body that leans on any of that is [`Parsed::Unsure`], and Kotlin answers it.
-//! Only a body kotlinx surely refuses is [`Parsed::NotJson`]: one that isn't UTF-8, holds no value, or breaks
-//! standard JSON before any array opens and away from any literal.
+//! A request body as kotlinx.serialization's `Json.parseToJsonElement` reads it (Kotlin `Mcp.kt`), through
+//! [`wordperch_domain::kotlinx::element`]: its leniency included (an unquoted word is a literal, an array reads on
+//! after its `]`, a key given twice keeps its first place and its last value). A literal keeps the text it was
+//! written with and is written back as kotlinx writes a `JsonLiteral`: an `id` of `01` is sent back as `1`, `1E2` as
+//! `100.0`, `hello` as `"hello"`. Only a body nested deeper than Rust reads is [`Parsed::Unsure`], left to Kotlin.
+
+use wordperch_domain::kotlinx::{self, Element};
 
 /// A JSON value. Objects keep their keys in order, as kotlinx's `JsonObject` does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Json {
     Null,
-    Bool(bool),
-    /// A number, as written.
-    Number(String),
+    /// An unquoted literal other than `null` (`true`, `1.5`, `TRUE`, `hello`), as written.
+    Literal(String),
     String(String),
     Array(Vec<Json>),
     Object(Vec<(String, Json)>),
@@ -26,12 +23,12 @@ pub enum Parsed {
     Value(Json),
     /// kotlinx refuses it.
     NotJson,
-    /// kotlinx may read it in its own way: Kotlin answers.
+    /// Nested deeper than Rust reads: Kotlin answers.
     Unsure,
 }
 
-/// Nesting deeper than this is left to Kotlin, which reads any depth.
-const MAX_DEPTH: usize = 64;
+/// Nesting deeper than this is left to Kotlin, which reads any depth; Rust's reader recurses.
+const MAX_DEPTH: usize = 256;
 
 impl Json {
     /// The member `key` of an object.
@@ -46,24 +43,22 @@ impl Json {
     /// or an object.
     pub fn content(&self) -> Option<&str> {
         match self {
-            Self::Bool(true) => Some("true"),
-            Self::Bool(false) => Some("false"),
-            Self::Number(raw) | Self::String(raw) => Some(raw),
+            Self::Literal(raw) | Self::String(raw) => Some(raw),
             Self::Null | Self::Array(_) | Self::Object(_) => None,
         }
     }
 
     /// Whether this is a primitive other than `null` (`it is JsonPrimitive && it !is JsonNull`).
     pub const fn is_value_primitive(&self) -> bool {
-        matches!(self, Self::Bool(_) | Self::Number(_) | Self::String(_))
+        matches!(self, Self::Literal(_) | Self::String(_))
     }
 
-    /// The value as kotlinx writes it compactly.
-    pub fn write(&self, out: &mut String) {
+    /// The value as kotlinx's `JsonElementSerializer` writes it compactly: a literal as `JsonLiteralSerializer` does
+    /// ([`literal`]). `Err` with the exception's message for a literal that is a number but not a finite one.
+    pub fn write(&self, out: &mut String) -> Result<(), String> {
         match self {
             Self::Null => out.push_str("null"),
-            Self::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-            Self::Number(raw) => out.push_str(raw),
+            Self::Literal(raw) => out.push_str(&literal(raw)?),
             Self::String(s) => out.push_str(&quote(s)),
             Self::Array(items) => {
                 out.push('[');
@@ -71,7 +66,7 @@ impl Json {
                     if i > 0 {
                         out.push(',');
                     }
-                    item.write(out);
+                    item.write(out)?;
                 }
                 out.push(']');
             }
@@ -83,19 +78,48 @@ impl Json {
                     }
                     out.push_str(&quote(key));
                     out.push(':');
-                    value.write(out);
+                    value.write(out)?;
                 }
                 out.push('}');
             }
         }
+        Ok(())
     }
 
     /// [`Json::write`] into a new string.
-    pub fn to_json(&self) -> String {
+    pub fn to_json(&self) -> Result<String, String> {
         let mut out = String::new();
-        self.write(&mut out);
-        out
+        self.write(&mut out)?;
+        Ok(out)
     }
+}
+
+/// An unquoted literal as `JsonLiteralSerializer` writes it: a `Long` (`toLongOrNull`, so `01` is `1`), a `ULong`, a
+/// `Double` (`toDoubleOrNull`, written as `Double.toString`: `1e2` is `100.0`), `true` or `false` exactly, or else a
+/// string (`TRUE`, `hello`).
+fn literal(raw: &str) -> Result<String, String> {
+    use wordperch_domain::java::{self, number};
+    if let Some(long) = number::to_long_or_null(raw) {
+        return Ok(long.to_string());
+    }
+    if let Some(unsigned) = number::to_ulong_or_null(raw) {
+        return Ok(unsigned.to_string());
+    }
+    if let Some(double) = number::parse_double(raw) {
+        if !double.is_finite() {
+            return Err(format!(
+                "Unexpected special floating-point value {}. By default, non-finite floating point values are \
+                 prohibited because they do not conform JSON specification.\nIt is possible to deserialize them using \
+                 'JsonBuilder.allowSpecialFloatingPointValues = true'",
+                java::double_to_string(double)
+            ));
+        }
+        return Ok(java::double_to_string(double));
+    }
+    Ok(match raw {
+        "true" | "false" => raw.to_owned(),
+        _ => quote(raw),
+    })
 }
 
 /// A string as kotlinx quotes it, which is as `serde_json` does: `"` and `\`, the five short escapes, and `\u00xx` for
@@ -104,267 +128,46 @@ pub fn quote(text: &str) -> String {
     serde_json::to_string(text).unwrap_or_else(|_| unreachable!("a string always serializes"))
 }
 
+impl From<Element> for Json {
+    fn from(element: Element) -> Self {
+        match element {
+            Element::Null => Self::Null,
+            Element::Literal { content, quoted: true } => Self::String(content),
+            Element::Literal { content, quoted: false } => Self::Literal(content),
+            Element::Array(items) => Self::Array(items.into_iter().map(Self::from).collect()),
+            Element::Object(members) => Self::Object(members.into_iter().map(|(k, v)| (k, Self::from(v))).collect()),
+        }
+    }
+}
+
 /// Reads `bytes` as `Json.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true))` does.
 pub fn parse(bytes: &[u8]) -> Parsed {
     let Ok(text) = std::str::from_utf8(bytes) else {
         return Parsed::NotJson;
     };
-    let mut reader = Reader {
-        chars: text.as_bytes(),
-        at: 0,
-        arrays: false,
-    };
-    let result = reader.value(0).and_then(|value| {
-        reader.skip();
-        if reader.at == reader.chars.len() {
-            Ok(value)
-        } else {
-            Err(reader.broken())
-        }
-    });
-    match result {
-        Ok(value) => Parsed::Value(value),
-        Err(Stop::Broken) => Parsed::NotJson,
-        Err(Stop::Unsure) => Parsed::Unsure,
+    if depth(text.as_bytes()) > MAX_DEPTH {
+        return Parsed::Unsure;
     }
+    kotlinx::element(text).map_or(Parsed::NotJson, |element| Parsed::Value(element.into()))
 }
 
-enum Stop {
-    /// Standard JSON's rules are broken where kotlinx breaks them too.
-    Broken,
-    Unsure,
-}
-
-struct Reader<'a> {
-    chars: &'a [u8],
-    at: usize,
-    /// An array was opened: after one, kotlinx's reading may differ from standard JSON's.
-    arrays: bool,
-}
-
-/// kotlinx's `TC_OTHER`: a character that continues an unquoted literal.
-const fn other(c: u8) -> bool {
-    !matches!(
-        c,
-        b'"' | b',' | b':' | b'{' | b'}' | b'[' | b']' | b'\\' | b' ' | b'\t' | b'\n' | b'\r'
-    ) && c >= 0x20
-}
-
-impl Reader<'_> {
-    fn broken(&self) -> Stop {
-        if self.arrays { Stop::Unsure } else { Stop::Broken }
-    }
-
-    fn skip(&mut self) {
-        while self.at < self.chars.len() && matches!(self.chars[self.at], b' ' | b'\t' | b'\n' | b'\r') {
-            self.at += 1;
-        }
-    }
-
-    fn peek(&mut self) -> Option<u8> {
-        self.skip();
-        self.chars.get(self.at).copied()
-    }
-
-    fn value(&mut self, depth: usize) -> Result<Json, Stop> {
-        if depth > MAX_DEPTH {
-            return Err(Stop::Unsure);
-        }
-        match self.peek() {
-            Some(b'{') => self.object(depth),
-            Some(b'[') => self.array(depth),
-            Some(b'"') => self.string().map(Json::String),
-            Some(c) if other(c) => self.literal(),
-            _ => Err(self.broken()),
-        }
-    }
-
-    fn object(&mut self, depth: usize) -> Result<Json, Stop> {
-        self.at += 1;
-        let mut members: Vec<(String, Json)> = Vec::new();
-        if self.peek() == Some(b'}') {
-            self.at += 1;
-            return Ok(Json::Object(members));
-        }
-        loop {
-            if self.peek() != Some(b'"') {
-                return Err(self.broken());
+/// How deeply brackets nest outside strings.
+fn depth(text: &[u8]) -> usize {
+    let (mut depth, mut deepest, mut quoted, mut escaped) = (0_usize, 0, false, false);
+    for &byte in text {
+        match byte {
+            _ if escaped => escaped = false,
+            b'\\' if quoted => escaped = true,
+            b'"' => quoted = !quoted,
+            b'[' | b'{' if !quoted => {
+                depth += 1;
+                deepest = deepest.max(depth);
             }
-            let key = self.string()?;
-            if self.peek() != Some(b':') {
-                return Err(self.broken());
-            }
-            self.at += 1;
-            let value = self.value(depth + 1)?;
-            if members.iter().any(|(k, _)| *k == key) {
-                return Err(Stop::Unsure);
-            }
-            members.push((key, value));
-            match self.peek() {
-                Some(b',') => self.at += 1,
-                Some(b'}') => {
-                    self.at += 1;
-                    return Ok(Json::Object(members));
-                }
-                _ => return Err(self.broken()),
-            }
+            b']' | b'}' if !quoted => depth = depth.saturating_sub(1),
+            _ => {}
         }
     }
-
-    fn array(&mut self, depth: usize) -> Result<Json, Stop> {
-        self.at += 1;
-        self.arrays = true;
-        let mut items = Vec::new();
-        if self.peek() == Some(b']') {
-            self.at += 1;
-            return Ok(Json::Array(items));
-        }
-        loop {
-            items.push(self.value(depth + 1)?);
-            match self.peek() {
-                Some(b',') => self.at += 1,
-                Some(b']') => {
-                    self.at += 1;
-                    return Ok(Json::Array(items));
-                }
-                _ => return Err(Stop::Unsure),
-            }
-        }
-    }
-
-    /// An unquoted literal: `true`, `false`, `null` or a standard number. kotlinx takes any other run of characters
-    /// as a literal too, which is Kotlin's to answer.
-    fn literal(&mut self) -> Result<Json, Stop> {
-        let start = self.at;
-        while self.at < self.chars.len() && other(self.chars[self.at]) {
-            self.at += 1;
-        }
-        let raw = std::str::from_utf8(&self.chars[start..self.at]).map_err(|_| Stop::Unsure)?;
-        match raw {
-            "true" => Ok(Json::Bool(true)),
-            "false" => Ok(Json::Bool(false)),
-            "null" => Ok(Json::Null),
-            _ if number(raw) => Ok(Json::Number(raw.to_owned())),
-            _ => Err(Stop::Unsure),
-        }
-    }
-
-    fn string(&mut self) -> Result<String, Stop> {
-        self.at += 1;
-        let mut out = String::new();
-        loop {
-            let start = self.at;
-            while self.at < self.chars.len() && !matches!(self.chars[self.at], b'"' | b'\\') {
-                self.at += 1;
-            }
-            let run = std::str::from_utf8(&self.chars[start..self.at]).map_err(|_| Stop::Unsure)?;
-            out.push_str(run);
-            match self.chars.get(self.at) {
-                Some(b'"') => {
-                    self.at += 1;
-                    return Ok(out);
-                }
-                Some(_) => {
-                    self.at += 1;
-                    out.push(self.escape()?);
-                }
-                None => return Err(self.broken()),
-            }
-        }
-    }
-
-    fn escape(&mut self) -> Result<char, Stop> {
-        let Some(&c) = self.chars.get(self.at) else {
-            return Err(self.broken());
-        };
-        self.at += 1;
-        Ok(match c {
-            b'"' => '"',
-            b'\\' => '\\',
-            b'/' => '/',
-            b'b' => '\u{8}',
-            b'f' => '\u{c}',
-            b'n' => '\n',
-            b'r' => '\r',
-            b't' => '\t',
-            b'u' => {
-                let unit = self.hex()?;
-                if (0xD800..0xDC00).contains(&unit) {
-                    // A pair, written as two escapes; anything else makes half a character, which only Kotlin keeps.
-                    if self.chars.get(self.at..self.at + 2) != Some(b"\\u") {
-                        return Err(Stop::Unsure);
-                    }
-                    self.at += 2;
-                    let low = self.hex()?;
-                    if !(0xDC00..0xE000).contains(&low) {
-                        return Err(Stop::Unsure);
-                    }
-                    char::from_u32(0x10000 + ((u32::from(unit) - 0xD800) << 10) + (u32::from(low) - 0xDC00))
-                        .ok_or(Stop::Unsure)?
-                } else {
-                    char::from_u32(u32::from(unit)).ok_or(Stop::Unsure)?
-                }
-            }
-            _ => return Err(self.broken()),
-        })
-    }
-
-    fn hex(&mut self) -> Result<u16, Stop> {
-        let digits = self.chars.get(self.at..self.at + 4).ok_or_else(|| self.broken())?;
-        let text = std::str::from_utf8(digits).map_err(|_| self.broken())?;
-        if !text.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err(self.broken());
-        }
-        self.at += 4;
-        u16::from_str_radix(text, 16).map_err(|_| self.broken())
-    }
-}
-
-/// Standard JSON's number: `-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?`.
-fn number(raw: &str) -> bool {
-    let b = raw.as_bytes();
-    let mut i = usize::from(b.first() == Some(&b'-'));
-    let digits = |i: &mut usize| {
-        let start = *i;
-        while *i < b.len() && b[*i].is_ascii_digit() {
-            *i += 1;
-        }
-        *i - start
-    };
-    let whole_start = i;
-    let whole = digits(&mut i);
-    if whole == 0 || (whole > 1 && b[whole_start] == b'0') {
-        return false;
-    }
-    if i < b.len() && b[i] == b'.' {
-        i += 1;
-        if digits(&mut i) == 0 {
-            return false;
-        }
-    }
-    if i < b.len() && matches!(b[i], b'e' | b'E') {
-        i += 1;
-        if i < b.len() && matches!(b[i], b'+' | b'-') {
-            i += 1;
-        }
-        if digits(&mut i) == 0 {
-            return false;
-        }
-    }
-    i == b.len()
-}
-
-/// A plain integer literal (`-?(0|[1-9][0-9]*)`) of at most 18 digits, as `i64`. kotlinx reads other numbers as
-/// integers in its own way, which is Kotlin's to answer.
-pub fn plain_integer(raw: &str) -> Option<i64> {
-    let digits = raw.strip_prefix('-').unwrap_or(raw);
-    if digits.is_empty() || digits.len() > 18 || !digits.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    if digits.len() > 1 && digits.starts_with('0') {
-        return None;
-    }
-    raw.parse().ok()
+    deepest
 }
 
 #[cfg(test)]
@@ -379,14 +182,17 @@ mod tests {
     }
 
     #[test]
-    fn keeps_numbers_as_written() {
-        let v = value(r#" {"id": 1.5E3, "a":[-0, 2], "s":"\u00e9\ud83d\ude00\n"} "#);
-        assert_eq!(v.to_json(), r#"{"id":1.5E3,"a":[-0,2],"s":"é😀\n"}"#);
+    fn keeps_literals_as_written() {
+        let v = value(r#" {"id": 1.5E3, "a":[-0, 2, TRUE, hi, true], "s":"\u00e9\ud83d\ude00\n"} "#);
+        assert_eq!(
+            v.to_json().unwrap(),
+            r#"{"id":1500.0,"a":[0,2,"TRUE","hi",true],"s":"é😀\n"}"#
+        );
         assert_eq!(v.get("id").and_then(Json::content), Some("1.5E3"));
     }
 
     #[test]
-    fn refuses_what_kotlinx_surely_refuses() {
+    fn refuses_what_kotlinx_refuses() {
         for text in [
             "",
             "  \n",
@@ -397,6 +203,7 @@ mod tests {
             "{\"a\":1}x",
             "\"\\x\"",
             "{\"a\":\"b",
+            "[1,]",
         ] {
             assert_eq!(parse(text.as_bytes()), Parsed::NotJson, "{text:?}");
         }
@@ -404,26 +211,60 @@ mod tests {
     }
 
     #[test]
-    fn leaves_kotlinx_leniency_to_kotlin() {
-        for text in [
-            "tru",
-            "{\"a\":01}",
-            "[1]2]",
-            "[1,]",
-            "{\"a\":1,\"a\":2}",
-            "\"\\ud800\"",
-            "\u{feff}{}",
-            "{\"a\":[}",
+    fn writes_literals_as_kotlinx_does() {
+        // Recorded from kotlinx 1.11 on JDK 17: `Json.encodeToString(JsonElement.serializer(), …)`.
+        for (raw, written) in [
+            ("1", "1"),
+            ("01", "1"),
+            ("-0", "0"),
+            ("+1", "1"),
+            ("\u{663}", "3"),
+            ("1.0", "1.0"),
+            ("1.50", "1.5"),
+            ("1e2", "100.0"),
+            ("1e20", "1.0E20"),
+            ("1e-7", "1.0E-7"),
+            ("0.001", "0.001"),
+            ("12345678901234567890", "12345678901234567890"),
+            ("123456789012345678901", "1.2345678901234568E20"),
+            ("-9223372036854775809", "-9.223372036854776E18"),
+            (".5", "0.5"),
+            ("1.", "1.0"),
+            ("2e-324", "0.0"),
+            ("1.0000000000000001", "1.0"),
+            ("true", "true"),
+            ("false", "false"),
+            ("TRUE", "\"TRUE\""),
+            ("hello", "\"hello\""),
+            ("1e", "\"1e\""),
+            ("0x10", "\"0x10\""),
+            ("1_0", "\"1_0\""),
+            ("-", "\"-\""),
+            ("nUll", "\"nUll\""),
         ] {
-            assert_eq!(parse(text.as_bytes()), Parsed::Unsure, "{text:?}");
+            assert_eq!(literal(raw).as_deref(), Ok(written), "{raw}");
+        }
+        for raw in ["1e400", "NaN", "-Infinity"] {
+            assert!(
+                literal(raw)
+                    .unwrap_err()
+                    .starts_with("Unexpected special floating-point value "),
+                "{raw}"
+            );
         }
     }
 
     #[test]
-    fn reads_integers_plainly() {
-        assert_eq!(plain_integer("-12"), Some(-12));
-        assert_eq!(plain_integer("1.0"), None);
-        assert_eq!(plain_integer("1e2"), None);
-        assert_eq!(plain_integer("1234567890123456789"), None);
+    fn reads_kotlinx_leniency_as_kotlinx_does() {
+        assert_eq!(value("tru"), Json::Literal("tru".into()));
+        assert_eq!(value("{\"a\":01}").to_json().unwrap(), "{\"a\":1}");
+        assert_eq!(
+            value("{\"a\":1,\"b\":3,\"a\":2}").to_json().unwrap(),
+            "{\"a\":2,\"b\":3}"
+        );
+        assert_eq!(value("\"\\ud800\""), Json::String("?".into()));
+        let deep = format!("{}{}", "[".repeat(MAX_DEPTH + 1), "]".repeat(MAX_DEPTH + 1));
+        assert_eq!(parse(deep.as_bytes()), Parsed::Unsure);
+        assert_eq!(depth(br#"["[[[", {"a":"\"["}]"#), 2);
     }
 }

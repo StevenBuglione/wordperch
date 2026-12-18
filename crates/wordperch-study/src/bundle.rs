@@ -3,9 +3,11 @@
 //! its `manifest.json` names the edition by its source and text version. Each field's quote is checked against that
 //! edition's text before it is merged; a dry run only counts.
 //!
-//! Only a plainly laid-out ZIP is read here: an entry with a data descriptor, encryption, another compression method,
-//! a bad checksum or sizes that don't add up is [`Imported::Forward`], left to Kotlin's reader before anything is
-//! written. So is a manifest Rust's JSON reader refuses.
+//! The walk is the JDK's `ZipInputStream`: a stored entry is its local header's uncompressed size in bytes, a
+//! deflated one runs to the end of its stream, followed by a data descriptor where its flag says so, and anything
+//! that reader refuses (encryption, another method, a bad checksum or size, a name that isn't UTF-8, bytes missing)
+//! is `invalid_enrichment_import`, as is a manifest kotlinx refuses. Only a stored receipt Kotlin can't read is
+//! [`Imported::Forward`].
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
@@ -47,7 +49,7 @@ fn stored(summary: &Summary) -> Result<String> {
 #[derive(Debug)]
 pub enum Imported {
     Done(Summary),
-    /// A bundle only Kotlin's reader reads as it does.
+    /// A stored receipt Kotlin's reader refuses: its 500 is Kotlin's to give.
     Forward,
 }
 
@@ -59,83 +61,167 @@ fn invalid() -> Error {
     Error::Failure("invalid_enrichment_import")
 }
 
-/// What the walk through a bundle's entries found.
-enum Walk {
-    /// The last `manifest.json`'s bytes, if any.
-    Read(Option<Vec<u8>>),
-    /// A ZIP laid out in a way only Kotlin should read.
-    Odd,
-}
-
-/// A bundle's manifest, read: `Ok(None)` for one Kotlin reads its own way.
-fn manifest(zip: &[u8]) -> Result<Option<Manifest>> {
-    let Walk::Read(raw) = entries(zip)? else {
-        return Ok(None);
-    };
-    let raw = raw.ok_or_else(invalid)?;
+/// A bundle's manifest, read as Kotlin reads it, or `invalid_enrichment_import`.
+fn manifest(zip: &[u8]) -> Result<Manifest> {
+    let raw = entries(zip).ok().flatten().ok_or_else(invalid)?;
     let text = std::str::from_utf8(&raw).map_err(|_| invalid())?;
-    Ok(serde_json::from_str(text).ok())
+    wordperch_domain::kotlinx::from_str(text).map_err(|_| invalid())
 }
 
 fn u16_at(b: &[u8], at: usize) -> usize {
     usize::from(u16::from_le_bytes([b[at], b[at + 1]]))
 }
 
-fn u32_at(b: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]])
+fn u32_at(b: &[u8], at: usize) -> u64 {
+    u64::from(u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]))
 }
 
-/// `parseSafeMetadataBundle`'s walk through the entries.
-fn entries(zip: &[u8]) -> Result<Walk> {
-    let (mut at, mut count, mut expanded, mut manifest) = (0, 0, 0, None);
-    while zip.get(at..at + 4) == Some(LOCAL) {
-        count += 1;
-        if count > MAX_ENTRIES {
-            return Err(invalid());
-        }
-        let Some(head) = zip.get(at..at + 30) else {
-            return Ok(Walk::Odd);
-        };
-        let (flags, method, crc) = (u16_at(head, 6), u16_at(head, 8), u32_at(head, 14));
-        let (packed, size) = (u32_at(head, 18) as usize, u32_at(head, 22) as usize);
-        let (name_end, data) = (
-            at + 30 + u16_at(head, 26),
-            at + 30 + u16_at(head, 26) + u16_at(head, 28),
-        );
-        if flags & 0x9 != 0 || !matches!(method, 0 | 8) || (method == 0 && packed != size) {
-            return Ok(Walk::Odd);
-        }
-        let (Some(name), Some(bytes)) = (zip.get(at + 30..name_end), zip.get(data..data + packed)) else {
-            return Ok(Walk::Odd);
-        };
-        let Ok(name) = std::str::from_utf8(name) else {
-            return Ok(Walk::Odd);
-        };
-        if name.starts_with('/') || name.contains("..") || name.contains('\\') {
-            return Err(invalid());
-        }
-        let content = if method == 0 {
-            bytes.to_vec()
-        } else {
-            match miniz_oxide::inflate::decompress_to_vec_with_limit(bytes, MAX_EXPANDED - expanded + 1) {
-                Ok(content) => content,
-                Err(e) if e.status == miniz_oxide::inflate::TINFLStatus::HasMoreOutput => return Err(invalid()),
-                Err(_) => return Ok(Walk::Odd),
+fn u64_at(b: &[u8], at: usize) -> u64 {
+    u64::from_le_bytes([
+        b[at],
+        b[at + 1],
+        b[at + 2],
+        b[at + 3],
+        b[at + 4],
+        b[at + 5],
+        b[at + 6],
+        b[at + 7],
+    ])
+}
+
+/// A local header's sizes that don't fit 32 bits.
+const ZIP64_MAGIC: u64 = 0xFFFF_FFFF;
+/// A data descriptor's optional signature.
+const DESCRIPTOR: u64 = 0x0807_4b50;
+
+/// One entry's local header, as `ZipInputStream.readLOC` reads it.
+struct Header<'a> {
+    name: &'a str,
+    method: usize,
+    /// A data descriptor follows the data (deflated entries only).
+    descriptor: bool,
+    crc: u64,
+    packed: u64,
+    size: u64,
+    /// Where the entry's data starts.
+    data: usize,
+}
+
+/// `readLOC` at `at`: `Ok(None)` where the entries end (fewer than 30 bytes, or no local header's signature), `Err`
+/// for one Java's reader refuses.
+fn header(zip: &[u8], at: usize) -> std::result::Result<Option<Header<'_>>, ()> {
+    let Some(head) = zip.get(at..at + 30).filter(|h| h.starts_with(LOCAL)) else {
+        return Ok(None);
+    };
+    let (flags, method) = (u16_at(head, 6), u16_at(head, 8));
+    let name_end = at + 30 + u16_at(head, 26);
+    let name = std::str::from_utf8(zip.get(at + 30..name_end).ok_or(())?).map_err(|_| ())?;
+    let descriptor = flags & 8 != 0;
+    if flags & 1 != 0 || (descriptor && method != 8) {
+        return Err(());
+    }
+    let (crc, mut packed, mut size) = (u32_at(head, 14), u32_at(head, 18), u32_at(head, 22));
+    let data = name_end + u16_at(head, 28);
+    let extra = zip.get(name_end..data).ok_or(())?;
+    if !descriptor && (packed == ZIP64_MAGIC || size == ZIP64_MAGIC) {
+        // `setExtra0`: a ZIP64 field of at least 16 bytes gives both sizes.
+        let mut off = 0;
+        while off + 4 < extra.len() {
+            let (tag, length) = (u16_at(extra, off), u16_at(extra, off + 2));
+            off += 4;
+            if off + length > extra.len() {
+                break;
             }
-        };
-        expanded += content.len();
-        if expanded > MAX_EXPANDED {
-            return Err(invalid());
+            if tag == 1 && length >= 16 {
+                (size, packed) = (u64_at(extra, off), u64_at(extra, off + 8));
+            }
+            off += length;
         }
-        if content.len() != size || crc32fast::hash(&content) != crc {
-            return Ok(Walk::Odd);
+    }
+    Ok(Some(Header {
+        name,
+        method,
+        descriptor,
+        crc,
+        packed,
+        size,
+        data,
+    }))
+}
+
+/// A raw deflate stream at the start of `input`, inflated: its bytes and how many bytes of input it took, or `None`
+/// for one that is corrupt, runs past the input, or expands beyond `limit`.
+fn inflate(input: &[u8], limit: usize) -> Option<(Vec<u8>, usize)> {
+    use miniz_oxide::inflate::stream::{InflateState, inflate};
+    use miniz_oxide::{DataFormat, MZFlush, MZStatus};
+    let mut state = InflateState::new_boxed(DataFormat::Raw);
+    let (mut out, mut used) = (Vec::new(), 0);
+    let mut chunk = vec![0; 64 * 1024];
+    loop {
+        let step = inflate(&mut state, &input[used..], &mut chunk, MZFlush::None);
+        used += step.bytes_consumed;
+        out.extend_from_slice(&chunk[..step.bytes_written]);
+        if out.len() > limit {
+            return None;
+        }
+        match step.status {
+            Ok(MZStatus::StreamEnd) => return Some((out, used)),
+            Ok(_) if step.bytes_consumed + step.bytes_written > 0 => {}
+            _ => return None,
+        }
+    }
+}
+
+/// One entry's content and where the next header starts, as `ZipInputStream.read` and `readEnd` check them.
+fn content(zip: &[u8], entry: &Header<'_>, limit: usize) -> Option<(Vec<u8>, usize)> {
+    match entry.method {
+        0 => {
+            // A stored entry is `size` bytes, whatever its compressed size says; an empty one isn't checked.
+            let end = entry.data.checked_add(usize::try_from(entry.size).ok()?)?;
+            let bytes = zip.get(entry.data..end)?;
+            let crc = u64::from(crc32fast::hash(bytes));
+            (bytes.is_empty() || crc == entry.crc).then(|| (bytes.to_vec(), end))
+        }
+        8 => {
+            let (out, used) = inflate(zip.get(entry.data..)?, limit)?;
+            let mut end = entry.data + used;
+            let (crc, packed, size) = if entry.descriptor {
+                let d = zip.get(end..end + 16)?;
+                let signed = u32_at(d, 0) == DESCRIPTOR;
+                let o = if signed { 4 } else { 0 };
+                end += if signed { 16 } else { 12 };
+                (u32_at(d, o), u32_at(d, o + 4), u32_at(d, o + 8))
+            } else {
+                (entry.crc, entry.packed, entry.size)
+            };
+            let right = size == out.len() as u64 && packed == used as u64 && crc == u64::from(crc32fast::hash(&out));
+            right.then_some((out, end))
+        }
+        _ => None,
+    }
+}
+
+/// `parseSafeMetadataBundle`'s walk through the entries: the last `manifest.json`'s bytes (`None` without one), or
+/// `Err` where Java's reader fails.
+fn entries(zip: &[u8]) -> std::result::Result<Option<Vec<u8>>, ()> {
+    let (mut at, mut count, mut expanded, mut manifest) = (0, 0, 0, None);
+    while let Some(entry) = header(zip, at)? {
+        count += 1;
+        let name = entry.name;
+        if count > MAX_ENTRIES || name.starts_with('/') || name.contains("..") || name.contains('\\') {
+            return Err(());
+        }
+        let (bytes, next) = content(zip, &entry, MAX_EXPANDED - expanded).ok_or(())?;
+        expanded += bytes.len();
+        if expanded > MAX_EXPANDED {
+            return Err(());
         }
         if name == "manifest.json" {
-            manifest = Some(content);
+            manifest = Some(bytes);
         }
-        at = data + packed;
+        at = next;
     }
-    Ok(Walk::Read(manifest))
+    Ok(manifest)
 }
 
 /// `importEnrichmentBundle`: the bundle's fields merged into the edition it was made from, as `audience`. With an
@@ -170,12 +256,10 @@ pub fn import(
             if bundle != sha {
                 return Err(Error::Failure("operation_reused"));
             }
-            return Ok(serde_json::from_str(&result).map_or(Imported::Forward, Imported::Done));
+            return Ok(wordperch_domain::kotlinx::from_str(&result).map_or(Imported::Forward, Imported::Done));
         }
     }
-    let Some(manifest) = manifest(zip)? else {
-        return Ok(Imported::Forward);
-    };
+    let manifest = manifest(zip)?;
     if manifest.format != BUNDLE_FORMAT {
         return Err(Error::Failure("unsupported_metadata_bundle"));
     }
@@ -318,10 +402,97 @@ mod tests {
         wordperch_reading::zip::write(&[(name.to_owned(), data.to_vec())], 0).unwrap()
     }
 
+    /// A local header and its data: `flags`, `method`, the CRC and sizes written, the name and the bytes.
+    fn entry(flags: u16, method: u16, sums: (u32, u32, u32), name: &[u8], data: &[u8]) -> Vec<u8> {
+        let mut out = LOCAL.to_vec();
+        for half in [20, flags, method, 0, 0] {
+            out.extend_from_slice(&half.to_le_bytes());
+        }
+        for word in [sums.0, sums.1, sums.2] {
+            out.extend_from_slice(&word.to_le_bytes());
+        }
+        out.extend_from_slice(&u16::try_from(name.len()).unwrap().to_le_bytes());
+        out.extend_from_slice(&0u16.to_le_bytes());
+        out.extend_from_slice(name);
+        out.extend_from_slice(data);
+        out
+    }
+
+    /// The vectors checked against the JDK's `ZipInputStream` (`m10-s3c` lane): each bundle and whether Kotlin
+    /// reads a manifest from it.
+    pub(super) fn walks() -> Vec<(&'static str, Vec<u8>, bool)> {
+        let text = br#"{"mode":"filtered","sourceSha256":"s","textVersion":"t","fields":[]}"#;
+        let crc = crc32fast::hash(text);
+        let len = u32::try_from(text.len()).unwrap();
+        let packed = miniz_oxide::deflate::compress_to_vec(text, 6);
+        let plen = u32::try_from(packed.len()).unwrap();
+        let name = b"manifest.json";
+        let mut signed = entry(8, 8, (0, 0, 0), name, &packed);
+        for word in [0x0807_4b50, crc, plen, len] {
+            signed.extend_from_slice(&word.to_le_bytes());
+        }
+        let mut unsigned = entry(8, 8, (0, 0, 0), name, &packed);
+        for word in [crc, plen, len, 0] {
+            unsigned.extend_from_slice(&word.to_le_bytes());
+        }
+        let mut short = entry(8, 8, (0, 0, 0), name, &packed);
+        for word in [crc, plen, len] {
+            short.extend_from_slice(&word.to_le_bytes());
+        }
+        let stored = entry(0, 0, (crc, 0, len), name, text);
+        vec![
+            ("stored", stored.clone(), true),
+            (
+                "stored, trailing bytes",
+                [stored.clone(), b"PK\x03\x04 too short".to_vec()].concat(),
+                true,
+            ),
+            ("deflated", entry(0, 8, (crc, plen, len), name, &packed), true),
+            ("descriptor with signature", signed, true),
+            ("descriptor without signature", unsigned, true),
+            ("descriptor cut short", short, false),
+            (
+                "compressed size wrong",
+                entry(0, 8, (crc, plen + 1, len), name, &packed),
+                false,
+            ),
+            ("bad checksum", entry(0, 0, (crc ^ 1, len, len), name, text), false),
+            ("encrypted", entry(1, 0, (crc, len, len), name, text), false),
+            (
+                "stored with a descriptor",
+                entry(8, 0, (crc, len, len), name, text),
+                false,
+            ),
+            ("another method", entry(0, 12, (crc, len, len), name, text), false),
+            (
+                "name not UTF-8",
+                [entry(0, 0, (0, 0, 0), b"\xff", b""), stored.clone()].concat(),
+                false,
+            ),
+            (
+                "stored, data cut short",
+                entry(0, 0, (crc, len, len), name, &text[..10]),
+                false,
+            ),
+            (
+                "empty stored entry, any checksum",
+                [entry(0, 0, (7, 3, 0), b"a", b""), stored].concat(),
+                true,
+            ),
+        ]
+    }
+
+    #[test]
+    fn walks_a_bundle_as_the_jdk_does() {
+        for (case, bundle, read) in walks() {
+            assert_eq!(super::manifest(&bundle).is_ok(), read, "{case}");
+        }
+    }
+
     #[test]
     fn reads_a_plain_bundle_and_refuses_what_kotlin_refuses() {
         let manifest = br#"{"mode":"filtered","sourceSha256":"s","textVersion":"t","fields":[]}"#;
-        let read = super::manifest(&zip("manifest.json", manifest)).unwrap().unwrap();
+        let read = super::manifest(&zip("manifest.json", manifest)).unwrap();
         assert_eq!(read.format, BUNDLE_FORMAT);
         assert!(matches!(
             super::manifest(&zip("other.json", manifest)),
@@ -332,8 +503,10 @@ mod tests {
             super::manifest(&zip("../manifest.json", manifest)),
             Err(Error::Failure(_))
         ));
-        // A manifest Rust's reader refuses is Kotlin's to answer.
-        assert!(super::manifest(&zip("manifest.json", b"{")).unwrap().is_none());
+        assert!(matches!(
+            super::manifest(&zip("manifest.json", b"{")),
+            Err(Error::Failure(_))
+        ));
         assert_eq!(
             stored(&Summary {
                 dry_run: true,

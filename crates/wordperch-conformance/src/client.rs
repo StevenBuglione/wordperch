@@ -362,8 +362,20 @@ impl Client {
         target: &str,
         headers: &[(&str, &str)],
     ) -> anyhow::Result<Reply> {
+        self.unlisted_payload(method, who, target, Payload::None, headers)
+    }
+
+    /// [`Client::unlisted`] with a body.
+    pub fn unlisted_payload(
+        &self,
+        method: Method,
+        who: As<'_>,
+        target: &str,
+        payload: Payload<'_>,
+        headers: &[(&str, &str)],
+    ) -> anyhow::Result<Reply> {
         let name = method.as_str().to_owned();
-        let reply = self.exchange(method, who, target, Payload::None, headers, false)?;
+        let reply = self.exchange(method, who, target, payload, headers, false)?;
         if self.record {
             self.record(&name, target, &reply, Judge::Nothing);
         }
@@ -478,7 +490,8 @@ impl Client {
             if name.eq_ignore_ascii_case("origin") && value.is_empty() {
                 continue;
             }
-            request = request.header(*name, *value);
+            // As bytes: a value outside ASCII goes as its UTF-8 bytes, which a server reads as ISO-8859-1.
+            request = request.header(*name, value.as_bytes());
         }
         request
     }

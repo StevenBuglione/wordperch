@@ -76,12 +76,13 @@ impl Showcase {
         slots
     }
 
-    /// The cover in `slot`: its type file's bytes and its image, or `None` when the index doesn't list the slot or
+    /// The cover in `slot`: its type file's text and its image, or `None` when the index doesn't list the slot or
     /// either file is missing.
     ///
     /// # Errors
-    /// A file the index lists couldn't be read.
-    pub fn cover(&self, slot: i32) -> std::io::Result<Option<(Vec<u8>, Vec<u8>)>> {
+    /// A file the index lists couldn't be read: the message of the exception Kotlin's `Files.readString` or
+    /// `readAllBytes` throws, which its 500 carries.
+    pub fn cover(&self, slot: i32) -> Result<Option<(String, Vec<u8>)>, String> {
         let _held = LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if !self.load().iter().any(|(_, s)| *s == slot) {
             return Ok(None);
@@ -93,28 +94,26 @@ impl Showcase {
         if !image.is_file() || !kind.is_file() {
             return Ok(None);
         }
-        Ok(Some((std::fs::read(kind)?, std::fs::read(image)?)))
+        let kind = read(&kind)?;
+        let kind = wordperch_domain::java::utf8::read_string(&kind)
+            .map(str::to_owned)
+            .map_err(|length| format!("Input length = {length}"))?;
+        Ok(Some((kind, read(&image)?)))
     }
 
-    /// `load`: the index on disk, its slots out of range left out; anything that isn't a JSON object of whole
-    /// numbers that fit an `Int` (a missing file, broken JSON, text that isn't UTF-8) is an empty wall.
+    /// `load`: the index on disk as kotlinx reads a `Map<String, Int>`, its slots out of range left out; an index
+    /// that can't be read that way (a missing file, text that isn't UTF-8) is an empty wall.
     fn load(&self) -> Index {
         let Ok(text) = std::fs::read_to_string(self.dir.join("index.json")) else {
             return Vec::new();
         };
-        let Ok(Value::Object(map)) = serde_json::from_str::<Value>(&text) else {
+        let Ok(map) = wordperch_domain::kotlinx::from_str::<wordperch_domain::kotlinx::Entries<i32>>(&text) else {
             return Vec::new();
         };
-        let mut index = Vec::with_capacity(map.len());
-        for (hash, value) in map {
-            let Some(slot) = value.as_i64().and_then(|s| i32::try_from(s).ok()) else {
-                return Vec::new();
-            };
-            if (0..SLOTS).contains(&slot) {
-                index.push((hash, slot));
-            }
-        }
-        index
+        map.0
+            .into_iter()
+            .filter(|(_, slot)| (0..SLOTS).contains(slot))
+            .collect()
     }
 
     /// Kotlin's `write`: a new `.slot-<n>.part` file beside `name` (owner-only, as `Files.createTempFile` makes it),
@@ -135,6 +134,24 @@ impl Showcase {
         drop(file);
         std::fs::rename(&part, self.dir.join(name))
     }
+}
+
+/// A file's bytes, or the message of the exception the JDK throws: the path where it can't be opened for want of
+/// permission or because it is gone, `{path}: {reason}` where it can't be opened otherwise, the reason alone where
+/// it can't be read.
+fn read(path: &Path) -> Result<Vec<u8>, String> {
+    use std::io::{ErrorKind, Read as _};
+    let reason = |e: &std::io::Error| {
+        let text = e.to_string();
+        text.split(" (os error").next().unwrap_or_default().to_owned()
+    };
+    let mut file = std::fs::File::open(path).map_err(|e| match e.kind() {
+        ErrorKind::PermissionDenied | ErrorKind::NotFound => path.display().to_string(),
+        _ => format!("{}: {}", path.display(), reason(&e)),
+    })?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes).map_err(|e| reason(&e))?;
+    Ok(bytes)
 }
 
 /// The first 32 hex digits of the SHA-256 of the book's ID.
@@ -159,7 +176,7 @@ mod tests {
         wall.remember("book-1", "image/png", &png(1)).unwrap();
         wall.remember("book-1", "image/png", &png(9)).unwrap();
         assert_eq!(wall.slots(), vec![0]);
-        assert_eq!(wall.cover(0).unwrap(), Some((b"image/png".to_vec(), png(1))));
+        assert_eq!(wall.cover(0).unwrap(), Some(("image/png".to_owned(), png(1))));
         for n in 2..=40 {
             wall.remember(&format!("book-{n}"), "image/png", &png(n)).unwrap();
         }
@@ -205,7 +222,7 @@ mod tests {
         std::fs::write(folder.join("5.img"), png(5)).unwrap();
         std::fs::write(folder.join("5.type"), "image/webp").unwrap();
         assert_eq!(wall.slots(), vec![5]);
-        assert_eq!(wall.cover(5).unwrap(), Some((b"image/webp".to_vec(), png(5))));
+        assert_eq!(wall.cover(5).unwrap(), Some(("image/webp".to_owned(), png(5))));
         assert_eq!(wall.cover(3).unwrap(), None);
         // The next cover takes the first free slot and keeps the index's order.
         wall.remember("a", "image/png", &png(1)).unwrap();
@@ -214,5 +231,10 @@ mod tests {
             std::fs::write(folder.join("index.json"), broken).unwrap();
             assert_eq!(wall.slots(), Vec::<i32>::new(), "{broken}");
         }
+        // kotlinx reads a quoted number or an exponent as an `Int`.
+        std::fs::write(folder.join("index.json"), r#"{"x":"5","y":1e0}"#).unwrap();
+        assert_eq!(wall.slots(), vec![1, 5]);
+        std::fs::write(folder.join("5.type"), b"image/\xe2\x82").unwrap();
+        assert_eq!(wall.cover(5), Err("Input length = 1".to_owned()));
     }
 }

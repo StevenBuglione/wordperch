@@ -41,6 +41,7 @@ mod metadata;
 mod opds;
 mod owner;
 mod pairing;
+mod parsing;
 mod plugin_access;
 pub mod plugins;
 pub mod prepare;
@@ -307,7 +308,9 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(assistant::scenarios());
     // After `assistant`: the first reader has read The Lantern's chapter, so its people are met.
     all.extend(search::scenarios());
-    all.extend(mcp::scenarios());
+    // `parsing` after `mcp`, `metadata` and `covers`: it uses the agent's token, a bundle no edition holds, the
+    // filled wall.
+    all.extend(mcp::scenarios().into_iter().chain(parsing::scenarios()));
     // Late: they leave the book with an edition of each format (see `prepare`).
     all.extend(prepare::scenarios());
     all.extend(push::scenarios());

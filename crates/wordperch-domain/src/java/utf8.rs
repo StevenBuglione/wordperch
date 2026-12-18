@@ -129,6 +129,24 @@ pub fn strict(bytes: &[u8]) -> Result<&str, usize> {
     }
 }
 
+/// `Files.readString`'s verdict (`String`'s own decoder, refusing): `Ok`, or the length its
+/// `MalformedInputException` names, which counts a sequence differently from a `CharsetDecoder`: three bytes for any
+/// bad sequence of three that has its three bytes, four for one of four.
+pub fn read_string(bytes: &[u8]) -> Result<&str, usize> {
+    let error = match std::str::from_utf8(bytes) {
+        Ok(text) => return Ok(text),
+        Err(error) => error,
+    };
+    let at = error.valid_up_to();
+    let (b1, more) = (bytes[at], bytes.len() - at - 1);
+    Err(match b1 {
+        0xe0..=0xef if more >= 2 => 3,
+        0xe0..=0xef if more == 1 && bad_second_of_three(b1, bytes[at + 1]) => 2,
+        0xf0..=0xf7 if more >= 3 => 4,
+        _ => 1,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -146,5 +164,10 @@ mod tests {
         assert_eq!(strict(b"\xed\xa0A"), Err(2));
         assert_eq!(strict(b"\xf0\x90\x80"), Err(3));
         assert_eq!(strict(b"\xff"), Err(1));
+        assert_eq!(read_string(b"a\xe2\x82z"), Err(3));
+        assert_eq!(read_string(b"a\xe2z"), Err(2));
+        assert_eq!(read_string(b"\xe2\x82"), Err(1));
+        assert_eq!(read_string(b"a\xf0\x90\x80z"), Err(4));
+        assert_eq!(read_string(b"\xf0\x90\x80"), Err(1));
     }
 }

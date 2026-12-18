@@ -29,7 +29,7 @@ use super::Api;
 use super::account::{Call, Private, Stop, finish, token};
 use super::book::book_cover;
 use super::catalog::reader;
-use super::support::{error, json, private};
+use super::support::{error, internal, json, private};
 
 /// `ServerSettings.DEFAULT_SERVER_NAME`.
 const DEFAULT_NAME: &str = "Home Library";
@@ -196,33 +196,77 @@ async fn showcase(api: &Arc<Api>) -> Result<Response, Stop> {
     Ok(reply)
 }
 
-/// `GET /showcase/{slot}`: one cover of the wall, cached for an hour, or 404 `book_not_found`. A slot written in
-/// digits of another script, a type file Rust didn't write, or a file it can't read go to Kotlin.
+/// `GET /showcase/{slot}`: one cover of the wall, cached for an hour, or 404 `book_not_found`. A file the wall lists
+/// but can't be read is Kotlin's uncaught exception: 500 with its message.
 async fn showcase_cover(api: &Arc<Api>, slot: &str) -> Result<Response, Stop> {
-    if !slot.is_ascii() {
-        return Err(Stop::Forward);
-    }
     let wall = wall(api).await?;
-    let (Some(wall), Ok(slot)) = (wall, slot.parse::<i32>()) else {
+    let (Some(wall), Some(slot)) = (wall, wordperch_domain::java::number::to_int_or_null(slot)) else {
         return Ok(error(StatusCode::NOT_FOUND, "book_not_found"));
     };
     let found = tokio::task::spawn_blocking(move || wall.cover(slot))
         .await
-        .map_err(|_| Stop::Forward)?
-        .map_err(|_| Stop::Forward)?;
-    let Some((kind, image)) = found else {
-        return Ok(error(StatusCode::NOT_FOUND, "book_not_found"));
+        .map_err(|_| {
+            Stop::Fail(wordperch_accounts::Error::Internal(
+                "the sign-in wall could not be read",
+            ))
+        })?;
+    let (kind, image) = match found {
+        Ok(Some(found)) => found,
+        Ok(None) => return Ok(error(StatusCode::NOT_FOUND, "book_not_found")),
+        Err(message) => return Ok(internal(&message)),
     };
-    let kind = COVER_TYPES
-        .into_iter()
-        .find(|t| t.as_bytes() == kind.as_slice())
-        .ok_or(Stop::Forward)?;
-    let mut reply = (StatusCode::OK, Body::from(image)).into_response();
+    // Kotlin sets the cache headers before `ContentType.parse`, so its 500 for a malformed type carries them too.
+    let (status, body, kind) = match content_type(&kind) {
+        Ok(Some(kind)) => (StatusCode::OK, Body::from(image), kind),
+        Ok(None) => return Err(Stop::Forward),
+        Err(message) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Body::from(message),
+            HeaderValue::from_static("text/plain; charset=UTF-8"),
+        ),
+    };
+    let mut reply = (status, body).into_response();
     let headers = reply.headers_mut();
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=3600"));
     headers.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
-    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(kind));
+    headers.insert(header::CONTENT_TYPE, kind);
     Ok(reply)
+}
+
+/// A type file's text as Ktor's `ContentType.parse` reads it and writes it back: blank is `*/*`, a `type/subtype`
+/// is trimmed, and a malformed one fails with its message. `Ok(None)` for one with parameters, a list or quotes,
+/// which no server writes and Rust doesn't parse, or with a character Netty can't write as it is.
+fn content_type(text: &str) -> Result<Option<HeaderValue>, String> {
+    if let Some(known) = COVER_TYPES.into_iter().find(|t| *t == text) {
+        return Ok(Some(HeaderValue::from_static(known)));
+    }
+    if wordperch_domain::kotlin::is_blank(text) {
+        return Ok(Some(HeaderValue::from_static("*/*")));
+    }
+    if text.contains([';', ',', '"']) {
+        return Ok(None);
+    }
+    let bad = || format!("Bad Content-Type format: {text}");
+    let Some((kind, subtype)) = text.split_once('/') else {
+        return if wordperch_domain::kotlin::trim(text) == "*" {
+            Ok(Some(HeaderValue::from_static("*/*")))
+        } else {
+            Err(bad())
+        };
+    };
+    let (kind, subtype) = (
+        wordperch_domain::kotlin::trim(kind),
+        wordperch_domain::kotlin::trim(subtype),
+    );
+    if kind.is_empty() || subtype.is_empty() || subtype.contains('/') || kind.contains(' ') || subtype.contains(' ') {
+        return Err(bad());
+    }
+    // Netty writes each character as one ISO-8859-1 byte.
+    let latin1: Option<Vec<u8>> = format!("{kind}/{subtype}")
+        .chars()
+        .map(|c| u8::try_from(u32::from(c)).ok())
+        .collect();
+    Ok(latin1.and_then(|bytes| HeaderValue::from_bytes(&bytes).ok()))
 }
 
 impl Api {
@@ -303,5 +347,27 @@ mod tests {
         }
         assert_eq!(parsed(&Method::HEAD, "showcase"), None);
         assert_eq!(parsed(&Method::POST, "books/b1/cover"), None);
+    }
+
+    #[test]
+    fn reads_a_type_file_as_ktor_does() {
+        // Recorded from Kotlin's `GET /showcase/{slot}` (M10 slice S3c).
+        for (text, written) in [
+            ("image/png", "image/png"),
+            ("IMAGE/PNG", "IMAGE/PNG"),
+            ("", "*/*"),
+            (" * ", "*/*"),
+            ("image /png", "image/png"),
+            ("\timage/png\t", "image/png"),
+            ("\u{a0}image/png", "image/png"),
+        ] {
+            let value = content_type(text).unwrap().unwrap();
+            assert_eq!(value.as_bytes(), written.as_bytes(), "{text:?}");
+        }
+        assert_eq!(content_type("é/x").unwrap().unwrap().as_bytes(), b"\xe9/x");
+        for bad in ["garbage", "/png", "image/", "image/p ng", "a/b/c"] {
+            assert_eq!(content_type(bad), Err(format!("Bad Content-Type format: {bad}")));
+        }
+        assert_eq!(content_type("image/png; q=1"), Ok(None));
     }
 }

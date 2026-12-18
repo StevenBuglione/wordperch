@@ -10,11 +10,11 @@
 //! spends from Rust's before anything else, one handed to Kotlin included ([`count_for_kotlin`]); Kotlin's reply then
 //! carries Rust's count (`limit::recount`), as Kotlin alone would count it.
 //!
-//! **What stays in Kotlin.** A body kotlinx would read in its own lenient way (`wordperch_mcp::json`), an `Origin`
-//! or header Rust can't read as Java and Ktor do, and a tool argument kotlinx reads as a number its own way. Of the
-//! tools, `get_book` and `get_reading_position` (Kotlin's book page, `bookDetail`, isn't in Rust yet); and, as for
-//! every reader route, a borrowed book, which goes to Kotlin before anything is written for it. A catalogue not ready
-//! yet is searched and listed live from Kavita, and a book the catalogue doesn't list is checked with the library. Chat turns' tokens are held here, but nothing mints one yet, so a
+//! **What stays in Kotlin.** A body nested more than 256 deep (`wordperch_mcp::json`), which Rust's reader would
+//! recurse through; and, as for every reader route, a borrowed book, which goes to Kotlin before anything is written
+//! for it. A catalogue not ready yet is searched and listed live from Kavita, and a book the catalogue doesn't list is
+//! checked with the library. Bodies, numbers and headers are otherwise read as kotlinx and Ktor read them. Chat
+//! turns' tokens are held here, but nothing mints one yet, so a
 //! `wpt_` token is refused as Kotlin refuses it.
 
 mod tools;
@@ -90,9 +90,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         return Ok(reply);
     }
     let (parts, body) = request.into_parts();
-    let Some(headers) = Headers::read(&parts.headers) else {
-        return Err(Request::from_parts(parts, body));
-    };
+    let headers = Headers::read(&parts.headers);
     if let Some(origin) = &headers.origin {
         match rpc::same_site(origin, headers.host.as_deref()) {
             None => return Err(Request::from_parts(parts, body)),
@@ -120,7 +118,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     finish(call, Private::Before, result)
 }
 
-/// The headers Kotlin reads, when Rust reads them as Ktor does: one of each, in ASCII.
+/// The headers Kotlin reads.
 struct Headers {
     origin: Option<String>,
     host: Option<String>,
@@ -129,21 +127,15 @@ struct Headers {
 }
 
 impl Headers {
-    /// `request.header(name)` for each (the first value, as ISO-8859-1); `Authorization` only once and in ASCII,
-    /// as the key check before routing admits it.
-    fn read(headers: &HeaderMap) -> Option<Self> {
-        let mut authorization = headers.get_all(header::AUTHORIZATION).iter();
-        let authorization = match (authorization.next(), authorization.next()) {
-            (None, _) => None,
-            (Some(v), None) => Some(v.to_str().ok()?.to_owned()),
-            _ => return None,
-        };
-        Some(Self {
+    /// `request.header(name)` for each: the first value, as ISO-8859-1. A script's key in the first `Authorization`
+    /// was checked before routing, as Kotlin's `enforceApiKeys` checks it.
+    fn read(headers: &HeaderMap) -> Self {
+        Self {
             origin: super::support::header(headers, header::ORIGIN),
             host: super::support::header(headers, header::HOST),
             version: super::support::header(headers, &MCP_PROTOCOL_VERSION),
-            authorization,
-        })
+            authorization: super::support::header(headers, header::AUTHORIZATION),
+        }
     }
 }
 
@@ -179,7 +171,8 @@ async fn answer(
         (None, Some(grant)) => tools::turn(grant, &call),
         (None, None) => return Ok(unauthorized()),
     };
-    Ok(respond(200, Some(rpc::answer(&call.id, &result))))
+    let Reply { status, body } = rpc::answered(&call, &result);
+    Ok(respond(status, body))
 }
 
 /// `library.agentAccess(token)`, in one transaction.
@@ -203,15 +196,20 @@ fn unauthorized() -> Response {
     reply
 }
 
-/// A private reply: `application/json`, or nothing at all for 202.
+/// A private reply: `application/json`, nothing at all for 202, or Ktor's plain text for the 500 of an exception.
 fn respond(status: u16, body: Option<String>) -> Response {
     let status = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     let mut reply = match body {
         Some(body) => {
             let mut reply = (status, Body::from(Bytes::from(body))).into_response();
-            reply
-                .headers_mut()
-                .insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
+            reply.headers_mut().insert(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static(if status == StatusCode::INTERNAL_SERVER_ERROR {
+                    "text/plain; charset=UTF-8"
+                } else {
+                    "application/json"
+                }),
+            );
             reply
         }
         None => status.into_response(),
