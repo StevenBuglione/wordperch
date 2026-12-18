@@ -16,12 +16,12 @@ Test counts are the lines holding `@Test` in each file (`grep -c "@Test"`).
 
 | Status | Classes | `@Test` methods |
 | --- | ---: | ---: |
-| ported | 86 | 420 |
+| ported | 88 | 425 |
 | conformance | 16 | 66 |
-| partial | 28 | 159 |
+| partial | 27 | 155 |
 | to port | 14 | 56 |
 | dropped | 17 | 101 |
-| **Total** | **161** | **802** |
+| **Total** | **162** | **803** |
 
 No file under `services/server/src/test` that is not named `*Test.kt` holds an `@Test` method. The other Kotlin files there (`ChatQuality.kt`, `ClaudeFakeEngine.kt`, `EbookRuleVectors.kt`, `IntelligenceVectors.kt`, `JavaRuleVectors.kt`, `LargeLibrary.kt`, `OpenCodeStandIn.kt`, `OpenUiCorpus.kt`, `PluginViewTrees.kt`, `ReaderHistory.kt`, `StandInRouter.kt`, `TestBooks.kt`) are fixtures and helpers.
 
@@ -94,7 +94,7 @@ Paths are under `services/server/src/test/kotlin/wordperch/server/`.
 | `HomeShelvesTest` | 14 | to port (S5a) | Home rows are Kotlin's. |
 | `HouseholdReadersTest` | 3 | conformance | `crates/wordperch-conformance/src/suite/admission.rs`, `crates/wordperch-conformance/src/suite/pairing.rs`; units in `crates/wordperch-accounts/tests/sessions.rs`. |
 | `HouseholdSetupTest` | 1 | conformance | `crates/wordperch-conformance/src/suite/library.rs`, `crates/wordperch-conformance/src/suite/recovery.rs`; `crates/wordperch-accounts/tests/sessions.rs` (`setup_tracks_the_household`). |
-| `InstallationTest` | 4 | partial | Claims, recovery and the attempt budget in `crates/wordperch-accounts/tests/sessions.rs`; writes in `crates/wordperch-store/src/store.rs`. A full database and `/health/ready` are not tested in Rust. |
+| `InstallationTest` | 4 | partial | Claims, recovery and the attempt budget in `crates/wordperch-accounts/tests/sessions.rs`; writes in `crates/wordperch-store/src/store.rs`. `/health/ready` is the front door's (slice S3b), compared in `crates/wordperch-conformance/src/suite/fallback.rs`. A full database is not tested in Rust. |
 | `IntelligenceAccessTest` | 20 | partial | Model settings, grants and dispatch in `crates/wordperch-conformance/src/suite/studying.rs`, `crates/wordperch-conformance/src/suite/ask.rs` and `crates/wordperch-intelligence/tests/study.rs`. Local-model access and cache cases are retired (#271). Both restore cases (local-model grants dropped from a version 48 snapshot, unfinished runs ended as `unknown`) in `crates/wordperch-store/tests/snapshot.rs` (slice S2a). The version 48 upgrade and erase cases are not ported. |
 | `IntelligenceUsageTest` | 9 | ported | `crates/wordperch-intelligence/src/usage.rs`, `src/gate.rs` and `src/generation.rs` through `tests/tasks.rs` and `tests/providers_readers.rs`; views in `crates/wordperch-conformance/src/suite/ai_settings.rs`. The local-work limit is retired (#271). |
 | `InterruptedJobTest` | 3 | partial | A stopped backup leaves nothing in `crates/wordperch-store/tests/snapshot.rs`. A sync or PDF page job killed midway and resumed is not tested in Rust. |
@@ -169,6 +169,7 @@ Paths are under `services/server/src/test/kotlin/wordperch/server/`.
 | `RecapTimelineTest` | 7 | ported | Sittings, scopes and chapter titles in `crates/wordperch-domain/tests/assistant_vectors.rs`; recap lines in `crates/wordperch-intelligence/tests/study_vectors.rs`. |
 | `RelayTest` | 2 | ported | `crates/wordperch-server/tests/relay.rs` and `wordperch_notify::apns`'s tests (slice S2c). |
 | `ReleaseNotesTest` | 3 | ported | `crates/wordperch-http/src/release.rs`; the build version in `crates/wordperch-conformance/src/suite/principals.rs`. |
+| `RouteTreeVectorsTest` | 1 | ported | `crates/wordperch-http/src/api/fallback/tree/tests.rs` reads its `kotlin-routes.txt`, Ktor's routing tree (slice S3b). |
 | `SandboxVectorsTest` | 1 | ported | `crates/wordperch-agents/tests/vectors.rs` and `tests/runtime.rs` read `tests/fixtures/intelligence/sandbox.json`. |
 | `SearchSpellingTest` | 2 | to port (S5b) | Search is Kotlin's. |
 | `SeriesVolumesTest` | 3 | partial | Missing volumes in `crates/wordperch-http/src/api/browse.rs` and `crates/wordperch-conformance/src/suite/catalog.rs`. Reading on to the next volume is Kotlin's. |
@@ -183,7 +184,7 @@ Paths are under `services/server/src/test/kotlin/wordperch/server/`.
 | `TaskStreamVectorsTest` | 1 | ported | `crates/wordperch-intelligence/tests/vectors.rs` reads `tests/fixtures/intelligence/stream.json`. |
 | `UpgradeContinuityTest` | 5 | ported | `crates/wordperch-store/tests/continuity.rs` (slice S1, the walk in `tests/common/readers.rs`): every table checked or explained, every migration keeps readers' data and makes the schema of `tests/fixtures/store/schema.json`, an older build refuses a newer database and changes nothing; an older build opening its own schema in `crates/wordperch-store/tests/migrate.rs`. Restoring at the newest schema in `continuity.rs` and an older build refusing a newer snapshot in `snapshot.rs` (slice S2a). |
 | `VoiceBookmarksTest` | 8 | dropped | Retired feature: voice-bookmark lab operations. |
-| `WebAppServingTest` | 4 | partial | Types, caching and precompressed files in `crates/wordperch-http/src/reader.rs`. Refusing legacy, incomplete or Playground bundles at start is not in Rust. |
+| `WebAppServingTest` | 4 | ported | Types, caching and precompressed files in `crates/wordperch-http/src/reader.rs`; refusing legacy, incomplete or Playground bundles at start in its `startup_rejects_legacy_or_incomplete_web_bundles` and `rejects_playground_and_incomplete_flutter_builds` (slice S3b). |
 | `WebPushTest` | 4 | ported | `crates/wordperch-crypto/src/webpush.rs` (same cases) and `tests/webpush.rs`. |
 | `WordLookupTest` | 6 | ported | `crates/wordperch-intelligence/tests/ask_vectors.rs` (words with and without a model or dictionary); `crates/wordperch-conformance/src/suite/ask.rs`. |
 | `WorkCopyMigrationTest` | 2 | partial | The V55 upgrade in `crates/wordperch-store/tests/data_migrations.rs` (slice S1). Provider IDs that are not numbers, through Kotlin's `Copies`, are not tested in Rust (`crates/wordperch-library/src/copies.rs`). |
@@ -201,7 +202,6 @@ Each slice must port these classes, or the named part of a **partial** row.
 - **S2b**: `WritesSinceTest`.
 - **S2d**: `AgentImagesTest` (partial).
 - **S3a**: `ApiKeysTest`.
-- **S3b**: `InstallationTest` (partial), `WebAppServingTest` (partial).
 - **S3c**: `QualifiedIdRoutingTest`.
 - **S3d**: `InstallationTest` (partial), `ReaderFailureStatusTest`.
 - **S4**: `CatalogTest` (partial), `InterruptedJobTest` (partial), `LargeLibraryBenchmarkTest`, `LargeLibraryShelfTest` (partial), `LendingTest` (partial), `OfflineCopiesTest` (partial), `SeveralLibrariesFlowTest` (partial), `WorkMatchingTest` (partial).

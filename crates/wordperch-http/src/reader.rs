@@ -32,6 +32,69 @@ static HASHED: LazyLock<Regex> =
 /// releases, since each release is its own folder behind the `current` link, so a switch never reuses a tag.
 type Tags = HashMap<(PathBuf, u64, u64, u64, SystemTime), String>;
 
+/// Kotlin's `WebConfig.requireReaderClient`, checked before the server starts: `web` must hold the Flutter reader
+/// (the voice lab's bundle only for a loopback voice trial, never the Playground) with its assets and a valid
+/// `CanvasKit` module, or a rollback bundle with `wordperch.js`, `sw.js` and only valid Wasm modules.
+///
+/// # Errors
+///
+/// Kotlin's message, naming how to build the reader.
+pub fn require_client(web: &Path, voice_trial: bool) -> Result<(), &'static str> {
+    let present = |name: &str| std::fs::metadata(web.join(name)).is_ok_and(|m| m.is_file() && m.len() > 0);
+    let page = if present("index.html") {
+        std::fs::read(web.join("index.html"))
+            .map_or_else(|_| String::new(), |b| String::from_utf8_lossy(&b).into_owned())
+    } else {
+        String::new()
+    };
+    if page.contains("flutter_bootstrap.js") {
+        let reader = page.contains("wordperch-flutter-reader");
+        let lab = page.contains("wordperch-flutter-voice-lab");
+        let assets = [
+            "flutter_bootstrap.js",
+            "main.dart.js",
+            "canvaskit/canvaskit.js",
+            "assets/AssetManifest.bin.json",
+            "assets/FontManifest.json",
+        ];
+        return (lab == voice_trial
+            && reader != lab
+            && !page.contains("wordperch.js")
+            && assets.into_iter().all(present)
+            && wasm_module(&web.join("canvaskit/canvaskit.wasm")))
+        .then_some(())
+        .ok_or("Build the WordPerch reader with tools/dev/flutter-reader. The Playground is not a reader bundle.");
+    }
+    let modules: Vec<PathBuf> = std::fs::read_dir(web).map_or_else(
+        |_| Vec::new(),
+        |entries| {
+            entries
+                .filter_map(Result::ok)
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|e| e == "wasm"))
+                .collect()
+        },
+    );
+    (["wordperch.js", "sw.js"]
+        .into_iter()
+        .all(|f| page.contains(f) && present(f))
+        && !modules.is_empty()
+        && modules.iter().all(|m| wasm_module(m)))
+    .then_some(())
+    .ok_or(
+        "Build with tools/dev/flutter-reader and set WORDPERCH_WEB_DIR to apps/flutter/build/reader, or restore a \
+         verified rollback bundle.",
+    )
+}
+
+/// A file that starts as a WebAssembly 1 module does.
+fn wasm_module(path: &Path) -> bool {
+    let mut head = [0_u8; 8];
+    path.is_file()
+        && std::fs::File::open(path).is_ok_and(|mut f| f.read_exact(&mut head).is_ok())
+        && head == [0, 97, 115, 109, 1, 0, 0, 0]
+}
+
 #[derive(Debug)]
 pub(crate) struct Reader {
     root: PathBuf,
@@ -88,6 +151,23 @@ impl Reader {
         headers.insert(header::CONTENT_LENGTH, HeaderValue::from(metadata.len()));
         let file = tokio::fs::File::open(&found.path).await.ok()?;
         Some((StatusCode::OK, headers, Body::from_stream(ReaderStream::new(file))).into_response())
+    }
+
+    /// Whether Kotlin's `staticFiles` may answer these decoded segments below `/reader/` with a file Rust didn't
+    /// serve: a `.` or `..` it normalizes itself, or a name that is there, plain or as its `.gz`. Otherwise it is
+    /// Kotlin's 404, which the front door gives itself.
+    pub(crate) fn may_have(&self, segments: &[String]) -> bool {
+        if segments
+            .iter()
+            .any(|s| s == "." || s == ".." || s.contains(['\\', '\0']))
+        {
+            return true;
+        }
+        let path = segments
+            .iter()
+            .filter(|s| !s.is_empty())
+            .fold(self.root.clone(), |path, s| path.join(s));
+        path.exists() || PathBuf::from(format!("{}.gz", path.display())).exists()
     }
 
     /// The file a request names, refusing anything that could leave the reader's folder.
@@ -324,5 +404,79 @@ mod tests {
         ] {
             assert!(reader.serve(odd, &plain).await.is_none(), "{odd}");
         }
+    }
+
+    const MODULE: [u8; 8] = [0, 97, 115, 109, 1, 0, 0, 0];
+
+    /// Kotlin's `WebAppServingTest.startupRejectsLegacyOrIncompleteWebBundles`.
+    #[test]
+    fn startup_rejects_legacy_or_incomplete_web_bundles() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path();
+        std::fs::write(root.join("index.html"), "<script src='assets/main.js'></script>").unwrap();
+        let message = require_client(root, false).unwrap_err();
+        assert!(message.contains("tools/dev/flutter-reader") && message.contains("apps/flutter/build/reader"));
+        std::fs::write(
+            root.join("index.html"),
+            "<script src='wordperch.js'></script><!-- sw.js -->",
+        )
+        .unwrap();
+        std::fs::write(root.join("wordperch.js"), "// loader").unwrap();
+        std::fs::write(root.join("sw.js"), "// worker").unwrap();
+        assert!(require_client(root, false).is_err());
+        std::fs::write(root.join("app.wasm"), "broken").unwrap();
+        assert!(require_client(root, false).is_err());
+        std::fs::write(root.join("app.wasm"), MODULE).unwrap();
+        assert_eq!(require_client(root, false), Ok(()));
+    }
+
+    /// Kotlin's `WebAppServingTest.rejectsPlaygroundAndIncompleteFlutterBuilds`.
+    #[test]
+    fn rejects_playground_and_incomplete_flutter_builds() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path();
+        let script = "<script src='flutter_bootstrap.js'></script>";
+        std::fs::write(root.join("index.html"), script).unwrap();
+        for asset in [
+            "flutter_bootstrap.js",
+            "main.dart.js",
+            "canvaskit/canvaskit.js",
+            "assets/AssetManifest.bin.json",
+            "assets/FontManifest.json",
+        ] {
+            std::fs::create_dir_all(root.join(asset).parent().unwrap()).unwrap();
+            std::fs::write(root.join(asset), "{}").unwrap();
+        }
+        let module = root.join("canvaskit/canvaskit.wasm");
+        std::fs::write(&module, MODULE).unwrap();
+        assert!(require_client(root, false).is_err());
+        let reader = "<meta name='wordperch-flutter-reader'>";
+        let lab = "<meta name='wordperch-flutter-voice-lab'>";
+        std::fs::write(root.join("index.html"), format!("{lab}{script}")).unwrap();
+        assert_eq!(require_client(root, true), Ok(()));
+        assert!(require_client(root, false).is_err());
+        std::fs::write(root.join("index.html"), format!("{reader}{lab}{script}")).unwrap();
+        assert!(require_client(root, false).is_err());
+        assert!(require_client(root, true).is_err());
+        std::fs::write(root.join("index.html"), format!("{reader}{script}")).unwrap();
+        assert_eq!(require_client(root, false), Ok(()));
+        assert!(require_client(root, true).is_err());
+        std::fs::write(&module, "invalid").unwrap();
+        assert!(require_client(root, false).is_err());
+    }
+
+    /// Only a name that is there, plain or gzipped, or a path Kotlin normalizes, is left to Kotlin's files.
+    #[test]
+    fn kotlin_may_have_only_what_is_there() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path().join("reader");
+        std::fs::create_dir_all(root.join("assets")).unwrap();
+        std::fs::write(root.join("main.dart.js.gz"), "gz").unwrap();
+        std::fs::write(root.join("notes.unknown"), "?").unwrap();
+        let reader = Reader::new(root);
+        let have = |segments: &[&str]| reader.may_have(&segments.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>());
+        assert!(have(&["assets"]) && have(&["assets", ""]) && have(&["main.dart.js"]) && have(&["notes.unknown"]));
+        assert!(have(&["a", "..", "index.html"]) && have(&["."]));
+        assert!(!have(&["missing.js"]) && !have(&["assets", "missing"]));
     }
 }

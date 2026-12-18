@@ -203,6 +203,8 @@ Open Library and the samples (slice 5) keep state only in `plugin_storage`, in K
 
 The catalogue search (M10 slice S5b) reads the catalogue's rows, the reader's states and their editions on every request and keeps nothing in memory, so it moved without a hook. A started book it reads through the library is prepared by the same `prepare` as every other route (M6).
 
+The fallback (M10 slice S3b) keeps only Kotlin's routing tree, compiled in from `kotlin-routes.txt` and resolved per request, so it moved without a hook. A miss Kotlin's rate-limited routes would refuse (a 405 on `/mcp` or `/opds`) spends no bucket (S4) in either server: Ktor's `RateLimit` runs only once a route is found. `/health/ready` reads the `installation` row on each request, as Kotlin's `healthy()` does. A request a live key makes is logged by the front door with the reply it gives, since Kotlin never sees it; a request the fallback gives Kotlin is logged by Kotlin, as before.
+
 ## Checked, with no state to share
 
 These read the database on every use: reader sessions, owner sessions, paired TVs and pairing codes, API keys, agent tokens, reading-app passwords, reader permissions, group permissions, sign-in emails, the owner claim's attempt count, pending provider sign-ins, server settings, plugin storage, AI usage limits, and the study and metadata job claims.

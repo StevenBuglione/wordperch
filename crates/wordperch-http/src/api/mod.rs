@@ -33,6 +33,7 @@ mod display;
 mod edition;
 mod export;
 mod failure;
+mod fallback;
 mod home;
 mod jobs;
 mod keys;
@@ -193,6 +194,8 @@ impl Startup {
 pub struct Api {
     config: ApiConfig,
     base: String,
+    /// Kotlin's routing tree under `base`, for a request no route here takes ([`fallback`]).
+    routes: fallback::Tree,
     store: OnceLock<Arc<Store>>,
     upstream: Upstream,
     /// `display-pairing`: 180 requests a minute for the whole installation.
@@ -346,6 +349,8 @@ fn admits(route: &Route, request: &Request) -> bool {
     match route {
         Route::Opds(_) => opds::basic_only(request.headers()),
         Route::Mcp(_) => mcp::admits(request.headers()),
+        // Without its upgrade headers Ktor's routing refuses it (400) before the route runs: see `fallback`.
+        Route::Voice(voice::Route::Live) => fallback::upgrading(request.headers()),
         _ => true,
     }
 }
@@ -398,6 +403,7 @@ impl Api {
         });
         Self {
             config,
+            routes: fallback::Tree::new(&base),
             base,
             store: OnceLock::new(),
             upstream,

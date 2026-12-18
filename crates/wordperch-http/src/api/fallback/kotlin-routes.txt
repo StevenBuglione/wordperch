@@ -1,0 +1,884 @@
+health
+  live
+    (method:GET) *
+  ready
+    (method:GET) *
+<slash>
+  (method:GET) *
+  api
+    v2
+      setup
+        claim
+          (method:POST) *
+        status
+          (method:GET) *
+      admin
+        library
+          (method:POST) *
+          replacement
+            preview
+              (method:POST) *
+            activate
+              (method:POST) *
+        setup
+          (method:GET) *
+          (method:POST) *
+        reader-invitations
+          (method:POST) *
+        readers
+          {id}
+            permissions
+              (method:GET) *
+              (method:PUT) *
+              (method:DELETE) *
+            sign-in
+              (method:PUT) *
+              oidc
+                (method:DELETE) *
+          (method:GET) *
+        intelligence
+          usage
+            (method:GET) *
+          (method:GET) *
+        sign-in
+          (method:GET) *
+          (method:PUT) *
+          (method:DELETE) *
+          password
+            (method:PUT) *
+          groups
+            (method:PUT) *
+        ai
+          tasks
+            (method:GET) *
+            {id}
+              cancel
+                (method:POST) *
+        local-provider
+          grants
+            (method:GET) *
+            {id}
+              (method:PUT) *
+        curator-grants
+          (method:GET) *
+          {id}
+            (method:PUT) *
+        metadata
+          jobs
+            (method:GET) *
+            {id}
+              cancel
+                (method:POST) *
+              retry
+                (method:POST) *
+        home
+          (method:GET) *
+          (method:PUT) *
+          dates
+            (method:POST) *
+            {id}
+              (method:DELETE) *
+        plugin-registries
+          (method:GET) *
+          (method:POST) *
+          {registry}
+            (method:DELETE) *
+            listing
+              (method:GET) *
+            install
+              (method:POST) *
+        plugins
+          (method:GET) *
+          (method:POST) *
+          {id}
+            approve
+              (method:POST) *
+            enable
+              (method:POST) *
+            disable
+              (method:POST) *
+            settings
+              (method:PUT) *
+            (method:DELETE) *
+        overview
+          (method:GET) *
+        libraries
+          (method:GET) *
+          (method:POST) *
+          order
+            (method:PUT) *
+          {id}
+            (method:PUT) *
+            (method:DELETE) *
+        works
+          matches
+            (method:GET) *
+          {work}
+            copies
+              {copy}
+                split
+                  (method:POST) *
+          decisions
+            (method:POST) *
+            {a}
+              {b}
+                (method:DELETE) *
+        settings
+          (method:GET) *
+          (method:PUT) *
+        agent-runtime
+          (method:GET) *
+          {program}
+            update
+              (method:POST) *
+            rollback
+              (method:POST) *
+        feedback
+          (method:GET) *
+          {id}
+            (method:PATCH) *
+            reply
+              (method:POST) *
+        keys
+          (method:GET) *
+          (method:POST) *
+          {id}
+            (method:DELETE) *
+        jobs
+          (method:GET) *
+          backup
+            (method:POST) *
+          {id}
+            {action}
+              (method:POST) *
+      capabilities
+        (method:GET) *
+      reader
+        capabilities
+          (method:GET) *
+        local-provider
+          (method:GET) *
+      auth
+        logout
+          (method:POST) *
+        methods
+          (method:GET) *
+      me
+        (method:GET) *
+        sign-in
+          (method:GET) *
+          oidc
+            (method:DELETE) *
+        intelligence
+          (method:GET) *
+          (method:PATCH) *
+          usage
+            (method:GET) *
+            {id}
+              (method:GET) *
+              (method:PUT) *
+        books
+          {id}
+            intelligence
+              (method:PUT) *
+            marks
+              (method:GET) *
+              (method:PUT) *
+            start-over
+              (method:POST) *
+            lists
+              (method:POST) *
+              {list}
+                (method:DELETE) *
+            (method:DELETE) *
+        ai
+          tasks
+            (method:GET) *
+            events
+              (method:GET) *
+            {id}
+              (method:GET) *
+              cancel
+                (method:POST) *
+          threads
+            (method:GET) *
+            (method:POST) *
+            {id}
+              (method:GET) *
+              (method:PATCH) *
+              (method:DELETE) *
+              messages
+                (method:POST) *
+              stop
+                (method:POST) *
+          models
+            (method:GET) *
+            favorites
+              (method:PUT) *
+          (method:GET) *
+          {provider}
+            sign-in
+              (method:POST) *
+              {flow}
+                (method:POST) *
+                (method:GET) *
+                (method:DELETE) *
+            handoff
+              (method:POST) *
+              redeem
+                (method:POST) *
+            (method:DELETE) *
+            consent
+              (method:GET) *
+              (method:PUT) *
+              (method:DELETE) *
+        plugins
+          (method:GET) *
+          {id}
+            (method:PUT) *
+        credentials
+          (method:GET) *
+          {kind}
+            {provider}
+              (method:PUT) *
+          {handle}
+            (method:DELETE) *
+        libraries
+          (method:GET) *
+          {id}
+            (method:PUT) *
+            (method:DELETE) *
+        voice
+          (method:GET) *
+          live
+            (method:GET)
+              (header:Connection = Upgrade)
+                (header:Upgrade = websocket) *
+        push
+          config
+            (method:GET) *
+          {device}
+            (method:PUT) *
+            (method:DELETE) *
+            test
+              (method:POST) *
+        preferences
+          (method:GET) *
+          (method:PUT) *
+        data
+          (method:GET) *
+        stats
+          (method:GET) *
+          goals
+            (method:PUT) *
+          finishes
+            (method:POST) *
+        fonts
+          (method:GET) *
+          {id}
+            (method:GET) *
+            (method:PUT) *
+            (method:DELETE) *
+          (method:POST) *
+        shelves
+          (method:GET) *
+          {id}
+            (method:GET) *
+            (method:PUT) *
+            (method:DELETE) *
+            books
+              (method:POST) *
+              order
+                (method:PUT) *
+          (method:POST) *
+          order
+            (method:PUT) *
+          preview
+            (method:POST) *
+        lists
+          (method:GET) *
+          {list}
+            (method:GET) *
+        up-next
+          (method:PUT) *
+        inbox
+          (method:GET) *
+          seen
+            (method:POST) *
+        ai-log
+          (method:GET) *
+        feedback
+          (method:POST) *
+        export-link
+          (method:POST) *
+        export
+          (method:GET) *
+        import
+          (method:POST) *
+        ask-history
+          (method:DELETE) *
+        (method:DELETE) *
+        reading-apps
+          (method:GET) *
+          (method:POST) *
+          {id}
+            (method:DELETE) *
+        agents
+          (method:GET) *
+          (method:POST) *
+          {id}
+            (method:PATCH) *
+            (method:DELETE) *
+        keys
+          (method:GET) *
+          (method:POST) *
+          {id}
+            (method:DELETE) *
+        automations
+          (method:GET) *
+          (method:POST) *
+          {id}
+            (method:PATCH) *
+            (method:DELETE) *
+            deliveries
+              (method:GET) *
+            test
+              (method:POST) *
+            retry
+              (method:POST) *
+      display
+        (method:GET) *
+        reading
+          (method:GET) *
+        notebook
+          review
+            (method:POST) *
+          (method:GET) *
+        highlights
+          (method:GET) *
+        home
+          (method:GET) *
+        books
+          (method:GET) *
+          {id}
+            notes
+              (method:GET) *
+              (method:POST) *
+            next-issue
+              (method:GET) *
+            bookmarks
+              (method:GET) *
+              (method:POST) *
+            note-drafts
+              (method:POST) *
+            study
+              (method:POST) *
+            ask
+              (method:POST) *
+            read-to-place
+              (method:POST) *
+            xray
+              (method:GET) *
+              person
+                (method:GET) *
+                (method:POST) *
+            debrief
+              (method:GET) *
+            detail
+              (method:GET) *
+            open
+              (method:POST) *
+            intelligence
+              prepare
+                (method:POST) *
+              save
+                (method:POST) *
+              restore
+                (method:POST) *
+              run
+                (method:POST) *
+            recap-scopes
+              (method:GET) *
+        series
+          {id}
+            (method:GET) *
+          (method:GET) *
+        authors
+          {id}
+            (method:GET) *
+          (method:GET) *
+        search
+          (method:GET) *
+        covers
+          {id}
+            (method:GET) *
+        bookmarks
+          {bookmark}
+            (method:DELETE) *
+        editions
+          {edition}
+            section
+              (method:GET) *
+            progress
+              (method:PUT) *
+              (method:GET) *
+            pages
+              (method:GET) *
+              {page}
+                (method:GET) *
+                words
+                  (method:GET) *
+            markup
+              (method:GET) *
+            image
+              (method:GET) *
+            read-ranges
+              reach
+                (method:GET) *
+              (method:POST) *
+              writer
+                (method:POST) *
+                {epoch}
+                  (method:DELETE) *
+            chapters
+              (method:GET) *
+              complete
+                (method:POST) *
+        session
+          (method:GET) *
+          text
+            (method:GET) *
+          commands
+            (method:POST) *
+        (method:DELETE) *
+        now
+          (method:PUT) *
+        intelligence
+          (method:GET) *
+        me
+          ai
+            tasks
+              (method:GET) *
+              events
+                (method:GET) *
+              {id}
+                (method:GET) *
+                cancel
+                  (method:POST) *
+            threads
+              (method:GET) *
+              (method:POST) *
+              {id}
+                (method:GET) *
+                (method:PATCH) *
+                (method:DELETE) *
+                messages
+                  (method:POST) *
+                stop
+                  (method:POST) *
+            models
+              (method:GET) *
+              favorites
+                (method:PUT) *
+          credentials
+            (method:GET) *
+          preferences
+            (method:GET) *
+            (method:PUT) *
+          data
+            (method:GET) *
+          stats
+            (method:GET) *
+          fonts
+            (method:GET) *
+            {id}
+              (method:GET) *
+          shelves
+            (method:GET) *
+            {id}
+              (method:GET) *
+          books
+            {id}
+              marks
+                (method:GET) *
+                (method:PUT) *
+              start-over
+                (method:POST) *
+          lists
+            (method:GET) *
+            {list}
+              (method:GET) *
+          up-next
+            (method:PUT) *
+          inbox
+            (method:GET) *
+            seen
+              (method:POST) *
+          ai-log
+            (method:GET) *
+          feedback
+            (method:POST) *
+        jobs
+          (method:GET) *
+      devices
+        {id}
+          now
+            (method:GET) *
+          commands
+            (method:POST) *
+          (method:DELETE) *
+        (method:GET) *
+      editions
+        {edition}
+          display
+            (method:POST) *
+            (method:PUT) *
+          shared-reading
+            (method:GET) *
+            text
+              (method:GET) *
+            commands
+              (method:POST) *
+            (method:POST) *
+            (method:DELETE) *
+          study-prompt
+            (method:POST) *
+          study-notes
+            (method:GET) *
+            (method:POST) *
+            {note}
+              history
+                (method:GET) *
+              revisions
+                (method:POST) *
+              markdown
+                (method:GET) *
+          study-jobs
+            (method:GET) *
+            (method:POST) *
+            {id}
+              (method:GET) *
+              (method:DELETE) *
+          publication
+            (method:GET) *
+            export
+              (method:GET) *
+          enrichments
+            (method:GET) *
+            {...}
+              (method:PATCH) *
+          manifest
+            (method:GET) *
+          blocks
+            {id}
+              (method:GET) *
+          markup
+            (method:GET) *
+          image
+            (method:GET) *
+          pages
+            (method:GET) *
+            {page}
+              (method:GET) *
+              words
+                (method:GET) *
+          content-link
+            (method:POST) *
+          content
+            (method:GET) *
+          checkpoint-recovery
+            export
+              (method:POST) *
+            preview
+              (method:POST) *
+            restore
+              (method:POST) *
+          read-ranges
+            reach
+              (method:GET) *
+            (method:GET) *
+            (method:POST) *
+            writer
+              (method:POST) *
+              {epoch}
+                (method:DELETE) *
+          chapters
+            (method:GET) *
+            complete
+              (method:POST) *
+          progress
+            (method:GET) *
+            (method:PUT) *
+      providers
+        (method:GET) *
+      notes
+        search
+          (method:GET) *
+        {note}
+          place
+            (method:POST) *
+          leave
+            (method:POST) *
+          revisions
+            (method:GET) *
+          restore
+            (method:POST) *
+          (method:PATCH) *
+          (method:DELETE) *
+        suggestions
+          (method:GET) *
+          accept
+            (method:POST) *
+          {suggestion}
+            skip
+              (method:POST) *
+      books
+        {id}
+          study
+            (method:POST) *
+          ask
+            (method:POST) *
+          read-to-place
+            (method:POST) *
+          xray
+            (method:GET) *
+            person
+              (method:GET) *
+              (method:POST) *
+          debrief
+            (method:GET) *
+          word
+            (method:POST) *
+          intelligence
+            prepare
+              (method:POST) *
+            save
+              (method:POST) *
+            restore
+              (method:POST) *
+            run
+              (method:POST) *
+            bookmark
+              prepare
+                (method:POST) *
+              commit
+                (method:POST) *
+              receipt
+                (method:POST) *
+              cancel
+                (method:POST) *
+              undo
+                (method:POST) *
+          recap-scopes
+            (method:GET) *
+          next-issue
+            (method:GET) *
+          notes
+            (method:GET) *
+            (method:POST) *
+            review
+              (method:GET) *
+          loans
+            (method:GET) *
+            (method:POST) *
+          bookmarks
+            (method:GET) *
+            (method:POST) *
+          (method:GET) *
+          detail
+            (method:GET) *
+          prepare
+            (method:POST) *
+          cover
+            (method:GET) *
+          suggestions
+            (method:GET) *
+        (method:GET) *
+      assistant
+        turns
+          (method:POST) *
+      displays
+        {id}
+          presentation
+            (method:POST) *
+            save-draft
+              (method:POST) *
+            undo
+              (method:POST) *
+            (method:DELETE) *
+      note-drafts
+        (method:GET) *
+        {draft}
+          (method:DELETE) *
+      loans
+        {loan}
+          renew
+            (method:POST) *
+          (method:DELETE) *
+      bookmarks
+        {bookmark}
+          (method:DELETE) *
+      series
+        {id}
+          (method:GET) *
+        (method:GET) *
+      authors
+        {id}
+          (method:GET) *
+        (method:GET) *
+      search
+        (method:GET) *
+      notebook
+        review
+          (method:POST) *
+        (method:GET) *
+      highlights
+        (method:GET) *
+        export-link
+          (method:POST) *
+        export
+          (method:GET) *
+      home
+        (method:GET) *
+      metadata
+        batches
+          (method:GET) *
+          (method:POST) *
+          {id}
+            (method:GET) *
+        jobs
+          {id}
+            (method:GET) *
+            cancel
+              (method:POST) *
+            retry
+              (method:POST) *
+        schedules
+          (method:GET) *
+          (method:POST) *
+          {id}
+            (method:GET) *
+            (method:PATCH) *
+            (method:DELETE) *
+        exports
+          (method:POST) *
+        imports
+          (method:POST) *
+      plugins
+        {id}
+          api
+            {...}
+              (method:GET) *
+              (method:POST) *
+              (method:PUT) *
+              (method:DELETE) *
+      plugin-views
+        (method:GET) *
+        {id}
+          {view}
+            actions
+              (method:POST) *
+      showcase
+        (method:GET) *
+        {slot}
+          (method:GET) *
+      release
+        (method:GET) *
+      jobs
+        (method:GET) *
+  (RateLimit reader-sign-in)
+    api
+      v2
+        auth
+          kavita
+            (method:POST) *
+  (RateLimit oidc-sign-in)
+    api
+      v2
+        auth
+          oidc
+            start
+              (method:GET) *
+            callback
+              (method:GET) *
+  (RateLimit oidc-sign-in)
+    api
+      v2
+        auth
+          oidc
+            backchannel-logout
+              (method:POST) *
+  (RateLimit display-pairing)
+    api
+      v2
+        pairings
+          (method:POST) *
+          review
+            (method:POST) *
+          {id}
+            approve
+              (method:POST) *
+            cancel
+              (method:POST) *
+            exchange
+              (method:POST) *
+  (RateLimit display-pairing)
+    api
+      v2
+        intelligence
+          operations
+            {id}
+              (method:GET) *
+              cancel
+                (method:POST) *
+  (RateLimit display-pairing)
+    api
+      v2
+        display
+          intelligence
+            operations
+              {id}
+                (method:GET) *
+                cancel
+                  (method:POST) *
+  (RateLimit reading-apps)
+    opds
+      <slash>
+        (method:GET) *
+      (method:GET) *
+      reading
+        (method:GET) *
+      recent
+        (method:GET) *
+      series
+        (method:GET) *
+        {id}
+          (method:GET) *
+      authors
+        (method:GET) *
+        {id}
+          (method:GET) *
+      search.xml
+        (method:GET) *
+      search
+        (method:GET) *
+      books
+        {id}
+          cover
+            (method:GET) *
+          file
+            (method:GET) *
+  (RateLimit agents)
+    mcp
+      (method:POST) *
+      (method:GET) *
+      (method:DELETE) *
+  release-notes
+    (method:GET) *
+  reader
+    (method:GET) *
+  (static-content)
+    reader
+      <slash>
+        {...}
+          (method:GET) *

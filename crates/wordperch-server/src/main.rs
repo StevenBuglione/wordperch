@@ -278,12 +278,29 @@ fn main() -> anyhow::Result<()> {
             let kotlin = kotlin_program()?;
             let settings = Settings::from_env()?;
             migrate_store();
+            // Kotlin's `requireReaderClient`, before anything starts.
+            wordperch_http::require_reader_client(&settings.web, voice_trial()).map_err(anyhow::Error::msg)?;
             tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
                 .build()?
                 .block_on(serve(settings, kotlin))
         }
     }
+}
+
+/// Kotlin's `voiceTrial`: `WORDPERCH_VOICE_TRIAL=1` on an explicit `127.0.0.1`, for a server that is only the
+/// loopback's (`standaloneLoopback`: no public origin or base path, and the local port is the port).
+fn voice_trial() -> bool {
+    let env = |name: &str| std::env::var(name).ok();
+    let port = |name: &str| env(name).unwrap_or_else(|| "8785".into()).parse::<u16>().ok();
+    env("WORDPERCH_VOICE_TRIAL").as_deref() == Some("1")
+        && env("WORDPERCH_BIND_ADDRESS").as_deref() == Some("127.0.0.1")
+        && env("WORDPERCH_PUBLIC_ORIGIN").is_none_or(|origin| {
+            let origin = origin.trim();
+            origin.strip_suffix('/').unwrap_or(origin).trim().is_empty()
+        })
+        && env("WORDPERCH_BASE_PATH").unwrap_or_default().is_empty()
+        && port("WORDPERCH_LOCAL_PORT").is_some_and(|local| Some(local) == port("WORDPERCH_PORT"))
 }
 
 /// The database's start-up, Kotlin's `Store` in Rust (M10 slice S1): `wordperch_store::migrate` creates or upgrades

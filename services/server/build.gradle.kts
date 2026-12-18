@@ -127,6 +127,12 @@ tasks.test {
     val writePluginVectors = providers.gradleProperty("wordperch.test.writePluginVectors")
     writePluginVectors.orNull?.let { systemProperty("wordperch.test.writePluginVectors", it) }
     outputs.upToDateWhen { !writePluginVectors.isPresent }
+    // RouteTreeVectorsTest checks Ktor's routing tree the Rust front door resolves misses against (#270);
+    // `-Pwordperch.test.writeRouteTree=true` writes it again.
+    inputs.file(rootProject.file("crates/wordperch-http/src/api/fallback/kotlin-routes.txt")).withPropertyName("routeTree").withPathSensitivity(PathSensitivity.RELATIVE)
+    val writeRouteTree = providers.gradleProperty("wordperch.test.writeRouteTree")
+    writeRouteTree.orNull?.let { systemProperty("wordperch.test.writeRouteTree", it) }
+    outputs.upToDateWhen { !writeRouteTree.isPresent }
     // FlywayHistoryFixtureTest checks the store fixtures, schema and history table included (#270);
     // `-Pwordperch.test.writeStoreFixtures=true` (or WORDPERCH_WRITE_STORE_FIXTURES=1) writes them again.
     inputs.dir(rootProject.file("tests/fixtures/store")).withPropertyName("storeFixtures").withPathSensitivity(PathSensitivity.RELATIVE)

@@ -39,6 +39,7 @@ use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 
 pub use proxy::Upstream;
+pub use reader::require_client as require_reader_client;
 pub use release::Release;
 pub use wordperch_intelligence::settings::AiOptions;
 pub use wordperch_notify::automations::Options as AutomationOptions;
@@ -186,6 +187,14 @@ async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
             }
         }
         _ => request,
+    };
+    // What no route takes gets Kotlin's answer from Rust: a 404, 405, redirect, readiness or bad path (S3b).
+    let request = match &state.api {
+        Some(api) => match Box::pin(api.fallback(request, &state.reader)).await {
+            Ok(response) => return response,
+            Err(request) => request,
+        },
+        None => request,
     };
     // A cover Kotlin serves goes on the sign-in wall here: Kotlin leaves the wall to this process (N5-1).
     let wall = state

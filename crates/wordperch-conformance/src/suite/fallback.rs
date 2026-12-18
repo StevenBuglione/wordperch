@@ -4,10 +4,9 @@
 //! that doesn't decode, and an exception no `StatusPages` handler takes (a stored message that isn't JSON,
 //! `tests/integration/serve.py` `fallback_rows`), whose message Ktor sends as plain text.
 //!
-//! Today the front door hands all of these to Kotlin, so both servers of a comparison answer them alike. They are
-//! recorded here so the Rust fallback (slice S3b) can reproduce Ktor's bytes once Kotlin is gone. None of them is an
-//! operation of the contract, or a reply it declares, so they are compared but not judged
-//! ([`crate::client::Client::unlisted`]).
+//! Since slice S3b the front door answers these itself, resolving each against Kotlin's routing tree, except the
+//! unhandled exception (S3d). None of them is an operation of the contract, or a reply it declares, so they are
+//! compared but not judged ([`crate::client::Client::unlisted`]).
 //!
 //! A `..` segment can't be sent: the client's URL parser removes it, `%2e%2e` included.
 
@@ -25,6 +24,10 @@ pub(super) fn scenarios() -> Vec<Scenario> {
         Scenario {
             name: "an unknown path or method gets the framework's reply",
             run: unmatched,
+        },
+        Scenario {
+            name: "a miss gets the status Ktor's routing picks",
+            run: routing,
         },
         Scenario {
             name: "HEAD and OPTIONS get the framework's reply",
@@ -92,6 +95,44 @@ fn unmatched(cx: &Context<'_>) -> anyhow::Result<()> {
     )
 }
 
+/// Ktor keeps the best failure at the path's end, but none below a parameter, a tailcard or the reader's files, and a
+/// deeper one (below the rate limits' wrappers) wins over the root's method; empty segments are dropped and each
+/// segment is decoded on its own.
+fn routing(cx: &Context<'_>) -> anyhow::Result<()> {
+    expect(
+        cx,
+        As::Nobody,
+        &[
+            (Method::POST, "/opds", 405),
+            (Method::POST, "/opds/", 405),
+            (Method::PATCH, "/mcp", 405),
+            (Method::OPTIONS, "/", 404),
+            (Method::GET, "/health/live/", 404),
+            (Method::GET, "/health/ready", 200),
+            (Method::GET, "/api", 404),
+            (Method::GET, "/api/v2/", 404),
+            (Method::POST, "/api/v2/books/a-book", 404),
+            (Method::PUT, "/api/v2/editions/an-edition/enrichments", 404),
+            (Method::GET, "/api/v2/editions/an-edition/enrichments/a/b", 404),
+            (Method::GET, "/api/v2/pairings", 405),
+            (Method::GET, "/api/v2/intelligence/no-such-operation", 404),
+        ],
+    )?;
+    expect(
+        cx,
+        As::Cookie(cx.reader),
+        &[
+            (Method::GET, "/api/v2/m%65", 200),
+            (Method::GET, "/api/v2//me", 200),
+            (Method::GET, "/api/v2%2Fme", 404),
+            (Method::GET, "/api/v2/books/", 404),
+            (Method::DELETE, "/api/v2/devices/", 404),
+            (Method::GET, "/api/v2/me/voice/live/", 404),
+            (Method::POST, "/api/v2/me/voice/live", 405),
+        ],
+    )
+}
+
 fn head_and_options(cx: &Context<'_>) -> anyhow::Result<()> {
     expect(
         cx,
@@ -130,7 +171,7 @@ fn head_and_options(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 fn redirects(cx: &Context<'_>) -> anyhow::Result<()> {
-    for target in ["/", "/?from=home", "/reader", "/reader?x=1"] {
+    for target in ["/", "/?from=home", "/reader", "/reader?x=1", "//"] {
         let reply = cx.client.unlisted(Method::GET, As::Nobody, target, &[])?;
         ensure!(
             reply.status == 302 && location(&reply) == Some("/reader/"),
@@ -142,7 +183,16 @@ fn redirects(cx: &Context<'_>) -> anyhow::Result<()> {
     expect(
         cx,
         As::Nobody,
-        &[(Method::POST, "/", 404), (Method::DELETE, "/reader", 405)],
+        &[
+            (Method::POST, "/", 404),
+            (Method::DELETE, "/reader", 405),
+            // A route that is found refuses a query it can't decode.
+            (Method::GET, "/?x=%ZZ", 400),
+            (Method::GET, "/reader?x=%ZZ", 400),
+            (Method::GET, "/reader/missing.js?x=%ZZ", 400),
+            (Method::GET, "/no-such-path?x=%ZZ", 404),
+            (Method::GET, "/api/v2/me/voice/live?x=%ZZ", 400),
+        ],
     )
 }
 
