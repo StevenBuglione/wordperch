@@ -43,4 +43,4 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 [dev-dependencies]
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }
-wordperch-testkit = { path = "../wordperch-testkit" }
+wordperch-testkit = { path = "../wordperch-testkit", features = ["provider-contract"] }

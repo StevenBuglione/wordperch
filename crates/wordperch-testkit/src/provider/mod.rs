@@ -24,6 +24,7 @@ pub use declaration::{
 };
 pub use watch::SecretWatch;
 pub use wordperch_intelligence::gate::Usage;
+pub use wordperch_intelligence::providers::task::Citation;
 pub use wordperch_intelligence::providers::{
     AccountStatus, BoxFuture, Disconnection, Draft, Failure, Problem, SignIn, TaskRequest, TaskResult,
 };
