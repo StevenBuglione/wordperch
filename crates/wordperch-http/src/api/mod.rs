@@ -33,6 +33,7 @@ mod display;
 mod edition;
 mod export;
 mod failure;
+mod home;
 mod jobs;
 mod keys;
 mod library_setup;
@@ -241,6 +242,8 @@ pub struct Api {
     plugins: plugins::Held,
     /// The job queue's start: runners claim nothing before it put back what the last process left running.
     queue: jobs::Queue,
+    /// Home's catalogue version and what it built from the catalogue (M10 S5a).
+    home: home::State,
 }
 
 /// Which of Rust's routes a request names, with its path parameter.
@@ -305,6 +308,7 @@ enum Route {
     AiSettings(ai_settings::Route),
     Agents(agents::Route),
     StudyOps(study_ops::Route),
+    Home(home::Route),
 }
 
 impl Route {
@@ -338,6 +342,13 @@ fn admits(route: &Route, request: &Request) -> bool {
         Route::Mcp(_) => mcp::admits(request.headers()),
         _ => true,
     }
+}
+
+/// Home's routes and a book's own pages.
+fn pages(method: &Method, local: &str) -> Option<Route> {
+    home::route(method, local)
+        .map(Route::Home)
+        .or_else(|| detail::route(method, local).map(Route::BookPage))
 }
 
 /// Intelligence's routes Rust answers once it runs Intelligence: tasks and conversations, readers' accounts, Talk,
@@ -407,6 +418,7 @@ impl Api {
             study: study_ops::State::default(),
             plugins: plugins::Held::default(),
             queue: jobs::Queue::default(),
+            home: home::State::default(),
         }
     }
 
@@ -445,6 +457,7 @@ impl Api {
         automations::spawn(self);
         agents::start(self);
         plugins::start(self);
+        home::spawn(self);
     }
 
     /// The loopback router for Kotlin's calls to the front door (`/internal/prepare`), with the secret they carry.
@@ -587,6 +600,7 @@ impl Api {
             Route::AiSettings(route) => ai_settings::serve(self, request, route).await,
             Route::Agents(route) => agents::serve(self, request, route).await,
             Route::StudyOps(route) => study_ops::serve(self, request, route).await,
+            Route::Home(route) => home::serve(self, request, route).await,
         }?;
         let reply = script_keys::logged(self, key, reply);
         Ok(match bucket {
@@ -685,10 +699,10 @@ impl Api {
             (method, local) if metadata::route(method, local).is_some() => {
                 Route::Metadata(metadata::route(method, local)?)
             }
+            (method, local) if pages(method, local).is_some() => pages(method, local)?,
             (method, local) if local.starts_with("me/reading-apps") => {
                 Route::ReadingApps(reading_apps::route(method, local)?)
             }
-            (method, local) if detail::route(method, local).is_some() => Route::BookPage(detail::route(method, local)?),
             (method, local) => match (
                 reading::route(method, local),
                 catalog::route(method, local),

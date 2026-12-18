@@ -26,6 +26,7 @@ mod covers;
 mod detail;
 mod export;
 mod fallback;
+pub mod home;
 mod inbox;
 mod intelligence;
 pub mod jobs;
@@ -268,6 +269,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(catalog::scenarios());
     all.extend(detail::scenarios());
     all.extend(live::scenarios());
+    all.extend(home::scenarios());
     all.extend(inbox::scenarios());
     all.extend(covers::scenarios());
     all.extend(export::scenarios());

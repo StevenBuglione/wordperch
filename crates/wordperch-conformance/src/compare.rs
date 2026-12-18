@@ -27,6 +27,13 @@
 //! - a backup that may still wait or already run ([`open_backup`]): the list an owner's request replies with is read
 //!   while the runner wakes, in either process. Only a `queued` or `running` backup's state, progress, estimate and
 //!   actions are masked, and only in the backup scenarios (`suite::jobs::BACKUP`); once it ends, all is compared.
+//! - Home's daily picks ([`daily_picks`], M10 S5a): Home orders a curated or themed row by a hash of each book's ID,
+//!   and each install gives the synthetic catalogue's books IDs of its own, so a row's order, a full row's choice and
+//!   what it leaves the rows after it differ even between two Kotlin servers. Only in the Home scenarios
+//!   (`suite::home::DAILY`), Next in your series is compared in title order (its books are claimed before any picked
+//!   row), the picked rows' books are masked, and an owner's preview row's `sample` is compared by its length. Every
+//!   other part of Home, the Back on your shelf and Borrowed rows whole, and each row's ID, title and reason are
+//!   compared.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -164,7 +171,11 @@ fn is_identifier(text: &str) -> bool {
                     .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
         })
     });
-    if random {
+    // The owner's Home dates: `date-` and eight hex digits of a random UUID.
+    let dated = text
+        .strip_prefix("date-")
+        .is_some_and(|rest| rest.len() == 8 && rest.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')));
+    if random || dated {
         return true;
     }
     let uuid = text.len() == 36
@@ -574,11 +585,13 @@ fn scenario_exchanges(
     let comic = scenario.starts_with(crate::suite::prepare::COMIC);
     let backup = scenario.starts_with(crate::suite::jobs::BACKUP);
     let plugin = scenario.starts_with(crate::suite::plugins::PLUGIN);
+    let home = scenario.starts_with(crate::suite::home::DAILY);
     let masked = |e: &&Exchange| match (pdf, comic, backup, plugin) {
         (true, ..) => pdf_text(e),
         (_, true, ..) => comic_page(e),
         (_, _, true, _) => open_backup(e),
         (.., true) => plugin_package(e),
+        _ if home => daily_picks(e),
         _ => (*e).clone(),
     };
     let (a, b): (Vec<Exchange>, Vec<Exchange>) = (a.iter().map(masked).collect(), b.iter().map(masked).collect());
@@ -736,6 +749,40 @@ pub fn open_backup(exchange: &Exchange) -> Exchange {
                 for key in ["state", "done", "total", "etaSeconds", "actions", "startedAt"] {
                     job[key] = Value::String("<open>".into());
                 }
+            }
+        }
+    }
+    out
+}
+
+/// A Home reply with the order of its daily picks masked (see the module).
+pub fn daily_picks(exchange: &Exchange) -> Exchange {
+    let mut out = exchange.clone();
+    let Some(body) = out.body.as_mut() else {
+        return out;
+    };
+    if let Some(shelves) = body.get_mut("shelves").and_then(Value::as_array_mut) {
+        for shelf in shelves.iter_mut() {
+            match shelf["id"].as_str() {
+                Some("shelf" | "borrowed") => {}
+                Some("series") => {
+                    if let Some(books) = shelf.get_mut("books").and_then(Value::as_array_mut) {
+                        books.sort_by(|a, b| a["title"].as_str().cmp(&b["title"].as_str()));
+                    }
+                }
+                _ => shelf["books"] = Value::String("<daily picks>".into()),
+            }
+        }
+    }
+    for day in ["today", "tomorrow"] {
+        if let Some(rows) = body
+            .get_mut(day)
+            .and_then(|d| d.get_mut("rows"))
+            .and_then(Value::as_array_mut)
+        {
+            for row in rows {
+                let length = row["sample"].as_array().map_or(0, Vec::len);
+                row["sample"] = Value::from(length);
             }
         }
     }
@@ -943,6 +990,11 @@ mod tests {
             normalize_text("kept-47d3e2e0-6515-4fc4-8434-397500031ae5", &mut ids),
             "kept-<id3>"
         );
+        assert_eq!(
+            normalize_text("/api/v2/admin/home/dates/date-0a1b2c3d", &mut ids),
+            "/api/v2/admin/home/dates/<id4>"
+        );
+        assert_eq!(normalize_text("date-0A1B2C3D", &mut ids), "date-0A1B2C3D");
         // Shorter, or another prefix, stays: `invalid_shelf` is an error code.
         assert_eq!(
             normalize_text("shelf-not_found/invalid_shelf", &mut ids),

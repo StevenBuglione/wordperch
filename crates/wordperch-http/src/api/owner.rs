@@ -119,6 +119,7 @@ async fn split(api: &Arc<Api>, parts: &Parts, work: String, copy: String) -> Res
     let split = api
         .db(move |store| store.write(|tx| works::split(tx, &work, &copy, now)))
         .await?;
+    api.home.catalog_changed();
     api.upstream.invalidate(&json!({ "scopes": ["catalog"] })).await;
     Ok(ok(&WorkSplit { work: split }))
 }
@@ -242,6 +243,7 @@ async fn change_members(
         }
     })
     .await?;
+    api.home.libraries_changed();
     if !served && let Some(first) = api.db(|store| store.read(|db| Ok(source::active(db)?))).await? {
         let refused = |code| Stop::Fail(Error::Failure(code));
         let base = source::origin(&first.origin, api.config.identity.allow_http)

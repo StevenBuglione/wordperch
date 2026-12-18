@@ -167,6 +167,7 @@ async fn administrator(kavita: &Kavita, key: &str) -> Result<(String, String), S
 
 /// Asks Kotlin to serve the libraries as the database now lists them, as its own setup does.
 async fn rebuild(api: &Api) -> bool {
+    api.home.libraries_changed();
     api.upstream.invalidate(&json!({ "scopes": ["library"] })).await
 }
 

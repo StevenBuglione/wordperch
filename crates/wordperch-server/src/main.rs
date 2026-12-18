@@ -204,9 +204,10 @@ fn plugins_folder(set: Option<String>, state: &std::path::Path) -> PathBuf {
 /// instead while it answers its routes: providers' sessions, catalogue syncs (queueing and running them, every
 /// library's: `catalog-sync`), recording the covers readers open on the sign-in wall (N5-1: the front door records every
 /// cover either server serves), preparing books and drawing their pages, backup jobs, the whole job queue with its
-/// start-up recovery (`jobs`, M10 slice 4), the push round, and automations' sends to webhooks, Readwise and Markdown
-/// folders (Kotlin's round then sends only to plugin hooks). While Rust runs Intelligence (`intelligence`), every model and agent
-/// run, the start-up AI task sweep and device-code refreshes are Rust's too. While it runs plugins (`plugins`), the
+/// start-up recovery (`jobs`, M10 slice 4), the push round, automations' sends to webhooks, Readwise and Markdown
+/// folders (Kotlin's round then sends only to plugin hooks), and the hourly Home edition (`home-editions`, M10 slice
+/// S5a). While Rust runs Intelligence (`intelligence`), every model and agent run, the start-up AI task sweep and
+/// device-code refreshes are Rust's too. While it runs plugins (`plugins`), the
 /// plugin host and the whole automation round are (`plugins`, `automations`): only one host may run a plugin, and only
 /// one round may send to its hooks.
 fn kotlin_off(set: &str, rust_routes: bool, intelligence: bool, plugins: bool) -> Option<String> {
@@ -222,6 +223,7 @@ fn kotlin_off(set: &str, rust_routes: bool, intelligence: bool, plugins: bool) -
         "automation-sends",
         "catalog-sync",
         "jobs",
+        "home-editions",
     ] {
         if rust_routes && !names.contains(&runner) {
             names.push(runner);
@@ -503,7 +505,7 @@ mod tests {
     #[test]
     fn kotlin_runs_no_intelligence_while_rust_does() {
         let routes = "provider-sessions,catalog-sync-runs,sign-in-wall,originals,pdf-pages-runs,backup-runs,push,\
-                      automation-sends,catalog-sync,jobs";
+                      automation-sends,catalog-sync,jobs,home-editions";
         assert_eq!(kotlin_off("", true, false, false).as_deref(), Some(routes));
         assert_eq!(
             kotlin_off("", true, true, false),
@@ -513,7 +515,7 @@ mod tests {
             kotlin_off("jobs, intelligence-runs", true, true, false).as_deref(),
             Some(
                 "jobs,intelligence-runs,provider-sessions,catalog-sync-runs,sign-in-wall,originals,pdf-pages-runs,\
-                 backup-runs,push,automation-sends,catalog-sync,ai-sweep,device-code"
+                 backup-runs,push,automation-sends,catalog-sync,home-editions,ai-sweep,device-code"
             )
         );
         assert_eq!(kotlin_off("", false, false, false), None);
@@ -525,7 +527,7 @@ mod tests {
     #[test]
     fn kotlin_runs_no_plugin_while_rust_does() {
         let routes = "provider-sessions,catalog-sync-runs,sign-in-wall,originals,pdf-pages-runs,backup-runs,push,\
-                      automation-sends,catalog-sync,jobs";
+                      automation-sends,catalog-sync,jobs,home-editions";
         assert_eq!(
             kotlin_off("", true, false, true),
             Some(format!("{routes},automations,plugins"))

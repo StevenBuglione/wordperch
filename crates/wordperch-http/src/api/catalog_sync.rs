@@ -326,6 +326,7 @@ async fn catalog_write<T: Send + 'static>(
     work: impl FnOnce(&Transaction<'_>) -> wordperch_accounts::Result<T> + Send + 'static,
 ) -> Result<T, SyncStop> {
     let result = write(api, work).await?;
+    api.home.catalog_changed();
     api.upstream
         .invalidate(&serde_json::json!({ "scopes": ["catalog"] }))
         .await;
