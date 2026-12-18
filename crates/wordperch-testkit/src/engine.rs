@@ -676,8 +676,7 @@ fn archive(state: &State, request: &Request) -> Reply {
     let path = query
         .split('&')
         .find_map(|p| p.strip_prefix("path="))
-        .map(decode)
-        .unwrap_or_default();
+        .map_or_else(String::new, decode);
     let Some(contents) = state.files.get(&path) else {
         return reply(404, json!({"message": "no such file"}));
     };

@@ -3593,6 +3593,7 @@ name = "wordperch-intelligence"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
+ "flate2",
  "futures-util",
  "getrandom 0.4.4",
  "regex",
@@ -3604,17 +3605,20 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+ "unicode-general-category",
  "wordperch-accounts",
  "wordperch-agents",
  "wordperch-content",
  "wordperch-crypto",
  "wordperch-domain",
  "wordperch-library",
+ "wordperch-notify",
  "wordperch-reading",
  "wordperch-store",
  "wordperch-study",
  "wordperch-testkit",
  "workspace-hack",
+ "zeroize",
 ]
 
 [[package]]

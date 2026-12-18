@@ -487,8 +487,8 @@ impl ReaderProviders {
             return Err(cancelled);
         }
         settling.called = true;
-        let (named, mut names) = tokio::sync::mpsc::unbounded_channel::<String>();
-        let bounded = bounded(request.clone(), settling, named);
+        let (sender, mut names) = tokio::sync::mpsc::unbounded_channel::<String>();
+        let bounded = bounded(request.clone(), settling, sender);
         let run = self.provider.run(bounded);
         tokio::pin!(run);
         let ran = loop {

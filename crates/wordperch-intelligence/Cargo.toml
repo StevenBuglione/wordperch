@@ -12,6 +12,8 @@ workspace = true
 
 [dependencies]
 base64 = "0.23"
+# Release archives are gzip'd tars (OpenCode, Codex); zlib-rs, as wordperch-content uses it.
+flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }
 futures-util = { version = "0.3", default-features = false }
 getrandom = "0.4"
 regex = "1"
@@ -22,16 +24,19 @@ serde_json = { workspace = true, features = ["raw_value"] }
 sha2 = "0.11"
 tokio = { version = "1", features = ["io-util", "macros", "rt", "sync", "time"] }
 tracing = "0.1"
+unicode-general-category = "1.1"
 wordperch-accounts = { path = "../wordperch-accounts" }
 wordperch-agents = { path = "../wordperch-agents" }
 wordperch-crypto = { path = "../wordperch-crypto" }
 wordperch-content = { path = "../wordperch-content" }
 wordperch-domain = { path = "../wordperch-domain" }
 wordperch-library = { path = "../wordperch-library" }
+wordperch-notify = { path = "../wordperch-notify" }
 wordperch-reading = { path = "../wordperch-reading" }
 wordperch-study = { path = "../wordperch-study" }
 wordperch-store = { path = "../wordperch-store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+zeroize = "1.9"
 
 [dev-dependencies]
 tempfile = "3"

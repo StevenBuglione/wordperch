@@ -161,6 +161,37 @@ pub fn link_labelled(
     label: Option<&str>,
     now: i64,
 ) -> Result<String> {
+    link_as(tx, aead, principal, (slot, secret, label), "reader", now)
+}
+
+/// Compare-and-swap (Kotlin `replaceIf`, #170, #175): replaces `principal`'s secret in `slot` with `secret` only
+/// while it is still exactly `expected` and usable, in the caller's transaction, audited as the server's. Returns
+/// whether it did. A sign-in, a removal or a refusal recorded since `expected` was read wins.
+pub fn replace_if(
+    tx: &Transaction<'_>,
+    aead: &Aead,
+    principal: &str,
+    slot: Slot,
+    expected: &str,
+    secret: &str,
+    now: i64,
+) -> Result<bool> {
+    let current = peek(tx, aead, principal, slot, false, now)?;
+    if current.as_deref().map(String::as_str) != Some(expected) {
+        return Ok(false);
+    }
+    link_as(tx, aead, principal, (slot, secret, None), "server", now)?;
+    Ok(true)
+}
+
+fn link_as(
+    tx: &Transaction<'_>,
+    aead: &Aead,
+    principal: &str,
+    (slot, secret, label): (Slot, &str, Option<&str>),
+    actor: &str,
+    now: i64,
+) -> Result<String> {
     let (value, name) = checked(slot, secret, label)?;
     let existing = handle_of(tx, principal, slot)?;
     let handle = if let Some(handle) = &existing {
@@ -188,7 +219,7 @@ pub fn link_labelled(
         )?;
     }
     let action = if existing.is_none() { "linked" } else { "replaced" };
-    audit(tx, principal, &handle, slot.kind, slot.provider, action, "reader", now)?;
+    audit(tx, principal, &handle, slot.kind, slot.provider, action, actor, now)?;
     Ok(handle)
 }
 
@@ -350,4 +381,54 @@ pub fn mark_used(tx: &Transaction<'_>, principal: &str, slot: Slot, now: i64) ->
         params![now, principal, slot.kind, slot.provider],
     )?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, reason = "a failed step fails the test")]
+
+    use rusqlite::Connection;
+
+    use super::*;
+
+    fn database() -> Connection {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE flyway_schema_history(installed_rank INT PRIMARY KEY, version TEXT, success BOOLEAN NOT NULL);",
+        )
+        .unwrap();
+        for migration in wordperch_store::migrations() {
+            db.execute_batch(migration.sql).unwrap();
+        }
+        db.execute_batch(
+            "INSERT INTO library_connection(id, generation, base_url) VALUES('c1', 1, 'http://kavita.test');
+             INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active) VALUES('ann','c1',1,'Ann',x'01',1);",
+        )
+        .unwrap();
+        db
+    }
+
+    #[test]
+    fn replace_if_swaps_only_the_secret_it_was_given() {
+        let mut db = database();
+        let aead = wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap();
+        let tx = db.transaction().unwrap();
+        assert!(!replace_if(&tx, &aead, "ann", CODEX, "first", "second", 10).unwrap());
+        link(&tx, &aead, "ann", CODEX, "first", 10).unwrap();
+        assert!(!replace_if(&tx, &aead, "ann", CODEX, "older", "second", 11).unwrap());
+        assert!(replace_if(&tx, &aead, "ann", CODEX, "first", "second", 12).unwrap());
+        let kept = peek(&tx, &aead, "ann", CODEX, false, 12).unwrap().unwrap();
+        assert_eq!(kept.as_str(), "second");
+        let actors: Vec<String> = tx
+            .prepare("SELECT action||':'||actor FROM credential_audit ORDER BY id")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap();
+        assert_eq!(actors, ["linked:reader", "replaced:server"]);
+        // A refusal recorded since wins: the slot no longer holds a usable secret.
+        needs_relink(&tx, "ann", CODEX, 13).unwrap();
+        assert!(!replace_if(&tx, &aead, "ann", CODEX, "second", "third", 14).unwrap());
+    }
 }
