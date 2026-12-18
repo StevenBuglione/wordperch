@@ -13,6 +13,7 @@
 
 mod account;
 mod admission;
+mod agents;
 mod ai;
 mod ai_settings;
 mod annotations;
@@ -156,6 +157,8 @@ pub struct Api {
     prepare: prepare::State,
     /// The reader's AI tasks and conversations, on the shared store once first needed (M8 slice 7a).
     threads: OnceLock<Arc<wordperch_intelligence::threads::Threads>>,
+    /// The agent host, built at start once Intelligence is Rust's (M8 slice 5).
+    agent_host: agents::Agents,
 }
 
 /// Which of Rust's routes a request names, with its path parameter.
@@ -213,6 +216,7 @@ enum Route {
     Assistant(assistant::Route),
     Ai(ai::Route),
     AiSettings(ai_settings::Route),
+    Agents(agents::Route),
 }
 
 impl Route {
@@ -296,6 +300,7 @@ impl Api {
             access_written: std::sync::Mutex::default(),
             prepare: prepare::State::new(config_assets),
             threads: OnceLock::new(),
+            agent_host: agents::Agents::default(),
         }
     }
 
@@ -332,6 +337,7 @@ impl Api {
         study::spawn_sweep(self);
         push::spawn(self);
         automations::spawn(self);
+        agents::start(self);
     }
 
     /// The loopback router for Kotlin's calls to the front door (`/internal/prepare`), with the secret they carry.
@@ -346,6 +352,23 @@ impl Api {
     pub(crate) fn owns(&self, request: &Request) -> bool {
         self.route(request.method(), request.uri().path())
             .is_some_and(|route| matches!(route, Route::Mcp(_)) || admits(&route, request))
+    }
+
+    /// The rate-limit bucket a route spends from, if any; `signing_in` for a Kavita sign-in Rust answers.
+    fn bucket(&self, route: &Route, signing_in: bool) -> Option<&limit::Bucket> {
+        if route.paired() {
+            Some(&self.pairing)
+        } else if route.oidc() {
+            Some(&self.oidc_limit)
+        } else if signing_in {
+            Some(&self.sign_in)
+        } else if matches!(route, Route::Opds(_)) {
+            Some(&self.reading_apps)
+        } else if matches!(route, Route::Mcp(_)) {
+            Some(&self.agents)
+        } else {
+            None
+        }
     }
 
     /// Answers `request` if it names a route Rust has taken over, or gives it back for Kotlin.
@@ -432,28 +455,12 @@ impl Api {
             Route::Assistant(route) => assistant::serve(self, request, route).await,
             Route::Ai(route) => ai::serve(self, request, route).await,
             Route::AiSettings(route) => ai_settings::serve(self, request, route).await,
+            Route::Agents(route) => agents::serve(self, request, route).await,
         }?;
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),
             None => reply,
         })
-    }
-
-    /// The rate-limit bucket `route` spends from, if any; `sign_in` when it is a Kavita sign-in Rust takes.
-    fn bucket(&self, route: &Route, sign_in: bool) -> Option<&limit::Bucket> {
-        if route.paired() {
-            Some(&self.pairing)
-        } else if route.oidc() {
-            Some(&self.oidc_limit)
-        } else if sign_in {
-            Some(&self.sign_in)
-        } else if matches!(route, Route::Opds(_)) {
-            Some(&self.reading_apps)
-        } else if matches!(route, Route::Mcp(_)) {
-            Some(&self.agents)
-        } else {
-            None
-        }
     }
 
     fn route(&self, method: &Method, path: &str) -> Option<Route> {
@@ -525,6 +532,7 @@ impl Api {
             (method, local) if local.starts_with("admin/jobs") || local == "jobs" || local == "display/jobs" => {
                 Route::Jobs(jobs::route(method, local)?)
             }
+            (method, local) if local.starts_with("admin/agent-runtime") => Route::Agents(agents::route(method, local)?),
             (method, local) if study::route(method, local).is_some() => Route::Study(study::route(method, local)?),
             (method, local) if self.config.intelligence.rust && ai::route(method, local).is_some() => {
                 Route::Ai(ai::route(method, local)?)

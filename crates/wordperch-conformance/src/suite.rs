@@ -10,6 +10,7 @@
 
 mod admission;
 mod agent_tokens;
+mod agents;
 mod ai_settings;
 mod ai_tasks;
 mod annotations;
@@ -247,6 +248,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(ai_settings::scenarios());
     all.extend(agent_tokens::scenarios());
     all.extend(ai_tasks::scenarios());
+    all.extend(agents::scenarios());
     all.extend(metadata::scenarios());
     all.extend(opds::scenarios());
     all.extend(assistant::scenarios());
