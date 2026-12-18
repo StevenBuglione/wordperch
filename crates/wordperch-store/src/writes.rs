@@ -1,5 +1,5 @@
-//! What readers wrote after a snapshot, so a rollback to that snapshot can take it back (#11): the Kotlin server's
-//! `ops/WritesSince.kt`, behind `backup export-since` and `backup import-writes`.
+//! What readers wrote after a snapshot, so a rollback to that snapshot can take it back (#11), behind
+//! `backup export-since` and `backup import-writes`.
 //!
 //! [`export_since`] compares a server's database with a snapshot of the same installation and writes every reader
 //! row that is new or changed since, and every one removed, to a JSON file. It reads both read-only and never
@@ -7,8 +7,8 @@
 //! the restored server in one transaction. Where both sides changed the same thing, the newer value stays; a row
 //! whose reader, book, edition or note the server doesn't have is skipped.
 //!
-//! Every statement, check, message and count is Kotlin's, in its order. The file is the one Kotlin writes, byte for
-//! byte but for `exportedAt`, so each server imports what the other exported (`tests/integration/writes_since.py`).
+//! Every statement, check, message and count runs in a fixed order. The file's format is fixed byte for byte but for
+//! `exportedAt`, so any build imports what another exported (`tests/integration/writes_since.py`).
 
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap};
@@ -27,10 +27,10 @@ use crate::migrate::normalized;
 use crate::snapshot::{self, SnapshotError, is_regular};
 use crate::store::{DATABASE_FILE, Store};
 
-/// One reader row: its columns in the order Kotlin selects them, as JSON values.
+/// One reader row: its columns in their selected order, as JSON values.
 pub type Row = Map<String, Json>;
 
-/// The writes file (Kotlin's `WritesSince`).
+/// The writes file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WritesSince {
     /// Always 1.
@@ -57,7 +57,7 @@ pub struct Changes {
     pub removed: Vec<Row>,
 }
 
-/// What an import did, per kind (Kotlin's `ImportedWrites`). Each list keeps the order its names first came up in;
+/// What an import did, per kind. Each list keeps the order its names first came up in;
 /// a skip names its kind and why.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ImportedWrites {
@@ -70,26 +70,26 @@ pub struct ImportedWrites {
 /// Counts by name, in the order the names first came up.
 pub type Counts = Vec<(String, usize)>;
 
-/// The writes file as `import-writes` reads it: every field Kotlin's has, and no other.
+/// The writes file as `import-writes` reads it: every field the format has, and no other.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct WritesFile {
     format: i32,
     installation: String,
-    #[expect(dead_code, reason = "read only to refuse a file without it, as Kotlin does")]
+    #[expect(dead_code, reason = "read only to refuse a file without it")]
     snapshot_schema: i32,
-    #[expect(dead_code, reason = "read only to refuse a file without it, as Kotlin does")]
+    #[expect(dead_code, reason = "read only to refuse a file without it")]
     source_schema: i32,
-    #[expect(dead_code, reason = "read only to refuse a file without it, as Kotlin does")]
+    #[expect(dead_code, reason = "read only to refuse a file without it")]
     exported_at: String,
     kinds: HashMap<String, Changes>,
 }
 
-/// Why an export or import failed. Each message is Kotlin's for the same failure, where it has its own; the command
-/// prints it after "WordPerch could not start or run the command: " and exits with 1.
+/// Why an export or import failed. Each message is fixed for its failure; the command prints it after "WordPerch could
+/// not start or run the command: " and exits with 1.
 #[derive(Debug, thiserror::Error)]
 pub enum WritesError {
-    /// A check failed (Kotlin's `require`, or a missing value).
+    /// A check failed (a requirement, or a missing value).
     #[error("{0}")]
     Check(String),
     /// The snapshot folder failed `backup verify`.
@@ -336,7 +336,7 @@ impl WritesSince {
         Json::Object(kinds).to_string()
     }
 
-    /// The file's text, as kotlinx writes it with `prettyPrint`, with its final line break. A list that is empty is
+    /// The file's text as pretty-printed JSON ([`pretty`]), with its final line break. A list that is empty is
     /// left out, as a default value is.
     pub fn to_text(&self) -> String {
         let kinds: Map<String, Json> = self
@@ -397,7 +397,7 @@ fn add(counts: &mut Counts, name: impl Into<String>, count: usize) {
     }
 }
 
-/// `value` as kotlinx's `prettyPrint` writes it: four spaces, `": "` between a key and its value, `[]` and `{}` for
+/// `value` as pretty-printed JSON: four spaces, `": "` between a key and its value, `[]` and `{}` for
 /// an empty list or object, and a `Double` as Java's `Double.toString` writes it.
 fn pretty(out: &mut String, value: &Json, depth: usize) {
     let (open, close, items): (char, char, Vec<(Option<&String>, &Json)>) = match value {
@@ -808,7 +808,7 @@ fn replay(db: &Connection, kind: &Kind, values: &Row) -> Result<Replay, WritesEr
     Ok(Replay::Applied)
 }
 
-/// The row's key values, as Kotlin's `getValue` takes them.
+/// The row's key values; a missing one fails the check.
 fn key_of<'a>(kind: &Kind, values: &'a Row) -> Result<Vec<&'a Json>, WritesError> {
     kind.key
         .iter()
@@ -820,7 +820,7 @@ fn key_of<'a>(kind: &Kind, values: &'a Row) -> Result<Vec<&'a Json>, WritesError
         .collect()
 }
 
-/// kotlinx's `longOrNull` of a value, or 0: a whole number, or a string holding one.
+/// A value as a whole number, or 0: a whole number, or a string holding one.
 fn long_or_zero(value: Option<&Json>) -> i64 {
     match value {
         Some(Json::Number(n)) => n.as_i64(),
@@ -840,7 +840,7 @@ fn exists(db: &Connection, table: &str, columns: &[&str], values: &[&Json]) -> R
     Ok(found.next()?.is_some())
 }
 
-/// Each value as Kotlin binds it: text, a whole number, a decimal or `NULL`. Anything else isn't a column's value.
+/// Each value as bound to SQL: text, a whole number, a decimal or `NULL`. Anything else isn't a column's value.
 fn bound<'a>(values: impl IntoIterator<Item = &'a Json>) -> Result<Vec<Value>, WritesError> {
     values
         .into_iter()

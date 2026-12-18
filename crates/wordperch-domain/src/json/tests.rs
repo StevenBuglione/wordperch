@@ -33,7 +33,7 @@ fn rules(text: &str) -> Result<Rules, Error> {
 }
 
 #[test]
-fn reads_a_class_as_kotlinx_does() {
+fn reads_a_class_in_the_dialect() {
     let ok = Claim {
         code: "c".into(),
         name: "b".into(),
@@ -56,7 +56,7 @@ fn reads_a_class_as_kotlinx_does() {
 }
 
 #[test]
-fn reads_primitives_as_kotlinx_does() {
+fn reads_primitives_in_the_dialect() {
     let read = rules(r#"{"hours":"0x1p3","days":"1e2","on":"TRUE","id":1.50,"tags":["a	b","\ud800x"]}"#);
     assert_eq!(
         read,
@@ -85,7 +85,7 @@ fn reads_primitives_as_kotlinx_does() {
 }
 
 #[test]
-fn reads_a_map_and_an_element_as_kotlinx_does() {
+fn reads_a_map_and_an_element_in_the_dialect() {
     let map: std::collections::BTreeMap<String, i32> = from_str(r#"{"a":"1","a":2}"#).unwrap_or_default();
     assert_eq!(map.get("a"), Some(&2));
     assert!(from_str::<std::collections::BTreeMap<String, i32>>(r#"{"a":1 "b":2}"#).is_err());
@@ -118,10 +118,10 @@ const fn one() -> i32 {
     1
 }
 
-/// The archive import's reading (`Json { ignoreUnknownKeys = true }`), as the Kotlin server answered each body
-/// (`m10-s8c` lane): read, or refused.
+/// The archive import's reading (unknown keys allowed), with the recorded answer for each body (`m10-s8c` lane):
+/// read, or refused.
 #[test]
-fn skips_unknown_members_as_kotlinx_does() {
+fn skips_unknown_members_and_refuses_the_rest() {
     let open = |text: &str| from_str_ignoring_unknown_keys::<Open>(text);
     for (text, version) in [
         (r#"{"version":"1"}"#, 1),

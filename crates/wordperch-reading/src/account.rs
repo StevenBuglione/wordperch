@@ -1,5 +1,5 @@
-//! What the server keeps for a reader on every device (Kotlin `library/ReaderAccount.kt`, `ReaderAccountStore`):
-//! their settings, what they have here for Settings, Your data, and what the server's AI read for them.
+//! What the server keeps for a reader on every device: their settings, what they have here for Settings, Your data, and
+//! what the server's AI read for them.
 
 use std::collections::{HashMap, HashSet};
 
@@ -14,8 +14,8 @@ const QUIET: &[&str] = &["off", "21-7", "22-7", "23-8"];
 const REMINDER: &[&str] = &["off", "19:00", "20:00", "21:00", "22:00"];
 const LANGUAGES: &[&str] = &["device", "en", "es", "en-XA"];
 
-/// Every setting the server keeps for a reader, its default and the values it accepts, in Kotlin's order (which is
-/// the order of the reply's keys).
+/// Every setting the server keeps for a reader, its default and the values it accepts, in the order of the reply's
+/// keys.
 pub const DEFAULTS: &[(&str, &str, &[&str])] = &[
     ("notify.newBooks", "inbox", ROUTES),
     ("notify.xray", "inbox", ROUTES),
@@ -47,8 +47,7 @@ pub struct Change {
     pub values: Values,
 }
 
-/// A JSON object of strings, in its order; a key named twice keeps its first place and its last value, as Kotlin's
-/// `LinkedHashMap` does.
+/// A JSON object of strings, in its order; a key named twice keeps its first place and its last value.
 #[derive(Debug, Clone)]
 pub struct Values(pub Vec<(String, String)>);
 
@@ -197,7 +196,7 @@ pub fn data(db: &Connection, principal: &str) -> rusqlite::Result<Data> {
     })
 }
 
-/// Kotlin's `kavitaTime`: an ISO instant, else a local date and time read as UTC, else 0
+/// A Kavita time in epoch seconds: an ISO instant, else a local date and time read as UTC, else 0
 /// ([`wordperch_domain::reading::kavita::kavita_time`]).
 pub fn kavita_time(value: &str) -> i64 {
     wordperch_domain::reading::kavita::kavita_time(Some(value))
@@ -273,7 +272,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn kavita_times_read_as_kotlin_reads_them() {
+    fn kavita_times_read_as_instants_or_utc() {
         assert_eq!(kavita_time("1970-01-02T00:00:00Z"), 86_400);
         assert_eq!(kavita_time("1970-01-02T00:00:00.1234567"), 86_400);
         assert_eq!(kavita_time("1970-01-02T01:00:00+01:00"), 86_400);

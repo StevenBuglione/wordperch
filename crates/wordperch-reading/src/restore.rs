@@ -1,11 +1,10 @@
-//! Putting back a reader's archive (Kotlin `ReaderArchiveStore.parse`, `place` and `restore`): the export's
-//! `wordperch.json`, read as kotlinx reads it with `ignoreUnknownKeys`, and what it holds written back for the books
-//! the reader can open here. Nothing already on the server changes.
+//! Putting back a reader's archive: the export's `wordperch.json`, read with unknown keys ignored, and what it holds
+//! written back for the books the reader can open here. Nothing already on the server changes.
 //!
-//! An upload is read as `importArchive` reads it: a ZIP with the JDK's `ZipInputStream` ([`crate::unzip`]), whose
-//! exceptions reach the reader as Kotlin's plain-text 500s ([`Unpacked::Thrown`]); anything else as text, a bad
-//! UTF-8 sequence becoming U+FFFD. The text is read with kotlinx's own reader in `ignoreUnknownKeys` mode
-//! (`wordperch_domain::json`), and anything it refuses is `invalid_archive`.
+//! An upload is read as a ZIP the way the JDK's `ZipInputStream` reads one ([`crate::unzip`]), whose exceptions reach
+//! the reader as plain-text 500s ([`Unpacked::Thrown`]); anything else as text, a bad UTF-8 sequence becoming U+FFFD.
+//! The text is read with the request-body JSON reader with unknown keys ignored (`wordperch_domain::json`), and
+//! anything it refuses is `invalid_archive`.
 
 use std::collections::{HashMap, HashSet};
 
@@ -233,8 +232,8 @@ pub enum Unpacked {
     Text(String),
     /// A ZIP without a `wordperch.json`: `invalid_archive`.
     Missing,
-    /// A ZIP `ZipInputStream` throws on: Kotlin's 500, with the exception's message as plain text, or with no body
-    /// for one without a message.
+    /// A ZIP `ZipInputStream` throws on: a 500, with the exception's message as plain text, or with no body for one
+    /// without a message.
     Thrown(Option<String>),
 }
 
@@ -251,8 +250,7 @@ pub fn unpack(upload: &[u8]) -> Unpacked {
     }
 }
 
-/// `ReaderArchiveStore.parse`: the archive, once kotlinx reads it and its format, version and size are right;
-/// `invalid_archive` if not.
+/// The archive, once the JSON reader reads it and its format, version and size are right; `invalid_archive` if not.
 pub fn parse(text: &str) -> Result<Incoming> {
     let invalid = || Error::Failure("invalid_archive");
     let archive: Incoming = wordperch_domain::json::from_str_ignoring_unknown_keys(text).map_err(|_| invalid())?;
@@ -324,7 +322,7 @@ fn text_of(db: &Connection, edition: &str, href: &str) -> Result<Option<Vec<u16>
     Ok(position::section_text(db, edition, href)?.map(|text| text.encode_utf16().collect()))
 }
 
-/// `hrefs`: the edition's sections, in the order SQLite gives them without an `ORDER BY`, as Kotlin asks.
+/// `hrefs`: the edition's sections, in the order SQLite gives them without an `ORDER BY`.
 fn hrefs(db: &Connection, edition: &str) -> rusqlite::Result<Vec<String>> {
     db.prepare("SELECT href FROM reading_resource WHERE edition_id=?")?
         .query_map([edition], |r| r.get(0))?
@@ -779,7 +777,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn unpack_reads_zips_and_text_as_kotlin_does() {
+    fn unpack_reads_zips_and_text() {
         let json = br#"{"format":"wordperch-reader-archive"}"#.to_vec();
         let entries = vec![
             ("notes/a.md".to_owned(), b"# A".to_vec()),
@@ -822,7 +820,7 @@ mod tests {
     }
 
     #[test]
-    fn parse_reads_as_kotlinx_and_refuses_another_format() {
+    fn parse_reads_leniently_and_refuses_another_format() {
         assert!(parse("{}").is_ok());
         for refused in [
             r#"{"version":2}"#,

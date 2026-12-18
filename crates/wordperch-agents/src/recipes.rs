@@ -1,6 +1,5 @@
-//! The recipes WordPerch builds agent images from (Kotlin `HarnessRecipe`, `HarnessRecipe.imageRecipe`,
-//! `EgressPlans`, #88, #176, #177): the built-in Claude, Codex and OpenCode declarations, the image recipe and tag
-//! each gives, and the hosts each provider's proxy admits.
+//! The recipes WordPerch builds agent images from (#88, #176, #177): the built-in Claude, Codex and OpenCode
+//! declarations, the image recipe and tag each gives, and the hosts each provider's proxy admits.
 
 use std::sync::{Arc, LazyLock};
 
@@ -41,7 +40,7 @@ fn is_256(value: &i64) -> bool {
     *value == 256
 }
 
-/// A provider's harness recipe, written as kotlinx's default `Json` writes it: fields at their default are left out.
+/// A provider's harness recipe as compact JSON: fields at their default are left out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HarnessRecipe {
@@ -67,7 +66,7 @@ pub struct HarnessRecipe {
     pub processes: i64,
 }
 
-/// What one agent program's image is built from (Kotlin `ImageRecipe`).
+/// What one agent program's image is built from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageRecipe {
     pub program: String,
@@ -88,7 +87,7 @@ impl ImageRecipe {
 }
 
 impl HarnessRecipe {
-    /// The recipe as kotlinx writes it, whose digest is the image revision.
+    /// The recipe's compact JSON, whose digest is the image revision.
     pub fn json(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
     }
@@ -143,7 +142,7 @@ fn recipe(program: &str, version: &str, source: &str, sha256: &str, launch: Laun
     }
 }
 
-/// Claude (Kotlin `ClaudeProvider.DECLARATION`).
+/// Claude's declaration.
 pub fn claude() -> Declaration {
     let mut recipe = recipe(
         "claude",
@@ -167,7 +166,7 @@ pub fn claude() -> Declaration {
     }
 }
 
-/// The operator's Codex (Kotlin `CodexProvider.DECLARATION`).
+/// The operator's Codex.
 pub fn codex() -> Declaration {
     let mut recipe = recipe(
         "codex",
@@ -185,7 +184,7 @@ pub fn codex() -> Declaration {
     }
 }
 
-/// Readers' OpenRouter keys through OpenCode (Kotlin `OpenCodeProvider.DECLARATION`).
+/// Readers' OpenRouter keys through OpenCode.
 pub fn open_code() -> Declaration {
     let mut recipe = recipe(
         "opencode",
@@ -207,7 +206,7 @@ pub fn built_in() -> Vec<Declaration> {
     vec![claude(), codex(), open_code()]
 }
 
-/// The programs the owner's status lists (Kotlin `AgentRuntimeProbe.harnesses`): only Claude's for now.
+/// The programs the owner's status lists: only Claude's for now.
 pub fn harnesses() -> Vec<crate::status::Harness> {
     let claude = claude();
     claude
@@ -229,7 +228,7 @@ pub type DeclarationsFn = Arc<dyn Fn() -> Vec<Declaration> + Send + Sync>;
 /// The `network:` hosts granted to a provider's own plugin hooks.
 pub type HookHostsFn = Arc<dyn Fn(&str) -> Vec<String> + Send + Sync>;
 
-/// Which hosts each agent program's proxy admits (Kotlin `EgressPlans`): the provider's declared hosts plus the
+/// Which hosts each agent program's proxy admits: the provider's declared hosts plus the
 /// `network:` hosts granted to that same provider's plugin hooks, and the owner's open web choice.
 #[derive(Clone)]
 pub struct EgressPlans {

@@ -1,6 +1,6 @@
-//! A stand-in for OpenRouter's JSON API on this machine's loopback, in the shapes `tests/integration/router.py`
-//! serves (ported from Kotlin's `StandInRouter`), with the fields the checks before sending read. Every key is
-//! synthetic and built from pieces; nothing reaches the network.
+//! A stand-in for OpenRouter's JSON API on this machine's loopback, in the shapes `tests/integration/router.py` serves,
+//! with the fields the checks before sending read. Every key is synthetic and built from pieces; nothing reaches the
+//! network.
 
 #![allow(dead_code, reason = "each test file uses part of it")]
 

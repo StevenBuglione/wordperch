@@ -1,4 +1,4 @@
-//! Accounts against the real schema: every migration applied in order, as Flyway applies them.
+//! Accounts against the real schema: every migration applied in order, as the server applies them.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
@@ -22,7 +22,7 @@ fn store() -> (tempfile::TempDir, Store) {
             db.execute_batch(migration.sql).unwrap();
         }
     }
-    // Kotlin's Store adds the installation's row when it first opens the database.
+    // The store adds the installation's row when it first opens the database.
     db.execute(
         "INSERT OR IGNORE INTO installation(singleton,id) VALUES (1,'test-installation')",
         [],
@@ -102,7 +102,7 @@ fn claims_once_then_recovers() {
     assert_eq!(audit, ["owner-established", "recovery-completed"]);
 }
 
-/// `wordperch admin claim|recover` (Kotlin `Store.issue`): a code only for the state it fits, which a claim then
+/// `wordperch admin claim|recover`: a code only for the state it fits, which a claim then
 /// redeems, each issue audited; a new code replaces the last and its attempts.
 #[test]
 fn the_command_issues_codes_a_claim_redeems() {
@@ -459,9 +459,9 @@ fn setup_tracks_the_household() {
     assert_eq!(stored, r#"{"skipped":[],"seen":["preview"],"dismissed":false}"#);
 }
 
-/// The Kotlin server's `kavita-key` vector (`tests/fixtures/crypto/vectors.json`, made by `CryptoVectorsTest` with a
-/// throwaway keyset): the installation key and one key sealed in `library_reader` as servers before #91 sealed it.
-fn kotlin_sealed_kavita_key() -> (wordperch_crypto::tink::Aead, serde_json::Value) {
+/// The fixed `kavita-key` vector (`tests/fixtures/crypto/vectors.json`, sealed with a throwaway keyset): the
+/// installation key and one key sealed in `library_reader` as servers before #91 sealed it.
+fn recorded_kavita_key() -> (wordperch_crypto::tink::Aead, serde_json::Value) {
     use base64::Engine as _;
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/crypto/vectors.json");
     let vectors: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
@@ -478,19 +478,19 @@ fn kotlin_sealed_kavita_key() -> (wordperch_crypto::tink::Aead, serde_json::Valu
     (wordperch_crypto::tink::Aead::from_keyset_bytes(&keyset).unwrap(), entry)
 }
 
-/// `Library.moveKeysIntoVault`: a Kotlin-sealed key and a Rust-sealed one move into their readers' vaults, audited
-/// as the server's, with a random link generation in their place; one that doesn't open stays; a second start moves
-/// nothing.
+/// Moving keys into the vault: the recorded vector's sealed key and a freshly sealed one move into their readers'
+/// vaults, audited as the server's, with a random link generation in their place; one that doesn't open stays; a
+/// second start moves nothing.
 #[test]
 fn legacy_kavita_keys_move_into_the_vault_and_unopened_ones_stay() {
     use base64::Engine as _;
     use wordperch_accounts::{Error, kavita, vault};
     let (_dir, store) = store();
     let now = 3_000_000;
-    let (aead, entry) = kotlin_sealed_kavita_key();
+    let (aead, entry) = recorded_kavita_key();
     let context = &entry["context"];
     let connection = context["connection"].as_str().unwrap();
-    let kotlin_sealed = base64::engine::general_purpose::STANDARD
+    let recorded_sealed = base64::engine::general_purpose::STANDARD
         .decode(entry["ciphertext"].as_str().unwrap())
         .unwrap();
     let rust_sealed = aead
@@ -514,7 +514,7 @@ fn legacy_kavita_keys_move_into_the_vault_and_unopened_ones_stay() {
             )?;
             tx.execute("INSERT INTO library_active_source VALUES(1, ?)", [connection])?;
             let reader = "INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES(?,?,?,?,?,1)";
-            tx.execute(reader, params![context["reader"].as_str().unwrap(), connection, context["upstream"].as_str().unwrap(), "ada", kotlin_sealed])?;
+            tx.execute(reader, params![context["reader"].as_str().unwrap(), connection, context["upstream"].as_str().unwrap(), "ada", recorded_sealed])?;
             tx.execute(reader, params!["reader-b", connection, "13", "bea", rust_sealed])?;
             tx.execute(reader, params!["reader-c", connection, "14", "cal", misplaced])?;
             Ok::<_, Error>(())
@@ -539,13 +539,13 @@ fn legacy_kavita_keys_move_into_the_vault_and_unopened_ones_stay() {
             .unwrap()
             .map(|k| k.as_str().to_owned())
     };
-    let kotlin_key = String::from_utf8(
+    let recorded_key = String::from_utf8(
         base64::engine::general_purpose::STANDARD
             .decode(entry["plaintext"].as_str().unwrap())
             .unwrap(),
     )
     .unwrap();
-    assert_eq!(peek("reader-a"), Some(kotlin_key));
+    assert_eq!(peek("reader-a"), Some(recorded_key));
     assert_eq!(peek("reader-b").as_deref(), Some("synthetic-kavita-key-b"));
     for id in ["reader-a", "reader-b"] {
         let (generation, in_vault) = row(id);

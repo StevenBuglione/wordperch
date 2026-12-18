@@ -1,4 +1,4 @@
-//! Invitations that admit a new reader (Kotlin `library/ReaderInvitation.kt`).
+//! Invitations that admit a new reader.
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde::Serialize;
@@ -19,7 +19,7 @@ pub struct Invitation {
     pub expires_at: i64,
 }
 
-/// Kotlin's `Library.invite`: the owner invites the Kavita account `name`.
+/// The owner invites the Kavita account `name`.
 pub fn invite(
     tx: &Transaction<'_>,
     owner_session: Option<&str>,

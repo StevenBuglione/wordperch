@@ -1,5 +1,5 @@
-//! The search of a reader's saved study notes (Kotlin `assistant/VaultSyncAndSearch.kt`'s `searchNotesFts`): their
-//! own notes, ranked by FTS5, and only those inside what they've read.
+//! The search of a reader's saved study notes: their own notes, ranked by FTS5, and only those inside what they've
+//! read.
 
 use rusqlite::Connection;
 use serde::Serialize;

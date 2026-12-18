@@ -1,12 +1,11 @@
-//! The covers on the sign-in wall (Kotlin `library/Showcase.kt`): up to [`SLOTS`] covers readers have opened, kept
-//! under `{assets}/showcase/{connection}` so the wall survives a restart. A slot is `{n}.img` and `{n}.type` and
-//! nothing that names the book: `index.json` maps the first 32 hex digits of the SHA-256 of the book's ID to its slot,
-//! only so one book never takes two slots.
+//! The covers on the sign-in wall: up to [`SLOTS`] covers readers have opened, kept under
+//! `{assets}/showcase/{connection}` so the wall survives a restart. A slot is `{n}.img` and `{n}.type` and nothing that
+//! names the book: `index.json` maps the first 32 hex digits of the SHA-256 of the book's ID to its slot, only so one
+//! book never takes two slots.
 //!
-//! The files are the wall. Every call reads `index.json` again, as Kotlin's `Showcase` came to do once the front door
-//! wrote the wall (N5-1), so a reader of the files and their writer list and serve the same slots. Writes are
-//! Kotlin's: each file goes to a `.slot-*.part` file made only for its owner, then moves into place, and the
-//! index is written last, compact, in the order its entries were added.
+//! The files are the wall. Every call reads `index.json` again, so a reader of the files and their writer list and
+//! serve the same slots. Each file goes to a `.slot-*.part` file made only for its owner, then moves into place, and
+//! the index is written last, compact, in the order its entries were added.
 
 use std::io::Write as _;
 use std::os::unix::fs::OpenOptionsExt as _;
@@ -20,7 +19,7 @@ pub const SLOTS: i32 = 24;
 /// The most one cover may weigh, in bytes.
 pub const MAX_BYTES: usize = 2 * 1024 * 1024;
 
-/// Kotlin's `lock`: one change to a wall at a time in this process.
+/// One change to a wall at a time in this process.
 static LOCK: Mutex<()> = Mutex::new(());
 
 /// One library's wall.
@@ -29,7 +28,7 @@ pub struct Showcase {
     dir: PathBuf,
 }
 
-/// The index as Kotlin's `LinkedHashMap` holds it: hash and slot, in the order they were added.
+/// The index: hash and slot, in the order they were added.
 type Index = Vec<(String, i32)>;
 
 impl Showcase {
@@ -45,7 +44,7 @@ impl Showcase {
     /// already has a slot, or the wall is full.
     ///
     /// # Errors
-    /// A file couldn't be written. The caller ignores it, as Kotlin's `showOnWall` does.
+    /// A file couldn't be written. The caller ignores it.
     pub fn remember(&self, book: &str, content_type: &str, bytes: &[u8]) -> std::io::Result<()> {
         if bytes.is_empty() || bytes.len() > MAX_BYTES || !content_type.starts_with("image/") {
             return Ok(());
@@ -80,8 +79,7 @@ impl Showcase {
     /// either file is missing.
     ///
     /// # Errors
-    /// A file the index lists couldn't be read: the message of the exception Kotlin's `Files.readString` or
-    /// `readAllBytes` throws, which its 500 carries.
+    /// A file the index lists couldn't be read: the message the 500 carries.
     pub fn cover(&self, slot: i32) -> Result<Option<(String, Vec<u8>)>, String> {
         let _held = LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if !self.load().iter().any(|(_, s)| *s == slot) {
@@ -101,8 +99,8 @@ impl Showcase {
         Ok(Some((kind, read(&image)?)))
     }
 
-    /// `load`: the index on disk as kotlinx reads a `Map<String, Int>`, its slots out of range left out; an index
-    /// that can't be read that way (a missing file, text that isn't UTF-8) is an empty wall.
+    /// The index on disk read as a map of text to 32-bit numbers, its slots out of range left out; an index that can't
+    /// be read that way (a missing file, text that isn't UTF-8) is an empty wall.
     fn load(&self) -> Index {
         let Ok(text) = std::fs::read_to_string(self.dir.join("index.json")) else {
             return Vec::new();
@@ -116,8 +114,7 @@ impl Showcase {
             .collect()
     }
 
-    /// Kotlin's `write`: a new `.slot-<n>.part` file beside `name` (owner-only, as `Files.createTempFile` makes it),
-    /// then moved over `name`.
+    /// A new owner-only `.slot-<n>.part` file beside `name`, then moved over `name`.
     fn write(&self, name: &str, bytes: &[u8]) -> std::io::Result<()> {
         let mut random = [0_u8; 8];
         getrandom::fill(&mut random).map_err(std::io::Error::other)?;
@@ -184,7 +181,7 @@ mod tests {
     }
 
     #[test]
-    fn writes_the_index_as_kotlin_does() {
+    fn writes_the_index_compact_in_order() {
         let dir = tempfile::tempdir().unwrap();
         let wall = Showcase::new(dir.path(), "c");
         wall.remember("a", "image/png", &png(1)).unwrap();
@@ -231,7 +228,7 @@ mod tests {
             std::fs::write(folder.join("index.json"), broken).unwrap();
             assert_eq!(wall.slots(), Vec::<i32>::new(), "{broken}");
         }
-        // kotlinx reads a quoted number or an exponent as an `Int`.
+        // A quoted number or an exponent reads as a slot.
         std::fs::write(folder.join("index.json"), r#"{"x":"5","y":1e0}"#).unwrap();
         assert_eq!(wall.slots(), vec![1, 5]);
         std::fs::write(folder.join("5.type"), b"image/\xe2\x82").unwrap();

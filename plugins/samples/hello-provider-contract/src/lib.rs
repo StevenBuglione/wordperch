@@ -1,6 +1,6 @@
-//! Hello Provider's AI provider (#269), Kotlin's `HelloProviderProvider` as a component of the test-only
+//! Hello Provider's AI provider (#269) as a component of the test-only
 //! `provider-plugin` world in `plugins/wit/provider.wit`, so the provider contract kit can run it as it runs the
-//! server's own providers. The server registers no AI provider from a plugin, as in Kotlin, so nothing installs this:
+//! server's own providers. The server registers no AI provider from a plugin, so nothing installs this:
 //! the plugin owners install is `hello-provider`, beside it.
 //!
 //! It reaches nothing but its model, through the world's `provider-model` import.
@@ -11,7 +11,7 @@ mod tests;
 #[allow(
     dead_code,
     unreachable_pub,
-    reason = "the SDK's Kotlin text rules, shared by source: this world can't link the SDK"
+    reason = "the SDK's text rules, shared by source: this world can't link the SDK"
 )]
 #[path = "../../../sdk/rust/src/text.rs"]
 mod text;

@@ -1,4 +1,4 @@
-//! Saved AI conversations (Kotlin `AiThreadStore`, #211), answered as tasks in [`Tasks`].
+//! Saved AI conversations (#211), answered as tasks in [`Tasks`].
 //!
 //! A conversation is one row of `ai_thread` and its messages in `ai_message`. While an answer is being written the
 //! conversation is *writing*: one answer at a time, kept in memory, so a restart forgets it (its task is swept as
@@ -70,7 +70,7 @@ pub struct ReaderAccounts {
 }
 
 impl ReaderAccounts {
-    /// `Library.aiAccounts`: `ids`, the reader's routes, with their default model from their settings.
+    /// `ids`, the reader's routes, with their default model from their settings.
     pub fn read(db: &Connection, reader: &str, ids: Vec<String>) -> Result<Self> {
         let settings_default = Some(preferences::read(db, reader)?.settings.default_model);
         Ok(Self { ids, settings_default })
@@ -321,7 +321,8 @@ impl Threads {
         if favorites.len() > 24 || favorites.iter().enumerate().any(|(i, f)| favorites[..i].contains(f)) {
             return refused;
         }
-        // In order, as Kotlin's `any`: an account that isn't offered is `invalid_ai_thread`, a blank one isn't usable.
+        // In order, to the first refusal: an account that isn't offered is `invalid_ai_thread`, a blank one isn't
+        // usable.
         for favorite in favorites {
             if usable(Some(favorite))?.as_ref() != Some(favorite) {
                 return refused;
@@ -542,7 +543,8 @@ pub fn recent(db: &Connection, reader: &str) -> Result<Vec<ModelChoice>> {
     Ok(out)
 }
 
-/// `messages`: a conversation's first 500 messages, in order. A message Kotlin can't read fails with its exception.
+/// `messages`: a conversation's first 500 messages, in order. A message that can't be read fails with the stored-state
+/// error.
 pub fn messages(db: &Connection, thread: &str) -> Result<Vec<Message>> {
     let mut statement = db.prepare(
         "SELECT id,role,parts,task_id,provider,sent,elapsed_ms,scope,created_at,context FROM ai_message

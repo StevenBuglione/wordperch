@@ -1,4 +1,4 @@
-//! Hello Library's library provider (#269), Kotlin's `HelloLibraryProvider` as a component of the test-only
+//! Hello Library's library provider (#269) as a component of the test-only
 //! `library-plugin` world in `plugins/wit/library-provider.wit`. It is the #94 spike's guest
 //! (`plugins/wasm-samples/hello-library/guest`) with its JSON ABI replaced by the world's typed records, so the library
 //! contract kit can run it the way it runs Kavita. The server opens no library from a plugin yet (#209), so nothing

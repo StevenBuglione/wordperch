@@ -1,7 +1,6 @@
-//! The Hello Provider contract component passes the AI provider contract as a WebAssembly provider (Kotlin
-//! `HelloProviderContractTest` with its `StandInModel`), on the plugin host's engine. The server registers no AI provider
-//! from a plugin, as in Kotlin (#191), so the adapter from the test-only `provider-plugin` world to the kit's
-//! `Provider` lives here, beside the stand-in model the world imports.
+//! The Hello Provider contract component passes the AI provider contract as a WebAssembly provider, on the plugin
+//! host's engine. The server registers no AI provider from a plugin (#191), so the adapter from the test-only
+//! `provider-plugin` world to the kit's `Provider` lives here, beside the stand-in model the world imports.
 //!
 //! Each task runs on a fresh instance, so a task dropped mid-call (the contract's cancellation) takes its instance with
 //! it and the next one starts clean.
@@ -37,7 +36,7 @@ const MODEL: &str = "first-sentence-1";
 /// The most one task may take before the adapter gives up on it.
 const TASK_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Kotlin's `StandInModel`: the first sentence of the passage, which can also go offline, stall, drop a reply or
+/// The stand-in model: the first sentence of the passage, which can also go offline, stall, drop a reply or
 /// answer with a quote that isn't in the passage. It counts what reached it.
 #[derive(Debug, Default)]
 struct StandIn {
@@ -199,7 +198,7 @@ impl Provider for WasmProvider {
     }
 }
 
-/// A wire code as Kotlin's `ProviderProblem.fromWire` reads it; an unknown one is a contract failure.
+/// A wire code as the contract's problem; an unknown one is a contract failure.
 fn problem(wire: &str) -> Problem {
     use Problem::{
         Account, Cancelled, Credit, Failed, OutcomeUnknown, Quota, SignInCodeFormat, SignInFailed, SignInSetting,
@@ -344,7 +343,7 @@ fn placeholder() -> Declaration {
     }
 }
 
-/// The component on its stand-in model, steered as Kotlin's subject steers it.
+/// The component on its stand-in model, steered as the contract's subject.
 struct Hello {
     provider: WasmProvider,
     model: Arc<StandIn>,
@@ -409,7 +408,7 @@ async fn open() -> Arc<dyn Subject> {
 
 wordperch_testkit::provider_contract!(open);
 
-/// What the contract can't see from outside (Kotlin `HelloProviderFailureTest`): an unreachable model is unavailable
+/// What the contract can't see from outside : an unreachable model is unavailable
 /// and repeats no passage.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_unreachable_model_is_unavailable_and_repeats_no_passage() {

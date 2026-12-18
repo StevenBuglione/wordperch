@@ -1,11 +1,11 @@
-//! Shared reading between a reader's phone or browser and their paired TV (`reading/SharedReading.kt`): one session per
+//! Shared reading between a reader's phone or browser and their paired TV: one session per
 //! TV, which one side writes at a time under a 30-second lease. Each numbered command moves the session on by one
 //! revision and is kept as a receipt, so a retry is answered as before. Pausing, offering the other side the session,
 //! finishing a section and turning to the next save the reader's place; a stretch watched long enough while playing
 //! counts as read.
 //!
-//! The decisions are here; the caller reads and writes the rows, and does the reads a decision needs, in Kotlin's
-//! order, through [`SharedBook`]. Pinned by `tests/fixtures/reading-rules/shared.json`.
+//! The decisions are here; the caller reads and writes the rows, and does the reads a decision needs, in the order the
+//! decision asks for them, through [`SharedBook`]. Pinned by `tests/fixtures/reading-rules/shared.json`.
 
 use std::fmt::Write as _;
 
@@ -105,8 +105,8 @@ impl Command {
             && self.wpm.is_none_or(|wpm| (60..=2400).contains(&wpm))
     }
 
-    /// The command as its receipt keeps it: Kotlin's plain `Json.encodeToString`, fields in declaration order and the
-    /// optional ones left out when they are null.
+    /// The command as its receipt keeps it: compact JSON, fields in declaration order and the optional ones left out
+    /// when they are null.
     pub fn payload(&self) -> String {
         let mut out = format!(
             "{{\"epoch\":{},\"revision\":{},\"operationId\":{},\"action\":{}",
@@ -129,7 +129,7 @@ impl Command {
     }
 }
 
-/// Kotlin's `uuidFormat`: lower-case hexadecimal in the 8-4-4-4-12 groups.
+/// A UUID as WordPerch writes one: lower-case hexadecimal in the 8-4-4-4-12 groups.
 pub fn is_uuid(text: &str) -> bool {
     text.len() == 36
         && text.bytes().enumerate().all(|(i, b)| {
@@ -141,7 +141,7 @@ pub fn is_uuid(text: &str) -> bool {
         })
 }
 
-/// A JSON string as kotlinx.serialization writes it.
+/// A JSON string as the receipt writes it.
 fn quoted(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     out.push('"');
@@ -181,7 +181,7 @@ pub struct Receipt {
     pub revision: i32,
 }
 
-/// What a command decision reads, asked only when Kotlin asks and in its order.
+/// What a command decision reads, asked only when the decision needs it and in its order.
 pub trait SharedBook {
     type Error: From<Failure>;
     /// `sharedWriterActive || soloWriterActive`: another shared session of the reader plays, or their evidence writer

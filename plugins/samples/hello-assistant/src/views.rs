@@ -1,8 +1,8 @@
-//! What Hello Assistant adds to WordPerch's screens (Kotlin's `HelloAssistantViews`): a page in Settings → Plugins, a
+//! What Hello Assistant adds to WordPerch's screens: a page in Settings → Plugins, a
 //! card on a book's Details and a sheet in the reader's More menu. Each is a tree of the view catalog's parts, which
 //! the apps draw with their own components. A switch, choice or button names one of its view's actions; the server
 //! runs that action here, for the reader who asked, and shows the tree it returns. Each reader's choices are kept
-//! apart in reader storage, under `reader/<their id>/` (`reader/owner/` for the owner), the rows Kotlin's wrote.
+//! apart in reader storage, under `reader/<their id>/` (`reader/owner/` for the owner).
 
 use wordperch_plugin::{ChoiceOption, TextStyle, ViewAction, ViewNode, ViewRequest, reader_storage};
 
@@ -122,14 +122,14 @@ fn sheet(request: &ViewRequest) -> Result<Option<ViewNode>, String> {
     )))
 }
 
-/// The chapter open in the reader: `review/<book>/<the href's Java hash code in hex>`, Kotlin's key.
+/// The chapter open in the reader: `review/<book>/<the href's Java `String.hashCode` in hex>`.
 fn place(request: &ViewRequest) -> Option<String> {
     let book = request.book_id.as_deref()?;
     let chapter = request.href.as_deref()?;
     Some(format!("review/{book}/{:x}", java_hash(chapter)))
 }
 
-/// Java's `String.hashCode()` read as unsigned, as Kotlin's `hashCode().toUInt()` is.
+/// Java's `String.hashCode()` read as an unsigned 32-bit number.
 pub(crate) fn java_hash(text: &str) -> u32 {
     text.encode_utf16()
         .fold(0i32, |hash, unit| hash.wrapping_mul(31).wrapping_add(i32::from(unit)))
@@ -202,7 +202,7 @@ mod tests {
         .expect("acted");
         assert_eq!(selected(&host), "searching", "an unknown value changes nothing");
 
-        // The rows Kotlin's plugin wrote, so either reads the other's.
+        // The rows the plugin writes, in their fixed layout.
         let rows = host.storage();
         assert_eq!(rows[&format!("reader/{ADA}/summaries")], "true");
         assert_eq!(rows[&format!("reader/{ADA}/depth")], "searching");
@@ -249,7 +249,7 @@ mod tests {
     }
 
     #[test]
-    fn the_trees_are_kotlins() {
+    fn the_trees_are_as_designed() {
         let host = host();
         let page = host.render(SETTINGS, request(ADA)).expect("rendered").expect("a page");
         assert_eq!(

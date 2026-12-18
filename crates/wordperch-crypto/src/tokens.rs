@@ -1,4 +1,4 @@
-//! Token verifiers, digests, HMAC signatures and random tokens, each as the Kotlin server derives it.
+//! Token verifiers, digests, HMAC signatures and random tokens, each in the form the database stores.
 //!
 //! Every bearer secret the server keeps (session tokens, API keys, agent tokens, display pairing codes and proofs,
 //! invitation and recovery codes, reading app passwords, OpenID Connect state) is stored only as its [`verifier`]: the
@@ -25,7 +25,7 @@ pub const PAIRING_ALPHABET: &[u8; 28] = b"23456789BCDFGHJKMNPQRSTVWXYZ";
 /// The length of a display pairing code.
 pub const PAIRING_CODE_LENGTH: usize = 8;
 
-/// The stored verifier of a bearer token: SHA-256 of its UTF-8 bytes (`install/Installation.kt` `verifier`).
+/// The stored verifier of a bearer token: SHA-256 of its UTF-8 bytes.
 ///
 /// Used for `reader_session`, `admin_session`, `display_pairing` codes and proofs, `display_device` tokens,
 /// `api_key`, `agent_token`, `reading_app_password`, reader invitations, checkpoint recovery codes, the OpenID Connect
@@ -34,7 +34,7 @@ pub fn verifier(token: &str) -> [u8; 32] {
     Sha256::digest(token.as_bytes()).into()
 }
 
-/// Whether `token` matches a stored verifier, compared in constant time as Kotlin's `MessageDigest.isEqual` does.
+/// Whether `token` matches a stored verifier, compared in constant time.
 pub fn verifier_matches(token: &str, stored: &[u8]) -> bool {
     verifier(token).ct_eq(stored).into()
 }
@@ -96,7 +96,7 @@ pub fn pkce_challenge(verifier: &str) -> String {
 }
 
 /// The name of a reader's own folder under the Markdown automation root: the first 16 lowercase hex characters of the
-/// SHA-256 of their principal ID (`MarkdownTarget.folder` in `Targets.kt`).
+/// SHA-256 of their principal ID.
 pub fn automation_folder(principal: &str) -> String {
     let mut name = to_hex(&Sha256::digest(principal.as_bytes()));
     name.truncate(16);
@@ -111,7 +111,7 @@ pub fn plugin_key_id(public_key: &[u8]) -> String {
     name
 }
 
-/// Lowercase hex, as Kotlin's `toHexString()` and `HexFormat.of().formatHex` write it.
+/// Lowercase hex.
 pub fn to_hex(bytes: &[u8]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
     let mut out = String::with_capacity(bytes.len() * 2);

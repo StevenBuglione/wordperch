@@ -96,7 +96,7 @@ pub(crate) fn volume(spec: &Value) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// A harness recipe with Kotlin's defaults for what it leaves out.
+/// A harness recipe with the defaults for what it leaves out.
 pub(crate) fn recipe(program: &str, version: &str, source: &str, sha256: &str, launch: LaunchMode) -> HarnessRecipe {
     HarnessRecipe {
         program: program.into(),

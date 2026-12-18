@@ -1,4 +1,4 @@
-//! Kavita passes the library provider contract (Kotlin `KavitaLibraryProviderTest`) against a stand-in Kavita on
+//! Kavita passes the library provider contract against a stand-in Kavita on
 //! loopback serving the contract's library through Kavita's own API.
 #![allow(clippy::expect_used, reason = "tests fail by panicking")]
 

@@ -1,6 +1,6 @@
-//! Reading while the library is down (Kotlin `library/OfflineCopies.kt`, #93): which books each reader may still open.
-//! A book the library confirmed a reader may read stays readable for [`GRACE_SECONDS`] while it can't be asked.
-//! The originals kept for them (`offline_original`) stay under the owner's size cap: the least recently read go first.
+//! Reading while the library is down (#93): which books each reader may still open. A book the library confirmed a
+//! reader may read stays readable for [`GRACE_SECONDS`] while it can't be asked. The originals kept for them
+//! (`offline_original`) stay under the owner's size cap: the least recently read go first.
 
 use std::path::Path;
 
@@ -69,7 +69,8 @@ fn is_file(path: &Path) -> bool {
 }
 
 /// The newest prepared copy of `work` whose original is still on disk, as (edition, digest, text version): one this
-/// server reads the pages of before a `wp-pdf-text-1` edition, whose pages only the Kotlin server read (#266).
+/// server reads the pages of before a `wp-pdf-text-1` edition, an older text version whose pages it doesn't read
+/// (#266).
 pub fn copy(db: &Connection, work: &str, originals: &Path) -> rusqlite::Result<Option<(String, String, String)>> {
     let mut statement = db.prepare(
         "SELECT e.id,e.source_sha256,e.text_version FROM reading_edition e

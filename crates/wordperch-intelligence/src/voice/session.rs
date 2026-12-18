@@ -1,4 +1,4 @@
-//! One reader's live session, from its passage to its end (Kotlin `VoiceSocket`), over a socket the caller runs.
+//! One reader's live session, from its passage to its end, over a socket the caller runs.
 //!
 //! - `{"type":"listen"}` opens one listening window. Only then is the reader's speech, binary frames of 24 kHz 16-bit
 //!   mono PCM, passed on; the window closes when their words are heard in full, on `cancel`, or after
@@ -6,7 +6,7 @@
 //! - `text`, `cancel`, `replies` and `end` do what they say. The session sends `connected`, `heard`, `answer`, the
 //!   voice's speech as binary frames while replies are spoken, then `dropped` with a reason, and `ended`.
 //!
-//! Times are whole seconds, as Kotlin's `System.nanoTime() / 1e9`.
+//! Times are whole seconds of a monotonic clock.
 
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
@@ -26,7 +26,7 @@ use crate::tasks::store::{Handle, Start, Tasks};
 const DROPPED: &str = "ChatGPT's voice stopped. Tap Reconnect to try again.";
 const NOT_STARTED: &str = "ChatGPT's voice can't start on this server right now. Try again later.";
 const LIMIT: &str = "You've reached your AI limit for now.";
-/// Kotlin's close codes: `VIOLATED_POLICY`, `NORMAL` and, for a failure of the server's own, `INTERNAL_ERROR`.
+/// WebSocket close codes: policy violation, normal and, for a failure of the server's own, internal error.
 pub const POLICY: u16 = 1008;
 pub const NORMAL: u16 = 1000;
 pub const INTERNAL: u16 = 1011;
@@ -156,7 +156,7 @@ pub async fn talk(talk: Talk, socket: &mut Socket) {
     socket.send(Outgoing::Close(NORMAL, "ended".into())).await;
 }
 
-/// The receipt, written just before the voice starts (`LedgerReceipt.sending`): `None` once the session was refused.
+/// The receipt, written just before the voice starts: `None` once the session was refused.
 async fn receipt(talk: &Talk, socket: &Socket) -> Option<String> {
     let Ok(id) = wordperch_accounts::uuid() else {
         socket.send(Outgoing::Close(INTERNAL, String::new())).await;

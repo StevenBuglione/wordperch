@@ -41,7 +41,7 @@ pub async fn bundled(runtime: &AgentRuntime, program: &str, what: &str) -> Resul
     }
 }
 
-/// The image that prepares a reader's new volume (Kotlin `PrepareImage`, #175): only the volume helper at
+/// The image that prepares a reader's new volume (#175): only the volume helper at
 /// `/bin/sh`, `FROM scratch`. That program is not a shell: it runs the sandbox's one fixed ownership step.
 pub async fn build_prepare_image(runtime: &AgentRuntime, bytes: &[u8]) -> Result<String, Error> {
     let digest = crate::sha256(bytes);

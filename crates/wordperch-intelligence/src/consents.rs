@@ -1,6 +1,6 @@
 //! Each reader's one-time consent to a provider that sends their passages off this server through their own key, with
-//! their spend bounds (Kotlin `providers/SpendConsents.kt`): the consent screen's terms, accepting, changing and
-//! withdrawing, and the spend the reader's own totals show.
+//! their spend bounds: the consent screen's terms, accepting, changing and withdrawing, and the spend the reader's own
+//! totals show.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};

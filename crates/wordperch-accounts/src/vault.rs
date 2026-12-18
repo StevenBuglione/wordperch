@@ -1,5 +1,5 @@
-//! The credential vault's SQL (Kotlin `vault/CredentialVault.kt` `link` and `peek`) around the primitives in
-//! `wordperch_crypto::vault`: each reader's data key, wrapped by the installation key, seals their secrets.
+//! The credential vault's SQL (linking and peeking at secrets) around the primitives in `wordperch_crypto::vault`:
+//! each reader's data key, wrapped by the installation key, seals their secrets.
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tink::Aead;
@@ -11,7 +11,7 @@ use crate::{Error, Result};
 
 const MAX_SECRET: usize = 8192;
 
-/// A slot a reader keeps one secret in (Kotlin `VaultSlot`).
+/// A slot a reader keeps one secret in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Slot {
     pub kind: &'static str,
@@ -151,7 +151,7 @@ fn data_key(tx: &Transaction<'_>, aead: &Aead, principal: &str, now: i64) -> Res
     Ok(key)
 }
 
-/// Kotlin's `link`: the secret sealed in `slot` with `label`, a new handle or the one there, and the audit row.
+/// Links a secret: sealed in `slot` with `label`, a new handle or the one there, and the audit row.
 pub fn link_labelled(
     tx: &Transaction<'_>,
     aead: &Aead,
@@ -164,8 +164,7 @@ pub fn link_labelled(
     link_as(tx, aead, principal, (slot, secret, label), "reader", now)
 }
 
-/// Kotlin's `link(..., actor = "server")`: [`link`] audited as the server's, for the keys the server moves itself
-/// (`Library.moveKeysIntoVault`).
+/// [`link`] audited as the server's, for the keys the server moves into the vault itself.
 pub fn link_by_server(
     tx: &Transaction<'_>,
     aead: &Aead,
@@ -177,7 +176,7 @@ pub fn link_by_server(
     link_as(tx, aead, principal, (slot, secret, None), "server", now)
 }
 
-/// Compare-and-swap (Kotlin `replaceIf`, #170, #175): replaces `principal`'s secret in `slot` with `secret` only
+/// Compare-and-swap (#170, #175): replaces `principal`'s secret in `slot` with `secret` only
 /// while it is still exactly `expected` and usable, in the caller's transaction, audited as the server's. Returns
 /// whether it did. A sign-in, a removal or a refusal recorded since `expected` was read wins.
 pub fn replace_if(

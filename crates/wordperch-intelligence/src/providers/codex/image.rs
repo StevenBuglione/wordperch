@@ -1,6 +1,6 @@
-//! Codex's image (Kotlin `CodexImage`, `AgentImages.codexPlan` and `codexQualification`, #170): the unmodified
-//! static program from `OpenAI`'s release archive the owner placed at `WORDPERCH_CODEX_ARCHIVE`, the answer schema, a
-//! trust store and a user entry; and the check a new image must pass before it goes live.
+//! Codex's image and its qualification (#170): the unmodified static program from `OpenAI`'s release archive the owner
+//! placed at `WORDPERCH_CODEX_ARCHIVE`, the answer schema, a trust store and a user entry; and the check a new image
+//! must pass before it goes live.
 
 use std::io::Read as _;
 use std::path::PathBuf;
@@ -89,9 +89,9 @@ fn setting(env: &Env, name: &str) -> Option<String> {
     env(name).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
 }
 
-/// Codex's plan (Kotlin `AgentImages.codexPlan`): it waits until the owner places `OpenAI`'s archive on the server;
-/// then the program goes into the image unmodified, with the trust store at `WORDPERCH_CODEX_TRUST_STORE` (by
-/// default the system's). `None` only if the recipe could not name an image, which a pinned recipe never does.
+/// Codex's plan: it waits until the owner places `OpenAI`'s archive on the server; then the program goes into the image
+/// unmodified, with the trust store at `WORDPERCH_CODEX_TRUST_STORE` (by default the system's). `None` only if the
+/// recipe could not name an image, which a pinned recipe never does.
 pub fn plan(runtime: &AgentRuntime, env: &Env, hosting: &Hosting) -> Option<HarnessPlan> {
     let recipe = wordperch_agents::recipes::codex().recipe?.image_recipe().ok()?;
     let Some(archive) = setting(env, "WORDPERCH_CODEX_ARCHIVE") else {

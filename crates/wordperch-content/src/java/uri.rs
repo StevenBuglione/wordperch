@@ -11,7 +11,7 @@
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
     clippy::cast_sign_loss,
-    reason = "a port of JVM arithmetic: Java's narrowing casts wrap and truncate exactly as `as` does"
+    reason = "the format's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
 )]
 
 use super::chars::hex_digit;

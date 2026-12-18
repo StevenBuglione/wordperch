@@ -1,5 +1,6 @@
-//! The pieces of Java's regular expressions and Kotlin's string functions the reader's scope is read with, over
-//! UTF-16 code units: character classes by code point, `\b`, `$`, and trimming and searching as `String` does.
+//! The pieces of Java regular-expression semantics and the string functions the reader's scope is read with, over
+//! UTF-16 code units: character classes by code point, `\b`, `$`, and trimming and searching as `java.lang.String`
+//! does.
 
 use unicode_general_category::{GeneralCategory as G, get_general_category};
 
@@ -135,7 +136,7 @@ pub(crate) fn ascii_ci_at(text: &[u16], i: usize, word: &str) -> bool {
     })
 }
 
-/// Kotlin's `trim()`: the range of `text` without `Char.isWhitespace()` units at either end.
+/// The range of `text` without whitespace units ([`utf16::is_whitespace`]) at either end.
 pub(crate) fn trimmed(text: &[u16]) -> (usize, usize) {
     let start = text.iter().position(|&u| !unit_is_whitespace(u)).unwrap_or(text.len());
     let end = text
@@ -145,13 +146,13 @@ pub(crate) fn trimmed(text: &[u16]) -> (usize, usize) {
     (start, end.max(start))
 }
 
-/// Kotlin's `trim()`.
+/// `text` without whitespace units ([`utf16::is_whitespace`]) at either end.
 pub(crate) fn trim(text: &[u16]) -> &[u16] {
     let (start, end) = trimmed(text);
     &text[start..end]
 }
 
-/// Kotlin's `trimEnd()`.
+/// `text` without whitespace units ([`utf16::is_whitespace`]) at its end.
 pub(crate) fn trim_end(text: &[u16]) -> &[u16] {
     let end = text.iter().rposition(|&u| !unit_is_whitespace(u)).map_or(0, |i| i + 1);
     &text[..end]
@@ -175,12 +176,12 @@ pub(crate) fn is(text: &[u16], word: &str) -> bool {
     text.iter().copied().eq(word.encode_utf16())
 }
 
-/// Text from UTF-16 units, as the JVM writes it out (half a surrogate pair as `?`).
+/// Text from UTF-16 units, with half a surrogate pair written as `?` ([`utf16::from_units`]).
 pub(crate) fn string(units: &[u16]) -> String {
     utf16::from_units(units)
 }
 
-/// A count or offset as Kotlin's `Int`.
+/// A count or offset as a 32-bit signed integer, as the wire carries it.
 pub(crate) fn int(n: usize) -> i32 {
     i32::try_from(n).unwrap_or(i32::MAX)
 }
@@ -195,7 +196,7 @@ pub(crate) fn unit_is_upper(unit: u16) -> bool {
     char::from_u32(u32::from(unit)).is_some_and(char::is_uppercase)
 }
 
-/// Kotlin's `lowercase()` (`toLowerCase(Locale.ROOT)`), final sigma included.
+/// Lower case as `String.toLowerCase(Locale.ROOT)` gives it, final sigma included.
 pub(crate) fn lower(text: &[u16]) -> Vec<u16> {
     match String::from_utf16(text) {
         Ok(s) => u(&s.to_lowercase()),
@@ -274,7 +275,7 @@ pub(crate) fn squeeze(text: &[u16]) -> Vec<u16> {
     out
 }
 
-/// Kotlin's `Char.isISOControl()` on a unit.
+/// Whether a unit is an ISO control character (U+0000 to U+001F, U+007F to U+009F).
 pub(crate) fn unit_is_control(unit: u16) -> bool {
     unit < 0x20 || (0x7F..=0x9F).contains(&unit)
 }
@@ -297,7 +298,7 @@ pub(crate) fn join(parts: &[&[u16]], sep: &str) -> Vec<u16> {
     out
 }
 
-/// A Kotlin `Double.roundToInt()` of a non-negative ratio: half rounds up.
+/// A non-negative ratio rounded to the nearest integer (`Math.round`): half rounds up.
 pub(crate) fn round(value: f64) -> usize {
     #[allow(
         clippy::cast_possible_truncation,

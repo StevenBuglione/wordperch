@@ -1,16 +1,16 @@
-//! The WebAssembly twin of `plugins/testing/boundary-lab` (#269, limits from #106). It holds only `network:127.0.0.1`,
-//! tries what it may not do, and reports each outcome in `GET probe/{port}` under the JAR's names: the status an
-//! allowed request got, or the class of the exception Kotlin's plugin context threw. `GET owner` is the owner's.
+//! A test plugin that probes the host's boundaries (#269, limits from #106). It holds only `network:127.0.0.1`,
+//! tries what it may not do, and reports each outcome in `GET probe/{port}` under a fixed name: the status an
+//! allowed request got, or the name of the refusal. `GET owner` is the owner's.
 //!
 //! What can't be tried in a component is judged instead, with the same answer:
 //!
-//! - A metadata source needs `library:read`. The JAR offers one and catches the refusal; the Rust host would not start
+//! - A metadata source needs `library:read`. Offering one would be refused, and the host would not start
 //!   a plugin listing a refused contribution, so this one checks it against its own `plugin.json` (the owner approves
 //!   exactly those permissions) with the server's rules and leaves it out.
 //! - Storage needs `storage`. An import the owner didn't grant traps in a component, which would fail the whole call,
 //!   so this one doesn't call it without the permission.
 //!
-//! HTTP refusals come back as `http-error`s and are named as Kotlin's exceptions: an ungranted host is
+//! HTTP refusals come back as `http-error`s and are named by kind: an ungranted host is
 //! `PermissionDenied`, any other refused request (not https, credentials, too large to send) is
 //! `IllegalArgumentException`, and an answer over 4 MiB is `IllegalStateException`.
 
@@ -28,12 +28,12 @@ fn manifest() -> Result<Manifest, String> {
     Manifest::parse(include_str!("../plugin.json"))
 }
 
-/// The metadata source the JAR tries to add without `library:read`.
+/// The metadata source it would add without `library:read`.
 fn metadata_source() -> Contributions {
     Contributions::default().metadata_source("lab", "Lab")
 }
 
-/// The JAR's name for what became of a request.
+/// The name for what became of a request.
 fn outcome(result: Result<HttpResult, HttpError>) -> String {
     match result {
         Ok(answer) => format!("status {}", answer.status),
@@ -124,8 +124,8 @@ mod tests {
 
     use super::BoundaryLab;
 
-    /// What a production server answers: plain http is refused even to 127.0.0.1, so nothing is sent. Kotlin's server
-    /// outside its tests answers the same.
+    /// What a production server answers: plain http is refused even to 127.0.0.1, so nothing is sent. Only a test
+    /// host lets it through.
     #[test]
     fn on_a_server_without_test_loopback_every_request_is_refused_before_it_is_sent() {
         let host = TestHost::<BoundaryLab>::new(include_str!("../plugin.json"));

@@ -1,4 +1,4 @@
-//! The reader's export against the real schema: every migration applied in order, as Flyway applies them.
+//! The reader's export against the real schema, every migration applied in order.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"
@@ -56,7 +56,7 @@ fn choices_are_checked_and_the_folder_cleaned() {
     let cleaned = options(json!({"folder": "  My/Notes:\t*here*\\ ..."}))
         .checked()
         .unwrap();
-    // Kotlin trims spaces before dots, so the space before the dots stays.
+    // Only spaces before the dots are trimmed, so the space before the dots stays.
     assert_eq!(cleaned.folder, "My Notes here \\ ");
     assert_eq!(options(json!({"folder": "..."})).checked().unwrap().folder, "WordPerch");
     assert_eq!(
@@ -74,7 +74,7 @@ fn choices_are_checked_and_the_folder_cleaned() {
 }
 
 #[test]
-fn file_names_and_tags_follow_kotlin() {
+fn file_names_and_tags_are_cleaned() {
     assert_eq!(file_name("A #Tale: of [Two] Cities?"), "A Tale of Two Cities");
     assert_eq!(file_name("..."), "Untitled");
     assert_eq!(file_name(&"x".repeat(90)).len(), 80);
@@ -87,7 +87,7 @@ fn file_names_and_tags_follow_kotlin() {
 }
 
 #[test]
-fn pretty_matches_kotlinx() {
+fn pretty_prints_with_four_spaces() {
     let value = json!({"a": [], "b": {}, "c": null, "d": [1, {"e": "f\u{1}"}]});
     assert_eq!(
         pretty(&value).unwrap(),
@@ -151,7 +151,7 @@ fn an_empty_account_exports_every_file() {
 }
 
 #[test]
-fn notes_export_as_kotlin_writes_them() {
+fn notes_export_as_markdown_and_json() {
     let (_dir, store) = store();
     store
         .write(|db| {

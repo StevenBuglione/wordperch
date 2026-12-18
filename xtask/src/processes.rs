@@ -1,4 +1,4 @@
-//! No AI agent program can start outside the sandbox (#154; Kotlin's `NoHostProcessTest`, #268). The workspace's
+//! No AI agent program can start outside the sandbox (#154, #268). The workspace's
 //! shipped sources hold no process launcher except the one that starts a fixed WordPerch program: the content helper
 //! (`wordperch-content/src/helper.rs`). `wordperch-agents`
 //! holds none: it runs every program as a container through the engine's API, whose gate refuses a weakened sandbox.

@@ -1,7 +1,6 @@
-//! Codex App Server's experimental realtime voice, over its JSON-RPC standard input and output (Kotlin
-//! `CodexRealtime`, Codex 0.177.4, `codex-rs/app-server-protocol` v2 `realtime.rs`). App Server keeps the connection
-//! to `OpenAI` itself (`transport: websocket`), inside the sandbox, so the device never talks to `OpenAI` and no
-//! WebRTC is involved.
+//! Codex App Server's experimental realtime voice, over its JSON-RPC standard input and output (Codex 0.177.4,
+//! `codex-rs/app-server-protocol` v2 `realtime.rs`). App Server keeps the connection to `OpenAI` itself
+//! (`transport: websocket`), inside the sandbox, so the device never talks to `OpenAI` and no WebRTC is involved.
 //!
 //! The thread is ephemeral and read-only, with no tools, no startup context and no model fallback. Handoffs are left
 //! to this client, which never makes one, so the voice never starts a Codex turn. The only context is the passage.
@@ -34,8 +33,7 @@ pub const PROMPT: &str = "You are WordPerch's reading companion, talking with th
 Answer from that passage only, briefly and in the reader's language. If the passage doesn't say, say so. Never take \
 actions, hand off, or claim to have done anything. No greeting or follow-up question unless asked.";
 
-/// The arguments that start App Server in Codex's sandbox: standard input and output only, sign-in from the volume
-/// (`CodexRealtimeProcess.arguments`).
+/// The arguments that start App Server in Codex's sandbox: standard input and output only, sign-in from the volume.
 pub fn arguments() -> Vec<String> {
     [
         "-c",
@@ -200,7 +198,7 @@ impl Realtime {
     }
 
     /// Appends the reader's speech: 24 kHz 16-bit mono PCM, 2 to [`MAX_CHUNK`] bytes, an even number. A chunk of any
-    /// other size is refused, as Kotlin's `require` refuses it: whether it was taken.
+    /// other size is refused: whether it was taken.
     pub async fn audio(&self, pcm: &[u8]) -> bool {
         if !(2..=MAX_CHUNK).contains(&pcm.len()) || !pcm.len().is_multiple_of(2) {
             return false;
@@ -370,7 +368,7 @@ impl Shared {
             (Pending::Call(reply), Some(failure)) => {
                 let _ = reply.send(Err(failure));
             }
-            // Kotlin classifies the failure's message again, `PROBLEM: detail`.
+            // The failure's message is classified again, `PROBLEM: detail`.
             (Pending::Notice, Some(failure)) => self.fail(classify(&failure.to_string())),
             (Pending::Notice, None) => {}
         }
@@ -436,7 +434,7 @@ fn decode(data: &str) -> Option<Vec<u8>> {
     JAVA.decode(data).ok()
 }
 
-/// `(this as? JsonPrimitive)?.contentOrNull`: a string, number or boolean as its text; null or anything else `None`.
+/// A primitive's content: a string, number or boolean as its text; null or anything else `None`.
 pub fn primitive(value: Option<&Value>) -> Option<String> {
     match value? {
         Value::String(s) => Some(s.clone()),
@@ -451,7 +449,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn primitives_read_as_kotlin_reads_them() {
+    fn primitives_read_as_their_literal_text() {
         assert_eq!(primitive(Some(&json!("a"))), Some("a".into()));
         assert_eq!(primitive(Some(&json!(5))), Some("5".into()));
         assert_eq!(primitive(Some(&json!(true))), Some("true".into()));

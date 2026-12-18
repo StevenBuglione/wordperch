@@ -1,5 +1,4 @@
-//! A reader's model settings (`IntelligencePreferences` in `ai_preference`), read and written as Kotlin's
-//! `Intelligence.preferences` and `favorChatModels` do: read strictly (`Json.decodeFromString`), an acceptance of
+//! A reader's model settings (`IntelligencePreferences` in `ai_preference`), read strictly, an acceptance of
 //! OpenRouter's free-model terms older than their wording dropped, written with defaults left out.
 
 use rusqlite::{Connection, OptionalExtension as _};
@@ -27,10 +26,7 @@ const fn yes() -> bool {
 /// `IntelligencePreferences`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "the reader's switches, as Kotlin keeps them"
-)]
+#[allow(clippy::struct_excessive_bools, reason = "the reader's switches, as they are stored")]
 pub struct Preferences {
     #[serde(default = "auto")]
     pub default_model: String,
@@ -110,7 +106,7 @@ pub struct Stored {
     pub settings: Preferences,
 }
 
-/// `Intelligence.preferences`. Settings Kotlin can't read fail with its exception.
+/// The reader's settings. Settings that can't be read fail with the stored-state error the route answers with.
 pub fn read(db: &Connection, reader: &str) -> Result<Stored> {
     let row: Option<(i64, String)> = db
         .query_row(

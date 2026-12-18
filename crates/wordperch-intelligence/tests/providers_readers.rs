@@ -1,6 +1,6 @@
-//! Core's policy for readers' own accounts (`ReaderProviders`), with a scripted provider: sign-ins and QR handoffs
-//! for one reader only, one task per reader, Stop, and the receipt settled by how a task ended. Kotlin's
-//! `ReaderProvidersTest` is the reference. Nothing runs a program or reaches a network.
+//! Core's policy for readers' own accounts (`ReaderProviders`), with a scripted provider: sign-ins and QR handoffs for
+//! one reader only, one task per reader, Stop, and the receipt settled by how a task ended. Nothing runs a program or
+//! reaches a network.
 
 #![allow(
     clippy::unwrap_used,
@@ -436,7 +436,7 @@ async fn a_handoff_is_redeemed_once_by_the_same_reader() {
         code(readers.redeem("bob", Surface::Phone, &reference.reference).await),
         "openrouter_handoff_other_reader"
     );
-    // Taken by the attempt above, as Kotlin's `remove` does.
+    // Taken by the attempt above: a handoff is used once.
     assert_eq!(
         code(readers.redeem("ann", Surface::Phone, &reference.reference).await),
         "openrouter_handoff_invalid"

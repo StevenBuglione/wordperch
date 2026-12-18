@@ -1,4 +1,4 @@
-//! Hello Assistant as a reading assistant (Kotlin's `HelloAssistantAssistant` and `HelloAssistantModel`): study
+//! Hello Assistant as a reading assistant: study
 //! questions and chapter summaries from a [`Model`]. The server passes one passage at a time, after the owner's grants
 //! and the reader's consent, and checks every quote against the passage again. This never sees the reader, the book's
 //! other text or the library.
@@ -53,7 +53,7 @@ impl Model for FirstSentence {
     }
 }
 
-/// Kotlin's `passage.trim().substringBefore(". ").removeSuffix(".").trim()`.
+/// The passage trimmed, up to its first `". "`, without a final `.`, and trimmed again.
 pub(crate) fn first_sentence(passage: &str) -> &str {
     let text = trim(passage);
     let text = text.split_once(". ").map_or(text, |(before, _)| before);
@@ -116,7 +116,7 @@ fn grounded(quote: String, passage: &Passage) -> Result<String, String> {
     Ok(quote)
 }
 
-/// A field's text, trimmed, as Kotlin's `jsonPrimitive.contentOrNull` reads it: a string's content, a number's or a
+/// A field's text, trimmed: a string's content, a number's or a
 /// boolean's literal; empty for null, an object, a list or a missing field.
 fn text(reply: &Map<String, Value>, key: &str) -> String {
     let content = match reply.get(key) {
@@ -237,7 +237,7 @@ mod tests {
     }
 
     #[test]
-    fn the_first_sentence_is_kotlins() {
+    fn the_first_sentence_is_cut_and_trimmed() {
         assert_eq!(first_sentence("  One. Two. "), "One");
         assert_eq!(first_sentence("Only one."), "Only one");
         assert_eq!(first_sentence("\u{a0}No stop\u{1f}"), "No stop");

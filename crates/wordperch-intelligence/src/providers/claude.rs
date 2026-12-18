@@ -1,15 +1,14 @@
-//! Each reader's own Claude plan, through Anthropic's unmodified Claude program (Kotlin `ClaudeProvider`,
-//! `AgentClaude` and `shared/intelligence/claude`, #69, #175). Every reader has a separate volume that WordPerch
-//! creates and never reads. Sign-in and sign-out are Claude's own `claude auth login` and `claude auth logout`:
-//! WordPerch passes the reader's one-time code to that reader's own login process once, and never reads, stores or
-//! logs a credential. Reader-facing copy says "Claude".
+//! Each reader's own Claude plan, through Anthropic's unmodified Claude program (#69, #175). Every reader has a
+//! separate volume that WordPerch creates and never reads. Sign-in and sign-out are Claude's own `claude auth login`
+//! and `claude auth logout`: WordPerch passes the reader's one-time code to that reader's own login process once, and
+//! never reads, stores or logs a credential. Reader-facing copy says "Claude".
 //!
 //! Claude runs only in the agent runtime's sandbox, from the image verified just before use, behind its egress
 //! proxy, with only this reader's volume. When the engine, the image or the proxy is missing, every request is
 //! refused with the reason (and recorded in the owner's ledger); nothing falls back to a host process.
 //!
 //! Nothing here has run against Anthropic. The stream-json frames, `auth status --json` and the sign-in's printed
-//! address follow Kotlin's recorded 2.1.337 runs; a live sandboxed run must confirm them for a new build.
+//! address follow recorded runs of Claude 2.1.337; a live sandboxed run must confirm them for a new build.
 
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -48,7 +47,7 @@ pub const LABEL: &str = "dev.wordperch.claude.sha256";
 pub const LAUNCH: &str = "/opt/claude/launch";
 pub const LAUNCH_LABEL: &str = "dev.wordperch.claude.launch.sha256";
 
-/// What went wrong with Claude (Kotlin `ClaudeProblem`).
+/// What went wrong with Claude.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ClaudeProblem {
     Binary,
@@ -66,7 +65,7 @@ pub enum ClaudeProblem {
 }
 
 impl ClaudeProblem {
-    /// Kotlin's enum name, which is also a failure's message.
+    /// The category's stored name, which is also a failure's message.
     pub const fn name(self) -> &'static str {
         match self {
             Self::Binary => "BINARY",
@@ -105,7 +104,7 @@ impl ClaudeFailure {
         }
     }
 
-    /// Kotlin's `Exception.message`: the category's name.
+    /// The failure's message: the category's name.
     pub const fn message(&self) -> &'static str {
         self.problem.name()
     }
@@ -198,7 +197,7 @@ impl Default for Times {
     }
 }
 
-/// What approval and consent screens show (Kotlin `ClaudeProvider.DECLARATION`, `ClaudeRoute`).
+/// What approval and consent screens show.
 pub fn declaration() -> Declaration {
     Declaration {
         id: PROVIDER,
@@ -267,7 +266,7 @@ impl ClaudeProvider {
 }
 
 impl Inner {
-    /// A refusal recorded in the owner's ledger under `kind`, as Kotlin's `AgentClaude.refusing`.
+    /// A refusal recorded in the owner's ledger under `kind`.
     fn refusing(&self, kind: &str, failure: ClaudeFailure) -> ClaudeFailure {
         let reason = failure.detail.as_deref().unwrap_or("Claude could not start");
         self.hosting.runs.refused(PROVIDER, kind, reason);

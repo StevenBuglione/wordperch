@@ -1,8 +1,8 @@
-//! The reader's own highlights across every book (Kotlin `HighlightStore`, #143): searched, filtered and paged here,
-//! and exported as Markdown or CSV.
+//! The reader's own highlights across every book (#143): searched, filtered and paged here, and exported as Markdown or
+//! CSV.
 //!
-//! Search and tags read text as Kotlin does: Java's `\s` (ASCII) splits words, `lowercase()` folds them, and a tag
-//! is `#` then a letter or digit, not after a word, `_` or `&`.
+//! Search and tags read text this way: `\s` (ASCII whitespace) splits words, full Unicode lower-casing folds them, and
+//! a tag is `#` then a letter or digit, not after a word, `_` or `&`.
 
 use std::fmt::Write as _;
 
@@ -33,7 +33,7 @@ pub struct Filter {
 }
 
 impl Filter {
-    /// The filter checked and normalised (Kotlin `checked()`): `q` trimmed, the tag without its `#`, lower-cased.
+    /// The filter checked and normalised: `q` trimmed, the tag without its `#`, lower-cased.
     pub fn checked(&self) -> Result<Self> {
         let tag = self.tag.as_deref().map(|t| t.strip_prefix('#').unwrap_or(t));
         let refused = utf16::utf16_len(&self.q) > 200
@@ -77,7 +77,7 @@ impl ExportRequest {
     }
 }
 
-/// `HighlightEntry`, in Kotlin's field order.
+/// `HighlightEntry`, its fields in the order the API writes them.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Highlight {
@@ -302,7 +302,7 @@ fn instant(at: i64) -> String {
     )
 }
 
-/// Runs of `\s` as one space, then Kotlin's `trim`.
+/// Runs of `\s` as one space, then [`utf16::trim`].
 fn one_line(text: &str) -> String {
     utf16::trim(&words(text).join(" ")).to_owned()
 }
@@ -428,7 +428,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_tags_and_cells_as_kotlin() {
+    fn reads_tags_and_cells() {
         assert_eq!(tags_of("#Sea and a#b, _#c &#d (#Été) #-x ##y"), ["sea", "été", "y"]);
         assert_eq!(tags_of(&format!("#{}", "a".repeat(45))), ["a".repeat(40)]);
         assert_eq!(cell("=SUM(A1)"), "\"'=SUM(A1)\"");
@@ -439,7 +439,7 @@ mod tests {
     }
 
     #[test]
-    fn filters_check_as_kotlin() {
+    fn filters_are_checked_and_normalised() {
         let filter = Filter {
             tag: Some("#Sea".into()),
             q: "  waves ".into(),

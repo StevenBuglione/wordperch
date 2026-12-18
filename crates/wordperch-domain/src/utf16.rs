@@ -1,14 +1,15 @@
-//! Text rules as the Kotlin server applies them, so that both servers accept and refuse the same input.
+//! The text rules WordPerch's API and stored formats follow, measured in UTF-16 code units.
 //!
-//! Kotlin measures a string's length in UTF-16 code units, trims `Char.isWhitespace()` characters (Java's whitespace
-//! and space separators) and checks `Char.isISOControl()`. Rust's own `trim` and `len` differ for some characters.
+//! A string's length is counted in UTF-16 code units, trims drop [`is_whitespace`] characters (Java's whitespace
+//! and space separators) and [`is_iso_control`] finds control characters. Rust's own `trim` and `len` differ for some
+//! characters.
 
-/// Kotlin's `String.length`: UTF-16 code units.
+/// A string's length in UTF-16 code units.
 pub fn utf16_len(text: &str) -> usize {
     text.chars().map(char::len_utf16).sum()
 }
 
-/// Kotlin's `Char.isWhitespace()` on the JVM: `Character.isWhitespace` or `Character.isSpaceChar`.
+/// Whitespace: Java's `Character.isWhitespace` or `Character.isSpaceChar`.
 pub fn is_whitespace(c: char) -> bool {
     matches!(c, '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r' | '\u{1C}'..='\u{1F}')
         || matches!(
@@ -18,23 +19,23 @@ pub fn is_whitespace(c: char) -> bool {
         )
 }
 
-/// Kotlin's `String.trim()`.
+/// `text` without [`is_whitespace`] characters at either end.
 pub fn trim(text: &str) -> &str {
     text.trim_matches(is_whitespace)
 }
 
-/// Kotlin's `Char.isISOControl()`: U+0000 to U+001F and U+007F to U+009F.
+/// An ISO control character: U+0000 to U+001F and U+007F to U+009F.
 pub fn is_iso_control(c: char) -> bool {
     matches!(c, '\u{0}'..='\u{1F}' | '\u{7F}'..='\u{9F}')
 }
 
-/// Kotlin's `String.isBlank()`: empty, or only `Char.isWhitespace()` characters.
+/// Blank: empty, or only [`is_whitespace`] characters.
 pub fn is_blank(text: &str) -> bool {
     text.chars().all(is_whitespace)
 }
 
-/// Kotlin's `String.take(n)`: the first `n` UTF-16 code units. A surrogate pair cut in half leaves its first half,
-/// which the JVM writes to SQLite as `?`; so does this.
+/// The first `n` UTF-16 code units. A surrogate pair cut in half leaves its first half, which is written (to SQLite
+/// or a reply) as `?`.
 pub fn take(text: &str, n: usize) -> std::borrow::Cow<'_, str> {
     let mut units = 0;
     for (at, c) in text.char_indices() {
@@ -75,17 +76,17 @@ pub fn is_number(c: char) -> bool {
     )
 }
 
-/// A Kotlin `Char`, one UTF-16 code unit, as `Char.isLetterOrDigit()` sees it: half a surrogate pair is neither.
+/// One UTF-16 code unit as [`is_letter_or_digit`] sees it: half a surrogate pair is neither.
 pub fn unit_is_letter_or_digit(unit: u16) -> bool {
     char::from_u32(u32::from(unit)).is_some_and(is_letter_or_digit)
 }
 
-/// `Char.isLetter()` on one UTF-16 code unit.
+/// [`is_letter`] on one UTF-16 code unit.
 pub fn unit_is_letter(unit: u16) -> bool {
     char::from_u32(u32::from(unit)).is_some_and(is_letter)
 }
 
-/// Text from UTF-16 code units as the JVM writes it out (to SQLite or a reply): half a surrogate pair becomes `?`.
+/// Text from UTF-16 code units as it is written out (to SQLite or a reply): half a surrogate pair becomes `?`.
 pub fn from_units(units: &[u16]) -> String {
     char::decode_utf16(units.iter().copied())
         .map(|c| c.unwrap_or('?'))
@@ -140,10 +141,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn matches_the_jvm() {
+    fn follows_the_utf16_text_rules() {
         assert_eq!(utf16_len("a😀"), 3);
         assert_eq!(trim("\u{A0}\u{1F} name \u{3000}"), "name");
-        // NEL is Rust whitespace but not Kotlin's.
+        // NEL is Rust whitespace but not Java's.
         assert_eq!(trim("\u{85}name"), "\u{85}name");
         assert!(is_iso_control('\u{85}') && !is_iso_control('a'));
         assert_eq!(take("ab😀c", 3), "ab?");

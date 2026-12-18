@@ -1,8 +1,8 @@
-//! `Fb2.epub`: a `FictionBook` 2 file as an EPUB 3, file for file what the Kotlin server writes.
+//! A `FictionBook` 2 file as an EPUB 3, file for file in the stored `wp-fb2-1` layout.
 //!
 //! A chapter for each top-level section of the main body (or of the one section that holds them all), section
 //! titles as headings, the pictures from the binaries and the notes bodies as footnotes the chapters link to. The
-//! XHTML templates are Kotlin's, character for character, since the EPUB reader reads them back as HTML.
+//! XHTML templates are fixed character for character, since the EPUB reader reads them back as HTML.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
@@ -22,7 +22,7 @@ use super::Failure;
 const MAX_BINARY_BYTES: usize = 8 * 1024 * 1024;
 const NOTE_FILE: &str = "notes.xhtml";
 
-/// The pictures and note ids found so far (Kotlin's `Book`).
+/// The pictures and note ids found so far.
 struct Book<'x, 'a, 'input> {
     xml: &'x Xml<'a, 'input>,
     /// `id → (file name, bytes)`, in the order each id was first seen.

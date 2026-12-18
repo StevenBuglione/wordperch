@@ -1,9 +1,8 @@
 //! The one check for every address a device or a reader asks the server to post to: Web Push endpoints and webhooks.
 //!
-//! Kotlin resolves the name to check it (`PushDevices.checkEndpoint`, `WebhookTarget.checkAddress`) and Java's HTTP
-//! client then resolves it again to connect, so a name that changes between the two (DNS rebinding) could reach an
-//! address the check refused. Here the name is resolved once, every address is checked by the same rules, and the
-//! request is pinned to exactly those addresses. The refusals and their codes are Kotlin's.
+//! Resolving a name once to check it and again to connect would let a name that changes between the two (DNS
+//! rebinding) reach an address the check refused. Here the name is resolved once, every address is checked by the same
+//! rules, and the request is pinned to exactly those addresses. Each refusal keeps the code the API sends for it.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::{Arc, OnceLock};
@@ -22,7 +21,7 @@ pub enum Policy {
     Webhook { allow_private: bool },
 }
 
-/// Java's view of an address: IPv4-mapped IPv6 addresses are IPv4 addresses (`InetAddress.getAllByName`).
+/// An address as it is classed: an IPv4-mapped IPv6 address is the IPv4 address it maps.
 fn canonical(ip: IpAddr) -> IpAddr {
     match ip {
         IpAddr::V6(v6) => v6.to_ipv4_mapped().map_or(ip, IpAddr::V4),
@@ -68,7 +67,7 @@ fn multicast(ip: IpAddr) -> bool {
     }
 }
 
-/// `PushDevices.private`: this machine, the home network, Tailscale or reserved ranges.
+/// Whether an address is private: this machine, the home network, Tailscale or reserved ranges.
 pub fn private(ip: IpAddr) -> bool {
     let ip = canonical(ip);
     if loopback(ip) || any_local(ip) || link_local(ip) || site_local(ip) || multicast(ip) {
@@ -108,7 +107,7 @@ pub struct Checked {
 }
 
 /// Resolves `host` once (an address literal, bracketed for IPv6, is taken as it is) and checks every address it
-/// has, as `InetAddress.getAllByName` and the Kotlin check do; `None` when the name doesn't resolve or any address
+/// has, IPv4-mapped addresses as IPv4; `None` when the name doesn't resolve or any address
 /// is refused.
 pub async fn check(host: &str, port: u16, policy: Policy) -> Option<Checked> {
     let bare = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')).unwrap_or(host);
@@ -145,7 +144,7 @@ pub(crate) fn tls() -> rustls::ClientConfig {
     .clone()
 }
 
-/// A client with Kotlin's limits: `connect` to connect, `timeout` for the whole request, no redirects, no proxy.
+/// A client with these limits: `connect` to connect, `timeout` for the whole request, no redirects, no proxy.
 pub fn client(connect: Duration, timeout: Duration) -> Option<Client> {
     builder(connect, timeout).build().ok()
 }
@@ -177,7 +176,7 @@ mod tests {
     }
 
     #[test]
-    fn addresses_are_classed_as_java_and_kotlin_class_them() {
+    fn addresses_are_classed_as_private_or_public() {
         for private_address in [
             "127.0.0.1",
             "0.0.0.0",

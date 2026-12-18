@@ -1,6 +1,5 @@
-//! The task store, conversations and the model-call gate on the real schema, with a scripted provider: nothing is
-//! sent anywhere. Kotlin's `AiTaskStoreTest`, `AiThreadStoreTest` and the gate's checks in `LibraryIntelligenceTest`
-//! are the reference.
+//! The task store, conversations and the model-call gate on the real schema, with a scripted provider: nothing is sent
+//! anywhere.
 
 #![allow(
     clippy::unwrap_used,

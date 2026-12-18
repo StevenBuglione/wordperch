@@ -1,6 +1,6 @@
 [package]
 name = "wordperch-fixture-hook-recorder"
-description = "The WebAssembly twin of plugins/testing/hook-recorder: a hook that records the events it receives."
+description = "A test plugin: a hook that records the events it receives."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,4 +1,4 @@
-//! Package signatures (Kotlin `PluginSignatures`, #95): ed25519 over [`DOMAIN`] followed by the package's SHA-256 in
+//! Package signatures (#95): ed25519 over [`DOMAIN`] followed by the package's SHA-256 in
 //! lowercase hex. A registry signs each package it lists; the host installs a package only if a key the owner added
 //! for that registry signed it.
 //!
@@ -44,8 +44,8 @@ pub fn key_id(raw: &[u8]) -> String {
     wordperch_crypto::tokens::plugin_key_id(raw)
 }
 
-/// A key as the owner pastes it: 32 bytes in base64, trimmed as Kotlin trims. `None` when it isn't one
-/// (`PluginSignatures.decodeKey`).
+/// A key as the owner pastes it: 32 bytes in base64, trimmed
+/// ([`wordperch_domain::utf16::trim`]). `None` when it isn't one.
 pub fn decode_key(text: &str) -> Option<[u8; KEY_BYTES]> {
     decode_base64(wordperch_domain::utf16::trim(text))?.try_into().ok()
 }

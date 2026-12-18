@@ -1,4 +1,4 @@
-//! WOFF2, decoded as the Kotlin server's `Woff2` does: one Brotli stream of tables, with `glyf` and `loca` (and
+//! WOFF2, decoded: one Brotli stream of tables, with `glyf` and `loca` (and
 //! sometimes `hmtx`) rewritten into a denser form that is rebuilt into plain TrueType tables.
 
 #![allow(
@@ -64,7 +64,7 @@ pub(crate) fn decode(woff2: &[u8]) -> Result<Vec<u8>, Refusal> {
     tables(&entries, raw).map(|tables| sfnt::write(flavor, tables))
 }
 
-/// The table directory, with the Kotlin server's checks in its order.
+/// The table directory, checked in a fixed order.
 fn entries(r: &mut Reader<'_>, n: usize) -> Result<Vec<Entry>, Refusal> {
     let mut entries = Vec::with_capacity(n);
     for _ in 0..n {

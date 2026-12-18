@@ -1,6 +1,6 @@
-//! A book as Home shows it, with the reader's place in it (Kotlin `display/DisplayCinema.kt`: `DisplayCinemaBook`,
-//! `EditionSummary` and `loadEditionSummaries`, `readingPosition`, `passageAt` and `clip`), and Home's own reply
-//! (`DisplayCinemaHome`), each field in Kotlin's order with its nulls, as Ktor writes them.
+//! A book as Home shows it, with the reader's place in it (`DisplayCinemaBook`, `EditionSummary`, the reading position,
+//! the passage at it and its clip), and Home's own reply (`DisplayCinemaHome`), each field in the API's order with its
+//! nulls written.
 
 use std::collections::HashMap;
 
@@ -22,7 +22,7 @@ fn minutes_for(chars: i64) -> i32 {
 }
 
 /// `Long.toInt()`: the low 32 bits.
-#[expect(clippy::cast_possible_truncation, reason = "Kotlin's toInt keeps the low 32 bits")]
+#[expect(clippy::cast_possible_truncation, reason = "toInt keeps the low 32 bits")]
 fn to_int(value: i64) -> i32 {
     value as i32
 }
@@ -124,7 +124,7 @@ pub struct Summary {
     pub saved_at: i64,
 }
 
-/// The first creator in an edition's metadata, as Kotlin's `jsonPrimitive.content` reads it.
+/// The first creator in an edition's metadata: a string's text, or any other primitive's JSON text.
 fn first_creator(fields: Option<&str>) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(fields?).ok()?;
     match value.get("creators")?.as_array()?.first()? {
@@ -248,7 +248,7 @@ impl Book {
         }
     }
 
-    /// The book at another place: `href` and `at`, as Kotlin's `copy` sets them.
+    /// The book at another place: only `href` and `at` change.
     #[must_use]
     pub fn at(self, href: String, at: &Position) -> Self {
         Self {
@@ -292,7 +292,7 @@ pub struct Shelf {
     pub books: Vec<Book>,
 }
 
-/// `DisplayCinemaHome`. `presentation` is always `null` here: a TV with a presentation is Kotlin's (S5f).
+/// `DisplayCinemaHome`. `presentation` is always `null`: no TV has a presentation.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Home {
@@ -335,7 +335,7 @@ fn collapse(units: &[u16]) -> Vec<u16> {
     out
 }
 
-/// Kotlin's `trim()` over UTF-16 units: `Char.isWhitespace` at either end.
+/// [`utf16::trim`] over UTF-16 units: [`utf16::is_whitespace`] at either end.
 fn trim_units(units: &[u16]) -> &[u16] {
     let white = |u: &u16| char::from_u32(u32::from(*u)).is_some_and(utf16::is_whitespace);
     let start = units.iter().position(|u| !white(u)).unwrap_or(units.len());
@@ -424,7 +424,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn clips_and_finds_passages_as_kotlin() {
+    fn clips_and_finds_passages() {
         assert_eq!(clip("  a   b\tc ", 160), "a b c");
         assert_eq!(clip("one two, three four", 12), "one two…");
         assert_eq!(clip("abcdefghij", 5), "abcd…");

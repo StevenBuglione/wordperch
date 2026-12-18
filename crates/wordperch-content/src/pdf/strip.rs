@@ -1,6 +1,6 @@
 //! `PDFBox` 3.0.8's `PDFTextStripper` with `sortByPosition`, on characters pdfium found.
 //!
-//! The Kotlin server reads a PDF's text with `PDFBox` (`content/Pdf.kt`). pdfium reads the same characters but orders
+//! `wp-pdf-text-1` editions were read with `PDFBox`. pdfium reads the same characters but orders
 //! and spaces them its own way, so the rules `PDFBox` applies to its `TextPosition`s are ported here and applied to
 //! pdfium's characters instead: the position sort (`TextPositionComparator`), duplicate and diacritic handling
 //! (`processTextPosition`), contained spaces (`removeContainedSpaces`), word gaps, lines and paragraphs
@@ -21,7 +21,7 @@ use std::cmp::Ordering;
 
 use crate::java::collections::tim_sort;
 
-/// What separates paragraphs in the stripper's output (`Pdf.kt` `PARAGRAPH`); it never occurs in a PDF's own text.
+/// What separates paragraphs in the stripper's output; it never occurs in a PDF's own text.
 pub const PARAGRAPH: char = '\u{2029}';
 
 /// One glyph as `PDFBox`'s `LegacyPDFStreamEngine.showGlyph` would make it a `TextPosition`, in the page's own
@@ -410,7 +410,7 @@ pub struct Word {
 /// A page as the stripper reads it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stripped {
-    /// What `getText` returns for the page with `Pdf.kt`'s settings: words joined by spaces, lines by `\n`,
+    /// What `getText` returns for the page with WordPerch's settings: words joined by spaces, lines by `\n`,
     /// [`PARAGRAPH`] where a paragraph ends, and `\n` at the page's end.
     pub text: String,
     /// The words of each line, as `writeLine` receives them.
@@ -428,7 +428,7 @@ struct Marks {
     hanging_indent: bool,
 }
 
-/// The stripper's output with `Pdf.kt`'s settings: paragraph start and page start empty, paragraph end
+/// The stripper's output with WordPerch's settings: paragraph start and page start empty, paragraph end
 /// [`PARAGRAPH`], line separator `\n`, page end `\n`.
 #[derive(Debug, Default)]
 struct Writer {
@@ -814,7 +814,7 @@ pub fn strip(page: &GlyphPage) -> Stripped {
     }
 }
 
-/// A word on the page as printed, cut as `Pdf.kt`'s `splitWords` cuts a written run, with the box `pageWords` uses.
+/// A word on the page as printed, cut at the spaces of a written run, with the box `pageWords` uses.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct WordBox {
     pub text: String,
@@ -834,7 +834,7 @@ pub struct WordLine {
 }
 
 impl Stripped {
-    /// The lines `Pdf.kt`'s `Lines` stripper collects, each word cut at its spaces (`splitWords`).
+    /// The lines the stripper collects, each word cut at its spaces.
     pub fn word_lines(&self) -> Vec<WordLine> {
         self.lines
             .iter()
@@ -879,7 +879,7 @@ impl Stripped {
     }
 }
 
-/// Kotlin's `Char.isWhitespace()` on a UTF-16 unit, or the paragraph mark.
+/// [`wordperch_domain::utf16::is_whitespace`] on a UTF-16 unit, or the paragraph mark.
 fn is_split(unit: u16) -> bool {
     char::from_u32(u32::from(unit)).is_some_and(|c| wordperch_domain::utf16::is_whitespace(c) || c == PARAGRAPH)
 }

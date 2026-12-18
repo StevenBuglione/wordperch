@@ -1,6 +1,5 @@
-//! Whether two catalog entries are likely the same book (Kotlin `library/matching/BookMatching.kt`): a shared ISBN,
-//! the same file, or the same title and author once spelling details are set aside. It only ever suggests; the
-//! owner decides.
+//! Whether two catalog entries are likely the same book: a shared ISBN, the same file, or the same title and author
+//! once spelling details are set aside. It only ever suggests; the owner decides.
 //!
 //! The text rules follow Java 17's: Unicode normalisation (NFKC, then NFD), `\p{M}`, `\p{L}` and `\p{N}` by
 //! general category, `\b` around a letter, digit or `_`, `\s` as ASCII whitespace, and `lowercase()` as
@@ -53,7 +52,7 @@ pub struct Pair {
     pub confidence: Confidence,
 }
 
-/// Kotlin's `String.compareTo`: by UTF-16 code unit.
+/// Compares by UTF-16 code unit.
 pub fn utf16_cmp(a: &str, b: &str) -> Ordering {
     a.encode_utf16().cmp(b.encode_utf16())
 }
@@ -93,7 +92,7 @@ pub fn isbn13(raw: Option<&str>) -> Option<String> {
     }
 }
 
-/// Kotlin's `Char.isDigit()`: a decimal digit in the Basic Multilingual Plane.
+/// A decimal digit in the Basic Multilingual Plane (one UTF-16 unit).
 fn is_digit(c: char) -> bool {
     c.len_utf16() == 1 && get_general_category(c) == G::DecimalNumber
 }
@@ -312,7 +311,7 @@ pub fn pairs<S: std::hash::BuildHasher>(
     out
 }
 
-/// Kotlin's `groupBy(key).values`: the entries of each key in order, keys in order of first appearance.
+/// Groups by key: the entries of each key in order, keys in order of first appearance.
 fn groups<'a>(keyed: impl Iterator<Item = (String, &'a Entry)>) -> Vec<Vec<&'a Entry>> {
     let mut index: HashMap<String, usize> = HashMap::new();
     let mut out: Vec<Vec<&Entry>> = Vec::new();
@@ -340,7 +339,7 @@ mod tests {
     }
 
     #[test]
-    fn isbns_as_kotlin_reads_them() {
+    fn isbns_are_read_and_checked() {
         assert_eq!(isbn13(Some("0-306-40615-2")).as_deref(), Some("9780306406157"));
         assert_eq!(isbn13(Some("978-0-306-40615-7")).as_deref(), Some("9780306406157"));
         assert_eq!(isbn13(Some("978-0-306-40615-8")), None);

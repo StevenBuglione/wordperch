@@ -1,8 +1,7 @@
 //! The test plugins rewritten as WebAssembly components on the SDK (#269, slice 4), in the host: `greeter-v1` and
-//! `greeter-v2`, `broken`, `hook-recorder`, `view-lab` and `boundary-lab` under `plugins/fixtures`, each the twin of
-//! the JAR of the same name under `plugins/testing`. Each test checks a fixture against the JAR's behaviour, as
-//! Kotlin's `PluginHostTest`, `PluginServerTest`, `HookPluginTest`, `PluginViewsTest` and `PluginBoundaryTest` see
-//! it, so the conformance comparison (the JAR on Kotlin, the component on the front door) can expect the same answers.
+//! `greeter-v2`, `broken`, `hook-recorder`, `view-lab` and `boundary-lab` under `plugins/fixtures`, each a small
+//! plugin with one job. Each test checks a fixture's behaviour in the host (lifecycle, endpoints, hooks, views and
+//! boundaries), so the conformance suite can expect the same answers from the server.
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests fail by panicking")]
 
 mod common;
@@ -120,7 +119,7 @@ async fn the_greeter_greets_counts_and_keeps_its_storage_across_an_upgrade() {
     assert_eq!(lab.row(GREETER, "calls"), None);
 }
 
-/// The JAR's `slow` waits 1.5 s; the component waits on the server's clock until it has moved two seconds on.
+/// `slow` waits on the server's clock until it has moved two seconds on.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_slow_call_finishes_on_version_1_after_the_upgrade() {
     let clock = Arc::new(|| {
@@ -337,7 +336,7 @@ async fn probe(running: &Running) -> serde_json::Value {
     serde_json::from_str(body).unwrap()
 }
 
-/// Kotlin's `PluginBoundaryTest`: the test host lets plugins use plain http to loopback, where the recorded answers
+/// The boundary checks: the test host lets plugins use plain http to loopback, where the recorded answers
 /// stand in for its local server.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_boundary_lab_gets_only_what_the_owner_granted() {
@@ -385,10 +384,10 @@ async fn the_boundary_lab_gets_only_what_the_owner_granted() {
     );
 }
 
-/// What both servers answer outside their tests, and so what the conformance comparison sees: plain http is refused
-/// even to 127.0.0.1, so nothing is sent. No twin needs the test-only imports.
+/// What a server answers outside its tests, and so what the conformance suite sees: plain http is refused even to
+/// 127.0.0.1, so nothing is sent. No fixture needs the test-only imports.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn on_a_production_host_every_twin_installs_and_the_boundary_lab_is_refused_everything() {
+async fn on_a_production_host_every_fixture_installs_and_the_boundary_lab_is_refused_everything() {
     let lab = Lab::new(|options| {
         let (poll, settle) = (options.poll, options.settle);
         *options = Options::default();
@@ -396,7 +395,7 @@ async fn on_a_production_host_every_twin_installs_and_the_boundary_lab_is_refuse
         options.settle = settle;
     });
     assert!(!lab.host.allows_loopback_http());
-    // Every twin installs on a server without the test-only imports, as the comparison needs.
+    // Every fixture installs on a server without the test-only imports, as the conformance suite needs.
     for name in [
         "greeter-v1",
         "greeter-v2",

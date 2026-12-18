@@ -1,7 +1,7 @@
-//! The catalogue's text rules (Kotlin `Catalog.kt` companion and top level): how a title reads, sorts and loses its
-//! series tag, what counts as a summary or a genre, and a book's format.
+//! The catalogue's text rules: how a title reads, sorts and loses its series tag, what counts as a summary or a genre,
+//! and a book's format.
 //!
-//! Kotlin's regular expressions use Java's defaults: `\s`, `\d` and `\w` are ASCII, `(?i)` folds ASCII only, and
+//! The patterns follow Java regular expressions' defaults: `\s`, `\d` and `\w` are ASCII, `(?i)` folds ASCII only, and
 //! Java 17's `\b` sits beside a letter, a digit or `_`. Lengths and cuts count UTF-16 units. Each rule is written out
 //! with those meanings.
 
@@ -130,10 +130,7 @@ pub fn sort_key(title: &str) -> String {
 /// `formatNumber`: a whole number without its `.0`, else as Java writes a double.
 pub fn format_number(n: f64) -> String {
     if n % 1.0 == 0.0 {
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "Kotlin's Double.toLong() saturates the same way"
-        )]
+        #[expect(clippy::cast_possible_truncation, reason = "Double.toLong() saturates the same way")]
         let whole = n as i64;
         whole.to_string()
     } else {

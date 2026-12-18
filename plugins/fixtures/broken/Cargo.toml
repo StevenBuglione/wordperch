@@ -1,6 +1,6 @@
 [package]
 name = "wordperch-fixture-broken"
-description = "The WebAssembly twin of plugins/testing/broken: a plugin that fails while starting."
+description = "A test plugin that fails while starting."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

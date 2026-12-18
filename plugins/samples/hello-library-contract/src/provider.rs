@@ -1,4 +1,4 @@
-//! Kotlin's `HelloLibraryProvider`, line for line: it turns the library service's answers into the contract. Core
+//! The Hello Library provider: it turns the library service's answers into the contract. Core
 //! decides who may read what and parses every book; this only answers for the account a link names and moves bytes.
 //! The service is behind [`Upstream`], so the same code runs in the component and in the native tests.
 
@@ -265,7 +265,7 @@ impl<U: Upstream> Provider<U> {
             _ => Vec::new(),
         };
         let mut all = self.visible(&account)?;
-        // Newest first; a stable sort keeps the library's own order for ties, as Kotlin's does.
+        // Newest first; a stable sort keeps the library's own order for ties.
         all.sort_by_key(|s| std::cmp::Reverse(s.text("createdAt")));
         all.retain(|s| match filter {
             None => true,

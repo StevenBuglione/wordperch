@@ -1,8 +1,8 @@
-//! OpenRouter's own record of a request it already ran (`GET {api}/generation?id=`), read as Kotlin's
-//! `OpenRouterProvider.usage` reads it for a receipt's "Check again" (#17): only a record for this reference and the
-//! route's model, with a non-negative cost, bills the receipt. Sending the request is the caller's.
+//! OpenRouter's own record of a request it already ran (`GET {api}/generation?id=`), read for a receipt's "Check again"
+//! (#17): only a record for this reference and the route's model, with a non-negative cost, bills the receipt. Sending
+//! the request is the caller's.
 //!
-//! Numbers are read from their JSON text as Kotlin's `decimal` reads a primitive's content, so `0.000150` and
+//! Numbers are read from their JSON text as a price's decimal is read from a primitive's content, so `0.000150` and
 //! `"0.000150"` alike, and nothing that isn't plainly a non-negative decimal.
 
 use std::collections::HashMap;
@@ -21,7 +21,7 @@ pub fn reference_shaped(reference: &str) -> bool {
     })
 }
 
-/// `RouterRoute.names`: the route's model, or the catalog's dated slug of it (`base-YYYYMMDD` and the variant).
+/// The route's model, or the catalog's dated slug of it (`base-YYYYMMDD` and the variant).
 pub fn names(model: &str, slug: Option<&str>) -> bool {
     let Some(slug) = slug else { return false };
     if slug == model {
@@ -35,7 +35,7 @@ pub fn names(model: &str, slug: Option<&str>) -> bool {
         .is_some_and(|date| date.len() == 8 && date.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// A cost Kotlin can't hold in a `Long`: its `longValueExact` throws `ArithmeticException`, whose message is this.
+/// A cost too large for a 64-bit count of millionths, whose message is [`OVERFLOW`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Overflow;
 

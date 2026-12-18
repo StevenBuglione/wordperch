@@ -1,11 +1,11 @@
-//! A prepared edition's rows and what opening it brings over from the book's other editions (Kotlin
-//! `Library.prepareForGrant`'s transaction and `library/NoteCarryOver.kt`'s `carryOver` and `carryPlaces`).
+//! A prepared edition's rows and what opening it brings over from the book's other editions: notes, highlights,
+//! bookmarks and places.
 //!
-//! Preparing stores an edition once per book, file and text version: its sections in spine order (their insertion
-//! order is the order every reader relies on), their reading blocks and the book's own metadata. Then the reader's
-//! notes on other editions move to it where their passage is there word for word, else wait for review; their
-//! bookmarks, place and confirmed ranges follow where the text they mark is found. Nothing is moved on a guess.
-//! Every statement is Kotlin's, in its order, on the caller's transaction.
+//! Preparing stores an edition once per book, file and text version: its sections in spine order (their insertion order
+//! is the order every reader relies on), their reading blocks and the book's own metadata. Then the reader's notes on
+//! other editions move to it where their passage is there word for word, else wait for review; their bookmarks, place
+//! and confirmed ranges follow where the text they mark is found. Nothing is moved on a guess. Every statement runs in
+//! a fixed order, on the caller's transaction.
 
 use std::collections::HashMap;
 
@@ -33,7 +33,7 @@ pub struct Section {
 pub struct Contents<'a> {
     pub sections: &'a [Section],
     pub blocks: &'a [wordperch_content::blocks::Block],
-    /// `edition_metadata.fields`, as Kotlin's `Json.encodeToString(publication.metadata)` writes it.
+    /// `edition_metadata.fields`: the publication metadata as compact JSON.
     pub metadata: &'a str,
 }
 
@@ -150,7 +150,7 @@ impl<'a> Others<'a> {
     }
 }
 
-fn kotlin_len(text: &str) -> i32 {
+fn utf16_units(text: &str) -> i32 {
     i32::try_from(text.encode_utf16().count()).unwrap_or(i32::MAX)
 }
 
@@ -185,7 +185,7 @@ pub fn carry_over(db: &Connection, principal: &str, book: &str, edition: &str, n
             db.execute(
                 "UPDATE reader_note SET edition_id=?, href=?, start_offset=?, end_offset=?, quote=COALESCE(?, quote), chapter=?, placement=NULL, updated_at=?
                  WHERE id=?",
-                params![edition, at_href, at, at + kotlin_len(&quote), None::<String>, chapter, now, id],
+                params![edition, at_href, at, at + utf16_units(&quote), None::<String>, chapter, now, id],
             )?;
             moved += 1;
         } else {
@@ -386,10 +386,10 @@ fn carry_confirmed(
     Ok(carried)
 }
 
-/// The PDF rollback duty (#266): while a server without Kotlin's `wp-pdf-text-2` guard may be rolled back to, a place
-/// saved on a `wp-pdf-text-2` edition is written through to the `wp-pdf-text-1` edition of the same book and file,
-/// mapped word for word ([`edition_map::place`]), so that server opens the book where the reader is. Nothing is
-/// written when there is no such edition or the text isn't found there.
+/// The PDF place write-through (#266): a place saved on a `wp-pdf-text-2` edition is written through to the
+/// `wp-pdf-text-1` edition of the same book and file, mapped word for word ([`edition_map::place`]), so that edition
+/// opens the book where the reader is too. Nothing is written when there is no such edition or the text isn't found
+/// there.
 pub fn write_through(db: &Connection, principal: &str, edition: &str) -> Result<()> {
     let Some((book, digest, version)) = db
         .query_row(
@@ -407,7 +407,7 @@ pub fn write_through(db: &Connection, principal: &str, edition: &str) -> Result<
     let Some(older) = db
         .query_row(
             "SELECT id FROM reading_edition WHERE series_id=? AND source_sha256=? AND text_version=?",
-            params![book, digest, wordperch_content::pdf::KOTLIN_TEXT_VERSION],
+            params![book, digest, wordperch_content::pdf::PDFBOX_TEXT_VERSION],
             |r| r.get::<_, String>(0),
         )
         .optional()?

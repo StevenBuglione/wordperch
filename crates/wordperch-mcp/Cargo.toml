@@ -11,7 +11,7 @@ publish = false
 workspace = true
 
 [dependencies]
-# MCP's model types only: the server is written by hand to answer exactly as Kotlin does (#268).
+# MCP's model types only: the server is written by hand to answer exactly as its recorded vectors say (#268).
 rmcp = { version = "3.16", default-features = false }
 rusqlite.workspace = true
 serde.workspace = true

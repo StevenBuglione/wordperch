@@ -1,13 +1,13 @@
-//! The WebAssembly twin of `plugins/testing/hook-recorder` (#269). Its `recorder` hook takes `highlight.created` and
+//! A test plugin with a hook (#269). Its `recorder` hook takes `highlight.created` and
 //! `book.finished`, records each event id once in storage (`seen:<id>` is the event's kind, `count` the number seen),
 //! and refuses the first delivery of a highlight whose quote says "busy" with a retry in 5 seconds, so a test can see a
 //! retry.
 //!
-//! The JAR also offers a `greedy` hook for `book.added`, which it was never granted, catches the host's refusal and
-//! stores `greedy-refused` = `true`. The Rust host checks contributions as a whole and wouldn't start a plugin that
-//! lists a refused hook, so this twin asks first: it checks the greedy hook against its own `plugin.json` (the owner
+//! It also has a `greedy` hook for `book.added`, which it is never granted, and stores `greedy-refused` = `true`
+//! once that hook is refused. The host checks contributions as a whole and wouldn't start a plugin that
+//! lists a refused hook, so this plugin asks first: it checks the greedy hook against its own `plugin.json` (the owner
 //! approves exactly those permissions) with the server's rules, leaves it out when they refuse it, and stores the same
-//! row. Readers are offered the same hooks and the storage holds the same rows as with the JAR.
+//! row. Readers are offered only the granted hook, and the storage holds that row.
 
 use wordperch_plugin::manifest::Manifest;
 use wordperch_plugin::{Contributions, HookFailure, Plugin, ReaderEvent, contribution_problems, storage};
@@ -17,18 +17,18 @@ struct HookRecorder;
 
 const EVENTS: &[&str] = &["highlight.created", "book.finished"];
 
-/// The hook it was not granted, which the JAR tries to add anyway.
+/// The hook it was not granted.
 fn greedy() -> Contributions {
     Contributions::default().hook("greedy", "Take more", &["book.added"])
 }
 
-/// Whether the server refuses [`greedy`] for this plugin, as Kotlin's `contribute` refused it with `PermissionDenied`.
+/// Whether the server refuses [`greedy`] for this plugin, as it refuses an ungranted hook (`PermissionDenied`).
 fn greedy_refused() -> Result<bool, String> {
     let manifest = Manifest::parse(include_str!("../plugin.json"))?;
     Ok(!contribution_problems(&manifest, &greedy()).is_empty())
 }
 
-/// Storage the hook can't do without: a failure here fails the delivery, as the JAR's exception did.
+/// Storage the hook can't do without: a failure here fails the delivery.
 fn put(key: &str, value: &str) {
     if let Err(reason) = storage::put(key, value) {
         panic!("storage: {reason}");

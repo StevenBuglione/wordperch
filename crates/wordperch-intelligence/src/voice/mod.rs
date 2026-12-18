@@ -1,7 +1,6 @@
-//! Talk (#170, M8 slice 8, Kotlin `providers/VoiceRoutes.kt` and `Library.voicePassage`): the operator's ChatGPT voice
-//! through Codex App Server, about one passage the reader has already read. Who may talk ([`refusal`]), the session's
-//! opening frame ([`opening`]), the passage taken from the server's own copy of the book ([`passage`]), and the
-//! session itself, its task and its receipt ([`session`]).
+//! Talk (#170): the operator's ChatGPT voice through Codex App Server, about one passage the reader has already read.
+//! Who may talk ([`refusal`]), the session's opening frame ([`opening`]), the passage taken from the server's own copy
+//! of the book ([`passage`]), and the session itself, its task and its receipt ([`session`]).
 //!
 //! Nothing is recorded: audio passes through in memory. The reader's history keeps one receipt with its start and
 //! end, and Activity shows the session as a Talk task whose Stop ends it.
@@ -34,8 +33,8 @@ const PASSAGE_CHARS: usize = 4_000;
 const MAX_HREF: usize = 512;
 const MAX_OFFSET: i32 = 50_000_000;
 
-/// Why `reader` can't talk now, as a code and the words to show; `None` when they can (`CodexVoice.refusal`). Only
-/// the reader who operates the server, and only while the owner has both the plan and its voice on, read each time.
+/// Why `reader` can't talk now, as a code and the words to show; `None` when they can. Only the reader who operates the
+/// server, and only while the owner has both the plan and its voice on, read each time.
 pub fn refusal(db: &Connection, reader: &str) -> Result<Option<(&'static str, &'static str)>> {
     if settings::codex_operator(db)?.as_deref() != Some(reader) {
         return Ok(Some(("codex_operator_only", CODEX_NOT_FOR_YOU)));
@@ -72,9 +71,8 @@ pub enum Opening {
     Open(Open),
     /// Refused with a code and the words to show.
     Denied(&'static str, &'static str),
-    /// A frame Kotlin's handler threw on (an `offset` that is an object or a list): the connection ends without a
-    /// close, as it did there.
-    Kotlin,
+    /// A frame whose `offset` is an object or a list: the connection ends without a close frame.
+    Dropped,
 }
 
 /// Reads the first frame: `None` when it was not text.
@@ -91,7 +89,7 @@ pub fn opening(frame: Option<&str>) -> Opening {
     };
     let offset = match open.get("offset") {
         None => -1,
-        Some(Value::Object(_) | Value::Array(_)) => return Opening::Kotlin,
+        Some(Value::Object(_) | Value::Array(_)) => return Opening::Dropped,
         Some(value) => primitive(Some(value)).and_then(|v| int_or_null(&v)).unwrap_or(-1),
     };
     Opening::Open(Open {
@@ -115,7 +113,7 @@ pub fn string(object: &Map<String, Value>, name: &str) -> Option<String> {
     primitive(object.get(name))
 }
 
-/// `JsonPrimitive.intOrNull`: a whole number in `Int`'s range.
+/// A whole number in the signed 32-bit range.
 fn int_or_null(content: &str) -> Option<i32> {
     let digits = content.strip_prefix('-').unwrap_or(content);
     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
@@ -150,7 +148,7 @@ pub fn passage(db: &Connection, reader: &str, book: &str, href: &str, offset: i3
         joined.extend_from_slice(&p.text);
     }
     let kept = &joined[joined.len().saturating_sub(PASSAGE_CHARS)..];
-    // A pair cut in half leaves half a character, which the JVM writes out as `?`.
+    // A pair cut in half leaves half a character, which is written out as `?`.
     Ok(char::decode_utf16(kept.iter().copied())
         .map(|c| c.unwrap_or('?'))
         .collect())
@@ -170,7 +168,7 @@ mod tests {
     }
 
     #[test]
-    fn the_first_frame_is_read_as_kotlin_reads_it() {
+    fn the_first_frame_is_read_leniently_and_checked() {
         let first = r#"{"type":"open","bookId":"b1","href":"c1.xhtml","offset":12}"#;
         assert_eq!(opening(Some(first)), open("b1"));
         let quoted = r#"{"type":"open","bookId":7,"href":"c1.xhtml","offset":"12","replies":"spoken"}"#;
@@ -188,7 +186,7 @@ mod tests {
         let long = format!(r#"{{"type":"open","bookId":"{}"}}"#, "b".repeat(129));
         assert_eq!(opening(Some(&long)), Opening::Denied("invalid_question", "No book"));
         let listed = r#"{"type":"open","bookId":"b1","offset":[1]}"#;
-        assert_eq!(opening(Some(listed)), Opening::Kotlin);
+        assert_eq!(opening(Some(listed)), Opening::Dropped);
         let Opening::Open(text) = opening(Some(r#"{"type":"open","bookId":"b1","offset":1.5,"replies":"text"}"#))
         else {
             panic!("opens")

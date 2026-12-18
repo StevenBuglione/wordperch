@@ -1,14 +1,14 @@
-//! `wordperch agents check` (#208; M10 slice S2d, Kotlin `AgentCheck`): whether this build can offer each provider
-//! in `WORDPERCH_AI_PROVIDERS` on this host, before the household update lists any. It never signs in, uses no
-//! account and changes no reader data, and it needs none of the server's own settings.
+//! `wordperch agents check` (#208): whether this build can offer each provider in `WORDPERCH_AI_PROVIDERS` on this
+//! host, before the household update lists any. It never signs in, uses no account and changes no reader data, and it
+//! needs none of the server's own settings.
 //!
 //! For an agent program it does what the server would: it finds the rootless engine, starts the egress proxy, then
 //! builds, qualifies and verifies the program's image from the owner's installation. The image stays on the engine,
 //! so the server's own first check finds it. The ledger is temporary, and the proxies are removed at the end.
 //!
-//! The answer is one compact JSON object with Kotlin's keys in Kotlin's order: `ready`, an `environment` failure (no
-//! engine, no proxy, no image) that leaves every provider off, `providers` with each one's `ready` and `reason`, then
-//! what was found on the way (`engine`, `proxy`, and `<program>Version`, `<program>Sha256`, `<program>Image`).
+//! The answer is one compact JSON object with its keys in this order: `ready`, an `environment` failure (no engine, no
+//! proxy, no image) that leaves every provider off, `providers` with each one's `ready` and `reason`, then what was
+//! found on the way (`engine`, `proxy`, and `<program>Version`, `<program>Sha256`, `<program>Image`).
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -76,8 +76,8 @@ impl Check {
         }
     }
 
-    /// The answer as one compact JSON line, with progress given to `log`. `Err` when the check itself can't run,
-    /// such as a mistyped `WORDPERCH_AGENT_OPEN_WEB`: Kotlin's command then fails with that message.
+    /// The answer as one compact JSON line, with progress given to `log`. `Err` when the check itself can't run, such
+    /// as a mistyped `WORDPERCH_AGENT_OPEN_WEB`: the command then fails with that message.
     pub async fn run(&self, log: &(dyn Fn(&str) + Sync)) -> Result<String, String> {
         let mut results: Results = listed(&self.env)
             .into_iter()
@@ -234,7 +234,7 @@ async fn images_checks(
     Ok(None)
 }
 
-/// `WORDPERCH_AI_PROVIDERS` as Kotlin reads it: trimmed, lowercased, without blanks or repeats.
+/// `WORDPERCH_AI_PROVIDERS` as the command reads it: trimmed, lowercased, without blanks or repeats.
 fn listed(env: &Env) -> Vec<String> {
     let mut listed: Vec<String> = Vec::new();
     for name in env("WORDPERCH_AI_PROVIDERS").unwrap_or_default().split(',') {
@@ -284,7 +284,7 @@ fn random_key() -> [u8; 32] {
     key
 }
 
-/// A new private folder for the check's image ledger (Kotlin `Files.createTempDirectory("wordperch-agent-check")`).
+/// A new private folder for the check's image ledger, named `wordperch-agent-check` with a random suffix.
 fn temporary_folder() -> Result<PathBuf, String> {
     use std::os::unix::fs::DirBuilderExt as _;
     let mut suffix = [0u8; 8];

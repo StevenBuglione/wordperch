@@ -1,5 +1,5 @@
-//! `wp-comic-1` (#266): every comic Kotlin read, as `wordperch_content::comic` reads it, and the size `ImageIO` reads
-//! from every picture's header (`formats/images.json`). CBR comics and the drawn pages need the helper and are
+//! `wp-comic-1` (#266): every recorded comic vector, as `wordperch_content::comic` reads it, and the size `ImageIO`
+//! reads from every picture's header (`formats/images.json`). CBR comics and the drawn pages need the helper and are
 //! checked by its tests.
 
 use std::fs;
@@ -12,7 +12,7 @@ use wordperch_content::zip::ZipFile;
 use super::{book_input, book_vectors, first_difference, fixture, root, sha256_hex, str_of};
 
 /// A picture's bytes: a loose corpus file (`corpus/images/x`), or an entry of a ZIP comic (`comics/x.cbz!entry`).
-/// Kotlin lists each picture once by its SHA-256, so of the entries with one name this is the first whose bytes
+/// The vectors list each picture once by its SHA-256, so of the entries with one name this is the first whose bytes
 /// were not listed yet.
 fn picture(input: &str, seen: &mut std::collections::HashSet<String>) -> Vec<u8> {
     let Some((archive, entry)) = input.split_once('!') else {
@@ -55,7 +55,7 @@ fn every_pictures_size_reads_as_imageio_reads_it() {
         }
         let got = comic::size::size(&bytes).map(|(w, h)| format!("{}x{}", w as i32, h as i32));
         if Value::from(got.clone()) != v["size"] {
-            differences.push(format!("{input} {}: rust {got:?}, kotlin {}", v["damage"], v["size"]));
+            differences.push(format!("{input} {}: got {got:?}, expected {}", v["damage"], v["size"]));
         }
         checked += 1;
     }
@@ -117,8 +117,8 @@ pub(super) fn book_fields(book: &ComicBook) -> serde_json::Map<String, Value> {
 }
 
 /// The vector's own fields, less the drawn pages.
-pub(super) fn kotlin_fields(book: &Value) -> Value {
-    let mut kotlin = serde_json::Map::new();
+pub(super) fn recorded_fields(book: &Value) -> Value {
+    let mut recorded = serde_json::Map::new();
     for key in [
         "comic",
         "error",
@@ -130,21 +130,21 @@ pub(super) fn kotlin_fields(book: &Value) -> Value {
         "layout",
     ] {
         if let Some(value) = book.get(key).filter(|v| !v.is_null()) {
-            kotlin.insert(key.into(), value.clone());
+            recorded.insert(key.into(), value.clone());
         }
     }
-    Value::Object(kotlin)
+    Value::Object(recorded)
 }
 
 #[test]
-fn every_zip_and_7z_comic_reads_as_kotlin_reads_it() {
+fn every_zip_and_7z_comic_reads_as_recorded() {
     let mut checked = 0;
     let mut differences = Vec::new();
     for (name, book) in book_vectors() {
         if !matches!(book["comic"].as_str(), Some("ZIP" | "SEVEN_ZIP")) {
             continue;
         }
-        if let Some(difference) = first_difference("", &comic_answer(&book), &kotlin_fields(&book)) {
+        if let Some(difference) = first_difference("", &comic_answer(&book), &recorded_fields(&book)) {
             differences.push(format!("{name}: {difference}"));
         }
         checked += 1;
@@ -161,9 +161,8 @@ fn every_zip_and_7z_comic_reads_as_kotlin_reads_it() {
     );
 }
 
-/// What `images.json` leaves out because it depends on the JDK's libjpeg (`LIBJPEG_DEPENDENT` in
-/// `FormatVectorsTest`): Rust reads these as Nix's JDK 17 does, with libjpeg-turbo 3.1, as the household server's
-/// Kotlin did. Recorded from that JDK.
+/// What `images.json` leaves out because it depends on the JDK's libjpeg (`LIBJPEG_DEPENDENT`):
+/// these are read as Nix's JDK 17 reads them, with libjpeg-turbo 3.1. Recorded from that JDK.
 #[test]
 fn jpegs_only_libjpeg_turbo_reads_read_as_it_reads_them() {
     type Case = (&'static str, &'static [(usize, u8)], Option<(f32, f32)>);

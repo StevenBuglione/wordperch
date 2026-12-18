@@ -1,7 +1,7 @@
-//! A started sandbox container seen as a process (Kotlin `ContainerProcess`): standard input goes to the container,
-//! its multiplexed output is split back into standard output and standard error, and when it stops its exit code
-//! is read and the container is removed. [`ContainerProcess::destroy`] kills and removes it at once;
-//! [`ContainerProcess::stop`] lets its program end on its own first. The reader's volume is never removed here. Made only by [`crate::runtime::AgentRuntime`].
+//! A started sandbox container seen as a process: standard input goes to the container, its multiplexed output is split
+//! back into standard output and standard error, and when it stops its exit code is read and the container is removed.
+//! [`ContainerProcess::destroy`] kills and removes it at once; [`ContainerProcess::stop`] lets its program end on its
+//! own first. The reader's volume is never removed here. Made only by [`crate::runtime::AgentRuntime`].
 
 use std::pin::Pin;
 use std::sync::Arc;

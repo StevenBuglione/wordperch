@@ -1,7 +1,7 @@
-//! Readers' automations delivering to the host lab's hook through the host (slice 7c), as Kotlin's
-//! `AutomationsTest.aPluginHookIsAnAutomationLikeAnyOther` and `PluginRegistryTest`'s hook case do: a hook is offered
-//! once its plugin runs and the reader may use it, an automation is made and changed against what the hook takes, and
-//! the round's deliveries, retries, refusals and tests read as Kotlin's `HookTarget` says them, in Kotlin's rows.
+//! Readers' automations delivering to the host lab's hook through the host (slice 7c): a plugin hook is an automation
+//! like any other. A hook is offered once its plugin runs and the reader may use it, an automation is made and changed
+//! against what the hook takes, and the round's deliveries, retries, refusals and tests read as a hook target says
+//! them, in the automation rows.
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests fail by panicking")]
 
 mod common;
@@ -142,7 +142,7 @@ async fn a_plugin_hook_is_an_automation_like_any_other() {
     assert_eq!(
         automations::due(&db, NOW, 20, false).unwrap().len(),
         0,
-        "Kotlin's round sends hooks"
+        "the round sends hooks"
     );
     assert_eq!(round(&lab, &db, NOW, "busy").await, 1);
     let view = automations::view(&db, ANN, &record.id).unwrap();

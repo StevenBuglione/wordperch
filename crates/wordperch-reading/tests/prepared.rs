@@ -51,7 +51,7 @@ fn section(href: &str, text: &str) -> Section {
     }
 }
 
-/// Stores an edition of `book` with one section, as the front door does when it prepares it.
+/// Stores an edition of `book` with one section, as the server does when it prepares it.
 fn stored(db: &Connection, id: &str, version: &str, text: &str) -> String {
     let sections = [section(HREF, text)];
     let blocks = reading_blocks(sections.iter().map(|s| (s.href.as_str(), s.text.as_str())));
@@ -114,8 +114,8 @@ fn an_edition_is_stored_once_and_reused_only_for_text_read_the_current_way() {
         .unwrap();
 }
 
-/// The reader's place on Kotlin's `-1` text comes to the front door's `-2` text on the same words, and every place
-/// saved on `-2` is written back to `-1` while it exists, so a rollback to a build without the guard opens there.
+/// The reader's place on the `-1` text comes to the `-2` text on the same words, and every place saved on `-2` is
+/// written back to `-1` while it exists.
 #[test]
 fn a_place_on_pdf_text_2_is_written_through_to_pdf_text_1() {
     let (_dir, store) = store();

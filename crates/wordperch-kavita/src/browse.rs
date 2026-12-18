@@ -1,6 +1,6 @@
-//! The browsing calls the library contract makes besides the catalogue (Kotlin `Kavita.series`, `writers`,
-//! `collections`, `search`, `metadata` and `readerProgress`): newest series with a filter, writers, collections,
-//! search, a series' metadata and the reader's place in one book, each with Kotlin's failure mapping.
+//! The browsing calls the library contract makes besides the catalogue (`series`, `writers`, `collections`,
+//! `search`, `metadata` and `readerProgress`): newest series with a filter, writers, collections, search, a series'
+//! metadata and the reader's place in one book, each with the contract's failure mapping.
 
 use reqwest::header::CONTENT_TYPE;
 use serde::Deserialize;
@@ -224,8 +224,8 @@ impl Kavita {
 
     /// Where Kavita's own reader has the account in `book` (`KavitaLibraryProvider.progress`): `None` when it never
     /// opened the book, is on its first page, or Kavita names another book. Unlike [`Kavita::reader_progress`], a
-    /// failure reaches the caller, as Kotlin's `readerProgress` lets it: only a malformed reply or a 404 count as no
-    /// place.
+    /// failure reaches the caller, as the contract's `readerProgress` lets it: only a malformed reply or a 404 count as
+    /// no place.
     ///
     /// # Errors
     /// `upstream_not_found` for an ID Kavita can't have, else the contract's code for what went wrong.

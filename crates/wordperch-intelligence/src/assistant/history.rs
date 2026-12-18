@@ -1,4 +1,4 @@
-//! Clearing what a reader asked (Kotlin `Library.clearAskHistory`), in one transaction once they're still signed in.
+//! Clearing what a reader asked, in one transaction once they're still signed in.
 
 use rusqlite::Connection;
 use wordperch_accounts::Result;

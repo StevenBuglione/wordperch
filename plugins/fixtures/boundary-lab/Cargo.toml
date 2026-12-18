@@ -1,6 +1,6 @@
 [package]
 name = "wordperch-fixture-boundary-lab"
-description = "The WebAssembly twin of plugins/testing/boundary-lab: an endpoint that tries each limit and reports what happened."
+description = "A test plugin: an endpoint that tries each limit and reports what happened."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

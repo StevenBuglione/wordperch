@@ -1,5 +1,5 @@
-//! A feature's answer as a conversation's message (Kotlin `assistant/ThreadAnswers.kt`): an Ask answer or a word
-//! lookup as parts, with the whole answer as a card the way a stored card keeps it (`encodeDefaults = false`).
+//! A feature's answer as a conversation's message: an Ask answer or a word lookup as parts, with the whole answer as a
+//! card the way a stored card keeps it (defaults left out).
 
 use serde_json::{Map, Value, json};
 use wordperch_domain::intelligence::ask::AskAnswer;
@@ -9,7 +9,7 @@ use wordperch_domain::utf16;
 use crate::tasks::model::{Part, Scope};
 use crate::threads::Answer;
 
-/// `value` without the fields that hold their defaults, as `Json { encodeDefaults = false }` writes it.
+/// `value` without the fields that hold their defaults.
 fn lean(value: &Value, defaults: &[(&str, Value)]) -> Value {
     let Value::Object(map) = value else {
         return value.clone();

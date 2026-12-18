@@ -19,13 +19,12 @@ pub(crate) fn number(c: char) -> bool {
     )
 }
 
-/// Kotlin's `Char.isLetter()`: a letter in the Basic Multilingual Plane. A character outside it is two UTF-16 units,
-/// neither of which is a letter.
+/// A letter in the Basic Multilingual Plane. A character outside it is two UTF-16 units, neither of which is a letter.
 pub(crate) fn char_letter(c: char) -> bool {
     c.len_utf16() == 1 && letter(c)
 }
 
-/// Kotlin's `Char.isLetterOrDigit()`: a letter or a decimal digit in the Basic Multilingual Plane.
+/// A letter or a decimal digit in the Basic Multilingual Plane.
 pub(crate) fn char_letter_or_digit(c: char) -> bool {
     c.len_utf16() == 1 && (letter(c) || get_general_category(c) == G::DecimalNumber)
 }

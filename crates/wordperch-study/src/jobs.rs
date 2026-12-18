@@ -1,6 +1,5 @@
-//! A reader's study questions made in the background (Kotlin `study/StudyJobs.kt`): reading one, the latest for a
-//! section, cancelling one, and the sweep that ends abandoned runs. Queueing and running a job need the local model,
-//! which stays in Kotlin.
+//! A reader's study questions made in the background: reading one, the latest for a section, cancelling one, and the
+//! sweep that ends abandoned runs. Queueing and running a job need the local model, which is retired (#271).
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
@@ -17,7 +16,7 @@ pub struct StudyPrompt {
     pub end: i32,
 }
 
-/// `StudyJobStatus`, as Ktor's `json()` writes it: every field, `null` included.
+/// `StudyJobStatus`, as the API writes it: every field, `null` included.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
@@ -28,7 +27,7 @@ pub struct Status {
     pub run_at: Option<i64>,
 }
 
-/// A stored prompt, as Kotlin's `Json.decodeFromString<StudyPrompt>` reads the row it wrote.
+/// A stored prompt, read from the row as a `StudyPrompt`.
 pub(crate) fn prompt(text: &str) -> Result<StudyPrompt> {
     serde_json::from_str(text).map_err(|_| Error::Internal("a stored study prompt doesn't read"))
 }

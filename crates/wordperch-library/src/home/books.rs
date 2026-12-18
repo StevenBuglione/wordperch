@@ -1,5 +1,5 @@
-//! What Home reads of the catalogue (Kotlin `Catalog.everyBook`, `snapshotIndex`, `household`, `newestSeries` and
-//! `kavitaProgress`, and the books a reader has a place in), with Kotlin's SQL and orders.
+//! What Home reads of the catalogue: every book, the snapshot index, the household's books, the newest series, Kavita
+//! progress and the books a reader has a place in, each in a fixed order.
 
 use std::collections::HashMap;
 
@@ -212,8 +212,7 @@ pub fn newest_series(
     rows.collect()
 }
 
-/// `Catalog.kavitaProgress`, by book, in the order Kotlin's map keeps: a book listed twice keeps its first place
-/// and its last row.
+/// Kavita progress by book, in insertion order: a book listed twice keeps its first place and its last row.
 pub fn kavita_progress(
     db: &Connection,
     principal: &str,

@@ -1,8 +1,8 @@
-//! `Kepub`: a Kobo's spans and wrappers taken out of a KEPUB, every other byte of every file kept.
+//! A Kobo's spans and wrappers taken out of a KEPUB, every other byte of every file kept.
 //!
-//! Kotlin finds the tags with three Java regexes over the decoded chapter. They are matched by hand here, over
-//! UTF-16 units as Java matches them: `CASE_INSENSITIVE` folds ASCII only, `\s` is ASCII whitespace, and `\b` is a
-//! change between a word character (`_`, or a letter or digit of Unicode 13) and anything else, where a
+//! The tags are the matches of three Java regular expressions over the decoded chapter, matched by hand here over
+//! UTF-16 units as `java.util.regex` matches them: `CASE_INSENSITIVE` folds ASCII only, `\s` is ASCII whitespace,
+//! and `\b` is a change between a word character (`_`, or a letter or digit of Unicode 13) and anything else, where a
 //! non-spacing mark after a letter or digit counts as one too ([`crate::java::chars`]).
 
 use crate::java::chars::{is_letter_or_digit, is_non_spacing_mark};
@@ -13,10 +13,10 @@ use super::{Failure, io, write};
 
 /// More entries than this refuse the book, as `epub_text_limit`.
 const MAX_ENTRIES: usize = 4096;
-/// The most of any one entry Kotlin reads (`readNBytes`); the rest of a larger one is dropped.
+/// The most of any one entry that is read; the rest of a larger one is dropped.
 const MAX_ENTRY: usize = 64 * 1024 * 1024;
 
-/// `Kepub.clean(path)`: the converted EPUB's files, the mimetype first.
+/// The converted EPUB's files, the mimetype first.
 pub(super) fn clean(zip: &ZipFile) -> Result<Vec<(String, Vec<u8>)>, Failure> {
     let entries = zip.entries();
     if entries.len() > MAX_ENTRIES {
@@ -38,7 +38,7 @@ pub(super) fn clean(zip: &ZipFile) -> Result<Vec<(String, Vec<u8>)>, Failure> {
     write::zip(&files).map(|_| files)
 }
 
-/// `Kepub.unwrap(html)`: each `koboSpan` span and the `book-columns` and `book-inner` divs removed, what they
+/// Each `koboSpan` span and the `book-columns` and `book-inner` divs removed, what they
 /// hold kept. Spans and divs are matched by depth, so a closing tag goes only with the opening tag it belongs to.
 pub fn unwrap(html: &str) -> String {
     let units: Vec<u16> = html.encode_utf16().collect();

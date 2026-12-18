@@ -1,4 +1,4 @@
-//! The one way WordPerch starts an agent program (Kotlin `AgentRuntime`, #154). Every container passes
+//! The one way WordPerch starts an agent program (#154). Every container passes
 //! [`sandbox::check`] before it exists and [`sandbox::verify`] after the engine creates it, or it is removed
 //! unstarted. Without a usable engine nothing starts: there is no host-process fallback.
 //!
@@ -44,7 +44,7 @@ static LABEL_VALUE: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[A-Za-z0-9._
 /// The name of the file in the state folder whose key names readers' volumes.
 pub const VOLUME_KEY: &str = "agent-volume.key";
 
-/// The key that names readers' volumes, kept so a restart finds the same volumes (Kotlin `AgentClaude.volumeKey`):
+/// The key that names readers' volumes, kept so a restart finds the same volumes:
 /// 32 random bytes, created once, owner-only. A link or a file of another size is refused.
 pub fn volume_key(state: &Path) -> Result<Vec<u8>, Error> {
     use std::os::unix::fs::OpenOptionsExt as _;
@@ -487,7 +487,7 @@ impl AgentRuntime {
         let api = self.api()?;
         let existing = api.call("GET", &format!("/networks/{name}"), None, &[200, 404]).await?;
         if existing.status == 200 {
-            // Kotlin reads the flag as text and accepts only `true`/`false`.
+            // The flag is read as text, and only `true`/`false` is accepted.
             let flag = match existing.json()?.get("Internal") {
                 Some(Value::Bool(b)) => Some(*b),
                 Some(Value::String(s)) if s == "true" || s == "false" => Some(s == "true"),

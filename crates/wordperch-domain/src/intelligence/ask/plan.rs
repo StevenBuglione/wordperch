@@ -1,4 +1,4 @@
-//! The reading planner (Kotlin `assistant/ReadingPlanner.kt`): what a question asks for and where in the reader's
+//! The reading planner: what a question asks for and where in the reader's
 //! book to read for it, decided before anything is sent; and a quiz on the chapters asked for.
 
 use serde::Serialize;
@@ -20,7 +20,7 @@ pub enum Intent {
 }
 
 impl Intent {
-    /// The Kotlin enum's name.
+    /// The intent's stored and wire name.
     pub fn name(self) -> &'static str {
         match self {
             Self::Summary => "SUMMARY",

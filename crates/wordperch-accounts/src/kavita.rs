@@ -1,4 +1,4 @@
-//! Signing a reader in with their Kavita key (Kotlin `Library.signIn`): the account is checked with Kavita first,
+//! Signing a reader in with their Kavita key: the account is checked with Kavita first,
 //! then one transaction admits or refuses them, keeps the key in their vault and opens a session.
 
 use rusqlite::{OptionalExtension as _, Transaction, params};
@@ -13,7 +13,7 @@ pub struct Account<'a> {
     /// Kavita's user id, as text: the reader's `upstream_id`.
     pub id: &'a str,
     pub name: &'a str,
-    /// The creation time as Kotlin stores it.
+    /// The creation time as the database stores it.
     pub created: &'a str,
 }
 
@@ -163,8 +163,8 @@ pub fn unlink(tx: &Transaction<'_>, principal: &str, handle: &str, now: i64) -> 
 /// until the reader signs in again. Returns how many keys moved.
 ///
 /// # Errors
-/// The database refused a read or write, or a key that opened isn't one the vault takes (Kotlin's start then fails
-/// to serve the library; here the caller rolls the transaction back).
+/// The database refused a read or write, or a key that opened isn't one the vault takes (the caller rolls the
+/// transaction back).
 pub fn move_keys_into_vault(tx: &Transaction<'_>, aead: &Aead, now: i64) -> Result<usize> {
     let legacy = legacy_keys(tx)?;
     if legacy.is_empty() {

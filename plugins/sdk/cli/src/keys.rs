@@ -1,7 +1,6 @@
 //! Registry signing (#95, unchanged by #269): ed25519 over `wordperch-plugin-package-v1:` and the package's SHA-256 in
-//! lowercase hex. Key files keep the format of the retired JDK tool, `SignPluginPackage.java`, so keys it made still
-//! sign: `private <base64 PKCS#8>` and `public <base64 raw key>` lines. The tool is archived at
-//! <https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/tools/plugins/SignPluginPackage.java>.
+//! lowercase hex. A key file holds two lines, `private <base64 PKCS#8>` and `public <base64 raw key>`; the private key
+//! is PKCS#8 v1 (RFC 8410), so keys made earlier in that format still sign and other Ed25519 tools can read it.
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -12,7 +11,7 @@ use ring::signature::{ED25519, Ed25519KeyPair, KeyPair as _, UnparsedPublicKey};
 /// What every package signature signs before the digest.
 pub const DOMAIN: &str = "wordperch-plugin-package-v1:";
 
-/// PKCS#8 v1 for an Ed25519 private key (RFC 8410) up to the 32-byte seed, as the JDK writes it.
+/// PKCS#8 v1 for an Ed25519 private key (RFC 8410) up to the 32-byte seed.
 const PKCS8_V1: [u8; 16] = [
     0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
 ];
@@ -93,7 +92,7 @@ pub struct Signed {
 }
 
 impl Signed {
-    /// The `package` and `signature` lines for a registry's index, as the retired JDK tool printed them.
+    /// The `package` and `signature` lines for a registry's index.
     pub fn index_lines(&self, url: &str) -> String {
         format!(
             "\"package\": {{\"url\": \"{url}\", \"sha256\": \"{}\", \"size\": {}}},\n\"signature\": {{\"key\": \"{}\", \"ed25519\": \"{}\"}}",
@@ -142,7 +141,7 @@ impl SigningKey {
         Ok(Self { seed, pair })
     }
 
-    /// The key file's text: the private key as PKCS#8 v1, which the JDK reads too, and the raw public key.
+    /// The key file's text: the private key as PKCS#8 v1 and the raw public key.
     pub fn file_text(&self) -> String {
         let mut der = PKCS8_V1.to_vec();
         der.extend_from_slice(&self.seed);

@@ -1,4 +1,4 @@
-//! A serde `Deserializer` that reads as kotlinx's `StreamingJsonDecoder` does for the type serde asks for: a class from
+//! A serde `Deserializer` that reads the API's JSON dialect for the type serde asks for: a class from
 //! an object (commas between members optional, a member named twice keeping its last value), a list from an array, a
 //! map from an object, and each primitive by its own rule.
 
@@ -9,8 +9,8 @@ use super::tree::{self, Element};
 use super::{Error, LITERAL};
 
 /// The reader serde drives. A class's member named more than once is read in several passes over the whole text:
-/// pass `n` reads each member's `n`th copy (or its last), so every copy is read as its type, as kotlinx reads each,
-/// and the last pass's value, made of the last copies, is kotlinx's.
+/// pass `n` reads each member's `n`th copy (or its last), so every copy is read and checked as its type, and the last
+/// pass's value, made of the last copies, is the one kept.
 #[derive(Debug)]
 pub(super) struct Decoder<'a> {
     pub(super) lexer: Lexer<'a>,
@@ -117,7 +117,10 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
     whole!(deserialize_u32, visit_u32, "int", 0, i64::from(u32::MAX), u32);
     whole!(deserialize_u64, visit_u64, "long", 0, i64::MAX, u64);
 
-    #[expect(clippy::cast_possible_truncation, reason = "a Float the JVM parsed fits")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a value `Float.parseFloat` accepted fits"
+    )]
     fn deserialize_f32<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         visitor.visit_f32(self.floating(true)? as f32)
     }

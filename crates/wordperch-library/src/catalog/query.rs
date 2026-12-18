@@ -1,9 +1,9 @@
-//! The catalogue as a reader may see it (Kotlin `Catalog`'s queries): the books in their libraries and within their
-//! age rating, searched, narrowed and ordered, a page at a time.
+//! The catalogue as a reader may see it: the books in their libraries and within their age rating, searched, narrowed
+//! and ordered, a page at a time.
 //!
-//! Production serves one library (`LibraryWiring.shared = SharedLibraries.NONE`), so a reader's libraries are all
-//! sections of the active one and `LibraryIds` reduces to [`qualify`] and [`parse`]. The SQL is Kotlin's, text for
-//! text, so SQLite plans and orders it the same way.
+//! The server serves one library at a time, so a reader's libraries are all sections of the active one and library IDs
+//! reduce to [`qualify`] and [`parse`]. The SQL is kept text for text, so SQLite plans and orders it the same way every
+//! time.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -184,7 +184,7 @@ fn read_book(r: &Row<'_>, age: usize) -> rusqlite::Result<Book> {
     })
 }
 
-/// A value of a book's place in an order, as a cursor carries it: Kotlin binds a `Long`, `Double` or `String`.
+/// A value of a book's place in an order, as a cursor carries it: bound as an integer, a real or text.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Key {
     Int(i64),
@@ -193,7 +193,7 @@ pub enum Key {
 }
 
 impl Key {
-    /// As Kotlin binds it: `setLong`, `setDouble` or `setString`.
+    /// The value bound to the statement: an integer, a real or text.
     fn value(&self) -> Value {
         match self {
             Self::Int(n) => Value::Integer(*n),
@@ -737,8 +737,8 @@ impl View {
     }
 }
 
-/// The series of each of these books, the active library's copy kept (`Catalog.seriesOf`), in Kotlin's `buildMap`
-/// order: each book where its first row came, holding its last row's series.
+/// The series of each of these books, the active library's copy kept, in insertion order: each book where its first row
+/// came, holding its last row's series.
 pub fn series_of(db: &Connection, connection: &str, books: &[String]) -> rusqlite::Result<Vec<(String, String)>> {
     if books.is_empty() {
         return Ok(Vec::new());
@@ -896,7 +896,7 @@ pub fn rule_condition(
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_precision_loss,
-        reason = "Kotlin's Double.toLong"
+        reason = "a saturating Double.toLong"
     )]
     let words = |hours: f64| Key::Int(((hours * per_hour as f64) as i64).min(i64::from(i32::MAX)));
     if let Some(min) = rules.min_hours {
@@ -945,7 +945,7 @@ pub struct SeriesTotal {
 /// How long a series' expected count is trusted (`SERIES_TOTAL_SECONDS`).
 const SERIES_TOTAL_SECONDS: i64 = 7 * 24 * 60 * 60;
 
-/// Kotlin's `toLongOrNull` on a library's own series ID.
+/// A library's own series ID as a signed 64-bit number, or `None`.
 fn long_id(id: &str) -> Option<i64> {
     let digits = id.strip_prefix(['+', '-']).unwrap_or(id);
     (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))

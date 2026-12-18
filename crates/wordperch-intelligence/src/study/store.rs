@@ -1,5 +1,5 @@
-//! What study keeps (Kotlin `StudyHistory.kt`'s `loadStudy`/`saveStudy`, `StudySaves.kt` and the quiz's automation
-//! event): the quiz record per edition in `reader_study`, and a paragraph of a finished result kept as a note.
+//! What study keeps, and the quiz's automation event: the quiz record per edition in `reader_study`, and a paragraph of
+//! a finished result kept as a note.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_accounts::{Error, Result};
@@ -15,7 +15,8 @@ use crate::tasks::wire::{Mode, Wire};
 /// `ReaderEvents.QUIZ_COMPLETED`.
 pub const QUIZ_COMPLETED: &str = "quiz.completed";
 
-/// `loadStudy`: the reader's quiz record for this edition, or a new one. A record Kotlin couldn't read fails with its exception.
+/// The reader's quiz record for this edition, or a new one. A record that can't be read fails with the stored-state
+/// error.
 pub fn load(db: &Connection, reader: &str, book: &str, edition: &str) -> Result<StudyHistory> {
     let state: Option<String> = db
         .query_row(

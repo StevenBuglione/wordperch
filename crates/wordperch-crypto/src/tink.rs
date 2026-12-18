@@ -1,11 +1,8 @@
 //! The installation key: a cleartext Tink keyset of AES-GCM keys, and the Tink AEAD it makes.
 //!
-//! The Kotlin server wrote the key with `initializeKey` ([`Library.kt`]), and [`initialize_key`] writes it alike:
-//! `TinkProtoKeysetFormat.serializeKeyset` of `KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM)`, so the
-//! file is Tink's binary `Keyset` proto, unencrypted, with one AES-256-GCM key whose output prefix is `TINK`.
-//! `readKey` parses it with `TinkProtoKeysetFormat.parseKeyset` and uses `getPrimitive(Aead)`.
-//!
-//! [`Library.kt`]: https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/library/Library.kt
+//! [`initialize_key`] writes the key in Tink's own format, as `TinkProtoKeysetFormat.serializeKeyset` writes a
+//! `KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM)`: Tink's binary `Keyset` proto, unencrypted, with
+//! one AES-256-GCM key whose output prefix is `TINK`. [`read_key`] parses that format and makes Tink's AES-GCM AEAD.
 //!
 //! A Tink AES-GCM ciphertext is `prefix || nonce (12) || ciphertext || tag (16)`. The prefix is `0x01` and the key ID
 //! (big-endian) for `TINK`, `0x00` and the key ID for `CRUNCHY` and `LEGACY` (Tink reads a `LEGACY` AES-GCM key as
@@ -27,7 +24,7 @@ use crate::gcm::{Gcm, NONCE, TAG};
 /// The type URL of Tink's AES-GCM key proto.
 pub const AES_GCM_TYPE_URL: &str = "type.googleapis.com/google.crypto.tink.AesGcmKey";
 
-/// The largest key file the Kotlin server's `readKey` accepts, in bytes.
+/// The largest key file [`read_key`] accepts, in bytes.
 pub const MAX_KEY_FILE: u64 = 4096;
 
 /// Tink's key and keyset protos (`proto/tink.proto` and `proto/aes_gcm.proto`), written out by hand so the build needs
@@ -120,7 +117,7 @@ mod proto {
     redacted!(Keyset, Key, KeyData, AesGcmKey);
 }
 
-/// A cleartext Tink keyset, as the Kotlin server keeps it in `WORDPERCH_KEY_FILE`. Its key material is zeroized when
+/// A cleartext Tink keyset, as the server keeps it in `WORDPERCH_KEY_FILE`. Its key material is zeroized when
 /// it is dropped, and its `Debug` output shows only key IDs.
 #[derive(Clone)]
 pub struct Keyset {
@@ -146,8 +143,8 @@ impl Keyset {
         Ok(keyset)
     }
 
-    /// A new keyset with one random AES-256-GCM key and the `TINK` output prefix, as Kotlin's `initializeKey` makes
-    /// with `PredefinedAeadParameters.AES256_GCM`. The key ID is random, non-zero and below 2³¹, like Tink Java's.
+    /// A new keyset with one random AES-256-GCM key and the `TINK` output prefix, as Tink makes one with
+    /// `PredefinedAeadParameters.AES256_GCM`. The key ID is random, non-zero and below 2³¹, as Tink's are.
     pub fn generate() -> Result<Self, Error> {
         let mut key_value = vec![0; 32];
         crate::random(&mut key_value)?;
@@ -186,7 +183,7 @@ impl Keyset {
         self.proto.primary_key_id
     }
 
-    /// Reads the key file as Kotlin's `readKey` does. It must be a regular file (not a link), have exactly the
+    /// Reads the key file. It must be a regular file (not a link), have exactly the
     /// permissions `rw-------`, and hold 1 to 4096 bytes.
     pub fn read(path: &Path) -> Result<Self, Error> {
         let metadata = fs::symlink_metadata(path).map_err(|_| Error::KeyFile)?;
@@ -204,7 +201,7 @@ impl Keyset {
         Self::parse(&bytes)
     }
 
-    /// Writes the keyset to a new file with permissions `rw-------`, as Kotlin's `initializeKey` does. It never
+    /// Writes the keyset to a new file with permissions `rw-------`. It never
     /// replaces an existing file.
     pub fn write_new(&self, path: &Path) -> Result<(), Error> {
         let mut file = fs::OpenOptions::new()
@@ -250,12 +247,12 @@ impl Keyset {
     }
 }
 
-/// Reads `WORDPERCH_KEY_FILE` and makes its AEAD: Kotlin's `readKey`.
+/// Reads `WORDPERCH_KEY_FILE` and makes its AEAD.
 pub fn read_key(path: &Path) -> Result<Aead, Error> {
     Keyset::read(path)?.aead()
 }
 
-/// Writes a new installation key to `path`: Kotlin's `initializeKey` (`wordperch admin init-key`).
+/// Writes a new installation key to `path` (`wordperch admin init-key`).
 pub fn initialize_key(path: &Path) -> Result<(), Error> {
     Keyset::generate()?.write_new(path)
 }
@@ -304,7 +301,7 @@ impl Entry {
     }
 }
 
-/// Tink's AES-GCM AEAD over a keyset: what the Kotlin server's `Aead` from `readKey` does, byte for byte.
+/// Tink's AES-GCM AEAD over a keyset, byte for byte as Tink's `Aead` primitive reads and writes it.
 pub struct Aead {
     primary: usize,
     entries: Vec<Entry>,

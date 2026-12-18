@@ -1,13 +1,12 @@
-//! Importing a metadata bundle (Kotlin `importEnrichmentBundle` and `parseSafeMetadataBundle`): the ZIP is read
-//! entry by entry from its local headers, as `ZipInputStream` reads it, with at most 64 entries and 4 MiB expanded;
-//! its `manifest.json` names the edition by its source and text version. Each field's quote is checked against that
-//! edition's text before it is merged; a dry run only counts.
+//! Importing a metadata bundle: the ZIP is read entry by entry from its local headers, as `ZipInputStream` reads it,
+//! with at most 64 entries and 4 MiB expanded; its `manifest.json` names the edition by its source and text version.
+//! Each field's quote is checked against that edition's text before it is merged; a dry run only counts.
 //!
-//! The walk is the JDK's `ZipInputStream`: a stored entry is its local header's uncompressed size in bytes, a
-//! deflated one runs to the end of its stream, followed by a data descriptor where its flag says so, and anything
-//! that reader refuses (encryption, another method, a bad checksum or size, a name that isn't UTF-8, bytes missing)
-//! is `invalid_enrichment_import`, as is a manifest kotlinx refuses. A stored receipt kotlinx can't read is the
-//! exception Kotlin let reach Ktor ([`wordperch_domain::thrown`]).
+//! The walk is the JDK's `ZipInputStream`: a stored entry is its local header's uncompressed size in bytes, a deflated
+//! one runs to the end of its stream, followed by a data descriptor where its flag says so, and anything that reader
+//! refuses (encryption, another method, a bad checksum or size, a name that isn't UTF-8, bytes missing) is
+//! `invalid_enrichment_import`, as is a manifest the strict JSON reader refuses. A stored receipt that can't be read is
+//! an unhandled error, answered with its message ([`wordperch_domain::thrown`]).
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
@@ -18,7 +17,7 @@ use wordperch_domain::reading::anchor::valid_offsets;
 use crate::enrichments::{BUNDLE_FORMAT, Manifest, Portable};
 use crate::grants::is_curator;
 
-/// `MetadataImportSummary`. Stored in a receipt as Kotlin writes it, without a `null` `unboundId`.
+/// `MetadataImportSummary`. Stored in a receipt without a `null` `unboundId`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Summary {
@@ -53,7 +52,7 @@ fn invalid() -> Error {
     Error::Failure("invalid_enrichment_import")
 }
 
-/// A bundle's manifest, read as Kotlin reads it, or `invalid_enrichment_import`.
+/// A bundle's manifest, read strictly, or `invalid_enrichment_import`.
 fn manifest(zip: &[u8]) -> Result<Manifest> {
     let raw = entries(zip).ok().flatten().ok_or_else(invalid)?;
     let text = std::str::from_utf8(&raw).map_err(|_| invalid())?;
@@ -415,8 +414,8 @@ mod tests {
         out
     }
 
-    /// The vectors checked against the JDK's `ZipInputStream` (`m10-s3c` lane): each bundle and whether Kotlin
-    /// reads a manifest from it.
+    /// The vectors checked against the JDK's `ZipInputStream` (`m10-s3c` lane): each bundle and whether a manifest is
+    /// read from it.
     pub(super) fn walks() -> Vec<(&'static str, Vec<u8>, bool)> {
         let text = br#"{"mode":"filtered","sourceSha256":"s","textVersion":"t","fields":[]}"#;
         let crc = crc32fast::hash(text);
@@ -487,7 +486,7 @@ mod tests {
     }
 
     #[test]
-    fn reads_a_plain_bundle_and_refuses_what_kotlin_refuses() {
+    fn reads_a_plain_bundle_and_refuses_the_rest() {
         let manifest = br#"{"mode":"filtered","sourceSha256":"s","textVersion":"t","fields":[]}"#;
         let read = super::manifest(&zip("manifest.json", manifest)).unwrap();
         assert_eq!(read.format, BUNDLE_FORMAT);

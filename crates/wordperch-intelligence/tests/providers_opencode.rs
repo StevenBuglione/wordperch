@@ -1,7 +1,7 @@
-//! Readers' OpenRouter keys run through OpenCode (Kotlin `OpenCodeProviderTest`, `OpenCodeTest`) on the testkit's
-//! fake engine, with a stand-in for OpenRouter's JSON API on the loopback. No program runs, no real engine or host
-//! is contacted, and every key is synthetic and built from pieces. The relay and OpenCode replay transcripts; the
-//! relay's standard input and OpenCode's ACP requests are read at the transcripts' read points.
+//! Readers' OpenRouter keys run through OpenCode on the testkit's fake engine, with a stand-in for OpenRouter's JSON
+//! API on the loopback. No program runs, no real engine or host is contacted, and every key is synthetic and built from
+//! pieces. The relay and OpenCode replay transcripts; the relay's standard input and OpenCode's ACP requests are read
+//! at the transcripts' read points.
 
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 

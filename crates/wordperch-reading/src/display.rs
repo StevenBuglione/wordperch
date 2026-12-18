@@ -1,6 +1,6 @@
-//! The word a reader's phone puts on their paired TV (Kotlin `display/DisplayReader.kt`): the phone attaches an
-//! edition and a place to the TV, moves the place with numbered commands, each kept as a receipt so a retry is
-//! answered as before, and the TV reads the word at the place.
+//! The word a reader's phone puts on their paired TV: the phone attaches an edition and a place to the TV, moves the
+//! place with numbered commands, each kept as a receipt so a retry is answered as before, and the TV reads the word at
+//! the place.
 //!
 //! Everything lives in rows (`display_reader_session`, `display_command_receipt`): the phone's lease and the session's
 //! end are times in them, checked on the next request. The server keeps none of it in memory.
@@ -66,8 +66,8 @@ pub struct Attachment {
     pub revision: i32,
 }
 
-/// JDBC's `getInt`: the low 32 bits of the stored integer.
-#[expect(clippy::cast_possible_truncation, reason = "Kotlin reads the column as an Int")]
+/// The low 32 bits of the stored integer, as a 32-bit column read takes them.
+#[expect(clippy::cast_possible_truncation, reason = "the column is read as a 32-bit Int")]
 const fn int(value: i64) -> i32 {
     value as i32
 }
@@ -75,7 +75,7 @@ const fn int(value: i64) -> i32 {
 /// `shareReading`: the phone attaches `edition` at its place to one of its reader's TVs, under a new `epoch`. 404
 /// `display_not_found` for a TV not theirs or expired, 409 `shared_writer_busy` while the TV shares a reading, 422
 /// `invalid_anchor` for a place the edition lacks.
-#[expect(clippy::too_many_arguments, reason = "Kotlin's own arguments, with the new epoch")]
+#[expect(clippy::too_many_arguments, reason = "the share's own arguments, with the new epoch")]
 pub fn share(
     db: &Connection,
     reader: &str,

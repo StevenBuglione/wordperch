@@ -1,10 +1,10 @@
-//! Embeds the server's migrations: Flyway's files, kept byte for byte as the retired Kotlin server ran them, so
-//! their checksums and history rows stay the ones Flyway wrote (#270, M10).
+//! Embeds the server's migrations, kept byte for byte so their checksums and the rows `flyway_schema_history` holds
+//! for them never change (#270, M10).
 //!
 //! It writes `$OUT_DIR/migrations.rs`, a table of every `V<version>__<description>.sql` file in `migrations/` with its
-//! parsed version, Flyway's description and whether its `.sql.conf` turns the transaction off. The SQL itself is embedded with `include_str!`, so a changed file
-//! rebuilds the crate. Anything Flyway would read differently, or that this crate does not support, fails the
-//! build instead of being skipped.
+//! parsed version, the description the schema history records and whether its `.sql.conf` turns the transaction off.
+//! The SQL itself is embedded with `include_str!`, so a changed file rebuilds the crate. A name the schema-history
+//! format reads differently, or that this crate does not support, fails the build instead of being skipped.
 #![allow(
     clippy::print_stdout,
     reason = "Cargo reads build script directives from standard output"
@@ -85,7 +85,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Reads a name the way Flyway's resource name parser does for a versioned SQL migration: prefix `V`, the version
+/// Reads a versioned SQL migration's name as the schema-history format defines it: prefix `V`, the version
 /// (`_` stands for `.`), separator `__`, the description (`_` stands for a space), suffix `.sql`.
 fn parse(path: &Path, name: &str) -> Result<File, Box<dyn Error>> {
     let stem = name
@@ -103,7 +103,7 @@ fn parse(path: &Path, name: &str) -> Result<File, Box<dyn Error>> {
         .map_err(|problem| format!("{name}: version {version_text}: {problem}"))?;
     let sql = fs::read(path)?;
     if std::str::from_utf8(&sql).is_err() {
-        return Err(format!("{name} is not UTF-8, which Flyway reads by default").into());
+        return Err(format!("{name} is not UTF-8, which every migration must be").into());
     }
     Ok(File {
         path: path.to_owned(),
@@ -115,7 +115,7 @@ fn parse(path: &Path, name: &str) -> Result<File, Box<dyn Error>> {
     })
 }
 
-/// A version without trailing zero parts, so `1.0` and `1` are the same version, as in Flyway.
+/// A version without trailing zero parts, so `1.0` and `1` are the same version, as the schema history compares them.
 fn trimmed(version: &[u64]) -> Vec<u64> {
     let end = version.iter().rposition(|part| *part != 0).map_or(0, |at| at + 1);
     version[..end].to_vec()

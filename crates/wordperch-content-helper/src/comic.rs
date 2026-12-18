@@ -1,5 +1,5 @@
-//! The comic jobs: a CBR read with RARLAB's `UnRAR` the way junrar 7.5.5 reads it for the Kotlin server, and any
-//! comic's page drawn as `Comic.render` draws it. `UnRAR` runs only here, under the helper's limits.
+//! The comic jobs: a CBR read with RARLAB's `UnRAR` the way junrar 7.5.5 reads it, and any
+//! comic's page drawn at its layout size. `UnRAR` runs only here, under the helper's limits.
 //!
 //! junrar reads every header when it opens an archive, so the headers are listed first and damage anywhere in them
 //! refuses the comic before any page is read. RAR 5, which junrar doesn't read, and encrypted headers or entries are
@@ -208,7 +208,7 @@ fn wbmp(bytes: &[u8]) -> Option<image::GrayImage> {
     }))
 }
 
-/// Scaled down in halves, then to size, each step bilinear (`Comic.scaled`).
+/// Scaled down in halves, then to size, each step bilinear.
 fn scaled(mut image: RgbImage, width: u32, height: u32) -> RgbImage {
     let (mut w, mut h) = (image.width(), image.height());
     while w / 2 >= width && h / 2 >= height {

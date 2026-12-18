@@ -1,8 +1,8 @@
 //! A plugin's manifest, `plugin.json`, which a package carries in its `wordperch-plugin` custom section. The server
 //! reads it before running any code, so an owner sees what a plugin wants before it runs.
 //!
-//! [`Manifest::problems`] are the server's rules for plugin API 2 (Kotlin's `PluginManifest.problems()` with `api`
-//! 2 and no `main`); [`check`] adds the plugin kit's: no unknown fields, and advice a reviewer would give.
+//! [`Manifest::problems`] are the server's rules for plugin API 2 (with `api` 2 and no `main`);
+//! [`check`] adds the plugin kit's: no unknown fields, and advice a reviewer would give.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};

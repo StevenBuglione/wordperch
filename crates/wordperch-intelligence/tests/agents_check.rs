@@ -1,7 +1,6 @@
-//! `wordperch agents check` (M10 slice S2d; Kotlin `AgentCheckTest`): the household update's provider check, with no
-//! account. Without an agent to check, no engine is asked anything; with one, only the testkit's fake engine is: no
-//! program runs, no real engine is contacted, and every program and proxy is a synthetic stand-in. The answers
-//! without an engine are the Kotlin server's own lines, recorded from its `agents check`.
+//! `wordperch agents check`: the household update's provider check, with no account. Without an agent to check, no
+//! engine is asked anything; with one, only the testkit's fake engine is: no program runs, no real engine is contacted,
+//! and every program and proxy is a synthetic stand-in. The answers without an engine are fixed, recorded lines.
 
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
@@ -146,7 +145,7 @@ fn engine(kind: Kind) -> (tempfile::TempDir, FakeEngine) {
 }
 
 #[tokio::test]
-async fn without_an_agent_to_check_the_answers_are_kotlins_and_no_engine_is_asked() {
+async fn without_an_agent_to_check_the_answers_are_the_recorded_lines_and_no_engine_is_asked() {
     let (dir, engine) = engine(Kind::Podman);
     let cases: [(&[(&str, &str)], &str); 7] = [
         (
@@ -199,9 +198,9 @@ async fn without_an_agent_to_check_the_answers_are_kotlins_and_no_engine_is_aske
             r#"{"ready":false,"providers":{"tab\t\"quote\\":{"ready":false,"reason":"This build of WordPerch doesn't offer tab\t\"quote\\"}}}"#,
         ),
     ];
-    for (pairs, kotlin) in cases {
+    for (pairs, recorded) in cases {
         let (answer, log) = run(&check(env(pairs), dir.path(), plans(&[]))).await;
-        assert_eq!(answer.unwrap(), kotlin);
+        assert_eq!(answer.unwrap(), recorded);
         assert!(log.is_empty(), "{log:?}");
     }
     assert!(engine.requests().is_empty(), "no engine is asked when no agent can run");
@@ -371,7 +370,7 @@ async fn a_proxy_that_cannot_start_leaves_every_provider_off() {
         })
     });
     let (answer, log) = run(&check).await;
-    // The supervisor's own words come first, as Kotlin's `EgressSupervisor` puts them.
+    // The egress supervisor's own words come first.
     let why =
         "The egress proxy did not start: The proxy could not start: This server was built without the egress proxy";
     let expected = json!({"ready": false, "environment": why,

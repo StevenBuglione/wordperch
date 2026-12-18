@@ -76,7 +76,7 @@ fn check(cases: Vec<(Vec<u8>, Read)>) {
     }
 }
 
-/// ZIPs the Kotlin server read (`m10-s8c` lane).
+/// ZIPs `ZipInputStream` reads (`m10-s8c` lane).
 #[test]
 fn reads_as_zip_input_stream_reads() {
     let text = Ok(Some(String::from_utf8_lossy(JSON).into_owned()));
@@ -116,7 +116,7 @@ fn reads_as_zip_input_stream_reads() {
     ]);
 }
 
-/// ZIPs the Kotlin server answered with a 500 (`m10-s8c` lane), and the message it carried.
+/// ZIPs `ZipInputStream` throws on, answered with a 500 (`m10-s8c` lane), and the message it carries.
 #[test]
 fn throws_as_zip_input_stream_throws() {
     check(vec![

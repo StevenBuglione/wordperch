@@ -1,4 +1,4 @@
-//! What a question names (Kotlin `assistant/Ask.kt`): its subjects, its search terms, the chapters it points at by the
+//! What a question names: its subjects, its search terms, the chapters it points at by the
 //! reader's place, and a term as a whole word in its common forms.
 
 use super::super::pattern::{Case, P, Regex, alt, lit, opt, spaces};
@@ -639,7 +639,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn questions_read_as_kotlin_reads_them() {
+    fn questions_name_their_subjects_terms_and_chapters() {
         assert_eq!(
             ask_subjects("Who is Duncan Idaho's friend, Mara?"),
             ["Duncan Idaho", "Mara"]

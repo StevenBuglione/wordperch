@@ -1,5 +1,5 @@
 //! `wp-pdf-text-2` (#266), built from pdfium's recorded answers (`formats/pdfium/`, written by the helper's tests),
-//! against Kotlin's `wp-pdf-text-1` vectors (`formats/books/pdf/`). The text itself may differ; the chapter plan,
+//! against the recorded `wp-pdf-text-1` vectors (`formats/books/pdf/`). The text itself may differ; the chapter plan,
 //! the pages, the scan rule, the metadata, the markup and the failures may not. The `-2` vectors are recorded in
 //! `formats/pdf-2/` (`WORDPERCH_WRITE_PDF_VECTORS=1` rewrites them), with how many of a reader's notes, places and
 //! ranges on the `-1` text the edition map carries to the right place in the `-2` text, which must stay at or above
@@ -59,7 +59,7 @@ fn book(recording: &Value) -> Result<PdfBook, String> {
     pdf::build(&source(&recording["read"])?).map_err(|e| e.code().to_owned())
 }
 
-/// The words of every page, as Kotlin's vector keys them (from 1).
+/// The words of every page, as the recorded vector keys them (from 1).
 fn words(recording: &Value, book: &PdfBook) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     if !book.layout.text {
@@ -75,7 +75,7 @@ fn words(recording: &Value, book: &PdfBook) -> BTreeMap<String, String> {
     out
 }
 
-/// What preparing the PDF stores and serves, in the shape of Kotlin's book vector.
+/// What preparing the PDF stores and serves, in the shape of a recorded book vector.
 fn vector(input: &str, recording: &Value) -> Value {
     let book = match book(recording) {
         Ok(book) => book,
@@ -107,14 +107,14 @@ fn vector(input: &str, recording: &Value) -> Value {
         "markup": markup,
         "layout": book.layout.to_json(),
     });
-    // A scan has no words, as in Kotlin's vectors.
+    // A scan has no words, as in the recorded vectors.
     if book.layout.text {
         vector["words"] = json!(words(recording, &book));
     }
     vector
 }
 
-fn kotlin(input: &str) -> Value {
+fn recorded(input: &str) -> Value {
     fixture(&format!("books/{input}.json"))
 }
 
@@ -138,10 +138,10 @@ fn pages(vector: &Value) -> Option<Value> {
 }
 
 #[test]
-fn pdf_text_2_keeps_kotlins_plan_pages_metadata_and_failures() {
+fn pdf_text_2_keeps_the_recorded_plan_pages_metadata_and_failures() {
     for (input, recording) in recordings() {
         let ours = vector(&input, &recording);
-        let theirs = kotlin(&input);
+        let theirs = recorded(&input);
         assert_eq!(ours["error"], theirs["error"], "{input}: refused differently");
         if theirs.get("error").is_some() {
             continue;
@@ -293,12 +293,12 @@ fn carry_over(input: &str, ours: &Value, theirs: &Value) -> Tally {
 }
 
 #[test]
-fn pdf_text_2_is_recorded_and_carries_kotlins_notes_and_places() {
+fn pdf_text_2_is_recorded_and_carries_the_notes_and_places_of_text_1() {
     let write = std::env::var("WORDPERCH_WRITE_PDF_VECTORS").is_ok_and(|v| v == "1");
     let mut total = Tally::default();
     for (input, recording) in recordings() {
         let mut ours = vector(&input, &recording);
-        let theirs = kotlin(&input);
+        let theirs = recorded(&input);
         if ours.get("error").is_none() {
             let tally = carry_over(&input, &ours, &theirs);
             let same_words = texts(&ours)

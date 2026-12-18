@@ -1,4 +1,4 @@
-//! The Kotlin server's `Reader`: a big-endian cursor that refuses the font when it would read past its end.
+//! A big-endian cursor that refuses the font when it would read past its end.
 
 use super::Refusal;
 

@@ -1,4 +1,4 @@
-//! Finding the container engine (Kotlin `EngineDiscovery`, #154, #179). Rootless Podman is preferred, then rootless
+//! Finding the container engine (#154, #179). Rootless Podman is preferred, then rootless
 //! Docker. Agent programs run only on a rootless engine (`allow_rootful` false); the owner's status report may name
 //! a rootful one with [`ROOTFUL_WARNING`]. Only the standard socket locations are considered, so nothing a reader or
 //! model sends can point WordPerch at another engine.
@@ -164,7 +164,7 @@ fn owner(path: &Path) -> Option<u32> {
     std::fs::symlink_metadata(path).ok().map(|m| m.uid())
 }
 
-/// The first usable engine among `sockets` (Kotlin `EngineDiscovery.detect`). A rootless socket must belong to
+/// The first usable engine among `sockets`. A rootless socket must belong to
 /// `uid` and the engine must report itself rootless; a virtual machine's socket must belong to `uid` too.
 pub async fn detect(sockets: &[EngineSocket], allow_rootful: bool, uid: Option<u32>) -> EngineStatus {
     let mut refused: Option<String> = None;
@@ -273,7 +273,7 @@ mod tests {
     use wordperch_testkit::engine::{FakeEngine, Kind};
 
     #[tokio::test]
-    async fn rootless_podman_and_docker_are_found_where_kotlin_looks() {
+    async fn rootless_podman_and_docker_are_found_at_their_standard_sockets() {
         let dir = tempfile::tempdir().unwrap();
         let uid = current_uid();
         // Only the rootless places under the test's own folder: a test never knocks on a real engine's socket.

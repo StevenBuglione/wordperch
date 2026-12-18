@@ -1,4 +1,4 @@
-//! A reader's Inbox: posting news to it and marking it read (Kotlin `ReaderAccountStore.postInbox`, `inboxSeen`).
+//! A reader's Inbox: posting news to it and marking it read.
 
 use rusqlite::{Connection, params};
 use wordperch_domain::utf16::take;

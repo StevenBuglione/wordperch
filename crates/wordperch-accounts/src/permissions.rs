@@ -1,4 +1,4 @@
-//! What the owner lets each reader do (Kotlin `auth/ReaderPermissions.kt`).
+//! What the owner lets each reader do.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
@@ -6,12 +6,12 @@ use serde_json::Value;
 
 use crate::Result;
 
-/// A reader's permissions, serialized in Kotlin's field order with every field present.
+/// A reader's permissions, serialized in the API's field order with every field present.
 #[expect(clippy::struct_excessive_bools, reason = "the wire format's own fields")]
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReaderPermissions {
-    /// Kavita library IDs, or `None` for all of them. Written as Kotlin's `ProviderIdSerializer` writes them.
+    /// Kavita library IDs, or `None` for all of them. Written as [`library_json`] writes them.
     pub libraries: Option<Vec<Value>>,
     pub download: bool,
     pub upload: bool,
@@ -92,12 +92,12 @@ pub fn read(db: &Connection, principal: &str) -> Result<ReaderPermissions> {
     })
 }
 
-/// The longest qualified library ID (Kotlin's `LibraryIds.MAX`).
+/// The longest qualified library ID.
 const MAX_LIBRARY_ID: usize = 256 + 19;
-/// The largest request limit (Kotlin's `ReaderPermissions.MAX_REQUESTS`).
+/// The largest request limit.
 const MAX_REQUESTS: i64 = 100_000;
 
-/// A reader's permissions as stored, with library IDs as Kotlin's `ProviderId` strings.
+/// A reader's permissions as stored, with library IDs as qualified library ID strings.
 #[expect(clippy::struct_excessive_bools, reason = "the table's own columns")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Stored {
@@ -111,7 +111,7 @@ pub struct Stored {
 }
 
 impl Default for Stored {
-    /// Everything allowed, no limits (Kotlin's `ReaderPermissions.ALL`).
+    /// Everything allowed, no limits.
     fn default() -> Self {
         Self {
             libraries: None,
@@ -125,7 +125,7 @@ impl Default for Stored {
     }
 }
 
-/// A stored JSON list of library IDs, read as Kotlin's `ProviderIdSerializer` reads it: each primitive's content.
+/// A stored JSON list of library IDs, each read as its primitive's content.
 pub fn library_ids(text: &str) -> Result<Vec<String>> {
     let ids: Vec<Value> = serde_json::from_str(text).map_err(|_| crate::Error::Internal("ID expected"))?;
     ids.iter()
@@ -137,7 +137,7 @@ pub fn library_ids(text: &str) -> Result<Vec<String>> {
         .collect()
 }
 
-/// Library IDs as Kotlin writes them: a JSON list, plain numbers as numbers.
+/// Library IDs as they are stored and sent: a JSON list, plain numbers as numbers.
 pub fn library_json(ids: &[String]) -> String {
     Value::Array(ids.iter().map(|id| provider_id(id)).collect()).to_string()
 }
@@ -187,7 +187,7 @@ pub fn set_by(db: &Connection, principal: &str) -> Result<Option<String>> {
         .flatten())
 }
 
-/// Kotlin's `ReaderPermissionStore.write`, with its `require` checks (a refusal is Kotlin's unhandled 500).
+/// Keeps a reader's permissions after checking them (a refusal is answered 500 with its message).
 pub fn write(db: &Connection, principal: &str, permissions: &Stored, now: i64, set_by: &str) -> Result<()> {
     let libraries = permissions.libraries.as_ref().map(|l| {
         let mut ids: Vec<String> = Vec::new();
@@ -244,7 +244,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ids_follow_kotlin() {
+    fn ids_are_written_as_numbers_or_strings() {
         assert_eq!(provider_id("12"), Value::from(12));
         assert_eq!(provider_id("0"), Value::from(0));
         assert_eq!(provider_id("012"), Value::from("012"));

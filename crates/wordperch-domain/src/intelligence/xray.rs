@@ -1,4 +1,4 @@
-//! X-Ray's index (Kotlin `assistant/Xray.kt`'s `xrayIndex`): the people and places met so far, counted in the page,
+//! X-Ray's index (`xrayIndex`): the people and places met so far, counted in the page,
 //! the chapter or the book, most mentioned first. Built only from the reader's scope, so nothing past their place.
 
 use std::collections::HashMap;
@@ -21,7 +21,7 @@ pub struct XrayEntry {
     pub first_chapter: i32,
 }
 
-/// `XrayIndex`, as Ktor writes it (`behind` is set by the caller).
+/// `XrayIndex`, as the API writes it (`behind` is set by the caller).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct XrayIndex {
@@ -32,7 +32,7 @@ pub struct XrayIndex {
     pub behind: bool,
 }
 
-/// Counts in first-seen order, as Kotlin's `groupingBy { }.eachCount()` keeps them.
+/// Counts in first-seen order.
 pub(crate) fn tally<'a>(names: impl Iterator<Item = &'a str>) -> Vec<(&'a str, i32)> {
     let mut order: Vec<(&str, i32)> = Vec::new();
     let mut at: HashMap<&str, usize> = HashMap::new();
@@ -155,7 +155,7 @@ pub struct PersonResult {
 }
 
 /// `peopleMatching`: the people and places met so far in one book (its `scope` ends at the reader's place) whose
-/// names hold `q`, case aside as Kotlin's `contains(q, ignoreCase = true)` sets it aside.
+/// names hold `q`, ignoring case unit by unit (`pattern::contains_ignoring_case`).
 pub fn people_matching(scope: &Scope, q: &str, book: &str, title: &str) -> Vec<PersonResult> {
     let wanted: Vec<u16> = q.encode_utf16().collect();
     xray_index(scope, "book", None, None, None)

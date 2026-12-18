@@ -1,10 +1,11 @@
-//! What WordPerch suggests for a reader's notebook, and the reader's answers (Kotlin `NoteSuggestionStore`): merge
-//! two notes on the same or neighbouring passages, file a note under the chapter its passage is in, or add a tag the
-//! reader already uses to a note that mentions it.
+//! What WordPerch suggests for a reader's notebook, and the reader's answers: merge two notes on the same or
+//! neighbouring passages, file a note under the chapter its passage is in, or add a tag the reader already uses to a
+//! note that mentions it.
 //!
-//! Listing them (for the books the reader can see), skipping one and accepting a batch are here. Accepting works the suggestions out again over all the reader's notes, so it must find exactly what
-//! Kotlin finds: a suggestion's ID is a name-based UUID of its evidence, and text is read as Kotlin reads it (UTF-16
-//! characters, Java's letters, ASCII-only case folding).
+//! Listing them (for the books the reader can see), skipping one and accepting a batch are here. Accepting works the
+//! suggestions out again over all the reader's notes, so it must find exactly what listing found: a suggestion's ID is
+//! a name-based UUID of its evidence, and text is read one way throughout (UTF-16 characters, Java's letters,
+//! ASCII-only case folding).
 
 use std::collections::{HashMap, HashSet};
 
@@ -26,7 +27,7 @@ pub struct Accept {
     pub ids: Vec<String>,
 }
 
-/// `SuggestionsAccepted`, in Kotlin's field order.
+/// `SuggestionsAccepted`, its fields in the order the API writes them.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Accepted {
     pub accepted: Vec<String>,
@@ -38,7 +39,7 @@ pub struct Accepted {
 }
 
 impl Accepted {
-    /// As Kotlin keeps it for a replay (`encodeDefaults = false`): no empty `removed` or `stale`.
+    /// As it is kept for a replay, default values left out: no empty `removed` or `stale`.
     fn stored(&self) -> String {
         let mut out = serde_json::Map::new();
         out.insert("accepted".into(), serde_json::json!(self.accepted));
@@ -84,7 +85,7 @@ fn id_of(principal: &str, parts: &[&str]) -> String {
     java::name_uuid(joined.as_bytes())
 }
 
-/// Whether a body ends in a study entry's marker paragraph (Kotlin `StudyMarker.of`).
+/// Whether a body ends in a study entry's marker paragraph.
 fn studied(body: &str) -> bool {
     ["explanation", "recap", "flashcard", "reflection"]
         .iter()
@@ -168,7 +169,7 @@ fn mentions(note: &Note, tag: &str) -> bool {
     has_word(&without_tags(&note.body), &words) || has_word(&note.quote, &words)
 }
 
-/// The reader's notes that sit on their book's text, with their editions (Kotlin `ReaderNoteStore.placed`).
+/// The reader's notes that sit on their book's text, with their editions.
 fn placed(db: &Connection, principal: &str) -> rusqlite::Result<Vec<(Note, String)>> {
     db.prepare(&format!(
         "SELECT {} FROM reader_note WHERE principal_id=? AND placement IS NULL ORDER BY book_id, href, start_offset LIMIT 5000",
@@ -189,7 +190,7 @@ pub fn noted_books(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Str
     Ok(books)
 }
 
-/// Every suggestion the reader's notes give now, in `books` when given (Kotlin `candidates`).
+/// Every suggestion the reader's notes give now, in `books` when given.
 fn candidates<S: std::hash::BuildHasher>(
     db: &Connection,
     principal: &str,
@@ -347,7 +348,7 @@ fn tagging(principal: &str, all: &[(Note, String)], used: &HashSet<String>, out:
             continue;
         }
         let has = tags(&n.body);
-        // The most used; the first of those as Kotlin's `maxByOrNull` keeps it.
+        // The most used; the first of those on a tie.
         let mut best: Option<&(String, usize)> = None;
         for entry in counts.iter().filter(|(t, _)| !has.contains(t) && mentions(n, t)) {
             if best.is_none_or(|b| entry.1 > b.1) {
@@ -432,7 +433,7 @@ impl Kind {
     }
 }
 
-/// The note as accepting `c` would leave it (Kotlin `after`).
+/// The note as accepting `c` would leave it.
 fn after(db: &Connection, c: &Candidate) -> rusqlite::Result<Note> {
     Ok(match (c.kind, &c.other, &c.value) {
         (Kind::Merge, Some(other), _) => merged(db, &c.note, other, &c.edition)?,
@@ -516,7 +517,7 @@ fn is_operation(id: &str) -> bool {
 }
 
 /// Forgets a book's notes in the reader's kept accept results (`forgetBookResults`), so replaying a mixed batch stays
-/// idempotent without showing a forgotten note. A result that doesn't read fails, as Kotlin's decoding does.
+/// idempotent without showing a forgotten note. A result that doesn't read fails.
 pub fn forget_book_results(db: &Connection, principal: &str, book: &str) -> Result<()> {
     let affected: Vec<(String, String)> = db
         .prepare(
@@ -614,8 +615,8 @@ pub fn accept(db: &Connection, principal: &str, request: &Accept, now: i64) -> R
     Ok(result)
 }
 
-/// Writes what a batch did: one revision for each note it changed, and the notes merged into others gone, in the
-/// order Kotlin's `HashSet` gives them.
+/// Writes what a batch did: one revision for each note it changed, and the notes merged into others gone, in the order
+/// a Java `HashSet` of them iterates.
 fn write(db: &Connection, principal: &str, applied: &Applied, now: i64) -> Result<(Vec<Note>, Vec<String>)> {
     let mut changed = Vec::new();
     for (id, (after, edition)) in &applied.state {

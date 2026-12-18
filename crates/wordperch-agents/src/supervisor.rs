@@ -1,4 +1,4 @@
-//! The server's egress proxies, one per provider (Kotlin `EgressSupervisor`, #176). A proxy starts the first time a
+//! The server's egress proxies, one per provider (#176). A proxy starts the first time a
 //! provider's agent needs one ([`EgressSupervisor::url`]); from then on [`EgressSupervisor::check`] looks at each
 //! proxy every 30 seconds: one that stopped, left its two networks or whose policy changed is replaced. A failed
 //! start is retried after a growing pause, up to five minutes. A provider without a policy gets no proxy, so its
@@ -34,7 +34,7 @@ pub enum EgressStatus {
     Failed,
 }
 
-/// One provider's proxy as the owner sees it (Kotlin `EgressState`).
+/// One provider's proxy as the owner sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EgressState {
     pub provider: String,

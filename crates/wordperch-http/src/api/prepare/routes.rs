@@ -153,7 +153,7 @@ async fn prepared_file(api: &Arc<Api>, reader: Reader, edition: &str) -> Result<
     if !wordperch_library::offline::is_digest(&digest) {
         return Err(Stop::Fail(Error::Internal("an edition's digest is malformed")));
     }
-    if version == pdf::KOTLIN_TEXT_VERSION {
+    if version == pdf::PDFBOX_TEXT_VERSION {
         return Err(refused("edition_requires_prepare"));
     }
     if !files::is_file(&api.prepare.dirs.original(&digest)) {

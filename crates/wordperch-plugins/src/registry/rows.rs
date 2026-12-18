@@ -1,4 +1,4 @@
-//! The registry tables (`V63__plugin_registries.sql`), read and written as Kotlin's `PluginRegistries` does.
+//! The registry tables (`V63__plugin_registries.sql`), read and written.
 
 use std::collections::{BTreeMap, HashSet};
 

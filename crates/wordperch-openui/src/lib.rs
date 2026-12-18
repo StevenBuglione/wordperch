@@ -1,5 +1,5 @@
-//! A parser for openui-lang, ported from the MIT-licensed JVM library (`com.openui:openui-lang:1.3.0`), with
-//! WordPerch's checks from `ReadingUi`: the answer layouts a model may choose, the study pages WordPerch composes and
+//! A parser for openui-lang, ported from the MIT-licensed reference library (`com.openui:openui-lang:1.3.0`), with
+//! WordPerch's own checks: the answer layouts a model may choose, the study pages WordPerch composes and
 //! the forms it declares.
 //!
 //! The port covers the static fragment of the language: statements, references, components, arrays, objects,
@@ -58,7 +58,7 @@ impl Rejection {
     }
 }
 
-/// The components of a program WordPerch accepts (`ReadingUi.tree`): one whose root is a `Stack` of components,
+/// The components of a program WordPerch accepts: one whose root is a `Stack` of components,
 /// with nothing for the library to report.
 pub fn tree(program: &str) -> Result<Vec<Arc<Element>>, Rejection> {
     let parsed = parse(program).map_err(|Unsupported| Rejection::Unsupported)?;

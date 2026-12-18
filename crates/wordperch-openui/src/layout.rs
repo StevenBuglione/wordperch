@@ -1,4 +1,4 @@
-//! WordPerch's own checks on top of the parser (`ReadingUi.answer`, `compose` and `forms`).
+//! WordPerch's own checks on top of the parser: answer layouts, study pages and forms.
 
 use std::fmt::Write as _;
 use std::sync::LazyLock;
@@ -36,7 +36,7 @@ pub fn answer(source: Option<&str>) -> Vec<String> {
     names.into_iter().map(str::to_owned).collect()
 }
 
-/// The answer layout's shape (`ReadingUi.program`), the whole of `source`:
+/// The answer layout's shape, the whole of `source`:
 /// `root\s*=\s*Stack\(\[\s*[A-Za-z]+\(\)(?:\s*,\s*[A-Za-z]+\(\)){1,3}\s*]\)` with Java's `\s`.
 fn answer_shape(source: &str) -> bool {
     let mut rest = source.as_bytes();
@@ -100,7 +100,7 @@ pub struct Composed {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Refused;
 
-/// Lays out a study page from its blocks' and questions' kinds (`ReadingUi.compose`): one program binds each part
+/// Lays out a study page from its blocks' and questions' kinds: one program binds each part
 /// to its slot, and the page comes back in the program's order. Text, actions and locators never enter the program.
 pub fn compose(blocks: &[&str], questions: &[&str]) -> Result<Composed, Refused> {
     let kinds: Vec<&str> = blocks.iter().chain(questions).copied().collect();
@@ -146,7 +146,7 @@ pub struct Form {
     pub fields: Vec<String>,
 }
 
-/// The forms (`ReadingUi.forms`): note, reflection and card, read from the same program the server declares.
+/// The forms: note, reflection and card, read from the same program the server declares.
 pub fn forms() -> &'static [Form] {
     static FORMS_READ: LazyLock<Vec<Form>> = LazyLock::new(|| {
         let Ok(children) = tree(FORMS) else { return Vec::new() };

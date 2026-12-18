@@ -1,6 +1,5 @@
-//! The owner's list of libraries (Kotlin `library/LibraryAdmin.kt` and `LibrarySetup.libraries`): the library
-//! readers sign in to, always first, then the others in the owner's order; and a reader's own accounts on those
-//! others (`Library.unlinkLibraryAccount`).
+//! The owner's list of libraries: the library readers sign in to, always first, then the others in the owner's order;
+//! and a reader's own accounts on those others.
 //!
 //! Production builds no kind of library beside the first (`LibraryWiring.shared = SharedLibraries.NONE`), so no
 //! other library is ever served: each is "disabled" or "unavailable", none can be added, and no reader links an
@@ -10,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
 use wordperch_accounts::{Error, Result};
 
-/// A library as the owner sees it (Kotlin `AdminLibrary`, every field written).
+/// A library as the owner sees it (`AdminLibrary`, every field written).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AdminLibrary {
@@ -166,7 +165,7 @@ fn first(db: &Connection, id: &str) -> Result<()> {
     Ok(())
 }
 
-/// Turns a library on or off, or whether its readers link their own accounts (Kotlin `enableLibrary`).
+/// Turns a library on or off, or whether its readers link their own accounts.
 pub fn change(db: &Connection, id: &str, enabled: Option<bool>, reader_accounts: Option<bool>, now: i64) -> Result<()> {
     first(db, id)?;
     if enabled.is_none() && reader_accounts.is_none() {
@@ -214,8 +213,8 @@ pub fn remove(db: &Connection, id: &str, now: i64) -> Result<()> {
     Ok(audit(db, "library-removed", now)?)
 }
 
-/// Unlinks `reader`'s account on the library with `key`: its row and the key in their vault go (Kotlin
-/// `unlinkLibraryAccount`). 404 `library_not_found` when there was neither.
+/// Unlinks `reader`'s account on the library with `key`: its row and the key in their vault go. 404 `library_not_found`
+/// when there was neither.
 pub fn unlink_account(db: &Connection, reader: &str, key: &str, now: i64) -> Result<()> {
     let shaped = (1..=16).contains(&key.len()) && key.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
     if !shaped {

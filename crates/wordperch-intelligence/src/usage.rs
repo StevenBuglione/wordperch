@@ -1,7 +1,6 @@
-//! A reader's model receipts, totals and book privacy (Kotlin `providers/Intelligence.kt`'s `usage`, `receipt`,
-//! `reconcilable`, `report`, `resolve`, `summary`, `privacy` and `setPrivacy`), statement for statement.
+//! A reader's model receipts, their reconciliation and reports, totals and book privacy, statement for statement.
 //!
-//! Replies keep Kotlin's field order with every field present, nulls included, as Ktor's JSON writes them.
+//! Replies keep their declared field order with every field present, nulls included.
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};
@@ -109,7 +108,7 @@ pub struct Resolution {
     pub not_charged: bool,
 }
 
-/// `Intelligence.resolve`: marks an unknown paid request not charged, or clears the mark.
+/// Marks an unknown paid request not charged, or clears the mark.
 pub fn resolve(db: &Connection, reader: &str, id: &str, not_charged: bool) -> Result<Receipt> {
     let updated = db.execute(
         "UPDATE ai_operation SET resolution=? WHERE principal_id=? AND id=? AND state='unknown' AND charge<>'none'",
@@ -146,7 +145,7 @@ pub struct Summary {
     pub spend: Vec<consents::Spend>,
 }
 
-/// `Intelligence.summary`: requests in the last day and 30 days, the owner's limits and the reported costs.
+/// Requests in the last day and 30 days, the owner's limits and the reported costs.
 pub fn summary(db: &Connection, reader: &str, now: i64) -> Result<Summary> {
     let permissions = wordperch_accounts::permissions::read(db, reader)?;
     let (day, month, uncertain, unpriced) = db.query_row(

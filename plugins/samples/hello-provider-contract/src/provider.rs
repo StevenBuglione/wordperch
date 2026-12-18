@@ -1,6 +1,6 @@
-//! Kotlin's `HelloProviderProvider`: Explain and Ask on one model for one reader at a time. Core has already chosen and
+//! The Hello Provider: Explain and Ask on one model for one reader at a time. Core has already chosen and
 //! fenced the passages, checked consent and limits, and will check every draft again; this asks the model, keeps only
-//! what the passages support (Kotlin's `Grounding.check` for the two drafts it makes) and never sees the library or
+//! what the passages support (the grounding check for the two drafts it makes) and never sees the library or
 //! another reader.
 
 use serde_json::{Map, Value};
@@ -143,7 +143,7 @@ fn ask(model: &impl Model, instructions: &str, passage: &str) -> Result<Map<Stri
     }
 }
 
-/// A field's text, trimmed, as Kotlin's `jsonPrimitive.contentOrNull` reads it.
+/// A field's text, trimmed: a string's content, a number's or a boolean's literal.
 fn text(reply: &Map<String, Value>, key: &str) -> String {
     let content = match reply.get(key) {
         Some(Value::String(content)) => content.clone(),
@@ -154,7 +154,7 @@ fn text(reply: &Map<String, Value>, key: &str) -> String {
     trim(&content).to_owned()
 }
 
-/// Kotlin's `Grounding.check` for an explanation and an answer: the evidence is quoted from a passage and the meaning
+/// The grounding check for an explanation and an answer: the evidence is quoted from a passage and the meaning
 /// says something; an answer has a title and keeps only citations of passages it was given.
 fn grounded(request: &TaskRequest, draft: Draft) -> Result<Draft, ProviderFailure> {
     let quoted = |text: &str| !blank(text) && request.passages.iter().any(|p| p.contains(text));

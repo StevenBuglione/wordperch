@@ -8,9 +8,8 @@ Each file is small and made here byte by byte, with no archiving program and no 
 entries use a tiny fixed-Huffman encoder below, so every run on every machine writes the same bytes. The text is
 original and the pictures are flat shapes; like the rest of this directory, everything is CC0.
 
-`FormatVectorsTest` reads every file here (and the books in ebooks/, comics/, pdf/ and fonts/) through the Kotlin
-server's own code and writes what it answers to tests/fixtures/formats/. The Rust server's `wordperch-content`
-must answer alike.
+The recorded vectors in tests/fixtures/formats/ give what every file here (and the books in ebooks/, comics/, pdf/
+and fonts/) must read as, and `wordperch-content` must answer exactly that.
 
 - zip/       archives that probe how java.util.zip.ZipFile reads: names, duplicates, prefixes, ZIP64, damaged
              data, methods and flags it refuses
@@ -617,7 +616,7 @@ def epub_rules():
     yield from package_epubs()
 
 
-# --- EPUB: seeded tag soup, read by both servers ---------------------------------------------------------------
+# --- EPUB: seeded tag soup, read against the recorded vectors --------------------------------------------------
 
 FUZZ_TAGS = ["p", "div", "span", "b", "i", "em", "strong", "cite", "a", "sup", "sub", "h1", "h2", "h3", "h6",
              "blockquote", "section", "article", "li", "ul", "ol", "table", "tr", "td", "th", "tbody", "pre",
@@ -1266,7 +1265,7 @@ def comics():
     loose = images()
     for name, data in loose:
         yield "images/" + name, data
-    # Without the JPEGs only libjpeg-turbo reads (FormatVectorsTest's LIBJPEG_DEPENDENT), so the vector is the same on
+    # Without the JPEGs only libjpeg-turbo reads (the vectors' LIBJPEG_DEPENDENT set), so the vector is the same on
     # every JDK 17.
     paged = [(name, data) for name, data in loose if name not in ("jpeg-12-bit.jpg", "jpeg-lossless.jpg")]
     yield "comics/images.cbz", zip_bytes([entry(name, data, method=0) for name, data in paged])

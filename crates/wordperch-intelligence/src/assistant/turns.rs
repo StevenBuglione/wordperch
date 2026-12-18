@@ -1,7 +1,6 @@
-//! The assistant's rule-based turns (Kotlin `assistant/AssistantTurns.kt`'s `executeAssistantTurn`): a choice between
-//! editions and its answer, a reading pace, and a lookup in what the reader may read. No model is asked. Each turn is
-//! kept in `assistant_turn`, its reply as kotlinx's default `Json` writes it (no defaults), and an operation sent again
-//! answers the kept reply.
+//! The assistant's rule-based turns: a choice between editions and its answer, a reading pace, and a lookup in what the
+//! reader may read. No model is asked. Each turn is kept in `assistant_turn`, its reply with its defaults left out, and
+//! an operation sent again answers the kept reply.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
@@ -38,7 +37,7 @@ fn jeff() -> String {
     "Jeff".to_owned()
 }
 
-/// `AssistantTurnRequest`, read as strictly as Kotlin's `Json` reads it.
+/// `AssistantTurnRequest`, read strictly: unknown fields are refused.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct TurnRequest {
@@ -95,7 +94,7 @@ pub struct Citation {
     pub quote: String,
 }
 
-/// `AssistantTurnResponse`, as Ktor writes it (every field), and read back from what a turn kept.
+/// `AssistantTurnResponse`, written with every field, and read back from what a turn kept.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct TurnResponse {
@@ -131,8 +130,8 @@ impl TurnResponse {
     }
 }
 
-/// `value` as kotlinx's default `Json` writes it: an object without its `null`s, `false`s and empty lists, which are
-/// all the defaults these classes have.
+/// `value` with its defaults left out: an object without its `null`s, `false`s and empty lists, which are all the
+/// defaults these classes have.
 fn without_defaults<T: Serialize>(value: &T) -> Value {
     match serde_json::to_value(value).unwrap_or(Value::Null) {
         Value::Object(fields) => Value::Object(
@@ -447,8 +446,8 @@ fn citations(
     Ok(found)
 }
 
-/// The sentence of `permitted` around the first of `terms` its lower case holds, as Kotlin finds it: the term's
-/// place is in the lower-cased text, which `İ` makes longer.
+/// The sentence of `permitted` around the first of `terms` its lower case holds: the term's place is in the lower-cased
+/// text, which `İ` makes longer.
 fn sentence(permitted: &[u16], terms: &[String]) -> Result<Option<(usize, usize)>> {
     let lowered = String::from_utf16_lossy(permitted).to_lowercase();
     let Some(byte) = terms.iter().find_map(|t| lowered.find(t.as_str())) else {

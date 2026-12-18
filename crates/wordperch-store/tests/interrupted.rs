@@ -1,4 +1,4 @@
-//! #11, the port of the Kotlin server's `InterruptedMigrationTest`: the process dies partway through an upgrade, at
+//! #11: the process dies partway through an upgrade, at
 //! every migration. The database must still be at the old schema or fully at the new one, and the next start must
 //! finish the upgrade with the reader's data intact.
 //!

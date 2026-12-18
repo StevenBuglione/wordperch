@@ -1,8 +1,8 @@
 package wordperch:plugin@2.0.0;
 
 // Test-only (#269): the part of the AI provider contract the Hello Provider sample implements, as a world, so the
-// provider contract kit can run against a WebAssembly provider. The server registers no AI provider from a plugin, as
-// in Kotlin, so no host serves this world, and it may change when one does.
+// provider contract kit can run against a WebAssembly provider. The server registers no AI provider from a plugin,
+// so no host serves this world, and it may change when one does.
 
 interface provider-types {
     enum execution { in-process, harness }

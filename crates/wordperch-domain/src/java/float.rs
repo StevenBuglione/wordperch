@@ -1,6 +1,6 @@
 //! `Float.toString` and `Double.toString` exactly as JDK 17 writes them (`jdk.internal.math.FloatingDecimal`).
 //!
-//! kotlinx.serialization writes a `Float` or `Double` with `toString()`, so the PDF and comic layouts and a page's
+//! WordPerch's JSON writes a `Float` or `Double` in this form, so the PDF and comic layouts and a page's
 //! words are only byte-identical when these digits are. JDK 17 does not always pick the shortest digits that read
 //! back (JDK-4511638, fixed in JDK 19): it stops on a symmetric half-unit test, can round a digit up to a trailing
 //! zero (`2.0E-3` is `0.0020`), and keeps two digits in the `E` form. This is a port of that algorithm, branch for
@@ -10,7 +10,7 @@
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
     clippy::cast_sign_loss,
-    reason = "a port of JVM arithmetic: Java's narrowing casts wrap and truncate exactly as `as` does"
+    reason = "Java's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
 )]
 
 use super::bignum::Big;

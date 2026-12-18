@@ -1,5 +1,5 @@
-//! The calls behind a reader's library and the catalogue sync (Kotlin `Kavita.account`, `libraries`, `catalogPage`
-//! and `books`, with `KavitaLibraryProvider`'s mapping to the library contract).
+//! The calls behind a reader's library and the catalogue sync (`account`, `libraries`, `catalogPage` and
+//! `books`, with their mapping to the library contract).
 
 use std::marker::PhantomData;
 
@@ -9,13 +9,13 @@ use wordperch_domain::reading::kavita::ProgressLocator;
 use wordperch_domain::utf16;
 use wordperch_library_protocol::{AgeLimit, BookListing, LibrarySection, LinkedAccount, Person, SeriesListing};
 
-use crate::{Failure, Kavita, VERSION, is_kotlin_whitespace, reply, reply_with_header, time};
+use crate::{Failure, Kavita, VERSION, is_text_whitespace, reply, reply_with_header, time};
 
 /// `Series/v2`'s body for the catalogue: every series, in Kavita's ID order.
 const CATALOG_BODY: &str =
     r#"{"statements":[],"combination":1,"entityType":0,"sortOptions":{"sortField":1,"isAscending":true}}"#;
 
-/// A JSON object read into `T`. Kotlin's decoder refuses an array where an object belongs; serde's derive would
+/// A JSON object read into `T`. The provider refuses an array where an object belongs; serde's derive would
 /// read one by position.
 #[derive(Debug, Clone)]
 pub(crate) struct Obj<T>(pub(crate) T);
@@ -268,7 +268,7 @@ impl Kavita {
                 .await,
         )
         .await?;
-        if account.id <= 0 || account.username.chars().all(is_kotlin_whitespace) {
+        if account.id <= 0 || account.username.chars().all(is_text_whitespace) {
             return Err(Failure("upstream_contract"));
         }
         let created = time::creation(&account.created_utc).ok_or(Failure("upstream_contract"))?;
@@ -564,7 +564,7 @@ fn file_title(chapter: &VolumeChapter, volume: Option<&str>) -> Option<String> {
     [chapter.title_name.as_deref(), volume, chapter.title.as_deref()]
         .into_iter()
         .flatten()
-        .map(|t| t.trim_matches(is_kotlin_whitespace))
+        .map(|t| t.trim_matches(is_text_whitespace))
         .find(|t| !t.is_empty() && t.chars().any(char::is_alphabetic))
         .map(crate::setup::book_title)
 }
@@ -645,7 +645,7 @@ impl Kavita {
 
     /// Where Kavita's own reader has the account in book `chapter` (`progress`: `Reader/get-progress`): its page and,
     /// for an EPUB, the scroll anchor. `None` when it hasn't opened the book there, or is on its first page, which
-    /// counts as none; also, as Kotlin's `kavitaLiveIn` takes it, whenever Kavita can't be asked or answers anything
+    /// counts as none; also, as the live place is taken, whenever Kavita can't be asked or answers anything
     /// else: another book, a malformed reply, an ID Kavita can't have.
     pub async fn reader_progress(&self, key: &str, chapter: &str) -> Option<ProgressLocator> {
         let chapter = id(chapter).ok()?;

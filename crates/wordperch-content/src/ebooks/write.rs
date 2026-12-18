@@ -1,6 +1,6 @@
-//! The converted EPUB's zip (`Ebooks.zip`): the mimetype first and stored, every other file deflated, all dated
+//! The converted EPUB's zip: the mimetype first and stored, every other file deflated, all dated
 //! 1980-01-01. The file is a cache, so its bytes need not be the JDK's; [`crate::zip::ZipFile`] reads it as
-//! `java.util.zip.ZipFile` reads Kotlin's.
+//! `java.util.zip.ZipFile` reads any other.
 
 use std::collections::HashSet;
 use std::io::Write;

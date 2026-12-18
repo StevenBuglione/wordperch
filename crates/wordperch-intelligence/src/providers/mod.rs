@@ -1,8 +1,7 @@
-//! Readers' own AI accounts and the programs that run them (M8 slice 6, Kotlin `server/providers/*` and
-//! `shared/intelligence/{claude,codex,opencode}`): OpenRouter's JSON API and readers' keys ([`router`]), OpenCode with
-//! its key relay ([`opencode`]), each reader's Claude plan ([`claude`]), the operator's ChatGPT plan through Codex
-//! ([`codex`]), the policy every account shares ([`readers`]: sign-ins, QR handoffs, one task per reader) and the
-//! accounts the owner and operator turned on ([`accounts`]).
+//! Readers' own AI accounts and the programs that run them: OpenRouter's JSON API and readers' keys ([`router`]),
+//! OpenCode with its key relay ([`opencode`]), each reader's Claude plan ([`claude`]), the operator's ChatGPT plan
+//! through Codex ([`codex`]), the policy every account shares ([`readers`]: sign-ins, QR handoffs, one task per reader)
+//! and the accounts the owner and operator turned on ([`accounts`]).
 //!
 //! Every agent program runs only through `wordperch-agents`, in a container that passed the sandbox gate; nothing
 //! here starts a host process. A credential lives only in the reader's vault or their own volume: it is never
@@ -30,7 +29,7 @@ pub use task::{Draft, TaskRequest, TaskResult};
 /// What a provider's call to the network or an engine returns.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
-/// What went wrong, as a category (Kotlin `ProviderProblem`). A reader is told `<provider id>_<wire>`.
+/// What went wrong, as a category. A reader is told `<provider id>_<wire>`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Problem {
     SignedOut,
@@ -72,7 +71,7 @@ impl Problem {
         }
     }
 
-    /// Problems that mean the provider did not run the task (`ReaderProviders.refusals`).
+    /// Problems that mean the provider did not run the task.
     pub const fn refusal(self) -> bool {
         matches!(
             self,
@@ -81,8 +80,8 @@ impl Problem {
     }
 }
 
-/// A provider's failure (Kotlin `ProviderFailure`): a category, and a detail safe for an operator that never holds
-/// passage text, output, a code or a credential.
+/// A provider's failure: a category, and a detail safe for an operator that never holds passage text, output, a code or
+/// a credential.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Failure {
     pub problem: Problem,
@@ -113,7 +112,7 @@ impl std::fmt::Display for Failure {
 
 impl std::error::Error for Failure {}
 
-/// A reader's account at a provider (Kotlin `AccountStatus`).
+/// A reader's account at a provider.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AccountStatus {
     SignedOut,
@@ -132,7 +131,7 @@ impl AccountStatus {
     }
 }
 
-/// How a sign-out went (Kotlin `Disconnection`).
+/// How a sign-out went.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Disconnection {
     /// The provider confirmed sign-out and the reader's state is gone.
@@ -141,8 +140,8 @@ pub enum Disconnection {
     Unconfirmed,
 }
 
-/// One reader's sign-in in progress (Kotlin `SignIn`). Its address is the provider's own page; nothing here is a
-/// secret of the reader's. `Debug` never shows a code.
+/// One reader's sign-in in progress. Its address is the provider's own page; nothing here is a secret of the reader's.
+/// `Debug` never shows a code.
 pub trait SignIn: Send + Sync {
     fn authorize_url(&self) -> &str;
     /// The host the reader sees, such as `claude.ai`.
@@ -162,7 +161,7 @@ pub trait SignIn: Send + Sync {
     fn cancel(&self);
 }
 
-/// The provider identity whose inference path a route takes (Kotlin `wordperch.study.providers.Provider`).
+/// The provider identity whose inference path a route takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Identity {
     Claude,
@@ -187,7 +186,7 @@ pub struct Capability {
     pub prose: bool,
 }
 
-/// What a provider declares (Kotlin `ProviderDeclaration`), as the routes show it.
+/// What a provider declares, as the routes show it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Declaration {
     pub id: &'static str,
@@ -198,7 +197,7 @@ pub struct Declaration {
     pub cost: &'static str,
     pub data_handling: &'static str,
     pub monogram: Option<&'static str>,
-    /// The harness that carries the requests, as Activity names it ("OpenRouter via OpenCode", `Branding.via`).
+    /// The harness that carries the requests, as Activity names it ("OpenRouter via OpenCode").
     pub via: Option<&'static str>,
 }
 
@@ -209,7 +208,7 @@ impl Declaration {
     }
 }
 
-/// A provider whose readers each have their own account (Kotlin `IntelligenceProvider` with `ReaderAccounts`).
+/// A provider whose readers each have their own account.
 pub trait AccountProvider: Send + Sync {
     fn declaration(&self) -> &Declaration;
     fn status<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<AccountStatus, Failure>>;
@@ -228,7 +227,7 @@ pub trait AccountProvider: Send + Sync {
 }
 
 /// The reader failure code `<provider>_<suffix>` for one of the providers this server runs, as a static string
-/// (Kotlin builds it with `"${id}_..."`). Any other provider or suffix is `provider_unavailable`.
+/// (`<id>_<suffix>`). Any other provider or suffix is `provider_unavailable`.
 pub fn code(provider: &str, suffix: &str) -> &'static str {
     macro_rules! table {
         ($($suffix:literal),* $(,)?) => {
@@ -263,7 +262,7 @@ pub fn code(provider: &str, suffix: &str) -> &'static str {
     )
 }
 
-/// Where a sign-in step happens (Kotlin `SignInSurface`).
+/// Where a sign-in step happens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Surface {
     Web,

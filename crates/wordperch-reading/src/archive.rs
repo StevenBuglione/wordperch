@@ -1,8 +1,8 @@
-//! Everything a reader keeps that WordPerch can put back (Kotlin `library/ReaderArchive.kt`, `ReaderArchiveStore`):
-//! the export's `wordperch.json`, and the Goodreads list made from the same rows.
+//! Everything a reader keeps that WordPerch can put back: the export's `wordperch.json`, and the Goodreads list made
+//! from the same rows.
 //!
-//! The structs keep kotlinx's field order, and [`pretty`] writes them as `ReaderArchiveStore.json` does: four
-//! spaces, every default and every null written.
+//! The structs keep the archive format's field order, and [`pretty`] writes them with four spaces, every default and
+//! every null written.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -140,7 +140,7 @@ pub struct Shelf {
 }
 
 impl Archive {
-    /// This archive narrowed to one book, as Kotlin's export copies it: goals left out, shelves kept.
+    /// This archive narrowed to one book, as a one-book export holds it: goals left out, shelves kept.
     #[must_use]
     pub fn only(mut self, book: &str) -> Self {
         self.notes.retain(|n| n.anchor.book_id == book);
@@ -455,7 +455,7 @@ struct Shelved {
     added: Option<i64>,
 }
 
-/// Kotlin's `LinkedHashMap<String, Row>`: books in the order first seen.
+/// Books in the order first seen.
 #[derive(Default)]
 struct Listed {
     rows: Vec<(String, Shelved)>,
@@ -554,8 +554,7 @@ fn goodreads_rows(db: &Connection, rows: &[(String, Shelved)]) -> rusqlite::Resu
     Ok(out)
 }
 
-/// `value` as kotlinx's `prettyPrint` writes it: four spaces, `": "` between a key and its value, `[]` and `{}` for
-/// an empty list or object.
+/// `value` pretty-printed: four spaces, `": "` between a key and its value, `[]` and `{}` for an empty list or object.
 pub fn pretty<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<String> {
     let mut out = Vec::new();
     let formatter = serde_json::ser::PrettyFormatter::with_indent(b"    ");

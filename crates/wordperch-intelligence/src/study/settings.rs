@@ -1,6 +1,6 @@
-//! A reader's model settings as Settings shows and changes them (Kotlin `Library.intelligence` and
-//! `Intelligence.update`). This server runs no model of its own, so the choices are the passages (`source`), the
-//! server's choice (`auto`) and the reader's own accounts, each for the tasks its household path is qualified for.
+//! A reader's model settings as Settings shows and changes them. This server runs no model of its own, so the choices
+//! are the passages (`source`), the server's choice (`auto`) and the reader's own accounts, each for the tasks its
+//! household path is qualified for.
 
 use rusqlite::Connection;
 use serde::Deserialize;
@@ -107,9 +107,9 @@ pub fn state(
         .done())
 }
 
-/// `Intelligence.update`: the reader's settings for the revision they saw, with the passages, the server's choice, an
-/// account of `models` for the task (never the default) or whatever a slot held before selectable, and the time they
-/// accepted OpenRouter's free models' terms kept as the server first saw it.
+/// The reader's settings for the revision they saw, with the passages, the server's choice, an account of `models` for
+/// the task (never the default) or whatever a slot held before selectable, and the time they accepted OpenRouter's free
+/// models' terms kept as the server first saw it.
 pub fn update(db: &Connection, reader: &str, change: &Change, models: &[ModelOption], now: i64) -> Result<()> {
     let current = preferences::read(db, reader)?;
     let old = &current.settings;

@@ -1,4 +1,4 @@
-//! Define and Translate (Kotlin `assistant/Words.kt`): a word the reader picked, what it means, how it reads in
+//! Define and Translate: a word the reader picked, what it means, how it reads in
 //! another language, and where it comes up in what they've read so far.
 //!
 //! [`Lookup::start`] does everything that needs no model. A definition from the owner's dictionary file needs none;
@@ -33,7 +33,7 @@ pub struct WordMoment {
     pub end: i32,
 }
 
-/// `WordLookup`, its fields in Kotlin's order.
+/// `WordLookup`, its fields in wire order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WordLookup {
@@ -82,7 +82,7 @@ pub struct WordInput {
     pub location: Option<WordLocation>,
 }
 
-/// `translationLanguages`, in Kotlin's order.
+/// `translationLanguages`, in the order the API lists them.
 pub const LANGUAGES: [(&str, &str); 15] = [
     ("es", "Spanish"),
     ("fr", "French"),
@@ -271,7 +271,7 @@ pub fn word_in_book(scope: &Scope, word: &str) -> (i32, Option<i32>, Vec<WordMom
             #[allow(
                 clippy::cast_possible_truncation,
                 clippy::cast_sign_loss,
-                reason = "Kotlin's toInt() of a small index"
+                reason = "a small non-negative index, truncated toward zero"
             )]
             let m = &hits[(f64::from(i) * step) as usize];
             if !picked.contains(m) {

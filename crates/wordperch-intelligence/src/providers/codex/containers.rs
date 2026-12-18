@@ -1,5 +1,5 @@
-//! Codex's containers on the agent runtime (Kotlin `CodexContainers` and `CodexProcess`): the fixed process boundary,
-//! and the volumes that each live for one step only.
+//! Codex's containers on the agent runtime: the fixed process boundary, and the volumes that each live for one step
+//! only.
 
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -85,7 +85,7 @@ pub fn prompt(passage: &str) -> String {
     format!("{}\n\nExcerpt:\n{passage}", stream::INSTRUCTIONS)
 }
 
-/// The answer schema, as Kotlin's `buildJsonObject` prints it.
+/// The answer schema, printed as compact JSON.
 pub fn schema() -> String {
     serde_json::json!({
         "type": "object",

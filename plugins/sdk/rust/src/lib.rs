@@ -11,7 +11,7 @@
 //!   [`ViewNode::problems`] as the server checks them. **Endpoints** can be declared and dispatched with a [`Router`].
 //! - **Test** natively with [`test_host::TestHost`]: the same calls the server makes, against fake storage, settings,
 //!   books, a clock and recorded HTTP answers, with the server's permission rules.
-//! - **Helpers**: [`text`] has Kotlin's text rules (UTF-16 lengths, blanks, `trim`), for plugins ported from Kotlin, and
+//! - **Helpers**: [`text`] has the server's text rules (UTF-16 lengths, blanks, `trim`), and
 //!   [`sha256`] a digest without dependencies.
 //!
 //! ```ignore

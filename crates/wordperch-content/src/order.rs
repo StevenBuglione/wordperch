@@ -1,14 +1,14 @@
-//! The order of a comic's pages: Kotlin's `Comic.naturalOrder`, and the sort Kotlin runs it in.
+//! The order of a comic's pages: the natural name order, and the sort it runs in.
 //!
-//! `Comic.read` puts the readable pages in a `HashMap` and sorts its keys ([`crate::java::collections::hash_map_order`]
-//! then [`sort_pages`]); `Comic.render` sorts every page name in archive order, readable or not. The two can
+//! Reading a comic puts the readable pages in a `HashMap` and sorts its keys
+//! ([`crate::java::collections::hash_map_order`] then [`sort_pages`]); drawing a page sorts every page name in archive order, readable or not. The two can
 //! disagree on which picture page `n` is when a picture can't be read; the comic slice decides what to keep.
 
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
     clippy::cast_sign_loss,
-    reason = "a port of JVM arithmetic: Java's narrowing casts wrap and truncate exactly as `as` does"
+    reason = "the format's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
 )]
 
 use std::cmp::Ordering;
@@ -46,9 +46,9 @@ fn sign(value: i64) -> Ordering {
 }
 
 /// `page2` before `page10`: a run of digits against a run of digits compares as a number (then by its leading
-/// zeros), anything else without case, then with it. Kotlin's `Char.isDigit` decides what is a number, so a run
+/// zeros), anything else without case, then with it. `Character.isDigit` decides what is a number, so a run
 /// that starts with a digit of another script counts as one, while Java's `\d` only splits on ASCII digits.
-#[allow(clippy::many_single_char_names, reason = "the names `Comic.naturalOrder` uses")]
+#[allow(clippy::many_single_char_names, reason = "the names of the order's definition")]
 pub fn natural_order(a: &str, b: &str) -> Ordering {
     let a: Vec<u16> = a.encode_utf16().collect();
     let b: Vec<u16> = b.encode_utf16().collect();
@@ -72,7 +72,7 @@ pub fn natural_order(a: &str, b: &str) -> Ordering {
 }
 
 /// `names.sortedWith(naturalOrder)`: the indices of `names` in page order, sorted by JDK 17's `TimSort` so that names
-/// the order is inconsistent for land where Kotlin put them, or refused where Kotlin's sort threw.
+/// the order is inconsistent for land where that algorithm puts them, or are refused where it refuses them.
 pub fn sort_pages(names: &[&str]) -> Result<Vec<usize>, ContractViolation> {
     let mut order: Vec<usize> = (0..names.len()).collect();
     tim_sort(&mut order, |&a, &b| natural_order(names[a], names[b]))?;

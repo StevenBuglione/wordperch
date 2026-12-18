@@ -1,7 +1,7 @@
-//! Ask, Word and X-Ray's person view against what Kotlin answered (`tests/fixtures/assistant/ask.json`, written by
-//! the Kotlin server's `AskVectorsTest`): the scope's questions with no model, with a model's drafts and in prose;
-//! built views; a note explained; words looked up with and without a model; one person's mentions. Answers Kotlin kept
-//! only as a digest are checked by digesting Rust's the same way: SHA-256 of the compact JSON.
+//! Ask, Word and X-Ray's person view against the recorded answers in `tests/fixtures/assistant/ask.json`: the scope's
+//! questions with no model, with a model's drafts and in prose; built views; a note explained; words looked up with and
+//! without a model; one person's mentions. Answers kept only as a digest are checked by digesting this server's the
+//! same way: SHA-256 of the compact JSON.
 
 #![allow(clippy::unwrap_used, reason = "a vector that doesn't parse fails the test")]
 
@@ -75,7 +75,7 @@ fn digest(value: &Value) -> String {
     format!("sha256:{}", hex.concat())
 }
 
-/// `got` against Kotlin's value, or its digest when that is all Kotlin kept.
+/// `got` against the recorded value, or its digest when that is all the vectors keep.
 fn check(got: &Value, expected: &Value, what: &str) {
     match expected.as_str().filter(|s| s.starts_with("sha256:")) {
         Some(d) => assert_eq!(digest(got), d, "{what}: got {got}"),
@@ -332,7 +332,7 @@ fn check_word(scope: &Scope, v: &Value, n: usize, dictionary: &Dictionary, at: &
 }
 
 #[test]
-fn ask_word_and_people_answer_as_kotlin_does() {
+fn ask_word_and_people_answer_as_the_vectors_say() {
     let vectors = vectors();
     let dictionary = Dictionary::new(HashMap::from([
         (

@@ -1,13 +1,13 @@
-//! The owner's identity provider, password sign-in and group permissions (Kotlin `auth/IdentitySetup.kt` and the
-//! settings half of `auth/OpenIdConnect.kt`).
+//! The owner's identity provider, password sign-in and group permissions, and the settings an OpenID Connect sign-in
+//! uses.
 //!
 //! The provider comes from the server's environment when `WORDPERCH_OIDC_ISSUER` is set, and otherwise from the
 //! owner's choice in Admin, kept in `server_setting` (`oidc.*`) with its client secret sealed by the installation key
 //! in `server_secret`. Nothing here is cached: every call reads the rows again, so a change applies at once.
 //!
-//! The installation key is passed as `key`: the key when the server serves a library (Kotlin's `setup.active`, which
-//! sealed and opened secrets there), `None` otherwise. A kept client secret can't be opened without it, and then no
-//! owner-set provider is in use, as in Kotlin.
+//! The installation key is passed as `key`: the key when the server serves a library (an active setup, which seals and
+//! opens secrets there), `None` otherwise. A kept client secret can't be opened without it, and then no owner-set
+//! provider is in use.
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -31,20 +31,20 @@ const PASSWORD: &str = "password_sign_in";
 const CLIENT_SECRET: &str = "oidc.client_secret";
 /// The most groups a mapping or a role list may name.
 const MAX_GROUPS: usize = 50;
-/// Kotlin's `LibraryIds.MAX`: the longest qualified library ID.
+/// The longest qualified library ID.
 const MAX_LIBRARY_ID: usize = 256 + 19;
 
-/// Kotlin's `String.compareTo`: UTF-16 code units, which is how its `sorted()` orders text.
+/// Text in UTF-16 code unit order, which is how sorted lists of names are written.
 pub fn utf16_order(a: &str, b: &str) -> Ordering {
     a.encode_utf16().cmp(b.encode_utf16())
 }
 
-fn kotlin_sorted(mut list: Vec<String>) -> Vec<String> {
+fn utf16_sorted(mut list: Vec<String>) -> Vec<String> {
     list.sort_by(|a, b| utf16_order(a, b));
     list
 }
 
-/// Kotlin's `distinct()`: the first of each value, in order.
+/// The first of each value, in order.
 fn distinct(list: impl IntoIterator<Item = String>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for item in list {
@@ -55,12 +55,12 @@ fn distinct(list: impl IntoIterator<Item = String>) -> Vec<String> {
     out
 }
 
-/// Kotlin's `isBlank()`.
+/// Empty, or only [`utf16::is_whitespace`] characters.
 fn blank(text: &str) -> bool {
     text.chars().all(utf16::is_whitespace)
 }
 
-/// A provider WordPerch signs readers in with (Kotlin's `OidcSettings`), checked as Kotlin's constructor checks it.
+/// A provider WordPerch signs readers in with, every field checked by [`OidcSettings::new`].
 #[derive(Clone, PartialEq, Eq)]
 pub struct OidcSettings {
     pub issuer: String,
@@ -72,7 +72,7 @@ pub struct OidcSettings {
     pub scopes: Vec<String>,
     /// A claim name, or a dotted path into nested claims.
     pub role_claim: String,
-    /// Kotlin's sets, as lists in their first-seen order without repeats.
+    /// Sets, as lists in their first-seen order without repeats.
     pub reader_roles: Vec<String>,
     pub admin_roles: Vec<String>,
     /// Plain HTTP to the provider (`WORDPERCH_ALLOW_PRIVATE_HTTP`); loopback is always allowed.
@@ -99,8 +99,8 @@ pub const CONFIRMED_SECONDS: i64 = 12 * 3600;
 pub const CHECK_SECONDS: i64 = 15 * 60;
 
 impl OidcSettings {
-    /// Checks every field as Kotlin's `OidcSettings` init block does; the error is the message Kotlin would give.
-    #[expect(clippy::too_many_arguments, reason = "Kotlin's constructor, field for field")]
+    /// Checks every field; the error names the first field that is wrong.
+    #[expect(clippy::too_many_arguments, reason = "every setting, field for field")]
     pub fn new(
         issuer: String,
         client_id: String,
@@ -160,7 +160,7 @@ impl OidcSettings {
     }
 }
 
-/// Whether `value` is an address Kotlin's `requireEndpoint` accepts: `java.net.URI` finds a server host in it, it has
+/// Whether `value` is an endpoint a provider may use: `java.net.URI` finds a server host in it, it has
 /// no user information or fragment, and it is HTTPS, or HTTP to loopback or with `allow_http`.
 pub fn endpoint(value: &str, allow_http: bool) -> bool {
     let Some((scheme, host)) = java_uri_host(value) else {
@@ -296,7 +296,7 @@ fn hostname(host: &str) -> bool {
                 .is_some_and(|l| l.starts_with(|c: char| c.is_ascii_alphabetic())))
 }
 
-/// What the server's environment says about sign-in, read once at start as Kotlin's `Main.kt` reads it.
+/// What the server's environment says about sign-in, read once at start.
 #[derive(Debug, Clone, Default)]
 pub struct Environment {
     /// The provider `WORDPERCH_OIDC_*` sets, which wins over the owner's.
@@ -311,10 +311,9 @@ pub struct Environment {
 }
 
 impl Environment {
-    /// Reads the environment through `var`, which returns set values unchanged (empty ones included), as Kotlin's
-    /// `env[name]` does. `origins` are the trusted origins in Kotlin's order, `public` the trimmed
-    /// `WORDPERCH_PUBLIC_ORIGIN` without a trailing `/`, `base` the base path and `local_port` Kotlin's
-    /// `WORDPERCH_LOCAL_PORT`.
+    /// Reads the environment through `var`, which returns set values unchanged (empty ones included). `origins` are
+    /// the trusted origins in the server's order, `public` the trimmed `WORDPERCH_PUBLIC_ORIGIN` without a trailing
+    /// `/`, `base` the base path and `local_port` the `WORDPERCH_LOCAL_PORT`.
     pub fn read(
         var: &dyn Fn(&str) -> Option<String>,
         origins: &[String],
@@ -343,7 +342,7 @@ impl Environment {
     }
 }
 
-/// Kotlin's `OidcSettings.fromEnvironment`.
+/// The provider `WORDPERCH_OIDC_*` sets, checked as [`OidcSettings::new`] checks it.
 fn environment_provider(
     var: &dyn Fn(&str) -> Option<String>,
     callback_base: &str,
@@ -444,7 +443,7 @@ fn put(db: &Connection, name: &str, value: &str) -> Result<()> {
     Ok(())
 }
 
-/// Kotlin's `IdentityProvider.settingsOf` for an owner-set provider.
+/// The settings of an owner-set provider from its stored values.
 #[expect(clippy::too_many_arguments, reason = "the stored settings, one by one")]
 fn settings_of(
     env: &Environment,
@@ -485,7 +484,7 @@ fn open_secret(db: &Connection, key: Option<&Aead>) -> Result<std::result::Resul
 }
 
 /// The provider readers sign in with now: the environment's, else the owner's when its settings are whole and its
-/// kept secret opens, else `None` (Kotlin's `IdentityProvider.oidc`).
+/// kept secret opens, else `None`.
 pub fn provider(db: &Connection, env: &Environment, key: Option<&Aead>) -> Result<Option<OidcSettings>> {
     if let Some(settings) = &env.provider {
         return Ok(Some(settings.clone()));
@@ -509,7 +508,7 @@ pub fn provider(db: &Connection, env: &Environment, key: Option<&Aead>) -> Resul
     .ok())
 }
 
-/// Whether readers may sign in with their Kavita password or key (Kotlin's `IdentityProvider.passwordSignIn()`):
+/// Whether readers may sign in with their Kavita password or key:
 /// always while the environment forces it or no provider is in use, otherwise unless the owner turned it off.
 ///
 /// `key` is the installation key when the server serves a library, else `None` (see the module notes): an owner-set
@@ -518,7 +517,7 @@ pub fn password_sign_in(db: &Connection, env: &Environment, key: Option<&Aead>) 
     Ok(env.password_forced || provider(db, env, key)?.is_none() || text(db, PASSWORD)?.as_deref() != Some("false"))
 }
 
-/// What a provider group lets its members do. Libraries are kept as Kotlin's `ProviderId` strings.
+/// What a provider group lets its members do. Libraries are kept as qualified library ID strings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[expect(clippy::struct_excessive_bools, reason = "the wire format's own fields")]
 pub struct GroupPermission {
@@ -530,7 +529,7 @@ pub struct GroupPermission {
     pub intelligence: bool,
 }
 
-/// `GroupPermission` as the owner sends it: Kotlin's default `Json`, so unknown keys and wrong types are refused.
+/// `GroupPermission` as the owner sends it: strict JSON, so unknown keys and wrong types are refused.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[expect(clippy::struct_excessive_bools, reason = "the wire format's own fields")]
@@ -552,7 +551,7 @@ const fn yes() -> bool {
     true
 }
 
-/// Kotlin's `ProviderIdSerializer` reading JSON: any primitive's content (a number's text, `true`, even `null`).
+/// A library ID as the API reads one: any primitive's content (a number's text, `true`, even `null`).
 #[derive(Debug)]
 pub struct ProviderIdInput(String);
 
@@ -565,7 +564,7 @@ impl<'de> Deserialize<'de> for ProviderIdInput {
     }
 }
 
-/// A JSON primitive's content as kotlinx's `JsonPrimitive.contentOrNull` gives it: a string's text, a number's or a
+/// A JSON primitive's content: a string's text, a number's or a
 /// boolean's literal; `None` for null and for arrays and objects.
 pub fn primitive_content(value: &Value) -> Option<String> {
     match value {
@@ -609,7 +608,7 @@ impl Serialize for GroupPermission {
     }
 }
 
-/// Kotlin's `IdentityProvider.groupName`.
+/// Whether `name` is a group name a mapping may hold.
 pub fn group_name(name: &str) -> bool {
     let name = utf16::trim(name);
     !name.is_empty() && utf16::utf16_len(name) <= 128 && !name.chars().any(utf16::is_iso_control)
@@ -645,7 +644,7 @@ pub fn groups(db: &Connection) -> Result<Vec<GroupPermission>> {
     Ok(out)
 }
 
-/// Kotlin's `GroupPermissions.valid`.
+/// Whether a set of group mappings may be kept.
 pub fn groups_valid(groups: &[GroupPermission]) -> bool {
     let names = distinct(groups.iter().map(|g| utf16::trim(&g.group).to_owned()));
     groups.len() <= MAX_GROUPS
@@ -663,14 +662,14 @@ pub fn groups_valid(groups: &[GroupPermission]) -> bool {
         })
 }
 
-/// Replaces every group mapping (Kotlin's `GroupPermissions.replace`).
+/// Replaces every group mapping.
 pub fn replace_groups(db: &Transaction<'_>, groups: &[GroupPermission], now: i64) -> Result<()> {
     db.execute("DELETE FROM oidc_group_permission", [])?;
     for g in groups {
         let libraries = g
             .libraries
             .as_ref()
-            .map(|l| permissions::library_json(&kotlin_sorted(distinct(l.iter().cloned()))));
+            .map(|l| permissions::library_json(&utf16_sorted(distinct(l.iter().cloned()))));
         db.execute(
             "INSERT INTO oidc_group_permission VALUES(?,?,?,?,?,?,?)",
             params![
@@ -687,7 +686,7 @@ pub fn replace_groups(db: &Transaction<'_>, groups: &[GroupPermission], now: i64
     Ok(())
 }
 
-/// What `groups` allow together, or `None` when no mapping names any of them (Kotlin's `GroupPermissions.merged`).
+/// What `groups` allow together, or `None` when no mapping names any of them.
 fn merged(mappings: &[GroupPermission], groups: &[String]) -> Option<Stored> {
     let matched: Vec<&GroupPermission> = mappings.iter().filter(|m| groups.contains(&m.group)).collect();
     if matched.is_empty() {
@@ -696,7 +695,7 @@ fn merged(mappings: &[GroupPermission], groups: &[String]) -> Option<Stored> {
     let libraries = if matched.iter().any(|m| m.libraries.is_none()) {
         None
     } else {
-        Some(kotlin_sorted(distinct(
+        Some(utf16_sorted(distinct(
             matched.iter().flat_map(|m| m.libraries.iter().flatten().cloned()),
         )))
     };
@@ -712,7 +711,7 @@ fn merged(mappings: &[GroupPermission], groups: &[String]) -> Option<Stored> {
 }
 
 /// Sets `principal`'s permissions from their provider `groups`, keeping the owner's request limits; leaves a reader
-/// the owner set by hand alone, and does nothing while no group is mapped (Kotlin's `GroupPermissions.apply`).
+/// the owner set by hand alone, and does nothing while no group is mapped.
 pub fn apply_groups(db: &Transaction<'_>, principal: &str, groups: &[String], now: i64) -> Result<()> {
     let mappings = self::groups(db)?;
     if mappings.is_empty() || permissions::set_by(db, principal)?.as_deref() == Some("owner") {
@@ -733,7 +732,7 @@ pub fn apply_groups(db: &Transaction<'_>, principal: &str, groups: &[String], no
     )
 }
 
-/// The owner's view of sign-in (Kotlin's `IdentitySetup`), in its field order with nulls written out.
+/// The owner's view of sign-in (`IdentitySetup`), in its field order with nulls written out.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Setup {
@@ -752,7 +751,7 @@ pub struct Setup {
     pub groups: Vec<GroupPermission>,
 }
 
-/// Kotlin's `IdentityProvider.body()`.
+/// The owner's view of sign-in as the API sends it.
 pub fn setup(db: &Connection, env: &Environment, key: Option<&Aead>) -> Result<Setup> {
     let settings = provider(db, env, key)?;
     let stored = text(db, ISSUER)?;
@@ -783,11 +782,11 @@ pub fn setup(db: &Connection, env: &Environment, key: Option<&Aead>) -> Result<S
             None => text(db, ROLE_CLAIM)?.unwrap_or_else(|| "groups".into()),
         },
         admin_groups: match &settings {
-            Some(s) => kotlin_sorted(s.admin_roles.clone()),
+            Some(s) => utf16_sorted(s.admin_roles.clone()),
             None => list(db, ADMIN_GROUPS)?,
         },
         reader_groups: match &settings {
-            Some(s) => kotlin_sorted(s.reader_roles.clone()),
+            Some(s) => utf16_sorted(s.reader_roles.clone()),
             None => list(db, READER_GROUPS)?,
         },
         redirect_uri: settings.as_ref().map_or(redirect, |s| s.redirect_uri.clone()),
@@ -798,7 +797,7 @@ pub fn setup(db: &Connection, env: &Environment, key: Option<&Aead>) -> Result<S
     })
 }
 
-/// The owner's provider as they send it (Kotlin's `IdentitySetupChange`). A missing `clientSecret` keeps the one
+/// The owner's provider as they send it (`IdentitySetupChange`). A missing `clientSecret` keeps the one
 /// kept; an empty one removes it.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -838,7 +837,7 @@ pub struct Checked {
     reader_groups: Vec<String>,
 }
 
-/// The first half of Kotlin's `IdentityProvider.save`, before it asks the provider for its discovery document.
+/// The first half of saving the owner's provider, before the server asks it for its discovery document.
 /// `Ok(Err(reason))` is a refusal: `oidc_managed_by_environment`, `oidc_misconfigured` or `oidc_secret_unavailable`.
 pub fn check(
     db: &Connection,
@@ -886,7 +885,7 @@ pub fn check(
     }))
 }
 
-/// Keeps a change the provider answered for (the end of Kotlin's `save`). `sealed` is the new secret, sealed with
+/// Keeps a change the provider answered for (the end of saving it). `sealed` is the new secret, sealed with
 /// [`aad::OIDC_CLIENT_SECRET`], when the change sets one.
 pub fn save(db: &Transaction<'_>, checked: &Checked, sealed: Option<&[u8]>, now: i64) -> Result<()> {
     let s = &checked.settings;
@@ -915,7 +914,7 @@ pub fn save(db: &Transaction<'_>, checked: &Checked, sealed: Option<&[u8]>, now:
     Ok(())
 }
 
-/// Removes the owner's provider (Kotlin's `remove`). Refused while password sign-in is off, so nobody is left
+/// Removes the owner's provider. Refused while password sign-in is off, so nobody is left
 /// without a way in: `Ok(Err(reason))`.
 pub fn remove(db: &Transaction<'_>, env: &Environment) -> Result<std::result::Result<(), &'static str>> {
     if env.provider.is_some() {
@@ -931,7 +930,7 @@ pub fn remove(db: &Transaction<'_>, env: &Environment) -> Result<std::result::Re
     Ok(Ok(()))
 }
 
-/// Turns password sign-in on or off (Kotlin's `passwordSignIn(on)`). Off needs a provider in use.
+/// Turns password sign-in on or off. Off needs a provider in use.
 pub fn set_password_sign_in(
     db: &Transaction<'_>,
     env: &Environment,
@@ -952,7 +951,7 @@ pub struct PasswordChange {
     pub on: bool,
 }
 
-/// An email in the shape `local@domain`, trimmed and in lower case, or `None` (Kotlin's `normalEmail`).
+/// An email in the shape `local@domain`, trimmed and in lower case, or `None`.
 pub fn normal_email(raw: &str) -> Option<String> {
     let email = utf16::trim(raw).to_lowercase();
     let length = utf16::utf16_len(&email);
@@ -968,7 +967,7 @@ pub fn normal_email(raw: &str) -> Option<String> {
     .then_some(email)
 }
 
-/// The reader the owner named by `email` (Kotlin's `SignInEmails.reader`).
+/// The reader the owner named by `email`.
 pub fn reader_for_email(db: &Connection, email: &str) -> Result<Option<String>> {
     Ok(db
         .query_row(
@@ -1011,7 +1010,7 @@ mod tests {
     }
 
     #[test]
-    fn emails_follow_kotlin() {
+    fn emails_are_trimmed_lowered_and_checked() {
         assert_eq!(
             normal_email(" Reader@Example.TEST ").as_deref(),
             Some("reader@example.test")
@@ -1025,7 +1024,7 @@ mod tests {
 
     #[test]
     fn sorting_is_utf16() {
-        let sorted = kotlin_sorted(vec!["\u{FF21}".into(), "😀".into(), "b".into()]);
+        let sorted = utf16_sorted(vec!["\u{FF21}".into(), "😀".into(), "b".into()]);
         assert_eq!(sorted, vec!["b", "😀", "\u{FF21}"]);
     }
 }

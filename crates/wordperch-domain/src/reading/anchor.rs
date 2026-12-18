@@ -1,4 +1,4 @@
-//! Resource-local UTF-16 offsets (`shared/core` `Anchor.kt`): a seek or an annotation may start and end only between
+//! Resource-local UTF-16 offsets: a seek or an annotation may start and end only between
 //! two characters, never inside a surrogate pair. Pinned by `tests/fixtures/reading.json` `anchors` and `invalidOffsets`.
 
 use super::{at, units};
@@ -16,8 +16,8 @@ fn boundary(text: &[u16], at: usize) -> bool {
     at == 0 || at == text.len() || !((0xD800..=0xDBFF).contains(&text[at - 1]) && (0xDC00..=0xDFFF).contains(&text[at]))
 }
 
-/// Kotlin's `Double.toInt()`: towards zero, saturating, NaN as 0. Rust's `as` does the same.
-#[expect(clippy::cast_possible_truncation, reason = "Kotlin's toInt() saturates as `as` does")]
+/// A `Double` as a 32-bit integer: towards zero, saturating, NaN as 0. Rust's `as` does the same.
+#[expect(clippy::cast_possible_truncation, reason = "the conversion saturates as `as` does")]
 fn to_int(value: f64) -> i32 {
     value as i32
 }
@@ -25,7 +25,10 @@ fn to_int(value: f64) -> i32 {
 /// `anchorQuote`: the exact text between two offsets, or `None` when either is not a whole number or not a valid
 /// boundary. The caller resolves the edition and section first.
 pub fn anchor_quote(text: &str, start: f64, end: f64) -> Option<String> {
-    #[expect(clippy::float_cmp, reason = "Kotlin compares the Double with its Int exactly")]
+    #[expect(
+        clippy::float_cmp,
+        reason = "an offset is whole only when the Double equals its integer exactly"
+    )]
     let whole = |value: f64| f64::from(to_int(value)) == value;
     if !whole(start) || !whole(end) {
         return None;

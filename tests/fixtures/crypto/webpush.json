@@ -1,5 +1,5 @@
 {
-  "note": "Every key here is a THROWAWAY made for this fixture by WordPerch's Kotlin code (push/WebPush.kt); the RFC 8291 example is the RFC's own. Made by CryptoVectorsTest; the `rust` section by the wordperch-crypto crate. See docs/contributing/rust.md.",
+  "note": "Every key here is a THROWAWAY made for this fixture; the RFC 8291 example is the RFC's own. These are fixed test vectors; the `rust` section is written by the wordperch-crypto crate. See docs/contributing/rust.md.",
   "messages": [
     {
       "use": "RFC 8291 appendix A",
@@ -206,7 +206,7 @@
     }
   ],
   "rust": {
-    "note": "Made by the wordperch-crypto crate for the throwaway keys above; CryptoVectorsTest opens each in Kotlin.",
+    "note": "Made by the wordperch-crypto crate for the throwaway keys above.",
     "messages": [
       {
         "use": "RFC 8291 appendix A",

@@ -1,4 +1,5 @@
-//! Reads `flyway_schema_history` and checks it against a build's migrations, as Flyway validates before it migrates.
+//! Reads `flyway_schema_history` and checks it against a build's migrations, as the schema-history format validates it
+//! before migrating.
 
 use rusqlite::{Connection, OptionalExtension};
 
@@ -40,7 +41,7 @@ pub(crate) fn verify(db: &Connection) -> Result<SchemaReport<'static>, StoreErro
     check(&history(db)?.unwrap_or_default(), migrations())
 }
 
-/// The Kotlin server's `requireKnownSchema`: refuses a history with a version newer than every migration of
+/// Refuses a history with a version newer than every migration of
 /// `embedded` that this build doesn't carry ([`SchemaError::Newer`]), and nothing else.
 pub(crate) fn newer(rows: &[Row], embedded: &[Migration]) -> Result<(), StoreError> {
     let versions = versions(rows)?;
@@ -88,13 +89,12 @@ fn versions(rows: &[Row]) -> Result<Vec<Option<SchemaVersion>>, StoreError> {
 /// Passes when every applied row matches a migration this build carries: same version, description, type and
 /// checksum, and applied successfully. Refuses, in this order:
 ///
-/// 1. a history with a version newer than every embedded migration, with the Kotlin server's `requireKnownSchema`
-///    wording ([`SchemaError::Newer`]);
+/// 1. a history with a version newer than every embedded migration ([`SchemaError::Newer`]);
 /// 2. a row that isn't a versioned SQL migration, failed partway, has no embedded migration, or whose description
 ///    or checksum differs;
 /// 3. an embedded migration older than the newest applied one that was never applied.
 ///
-/// Flyway's own validation refuses the same histories before it migrates, so neither server serves them. Flyway
+/// Flyway's validation of the same format refuses the same histories before it migrates. It
 /// would also accept rows of other types, such as a baseline, which no WordPerch build writes.
 pub(crate) fn check<'m>(rows: &[Row], embedded: &'m [Migration]) -> Result<SchemaReport<'m>, StoreError> {
     newer(rows, embedded)?;

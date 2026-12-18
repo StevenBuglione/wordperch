@@ -1,5 +1,4 @@
-//! Reading an agent container's output: its lines, each bounded, and everything it printed, bounded in total
-//! (Kotlin reads `Process.inputStream` with `bufferedReader().lineSequence()` and `readNBytes`).
+//! Reading an agent container's output: its lines, each bounded, and everything it printed, bounded in total.
 
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader};
 
@@ -34,7 +33,7 @@ impl<R: AsyncRead + Unpin> Lines<R> {
         }
     }
 
-    /// The next line, `None` at the end. Invalid UTF-8 is replaced, as Kotlin's decoder does.
+    /// The next line, `None` at the end. Invalid UTF-8 is replaced with U+FFFD.
     pub async fn next(&mut self) -> Result<Option<String>, Stop> {
         let mut line = Vec::new();
         loop {

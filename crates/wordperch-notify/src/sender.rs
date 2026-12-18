@@ -1,4 +1,4 @@
-//! Sending one message to one device (Kotlin `PushSender`): Web Push to the device's push service, or a wake request to
+//! Sending one message to one device: Web Push to the device's push service, or a wake request to
 //! the owner's relay for an iPhone or iPad. This is only the relay's client; the relay is `wordperch relay`, whose
 //! APNs half is [`crate::apns`].
 
@@ -21,7 +21,7 @@ pub struct Options {
 }
 
 impl Options {
-    /// `PushOptions` as Kotlin's `Main.kt` reads `WORDPERCH_PUSH_*`: the relay must be https (or on this machine) and
+    /// The push settings from `WORDPERCH_PUSH_*`: the relay must be https (or on this machine) and
     /// needs its secret; push services reach the owner at `WORDPERCH_PUSH_CONTACT`, else the https public origin.
     pub fn read(var: &impl Fn(&str) -> Option<String>, public_origin: &str) -> Result<Self, &'static str> {
         let set = |name: &str| var(name).filter(|v| !utf16::is_blank(v));
@@ -76,7 +76,7 @@ pub enum Outcome {
 const CONNECT: Duration = Duration::from_secs(10);
 const REQUEST: Duration = Duration::from_secs(15);
 
-/// `PushSender.send`: the outcome and, when it isn't sent, why (for the device's `last_error`).
+/// Sends `message`: the outcome and, when it isn't sent, why (for the device's `last_error`).
 pub async fn send(
     options: &Options,
     device: &Device,
@@ -157,7 +157,7 @@ async fn web_push(
     }
 }
 
-/// The message as Kotlin's `Json { encodeDefaults = false }` writes it, encrypted for the device.
+/// The message as JSON with defaults left out, encrypted for the device.
 fn encrypted(device: &Device, message: &Message) -> Result<Vec<u8>, String> {
     let null = || "Required value was null.".to_owned();
     let p256dh = device.p256dh.as_deref().ok_or_else(null)?;

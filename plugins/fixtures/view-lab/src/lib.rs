@@ -1,4 +1,4 @@
-//! The WebAssembly twin of `plugins/testing/view-lab` (#269, views from #107). Four views:
+//! A test plugin with views (#269, views from #107). Four views:
 //!
 //! - `counter` (Settings): a count kept for each reader in memory, with an "Add one" button. Its action `add` counts
 //!   one; its action `break` answers with a button naming `fly`, an action the view never declared, so the server
@@ -8,7 +8,7 @@
 //! - `where` (the reader's More menu): what the server told it, the book's title only with `library:read`, which
 //!   this plugin doesn't ask for.
 //!
-//! It asks for no permissions. The JAR keeps its counts in one map for every reader; here each reader has an instance
+//! It asks for no permissions. Each reader has an instance
 //! of their own, so each instance keeps its readers' counts. Both are lost when the plugin restarts.
 
 use std::cell::RefCell;
@@ -74,7 +74,7 @@ impl Plugin for ViewLab {
 
     fn act(&self, view: &str, action: ViewAction) -> Result<Option<ViewNode>, String> {
         if view != "counter" {
-            // Kotlin's default: the view as it is now.
+            // The default: the view as it is now.
             return self.render(view, action.request);
         }
         if action.action == "add" {

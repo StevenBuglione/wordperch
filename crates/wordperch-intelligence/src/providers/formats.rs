@@ -1,7 +1,6 @@
-//! One tool-free task as a single structured completion (Kotlin `RouterFormat`, #172, #183): the JSON schema
-//! OpenRouter is asked to follow, what the model is told, the most it may write, and how its reply becomes a
-//! [`Draft`]. Passages are numbered from 1 in the prompt and from 0 in a draft. A reply that doesn't fit is `None`,
-//! never repaired.
+//! One tool-free task as a single structured completion (#172, #183): the JSON schema OpenRouter is asked to follow,
+//! what the model is told, the most it may write, and how its reply becomes a [`Draft`]. Passages are numbered from 1
+//! in the prompt and from 0 in a draft. A reply that doesn't fit is `None`, never repaired.
 
 use serde_json::{Map, Value, json};
 use wordperch_domain::utf16;
@@ -37,7 +36,7 @@ impl std::fmt::Debug for RouterFormat {
     }
 }
 
-/// The lenses an Explain study set may take (Kotlin `assistant.lenses`).
+/// The lenses an Explain study set may take.
 const LENSES: [(&str, &str); 7] = [
     (
         "meaning",
@@ -163,7 +162,7 @@ fn lines(fields: &Map<String, Value>, name: &str) -> Option<Vec<String>> {
     Some(out.into_iter().filter(|l| !l.is_empty()).take(3).collect())
 }
 
-/// A primitive's content as Kotlin's `toIntOrNull` reads it.
+/// A primitive's content read as a whole 32-bit number, `None` when it isn't one.
 fn int(value: Option<&Value>) -> Option<i64> {
     match value? {
         Value::Number(n) => n.to_string().parse::<i32>().ok().map(i64::from),

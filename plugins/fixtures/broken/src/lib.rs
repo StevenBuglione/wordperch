@@ -1,17 +1,17 @@
-//! The WebAssembly twin of `plugins/testing/broken` (#269): a plugin that fails while starting, so the server lists
+//! A test plugin (#269) that fails while starting, so the server lists
 //! it as failed and keeps running everything else.
 //!
-//! Kotlin's twin looks up the server's own class `wordperch.plugin.host.PluginHost`, which its class loader hides, and
-//! its host lists "Could not start: ClassNotFoundException: wordperch.plugin.host.PluginHost". A component has nothing
-//! of the server to look up, so this one fails with the same words: both servers then list the same problem, and the
-//! conformance comparison needs no mask for it.
+//! It fails with fixed words, "ClassNotFoundException: wordperch.plugin.host.PluginHost", so the host lists
+//! "Could not start: ClassNotFoundException: wordperch.plugin.host.PluginHost". A component has nothing
+//! of the server to look up; the fixed words keep the listed problem the same on every run, and the
+//! conformance suite needs no mask for it.
 
 use wordperch_plugin::{Contributions, Plugin};
 
 #[derive(Default)]
 struct Broken;
 
-/// What the server shows after "Could not start: ", as Kotlin's host words the JAR's failure.
+/// What the server shows after "Could not start: ".
 const FAILURE: &str = "ClassNotFoundException: wordperch.plugin.host.PluginHost";
 
 impl Plugin for Broken {

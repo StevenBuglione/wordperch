@@ -1,9 +1,8 @@
 //! The library: catalog sync, library providers, editions, ingest, search, shelves, loans, offline copies, fonts,
 //! home, and a reader's notes, highlights, bookmarks and notebook.
 //!
-//! Each module ports one Kotlin store statement by statement, so both servers read and write the same rows. Every
-//! function is synchronous and takes the caller's connection or transaction; failures a reader sees are
-//! [`wordperch_accounts::Error::Failure`] codes.
+//! Each module owns one store's statements and the rows they read and write. Every function is synchronous and takes
+//! the caller's connection or transaction; failures a reader sees are [`wordperch_accounts::Error::Failure`] codes.
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
@@ -30,7 +29,7 @@ pub mod works;
 
 use wordperch_accounts::{Error, Result};
 
-/// `prefix` and 12 random bytes in unpadded base64url, as Kotlin names shelves (`shelf-…`) and fonts (`font-…`).
+/// `prefix` and 12 random bytes in unpadded base64url, the IDs of shelves (`shelf-…`) and fonts (`font-…`).
 pub(crate) fn random_id(prefix: &str) -> Result<String> {
     use base64::Engine as _;
     let mut bytes = [0_u8; 12];

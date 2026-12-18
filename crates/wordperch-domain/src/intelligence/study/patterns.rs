@@ -1,4 +1,4 @@
-//! The Java patterns `StudyGuide.kt`, `CustodyEvidence` and `StudyQuality` match with, built in code: each says
+//! The Java-syntax patterns the study guide, custody evidence and study quality match with, built in code: each says
 //! which pattern it stands for. A `(?i)` written in a pattern folds ASCII letters only.
 
 use std::sync::OnceLock;

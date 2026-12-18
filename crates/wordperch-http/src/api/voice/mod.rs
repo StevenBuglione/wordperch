@@ -142,7 +142,7 @@ async fn session(api: &Arc<Api>, connection: Connection, socket: &mut Socket) {
         Opening::Open(open) => open,
         Opening::Denied(code, words) => return deny(socket, code, words).await,
         // Kotlin's handler threw: the connection goes without a close.
-        Opening::Kotlin => return,
+        Opening::Dropped => return,
     };
     let (title, passage) = match fence(api, token, &open).await {
         Ok(found) => found,

@@ -1,12 +1,12 @@
-//! The job kinds, with what Kotlin's `JobKind`s say about them: how many run at once, whether a running one can
-//! pause, and the advice for each failure (S14, risk R3).
+//! The job kinds, with what each says about its jobs: how many run at once, whether a running one can pause, and the
+//! advice for each failure (S14, risk R3).
 //!
-//! Kotlin registered some kinds only while it served a library, which changes what Admin → Jobs shows for their
+//! Some kinds are registered only while the server serves a library, which changes what Admin → Jobs shows for their
 //! rows: an unregistered kind's running job offers no pause and its failures get the shared advice. [`Registered`]
-//! says which kinds the queue has (those only once the server serves a library), so the server lists and controls
-//! jobs exactly as Kotlin did.
+//! says which kinds the queue has (those only once the server serves a library), and the lists and controls follow
+//! it.
 
-/// One kind of job (Kotlin's `JobKind`).
+/// One kind of job.
 #[derive(Debug)]
 pub struct Kind {
     /// Stored in each row.
@@ -20,7 +20,7 @@ pub struct Kind {
 }
 
 impl Kind {
-    /// What the owner can do about `reason` (`JobKind.advice`).
+    /// What the owner can do about `reason`.
     pub fn advice(&self, reason: &str) -> &'static str {
         self.reasons
             .iter()
@@ -29,7 +29,7 @@ impl Kind {
     }
 }
 
-/// Advice for the reasons every kind shares (`Jobs.advice`).
+/// Advice for the reasons every kind shares.
 pub fn advice(reason: &str) -> &'static str {
     match reason {
         "interrupted_repeatedly" => {
@@ -42,7 +42,7 @@ pub fn advice(reason: &str) -> &'static str {
     }
 }
 
-/// Catalogue syncs (Kotlin `CatalogSyncKind`); the subject is `<connection>/<principal>`.
+/// Catalogue syncs; the subject is `<connection>/<principal>`.
 pub const CATALOG_SYNC: Kind = Kind {
     id: "catalog_sync",
     lanes: 8,
@@ -67,7 +67,7 @@ pub const CATALOG_SYNC: Kind = Kind {
     ],
 };
 
-/// Drawing a book's pages ahead of the reader (Kotlin `Library.pdfPages`); the subject is `<digest>/<width>`.
+/// Drawing a book's pages ahead of the reader; the subject is `<digest>/<width>`.
 pub const PDF_PAGES: Kind = Kind {
     id: "pdf_pages",
     lanes: 1,
@@ -78,7 +78,7 @@ pub const PDF_PAGES: Kind = Kind {
     )],
 };
 
-/// A backup the owner starts (Kotlin `BackupJobKind`); the subject is `server`.
+/// A backup the owner starts; the subject is `server`.
 pub const BACKUP: Kind = Kind {
     id: "backup",
     lanes: 1,
@@ -103,7 +103,7 @@ pub const KINDS: [&Kind; 3] = [&CATALOG_SYNC, &PDF_PAGES, &BACKUP];
 pub struct Registered {
     /// A library is served: `pdf_pages` is registered, and `catalog_sync` unless catalogue syncs are off.
     pub library: bool,
-    /// The server runs catalogue syncs at all (Kotlin's `Catalog.syncs`).
+    /// The server runs catalogue syncs at all.
     pub catalog_syncs: bool,
 }
 

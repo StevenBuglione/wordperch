@@ -1,7 +1,7 @@
-//! The account routes a reader's task may run on (Kotlin `AccountRoute` and `AccountRoutes.routes`, `routesFor`,
-//! `choice`, #191): each account the operator or owner turned on, with the model it is fixed to, what a request costs
-//! before the provider reports it, whether the reader may pick its model per answer (#241), and the Explain-only
-//! wrapping of an agent program that makes one grounded explanation rather than study sets (#170, #175).
+//! The account routes a reader's task may run on (#191): each account the operator or owner turned on, with the model
+//! it is fixed to, what a request costs before the provider reports it, whether the reader may pick its model per
+//! answer (#241), and the Explain-only wrapping of an agent program that makes one grounded explanation rather than
+//! study sets (#170, #175).
 
 use std::sync::{Arc, LazyLock};
 
@@ -24,7 +24,7 @@ pub type AcceptsFn = Arc<dyn Fn(&str, &str) -> bool + Send + Sync>;
 /// Every model an account offers a reader for the chat's menu, its own first.
 pub type ModelsFn = Arc<dyn Fn(&str) -> Vec<Model> + Send + Sync>;
 
-/// What a study task's provider failure is reported as (`ContractTasks.study`'s `unavailable`).
+/// What a study task's provider failure is reported as.
 const UNAVAILABLE: &str = "local_provider_unavailable";
 /// What the chat's model menu calls Codex's own choice (`CODEX_DEFAULT_LABEL`).
 pub const CODEX_DEFAULT_LABEL: &str = "Codex's choice";
@@ -37,7 +37,7 @@ static OPENROUTER_MODEL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}/[A-Za-z0-9][A-Za-z0-9_.:-]{0,119}$").expect("pattern")
 });
 
-/// One reader-account provider a task can run on (Kotlin `AccountRoute`).
+/// One reader-account provider a task can run on.
 #[derive(Clone)]
 pub struct AccountRoute {
     pub entry: Entry,
@@ -120,7 +120,7 @@ impl AccountRoute {
         }
     }
 
-    /// Who answers, as Activity shows it, running `model` (`AiTaskProviders.of`).
+    /// Who answers, as Activity shows it, running `model`.
     pub fn provider(&self, model: &str) -> TaskProvider {
         let declared = self.declaration();
         let free = model.ends_with(":free");
@@ -163,7 +163,7 @@ impl AccountRoute {
         let Some(study) = request.study.as_ref().filter(|_| explaining) else {
             return connections.run(reader, request, receipt).await;
         };
-        // A provider's own failure here reads as `ContractTasks.study` reports it.
+        // A provider's own failure here reads as a study task reports it.
         let lens = study.lens.as_deref().unwrap_or("meaning");
         if study.mode != "explain" || lens != "meaning" || request.passages.is_empty() {
             return Err(Error::Failure(UNAVAILABLE));
@@ -251,8 +251,7 @@ pub fn claude_models() -> Vec<Model> {
         .collect()
 }
 
-/// Each reader's own Claude plan (`AccountRoutes.claude`): Haiku unless they pick Sonnet or Opus, on the plan's own
-/// limits.
+/// Each reader's own Claude plan: Haiku unless they pick Sonnet or Opus, on the plan's own limits.
 pub fn claude(entry: Entry) -> AccountRoute {
     AccountRoute {
         explains_only: true,
@@ -284,8 +283,7 @@ pub fn codex_models(provider: &CodexProvider, reader: &str) -> Vec<Model> {
     .collect()
 }
 
-/// The operator's own ChatGPT plan through Codex (`AccountRoutes.codex`): Codex picks the model unless the reader
-/// picks one its plan lists.
+/// The operator's own ChatGPT plan through Codex: Codex picks the model unless the reader picks one its plan lists.
 pub fn codex(entry: Entry, provider: &CodexProvider) -> AccountRoute {
     let (picks, menu) = (provider.clone(), provider.clone());
     AccountRoute {

@@ -1,5 +1,5 @@
-//! Snapshots of a database migrated the way Flyway does it: what `backup create-with-originals` and a backup job
-//! write, checked as `backup verify` checks them, and the manifest bytes Kotlin writes.
+//! Snapshots of a migrated database: what `backup create-with-originals` and a backup job write, checked as
+//! `backup verify` checks them, and the manifest's recorded bytes.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers in common/ fail the test the way a test would"
@@ -174,9 +174,9 @@ fn a_damaged_database_copy_fails_its_checksum() {
     assert!(matches!(snapshot::verify(&target), Err(SnapshotError::Check(_))));
 }
 
-/// The manifests Kotlin writes for these values (`BackupRecoveryTest.theBackupManifestVectorsAreWhatThisServerWrites`).
+/// The recorded manifests for these values.
 #[test]
-fn manifests_are_written_as_kotlin_writes_them() {
+fn manifests_are_written_byte_for_byte() {
     for name in [
         "backup-manifest-1.json",
         "backup-manifest-2.json",
@@ -197,7 +197,7 @@ fn manifests_are_written_as_kotlin_writes_them() {
     assert!(Manifest::parse(r#"{"format":1,"schema":1,"sha256":"a","bytes":1,"capturedAt":"x","extra":1}"#).is_err());
 }
 
-/// `backup create|verify|restore` print the manifest as one line of compact JSON, as Kotlin's default `Json` does.
+/// `backup create|verify|restore` print the manifest as one line of compact JSON.
 #[test]
 fn the_commands_print_the_manifest_on_one_line() {
     let two = Manifest::parse(&fs::read_to_string(common::fixtures().join("backup-manifest-2.json")).unwrap()).unwrap();
@@ -215,8 +215,8 @@ fn the_commands_print_the_manifest_on_one_line() {
     );
 }
 
-/// `BackupRecoveryTest.productionCommandLogicVerifiesAndRestoresToNewStateWithoutOldSessions`, and what the restore
-/// resets: the copy is a new state folder without the old server's sign-ins, codes and job queue, in a single-file
+/// A snapshot verifies and restores to a new state folder, and the restore resets what belongs to the old server: the
+/// copy is a new state folder without the old server's sign-ins, codes and job queue, in a single-file
 /// journal, with its originals; a folder that exists, or a damaged snapshot, is refused and leaves nothing.
 #[test]
 fn a_restore_is_a_new_state_without_the_old_servers_sessions() {
@@ -293,7 +293,7 @@ fn a_restore_is_a_new_state_without_the_old_servers_sessions() {
 }
 
 /// A build restores only snapshots it can read: one with a migration newer than all of its own is refused with the
-/// sentence the start uses, and no folder is left (`UpgradeContinuityTest.anOlderBuildRefusesANewerDatabase...`).
+/// sentence the start uses, and no folder is left.
 #[test]
 fn an_older_build_refuses_a_newer_snapshot() {
     let dir = tempfile::tempdir().unwrap();
@@ -332,8 +332,7 @@ fn an_older_build_refuses_a_newer_snapshot() {
     assert_eq!(restored.schema, manifest.schema);
 }
 
-/// `IntelligenceAccessTest.version48UpgradeKeepsOnlyExplicitPermissionsAndRestoreDropsThem`, its restore half: a
-/// snapshot at schema 48, with the compact manifest Kotlin's default `Json` writes, restores without the local
+/// A snapshot at schema 48, with a compact manifest, restores without the local
 /// model grants, and the restored state then migrates to the newest schema.
 #[test]
 fn a_restore_drops_local_model_grants_from_an_old_snapshot() {
@@ -388,7 +387,7 @@ fn a_restore_drops_local_model_grants_from_an_old_snapshot() {
     );
 }
 
-/// `IntelligenceAccessTest.restoringTheServerRequiresFreshAuthorization`, its store half: a model run the snapshot
+/// A model run the snapshot
 /// caught unfinished is restored as `unknown` and finished, so the restored server never resumes it.
 #[test]
 fn a_restore_ends_unfinished_model_runs_as_unknown() {

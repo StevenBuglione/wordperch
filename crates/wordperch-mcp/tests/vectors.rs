@@ -1,5 +1,5 @@
-//! Kotlin's recorded `/mcp` exchanges (`tests/fixtures/intelligence/mcp.json`, from `McpVectorsTest`) through the
-//! protocol layer: the tool lists byte for byte, every reply's status and body, and the explanations.
+//! The recorded `/mcp` exchanges (`tests/fixtures/intelligence/mcp.json`) through the protocol layer: the tool lists
+//! byte for byte, every reply's status and body, and the explanations.
 
 #![allow(clippy::expect_used)]
 
@@ -17,7 +17,7 @@ fn vectors() -> Value {
 }
 
 #[test]
-fn tool_lists_match_kotlin() {
+fn tool_lists_match_the_vectors() {
     let v = vectors();
     let lists = &v["lists"];
     let reader = tools::tool_list(&tools::agent_tools(false));
@@ -93,7 +93,7 @@ fn served(name: &str, request: &Value) -> (u16, String) {
 }
 
 #[test]
-fn replies_match_kotlin() {
+fn replies_match_the_vectors() {
     let v = vectors();
     let cases = v["served"].as_array().expect("cases");
     assert!(cases.len() >= 90);

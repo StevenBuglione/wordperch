@@ -1,4 +1,4 @@
-//! Seeded random inputs for the EPUB readers. What Kotlin makes of random books is checked by the fuzz corpus in
+//! Seeded random inputs for the EPUB readers. What the readers make of random books is checked by the fuzz corpus in
 //! `tests/fixtures/formats.py` (`epub/fuzz-*.epub`, through `vectors.rs`); these runs check that no input, however
 //! broken, makes the HTML or XML reader panic or lose track of the line breaks it gives back.
 

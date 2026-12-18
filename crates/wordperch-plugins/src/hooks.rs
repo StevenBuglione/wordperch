@@ -1,5 +1,5 @@
 //! The host behind readers' automations (slice 7c): [`Host`] implements `wordperch-notify`'s `Hooks` seam, so the
-//! front door's delivery round reaches plugin hooks as Kotlin's `HookTarget` reaches them.
+//! front door's delivery round reaches plugin hooks through a hook target.
 //!
 //! A hook is called on the plugin's own instance ([`Caller::Plugin`]), as the WIT says of calls no reader makes, with
 //! [`CALL_TIMEOUT`]: an event is something a reader did, not a request they are waiting on.

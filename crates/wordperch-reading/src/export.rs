@@ -1,8 +1,7 @@
-//! A reader's export (Kotlin `ReaderAccountStore.export` and `markdown`): everything WordPerch keeps for them, as
-//! files they can open anywhere. "zip" is notes, reading, questions and `wordperch.json`; "markdown" is one file per
-//! note; "json" is `wordperch.json` alone.
+//! A reader's export: everything WordPerch keeps for them, as files they can open anywhere. "zip" is notes, reading,
+//! questions and `wordperch.json`; "markdown" is one file per note; "json" is `wordperch.json` alone.
 //!
-//! Every file's text is written as Kotlin writes it, so the unzipped files are the same byte for byte.
+//! Every file's text is written to a fixed format, so the unzipped files are the same byte for byte every time.
 
 use std::collections::HashSet;
 use std::fmt::Write as _;
@@ -475,13 +474,10 @@ fn auto() -> String {
     "auto".into()
 }
 
-/// `IntelligencePreferences` as kotlinx reads it, strictly.
+/// `IntelligencePreferences`, read strictly.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "the reader's switches, as Kotlin keeps them"
-)]
+#[allow(clippy::struct_excessive_bools, reason = "the reader's switches, as they are stored")]
 struct Preferences {
     #[serde(default = "auto")]
     default_model: String,
@@ -670,10 +666,7 @@ fn strip_tags(text: &str) -> String {
     out
 }
 
-#[allow(
-    clippy::too_many_arguments,
-    reason = "one note's columns, as Kotlin's builder reads them"
-)]
+#[allow(clippy::too_many_arguments, reason = "one note's columns")]
 fn note_md(
     book: &str,
     chapter: Option<i32>,

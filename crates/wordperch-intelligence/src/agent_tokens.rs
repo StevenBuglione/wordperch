@@ -1,6 +1,5 @@
-//! Tokens a reader makes for their own AI agents over MCP (Kotlin `library/AgentTokens.kt`): listing with each
-//! token's latest activity, making one (shown once, kept as its SHA-256 verifier), letting it make changes, and
-//! revoking it. `/mcp` itself checks them elsewhere.
+//! Tokens a reader makes for their own AI agents over MCP: listing with each token's latest activity, making one (shown
+//! once, kept as its SHA-256 verifier), letting it make changes, and revoking it. `/mcp` itself checks them elsewhere.
 
 use std::collections::HashMap;
 
@@ -116,7 +115,7 @@ fn listed(db: &Connection, principal: &str, id: &str) -> Result<Token> {
         ))
 }
 
-/// `AgentTokens.create`: a label of 1 to 60 characters with no control characters, at most ten unrevoked tokens.
+/// A label of 1 to 60 characters with no control characters, at most ten unrevoked tokens.
 pub fn create(db: &Connection, principal: &str, label: &str, allow_changes: bool, now: i64) -> Result<Created> {
     let name = utf16::trim(label);
     if name.is_empty() || utf16::utf16_len(name) > 60 || name.chars().any(utf16::is_iso_control) {

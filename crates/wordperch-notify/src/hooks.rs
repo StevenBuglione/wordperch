@@ -1,7 +1,7 @@
-//! Plugins' hooks as automation targets (Kotlin `HookTarget` and the hook half of `AutomationService.offered`, M9).
+//! Plugins' hooks as automation targets (M9).
 //!
 //! The plugin host is behind the [`Hooks`] seam: the WebAssembly host implements it (`wordperch-plugins`), tests a
-//! stand-in. What a reader sees of each delivery is Kotlin's, word for word: a plugin the reader turned off fails, one
+//! stand-in. What a reader sees of each delivery is fixed, word for word: a plugin the reader turned off fails, one
 //! that isn't running is tried again, an event its hook no longer takes is skipped, and a hook's own refusal is shown
 //! as "The plugin said: …" (cut to 200 characters), tried again when the plugin asks to be.
 
@@ -79,7 +79,7 @@ pub fn chosen(db: &Connection, principal: &str, plugin: &str) -> Result<bool> {
     )? == 1)
 }
 
-/// Whether the reader of `record` still has its plugin on, as `HookTarget.deliver` asks: of the profile
+/// Whether the reader of `record` still has its plugin on: of the profile
 /// `plugin:<config plugin>`, the part before any further colon.
 pub fn record_chosen(db: &Connection, record: &Record) -> Result<bool> {
     let plugin = record.config("plugin").unwrap_or_else(|| "null".into());
@@ -120,7 +120,7 @@ fn find(hooks: &impl Hooks, record: &Record) -> Option<Hook> {
         .find(|hook| hook.plugin == plugin && hook.id == id)
 }
 
-/// `HookTarget.deliver`. `chosen` is [`record_chosen`].
+/// Delivers `event` to the automation's hook. `chosen` is [`record_chosen`].
 pub async fn deliver(hooks: &impl Hooks, chosen: bool, record: &Record, event: &Event) -> Outcome {
     if !chosen {
         return Outcome::Failed("You turned this plugin off.".into());
@@ -146,18 +146,18 @@ pub async fn deliver(hooks: &impl Hooks, chosen: bool, record: &Record, event: &
             }
         }
         Called::Unavailable => Outcome::Retry("The plugin isn't running.".into(), None),
-        // Kotlin's round waits for a hook that hangs and says this; the host stops one sooner.
+        // A hook that hangs is stopped by the host, and the reader is told this.
         Called::TimedOut => Outcome::Retry("It took too long to answer.".into(), None),
         Called::Failed => Outcome::Retry("The plugin failed.".into(), None),
     }
 }
 
-/// `HookTarget.test`: a sample event of the automation's first kind, with no reader data in it.
+/// Sends a sample event of the automation's first kind, with no reader data in it.
 pub async fn test(hooks: &impl Hooks, chosen: bool, record: &Record, now: i64) -> Result<Outcome> {
     if find(hooks, record).is_none() {
         return Ok(Outcome::Failed("The plugin isn't running.".into()));
     }
-    // Kotlin's `events.first()` of none throws, which its guard turns into this.
+    // An automation with no events can't send a sample.
     let Some(kind) = record.events.first() else {
         return Ok(Outcome::Retry("It couldn't be sent.".into(), None));
     };
@@ -239,7 +239,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn each_delivery_reads_as_kotlins_hook_target_says_it() {
+    async fn each_delivery_reads_as_the_reader_is_told() {
         let highlight = "highlight.created";
         assert_eq!(
             outcome(Called::Delivered, true, highlight).await,

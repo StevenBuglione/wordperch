@@ -1,6 +1,6 @@
-//! The Codex provider (Kotlin `CodexProviderTest`, `CodexTest`) on the testkit's fake engine and the real schema: no
-//! program runs, no engine or `OpenAI` host is contacted, and every sign-in is synthetic. Containers replay scripted
-//! transcripts; the files Codex would leave in a volume are served from the fake engine's archive.
+//! The Codex provider on the testkit's fake engine and the real schema: no program runs, no engine or `OpenAI` host is
+//! contacted, and every sign-in is synthetic. Containers replay scripted transcripts; the files Codex would leave in a
+//! volume are served from the fake engine's archive.
 
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 

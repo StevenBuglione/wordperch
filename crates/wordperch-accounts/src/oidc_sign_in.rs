@@ -1,5 +1,4 @@
-//! The database half of signing in through the identity provider (Kotlin `auth/SignInRoutes.kt`, the reader session
-//! of `Library.signInLinked` and the owner session of `Store.issueOwnerSession`).
+//! The database half of signing in through the identity provider: the linked reader's session and the owner's.
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tokens::{verifier, verifier_matches};
@@ -144,7 +143,7 @@ fn email_match(db: &Transaction<'_>, identity: &Identity, role: &str, now: i64) 
     Ok(Some(reader))
 }
 
-/// A new reader session for a linked reader (Kotlin's `Library.signInLinked`). Refused with `oidc_reader_inactive`
+/// A new reader session for a linked reader. Refused with `oidc_reader_inactive`
 /// for a reader no longer active, and `source_changed` when no library is active.
 pub fn reader_session(db: &Transaction<'_>, principal: &str, now: i64) -> Result<String> {
     let connection = reader::active_connection(db)?.ok_or(Error::Failure("source_changed"))?;
@@ -168,8 +167,7 @@ pub fn reader_session(db: &Transaction<'_>, principal: &str, now: i64) -> Result
     Ok(token)
 }
 
-/// An owner session for someone the provider names an administrator, only once the installation is claimed
-/// (Kotlin's `Store.issueOwnerSession`).
+/// An owner session for someone the provider names an administrator, only once the installation is claimed.
 pub fn owner_session(db: &Transaction<'_>, now: i64) -> Result<Option<String>> {
     if owner::name(db)?.is_none() {
         return Ok(None);

@@ -1,4 +1,4 @@
-//! `ZoneId` as the Kotlin server's JVM reads a name, with regions from the system's time-zone database (#270, M10
+//! `ZoneId.of` as JDK 17 reads a name, with regions from the system's time-zone database (#270, M10
 //! slice S5i, decision D6): `jiff` reads `TZDIR`, which the shipping package sets to Nix's `tzdata`, else
 //! `/usr/share/zoneinfo`.
 //!
@@ -54,7 +54,7 @@ pub enum Refusal {
 }
 
 impl Refusal {
-    /// The exception's message, which Kotlin answers an unhandled one with.
+    /// The exception's message, which the API answers an unreadable stored zone with.
     pub fn message(&self) -> &str {
         match self {
             Self::Invalid(message) | Self::Unknown(message) => message,
@@ -62,7 +62,7 @@ impl Refusal {
     }
 }
 
-/// The zone a reader's statistics follow (Kotlin `ReadingStatsStore.zone`): blank, longer than 64 characters or
+/// The zone a reader's statistics follow: blank, longer than 64 characters or
 /// not a zone at all is UTC (`Z`).
 pub fn zone(name: Option<&str>) -> Zone {
     let Some(name) = name else { return Zone::utc() };

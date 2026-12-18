@@ -1,6 +1,5 @@
-//! The Kotlin server's cryptography vectors (`tests/fixtures/crypto/vectors.json`), made with throwaway keys by
-//! `CryptoVectorsTest`. Every ciphertext must open, every digest must match, and values Rust makes must open in Rust
-//! too; the Kotlin test opens the Rust-made ones (`rust`) again.
+//! The fixed cryptography vectors (`tests/fixtures/crypto/vectors.json`), made with throwaway keys. Every ciphertext
+//! must open, every digest must match, and values this crate makes must open too; the `rust` section records some.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -119,7 +118,7 @@ fn check_rotation(keyset: &[u8], list: &[Value]) {
 }
 
 #[test]
-fn kotlin_keyset_parses_and_serializes_byte_for_byte() {
+fn the_recorded_keyset_parses_and_serializes_byte_for_byte() {
     let vectors = vectors();
     let original = bytes(&vectors, "keyset");
     let keyset = Keyset::parse(&original).unwrap();
@@ -136,13 +135,13 @@ fn kotlin_keyset_parses_and_serializes_byte_for_byte() {
 }
 
 #[test]
-fn kotlin_ciphertexts_open() {
+fn recorded_ciphertexts_open() {
     let vectors = vectors();
     check_aead(&installation(&vectors), entries(&vectors, "aead"));
 }
 
 #[test]
-fn kotlin_vault_opens() {
+fn the_recorded_vault_opens() {
     let vectors = vectors();
     check_vault(&installation(&vectors), &vectors["vault"]);
 }
@@ -183,7 +182,7 @@ fn legacy_prefix_reads_as_crunchy() {
 }
 
 #[test]
-fn kotlin_digests_and_signatures_match() {
+fn recorded_digests_and_signatures_match() {
     let vectors = vectors();
     for entry in entries(&vectors, "verifiers") {
         let token = text(entry, "token");
@@ -324,7 +323,7 @@ impl Drop for Scratch {
 }
 
 #[test]
-fn key_files_are_written_and_read_as_kotlin_requires() {
+fn key_files_are_written_and_read_owner_only() {
     let scratch = Scratch::new("key-file");
     let path = scratch.0.join("throwaway.tink");
     tink::initialize_key(&path).unwrap();
@@ -451,7 +450,7 @@ fn hand_written_keysets_follow_tinks_rules() {
 }
 
 #[test]
-fn random_tokens_have_kotlins_shapes() {
+fn random_tokens_have_their_fixed_shapes() {
     let token = tokens::secret_token().unwrap();
     assert_eq!(token.len(), 43);
     assert!(
@@ -469,8 +468,8 @@ fn random_tokens_have_kotlins_shapes() {
     assert!(code.bytes().all(|b| tokens::PAIRING_ALPHABET.contains(&b)));
 }
 
-/// Writes the `rust` section of the fixture: values this crate makes under the fixture's throwaway keys, which
-/// `CryptoVectorsTest` then opens in Kotlin. Run it after the Kotlin vectors change; see `docs/contributing/rust.md`.
+/// Writes the `rust` section of the fixture: values this crate makes under the fixture's throwaway keys. See
+/// `docs/contributing/rust.md`.
 #[test]
 #[ignore = "writes tests/fixtures/crypto/vectors.json"]
 fn write_rust_vectors() {
@@ -479,7 +478,7 @@ fn write_rust_vectors() {
     let mut rust = Map::new();
     rust.insert(
         "note".into(),
-        Value::String("Made by the wordperch-crypto crate under the throwaway keysets above; CryptoVectorsTest opens each in Kotlin.".into()),
+        Value::String("Made by the wordperch-crypto crate under the throwaway keysets above.".into()),
     );
     rust.insert("aead".into(), Value::Array(rust_ciphertexts(&aead)));
     rust.insert("vault".into(), rust_vault(&aead));

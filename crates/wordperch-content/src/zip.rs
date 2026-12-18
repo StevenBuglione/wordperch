@@ -1,4 +1,4 @@
-//! ZIP archives read exactly as `java.util.zip.ZipFile` (JDK 17.0.20) reads them, which every format the Kotlin
+//! ZIP archives read exactly as `java.util.zip.ZipFile` (JDK 17.0.20) reads them, which every format the
 //! server reads from a zip (EPUB, KEPUB, FB2 in a zip, CBZ, and format sniffing) went through.
 //!
 //! What that means, and where a general zip crate would differ:
@@ -16,7 +16,7 @@
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
     clippy::cast_sign_loss,
-    reason = "a port of JVM arithmetic: Java's narrowing casts wrap and truncate exactly as `as` does"
+    reason = "the format's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
 )]
 
 use std::fs::File;

@@ -1,15 +1,15 @@
-//! The shared types of AI tasks and conversations (Kotlin `shared/core` `AiTasks.kt` and `AiThreads.kt`), read from
-//! the JSON Kotlin stores and written in either of its encodings ([`super::wire`]).
+//! The shared types of AI tasks and conversations read from the stored JSON and written in either encoding
+//! ([`super::wire`]).
 //!
-//! Reading follows the stored columns' `Json { ignoreUnknownKeys = true }`: unknown keys are skipped, a missing field
-//! takes its default, and a value of the wrong kind is an error.
+//! Reading the stored columns is lenient about keys: unknown keys are skipped, a missing field takes its default, and a
+//! value of the wrong kind is an error.
 
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::wire::{Mode, Obj, Wire, strings};
 
-/// An enum written as its `@SerialName`.
+/// An enum written as its wire name.
 macro_rules! wire_enum {
     ($(#[$meta:meta])* $name:ident { $($variant:ident => $text:literal),+ $(,)? }) => {
         $(#[$meta])*
@@ -19,7 +19,7 @@ macro_rules! wire_enum {
         }
 
         impl $name {
-            /// Its `@SerialName`, which is also the database's `wire()` name.
+            /// Its wire name, which is also the database's `wire()` name.
             pub const fn as_str(self) -> &'static str {
                 match self {
                     $(Self::$variant => $text),+

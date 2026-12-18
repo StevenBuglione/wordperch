@@ -1,13 +1,13 @@
-//! OPDS 1.2 catalog feeds for reading apps (Kotlin `opds/Opds.kt`, #129): Atom feeds of one reader's library and the
+//! OPDS 1.2 catalog feeds for reading apps (#129): Atom feeds of one reader's library and the
 //! `OpenSearch` document, written byte for byte as the JDK's `XMLStreamWriter` writes them, and the rules beside them:
 //! a path segment as `URLEncoder` writes it, a download's file name, and the reading-app password a Basic
-//! `Authorization` header carries (Kotlin `ReadingApps.basic`).
+//! `Authorization` header carries.
 //!
 //! The JDK writer has no indentation and no line break after the declaration. In text it escapes `&`, `<` and `>`;
 //! in an attribute also `"`. It writes everything else as it is, `'`, tabs and line breaks included. An element
 //! whose text is empty is written `<id></id>`, and a link `<link …/>`. A title from a library may hold control
-//! characters XML 1.0 can't carry, so text drops them first ([`clean`]). `tests/fixtures/opds/vectors.json`, which
-//! the Kotlin server's `OpdsVectorsTest` writes, holds the bytes these must match.
+//! characters XML 1.0 can't carry, so text drops them first ([`clean`]). `tests/fixtures/opds/vectors.json`
+//! holds the fixed bytes these must match.
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
@@ -29,8 +29,8 @@ pub const REALM: &str = "Basic realm=\"WordPerch reading apps\", charset=\"UTF-8
 /// What a refused request is told, as `text/plain; charset=UTF-8`.
 pub const SIGN_IN: &str = "Sign in with a reading-app password from WordPerch's Settings.\n";
 
-/// The `Content-Type` Ktor writes for a feed of `kind` or the `OpenSearch` document: `ContentType.parse(kind +
-/// ";charset=utf-8")` rendered again, each parameter after `; `.
+/// The `Content-Type` of a feed of `kind` or the `OpenSearch` document: `kind` with `;charset=utf-8`, each
+/// parameter written after `; `.
 pub fn content_type(kind: &str) -> String {
     format!("{}; charset=utf-8", kind.replace(';', "; "))
 }
@@ -98,10 +98,10 @@ fn link(out: &mut String, rel: &str, href: &str, kind: Option<&str>) {
 /// A book's number in its series: a whole number without its fraction (`toLong`, which saturates), any other as
 /// `Double.toString`.
 pub fn number(n: f64) -> String {
-    #[expect(clippy::float_cmp, reason = "Kotlin's `n == Math.floor(n)`: whole numbers exactly")]
+    #[expect(clippy::float_cmp, reason = "`n == n.floor()`: whole numbers exactly")]
     let whole_number = n == n.floor();
     if whole_number {
-        #[expect(clippy::cast_possible_truncation, reason = "Kotlin's toLong saturates as `as` does")]
+        #[expect(clippy::cast_possible_truncation, reason = "the conversion saturates as `as` does")]
         let whole = n as i64;
         whole.to_string()
     } else {

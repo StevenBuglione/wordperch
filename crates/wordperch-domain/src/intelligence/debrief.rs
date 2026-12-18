@@ -1,4 +1,4 @@
-//! The end of a chapter (Kotlin `assistant/Debrief.kt`): who was met for the first time, the passage where the most
+//! The end of a chapter: who was met for the first time, the passage where the most
 //! of them are together, and the reader's own notes, all from what they've read. Nothing is written by a model.
 
 use std::collections::HashMap;

@@ -256,7 +256,7 @@ fn a_page_too_big_for_the_memory_limit_crashes_the_helper_not_the_server() {
 }
 
 #[test]
-fn pages_are_drawn_at_kotlins_sizes() {
+fn pages_are_drawn_at_the_layout_sizes() {
     let dir = tempfile::tempdir().unwrap();
     let helper = helper(Limits::default());
     let text = dir.path().join("text.png");

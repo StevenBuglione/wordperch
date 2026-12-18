@@ -1,6 +1,6 @@
-//! Each reader's Claude plan (Kotlin `ClaudeProviderContractTest`) on the fake engine. A stand-in Claude program
-//! answers each container as the real one would: `auth status` from the reader's volume, `auth login` accepting one
-//! code on standard input, `auth logout`, and a grounded Explain in Claude's event stream.
+//! Each reader's Claude plan on the fake engine. A stand-in Claude program answers each container as the real one
+//! would: `auth status` from the reader's volume, `auth login` accepting one code on standard input, `auth logout`, and
+//! a grounded Explain in Claude's event stream.
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

@@ -1,11 +1,11 @@
-//! WOFF2's transformed `glyf` table, rebuilt into plain `glyf` and `loca` as the Kotlin server's `Glyf` does,
-//! including how it writes each glyph's points (so the bytes, and so the font's hash, are the same).
+//! WOFF2's transformed `glyf` table, rebuilt into plain `glyf` and `loca` with a fixed
+//! layout, including how it writes each glyph's points (so the bytes, and so the font's hash, are the same).
 
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
     clippy::cast_sign_loss,
-    reason = "a port of JVM arithmetic: Java's narrowing casts wrap and truncate exactly as `as` does"
+    reason = "the format's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
 )]
 
 use super::reader::Reader;
@@ -159,7 +159,10 @@ fn glyph(s: &mut Streams<'_>, i: usize, x_min: &mut i32, out: &mut Vec<u8>) -> R
     }
 }
 
-#[allow(clippy::many_single_char_names, reason = "the names of Kotlin's `Glyf.rebuild`")]
+#[allow(
+    clippy::many_single_char_names,
+    reason = "the names of the WOFF2 specification's glyph reconstruction"
+)]
 fn simple(s: &mut Streams<'_>, i: usize, n: i32, has_box: bool, x_min: &mut i32, out: &mut Vec<u8>) -> Read<()> {
     let mut ends = Vec::with_capacity(n as usize);
     let mut total = 0i32;

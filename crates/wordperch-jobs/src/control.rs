@@ -1,7 +1,7 @@
-//! The owner's controls and the queue's upkeep (Kotlin `Jobs.control`, `Jobs.move`, `Jobs.prune`).
+//! The owner's controls and the queue's upkeep.
 //!
-//! A control is a change to the row only. A run that is paused or cancelled, in either process, finds its token
-//! gone at its next [`crate::report`] and stops there; the process that runs it needs no message.
+//! A control is a change to the row only. A run that is paused or cancelled finds its token gone at its next
+//! [`crate::report`] and stops there; the process that runs it needs no message.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 
@@ -40,7 +40,7 @@ pub enum Controlled {
     Unavailable,
 }
 
-/// Pauses, resumes, cancels or moves job `id` as `Jobs.control` does. `db` should be a transaction, as Kotlin's is.
+/// Pauses, resumes, cancels or moves job `id`. `db` should be a transaction.
 pub fn control(
     db: &Connection,
     id: &str,
@@ -92,7 +92,7 @@ pub fn control(
     Ok(Controlled::Done { stop })
 }
 
-/// Swaps job `id` with its neighbour among the waiting jobs; false when it is already first or last (`Jobs.move`).
+/// Swaps job `id` with its neighbour among the waiting jobs; false when it is already first or last.
 fn move_job(db: &Connection, id: &str, up: bool) -> rusqlite::Result<bool> {
     let waiting: Vec<(String, i64)> = db
         .prepare(
@@ -122,8 +122,7 @@ fn move_job(db: &Connection, id: &str, up: bool) -> rusqlite::Result<bool> {
     Ok(true)
 }
 
-/// Finished jobs are kept a week, failures a month (`Jobs.prune`). Either process may run it. Returns how many
-/// went.
+/// Finished jobs are kept a week, failures a month. Returns how many went.
 pub fn prune(db: &Connection, now: i64) -> rusqlite::Result<usize> {
     db.execute(
         "DELETE FROM server_job WHERE (state IN ('done','cancelled') AND finished_at < ?) OR (state='failed' AND finished_at < ?)",

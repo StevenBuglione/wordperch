@@ -1,6 +1,6 @@
-//! The passages a study page or quiz is made from (Kotlin `StudyGuide.kt`'s `studySources`) and the questions made
-//! from their own words without a model (`Challenges.kt`'s `challenges` with no model lines), drawn with Kotlin's
-//! seeded `Random` so both servers make the same quiz.
+//! The passages a study page or quiz is made from (`studySources`) and the questions made from their own words
+//! without a model (`challenges` with no model lines), drawn with the seeded xorwow generator ([`super::random`]) so
+//! the same passages always make the same quiz.
 
 use std::collections::{HashMap, HashSet};
 

@@ -1,5 +1,5 @@
-//! Kotlin's `OpenLibraryClient`, ported: the search URL, the 30-day cache in the plugin's storage and `parseSearch`.
-//! The URL, the cache key and the cache value are byte for byte Kotlin's, so either plugin reads the other's rows.
+//! The Open Library search: the search URL, the 30-day cache in the plugin's storage and [`parse_search`].
+//! The URL, the cache key and the cache value have a fixed layout, so rows already stored are read as they are.
 
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
@@ -56,7 +56,7 @@ pub(crate) fn cache_key(url: &str) -> String {
     format!("search:{}", sha256::hex(url.as_bytes()))
 }
 
-/// The cached value Kotlin writes: `{"at":<epoch seconds>,"body":<the answer as a JSON string>}`.
+/// The cached value: `{"at":<epoch seconds>,"body":<the answer as a JSON string>}`.
 pub(crate) fn cache_value(at: i64, body: &str) -> String {
     let body = serde_json::to_string(body).unwrap_or_default();
     format!(r#"{{"at":{at},"body":{body}}}"#)
@@ -78,14 +78,14 @@ pub(crate) fn search(query: &BookQuery) -> Result<Vec<MetadataCandidate>, String
         log::warn(&format!("openlibrary.org answered {}", answer.status));
         return Ok(Vec::new());
     }
-    // Read before keeping: Kotlin kept the answer first, so one that wasn't JSON failed every lookup for 30 days.
+    // Read before keeping, so an answer that isn't JSON can't fail every lookup for 30 days.
     let candidates = parse_search(&answer.body)?;
     storage::put(&key, &cache_value(now, &answer.body))?;
     Ok(candidates)
 }
 
 /// The cached answer's candidates while it is fresh. A row that can't be read, or whose answer isn't the JSON
-/// expected (Kotlin could keep one), counts as no row, so the search is sent again and the row replaced.
+/// expected (an older row may hold one), counts as no row, so the search is sent again and the row replaced.
 fn cached(key: &str, now: i64) -> Option<Vec<MetadataCandidate>> {
     #[derive(Deserialize)]
     struct Cached {
@@ -106,7 +106,7 @@ fn failure(error: HttpError) -> String {
     }
 }
 
-/// One doc of a search answer, read as Kotlin's `Json { ignoreUnknownKeys = true }` reads it: unknown fields are
+/// One doc of a search answer, read leniently: unknown fields are
 /// skipped, a missing list is empty, and a `null` where a list belongs is refused.
 #[derive(Deserialize)]
 struct Doc {
@@ -126,7 +126,7 @@ struct Doc {
     number_of_pages_median: Option<i32>,
 }
 
-/// An `Int?` as kotlinx.serialization reads one: `null`, a whole number that fits, or such a number in quotes.
+/// An optional 32-bit number: `null`, a whole number that fits, or such a number in quotes.
 fn int<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<i32>, D::Error> {
     let number = match Value::deserialize(deserializer)? {
         Value::Null => return Ok(None),
@@ -144,12 +144,12 @@ fn int<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<i32>, D::Err
         .ok_or_else(|| D::Error::custom("expected a whole number"))
 }
 
-/// Kotlin's `parseSearch`: each doc with a key, its subjects up to 40 characters, without repeats and at most 12, its
+/// The search answer's candidates: each doc with a key, its subjects up to 40 characters, without repeats and at most 12, its
 /// first 13-character ISBN and its link.
 pub(crate) fn parse_search(body: &str) -> Result<Vec<MetadataCandidate>, String> {
     let refused =
         |reason: &dyn std::fmt::Display| format!("openlibrary.org's answer isn't the JSON expected: {reason}");
-    // Kotlin reads only objects as records; serde would also take an array, so each level is checked first.
+    // Only objects are records; serde would also take an array, so each level is checked first.
     let Value::Object(mut answer) = serde_json::from_str(body).map_err(|e| refused(&e))? else {
         return Err(refused(&"not an object"));
     };

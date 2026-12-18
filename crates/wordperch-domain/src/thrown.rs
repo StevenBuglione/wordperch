@@ -1,16 +1,15 @@
-//! The messages of exceptions the Kotlin server let reach Ktor, which answers them with a plain-text 500 holding the
-//! message (#270, M10 decision D5). They come from stored state the server can't read, which only a damaged or
-//! hand-edited database holds; Rust answers the same reply. The tests below hold messages recorded from Kotlin's own
-//! libraries (JDK 17, kotlinx.serialization 1.11); the conformance suite records whole replies (`suite::thrown`).
+//! The messages of the plain-text 500 the API answers when stored state can't be read (#270, M10 decision D5), which
+//! only a damaged or hand-edited database holds. The messages keep the wording of the JDK 17 exceptions and the JSON
+//! decoding errors the API has always sent; the tests below hold recorded messages, and the conformance suite records
+//! whole replies (`suite::thrown`).
 
-/// `NoSuchElementException` from Kotlin's `first { … }` when nothing matches, such as an enum's stored name that no
-/// entry has.
+/// `NoSuchElementException` for a search that matches nothing, such as an enum's stored name that no entry has.
 pub const NO_MATCH: &str = "Collection contains no element matching the predicate.";
 
 /// `ArithmeticException` from `BigDecimal.longValueExact` on a value a `Long` can't hold.
 pub const OVERFLOW: &str = "Overflow";
 
-/// The token a kotlinx serializer expects first: a class reads an object, a list an array.
+/// The token a stored JSON value must start with: a class reads an object, a list an array.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Start {
     Object,
@@ -33,9 +32,9 @@ impl Start {
     }
 }
 
-/// kotlinx's `JsonDecodingException` message for stored JSON that doesn't decode, where its first token isn't the
-/// one the serializer expects. Stored text that starts as it should but fails deeper in isn't reproduced: its message
-/// names the field and type kotlinx was reading, and `None` is returned.
+/// The `JsonDecodingException` message for stored JSON that doesn't decode, where its first token isn't the one the
+/// type expects. Stored text that starts as it should but fails deeper in isn't worded: its message would name the
+/// field and type being read, and `None` is returned.
 pub fn json_start(input: &str, start: Start) -> Option<String> {
     let units: Vec<u16> = input.encode_utf16().collect();
     let first = units.iter().position(|u| !matches!(u, 0x20 | 0x0A | 0x0D | 0x09));
@@ -60,8 +59,8 @@ pub fn json_start(input: &str, start: Start) -> Option<String> {
     Some(with_input(&message, &units, Some(at)))
 }
 
-/// What Rust answers for stored JSON that doesn't decode: kotlinx's message where [`json_start`] reproduces it, else
-/// the same shape without the reason, which kotlinx would give in its own words.
+/// What the API answers for stored JSON that doesn't decode: [`json_start`]'s message where it words one, else the
+/// same shape without the reason.
 pub fn unreadable_json(input: &str, start: Start) -> String {
     json_start(input, start).unwrap_or_else(|| {
         let units: Vec<u16> = input.encode_utf16().collect();
@@ -74,8 +73,8 @@ fn with_input(message: &str, units: &[u16], offset: Option<usize>) -> String {
     format!("{message}\nJSON input: {}", minify(units, offset))
 }
 
-/// kotlinx's `CharSequence.minify`: an input of 200 units or more is cut to 30 units either side of the offset, or
-/// to its last 60 without one, marked `.....` where it was cut.
+/// The input as a decoding message shows it: an input of 200 units or more is cut to 30 units either side of the
+/// offset, or to its last 60 without one, marked `.....` where it was cut.
 fn minify(units: &[u16], offset: Option<usize>) -> String {
     let length = units.len();
     if length < 200 {
@@ -170,7 +169,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_wrong_first_token_reads_as_kotlinx_writes_it() {
+    fn a_wrong_first_token_gets_the_decoding_message() {
         assert_eq!(
             json_start("not json", Start::Object).as_deref(),
             Some(
@@ -192,7 +191,7 @@ mod tests {
     }
 
     #[test]
-    fn a_long_input_is_cut_as_kotlinx_cuts_it() {
+    fn a_long_input_is_cut_around_the_offset() {
         let cut = |input: &str| json_start(input, Start::Object).unwrap();
         let input = |n: usize, rest: &str| format!("{}{rest}", " ".repeat(n));
         assert!(cut(&"x".repeat(250)).ends_with(&format!("JSON input: {}.....", "x".repeat(30))));

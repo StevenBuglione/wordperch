@@ -1,6 +1,5 @@
-//! Each reader's Claude plan (Kotlin `ClaudeTest`, `ClaudeReadersTest`, `AgentClaudeTest`, `ClaudeCredentialsTest`)
-//! on the testkit's fake engine: no program runs, no engine or Anthropic host is contacted, and every sign-in, code
-//! and token is synthetic. Containers replay scripted transcripts.
+//! Each reader's Claude plan on the testkit's fake engine: no program runs, no engine or Anthropic host is contacted,
+//! and every sign-in, code and token is synthetic. Containers replay scripted transcripts.
 
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 

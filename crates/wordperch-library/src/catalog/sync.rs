@@ -1,8 +1,8 @@
-//! What a catalogue sync writes (Kotlin `Catalog.syncNow` and `storeBooks`), statement by statement and in Kotlin's
-//! order. The caller runs each step in its own transaction, as Kotlin does, and talks to the library between them.
+//! What a catalogue sync writes, statement by statement and in order. The caller runs each step in its own transaction
+//! and talks to the library between them.
 //!
-//! A failure is [`Error::Failure`] with the reason Kotlin records in `catalog_sync.failure`: a library contract code
-//! such as `upstream_contract`, or the name of the exception Kotlin would have thrown.
+//! A failure is [`Error::Failure`] with the reason recorded in `catalog_sync.failure`: a library contract code such as
+//! `upstream_contract`, or the name of the exception class the failure is recorded as.
 
 use std::collections::{HashMap, HashSet};
 
@@ -310,7 +310,7 @@ fn names_json(raw: &[String], limit: usize) -> String {
     serde_json::Value::from(names).to_string()
 }
 
-/// `releaseDate?.take(4)?.toIntOrNull()?.takeIf { it in 2..9999 }`: Kotlin reads digits of any script.
+/// The first four UTF-16 units of `releaseDate` as a year from 2 to 9999, digits of any script read.
 fn release_year(date: Option<&str>) -> Option<i64> {
     let head = utf16::take(date?, 4);
     let (negative, digits) = match head.strip_prefix(['+', '-']) {
@@ -322,7 +322,7 @@ fn release_year(date: Option<&str>) -> Option<i64> {
     }
     let mut value: i64 = 0;
     for c in digits.chars() {
-        // Half a surrogate pair is no digit to Kotlin.
+        // Half a surrogate pair is no digit.
         if c.len_utf16() > 1 {
             return None;
         }
@@ -518,7 +518,7 @@ fn distinct(items: impl Iterator<Item = String>) -> Vec<String> {
     items.filter(|i| seen.insert(i.clone())).collect()
 }
 
-/// Every book, then every writer, as Kotlin's two batches run.
+/// Every book, then every writer, in two batches.
 fn insert_books(
     db: &Connection,
     series: &Series<'_>,

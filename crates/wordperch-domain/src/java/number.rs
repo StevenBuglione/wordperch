@@ -1,5 +1,5 @@
-//! Reading numbers as the JVM does: `Double.parseDouble` and `Float.parseFloat` (JDK 17's `FloatingDecimal`), and
-//! Kotlin's `String.toIntOrNull()`/`toLongOrNull()`, whose digits are `Character.digit`'s: any decimal digit of
+//! Reading numbers as the Java platform specifies: `Double.parseDouble` and `Float.parseFloat` (JDK 17's
+//! `FloatingDecimal`), and whole numbers whose digits are `Character.digit`'s: any decimal digit of
 //! JDK 17's Unicode (13.0) in the Basic Multilingual Plane, one UTF-16 unit each.
 
 /// The zero of every run of decimal digits (`Nd`) in Unicode 13.0's Basic Multilingual Plane. Digits added since
@@ -19,7 +19,7 @@ pub fn digit(c: char) -> Option<u32> {
         .map(|zero| code - zero)
 }
 
-/// Kotlin's `String.toLongOrNull()`: an optional sign, then digits of any script ([`digit`]).
+/// A 64-bit whole number, or `None`: an optional sign, then digits of any script ([`digit`]).
 pub fn to_long_or_null(text: &str) -> Option<i64> {
     let (negative, digits) = match text.as_bytes().first()? {
         b'-' => (true, &text[1..]),
@@ -37,7 +37,7 @@ pub fn to_long_or_null(text: &str) -> Option<i64> {
     if negative { Some(value) } else { value.checked_neg() }
 }
 
-/// Kotlin's `String.toULongOrNull()`: an optional `+`, then digits of any script, up to 2^64 - 1.
+/// An unsigned 64-bit whole number, or `None`: an optional `+`, then digits of any script, up to 2^64 - 1.
 pub fn to_ulong_or_null(text: &str) -> Option<u64> {
     let digits = text.strip_prefix('+').unwrap_or(text);
     if digits.is_empty() {
@@ -48,7 +48,7 @@ pub fn to_ulong_or_null(text: &str) -> Option<u64> {
     })
 }
 
-/// Kotlin's `String.toIntOrNull()`.
+/// A 32-bit whole number, or `None`: as [`to_long_or_null`], within `i32`.
 pub fn to_int_or_null(text: &str) -> Option<i32> {
     to_long_or_null(text).and_then(|v| i32::try_from(v).ok())
 }
@@ -201,7 +201,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_numbers_as_the_jvm_does() {
+    fn reads_numbers_as_the_java_spec_does() {
         assert_eq!(parse_double("1d"), Some(1.0));
         assert_eq!(parse_double(" 1.5 "), Some(1.5));
         assert_eq!(parse_double("0x1p3"), Some(8.0));

@@ -1,8 +1,7 @@
-//! What a running plugin can reach and how it is held in (Kotlin's `PluginBoundaryTest`, `HookPluginTest` and
-//! `WasmLimitsTest`, ported): storage and a reader's own storage in Kotlin's rows, HTTP only through the recorded seam
-//! under the host's rules, the library as the caller sees it, ungranted imports trapping, hooks, a deadline whatever
-//! the guest does (a spin, a host call that blocks), fuel, memory, a trap leaving other readers' instances alone, and
-//! the instance pool's cap and idle eviction.
+//! What a running plugin can reach and how it is held in: storage and a reader's own storage in the plugin storage
+//! rows, HTTP only through the recorded seam under the host's rules, the library as the caller sees it, ungranted
+//! imports trapping, hooks, a deadline whatever the guest does (a spin, a host call that blocks), fuel, memory, a trap
+//! leaving other readers' instances alone, and the instance pool's cap and idle eviction.
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests fail by panicking")]
 
 mod common;
@@ -18,7 +17,7 @@ use wordperch_plugins::http::{Answer, Failure, Method as HttpMethod};
 use wordperch_plugins::{CALL_TIMEOUT, CallError, Caller};
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn storage_rows_are_kotlins_and_readers_keep_their_own() {
+async fn storage_rows_have_their_layout_and_readers_keep_their_own() {
     let lab = Lab::new(|_| {});
     let running = lab.running_lab().await;
     assert_eq!(put(&running, &ann(), "store/{key}", "shared", "1").await, "200 true");
@@ -341,7 +340,7 @@ async fn instances_are_capped_and_stopped_when_idle() {
     );
 }
 
-/// Kotlin's `WasmBenchmark`, as a timing test that runs only when asked
+/// A benchmark, as a timing test that runs only when asked
 /// (`tools/dev/cargo nextest run -p wordperch-plugins --run-ignored only`): compiling the host lab, a reader's first
 /// call (an instance made and started) and a warm call, to calibrate the fuel cap against.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

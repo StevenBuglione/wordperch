@@ -1,5 +1,5 @@
-//! Who may use the local model and who curates shared metadata (Kotlin `study/LocalProviderGrants.kt` and
-//! `metadata/EnrichmentOverlays.kt`): the checks the routes make, and the owner's curator list and changes.
+//! Who may use the local model and who curates shared metadata: the checks the routes make, and the owner's curator
+//! list and changes.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};

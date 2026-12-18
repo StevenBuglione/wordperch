@@ -1,4 +1,4 @@
-//! The package: Kotlin's `publication`, `metadata`, `rootfile`, `markup` and `image` (`content/Epub.kt`).
+//! The package: the publication's root file, metadata, spine, markup and pictures.
 
 use std::collections::{HashMap, HashSet};
 
@@ -32,7 +32,7 @@ pub struct Metadata {
 }
 
 impl Metadata {
-    /// `edition_metadata.fields`: the JSON kotlinx.serialization writes, every field present.
+    /// `edition_metadata.fields`: the stored JSON, every field present.
     pub fn to_json(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
     }

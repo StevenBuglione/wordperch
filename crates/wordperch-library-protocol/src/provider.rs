@@ -1,4 +1,4 @@
-//! The library provider itself (Kotlin `LibraryProvider`, plugin API 1.1): one library WordPerch reads from, such as
+//! The library provider itself (plugin API 1.1): one library WordPerch reads from, such as
 //! Kavita, a WebAssembly library plugin (#209) or a library that speaks the WordPerch Library Protocol later.
 //!
 //! Core decides who may read what. A provider answers only for the account a link names, enforcing the library's own
@@ -7,7 +7,7 @@
 //! [`LibraryFailure`] with one of the contract's codes. An optional operation whose [`Capability`] a provider does not
 //! declare fails with [`LibraryFailure::UNSUPPORTED`], which is what the trait's defaults do.
 //!
-//! A link (`ReaderLink` in Kotlin) is the reader's credential for the library, such as a Kavita API key. It is passed
+//! A link is the reader's credential for the library, such as a Kavita API key. It is passed
 //! as text; nothing here logs it, and a failure never carries it.
 
 use std::future::Future;
@@ -18,7 +18,7 @@ use crate::{BookListing, LibrarySection, LinkedAccount, Person, SeriesListing};
 /// What a provider's operation returns.
 pub type Call<'a, T> = Pin<Box<dyn Future<Output = Result<T, LibraryFailure>> + Send + 'a>>;
 
-/// A failure with a code core can act on (Kotlin `LibraryFailure`). The codes are part of the contract; a provider adds
+/// A failure with a code core can act on. The codes are part of the contract; a provider adds
 /// no others. It holds only the code, so it can never show a credential, a passage or a path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct LibraryFailure(&'static str);
@@ -88,7 +88,7 @@ impl std::fmt::Display for LibraryFailure {
 
 impl std::error::Error for LibraryFailure {}
 
-/// An optional ability a provider declares (Kotlin `LibraryCapability`).
+/// An optional ability a provider declares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Capability {
     /// [`LibraryProvider::exchange`]: sign-in by username and password.
@@ -121,7 +121,7 @@ pub struct PageRequest {
 }
 
 impl PageRequest {
-    /// A page, or `None` when `page` is 0 or `size` is outside 1 to 500 (Kotlin's `require`).
+    /// A page, or `None` when `page` is 0 or `size` is outside 1 to 500.
     #[must_use]
     pub const fn new(page: u32, size: u32) -> Option<Self> {
         if page >= 1 && size >= 1 && size <= 500 {
@@ -270,7 +270,7 @@ fn unsupported<'a, T: Send + 'a>() -> Call<'a, T> {
     Box::pin(async { Err(LibraryFailure::UNSUPPORTED) })
 }
 
-/// A library WordPerch reads from (Kotlin `LibraryProvider`). See the module's documentation.
+/// A library WordPerch reads from. See the module's documentation.
 pub trait LibraryProvider: Send + Sync {
     /// A short, stable name for this kind of library, such as `kavita`.
     fn kind(&self) -> &'static str;

@@ -1,5 +1,5 @@
-//! What Claude prints, checked before anything leaves it (Kotlin `claudeAnswer`, `isolated`, `ClaudeSignIn`'s code
-//! and address checks, `Transcript.redact`, `CredentialsReport` and `ClaudeCredentials`).
+//! What Claude prints, checked before anything leaves it: the answer, the sign-in's code and address, the redacted
+//! transcript and the report on its credentials.
 
 use std::sync::LazyLock;
 
@@ -50,7 +50,7 @@ pub fn account(reply: &str) -> Option<super::ClaudeAccount> {
     })
 }
 
-/// Kotlin's `jsonPrimitive.contentOrNull`: a primitive's content, `None` for null; anything else is not one.
+/// A primitive's content, `None` for null; anything else is not one.
 fn primitive(value: &Value) -> Option<String> {
     match value {
         Value::String(s) => Some(s.clone()),
@@ -204,7 +204,7 @@ impl Events {
     }
 }
 
-/// A message's content parts; a part that isn't an object fails as Kotlin's `jsonObject` does.
+/// A message's content parts; a part that isn't an object fails the read.
 fn parts(message: &Map<String, Value>) -> Result<Vec<&Map<String, Value>>, ClaudeFailure> {
     match message.get("content") {
         None | Some(Value::Null) => Ok(Vec::new()),
@@ -405,7 +405,7 @@ impl CredentialsReport {
 
 /// Only `{"claudeAiOauth": {...}}` with a non-empty access and refresh token and a numeric `expiresAt`. Besides those,
 /// `scopes` may be a list of names, and `subscriptionType` and `rateLimitTier` may be text or null. Anything else is
-/// refused, so nothing but a sign-in can reach the reader's volume (`ClaudeCredentials.expected`).
+/// refused, so nothing but a sign-in can reach the reader's volume.
 pub fn expected(text: &str) -> bool {
     if utf16::utf16_len(text) > CREDENTIALS_LIMIT {
         return false;

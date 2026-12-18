@@ -1,9 +1,9 @@
 //! Accounts: the installation's owner, readers' sessions, OpenID Connect sign-in, display pairing, API keys and
-//! permissions, read and written in the server's SQLite database exactly as the Kotlin server did.
+//! permissions, read and written in the server's SQLite database.
 //!
 //! Every function here is synchronous and runs inside one [`wordperch_store::Store`] read or write; the HTTP layer
 //! calls them from blocking tasks. Failures a reader sees are [`Error::Failure`] codes, which the HTTP layer maps to
-//! statuses with Kotlin's table.
+//! statuses with one table.
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
@@ -38,10 +38,10 @@ pub enum Error {
     Store(#[from] StoreError),
     #[error("could not make a random token: {0}")]
     Random(String),
-    /// A check Kotlin makes with `check()` or `require()` failed: answered 500 with the message as plain text.
+    /// An internal check failed: answered 500 with the message as plain text.
     #[error("{0}")]
     Internal(&'static str),
-    /// An exception no handler of Kotlin's takes, with a message made from what failed (stored state that doesn't
+    /// A failure no handler takes, with a message made from what failed (stored state that doesn't
     /// read, M10 decision D5): answered 500 with the message as plain text (`wordperch_domain::thrown`).
     #[error("{0}")]
     Unhandled(String),
@@ -61,14 +61,14 @@ impl From<wordperch_domain::reading::Failure> for Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// The time in whole seconds, as Kotlin's `clock.instant().epochSecond`.
+/// The time in whole seconds since the Unix epoch.
 pub fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
 }
 
-/// The time in milliseconds, as Kotlin's `clock.millis()`.
+/// The time in milliseconds since the Unix epoch.
 pub fn now_millis() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)

@@ -1,6 +1,6 @@
-//! Claude's containers on the agent runtime (Kotlin `ClaudeContainers`, `ClaudeProcess`, `ReportingProcess` and the
-//! run ledger of `AgentClaude`, #154, #175). Each run is a new `AGENT` container from the verified image with this
-//! reader's volume at `/profile`, on Claude's internal network, with the egress proxy as its only way out.
+//! Claude's containers on the agent runtime and their run ledger (#154, #175). Each run is a new `AGENT` container from
+//! the verified image with this reader's volume at `/profile`, on Claude's internal network, with the egress proxy as
+//! its only way out.
 //!
 //! Only Claude's own sign-in and sign-out write the reader's volume. Every other run mounts it read-only and runs
 //! Claude through the image's launcher on a copy that goes with the container; the launcher reports a refreshed
@@ -56,7 +56,7 @@ pub fn environment() -> BTreeMap<String, String> {
     .collect()
 }
 
-/// The answer schema, as Kotlin's `buildJsonObject` prints it.
+/// The answer schema, printed as compact JSON.
 pub fn schema() -> String {
     serde_json::json!({
         "type": "object",
@@ -129,7 +129,7 @@ pub fn writes(arguments: &[String]) -> bool {
     arguments == sign_in_arguments() || arguments == sign_out_arguments()
 }
 
-/// What a run of Claude's was for, from its own fixed arguments (`AgentRuns.claudeKind`).
+/// What a run of Claude's was for, from its own fixed arguments.
 pub fn kind(arguments: &[String]) -> &'static str {
     if arguments == status_arguments() {
         "status"
@@ -434,8 +434,8 @@ impl Drop for ClaudeRun {
     }
 }
 
-/// The program a verified image holds, by the version and digest recorded when it was built, with one reader's
-/// volume (Kotlin `RecordedClaude` within `AgentClaude.runtime`). Each start is recorded in the owner's ledger.
+/// The program a verified image holds, by the version and digest recorded when it was built, with one reader's volume.
+/// Each start is recorded in the owner's ledger.
 #[derive(Clone)]
 pub struct Program {
     pub containers: ClaudeContainers,

@@ -1,4 +1,4 @@
-//! A comic's archive as `Comic.each` visits it: every file (not directory) in stored order, each readable only
+//! A comic's archive as it is visited: every file (not directory) in stored order, each readable only
 //! while it is visited, at most [`MAX_PAGE_BYTES`] of it. ZIP is `java.util.zip.ZipFile` ([`crate::zip`]); 7z is
 //! read by sevenz-rust2 the way Commons Compress 1.27.1's `SevenZFile` reads it. RAR is the helper's.
 

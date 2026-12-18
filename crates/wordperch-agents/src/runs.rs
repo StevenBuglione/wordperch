@@ -1,4 +1,4 @@
-//! The last runs of each agent program, for the owner (Kotlin `AgentRuns`, #175): what a run was for, when it
+//! The last runs of each agent program, for the owner (#175): what a run was for, when it
 //! started, how long it took and how it ended. Kept in memory only, newest first, 20 per program. Never a reader, a
 //! passage, a sign-in or anything a program printed.
 
@@ -18,7 +18,7 @@ pub struct AgentRun {
     pub reason: Option<String>,
 }
 
-/// What became of a sign-in a run refreshed (Kotlin `CredentialsOutcome`).
+/// What became of a sign-in a run refreshed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CredentialsOutcome {
     Refreshed,
@@ -61,7 +61,7 @@ impl Default for AgentRuns {
 fn whole_seconds(from: SystemTime, to: SystemTime) -> i64 {
     match to.duration_since(from) {
         Ok(d) => i64::try_from(d.as_secs()).unwrap_or(i64::MAX),
-        // Java's Duration.getSeconds floors a negative span.
+        // A negative span floors to the whole second below.
         Err(e) => {
             let d = e.duration();
             let whole = i64::try_from(d.as_secs()).unwrap_or(i64::MAX);

@@ -1,5 +1,5 @@
-//! The task stream and the model catalogue against the vectors Kotlin wrote (#268):
-//! `tests/fixtures/intelligence/stream.json` (`TaskStreamVectorsTest`) and `catalog.json` (`CatalogVectorsTest`).
+//! The task stream and the model catalogue against their fixed vectors (#268):
+//! `tests/fixtures/intelligence/stream.json` and `catalog.json`.
 
 #![allow(
     clippy::unwrap_used,
@@ -394,7 +394,7 @@ fn conversation_frames() -> Vec<Event> {
 }
 
 #[test]
-fn every_stream_frame_is_written_as_kotlin_writes_it() {
+fn every_stream_frame_is_written_as_its_vector() {
     let vectors = fixture("stream.json");
     let expected = vectors["frames"].as_array().unwrap();
     let events = frames();
@@ -431,7 +431,7 @@ fn option(o: &Value) -> ModelOption {
 }
 
 #[test]
-fn openrouter_list_reads_as_kotlin_reads_it() {
+fn openrouter_list_reads_as_its_vector() {
     let vectors = fixture("catalog.json");
     let path =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/intelligence/openrouter-models.json");
@@ -450,7 +450,7 @@ fn openrouter_list_reads_as_kotlin_reads_it() {
 }
 
 #[test]
-fn accounts_are_written_as_kotlin_writes_them() {
+fn accounts_are_written_as_their_vectors() {
     let vectors = fixture("catalog.json");
     for case in vectors["accounts"].as_array().unwrap() {
         assert_eq!(

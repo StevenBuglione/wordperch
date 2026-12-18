@@ -1,5 +1,4 @@
-//! The provider contract (#96, #269; Kotlin `ProviderContractsTest`, `CodexProviderContractTest`,
-//! `OpenCodeProviderContractTest`) on the server's providers, each on its stand-ins: the fake engine for the
+//! The provider contract (#96, #269) on the server's providers, each on its stand-ins: the fake engine for the
 //! programs, and a stand-in OpenRouter on the loopback. No program runs and no real host or account is reached; every
 //! code, key and token is synthetic and built from pieces.
 //!

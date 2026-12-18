@@ -1,5 +1,5 @@
-//! What readers send the owner, and the owner's answers (Kotlin `ReaderAccountStore.feedback`, `markFeedback`,
-//! `replyFeedback`, `sendFeedback`). The caller checks a reader's access to the book their feedback is about.
+//! What readers send the owner, and the owner's answers: listing, marking, replying and sending. The caller checks a
+//! reader's access to the book their feedback is about.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
@@ -78,7 +78,7 @@ pub fn list(db: &Connection) -> rusqlite::Result<List> {
     Ok(List { items })
 }
 
-/// Marks a reader's feedback new, read or done. Kotlin stamps it with the wall clock, as `now` is here.
+/// Marks a reader's feedback new, read or done, stamped with the wall clock (`now`).
 pub fn mark(db: &Connection, id: &str, state: &str, now: i64) -> Result<()> {
     if !["new", "read", "done"].contains(&state) {
         return Err(Error::Failure("invalid_feedback"));
@@ -143,7 +143,7 @@ pub fn reply(db: &Connection, id: &str, reply: &str, up_to: Option<i32>, now: i6
     )
 }
 
-/// `FeedbackInput`, read as strictly as Kotlin's `Json` reads it.
+/// `FeedbackInput`, read strictly: unknown keys are refused.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Input {

@@ -1,5 +1,4 @@
-//! Reading statistics and goals (Kotlin `reading/ReadingStatsStore.kt`, `wordperch.reader` `ReadingStats.kt`), from
-//! what the reader's devices already send while they read.
+//! Reading statistics and goals, from what the reader's devices already send while they read.
 //!
 //! Days are epoch days in the reader's zone, an offset or a region (`Europe/Paris`) from the system's time-zone
 //! database ([`java::zone`]).
@@ -104,8 +103,8 @@ pub struct Stats {
     pub minutes_today: i64,
 }
 
-/// Kotlin's `Long.toInt()`, which keeps the low 32 bits.
-#[expect(clippy::cast_possible_truncation, reason = "Kotlin's toInt() truncates the same way")]
+/// The low 32 bits of a 64-bit value, sign-extended.
+#[expect(clippy::cast_possible_truncation, reason = "keeps the low 32 bits")]
 fn to_int(value: i64) -> i64 {
     i64::from(value as i32)
 }
@@ -249,7 +248,7 @@ impl Book {
     }
 }
 
-/// Books in the order they were first seen, as Kotlin's `LinkedHashMap` keeps them.
+/// Books in the order they were first seen.
 #[derive(Default)]
 struct Seen {
     books: Vec<(String, Book)>,

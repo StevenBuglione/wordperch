@@ -1,5 +1,4 @@
-//! Every Claude program for one reader, each run separate (Kotlin `ClaudeSession`, `ClaudeSignIn`, `ClaudeExplain`,
-//! `Run` and `Transcript`).
+//! Every Claude program for one reader, each run separate: sign-in, Explain, a run and its transcript.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};

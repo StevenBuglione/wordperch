@@ -1,4 +1,4 @@
-//! A picture's width and height from its header, as `Comic.size` reads them with `javax.imageio` on JDK 17: which
+//! A picture's width and height from its header, as `javax.imageio` on JDK 17 reads them: which
 //! pictures are a comic's pages, and the size each has in its layout, depend on exactly what `ImageIO` accepts.
 //!
 //! `ImageIO.getImageReaders` asks each reader whether it can decode the stream in their registration order (TIFF,
@@ -18,7 +18,7 @@ mod png;
 mod tiff;
 mod webp;
 
-/// Any exception a reader throws while reading the header: `Comic.size` answers `null` for all of them.
+/// Any exception a reader throws while reading the header: each means the size is unknown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Failed;
 
@@ -197,8 +197,8 @@ fn format(data: &[u8]) -> Option<Format> {
     data.starts_with(&[0xFF, 0xD8]).then_some(Format::Jpeg)
 }
 
-/// `Comic.size`: a picture's width and height, from its header, when `ImageIO` reads both and both are positive.
-#[allow(clippy::cast_precision_loss, reason = "Kotlin's Int.toFloat()")]
+/// A picture's width and height, from its header, when `ImageIO` reads both and both are positive.
+#[allow(clippy::cast_precision_loss, reason = "sizes are 32-bit floats made from integers")]
 pub fn size(data: &[u8]) -> Option<(f32, f32)> {
     dimensions(data).map(|(width, height)| (width as f32, height as f32))
 }

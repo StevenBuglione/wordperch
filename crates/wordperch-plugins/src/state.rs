@@ -1,5 +1,4 @@
-//! The owner's decisions about each plugin and each plugin's storage, in the tables Kotlin's `SqlitePluginStateStore`
-//! writes (`V30__plugins.sql`): the same rows, so either server reads what the other wrote and no migration is needed.
+//! The owner's decisions about each plugin and each plugin's storage, in the plugin tables (`V30__plugins.sql`).
 //!
 //! `granted_json` is a sorted JSON array; `settings_json` a JSON object in the order the values were saved.
 
@@ -46,7 +45,7 @@ fn now() -> i64 {
         .map_or(0, |elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX))
 }
 
-/// The `granted_json` text: the permissions sorted, as Kotlin's `granted.sorted()` writes them.
+/// The `granted_json` text: the permissions sorted.
 pub fn granted_json(granted: &BTreeSet<String>) -> String {
     serde_json::to_string(granted).unwrap_or_else(|_| "[]".into())
 }
@@ -64,7 +63,7 @@ fn from_sql(error: rusqlite::Error) -> StoreError {
     StoreError::Sqlite(error)
 }
 
-/// The record for `id`, if the owner ever decided anything about it. Rows Kotlin can't read are treated as absent.
+/// The record for `id`, if the owner ever decided anything about it. Rows that can't be read are treated as absent.
 pub fn record(store: &Store, id: &str) -> Result<Option<Record>, StoreError> {
     let row = store.read(|db| {
         db.query_row(
@@ -185,7 +184,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rows_are_written_as_kotlin_writes_them() {
+    fn rows_are_written_as_the_vectors_record_them() {
         let vectors: Value = serde_json::from_str(
             &std::fs::read_to_string(concat!(
                 env!("CARGO_MANIFEST_DIR"),

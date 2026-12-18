@@ -1,10 +1,10 @@
 //! Where OpenRouter is reached: its own addresses, or stand-ins for tests (#268).
 //!
-//! `WORDPERCH_OPENROUTER_BASE` (the API for key checks and receipts) and `WORDPERCH_OPENROUTER_MODELS_URL` (the
-//! public model list) are for tests only, so a comparison of two servers never reaches the network. Both are read
-//! as Kotlin's `Main.kt` reads them (`openRouterBase`, `OpenRouterModels.address`).
+//! `WORDPERCH_OPENROUTER_BASE` (the API for key checks and receipts) and `WORDPERCH_OPENROUTER_MODELS_URL` (the public
+//! model list) are for tests only, so a comparison of two servers never reaches the network. Both are read from the
+//! environment.
 
-/// OpenRouter's API, as `OpenRouterProvider`'s default `base`.
+/// OpenRouter's API, the default.
 pub const API: &str = "https://openrouter.ai/api/v1";
 /// OpenRouter's public model list (`OpenRouterModels.PUBLIC`).
 pub const MODELS: &str = "https://openrouter.ai/api/v1/models";
@@ -22,8 +22,7 @@ pub struct Addresses {
 }
 
 impl Addresses {
-    /// Reads both settings. A set value that isn't https, or plain http on this machine, is refused, as Kotlin
-    /// refuses it (`OpenRouterProvider` for the API, `OpenRouterModels.address` for the list).
+    /// Reads both settings. A set value that isn't https, or plain http on this machine, is refused.
     pub fn read(var: &impl Fn(&str) -> Option<String>) -> Result<Self, String> {
         let set = |name: &str| var(name).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
         let api = match set("WORDPERCH_OPENROUTER_BASE") {
@@ -45,9 +44,8 @@ impl Addresses {
     }
 }
 
-/// Why Kotlin's `OpenRouterProvider` refuses `WORDPERCH_OPENROUTER_BASE` once a route is built with it, in its two
-/// `require`s' words: not https (or plain http on this machine), then a user, query or fragment. `None` when it is
-/// unset or allowed.
+/// Why `WORDPERCH_OPENROUTER_BASE` is refused once a route is built with it, in the words of its two checks: not https
+/// (or plain http on this machine), then a user, query or fragment. `None` when it is unset or allowed.
 pub fn api_refusal(var: &impl Fn(&str) -> Option<String>) -> Option<&'static str> {
     let value = var("WORDPERCH_OPENROUTER_BASE")
         .map(|v| v.trim().to_owned())
@@ -108,7 +106,7 @@ mod tests {
     }
 
     #[test]
-    fn a_refused_api_is_refused_in_kotlins_words() {
+    fn a_refused_api_is_refused_in_its_checks_words() {
         let refusal =
             |base: &str| api_refusal(&|name: &str| (name == "WORDPERCH_OPENROUTER_BASE").then(|| base.to_owned()));
         assert_eq!(refusal(" "), None);

@@ -1,5 +1,5 @@
 //! The Hello Library sample (#269), the plugin kit's library template rewritten on the `wordperch-plugin` SDK: the
-//! plugin an owner installs. As the Kotlin sample's `HelloLibraryPlugin` does, it only says it is installed, since
+//! plugin an owner installs. It only says it is installed, since
 //! setup connects a library only through a built-in kind (#209). Its library provider is the `hello-library-contract`
 //! component beside it, which the library contract kit runs.
 

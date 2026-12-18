@@ -1,8 +1,8 @@
-//! The plain OpenType container, read and written as the Kotlin server's `Sfnt` does.
+//! The plain OpenType container, read and written in a fixed table order and layout.
 
 #![allow(
     clippy::cast_possible_truncation,
-    reason = "a port of JVM arithmetic: Java's narrowing casts truncate exactly as `as` does"
+    reason = "the format's integer arithmetic: its narrowing casts truncate exactly as `as` does"
 )]
 
 use std::collections::{BTreeMap, HashMap};
@@ -12,7 +12,7 @@ use super::Refusal;
 /// A table's place in the file.
 pub(crate) type Span = std::ops::Range<usize>;
 
-/// `Sfnt.tables`: every table by tag (the last of a tag listed twice). A list that's empty, longer than 200 or past
+/// Every table by tag (the last of a tag listed twice). A list that's empty, longer than 200 or past
 /// the end, or a table past the end, refuses the font.
 pub(crate) fn tables(sfnt: &[u8]) -> Result<HashMap<[u8; 4], Span>, Refusal> {
     if sfnt.len() < 12 {
@@ -40,7 +40,7 @@ pub(crate) fn u32_at(bytes: &[u8], at: usize) -> u32 {
     u32::from_be_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
 }
 
-/// `Sfnt.write`: one font file from its `flavor` and tables, in tag order, each padded to four bytes and with its
+/// One font file from its `flavor` and tables, in tag order, each padded to four bytes and with its
 /// checksum, and `head`'s checksum adjustment set for the whole file.
 pub(crate) fn write(flavor: u32, mut tables: BTreeMap<[u8; 4], Vec<u8>>) -> Vec<u8> {
     let n = tables.len();

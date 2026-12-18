@@ -1,6 +1,6 @@
-//! The reader's `CODEX` vault slot as `CodexProvider` uses it (Kotlin `CredentialVault`'s `state`, `use`, `link`,
-//! `replaceIf`, `removeSlot` and `needsRelink`), each on a blocking thread. The secret never leaves as anything but
-//! a `Zeroizing` string, and no error carries it.
+//! The reader's `CODEX` vault slot as `CodexProvider` uses it (its state, use, link, conditional replacement, removal
+//! and relink flag), each on a blocking thread. The secret never leaves as anything but a `Zeroizing` string, and no
+//! error carries it.
 
 use std::sync::Arc;
 

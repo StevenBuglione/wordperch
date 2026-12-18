@@ -1,10 +1,10 @@
 //! The Hello Assistant sample (#269), the plugin kit's reading assistant template rewritten on the `wordperch-plugin`
-//! SDK. It behaves as the Kotlin sample in `plugins/samples/hello-assistant` does:
+//! SDK. It contributes:
 //!
 //! - a reading assistant, `hello-assistant`, that writes study questions and chapter summaries on a model that runs on
 //!   the owner's server ([`assistant`]), quoting the passage word for word;
 //! - three views ([`views`]): a page in Settings → Plugins, a card on a book's Details and a sheet in the reader's More
-//!   menu, each keeping a reader's choices under their own `reader/<id>/` keys, exactly the rows Kotlin's wrote.
+//!   menu, each keeping a reader's choices under their own `reader/<id>/` keys.
 
 mod assistant;
 mod views;

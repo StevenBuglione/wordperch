@@ -1,4 +1,4 @@
-//! The token checks, in Kotlin's order, with keys made for each test (ECDSA, which ring can generate).
+//! The token checks, in their fixed order, with keys made for each test (ECDSA, which ring can generate).
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;

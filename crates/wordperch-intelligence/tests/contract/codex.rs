@@ -1,6 +1,6 @@
-//! The ChatGPT plan through Codex (Kotlin `CodexProviderContractTest`) on the fake engine and the real schema. A
-//! stand-in Codex answers each container: `login` shows a device code and, a moment later, leaves a synthetic
-//! sign-in (or is refused), and `exec` answers in Codex's event stream, or reports the sign-in revoked.
+//! The ChatGPT plan through Codex on the fake engine and the real schema. A stand-in Codex answers each container:
+//! `login` shows a device code and, a moment later, leaves a synthetic sign-in (or is refused), and `exec` answers in
+//! Codex's event stream, or reports the sign-in revoked.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

@@ -1,7 +1,7 @@
-//! The operator's live voice for one passage (#170, Kotlin `CodexProvider.voice` and `CodexVoiceSession`): App Server
-//! in a new volume holding the reader's sign-in, as one Codex step that lasts until [`VoiceSession::close`]. While it
-//! is open, Explain and sign-in wait for it, so a refreshed sign-in is never lost. Closing writes any refresh back by
-//! #175's rules and removes the volume. A refused sign-in marks the reader's slot.
+//! The operator's live voice for one passage (#170): App Server in a new volume holding the reader's sign-in, as one
+//! Codex step that lasts until [`VoiceSession::close`]. While it is open, Explain and sign-in wait for it, so a
+//! refreshed sign-in is never lost. Closing writes any refresh back by #175's rules and removes the volume. A refused
+//! sign-in marks the reader's slot.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -44,7 +44,7 @@ impl VoiceSession {
     }
 }
 
-/// Closes App Server's input, then ends the step as Kotlin's `close()` does.
+/// Closes App Server's input, then ends the step.
 async fn finish(step: Step) {
     if let Some(process) = step.process() {
         process.close_input().await;

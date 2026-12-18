@@ -1,4 +1,4 @@
-//! Package signatures against the vectors Kotlin wrote (`tests/fixtures/crypto/plugin-signatures.json`, R5): every case
+//! Package signatures against the recorded vectors (`tests/fixtures/crypto/plugin-signatures.json`, R5): every case
 //! is decided as `rustAccepts` records, and Rust differs from the JDK only where M9 decided it would be stricter.
 #![allow(clippy::expect_used)]
 
@@ -44,7 +44,7 @@ fn every_case_is_decided_as_the_vectors_record() {
 }
 
 #[test]
-fn the_message_key_id_and_digest_are_kotlins() {
+fn the_message_key_id_and_digest_match_the_vectors() {
     let vectors = vectors();
     let package = signing::decode_base64(text(&vectors, "package")).expect("the package");
     let sha256 = wordperch_crypto::tokens::to_hex(&Sha256::digest(&package));

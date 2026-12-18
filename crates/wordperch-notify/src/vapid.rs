@@ -1,11 +1,11 @@
-//! The server's VAPID key (Kotlin `Library.vapidKeys`): `server_setting` `push.vapid.public` holds the raw point in
+//! The server's VAPID key: `server_setting` `push.vapid.public` holds the raw point in
 //! unpadded base64url, `push.vapid.private` the raw scalar sealed with the installation key (associated data
 //! `wordperch.push.vapid`) in padded base64.
 //!
-//! Kotlin made the key with two separate inserts, so two processes making it at once could pair one's public half
-//! with the other's private half (S18). Here both halves are read and, when missing, written in one transaction, and
-//! a pair Kotlin already stored is used unchanged, so the subscriptions made with it keep working. A lone half, which
-//! only an interrupted Kotlin could leave and which signs nothing a push service accepts, is replaced with a new pair.
+//! Both halves are read and, when missing, written in one transaction, so two processes making the key at once can't
+//! pair one's public half with the other's private half (S18). A stored pair is used unchanged, so the subscriptions
+//! made with it keep working. A lone half, which only an interrupted write could leave and which signs nothing a push
+//! service accepts, is replaced with a new pair.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -79,7 +79,7 @@ mod tests {
             .query_row("SELECT value FROM server_setting WHERE name=?", [PUBLIC], |r| r.get(0))
             .unwrap();
         assert_eq!(public, webpush::b64(made.public()));
-        // A lone half, which an interrupted Kotlin could leave, is replaced by a whole pair.
+        // A lone half, which an interrupted write could leave, is replaced by a whole pair.
         db.execute("DELETE FROM server_setting WHERE name=?", [PRIVATE])
             .unwrap();
         let replaced = get_or_create(&db, &aead).unwrap();
@@ -87,11 +87,11 @@ mod tests {
         assert_eq!(stored(&db, &aead).unwrap().unwrap().public(), replaced.public());
     }
 
-    /// A pair Kotlin stored is used as it is: its public half is what devices subscribed with.
+    /// A stored pair is used as it is: its public half is what devices subscribed with.
     #[test]
-    fn a_pair_kotlin_stored_is_reused_unchanged() {
+    fn a_stored_pair_is_reused_unchanged() {
         let aead = wordperch_crypto::Keyset::generate().unwrap().aead().unwrap();
-        let (kotlins, private) = VapidKey::generate().unwrap();
+        let (stored_pair, private) = VapidKey::generate().unwrap();
         let db = store();
         let sealed = aead.encrypt(&private, aad::PUSH_VAPID_PRIVATE_KEY).unwrap();
         db.execute(
@@ -101,10 +101,10 @@ mod tests {
         .unwrap();
         db.execute(
             "INSERT INTO server_setting VALUES(?,?)",
-            [PUBLIC, &webpush::b64(kotlins.public())],
+            [PUBLIC, &webpush::b64(stored_pair.public())],
         )
         .unwrap();
-        assert_eq!(get_or_create(&db, &aead).unwrap().public(), kotlins.public());
+        assert_eq!(get_or_create(&db, &aead).unwrap().public(), stored_pair.public());
         let other = wordperch_crypto::Keyset::generate().unwrap().aead().unwrap();
         assert!(
             get_or_create(&db, &other).is_err(),

@@ -1,6 +1,6 @@
 [package]
 name = "wordperch-crypto"
-description = "Cryptography compatible with the Kotlin server: Tink AES-GCM keysets, vault data keys, token verifiers, HMAC, ed25519 and VAPID."
+description = "WordPerch's cryptography: Tink AES-GCM keysets, vault data keys, token verifiers, HMAC, ed25519 and VAPID."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

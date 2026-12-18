@@ -1,6 +1,5 @@
-//! The reading rules against the vectors Kotlin answered: `tests/fixtures/reading.json` (anchors, coverage and the
-//! edition map, which Kotlin's `shared/core` tests read too) and `tests/fixtures/reading-rules/*.json` (made by the
-//! Kotlin server's `ReadingRuleVectorsTest`). Every case must come out exactly as Kotlin's.
+//! The reading rules against their fixed vectors: `tests/fixtures/reading.json` (anchors, coverage and the edition
+//! map) and `tests/fixtures/reading-rules/*.json`. Every case must come out exactly as recorded.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -271,7 +270,7 @@ fn read_to_place(case: &Value, sections: &[(String, String, Option<i32>)], place
 }
 
 #[test]
-fn the_reach_and_its_spoiler_fence_match_kotlin() {
+fn the_reach_and_its_spoiler_fence_match_the_vectors() {
     for case in items(&fixture("reading-rules/reach.json"), "cases") {
         let sections = sections(case);
         let reach = reach_of(&sections, &ranges(case));
@@ -362,7 +361,7 @@ fn acknowledged(case: &Value) -> Value {
 }
 
 #[test]
-fn dwell_and_the_evidence_writer_match_kotlin() {
+fn dwell_and_the_evidence_writer_match_the_vectors() {
     let vectors = fixture("reading-rules/evidence.json");
     for case in items(&vectors, "dwell") {
         let dwell = evidence::reading_dwell(
@@ -461,7 +460,7 @@ fn saved(case: &Value) -> Value {
 }
 
 #[test]
-fn checkpoint_saves_and_preconditions_match_kotlin() {
+fn checkpoint_saves_and_preconditions_match_the_vectors() {
     let vectors = fixture("reading-rules/checkpoint.json");
     for case in items(&vectors, "deviceLabel") {
         assert_eq!(
@@ -518,7 +517,7 @@ fn opening(case: &Value) -> Value {
 }
 
 #[test]
-fn kavitas_place_matches_kotlin() {
+fn kavitas_place_matches_the_vectors() {
     let vectors = fixture("reading-rules/kavita-place.json");
     for case in items(&vectors, "kavitaTime") {
         assert_eq!(
@@ -555,7 +554,7 @@ fn chapter_json(chapters: &[CompletedChapter]) -> Value {
 }
 
 #[test]
-fn chapter_completion_matches_kotlin() {
+fn chapter_completion_matches_the_vectors() {
     for case in items(&fixture("reading-rules/chapters.json"), "cases") {
         let sections: Vec<ChapterSection> = sections(case)
             .into_iter()
@@ -818,7 +817,7 @@ fn commanded(case: &Value) -> Value {
 }
 
 #[test]
-fn shared_reading_commands_match_kotlin() {
+fn shared_reading_commands_match_the_vectors() {
     let vectors = fixture("reading-rules/shared.json");
     for case in items(&vectors, "payloads") {
         assert_eq!(

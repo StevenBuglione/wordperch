@@ -1,4 +1,4 @@
-//! What a personal recap can cover (Kotlin `assistant/RecapScope.kt`): the chapter the reader is in, what they read
+//! What a personal recap can cover: the chapter the reader is in, what they read
 //! in their latest sitting, and the people named so far. Nothing here looks past their place.
 
 use std::collections::HashMap;
@@ -22,7 +22,7 @@ pub struct RecapBoundary {
     pub title: Option<String>,
 }
 
-/// `RecapScopes`, as Ktor writes it.
+/// `RecapScopes`, as the API writes it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecapScopes {

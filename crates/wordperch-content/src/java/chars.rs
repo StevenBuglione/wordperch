@@ -8,7 +8,7 @@
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
     clippy::cast_sign_loss,
-    reason = "a port of JVM arithmetic: Java's narrowing casts wrap and truncate exactly as `as` does"
+    reason = "the format's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
 )]
 
 use std::cmp::Ordering;
@@ -175,7 +175,7 @@ pub fn is_non_spacing_mark(cp: u32) -> bool {
         && !in_runs(NOT_MARK_IN_13, cp)
 }
 
-/// Kotlin's `Char.isDigit()` (`Character.isDigit(char)`): a decimal digit of any script.
+/// `Character.isDigit(char)`: a decimal digit of any script.
 pub fn is_digit_unit(unit: u16) -> bool {
     decimal(u32::from(unit)).is_some()
 }

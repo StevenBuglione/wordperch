@@ -1,7 +1,6 @@
-//! Readers' own OpenRouter keys (Kotlin `OpenRouterProvider`, `VaultKeys`, `RouterRoute`, #17, #68, #172): the key
-//! sign-in, the checks made before anything is sent, and OpenRouter's own record of what a request cost. Readers'
-//! tasks run only through OpenCode ([`super::opencode`], #157); the in-process run Kotlin kept for its lab is never
-//! constructed for a reader and is not ported.
+//! Readers' own OpenRouter keys (#17, #68, #172): the key sign-in, the checks made before anything is sent, and
+//! OpenRouter's own record of what a request cost. Readers' tasks run only through OpenCode ([`super::opencode`],
+//! #157), never in process.
 //!
 //! The key comes from the reader's vault through [`ReaderKeys`] and goes only into that reader's requests to
 //! OpenRouter. It never reaches a failure, a result or a log. Removing it here doesn't disable it at OpenRouter: the
@@ -61,7 +60,7 @@ pub fn generation_shaped(id: &str) -> bool {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Exact decimals, as Kotlin's BigDecimal holds prices.
+// Exact decimals, as prices are held.
 
 /// A non-negative decimal: `digits` × 10^-`scale`, kept without trailing zeros.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,7 +87,7 @@ impl Decimal {
         Self::new(u128::try_from(value.max(0)).unwrap_or(0), 0)
     }
 
-    /// Kotlin's `decimal`: `[0-9]{1,9}([.][0-9]{1,18})?([eE][-+]?[0-9]{1,2})?`, nothing else.
+    /// A price's decimal: `[0-9]{1,9}([.][0-9]{1,18})?([eE][-+]?[0-9]{1,2})?`, nothing else.
     pub fn parse(text: &str) -> Option<Self> {
         if !patterns::NUMBER.is_match(text) {
             return None;
@@ -142,7 +141,7 @@ impl Decimal {
         ))
     }
 
-    /// Kotlin's `movePointRight`.
+    /// Moves the decimal point `places` to the right (left when negative).
     #[must_use]
     pub fn shifted(self, places: i32) -> Self {
         Self::new(self.digits, self.scale - places)
@@ -162,7 +161,7 @@ impl Decimal {
         i64::try_from(self.digits / div).ok()
     }
 
-    /// Kotlin's `count`: a whole number below `Long.MAX_VALUE`.
+    /// A count: a whole number below `Long.MAX_VALUE`.
     pub fn count(self) -> Option<i64> {
         if self.scale > 0 {
             return None;
@@ -178,7 +177,7 @@ impl Decimal {
         if exact { Some(whole) } else { whole.checked_add(1) }
     }
 
-    /// The plain text Kotlin's `BigDecimal.toString` writes for these prices.
+    /// The plain text written for these prices, as `BigDecimal.toString` writes it.
     pub fn plain(self) -> String {
         let digits = self.digits.to_string();
         if self.scale <= 0 {
@@ -218,7 +217,7 @@ impl Ord for Decimal {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// JSON read as Kotlin reads it: a primitive's literal text, exactly.
+// JSON read by its literal text: a primitive's text, exactly.
 
 /// An object whose values keep their text.
 pub(crate) type Object = HashMap<String, Box<RawValue>>;
@@ -260,7 +259,7 @@ pub(crate) fn literal(o: &Object, name: &str, value: &str) -> bool {
     o.get(name).is_some_and(|v| v.get().trim() == value)
 }
 
-/// Kotlin's `decimal`: a number or a string holding only a non-negative decimal.
+/// A price's decimal: a number or a string holding only a non-negative decimal.
 pub(crate) fn decimal(o: &Object, name: &str) -> Option<Decimal> {
     let raw = o.get(name)?.get().trim();
     if raw.starts_with('"') {
@@ -299,7 +298,7 @@ pub struct RouterRoute {
 pub const ANY: &str = "*";
 
 impl RouterRoute {
-    /// The route, or Kotlin's `require` message: `model`, `endpoint`, `ceiling` or the retention rule.
+    /// The route, or the name of the rule it breaks: `model`, `endpoint`, `ceiling` or the retention rule.
     pub fn new(model: &str, endpoint: &str, ceiling_usd: Decimal, retention: Retention) -> Result<Self, &'static str> {
         let lower = model.to_lowercase();
         if !patterns::MODEL.is_match(model) || lower.starts_with("openrouter/") || lower.ends_with("latest") {
@@ -327,7 +326,7 @@ impl RouterRoute {
         crate::generation::names(&self.model, slug)
     }
 
-    /// The operator's one route from the environment (`AccountRoutes.openRouterRoute`), or why it can't run.
+    /// The operator's one route from the environment, or why it can't run.
     pub fn from_env(env: &dyn Fn(&str) -> Option<String>) -> Result<Self, String> {
         let need = |name: &str| {
             env(name)
@@ -405,8 +404,8 @@ impl std::fmt::Debug for Secret {
     }
 }
 
-/// Where each reader's own OpenRouter key lives (Kotlin `ReaderKeys`). Every call names one reader and touches only
-/// that reader's key. A failure is the vault's reason, never the key.
+/// Where each reader's own OpenRouter key lives. Every call names one reader and touches only that reader's key. A
+/// failure is the vault's reason, never the key.
 pub trait ReaderKeys: Send + Sync {
     /// Whether the reader has a key the provider hasn't refused and that hasn't expired.
     fn has(&self, reader: &str) -> Result<bool, String>;
@@ -422,7 +421,7 @@ pub trait ReaderKeys: Send + Sync {
 /// The installation's vault key, once setup has made one.
 pub type AeadFn = Arc<dyn Fn() -> Option<Arc<wordperch_crypto::tink::Aead>> + Send + Sync>;
 
-/// Each reader's key in their own vault slot (Kotlin `VaultKeys`, #91).
+/// Each reader's key in their own vault slot (#91).
 #[derive(Clone)]
 pub struct VaultKeys {
     store: Arc<wordperch_store::Store>,
@@ -567,7 +566,7 @@ fn unknown(detail: impl Into<String>) -> Failure {
     Failure::with(Problem::OutcomeUnknown, detail)
 }
 
-/// Readers' OpenRouter keys: the checks, the key and the reconciliation (Kotlin `OpenRouterProvider`).
+/// Readers' OpenRouter keys: the checks, the key and the reconciliation.
 #[derive(Clone)]
 pub struct OpenRouter {
     keys: Arc<dyn ReaderKeys>,
@@ -899,7 +898,7 @@ fn limit_remaining(record: &Object) -> Result<Decimal, Failure> {
     Ok(remaining)
 }
 
-/// The one completion request a task may send (Kotlin `packet`), keys in Kotlin's order.
+/// The one completion request a task may send, keys in this order.
 fn packet(route: &RouterRoute, format: &RouterFormat, request: &TaskRequest, endpoint: &Endpoint) -> Value {
     let mut packet = Map::new();
     packet.insert("model".into(), json!(route.model));
@@ -1017,7 +1016,7 @@ pub struct Answer {
 }
 
 impl OpenRouter {
-    /// Every check before sending (Kotlin `prepare`). A failure here means nothing was sent.
+    /// Every check before sending. A failure here means nothing was sent.
     pub async fn prepare(&self, request: &TaskRequest) -> Result<Prepared, Failure> {
         let format = RouterFormat::of(request)
             .filter(|_| TASKS.contains(&request.task.as_str()))
@@ -1139,7 +1138,8 @@ impl OpenRouter {
         })
     }
 
-    /// Kotlin `Record.matches`. OpenRouter records `streamed` for its own upstream call, so it isn't matched.
+    /// Whether OpenRouter's record matches the answer. OpenRouter records `streamed` for its own upstream call, so it
+    /// isn't matched.
     fn matches(&self, record: &Object, answer: &Answer, endpoint: &Endpoint) -> bool {
         let cost = decimal(record, "total_cost");
         text(record, "id").as_deref() == Some(answer.id.as_str())
@@ -1155,7 +1155,7 @@ impl OpenRouter {
             && text(record, "finish_reason").is_none_or(|f| f == "stop")
     }
 
-    /// Kotlin `Record.usage`: native counts, and the cost in millionths rounded up.
+    /// The record's usage: native counts, and the cost in millionths rounded up.
     fn usage_of(&self, id: &str, record: &Object) -> Result<Usage, Failure> {
         let cost = match decimal(record, "total_cost") {
             Some(cost) => Some(
@@ -1242,7 +1242,7 @@ impl OpenRouter {
     }
 }
 
-/// The key a reader pastes once, checked with OpenRouter before it is kept (Kotlin `KeySignIn`).
+/// The key a reader pastes once, checked with OpenRouter before it is kept.
 struct KeySignIn {
     router: OpenRouter,
     reader: String,
@@ -1371,8 +1371,8 @@ impl AccountProvider for OpenRouter {
     }
 }
 
-/// The chat's model menu's fetch of OpenRouter's public catalogue (Kotlin `OpenRouterModels.download`): no key,
-/// nothing about a reader, 10 s to connect and 20 s in all, no redirects, a 200 under 8,000,000 characters.
+/// The chat's model menu's fetch of OpenRouter's public catalogue: no key, nothing about a reader, 10 s to connect and
+/// 20 s in all, no redirects, a 200 under 8,000,000 characters.
 pub fn catalogue(url: String) -> crate::catalog::Fetch {
     let url: Arc<str> = url.into();
     Box::new(move || {
@@ -1425,7 +1425,7 @@ mod tests {
     }
 
     #[test]
-    fn routes_refuse_what_kotlin_refuses() {
+    fn routes_refuse_what_breaks_their_rules() {
         let one = Decimal::from_int(1);
         assert!(RouterRoute::new("meta/muse:free", "meta", one, Retention::FreeSample).is_ok());
         assert_eq!(

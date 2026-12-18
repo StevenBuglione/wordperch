@@ -1,6 +1,5 @@
-//! Study's tickets, records, saved paragraphs, settings and model step on the real schema, with a scripted
-//! provider: nothing is sent anywhere. Kotlin's `StudyOperationsTest`, `ReadingStudyTest` and the study checks in
-//! `LibraryIntelligenceTest` are the reference.
+//! Study's tickets, records, saved paragraphs, settings and model step on the real schema, with a scripted provider:
+//! nothing is sent anywhere.
 
 #![allow(
     clippy::unwrap_used,
@@ -581,8 +580,8 @@ impl gate::Account for Failing {
     }
 }
 
-/// Kotlin's `dispatchLocal` with a ticket: the ticket is marked sent as the receipt is written, and the receipt
-/// stays open after the call, answered or failed, for the ticket to settle when its page is kept or its run fails.
+/// A call with a ticket: the ticket is marked sent as the receipt is written, and the receipt stays open after the
+/// call, answered or failed, for the ticket to settle when its page is kept or its run fails.
 #[tokio::test]
 async fn a_tickets_receipt_stays_open_for_the_ticket_to_settle() {
     let (_dir, store) = store();
@@ -672,8 +671,8 @@ impl gate::Account for Streaming {
     }
 }
 
-/// Kotlin's `ContractTasks.study` `progress`: what the account reports as it writes reaches the caller through the
-/// gate, each grounded as the whole set is.
+/// A study's progress: what the account reports as it writes reaches the caller through the gate, each grounded as the
+/// whole set is.
 #[tokio::test]
 async fn an_accounts_partial_sets_reach_the_page_grounded() {
     let (_dir, store) = store();
@@ -713,8 +712,8 @@ fn paid(call: Call) -> Call {
     call
 }
 
-/// Kotlin's comparisons (#67), now run by Rust (S9): a paid comparison is priced against what its first answer cost,
-/// goes only once its cost is confirmed on its ticket, and its receipt names the answer it is compared with.
+/// Comparisons (#67): a paid comparison is priced against what its first answer cost, goes only once its cost is
+/// confirmed on its ticket, and its receipt names the answer it is compared with.
 #[tokio::test]
 async fn a_comparison_is_priced_confirmed_and_named_on_its_receipt() {
     let (_dir, store) = store();

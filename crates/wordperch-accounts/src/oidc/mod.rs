@@ -1,9 +1,9 @@
-//! An OpenID Connect relying party for the authorization-code flow with PKCE, as Kotlin's `auth/OpenIdConnect.kt`
-//! is one: discovery, the authorization request, the code exchange, refresh-token grants and back-channel logout
-//! tokens. Its refusals are Kotlin's codes, checked in Kotlin's order.
+//! An OpenID Connect relying party for the authorization-code flow with PKCE: discovery, the authorization request,
+//! the code exchange, refresh-token grants and back-channel logout tokens. Its refusals are the API's codes, checked
+//! in a fixed order.
 //!
 //! Each [`Client`] keeps the provider's discovery document and keys for an hour, and fetches the keys again (at most
-//! once a minute) when a token names a key it doesn't know, as Kotlin does. Requests use rustls with the web's root
+//! once a minute) when a token names a key it doesn't know. Requests use rustls with the web's root
 //! certificates, never follow redirects, and give up after 10 seconds connecting or 15 seconds in all.
 
 pub mod jwt;
@@ -22,7 +22,7 @@ use wordperch_domain::utf16;
 
 pub use jwt::Logout;
 
-/// A refusal, as Kotlin's `OidcFailure(reason)`.
+/// A refusal, with its reason code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Failure(pub &'static str);
 
@@ -154,7 +154,7 @@ fn form(fields: &[(&str, &str)]) -> String {
         .join("&")
 }
 
-/// Kotlin's `parse`: a JSON object in strict UTF-8, or `oidc_unavailable`.
+/// A JSON object in strict UTF-8, or `oidc_unavailable`.
 fn parse(bytes: &[u8]) -> Result<Object, Failure> {
     let text = std::str::from_utf8(bytes).map_err(|_| Failure("oidc_unavailable"))?;
     match serde_json::from_str::<Value>(text) {

@@ -1,6 +1,5 @@
-//! Talk (Kotlin `CodexVoiceTest`, `CodexRealtimeTest` and the App Server stand-in of `CodexProviderTest`) on the
-//! testkit's fake engine and the real schema: no program runs, no engine or `OpenAI` host is contacted, and every
-//! sign-in is synthetic. App Server is a scripted transcript of its JSON-RPC lines.
+//! Talk on the testkit's fake engine and the real schema: no program runs, no engine or `OpenAI` host is contacted, and
+//! every sign-in is synthetic. App Server is a scripted transcript of its JSON-RPC lines.
 
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 

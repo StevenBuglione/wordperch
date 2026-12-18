@@ -1,8 +1,7 @@
-//! Cryptography compatible with the Kotlin server.
+//! WordPerch's cryptography.
 //!
-//! The database the Kotlin server wrote stays the installation's, and the archived server can still open it, so every
-//! encrypted value and every stored digest is read and written exactly as the Kotlin server did, under the
-//! installation's existing key. Nothing here re-encrypts or migrates anything.
+//! Every encrypted value and every stored digest in an installation's database is read and written in one fixed
+//! format, under the installation's existing key. Nothing here re-encrypts or migrates anything.
 //!
 //! - [`tink`]: the installation key, a cleartext Tink keyset in Tink's binary proto format, and an [`Aead`] that
 //!   reads and writes Tink's AES-GCM ciphertexts.
@@ -12,11 +11,11 @@
 //!
 //! - [`webpush`]: Web Push message encryption and VAPID signing.
 //!
-//! Plugin package signatures (ed25519) are checked in `wordperch_plugins::signing` (M9). The study-operation HMAC in `StudyOperations.kt` uses a key made fresh in each process, so it needs
-//! no compatibility.
+//! Plugin package signatures (ed25519) are checked in `wordperch_plugins::signing` (M9). The study-operation HMAC
+//! uses a key made fresh in each process, so nothing stored depends on it.
 //!
-//! `tests/fixtures/crypto/vectors.json` holds vectors made by the Kotlin code with a throwaway key, and Rust-made
-//! values that the Kotlin test opens again; see `docs/contributing/rust.md`.
+//! `tests/fixtures/crypto/vectors.json` holds fixed test vectors made with a throwaway key, and a `rust` section of
+//! values this crate made under it; see `docs/contributing/rust.md`.
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;

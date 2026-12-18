@@ -1,4 +1,4 @@
-//! Where something in one edition of a book is in another (`shared/core` `EditionMap.kt`, #188): a note's passage, the
+//! Where something in one edition of a book is in another (#188): a note's passage, the
 //! reader's place, a confirmed range, a section. Everything is found word for word, by UTF-16 offset; a passage that
 //! occurs more than once outside its own section, or not at all, has no place. Pinned by `tests/fixtures/reading.json`
 //! `editions`.
@@ -188,7 +188,7 @@ fn heading_units(text: &str) -> Option<Vec<u16>> {
 }
 
 /// `heading`: a section's title in its own text, its first line with words, up to 120 UTF-16 units (a surrogate pair
-/// cut in half leaves `?`, as the JVM writes it out).
+/// cut in half leaves `?` when written out).
 pub fn heading(text: &str) -> Option<String> {
     heading_units(text).map(|h| utf16::from_units(&h))
 }

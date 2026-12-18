@@ -1,8 +1,8 @@
 //! Opening a font as `FontBox` 3.0.8 (`TTFParser`, or `OTFParser` for a CFF-flavoured font) does, which is the
-//! Kotlin server's test of whether a font is readable. `FontBox` reads every table it knows when it opens a font,
+//! server's test of whether a font is readable. `FontBox` reads every table it knows when it opens a font,
 //! and a font is refused when any of those reads throws, so each reader here follows `FontBox`'s reads and checks
 //! exactly (including reading past a table into the next one, which `FontBox` allows up to the end of the file).
-//! What `FontBox` then answers (glyph count, cmap, names) is kept for the Kotlin server's own checks.
+//! What `FontBox` then answers (glyph count, cmap, names) is kept for the server's own checks.
 
 mod cff;
 pub(crate) mod cmap;

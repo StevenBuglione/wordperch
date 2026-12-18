@@ -1,10 +1,8 @@
-//! Loans between readers in the household (Kotlin `library/Loans.kt`): read access to one work for 21 days,
-//! renewable once.
+//! Loans between readers in the household: read access to one work for 21 days, renewable once.
 //!
 //! Every function takes the caller's connection, so a loan changes in the same transaction as what it's checked
 //! against. Every read first ends the loans that are past due, **any reader's**, telling both readers in their Inbox
-//! and taking back the borrower's offline access: a Rust read path must use the writer connection, as Kotlin's do.
-//! Times are epoch seconds.
+//! and taking back the borrower's offline access: a read path must use the writer connection. Times are epoch seconds.
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::Serialize;
@@ -118,8 +116,8 @@ pub fn lent(db: &Connection, lender: &str, book: &str, now: i64) -> Result<Vec<L
     Ok(list(db, "AND lender_id=? AND book_id=?", &[lender, book])?)
 }
 
-/// Lends `book` from `lender` to `borrower`, who are both checked by the caller, and tells the borrower. `offset`
-/// is the server's own UTC offset at the due date, in seconds (Kotlin formats the date in `ZoneId.systemDefault()`).
+/// Lends `book` from `lender` to `borrower`, who are both checked by the caller, and tells the borrower. `offset` is
+/// the server's own UTC offset at the due date, in seconds (the date is written in the server's own zone).
 pub fn lend(db: &Connection, book: &str, lender: &str, borrower: &str, now: i64, offset: i32) -> Result<Loan> {
     if lender == borrower {
         return Err(Error::Failure("invalid_loan"));
@@ -313,7 +311,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn due_dates_read_as_kotlin_writes_them() {
+    fn due_dates_are_written_in_the_servers_zone() {
         // 2026-03-07T23:30:00Z.
         let at = 1_772_926_200;
         assert_eq!(day(at, 0), "March 7");

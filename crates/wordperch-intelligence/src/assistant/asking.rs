@@ -1,6 +1,5 @@
-//! What Ask, Word and X-Ray's person view read and write around their answers (Kotlin `Library.modelChoice`,
-//! `checkScope` and `ReaderAccountStore.recordAsk`), where no model answers: this server runs none and the reader
-//! has no AI account.
+//! What Ask, Word and X-Ray's person view read and write around their answers, where no model answers: this server runs
+//! none and the reader has no AI account.
 
 use rusqlite::{Connection, params};
 use wordperch_accounts::{Error, Result};
@@ -24,8 +23,8 @@ const TASKS: [&str; 9] = [
     "conversation",
 ];
 
-/// `Intelligence.resolve` with no model of this server's and no account of the reader's: `Ok` is no model. A reader
-/// whose settings or request name an account is refused, as is one that asks for a model by name.
+/// The model choice with no model of this server's and no account of the reader's: `Ok` is no model. A reader whose
+/// settings or request name an account is refused, as is one that asks for a model by name.
 pub fn no_model(db: &Connection, reader: &str, task: &str, requested: Option<&str>) -> Result<()> {
     let stored = preferences::read(db, reader)?;
     let selection = stored.settings.tasks.get(task).and_then(|v| v.as_str());

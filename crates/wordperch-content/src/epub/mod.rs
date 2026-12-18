@@ -1,11 +1,11 @@
-//! EPUB books as the Kotlin server reads them (`content/Epub.kt`, text version `wp-epub-text-1`): the stored
+//! EPUB books (text version `wp-epub-text-1`): the stored
 //! reading text of every spine chapter, the book's metadata, a chapter's markup and the book's pictures.
 //!
-//! - [`extract`] is `Epub.readPublication`: the package checks, in Kotlin's order and with its failure codes, and
+//! - [`extract`]: the package checks, in a fixed order and with the reader API's failure codes, and
 //!   every chapter's text. [`crate::blocks::reading_blocks`] cuts the result into stored blocks.
-//! - [`markup`] is `Epub.markup`: headings, epigraphs, emphasis, note references with their notes' words, and
+//! - [`markup`]: headings, epigraphs, emphasis, note references with their notes' words, and
 //!   pictures, for one chapter; anything wrong gives no marks.
-//! - [`image`] is `Epub.image`: a picture the package lists, with its media type.
+//! - [`image`]: a picture the package lists, with its media type.
 //!
 //! KEPUB and FB2 books are converted to an EPUB file first and read here (slice 3).
 
@@ -30,7 +30,7 @@ pub const MAX_TEXT_TOTAL: usize = 8 * MAX_TEXT_ENTRY;
 /// The largest picture [`image`] serves.
 pub const MAX_IMAGE_BYTES: u64 = 8 * 1024 * 1024;
 
-/// Why a book can't be read: Kotlin's `ReaderFailure` codes.
+/// Why a book can't be read: the reader API's failure codes.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Failure {
     /// `invalid_epub`, with why (for the log only: structure, never the book's text).
@@ -65,9 +65,9 @@ pub(crate) fn invalid(why: impl Into<String>) -> Failure {
 pub struct Resource {
     /// The chapter's path relative to the package file, decoded.
     pub href: String,
-    /// The reading text; an unpaired surrogate is `?`, as the JVM writes it to the database.
+    /// The reading text; an unpaired surrogate is stored as `?`.
     pub text: String,
-    /// The text's length in UTF-16 units, as Kotlin counts it.
+    /// The text's length in UTF-16 units.
     pub utf16_length: usize,
     /// Lower-case hex SHA-256 of the text's UTF-8 bytes.
     pub text_sha256: String,
@@ -111,19 +111,19 @@ pub struct ChapterMarkup<'a> {
 }
 
 impl ChapterMarkup<'_> {
-    /// The JSON body, as kotlinx.serialization writes it.
+    /// The JSON body.
     pub fn to_json(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
     }
 }
 
-/// `Epub.readPublication(path)`.
+/// Reads the EPUB at `path`: its package, then every spine chapter's text.
 pub fn extract(path: &Path) -> Result<Publication, Failure> {
     let archive = ZipFile::open(path).map_err(|e| invalid(format!("unreadable: {e}")))?;
     Book::new(archive).publication()
 }
 
-/// `Epub.markup(path, href)`: the chapter at `href` (as the package gives it) with its marks; none when anything
+/// The chapter at `href` (as the package gives it) with its marks; none when anything
 /// about it can't be read.
 pub fn markup(path: &Path, href: &str) -> Vec<Markup> {
     let Ok(archive) = ZipFile::open(path) else {
@@ -132,13 +132,13 @@ pub fn markup(path: &Path, href: &str) -> Vec<Markup> {
     package::markup(&mut Book::new(archive), href).unwrap_or_default()
 }
 
-/// `Epub.image(path, entry)`: the bytes and media type of a picture the package lists.
+/// The bytes and media type of a picture the package lists.
 pub fn image(path: &Path, entry: &str) -> Option<(Vec<u8>, String)> {
     let archive = ZipFile::open(path).ok()?;
     package::image(&mut Book::new(archive), entry).ok().flatten()
 }
 
-/// An open book and how much of its text allowance it has read (Kotlin's `Epub` instance).
+/// An open book and how much of its text allowance it has read.
 pub(crate) struct Book {
     archive: ZipFile,
     spent: usize,
@@ -170,7 +170,7 @@ impl Book {
             .archive
             .read(&entry, MAX_TEXT_ENTRY + 1)
             .map_err(|e| invalid(format!("unreadable: {e}")))?;
-        // Spent even when it fails, as Kotlin counts it.
+        // Spent even when it fails.
         self.spent += bytes.len();
         if bytes.len() > MAX_TEXT_ENTRY || self.spent > MAX_TEXT_TOTAL {
             return Err(Failure::TextLimit);
@@ -201,7 +201,7 @@ pub(crate) fn safe_path(path: &str) -> bool {
             .all(|s| !s.is_empty() && s != "." && s != "..")
 }
 
-/// Kotlin's text as stored: UTF-16 units written out, an unpaired surrogate as `?`.
+/// Text as stored: UTF-16 units written out, an unpaired surrogate as `?`.
 pub(crate) fn stored(units: &[u16]) -> String {
     utf16::from_units(units)
 }

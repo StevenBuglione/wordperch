@@ -1,4 +1,4 @@
-//! The household's first-run setup (Kotlin `install/HouseholdSetup.kt`): where each step stands, and the owner's
+//! The household's first-run setup: where each step stands, and the owner's
 //! skips, kept in `server_setting`.
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
@@ -39,7 +39,7 @@ pub struct Progress {
     pub finished: bool,
 }
 
-/// `SetupChange`, read strictly as Kotlin's default `Json` does.
+/// `SetupChange`, read strictly: unknown keys and wrong types are refused.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Change {
@@ -48,7 +48,7 @@ pub struct Change {
     pub action: String,
 }
 
-/// The owner's choices, each set in insertion order as Kotlin kept them.
+/// The owner's choices, each set kept in insertion order.
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Choices {
     #[serde(default)]

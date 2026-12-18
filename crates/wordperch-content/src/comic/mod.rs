@@ -1,13 +1,13 @@
-//! Comics and manga (CBZ, CB7, CBR) as the Kotlin server's `Comic` reads them (#125, ported in #266): the pages
-//! are the archive's pictures that `ImageIO` can size, in Kotlin's natural name order, each a section with no text;
+//! Comics and manga (CBZ, CB7, CBR; #125, #266): the pages are the archive's pictures whose size `ImageIO`'s
+//! header rules can read, in natural name order ([`crate::order`]), each a section with no text;
 //! `ComicInfo.xml` gives the title, writer, language, series, number and reading direction.
 //!
 //! ZIP and 7z archives are read here ([`archive`]); RAR is read by unRAR, which only the content helper runs
 //! (`wordperch-content-helper`), so [`read`] hands a CBR to it, and [`render`] hands every page it draws to it.
 //! A picture's size is read from its header as `ImageIO` reads it ([`size`]), which decides what a page is.
 //!
-//! Since `COMIC_PAGES_VERSION` 2 the picture drawn for a page is exactly the one the layout lists, in Kotlin and
-//! here ([`page_bytes`]); the drawn JPEG itself is a cache and its bytes differ from Java's.
+//! Since `COMIC_PAGES_VERSION` 2 the picture drawn for a page is exactly the one the layout lists ([`page_bytes`]);
+//! the drawn JPEG itself is a cache, so its bytes are not part of the format.
 
 mod archive;
 mod info;
@@ -40,7 +40,7 @@ pub const MAX_COMIC_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 /// A page this many pixels or larger is refused rather than drawn.
 pub const MAX_PAGE_PIXELS: i64 = 120_000_000;
 
-/// The archive a comic is (`Comic.Kind`).
+/// The archive a comic is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Kind {
     #[serde(rename = "ZIP")]
@@ -52,7 +52,7 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// The Kotlin enum constant's name.
+    /// The kind's stored name.
     pub fn name(self) -> &'static str {
         match self {
             Self::Zip => "ZIP",
@@ -62,7 +62,7 @@ impl Kind {
     }
 }
 
-/// Why a comic isn't read or a page isn't drawn, as the reader is told (`ReaderFailure` codes).
+/// Why a comic isn't read or a page isn't drawn, as the reader is told (the reader API's failure codes).
 #[derive(Debug, thiserror::Error)]
 pub enum ComicError {
     /// `invalid_comic`, `comic_page_limit`, `unsupported_comic_archive` or `page_not_found`.
@@ -101,7 +101,7 @@ pub fn source_name(entry: &str) -> String {
     crate::blocks::hex(&Sha256::digest(entry.as_bytes())[..16])
 }
 
-/// `Comic.isPage`: a picture's name (`(?i).+\.(jpe?g|png|gif|webp|bmp)` on the base name, which no line end is
+/// A picture's name (`(?i).+\.(jpe?g|png|gif|webp|bmp)` on the base name, which no line end is
 /// part of), not hidden and not in `__MACOSX`.
 pub fn is_page(name: &str) -> bool {
     let base = name.rsplit('/').next().unwrap_or(name);
@@ -120,14 +120,14 @@ pub fn is_page(name: &str) -> bool {
         && !name.contains("/__MACOSX/")
 }
 
-/// The size `Comic.render` draws a picture of `w` × `h` pixels at most `width` wide: no wider than it is, no
+/// The size a page is drawn at for a picture of `w` × `h` pixels at most `width` wide: no wider than it is, no
 /// taller than [`MAX_PAGE_PIXELS_HIGH`], at least a pixel each way. From [`MAX_PAGE_PIXELS`] pixels it is
 /// `comic_page_limit`.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::cast_precision_loss,
-    reason = "Kotlin's Float arithmetic on Ints and Float.toInt()"
+    reason = "the layout's 32-bit float arithmetic on integers, truncated toward zero"
 )]
 pub fn drawn_size(w: i32, h: i32, width: u32) -> Result<(u32, u32), ComicError> {
     if i64::from(w) * i64::from(h) > MAX_PAGE_PIXELS {
@@ -145,7 +145,7 @@ fn is_comic_info(name: &str) -> bool {
     base.len() == target.len() && compare_to_ignore_case(&base, &target) == 0
 }
 
-/// `Comic.kind`: the archive a file is by its first bytes; a ZIP is a comic when it is no EPUB and has a picture.
+/// The archive a file is by its first bytes; a ZIP is a comic when it is no EPUB and has a picture.
 pub fn kind(path: &Path) -> Option<Kind> {
     let mut head = [0u8; 8];
     let read = std::fs::File::open(path)
@@ -266,7 +266,7 @@ impl ComicBook {
         }
     }
 
-    /// The layout file's JSON as kotlinx writes `PdfLayout` for a comic: a scan's, then its direction and, when
+    /// The layout file's JSON (`PdfLayout`) for a comic: a scan's, then its direction and, when
     /// known, its series and number.
     pub fn layout_json(&self) -> String {
         use std::fmt::Write as _;
@@ -305,7 +305,7 @@ fn sorted(names: &[&str]) -> Result<Vec<usize>, ComicError> {
     Ok(sorted.into_iter().map(|i| order[i]).collect())
 }
 
-/// What `Comic.read` collects as it visits the archive.
+/// What reading a comic collects as it visits the archive.
 #[derive(Default)]
 struct Pages {
     /// Readable pages by name, in the order their names were first put.
@@ -348,7 +348,7 @@ impl Pages {
     }
 }
 
-/// `Comic.read` over an open archive: the pages and what ComicInfo.xml says. A 7z or RAR comic's pages are also
+/// Reads a comic from an open archive: the pages and what ComicInfo.xml says. A 7z or RAR comic's pages are also
 /// written to `extract`, when given, for [`page_bytes`] to find.
 pub fn read_archive(archive: &mut dyn Archive, extract: Option<&Path>) -> Result<ComicBook, ComicError> {
     let kind = archive.kind();
@@ -378,7 +378,7 @@ pub fn read_archive(archive: &mut dyn Archive, extract: Option<&Path>) -> Result
 }
 
 /// The picture of page `page` (from 0) as [`read_archive`] counts the pages: those whose size can be read, in
-/// natural order, each the last entry with its name whose size can be read (`Comic.pageBytes`). A 7z or RAR page
+/// natural order, each the last entry with its name whose size can be read. A 7z or RAR page
 /// already extracted to `extracted` is read from there.
 pub fn page_bytes(archive: &mut dyn Archive, page: usize, extracted: Option<&Path>) -> Result<Vec<u8>, ComicError> {
     let kind = archive.kind();
@@ -424,7 +424,7 @@ fn reply(result: Result<Reply, HelperError>) -> Result<JobResult, ComicError> {
     }
 }
 
-/// Reads a comic (`Comic.read`): a ZIP or 7z one here, a RAR one through the helper. Pages of a 7z or RAR comic
+/// Reads a comic: a ZIP or 7z one here, a RAR one through the helper. Pages of a 7z or RAR comic
 /// are also written to `extract`, a directory, when given.
 pub fn read(helper: &Helper, path: &Path, extract: Option<&Path>) -> Result<ComicBook, ComicError> {
     match kind(path).ok_or_else(ComicError::invalid)? {
@@ -443,7 +443,7 @@ pub fn read(helper: &Helper, path: &Path, extract: Option<&Path>) -> Result<Comi
 }
 
 /// Draws page `page` (from 0) at most `width` pixels wide into `output`, as a JPEG at quality 0.88, through the
-/// helper (`Comic.render`).
+/// helper.
 pub fn render(
     helper: &Helper,
     path: &Path,

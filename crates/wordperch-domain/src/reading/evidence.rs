@@ -1,5 +1,5 @@
-//! Confirmed reading evidence (`reading/ReadingEvidence.kt` `EvidenceWriter`, `readingDwell`, `saveRange`, and
-//! `ReadingStatsStore.record`): one device at a time holds a writer lease on an edition and reports each stretch it
+//! Confirmed reading evidence (the evidence writer, reading dwell, saved ranges and reading statistics): one device at
+//! a time holds a writer lease on an edition and reports each stretch it
 //! read; a stretch counts only after the time it takes to read it. Pinned by
 //! `tests/fixtures/reading-rules/evidence.json`.
 
@@ -131,7 +131,7 @@ fn same_session(a: &[u8], b: &[u8]) -> bool {
 /// writer row, `checkpoint_revision` their current place's (0 for none) and `text` the writer's section's text.
 #[expect(
     clippy::too_many_arguments,
-    reason = "every value the Kotlin method reads, as its own argument"
+    reason = "every value the decision reads, as its own argument"
 )]
 pub fn acknowledge(
     row: Option<&WriterRow>,

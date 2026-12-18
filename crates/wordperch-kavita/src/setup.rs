@@ -1,10 +1,10 @@
-//! What library setup asks Kavita (Kotlin `KavitaLibraryProvider.installation`, `libraries` and `series`): who the
+//! What library setup asks Kavita (the contract's `installation`, `libraries` and `series`): who the
 //! owner's key belongs to and its installation, the libraries it sees, and a first page of series for the Preview.
 
 use reqwest::header::CONTENT_TYPE;
 use serde::Deserialize;
 
-use super::{Failure, Kavita, is_kotlin_whitespace, reply, reply_with_header};
+use super::{Failure, Kavita, is_text_whitespace, reply, reply_with_header};
 
 /// The installation behind a key (`LibraryInstallation`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -172,7 +172,7 @@ const fn java_word(b: u8) -> bool {
 #[must_use]
 pub fn book_title(name: &str) -> String {
     let titled = joined(without_year(name));
-    if titled.chars().all(is_kotlin_whitespace) {
+    if titled.chars().all(is_text_whitespace) {
         name.to_owned()
     } else {
         titled
@@ -231,7 +231,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn titles_read_as_kotlins_book_title() {
+    fn book_titles_drop_a_leading_year_and_join_dashes() {
         assert_eq!(book_title("(1999) Dune"), "Dune");
         assert_eq!(book_title("(1999)Dune"), "(1999)Dune");
         assert_eq!(book_title("Dune--The Heir"), "Dune: The Heir");

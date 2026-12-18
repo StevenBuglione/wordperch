@@ -1,4 +1,4 @@
-//! The library contract's shapes (Kotlin `plugins/api/.../library`): what a library provider such as Kavita tells
+//! The library contract's shapes: what a library provider such as Kavita tells
 //! the server about an account, its sections, its series and their books. The provider fills them; the catalogue
 //! sync stores them.
 //!

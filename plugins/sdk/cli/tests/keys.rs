@@ -1,5 +1,5 @@
-//! Signing against the vectors Kotlin wrote (`tests/fixtures/crypto/plugin-signatures.json`, RFC 8032's published test
-//! key): `sign` makes the JDK's signature byte for byte, and key files are the Java tool's.
+//! Signing against the recorded vectors (`tests/fixtures/crypto/plugin-signatures.json`, RFC 8032's published test
+//! key): `sign` makes the recorded signature byte for byte, and key files have the recorded layout.
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -29,7 +29,7 @@ fn seed(vectors: &Value) -> [u8; 32] {
 }
 
 #[test]
-fn signing_makes_the_jdks_signature() {
+fn signing_makes_the_recorded_signature() {
     let vectors = vectors();
     let key = SigningKey::from_seed(seed(&vectors)).unwrap();
     assert_eq!(DOMAIN, text(&vectors["domain"]));
@@ -78,16 +78,16 @@ fn key_files_are_the_java_tools() {
     let seed = seed(&vectors);
     let key = SigningKey::from_seed(seed).unwrap();
     let file = key.file_text();
-    // The JDK's PKCS#8 for an Ed25519 key: the RFC 8410 v1 prefix and the seed, 48 bytes.
-    let mut jdk = vec![
+    // PKCS#8 for an Ed25519 key: the RFC 8410 v1 prefix and the seed, 48 bytes.
+    let mut pkcs8 = vec![
         0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20,
     ];
-    jdk.extend_from_slice(&seed);
+    pkcs8.extend_from_slice(&seed);
     assert_eq!(
         file,
         format!(
             "private {}\npublic {}\n",
-            STANDARD.encode(&jdk),
+            STANDARD.encode(&pkcs8),
             text(&vectors["publicKey"])
         )
     );
@@ -103,7 +103,7 @@ fn key_files_are_the_java_tools() {
     let v2_file = format!("private {}\npublic {public}\n", STANDARD.encode(v2.as_ref()));
     assert_eq!(SigningKey::read(&v2_file, "v2.key").unwrap().public_base64(), public);
 
-    let mismatched = format!("private {}\npublic {public}\n", STANDARD.encode(&jdk));
+    let mismatched = format!("private {}\npublic {public}\n", STANDARD.encode(&pkcs8));
     assert_eq!(
         SigningKey::read(&mismatched, "publisher.key").err().unwrap(),
         "publisher.key's public key doesn't match its private key."

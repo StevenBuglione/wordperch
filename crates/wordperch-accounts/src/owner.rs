@@ -1,4 +1,4 @@
-//! The installation's owner: claiming it, recovering it and the owner's sessions (Kotlin `install/Installation.kt`).
+//! The installation's owner: claiming it, recovering it and the owner's sessions.
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tokens::verifier;
@@ -41,8 +41,8 @@ pub fn for_session(db: &Connection, token: Option<&str>, now: i64) -> Result<Opt
 /// How long a code from `wordperch admin claim|recover` lasts.
 pub const CODE_SECONDS: i64 = 15 * 60;
 
-/// Issues the one-time code `wordperch admin claim` (`recovery` false) or `admin recover` (true) prints, as Kotlin's
-/// `Store.issue`: it replaces any earlier code, resets the attempts and records the issue in the audit. Claiming needs
+/// Issues the one-time code `wordperch admin claim` (`recovery` false) or `admin recover` (true) prints: it replaces
+/// any earlier code, resets the attempts and records the issue in the audit. Claiming needs
 /// an installation without an owner, recovering one with an owner; otherwise the command's message is the error.
 pub fn issue(db: &Transaction<'_>, recovery: bool, now: i64) -> Result<String> {
     let claimed = name(db)?.is_some();

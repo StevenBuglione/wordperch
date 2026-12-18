@@ -1,9 +1,8 @@
-//! A reader's place in an edition (Kotlin `reading/Checkpoint.kt`, `reading/CheckpointRecovery.kt`, the TV's save in
-//! `display/DisplayCinema.kt` and the opening place in `library/Library.kt`): reading it, saving it with its
-//! receipt, a TV's save, and carrying it over a library's replacement with a recovery code. The decisions are
+//! A reader's place in an edition, the TV's save and the place a book opens at: reading it, saving it with its receipt,
+//! a TV's save, and carrying it over a library's replacement with a recovery code. The decisions are
 //! `wordperch_domain::reading::checkpoint`'s; this reads and writes the rows, statement for statement.
 //!
-//! `reading_checkpoint.saved_at` comes from SQLite's own clock, as Kotlin's statements take it.
+//! `reading_checkpoint.saved_at` comes from SQLite's own clock.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_accounts::{Error, Result};
@@ -212,7 +211,7 @@ pub fn opening(
     let theirs = match book_of(db, edition)? {
         None => None,
         Some(book) => {
-            // Kotlin reads the synced progress apart and takes any failure for none.
+            // The synced progress is read on its own, and any failure counts as none.
             let stored = kavita_progress(db, user, connection, &book).ok().flatten();
             kavita::kavita_place_from(&hrefs, stored.as_ref(), live, |href| section_text(db, edition, href))?
         }

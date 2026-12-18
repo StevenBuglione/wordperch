@@ -1,6 +1,6 @@
-//! Metadata batches, jobs and schedules (Kotlin `metadata/MetadataWorkflow.kt`): reading them, cancelling or retrying
-//! a job, changing or removing a schedule, the owner's view of every job, and the sweep that settles abandoned runs.
-//! Making a batch or a schedule needs a reading provider; with none, [`no_provider`] is the registry's refusal.
+//! Metadata batches, jobs and schedules: reading them, cancelling or retrying a job, changing or removing a schedule,
+//! the owner's view of every job, and the sweep that settles abandoned runs. Making a batch or a schedule needs a
+//! reading provider; with none, [`no_provider`] is the registry's refusal.
 //!
 //! A schedule's next run is written in its zone, a region's (`Europe/Paris`) from the system's time-zone database
 //! ([`java::zone_of`]). A zone `ZoneId.of` refuses, which a paused schedule can be given, is [`Zoned::Unreadable`].
@@ -297,8 +297,8 @@ pub fn expire(db: &Connection, now: i64) -> Result<()> {
     Ok(())
 }
 
-/// A schedule's answer, or the message of the exception Kotlin throws writing a next run in a zone `ZoneId.of`
-/// refuses, which it answers with 500 and nothing written.
+/// A schedule's answer, or, for a next run in a zone `ZoneId.of` refuses, the message of that refusal, answered with a
+/// 500 and nothing written.
 #[derive(Debug)]
 pub enum Zoned<T> {
     Done(T),
@@ -489,7 +489,7 @@ pub fn update(db: &Connection, principal: &str, id: &str, change: &Update, now: 
     if next.is_some()
         && let Err(refusal) = java::zone_of(&zone)
     {
-        // Kotlin writes, then fails to read the schedule back, and rolls the change back.
+        // The schedule written can't be read back, so the change is rolled back.
         return Ok(Zoned::Unreadable(refusal.message().to_owned()));
     }
     let etag = wordperch_accounts::uuid()?;
@@ -618,8 +618,9 @@ pub struct NewSchedule {
     pub remote_consent: bool,
 }
 
-/// Kotlin's `ProviderRegistry.resolve` with no reading provider, which is the first thing creating a batch or a
-/// schedule asks after the reader: a provider named is `provider_not_found`, and none named finds no local one. Nothing is checked or written before it, so the request's books, rule and zone never matter.
+/// The provider lookup with no reading provider, which is the first thing creating a batch or a schedule asks after the
+/// reader: a provider named is `provider_not_found`, and none named finds no local one. Nothing is checked or written
+/// before it, so the request's books, rule and zone never matter.
 pub fn no_provider(provider_id: Option<&str>) -> Error {
     Error::Failure(if provider_id.is_some() {
         "provider_not_found"
@@ -654,7 +655,7 @@ mod tests {
     }
 
     #[test]
-    fn new_batches_and_schedules_read_as_kotlin_reads_them_and_wait_for_a_provider() {
+    fn new_batches_and_schedules_are_read_and_wait_for_a_provider() {
         let batch: NewBatch =
             serde_json::from_str(r#"{"operationId":"x","items":[{"seriesId":"1","editionId":null}]}"#).unwrap();
         assert_eq!(

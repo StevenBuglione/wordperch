@@ -1,6 +1,5 @@
-//! OpenCode, the harness readers' OpenRouter keys run through (Kotlin `OpenCode.kt`, `OpenCodeProvider.kt`, #157),
-//! on the agent runtime. Each task runs two containers on the provider's internal network and removes both
-//! afterwards:
+//! OpenCode, the harness readers' OpenRouter keys run through (#157), on the agent runtime. Each task runs two
+//! containers on the provider's internal network and removes both afterwards:
 //!
 //! - **The key relay** (`tools/dev/opencode/relay`). The server writes the reader's key to its standard input and
 //!   closes it, so the key never sits in a file, an image, a container's settings or its arguments, and OpenCode
@@ -10,8 +9,7 @@
 //! - **OpenCode** itself, unmodified, speaking ACP on standard input and output. Its only proxy is the relay, which
 //!   refuses `CONNECT`. Every tool, MCP server, skill, plugin and integration is denied.
 //!
-//! Kotlin's allowlist tasks (WordPerch's tools in a third container) are never constructed for a reader and are not
-//! ported.
+//! There are no allowlist tasks (WordPerch's tools in a third container).
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -244,7 +242,7 @@ pub fn session_model(model: &str) -> String {
     format!("{CONFIG_PROVIDER}/{model}")
 }
 
-/// Deny-all (`OpenCodeConfig.config` without tools). Policies are the hard layer under the permission rules.
+/// Deny-all, without tools. Policies are the hard layer under the permission rules.
 pub fn config(model: &str, relay: &str) -> Result<Value, &'static str> {
     if !model_shaped(model) {
         return Err("model");
@@ -427,9 +425,9 @@ pub async fn qualify(runtime: &AgentRuntime, image: &str) -> Vec<String> {
     }
 }
 
-/// OpenCode's image plan (`AgentImages.openCodePlan`): from the release archive the owner placed at
-/// `WORDPERCH_OPENCODE_ARCHIVE`, with the C library from `WORDPERCH_OPENCODE_GLIBC` (else Claude's) and the trust
-/// store at `WORDPERCH_OPENCODE_TRUST_STORE`. Nothing is downloaded. `None` only if the recipe can't be built.
+/// OpenCode's image plan: from the release archive the owner placed at `WORDPERCH_OPENCODE_ARCHIVE`, with the C library
+/// from `WORDPERCH_OPENCODE_GLIBC` (else Claude's) and the trust store at `WORDPERCH_OPENCODE_TRUST_STORE`. Nothing is
+/// downloaded. `None` only if the recipe can't be built.
 pub fn plan(runtime: &AgentRuntime, env: &Env) -> Option<HarnessPlan> {
     let recipe = wordperch_agents::recipes::open_code().recipe?.image_recipe().ok()?;
     let setting = |name: &str| env(name).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
@@ -489,7 +487,7 @@ pub async fn build_relay_image(
         .await
 }
 
-/// The key relay's image, built once from the relay that ships with the server (`AgentHost.relay`).
+/// The key relay's image, built once from the relay that ships with the server.
 pub fn bundled_relay(runtime: Option<AgentRuntime>, trust_store: PathBuf) -> ImageFn {
     let Some(runtime) = runtime else {
         return Arc::new(|| {
@@ -809,7 +807,7 @@ fn text(o: &Map<String, Value>, name: &str) -> Option<String> {
     o.get(name).and_then(Value::as_str).map(str::to_owned)
 }
 
-/// The session's model setting (`Acp.modelOption`).
+/// The session's model setting.
 fn model_option(options: Option<&Value>) -> Option<Map<String, Value>> {
     options?
         .as_array()?
@@ -819,7 +817,7 @@ fn model_option(options: Option<&Value>) -> Option<Map<String, Value>> {
         .cloned()
 }
 
-/// Every value the setting offers, grouped or not (`Acp.values`).
+/// Every value the setting offers, grouped or not.
 fn values(option: &Map<String, Value>) -> Vec<String> {
     let mut out = Vec::new();
     for entry in option.get("options").and_then(Value::as_array).into_iter().flatten() {
@@ -1088,7 +1086,7 @@ async fn handle(process: &ContainerProcess, state: &Mutex<AcpState>, message: Ma
 // ---------------------------------------------------------------------------------------------------------------
 // The provider.
 
-/// The route for a reader and the model they picked for one answer, or why it can't run (Kotlin `ReaderRoute`).
+/// The route for a reader and the model they picked for one answer, or why it can't run.
 pub type ReaderRoute =
     Arc<dyn Fn(String, Option<String>) -> BoxFuture<'static, Result<OpenRouter, Failure>> + Send + Sync>;
 
@@ -1105,9 +1103,9 @@ pub fn declaration() -> Declaration {
     }
 }
 
-/// Readers' OpenRouter keys, run only through OpenCode (Kotlin `OpenCodeProvider`, #157). `router` holds the
-/// reader's key and does everything but send; OpenCode writes the one completion itself, through the key relay.
-/// Afterwards the relay's log must show exactly one completion, and OpenRouter's own record of it must match.
+/// Readers' OpenRouter keys, run only through OpenCode (#157). `router` holds the reader's key and does everything but
+/// send; OpenCode writes the one completion itself, through the key relay. Afterwards the relay's log must show exactly
+/// one completion, and OpenRouter's own record of it must match.
 #[derive(Clone)]
 pub struct OpenCodeProvider {
     router: OpenRouter,
@@ -1159,7 +1157,7 @@ impl OpenCodeProvider {
         self
     }
 
-    /// The containers for one task, from the image verified just now (`AgentHost.openCodeContainers`).
+    /// The containers for one task, from the image verified just now.
     async fn containers(&self) -> Result<OpenCodeContainers, Failure> {
         let built = async {
             let runtime = self

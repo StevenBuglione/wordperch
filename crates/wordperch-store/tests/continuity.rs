@@ -1,7 +1,7 @@
-//! #8, the port of the Kotlin server's `UpgradeContinuityTest`: a synthetic household library is written the way
+//! #8: a synthetic household library is written the way
 //! readers would have built it up, each piece on the first schema that could hold it, then carried through every
 //! later migration one at a time by `migrate`. After each step, everything a reader made must read back the same,
-//! and the schema must be the one Flyway made at that step (`tests/fixtures/store/schema.json`).
+//! and the schema must be the recorded one for that step (`tests/fixtures/store/schema.json`).
 //!
 //! Restoring a snapshot at the newest schema keeps it all too, less what a restore drops (M10 slice S2a, with
 //! `backup restore`); an older build refusing a newer snapshot is in `tests/snapshot.rs`.

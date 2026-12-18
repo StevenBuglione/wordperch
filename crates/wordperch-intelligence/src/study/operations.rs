@@ -1,7 +1,7 @@
-//! `StudyOperations`: the short-lived tickets a prepared study request runs on. A ticket holds the request, the proof
-//! of what it was prepared from and its result; nothing supplied at run time replaces them. Tickets live in this
-//! process only, at most 512 at once and 64 per reader, for two minutes. They are sealed with the key X-Ray's offers use
-//! ([`crate::assistant::offer::seal`]), drawn when the process starts, as Kotlin seals both with one `StudyOperations`.
+//! Study operations: the short-lived tickets a prepared study request runs on. A ticket holds the request, the proof of
+//! what it was prepared from and its result; nothing supplied at run time replaces them. Tickets live in this process
+//! only, at most 512 at once and 64 per reader, for two minutes. They are sealed with the key X-Ray's offers use
+//! ([`crate::assistant::offer::seal`]), drawn when the process starts; one key seals both.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -163,16 +163,13 @@ pub struct Operations {
 impl Operations {
     /// `seal(fields)`: base64url without padding of HMAC-SHA256 over the fields as a JSON array, with this process's
     /// key.
-    #[allow(
-        clippy::unused_self,
-        reason = "Kotlin's `studyOperations.seal`: one key for the process"
-    )]
+    #[allow(clippy::unused_self, reason = "one key for the process")]
     pub fn seal(&self, fields: &[&str]) -> String {
         crate::assistant::offer::seal(fields)
     }
 
-    /// The seal of a reader's session (`Grant.studySession()`): `reader` or `display`, and the session's verifier.
-    #[allow(clippy::unused_self, reason = "Kotlin's `studyOperations`: one key for the process")]
+    /// The seal of a reader's session: `reader` or `display`, and the session's verifier.
+    #[allow(clippy::unused_self, reason = "one key for the process")]
     pub fn session(&self, reader: &str, display: bool, digest: &[u8]) -> String {
         crate::assistant::offer::session(reader, display, digest)
     }

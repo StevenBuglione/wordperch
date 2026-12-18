@@ -1,9 +1,9 @@
-//! Text decoding and whitespace as the JVM does them.
+//! Text decoding and whitespace as the Java platform defines them.
 //!
-//! - [`decode_utf8`] is `String(bytes, UTF_8)`, Kotlin's `decodeToString()` and the UTF-8 `CharsetDecoder` with
+//! - [`decode_utf8`] is `String(bytes, UTF_8)`, the UTF-8 `CharsetDecoder` with
 //!   `REPLACE`: one U+FFFD per malformed sequence as the JDK measures it, which is not always one per byte the way
 //!   [`String::from_utf8_lossy`] counts (an encoded surrogate `ED A0 80` is one U+FFFD, not three). Strict decoding
-//!   (`decodeToString(throwOnInvalidSequence = true)`) accepts exactly what [`std::str::from_utf8`] accepts.
+//!   (`CodingErrorAction.REPORT`) accepts exactly what [`std::str::from_utf8`] accepts.
 //! - [`decode_latin1`] is ISO-8859-1, which the WHATWG encodings Rust crates use map to windows-1252 instead.
 //! - [`is_regex_space`] is a Java regex `\s` (ASCII only); [`is_regex_z_or_space`] is `[\p{Z}\s]`, with the space
 //!   separators of Unicode 13, which JDK 17 uses.
@@ -12,7 +12,7 @@
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
     clippy::cast_sign_loss,
-    reason = "a port of JVM arithmetic: Java's narrowing casts wrap and truncate exactly as `as` does"
+    reason = "the format's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
 )]
 
 /// Java's lenient UTF-8 decoding.

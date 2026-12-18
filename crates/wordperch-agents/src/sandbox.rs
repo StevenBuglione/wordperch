@@ -1,5 +1,5 @@
 //! The container shape for each role, the gate that refuses any other shape before the container exists, and the
-//! read-back check that the engine kept every setting (Kotlin `sandbox/Sandbox.kt`, ported unchanged).
+//! read-back check that the engine kept every setting.
 //!
 //! The settings follow #154's engine check: non-root, read-only root filesystem, every capability dropped,
 //! `no-new-privileges`, the engine's default seccomp, tmpfs `/work` and `/tmp`, process and memory limits, no host
@@ -75,7 +75,7 @@ impl Role {
         }
     }
 
-    /// Kotlin's enum name, as the gate's messages print it.
+    /// The role's name in capitals, as the gate's messages print it.
     fn upper(self) -> &'static str {
         match self {
             Self::Agent => "AGENT",
@@ -149,7 +149,7 @@ impl std::fmt::Debug for Run {
 }
 
 impl Run {
-    /// A run with Kotlin's defaults: no entrypoint, environment or volume, no network, 1024 MiB, 256 processes and
+    /// A run with the defaults: no entrypoint, environment or volume, no network, 1024 MiB, 256 processes and
     /// the agent's user.
     pub fn new(role: Role, image: &str, command: &[&str], provider: &str) -> Self {
         Self {
@@ -186,7 +186,7 @@ fn strings<S: AsRef<str>>(values: &[S]) -> Value {
     Value::Array(values.iter().map(|v| Value::String(v.as_ref().to_owned())).collect())
 }
 
-/// The create request for `run` on an engine of `kind` (Kotlin `Sandbox.spec`), keys in Kotlin's order.
+/// The create request for `run` on an engine of `kind`, its keys in a fixed order.
 pub fn spec(run: &Run, kind: EngineKind) -> Value {
     let memory = run.memory_mib << 20;
     let network_mode = match &run.network {
@@ -221,7 +221,7 @@ pub fn spec(run: &Run, kind: EngineKind) -> Value {
     }
     body.insert("User".into(), json!(if prepare { "0:0" } else { run.user.as_str() }));
     body.insert("WorkingDir".into(), json!(if agent { "/work" } else { "/" }));
-    // Kotlin's `toSortedMap()` orders by UTF-16 code units, as a BTreeMap of UTF-8 strings does for these names.
+    // Sorted by UTF-16 code units, which a BTreeMap of UTF-8 strings matches for these names.
     let env: Vec<String> = environment.iter().map(|(k, v)| format!("{k}={v}")).collect();
     body.insert("Env".into(), strings(&env));
     body.insert("AttachStdin".into(), json!(agent));
@@ -276,7 +276,7 @@ fn text<'a>(object: &'a Value, key: &str) -> Option<&'a str> {
     object.get(key).and_then(Value::as_str)
 }
 
-/// Kotlin's `strings`: the array's string items (numbers and booleans as their content), else empty.
+/// The array's string items (numbers and booleans as their content), else empty.
 fn list(object: &Value, key: &str) -> Vec<String> {
     object
         .get(key)
@@ -293,7 +293,7 @@ fn content(value: &Value) -> Option<String> {
     }
 }
 
-/// kotlinx's `booleanOrNull`: `true`/`false` as a boolean or a string.
+/// `true`/`false` as a boolean or a string, in any case.
 fn boolean(value: Option<&Value>) -> Option<bool> {
     match value? {
         Value::Bool(b) => Some(*b),
@@ -303,7 +303,7 @@ fn boolean(value: Option<&Value>) -> Option<bool> {
     }
 }
 
-/// kotlinx's `longOrNull`.
+/// A whole number, as a number or a string.
 fn long(value: Option<&Value>) -> Option<i64> {
     match value? {
         Value::Number(n) => n.as_i64(),
@@ -329,7 +329,7 @@ fn need(condition: bool, why: impl FnOnce() -> String) -> Result<(), Refused> {
     }
 }
 
-/// The gate (Kotlin `Sandbox.check`). Any missing or weakened property refuses the container before it exists.
+/// The gate. Any missing or weakened property refuses the container before it exists.
 pub fn check(spec: &Value, role: Role) -> Result<(), Refused> {
     let host = spec
         .get("HostConfig")
@@ -489,7 +489,7 @@ fn caps(values: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Reads the created container back and confirms the engine kept the sandbox (Kotlin `Sandbox.verify`). Podman's
+/// Reads the created container back and confirms the engine kept the sandbox. Podman's
 /// compatible API lists dropped capabilities one by one, so for Podman `libpod` (its own inspection) must show the
 /// bounding and effective sets hold nothing beyond what the role adds.
 pub fn verify(inspect: &Value, spec: &Value, kind: EngineKind, libpod: Option<&Value>) -> Result<(), Refused> {

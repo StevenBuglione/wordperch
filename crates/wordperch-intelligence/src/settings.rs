@@ -1,8 +1,7 @@
-//! The owner's server-wide choices (Kotlin `admin/ServerSettings.kt`) and which AI providers the environment lists
-//! (`AccountRoutes.fromEnvironment`, `openRouterRoute`), read the way `GET`/`PUT /admin/settings` read them.
+//! The owner's server-wide choices and which AI providers the environment lists, read the way
+//! `GET`/`PUT /admin/settings` read them.
 //!
-//! Kotlin kept readers' AI routes in memory (S19, `LibrarySetup.accounts`) and rebuilt them after a change; Rust reads
-//! the `ai.*` settings on every request instead.
+//! Readers' AI routes are not kept in memory: the `ai.*` settings are read on every request.
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde::{Deserialize, Serialize};
@@ -103,7 +102,7 @@ fn put(db: &Connection, name: &str, value: &str) -> Result<()> {
     Ok(())
 }
 
-/// Kotlin's `toBooleanStrictOrNull()`.
+/// `true` or `false` exactly, else `None`.
 #[expect(clippy::needless_pass_by_value, reason = "read straight from `value`")]
 fn strict_bool(text: Option<String>) -> Option<bool> {
     match text.as_deref() {
@@ -141,7 +140,7 @@ fn offline_cache_gb(db: &Connection) -> Result<i64> {
         .unwrap_or(DEFAULT_OFFLINE_CACHE_GB))
 }
 
-/// `ServerSettings.read`, with what the environment offers and its OpenRouter route, as `settings()` adds them.
+/// The owner's settings, with what the environment offers and its OpenRouter route.
 pub fn read(db: &Connection, providers: &Providers) -> Result<Body> {
     let operator = codex_operator(db)?;
     let operator_name: Option<String> = match &operator {
@@ -235,8 +234,8 @@ pub fn open_code_after(db: &Connection, change: &Change) -> Result<Option<Reader
     }))
 }
 
-/// `ServerSettings.write`: applies `change`, or returns false at the first value that isn't allowed, keeping what it
-/// wrote before that as Kotlin does. `reader` is the reader session turning ChatGPT through Codex on.
+/// Applies `change`, or returns false at the first value that isn't allowed, keeping what it wrote before that.
+/// `reader` is the reader session turning ChatGPT through Codex on.
 pub fn write(tx: &Transaction<'_>, change: &Change, reader: Option<&str>, now: i64) -> Result<bool> {
     let name = change.name.as_deref().map(clean_name);
     if matches!(name, Some(None)) {
@@ -325,13 +324,13 @@ impl Providers {
     }
 }
 
-/// What the environment says about readers' AI for the routes Rust answers: the providers it lists, and OpenRouter's
-/// API for receipts (`WORDPERCH_OPENROUTER_BASE` in tests), `None` when that address is one Kotlin refuses.
+/// What the environment says about readers' AI for the routes: the providers it lists, and OpenRouter's API for
+/// receipts (`WORDPERCH_OPENROUTER_BASE` in tests), `None` when that address is refused.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AiOptions {
     pub providers: Providers,
     pub openrouter_api: Option<String>,
-    /// Why Kotlin refuses `WORDPERCH_OPENROUTER_BASE` once a readers' route is built with it, in its words.
+    /// Why `WORDPERCH_OPENROUTER_BASE` is refused once a readers' route is built with it, in the words the reply uses.
     pub openrouter_refused: Option<&'static str>,
 }
 
@@ -344,9 +343,9 @@ impl AiOptions {
         }
     }
 
-    /// Why Kotlin failed to build readers' OpenRouter route through OpenCode from the owner's `open_code` while it is
-    /// on (`AccountRoutes.fromSettings`): the free model it starts with isn't a route's (`RouterRoute`'s `model`),
-    /// or OpenRouter's address is refused. The change that turned it on is answered with that exception, as in Kotlin.
+    /// Why readers' OpenRouter route through OpenCode can't be built from the owner's `open_code` while it is on: the
+    /// free model it starts with isn't a route's (`RouterRoute`'s `model`), or OpenRouter's address is refused. The
+    /// change that turned it on is answered with that refusal.
     pub fn open_code_refusal(&self, open_code: &ReaderOpenCode) -> Option<&'static str> {
         if !open_code.on {
             return None;
@@ -364,7 +363,7 @@ impl AiOptions {
     }
 }
 
-/// `openRouterRoute`'s model, or `None` when the route can't run (Kotlin then leaves OpenRouter off).
+/// The readers' route's model, or `None` when the route can't run (OpenRouter then stays off).
 fn route_model(var: &impl Fn(&str) -> Option<String>) -> Option<String> {
     let need = |name: &str| var(name).map(|v| utf16::trim(&v).to_owned()).filter(|v| !v.is_empty());
     let model = need("WORDPERCH_OPENROUTER_MODEL")?;
@@ -453,7 +452,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn names_are_tidied_like_kotlin() {
+    fn names_are_tidied_and_checked() {
         assert_eq!(clean_name("  Home \t\n Library "), Some("Home Library".into()));
         assert_eq!(clean_name("\u{A0}Den\u{A0}"), Some("Den".into()));
         assert_eq!(clean_name("   "), None);
@@ -473,7 +472,7 @@ mod tests {
     }
 
     #[test]
-    fn a_route_kotlin_cant_build_is_refused_in_its_words() {
+    fn a_route_that_cant_be_built_is_refused_in_its_words() {
         let options = |base: Option<&str>| AiOptions {
             openrouter_refused: base.and_then(|b| {
                 crate::openrouter::api_refusal(&|name: &str| {

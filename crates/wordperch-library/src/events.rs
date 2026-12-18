@@ -1,5 +1,5 @@
-//! Readers' automation events the library raises (Kotlin `automation/Automations.kt` `emit` and `emitToAll`). The
-//! Kotlin automations runner delivers them; this only records them.
+//! Readers' automation events the library raises, for one reader or for all. The automations runner delivers them; this
+//! only records them.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_accounts::{Error, Result};
@@ -30,9 +30,9 @@ pub fn emit_to_all(db: &Connection, kind: &str, subject: &str, book: &str, now: 
     Ok(())
 }
 
-/// Records that `principal` did `kind` to `book`, once per `subject`, for each of their automations that takes it
-/// (`Automations.emit`); `data` is the event's JSON object as Kotlin writes it. A text event about a book the reader
-/// keeps private (`Intelligence.privacy`) records nothing.
+/// Records that `principal` did `kind` to `book`, once per `subject`, for each of their automations that takes it.
+/// `data` is the event's JSON object as it is stored. A text event about a book the reader keeps private records
+/// nothing.
 pub fn emit(
     db: &Connection,
     principal: &str,
@@ -94,7 +94,7 @@ pub fn emit(
     Ok(())
 }
 
-/// A JSON primitive's content, as Kotlin's `jsonPrimitive.content` reads it.
+/// A JSON primitive's content: a string's text, any other primitive's JSON text, nothing for `null` or a structure.
 fn primitive(value: &serde_json::Value) -> Option<String> {
     match value {
         serde_json::Value::String(s) => Some(s.clone()),

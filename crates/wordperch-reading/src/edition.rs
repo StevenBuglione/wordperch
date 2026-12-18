@@ -1,7 +1,6 @@
-//! A prepared edition's stored text (Kotlin `Library.manifest`, `block`, `publicationPackage` and `displaySection`):
-//! its blocks, one block with its text, its publication metadata and one section's text, read as preparing stored
-//! them. Nothing here opens a book's file: preparing writes an edition's rows once, in one transaction, so these
-//! reads never see half an edition and still answer after the original was evicted.
+//! A prepared edition's stored text: its blocks, one block with its text, its publication metadata and one section's
+//! text, read as preparing stored them. Nothing here opens a book's file: preparing writes an edition's rows once, in
+//! one transaction, so these reads never see half an edition and still answer after the original was evicted.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
@@ -75,8 +74,8 @@ pub struct Section {
     pub sha256: String,
 }
 
-/// JDBC's `getInt`: the low 32 bits of the stored integer.
-#[expect(clippy::cast_possible_truncation, reason = "Kotlin reads the column as an Int")]
+/// The low 32 bits of the stored integer, as a 32-bit column read takes them.
+#[expect(clippy::cast_possible_truncation, reason = "the column is read as a 32-bit Int")]
 const fn int(value: i64) -> i32 {
     value as i32
 }
@@ -174,8 +173,8 @@ pub fn publication(db: &Connection, edition: &str) -> Result<Metadata> {
     })
 }
 
-/// The stored fields as Kotlin's plain `Json` decodes `PublicationMetadata`: every key present, none other, and the
-/// last of a repeated key winning. Anything else is `None`.
+/// The stored fields read strictly as `PublicationMetadata`: every key present, none other, and the last of a repeated
+/// key winning. Anything else is `None`.
 fn read_publication(fields: &str) -> Option<Publication> {
     let Value::Object(map) = serde_json::from_str::<Value>(fields).ok()? else {
         return None;
@@ -291,7 +290,7 @@ mod tests {
     }
 
     #[test]
-    fn publication_metadata_is_read_as_kotlin_reads_it() {
+    fn publication_metadata_is_read_strictly() {
         let read = |fields: &str| read_publication(fields).map(|p| serde_json::to_string(&p).unwrap_or_default());
         assert_eq!(
             read(r#"{"publisher":null,"title":"T","creators":["A"],"languages":[]}"#).as_deref(),

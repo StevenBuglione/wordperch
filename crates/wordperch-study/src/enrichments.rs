@@ -1,7 +1,7 @@
-//! Metadata a book's readers add to an edition (Kotlin `metadata/EnrichmentOverlays.kt`): each field's revisions, the
-//! reader's own (`private`) and everyone's (`shared`, kept by curators). Reading shows a field only once the reader's
-//! confirmed reading covers what it was made from; a reader's edit publishes a protected revision; a bundle exports a
-//! field set and imports one, checking every quote against the edition's own text.
+//! Metadata a book's readers add to an edition: each field's revisions, the reader's own (`private`) and everyone's
+//! (`shared`, kept by curators). Reading shows a field only once the reader's confirmed reading covers what it was made
+//! from; a reader's edit publishes a protected revision; a bundle exports a field set and imports one, checking every
+//! quote against the edition's own text.
 
 use std::cell::OnceCell;
 use std::collections::HashMap;
@@ -47,7 +47,7 @@ pub struct Projection {
     pub fields: Vec<Field>,
 }
 
-/// `EnrichmentEditRequest`, stored as Kotlin's `Json.encodeToString` writes it: a default value is left out.
+/// `EnrichmentEditRequest`, stored with default values left out.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Edit {
@@ -419,7 +419,7 @@ pub struct Portable {
 /// The one format a bundle is written in.
 pub const BUNDLE_FORMAT: &str = "wordperch-metadata-bundle-v1";
 
-/// `PortableMetadataManifest`; its `format` is left out where it is the default, as Kotlin writes it.
+/// `PortableMetadataManifest`; its `format` is left out where it is the default.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Manifest {

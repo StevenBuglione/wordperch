@@ -11,22 +11,22 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension, Transaction, Transactio
 use crate::error::StoreError;
 use crate::history::{self, SchemaReport};
 
-/// The database file's name in the server's state directory, as the Kotlin server names it.
+/// The database file's name in the server's state directory.
 pub const DATABASE_FILE: &str = "wordperch.sqlite3";
 
-/// The copy of the database kept while it is upgraded, named as the Kotlin server named it. If it exists, an upgrade
+/// The copy of the database kept while it is upgraded. If it exists, an upgrade
 /// stopped partway and the next start puts it back: nothing should serve from the database until then.
 pub const UPGRADE_COPY: &str = "wordperch.before-upgrade.sqlite3";
 
-/// The busy timeout the Kotlin server sets: how long a write waits for another connection's write lock.
+/// The busy timeout: how long a write waits for another connection's write lock.
 pub const BUSY_TIMEOUT: Duration = Duration::from_millis(5_000);
 
 /// How a [`Store`] opens its connections.
 #[derive(Clone, Copy, Debug)]
 pub struct StoreOptions {
-    /// The most read connections open at once. Kotlin keeps up to 8 idle connections.
+    /// The most read connections open at once.
     pub readers: usize,
-    /// How long a connection waits for a lock another connection holds. Kotlin's is [`BUSY_TIMEOUT`].
+    /// How long a connection waits for a lock another connection holds: [`BUSY_TIMEOUT`] by default.
     pub busy_timeout: Duration,
 }
 
@@ -39,15 +39,15 @@ impl Default for StoreOptions {
     }
 }
 
-/// The server's SQLite database, kept as the Kotlin server kept it so the archived server can still open it.
+/// The server's SQLite database.
 ///
-/// Every connection gets the settings the Kotlin store gives its own (`install/Installation.kt`): foreign keys on,
-/// a busy timeout of 5 seconds and the WAL journal. The other settings keep SQLite's defaults, which the test
-/// `connection_pragmas` checks against what a Kotlin connection reports (`tests/fixtures/store`).
+/// Every connection gets the same settings: foreign keys on, a busy timeout of 5 seconds and the WAL journal. The
+/// other settings keep SQLite's defaults, which the test `connection_pragmas` checks against the recorded pragmas
+/// (`tests/fixtures/store`).
 ///
 /// - **Reads** run on a small pool of connections that are also `query_only`, so a read can never write.
 /// - **Writes** run on one writer connection, one transaction at a time, each started with `BEGIN IMMEDIATE`. That
-///   takes SQLite's write lock at the start, the way Kotlin's transactions did, so two connections' writes never
+///   takes SQLite's write lock at the start, so two connections' writes never
 ///   deadlock: one waits up to the busy timeout for the other. Keep each write short: a write waiting longer than
 ///   5 seconds fails with `storage_unavailable`.
 ///
@@ -120,7 +120,7 @@ impl Store {
     /// Writes from this process run one at a time. Against another process's writes (a command line's), SQLite's
     /// lock and the busy timeout decide: if it holds the lock past the timeout, this returns [`StoreError::Busy`].
     ///
-    /// Unlike Kotlin's `Store.transaction`, this is not reentrant: calling `write` again from inside `write` blocks
+    /// This is not reentrant: calling `write` again from inside `write` blocks
     /// forever. Use the transaction you were given.
     pub fn write<T, E>(&self, write: impl FnOnce(&Transaction<'_>) -> Result<T, E>) -> Result<T, E>
     where
@@ -139,9 +139,8 @@ impl Store {
         Ok(value)
     }
 
-    /// Whether the database answers and has its installation row, as Kotlin's `Store.healthy()` checks for
-    /// `/health/ready`. `Ok(false)` means the row is missing; `Err` means SQLite failed. The server answers both with
-    /// `503 storage_unavailable`, as Kotlin did.
+    /// Whether the database answers and has its installation row, which `/health/ready` checks. `Ok(false)` means the
+    /// row is missing; `Err` means SQLite failed. The server answers both with `503 storage_unavailable`.
     pub fn healthy(&self) -> Result<bool, StoreError> {
         self.read(|db| {
             Ok(db
@@ -151,8 +150,8 @@ impl Store {
         })
     }
 
-    /// Checks the database's Flyway history against the migrations this build carries, and reports its schema
-    /// version. It writes nothing. See [`SchemaReport`] for what passes.
+    /// Checks the database's schema history (`flyway_schema_history`) against the migrations this build carries, and
+    /// reports its schema version. It writes nothing. See [`SchemaReport`] for what passes.
     pub fn verify(&self) -> Result<SchemaReport<'static>, StoreError> {
         self.read(history::verify)
     }
@@ -279,7 +278,7 @@ pub(crate) enum Role {
     Migrator,
 }
 
-/// Opens a connection with the Kotlin store's settings. Only [`Role::Migrator`] creates the database.
+/// Opens a connection with the store's settings. Only [`Role::Migrator`] creates the database.
 pub(crate) fn connect(path: &Path, options: &StoreOptions, role: Role) -> Result<Connection, StoreError> {
     let open = |source| StoreError::Open {
         path: path.to_owned(),
@@ -290,8 +289,7 @@ pub(crate) fn connect(path: &Path, options: &StoreOptions, role: Role) -> Result
         flags |= OpenFlags::SQLITE_OPEN_CREATE;
     }
     let connection = Connection::open_with_flags(path, flags).map_err(open)?;
-    // What Kotlin's SQLiteConfig sets: enforceForeignKeys(true), setBusyTimeout(5_000), setJournalMode(WAL).
-    // setTransactionMode(IMMEDIATE) is the writer's BEGIN IMMEDIATE.
+    // Foreign keys on, the busy timeout and the WAL journal; the writer starts each transaction with BEGIN IMMEDIATE.
     connection.busy_timeout(options.busy_timeout).map_err(open)?;
     connection.pragma_update(None, "foreign_keys", true).map_err(open)?;
     let journal: String = connection

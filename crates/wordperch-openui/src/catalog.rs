@@ -1,4 +1,4 @@
-//! WordPerch's component catalogue, as `ReadingUi` declares it to the library: every component, its params in
+//! WordPerch's component catalogue, as WordPerch declares it to the parser: every component, its params in
 //! order, and each param's schema. No param is required.
 
 /// The study components and question types (`StudyPage.components`, `StudyPage.quizTypes`).
@@ -62,7 +62,7 @@ pub(crate) fn params(name: &str) -> Option<&'static [(&'static str, Schema)]> {
     }
 }
 
-/// The program that declares the forms (`ReadingUi.forms`).
+/// The program that declares the forms.
 pub(crate) const FORMS: &str = "root = Stack([note, reflection, card])
 note = Entry(\"note\", [Thought(), Tags()])
 reflection = Entry(\"reflection\", [Idea(), Reason(), Tags()])

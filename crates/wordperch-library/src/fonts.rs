@@ -1,6 +1,5 @@
-//! The fonts a reader added (Kotlin `fonts/ReaderFontStore.kt`, `wordperch.reader.ReaderFonts`). Every query names
-//! the reader, so no other reader, nor the owner, can reach them. A font is added once
-//! [`wordperch_content::fonts::check`] has made it plain OpenType, as Kotlin's `FontFiles` does.
+//! The fonts a reader added. Every query names the reader, so no other reader, nor the owner, can reach them. A font is
+//! added once [`wordperch_content::fonts::check`] has made it plain OpenType.
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};

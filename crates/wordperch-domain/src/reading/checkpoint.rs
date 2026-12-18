@@ -1,4 +1,4 @@
-//! A reader's place in an edition (`reading/Checkpoint.kt`): the device label, a progress save's preconditions, what a
+//! A reader's place in an edition: the device label, a progress save's preconditions, what a
 //! save does, and the place a device opens at. Pinned by `tests/fixtures/reading-rules/checkpoint.json` and
 //! `kavita-place.json` `opening`.
 

@@ -1,6 +1,6 @@
-//! `wordperch-content` against what the Kotlin server answered on JDK 17: `tests/fixtures/formats/*.json`, written
-//! by the Kotlin server's `FormatVectorsTest`. Every value must come out exactly as Kotlin's. The format slices added
-//! their checks of `books/*.json` and `fonts.json` here as they ported each format.
+//! `wordperch-content` against the recorded format vectors in `tests/fixtures/formats/*.json`, frozen answers of
+//! the Java platform rules (JDK 17) the formats are defined by. Every value must come out exactly as recorded. The
+//! checks of `books/*.json` and `fonts.json` cover each book format.
 
 #![allow(
     clippy::unwrap_used,
@@ -219,11 +219,11 @@ fn character_classes_are_unicode_13s() {
         char_test(is_regex_z_or_space),
     );
     every_code_point(
-        "Char.isWhitespace",
-        &ranges(&vectors["kotlinIsWhitespace"]),
+        "Character.isWhitespace || Character.isSpaceChar",
+        &ranges(&vectors["javaIsWhitespaceOrSpaceChar"]),
         char_test(wordperch_domain::utf16::is_whitespace),
     );
-    every_code_point("Char.isDigit", &ranges(&vectors["kotlinIsDigit"]), |cp| {
+    every_code_point("Character.isDigit", &ranges(&vectors["javaIsDigit"]), |cp| {
         cp <= 0xFFFF && is_digit_unit(cp as u16)
     });
     let mut digits = std::collections::BTreeMap::new();
@@ -314,7 +314,7 @@ fn units(text: &str) -> Vec<u16> {
 }
 
 #[test]
-fn comic_pages_sort_in_kotlins_natural_order() {
+fn comic_pages_sort_in_the_recorded_natural_order() {
     let vectors = fixture("java-natural-order.json");
     for case in vectors["ignoreCase"].as_array().unwrap() {
         let (a, b) = (str_of(&case[0]), str_of(&case[1]));
@@ -347,10 +347,10 @@ fn comic_pages_sort_in_kotlins_natural_order() {
                 assert_eq!(format!("error: {e}"), str_of(&case[1]));
                 refused += 1;
             }
-            (result, _) => panic!("{names:?}: {result:?}, but Kotlin gives {}", case[1]),
+            (result, _) => panic!("{names:?}: {result:?}, but the vector records {}", case[1]),
         }
     }
-    eprintln!("{refused} lists Kotlin's sort refused");
+    eprintln!("{refused} lists the sort refused");
     for case in vectors["hashOrder"].as_array().unwrap() {
         let names: Vec<&str> = case[0].as_array().unwrap().iter().map(str_of).collect();
         let expected: Vec<usize> = case[1]
@@ -368,8 +368,8 @@ fn sha256_hex(bytes: &[u8]) -> String {
     hex(&Sha256::digest(bytes))
 }
 
-/// JDK 17.0.21 refuses an END header that counts more entries than the directory holds; 17.0.20, which both shipped
-/// Kotlin servers ran, opens the archive and lists what is there. `zip.json` leaves it out because the two disagree,
+/// JDK 17.0.21 refuses an END header that counts more entries than the directory holds; 17.0.20, whose rules the
+/// format follows, opens the archive and lists what is there. `zip.json` leaves it out because the two disagree,
 /// so this pins the 17.0.20 answer.
 #[test]
 fn an_end_header_that_counts_too_many_entries_opens_as_on_jdk_17_0_20() {
@@ -452,7 +452,7 @@ fn book_vectors() -> Vec<(String, Value)> {
 }
 
 #[test]
-fn every_books_blocks_are_cut_as_kotlin_cuts_them() {
+fn every_books_blocks_are_cut_as_recorded() {
     for (name, book) in book_vectors() {
         let Some(resources) = book["resources"].as_array() else {
             continue;
@@ -481,7 +481,7 @@ fn every_books_blocks_are_cut_as_kotlin_cuts_them() {
 }
 
 #[test]
-fn fonts_are_checked_and_normalised_as_kotlin_does() {
+fn fonts_are_checked_and_normalised_as_recorded() {
     let vectors = fixture("fonts.json");
     let mut checked = 0;
     for v in vectors["fonts"].as_array().unwrap() {
@@ -573,8 +573,8 @@ fn epub_answer(book: &Value, path: &Path) -> Value {
 }
 
 /// Where two JSON values first differ, briefly.
-fn first_difference(path: &str, rust: &Value, kotlin: &Value) -> Option<String> {
-    match (rust, kotlin) {
+fn first_difference(path: &str, got: &Value, expected: &Value) -> Option<String> {
+    match (got, expected) {
         (Value::Object(a), Value::Object(b)) => b
             .keys()
             .chain(a.keys())
@@ -593,24 +593,24 @@ fn first_difference(path: &str, rust: &Value, kotlin: &Value) -> Option<String> 
             let at = a.chars().zip(b.chars()).take_while(|(x, y)| x == y).count();
             let around = |s: &str| s.chars().skip(at.saturating_sub(30)).take(80).collect::<String>();
             Some(format!(
-                "{path} at char {at}:\n  rust:   {:?}\n  kotlin: {:?}",
+                "{path} at char {at}:\n  got:      {:?}\n  expected: {:?}",
                 around(a),
                 around(b)
             ))
         }
-        _ if rust != kotlin => {
+        _ if got != expected => {
             let short = |v: &Value| v.to_string().chars().take(300).collect::<String>();
             Some(format!(
-                "{path}:\n  rust:   {}\n  kotlin: {}",
-                short(rust),
-                short(kotlin)
+                "{path}:\n  got:      {}\n  expected: {}",
+                short(got),
+                short(expected)
             ))
         }
         _ => None,
     }
 }
 
-/// The EPUBs the Rust port reads differently from Kotlin, on purpose, and where the first difference is: the
+/// The EPUBs read differently from their recorded vectors, on purpose, and where the first difference is: the
 /// residual classes of `docs/v2.0/platform/rust-server.md` (Book formats, EPUB).
 const RESIDUALS: &[(&str, &str)] = &[
     ("residual-depth.epub.json", ".resources[0].text"),
@@ -619,7 +619,7 @@ const RESIDUALS: &[(&str, &str)] = &[
 ];
 
 #[test]
-fn every_epub_reads_as_kotlin_reads_it() {
+fn every_epub_reads_as_recorded() {
     let mut checked = 0;
     let mut differences = Vec::new();
     for (name, book) in book_vectors() {
@@ -628,7 +628,7 @@ fn every_epub_reads_as_kotlin_reads_it() {
             continue;
         }
         let answer = epub_answer(&book, &book_input(&book));
-        let mut kotlin = serde_json::Map::new();
+        let mut recorded = serde_json::Map::new();
         for key in [
             "error",
             "textVersion",
@@ -639,11 +639,11 @@ fn every_epub_reads_as_kotlin_reads_it() {
             "images",
         ] {
             if let Some(value) = book.get(key).filter(|v| !v.is_null()) {
-                kotlin.insert(key.into(), value.clone());
+                recorded.insert(key.into(), value.clone());
             }
         }
         let short = name.rsplit("books/").next().unwrap_or_default();
-        let difference = first_difference("", &answer, &Value::Object(kotlin));
+        let difference = first_difference("", &answer, &Value::Object(recorded));
         let expected = RESIDUALS
             .iter()
             .find(|(file, _)| short.ends_with(file))
@@ -652,7 +652,7 @@ fn every_epub_reads_as_kotlin_reads_it() {
             (None, None) => {}
             (Some(difference), Some(at)) if difference.starts_with(at) => {}
             (Some(difference), _) => differences.push(format!("{short}: {difference}")),
-            (None, Some(at)) => differences.push(format!("{short}: reads as Kotlin reads it, not differing at {at}")),
+            (None, Some(at)) => differences.push(format!("{short}: reads as recorded, not differing at {at}")),
         }
         checked += 1;
     }

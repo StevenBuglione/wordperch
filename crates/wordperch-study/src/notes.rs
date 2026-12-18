@@ -1,6 +1,6 @@
-//! A reader's saved study questions and their reflections (Kotlin `study/StudyNotes.kt`): saving a finished job's
-//! question, the list for an edition, one note's history, a new reflection or a restored one, and the Markdown copy.
-//! Each change is indexed for the reader's note search (`note_search_fts`), as Kotlin's `indexNoteInFts` does.
+//! A reader's saved study questions and their reflections: saving a finished job's question, the list for an edition,
+//! one note's history, a new reflection or a restored one, and the Markdown copy. Each change is indexed for the
+//! reader's note search (`note_search_fts`).
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
@@ -9,7 +9,7 @@ use wordperch_domain::utf16;
 
 use crate::jobs;
 
-/// `StudyNote`, as Ktor's `json()` writes it.
+/// `StudyNote`, as the API writes it.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Note {
@@ -34,8 +34,7 @@ pub struct Revision {
     pub restored_from: Option<i32>,
 }
 
-/// `StudyNoteChange`: a new reflection, or an earlier revision restored. Stored as Kotlin's `Json.encodeToString`
-/// writes it, which leaves out a `null` it defaults to.
+/// `StudyNoteChange`: a new reflection, or an earlier revision restored. Stored without a `null` it defaults to.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Change {
@@ -294,7 +293,7 @@ mod tests {
     }
 
     #[test]
-    fn markdown_reads_as_kotlin_writes_it() {
+    fn markdown_copies_hold_the_question_and_reflection() {
         assert_eq!(
             markdown(&sample("")),
             "---\nwordperch_id: n\nwordperch_revision: 2\n---\n\n# Study note\n\nWhy?\n\n> one\n> two\n"

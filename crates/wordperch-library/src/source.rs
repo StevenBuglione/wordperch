@@ -1,5 +1,5 @@
-//! The first library's source: connecting it and replacing it with another Kavita (Kotlin `library/LibrarySource.kt`
-//! and the storage half of `LibrarySetup.configure`, `reviewReplacement` and `replace`).
+//! The first library's source: connecting it and replacing it with another Kavita (the storage half of configuring,
+//! reviewing a replacement and replacing).
 //!
 //! A replacement is reviewed first: the owner's session, the new address and its installation are kept for ten
 //! minutes. Activating it makes a new connection one generation on, signs out everyone signed in through the old one
@@ -27,9 +27,9 @@ pub struct Source {
     pub install_id: Option<String>,
 }
 
-/// Kotlin's `Kavita.parse(value, allowPrivateHttp).toASCIIString()`: the trimmed address without trailing `/`, which
-/// `java.net.URI` finds a server host in, with no user information, query or fragment, a port up to 65535, a path
-/// `normalize()` leaves alone and no `%` in it, over HTTPS (or HTTP with `allow_http`). `None` where Kotlin refuses it.
+/// A Kavita address as it is stored: the trimmed address without trailing `/`, which `java.net.URI` finds a server host
+/// in, with no user information, query or fragment, a port up to 65535, a path `normalize()` leaves alone and no `%` in
+/// it, over HTTPS (or HTTP with `allow_http`). `None` for any other address.
 #[must_use]
 pub fn origin(value: &str, allow_http: bool) -> Option<String> {
     let candidate = utf16::trim(value).trim_end_matches('/');
@@ -338,7 +338,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn origins_are_checked_as_kotlin_parses_them() {
+    fn origins_are_checked_and_normalised() {
         let ok = |v: &str, http: bool| origin(v, http);
         assert_eq!(
             ok(" https://kavita.example/sub/ ", false).as_deref(),

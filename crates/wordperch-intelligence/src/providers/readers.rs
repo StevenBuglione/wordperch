@@ -1,5 +1,5 @@
-//! Core's side of one provider whose readers each have their own account (Kotlin `ReaderProviders`, #96). The
-//! provider runs tasks and its own sign-in; everything that is policy is here:
+//! Core's side of one provider whose readers each have their own account (#96). The provider runs tasks and its own
+//! sign-in; everything that is policy is here:
 //!
 //! - every call acts for the signed-in reader only, and no method names another reader;
 //! - the TV only shows a single-use QR reference, which the same reader's phone redeems;
@@ -407,7 +407,7 @@ impl ReaderProviders {
         lock(&self.running).contains_key(reader)
     }
 
-    /// Whether this route may run `task` for `reader` (`ReaderConnection.permits`).
+    /// Whether this route may run `task` for `reader`.
     fn permits(&self, reader: &str, task: &str) -> bool {
         let operator = self.identity != Identity::ChatGpt || (self.operator)(reader);
         operator && self.identity.qualified().contains(&task) && self.declaration().tasks.iter().any(|c| c.task == task)

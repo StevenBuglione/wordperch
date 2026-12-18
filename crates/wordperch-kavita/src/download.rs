@@ -1,5 +1,4 @@
-//! A book's original file, streamed from Kavita (Kotlin `Kavita.download`, which `Library.acquire` calls through
-//! `KavitaLibraryProvider.content`).
+//! A book's original file, streamed from Kavita (the contract's `content`, which a book's acquisition calls).
 
 use std::path::Path;
 
@@ -12,7 +11,7 @@ use wordperch_library_protocol::{Call, ContentSink, LibraryFailure};
 use crate::catalog::id;
 use crate::{Failure, Kavita};
 
-/// The largest original the server keeps (Kotlin `MAX_ORIGINAL_BYTES`), 512 MiB.
+/// The largest original the server keeps (`MAX_ORIGINAL_BYTES`), 512 MiB.
 pub const MAX_ORIGINAL_BYTES: u64 = 512 * 1024 * 1024;
 
 /// What a download wrote (the library contract's `ContentReceipt`).
@@ -22,7 +21,7 @@ pub struct Receipt {
     pub bytes: u64,
     /// Their SHA-256, lowercase hex.
     pub sha256: String,
-    /// The length Kavita declared, when it sent a `Content-Length` Kotlin could read.
+    /// The length Kavita declared, when it sent a `Content-Length` that reads as a whole number.
     pub declared_bytes: Option<i64>,
 }
 
@@ -34,13 +33,13 @@ fn hex(bytes: &[u8]) -> String {
     })
 }
 
-/// Kotlin's `headers["Content-Length"]?.toLongOrNull()`.
+/// The first `Content-Length` value as a signed 64-bit number, `None` when it isn't one.
 fn declared_length(response: &reqwest::Response) -> Option<i64> {
     let value = response.headers().get(reqwest::header::CONTENT_LENGTH)?;
     std::str::from_utf8(value.as_bytes()).ok()?.parse().ok()
 }
 
-/// How much of a book reaches the sink at a time: Kotlin's 32 KiB buffer.
+/// How much of a book reaches the sink at a time: a 32 KiB buffer.
 const BUFFER: usize = 32 * 1024;
 
 /// A file being written, as a sink.
@@ -57,8 +56,8 @@ impl Kavita {
     /// what it writes. The caller owns `path` whatever happens, and normally passes a temporary file it renames once
     /// the receipt checks out; [`MAX_ORIGINAL_BYTES`] is the limit the server uses.
     ///
-    /// Kavita's whole answer must arrive within the client's 8-second request timeout, as with Kotlin's Ktor client,
-    /// whose request timeout runs until the streamed body has been read.
+    /// Kavita's whole answer must arrive within the client's 8-second request timeout, which runs until the
+    /// streamed body has been read.
     ///
     /// # Errors
     /// `download_denied` for 401 and 403, `book_not_found` for 404, `upstream_not_found` for an ID Kavita can't have,
@@ -79,7 +78,7 @@ impl Kavita {
     /// SHA-256 of exactly what it wrote (`Kavita.download` with a `ContentSink`, `KavitaLibraryProvider.content`).
     ///
     /// # Errors
-    /// As [`Kavita::download`]; a sink that refuses a write is `upstream_unavailable`, as in Kotlin.
+    /// As [`Kavita::download`]; a sink that refuses a write is `upstream_unavailable`.
     pub async fn stream(
         &self,
         key: &str,
@@ -91,7 +90,7 @@ impl Kavita {
         pump(response, limit, sink).await
     }
 
-    /// Asks Kavita for the book, with Kotlin's statuses for a download.
+    /// Asks Kavita for the book, with the contract's statuses for a download.
     async fn fetch(&self, key: &str, chapter: &str) -> Result<reqwest::Response, Failure> {
         let chapter = id(chapter)?;
         let url = format!("{}?chapterId={chapter}", self.endpoint("Download/chapter"));
@@ -222,7 +221,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn statuses_map_as_kotlins_do() {
+    async fn statuses_map_to_the_contracts_codes() {
         for (status, code) in [
             ("401 Unauthorized", "download_denied"),
             ("403 Forbidden", "download_denied"),
@@ -257,7 +256,7 @@ mod tests {
             Failure("incomplete_epub")
         );
         assert_eq!(failure(leak(ok(None)), b"", "9", 100).await, Failure("incomplete_epub"));
-        // Fewer bytes than declared, then the connection closes: Kotlin sees a short body, not a transport error.
+        // Fewer bytes than declared, then the connection closes: a short body, not a transport error.
         let short = failure(leak(ok(Some(50))), &[1; 20], "9", 100).await;
         assert!(
             short == Failure("incomplete_epub") || short == Failure("upstream_unavailable"),

@@ -1,6 +1,5 @@
-//! Passwords a reader makes for other reading apps over OPDS (Kotlin `library/ReadingApps.kt`, #129): a generated
-//! login and a random password, shown once and kept only as its SHA-256 digest. Settings lists, makes and revokes
-//! them; OPDS checks them.
+//! Passwords a reader makes for other reading apps over OPDS (#129): a generated login and a random password, shown
+//! once and kept only as its SHA-256 digest. Settings lists, makes and revokes them; OPDS checks them.
 
 use std::collections::HashMap;
 

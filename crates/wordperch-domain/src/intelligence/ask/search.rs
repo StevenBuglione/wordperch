@@ -1,5 +1,4 @@
-//! Finding the passages a question is about, cutting them to excerpts, and checking a model's lines against them
-//! (Kotlin `assistant/Ask.kt`).
+//! Finding the passages a question is about, cutting them to excerpts, and checking a model's lines against them.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 

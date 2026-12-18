@@ -1,4 +1,4 @@
-//! The reader's scope in one edition (Kotlin `assistant/Ask.kt`'s `askScope`): every passage before their place, cut
+//! The reader's scope in one edition (`askScope`): every passage before their place, cut
 //! at it, numbered by chapter, and the notes that sit inside what they've read.
 
 use std::collections::HashMap;
@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use super::text::{index_of, int, is_space, trim, trimmed};
 use crate::reading::{at, is_blank, units};
 
-/// Sections shorter than this are front or back matter, not chapters (Kotlin `CHAPTER_MIN_CHARS`).
+/// Sections shorter than this are front or back matter, not chapters.
 pub const CHAPTER_MIN_CHARS: i32 = 1000;
 
 /// `AskPassage`: one paragraph read, trimmed, in UTF-16 offsets of its section.
@@ -41,8 +41,8 @@ pub struct Scope {
     pub notes: Vec<Note>,
 }
 
-/// Kotlin throws here: a block that starts before its section's text, cut with `substring`. The message is
-/// `StringIndexOutOfBoundsException`'s ([`crate::thrown::substring`]).
+/// A scope that can't be cut: a block that starts before its section's text. The message is the out-of-range
+/// substring message the API answers with ([`crate::thrown::substring`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Throws(pub String);
 

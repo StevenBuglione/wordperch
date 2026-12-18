@@ -1,4 +1,4 @@
-//! Pairing a TV and its sessions (Kotlin `display/DisplayPairing.kt`).
+//! Pairing a TV and its sessions.
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde::Serialize;

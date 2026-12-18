@@ -1,6 +1,5 @@
-//! One task for one reader and the draft a provider makes of it (Kotlin `TaskRequest`, `Draft`, `TaskResult` and
-//! `Grounding` in `plugins/api/…/Intelligence.kt`). Core checks every draft against the passages it sent
-//! ([`check`]) before anything reaches a reader.
+//! One task for one reader and the draft a provider makes of it, and the grounding check. Core checks every draft
+//! against the passages it sent ([`check`]) before anything reaches a reader.
 
 use std::sync::{Arc, LazyLock};
 
@@ -17,7 +16,7 @@ pub type ReasoningFn = Arc<dyn Fn(&str, bool) + Send + Sync>;
 /// A partial study set a provider drafted, before its last.
 pub type ProgressFn = Arc<dyn Fn(&Draft) + Send + Sync>;
 
-/// A study set's request: which mode, how many, and Explain's lens or a recap's depth (Kotlin `StudySpec`).
+/// A study set's request: which mode, how many, and Explain's lens or a recap's depth.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StudySpec {
     /// `recap`, `quiz` or `explain`.
@@ -30,7 +29,7 @@ pub struct StudySpec {
     pub focus: Vec<String>,
 }
 
-/// One task for one reader (Kotlin `TaskRequest`). The passages are already fenced and approved.
+/// One task for one reader. The passages are already fenced and approved.
 #[derive(Clone)]
 pub struct TaskRequest {
     pub reader: String,
@@ -105,7 +104,7 @@ pub struct StudyItem {
     pub quote: String,
 }
 
-/// The layouts an answer may ask for (`AnswerForm`), in Kotlin's order.
+/// The layouts an answer may ask for (`AnswerForm`), in their wire order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AnswerForm {
     SummarySources,
@@ -116,7 +115,7 @@ pub enum AnswerForm {
     SourcesPractice,
 }
 
-/// A draft core still checks (Kotlin `Draft`).
+/// A draft core still checks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Draft {
     Explanation {
@@ -178,7 +177,7 @@ fn ungrounded() -> Failure {
     Failure::with(Problem::Failed, "ungrounded")
 }
 
-/// `draft` with what can't be grounded removed, or [`Problem::Failed`] (Kotlin `Grounding.check`).
+/// `draft` with what can't be grounded removed, or [`Problem::Failed`].
 pub fn check(request: &TaskRequest, draft: Draft) -> Result<Draft, Failure> {
     let passages = &request.passages;
     let quoted = |text: &str| !utf16::is_blank(text) && passages.iter().any(|p| p.contains(text));

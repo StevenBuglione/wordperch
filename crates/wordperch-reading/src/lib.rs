@@ -1,9 +1,8 @@
 //! Reading: progress and checkpoints, statistics, notes, highlights, the notebook and chapter completion; and what
 //! the server keeps for a reader on every device (settings, marks, feedback).
 //!
-//! Each module ports one Kotlin store statement by statement, so both servers read and write the same rows. Every
-//! function is synchronous and takes the caller's connection or transaction; failures a reader sees are
-//! [`wordperch_accounts::Error::Failure`] codes.
+//! Each module owns one store's statements and the rows they read and write. Every function is synchronous and takes
+//! the caller's connection or transaction; failures a reader sees are [`wordperch_accounts::Error::Failure`] codes.
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;

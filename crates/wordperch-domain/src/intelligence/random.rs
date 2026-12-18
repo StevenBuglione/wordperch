@@ -1,13 +1,14 @@
-//! Kotlin's seeded `Random(seed)` (`XorWowRandom`) and what the quizzes draw with it, so a quiz Rust makes is the
-//! quiz Kotlin makes: `shuffled(random)`, `random(random)`, `nextBoolean()`, and `String.hashCode()` for the seeds.
+//! A seeded xorwow generator (Marsaglia's, seeded from one 32-bit value) and what the quizzes draw with it, so
+//! the same seed always makes the same quiz: a Fisher-Yates shuffle, a random pick, a coin, and `String.hashCode()`
+//! for the seeds.
 
 #![allow(
     clippy::cast_sign_loss,
     clippy::cast_possible_wrap,
-    reason = "Kotlin's `ushr` on an `Int` is a shift of its bits as unsigned"
+    reason = "an unsigned right shift of a 32-bit value is a shift of its bits as unsigned"
 )]
 
-/// `kotlin.random.Random(seed: Int)`.
+/// The xorwow generator seeded from one 32-bit value.
 #[derive(Debug, Clone)]
 pub(crate) struct Random {
     x: i32,
@@ -109,7 +110,7 @@ mod tests {
     use crate::reading::units;
 
     #[test]
-    fn draws_as_kotlin_does() {
+    fn draws_match_the_recorded_sequence() {
         assert_eq!(hash_code(&units("Mara")), 2_390_755);
         let mut r = Random::new(0);
         let draws: Vec<usize> = (0..5).map(|_| r.below(10)).collect();

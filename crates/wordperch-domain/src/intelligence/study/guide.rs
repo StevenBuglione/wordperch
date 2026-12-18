@@ -1,4 +1,4 @@
-//! `StudyGuide.kt`: which lines a model wrote survive the passages, and the page built from them and the passages.
+//! The study guide: which lines a model wrote survive the passages, and the page built from them and the passages.
 
 use std::collections::BTreeSet;
 
@@ -14,8 +14,8 @@ use super::patterns::{
 use super::{Challenge, StudyBlock, StudyDraft, StudyLine, StudyPage, StudyRecord, StudyRequest, StudySource};
 use crate::utf16;
 
-/// `ReadingUi.compose`: the order a study page's blocks and questions are laid out in, given their kinds, or `None`
-/// when it refuses them.
+/// The study-page layout (`wordperch_openui::compose`): the order a study page's blocks and questions are laid out
+/// in, given their kinds, or `None` when it refuses them.
 pub type Compose = fn(&[&str], &[&str]) -> Option<(Vec<usize>, Vec<usize>)>;
 
 /// `Regex.split(text, limit)`: the pieces between matches, trailing empty ones kept; `limit` 0 for all.

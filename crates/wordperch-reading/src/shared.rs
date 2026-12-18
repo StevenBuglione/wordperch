@@ -1,7 +1,6 @@
-//! Shared reading between a reader's phone or browser and their paired TV (Kotlin `reading/SharedReading.kt` and the
-//! shared-reading parts of `library/Library.kt`): starting a session on a TV, reading it from either side, its text,
-//! numbered commands with their receipts, and stopping it. The decisions are `wordperch_domain::reading::shared`'s;
-//! this reads and writes the rows, statement for statement.
+//! Shared reading between a reader's phone or browser and their paired TV: starting a session on a TV, reading it from
+//! either side, its text, numbered commands with their receipts, and stopping it. The decisions are
+//! `wordperch_domain::reading::shared`'s; this reads and writes the rows, statement for statement.
 //!
 //! Everything lives in rows (`shared_reading`, `shared_reading_receipt`). A lease is live only under the boot it was
 //! written in, and the server makes a new boot ID at every start; a session from another boot, or one left playing
@@ -72,8 +71,8 @@ pub struct Start<'a> {
     pub wpm: i32,
 }
 
-/// JDBC's `getInt`: the low 32 bits of the stored integer.
-#[expect(clippy::cast_possible_truncation, reason = "Kotlin reads the column as an Int")]
+/// The low 32 bits of the stored integer, as a 32-bit column read takes them.
+#[expect(clippy::cast_possible_truncation, reason = "the column is read as a 32-bit Int")]
 const fn int(value: i64) -> i32 {
     value as i32
 }
@@ -225,7 +224,7 @@ fn resource(db: &Connection, edition: &str, href: &str) -> Result<(String, Strin
 /// replacing any session the browser or the TV had and the word on the TV. Refused `display_not_found` for a TV not
 /// theirs, `invalid_anchor` for a place not in the section, `shared_writer_busy` while the TV or the browser has a
 /// session playing or written by the TV under a live lease.
-#[expect(clippy::too_many_arguments, reason = "Kotlin's own arguments, with the boot")]
+#[expect(clippy::too_many_arguments, reason = "the session's own arguments, with the boot")]
 pub fn start(
     db: &Connection,
     edition: &str,
@@ -327,7 +326,7 @@ pub fn text(db: &Connection, access: &Access, href: &str) -> Result<Text> {
     })
 }
 
-/// What a command reads, from the rows, in Kotlin's order.
+/// What a command reads, from the rows, in a fixed order.
 struct Rows<'a> {
     db: &'a Connection,
     user: &'a str,

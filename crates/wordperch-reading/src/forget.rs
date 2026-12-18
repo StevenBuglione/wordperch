@@ -1,9 +1,8 @@
-//! Taking a reader's data away (Kotlin `ReaderAccountStore.forgetBook` and `deleteProfile`): one book's private
-//! reading data, or the reader's whole WordPerch profile. Kavita's own account, files and progress are never touched,
-//! and shared results (published metadata, the admin's records) stay.
+//! Taking a reader's data away: one book's private reading data, or the reader's whole WordPerch profile. Kavita's own
+//! account, files and progress are never touched, and shared results (published metadata, the admin's records) stay.
 //!
-//! Both run in the caller's transaction, statement by statement in Kotlin's order. Like Kotlin's `deleteWhere`, a
-//! table without the column named is skipped.
+//! Both run in the caller's transaction, statement by statement in a fixed order. A table without the column named is
+//! skipped.
 
 use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
 use wordperch_accounts::Result;

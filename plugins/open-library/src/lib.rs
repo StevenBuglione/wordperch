@@ -1,18 +1,18 @@
 //! Open Library (#269): book details from openlibrary.org, as a WebAssembly component on the `wordperch-plugin` SDK.
-//! It replaced the Kotlin plugin ([`OpenLibraryPlugin.kt`]), a JAR for Kotlin's plugin host until M10 retired both, and
-//! it behaves as that one did:
+//! It needs `library:read`, `network:openlibrary.org` and `storage` (see `plugin.json`), and contributes two
+//! things:
 //!
 //! - a metadata source, `openlibrary` ("Open Library"), whose candidates feed a book's suggestions;
 //! - a view, `book-facts`, on a book's Details: the first candidate's year, pages, subjects and link.
 //!
-//! Both ask the same search ([`search`]), with the same URL, and keep its answer in the plugin's storage for 30 days
-//! under the same key and value Kotlin writes, so the cache rows carry over both ways. One thing is fixed by design:
-//! Kotlin cached a `200` answer before reading it, so an answer that wasn't JSON broke that book's lookups for the
-//! cache's 30 days. This plugin caches only an answer it could read, and fetches again in place of a cached one it
-//! can't. `tests/fixtures/plugins/openlibrary/cases.json` holds Kotlin's answers for ten queries; `rust.json` beside it
-//! records the one case that differs.
+//! Both ask the same search ([`search`]) and keep its answer in the plugin's storage for 30 days under a fixed key and
+//! value layout, so cache rows already stored are read as they are. It caches only an answer it could read, so an
+//! answer that isn't JSON can't break that book's lookups for the cache's 30 days, and it fetches again in place of a
+//! cached one it can't read. `tests/fixtures/plugins/openlibrary/cases.json` holds the recorded answers for ten
+//! queries; `rust.json` beside it records the one case this plugin answers differently by design.
 //!
-//! [`OpenLibraryPlugin.kt`]: https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/plugins/open-library/src/main/kotlin/wordperch/plugins/openlibrary/OpenLibraryPlugin.kt
+//! The search, its cache and its parsing are in [`search`]; the `book-facts` view is built here, from the
+//! first candidate.
 
 mod search;
 #[cfg(test)]

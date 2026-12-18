@@ -1,7 +1,7 @@
-//! Home's calendar (Kotlin `HomeCalendar`, #99): US holidays and seasons, and the dates the owner adds, each with the
-//! library words that match it. A holiday ramps up: it shows from the start of its window, leads Home's themed rows
-//! from its peak, and is gone the day after. A season has no peak. Nothing here reads a book: a theme matches only
-//! what the library already says about a book (its genres and tags) or a tag the household model once chose.
+//! Home's calendar (#99): US holidays and seasons, and the dates the owner adds, each with the library words that match
+//! it. A holiday ramps up: it shows from the start of its window, leads Home's themed rows from its peak, and is gone
+//! the day after. A season has no peak. Nothing here reads a book: a theme matches only what the library already says
+//! about a book (its genres and tags) or a tag the household model once chose.
 
 use super::date::Date;
 

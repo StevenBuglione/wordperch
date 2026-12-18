@@ -1,7 +1,6 @@
-//! The migrations that move readers' data, checked as the Kotlin server's tests check them: a database Flyway left at
-//! the version before, written as readers had it, then `migrate`. Ports the upgrade halves of `WorkCopyMigrationTest`
-//! (V55), `LibraryMembersMigrationTest` (V62), `LibrarySourceTest` (V8) and `ChapterCompletionTest` (V57). What
-//! those classes check of the library's and reading's own code afterwards belongs to the crates that hold it.
+//! The migrations that move readers' data (V8, V55, V57 and V62): a database migrated to the version before, written
+//! as readers had it, then `migrate`. What the library's and reading's own code does with the result afterwards is
+//! checked in the crates that hold it.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers in common/ fail the test the way a test would"
@@ -83,8 +82,7 @@ const AT_V54: &str = "INSERT INTO library_connection(id, generation, base_url) V
          INSERT INTO catalog_writer VALUES('kavita',2,11,40,'Ada Vale',0);
          INSERT INTO catalog_progress VALUES('reader','kavita',2,12,14,'2026-01-03');";
 
-/// `WorkCopyMigrationTest.upgradeKeepsEveryBookAsItsOwnWorksOnlyCopy`: V55 (#90) makes every book a work with one
-/// copy under the same ID, and stores provider IDs as text.
+/// V55 (#90) makes every book a work with one copy under the same ID, and stores provider IDs as text.
 #[test]
 fn every_book_becomes_its_own_works_only_copy() {
     let (_dir, db) = upgraded("54", AT_V54);
@@ -192,8 +190,7 @@ const AT_V61: &str = "
     INSERT INTO catalog_book(connection_id,upstream_series,upstream_chapter,book_id,copy_id,position,title,sort_title,added_at)
         VALUES('second','10','0','lantern','lantern',0,'The Lantern','lantern','2026-01-01');";
 
-/// `LibraryMembersMigrationTest.upgradeKeepsTheLibraryAndItsGenerations`: V62 (#186) keeps the library readers sign
-/// in to, its earlier generations and everything that hangs off them.
+/// V62 (#186) keeps the library readers sign in to, its earlier generations and everything that hangs off them.
 #[test]
 fn another_library_keeps_the_library_and_its_generations() {
     let (_dir, db) = upgraded("61", AT_V61);
@@ -223,8 +220,8 @@ fn another_library_keeps_the_library_and_its_generations() {
     sound(&db);
 }
 
-/// `LibraryMembersMigrationTest.anotherLibraryHasNoGenerationAndAReplacementStillCounts`, its schema half: a
-/// library's key is short lower-case letters and digits, and two libraries never share a key or a place.
+/// V62's schema: a library's key is short lower-case letters and digits, and two libraries never share a key or a
+/// place.
 #[test]
 fn a_librarys_key_and_place_are_its_own() {
     let (_dir, db) = upgraded("61", AT_V61);
@@ -257,8 +254,7 @@ fn a_librarys_key_and_place_are_its_own() {
     sound(&db);
 }
 
-/// `LibrarySourceTest.upgradesExistingLinksAndKeepsArchivedCheckpointsAfterASwitch`, its upgrade half: V8 makes the
-/// one library the active source at generation 1, keeping its readers' places.
+/// V8 makes the one library the active source at generation 1, keeping its readers' places.
 #[test]
 fn the_first_library_becomes_the_active_source() {
     let (_dir, db) = upgraded(
@@ -285,8 +281,8 @@ fn the_first_library_becomes_the_active_source() {
     sound(&db);
 }
 
-/// `ChapterCompletionTest.anUpgradeKeepsEachChapterAlreadyReadThroughAsCompleted`: V57 (#181) counts each chapter
-/// already read from its first character to its last as completed, and keeps coverage as it was.
+/// V57 (#181) counts each chapter already read from its first character to its last as completed, and keeps coverage as
+/// it was.
 #[test]
 fn chapters_already_read_through_count_as_completed() {
     let words = |n: usize, word: &str| vec![word; n].join(" ");

@@ -1,6 +1,5 @@
-//! The reader's notebook and flashcard reviews (Kotlin `loadDisplayNotes`, `readerNoteCard`, `CardReviews`,
-//! `CardReview.after`): saved study notes, notes imported from a vault and the reader's own highlights and notes,
-//! newest first, each flashcard with its review; and grading a card on the server's schedule.
+//! The reader's notebook and flashcard reviews: saved study notes, notes imported from a vault and the reader's own
+//! highlights and notes, newest first, each flashcard with its review; and grading a card on the server's schedule.
 //!
 //! A review's ID is SQLite's random value, renewed by a trigger each time its note changes, so an edit starts the
 //! card's schedule again.
@@ -145,7 +144,7 @@ pub fn grade(db: &Connection, principal: &str, input: &Grade, now: i64) -> Resul
     Ok(next)
 }
 
-/// `DisplayCinemaNote`, in Kotlin's field order.
+/// `DisplayCinemaNote`, its fields in the order the API writes them.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Entry {
@@ -213,7 +212,7 @@ pub struct Page {
     pub forms: serde_json::Value,
 }
 
-/// The note forms a reader's app offers (Kotlin `ReadingUi.forms`), in Kotlin's order.
+/// The note forms a reader's app offers, in the order the app shows them.
 pub fn forms() -> serde_json::Value {
     serde_json::json!({
         "note": ["Thought", "Tags"],
@@ -228,8 +227,8 @@ fn title(text: &str, fallback: &str) -> String {
     utf16::take(text, 80).into_owned()
 }
 
-/// The `title` of an edition's metadata, as Kotlin's `jsonPrimitive.content` reads it: a string's text, any other
-/// primitive's JSON (`null` included); nothing for an object, an array or JSON that doesn't parse.
+/// The `title` of an edition's metadata: a string's text, any other primitive's JSON (`null` included); nothing for an
+/// object, an array or JSON that doesn't parse.
 fn metadata_title(fields: &str) -> Option<String> {
     let object: HashMap<String, Box<RawValue>> = serde_json::from_str(fields).ok()?;
     let raw = object.get("title")?.get();
@@ -307,7 +306,7 @@ fn vault_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: b
     .collect()
 }
 
-/// The reader's own notes, most recently changed first (Kotlin `ReaderNoteStore.recent`).
+/// The reader's own notes, most recently changed first.
 fn recent(db: &Connection, principal: &str, limit: i64, before: i64, after: &str) -> rusqlite::Result<Vec<Note>> {
     db.prepare(&format!(
         "SELECT {} FROM reader_note WHERE principal_id=? AND (updated_at < ? OR (updated_at = ? AND id > ?))
@@ -401,7 +400,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn schedules_and_titles_as_kotlin() {
+    fn schedules_cards_and_reads_titles() {
         let card = Review {
             id: "a".into(),
             revision: 2,

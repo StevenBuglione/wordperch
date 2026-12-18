@@ -1,4 +1,4 @@
-//! The JVM behaviour the Kotlin server's book formats depend on, ported so the Rust server stores the same text.
+//! The Java platform rules the stored book formats are defined by, so the server always stores the same text.
 //! Each part is checked against vectors recorded on JDK 17 in `tests/fixtures/formats/java-*.json`.
 
 pub mod base64;

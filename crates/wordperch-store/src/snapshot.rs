@@ -1,12 +1,11 @@
-//! Verified snapshots of the database and the originals (Kotlin `ops/DatabaseBackup.kt`): the folder `backup
+//! Verified snapshots of the database and the originals: the folder `backup
 //! create`, `backup create-with-originals` and a backup job write, and `backup verify` and `backup restore` read.
 //!
 //! A snapshot is a folder holding `wordperch.sqlite3`, `originals/<sha256>.epub` for each original the database's
 //! editions name (format 2), and `manifest.json`. It is staged in a hidden folder beside its destination and moved
-//! into place in one step, so a snapshot that stopped partway leaves only that staging folder. Every check is
-//! Kotlin's, in its order, and the manifest's bytes are what Kotlin writes (`tests/fixtures/store/backup-manifest-*`),
-//! so the Kotlin server's `backup verify` and `backup restore` accept a snapshot written here, and [`restore`] accepts
-//! one Kotlin wrote.
+//! into place in one step, so a snapshot that stopped partway leaves only that staging folder. The checks run in a
+//! fixed order, and the manifest's bytes match the recorded manifests (`tests/fixtures/store/backup-manifest-*`), so
+//! [`restore`] accepts every snapshot an earlier WordPerch wrote.
 
 use std::fs::{self, DirBuilder, File};
 use std::io::{self, Read as _, Write as _};
@@ -29,8 +28,7 @@ pub const STAGING_PREFIX: &str = ".wordperch-snapshot-";
 /// A digest's lowercase hex digits.
 const HEX: &[u8; 16] = b"0123456789abcdef";
 
-/// The largest original a snapshot copies (Kotlin's `MAX_ORIGINAL_BYTES`). A larger one, such as a comic of up to
-/// 2 GiB, fails the snapshot, in both servers.
+/// The largest original a snapshot copies. A larger one, such as a comic of up to 2 GiB, fails the snapshot.
 pub const MAX_ORIGINAL_BYTES: u64 = 512 * 1024 * 1024;
 
 /// What a snapshot holds (`DatabaseBackupManifest`).
@@ -57,7 +55,7 @@ pub struct Original {
     pub bytes: u64,
 }
 
-/// Why a snapshot failed, as Kotlin's exceptions tell them apart.
+/// Why a snapshot failed.
 #[derive(Debug, thiserror::Error)]
 pub enum SnapshotError {
     /// The file system failed (an `IOException`).
@@ -98,7 +96,7 @@ fn check(ok: bool, message: &'static str) -> Result<(), SnapshotError> {
 }
 
 impl Manifest {
-    /// The manifest as Kotlin's `Json { prettyPrint = true }` writes it, with its final line break. `originals` is
+    /// The manifest as pretty-printed JSON (four-space indent), with its final line break. `originals` is
     /// left out when empty, as a default value is.
     pub fn to_text(&self) -> String {
         let mut text = format!(
@@ -129,19 +127,19 @@ impl Manifest {
         text
     }
 
-    /// The manifest as the commands print it: one line of compact JSON, as Kotlin's default `Json` writes it, with
+    /// The manifest as the commands print it: one line of compact JSON, with
     /// `originals` left out when empty.
     pub fn to_line(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
     }
 
-    /// A manifest as `backup verify` reads it: every field Kotlin's has, and no other.
+    /// A manifest as `backup verify` reads it: its fields, and no other.
     pub fn parse(text: &str) -> Result<Self, SnapshotError> {
         serde_json::from_str(text).map_err(|_| SnapshotError::Check("Invalid database backup manifest."))
     }
 }
 
-/// A JSON string as kotlinx writes it.
+/// A JSON string, quoted and escaped.
 fn quoted(text: &str) -> String {
     serde_json::Value::String(text.to_owned()).to_string()
 }
@@ -257,8 +255,8 @@ pub fn restore(source: &Path, destination: &Path, migrations: &[Migration]) -> R
     })
 }
 
-/// The restored copy's resets, in one transaction, then its journal back to a single file. Kotlin opens it with
-/// plain JDBC, so foreign keys aren't enforced.
+/// The restored copy's resets, in one transaction, then its journal back to a single file. A plain connection
+/// opens it, so foreign keys aren't enforced.
 fn reset(file: &Path) -> Result<(), SnapshotError> {
     let mut db = Connection::open(file)?;
     let tx = db.transaction()?;
@@ -273,8 +271,7 @@ fn reset(file: &Path) -> Result<(), SnapshotError> {
             .optional()?
             .is_some())
     };
-    // What belongs to the server the snapshot was taken from: sign-ins, devices, pairings and work in flight, in
-    // Kotlin's order.
+    // What belongs to the server the snapshot was taken from: sign-ins, devices, pairings and work in flight.
     for name in [
         "admin_session",
         "bootstrap_challenge",
@@ -341,7 +338,7 @@ fn copy_new(from: &Path, to: &Path) -> Result<(), SnapshotError> {
     Ok(())
 }
 
-/// Kotlin's `inspectDatabase`: SQLite's integrity and foreign-key checks pass, and the newest migration that
+/// Inspects a database copy: SQLite's integrity and foreign-key checks pass, and the newest migration that
 /// succeeded, as a number. The copy is opened read-only and immutable, so nothing is written beside it.
 pub fn inspect(path: &Path) -> Result<i32, SnapshotError> {
     let db = open_immutable(path)?;
@@ -511,7 +508,7 @@ pub fn file_digest(path: &Path) -> io::Result<String> {
 }
 
 /// Runs `action` in a new staging folder beside `destination` and moves it there once it succeeds; the staging
-/// folder is removed whatever happens (Kotlin's `publishDirectory`).
+/// folder is removed whatever happens.
 fn publish<T>(destination: &Path, action: impl FnOnce(&Path) -> Result<T, SnapshotError>) -> Result<T, SnapshotError> {
     // `toAbsolutePath().normalize()`: an empty path is the working folder.
     let destination = if destination.as_os_str().is_empty() {

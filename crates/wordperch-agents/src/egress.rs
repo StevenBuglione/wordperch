@@ -1,4 +1,4 @@
-//! WordPerch's egress proxy for one provider (Kotlin `Egress.kt`, #154, #176): the only container on both the
+//! WordPerch's egress proxy for one provider (#154, #176): the only container on both the
 //! provider's internal network and its egress network, running the Go helper built from `tools/dev/opencode/egress`.
 //! Agents reach the internet only through its URL. The proxy only tunnels CONNECT to port 443 and never terminates
 //! TLS, so its log holds hosts and decisions, never content.
@@ -49,7 +49,8 @@ pub struct EgressEvent {
 }
 
 impl EgressEvent {
-    /// One JSON log line, or `None` when it is not one. Values are read as kotlinx's `contentOrNull` reads them.
+    /// One JSON log line, or `None` when it is not one. Each value is read as its primitive content: a string's text,
+    /// or a number's or a boolean's literal.
     pub fn parse(line: &str, provider: Option<&str>) -> Option<Self> {
         let json: Value = serde_json::from_str(line).ok()?;
         let object = json.as_object()?;
@@ -258,7 +259,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_helpers_log_lines_parse_as_kotlin_reads_them() {
+    fn the_helpers_log_lines_parse_into_events() {
         let line = r#"{"time":"2026-12-17T10:00:00Z","event":"open","id":7,"method":"CONNECT","host":"example.com","port":"443","decision":"deny","reason":"not allowed"}"#;
         let event = EgressEvent::parse(line, Some("claude")).unwrap();
         assert_eq!(event.id, Some(7));

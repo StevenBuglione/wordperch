@@ -1,6 +1,6 @@
-//! The Kavita library provider: the calls the server makes to a reader's Kavita account (Kotlin
-//! `plugins/kavita/.../Kavita.kt`). Pinned to Kavita 0.9.1.4, as the Kotlin provider is. Every failure is one of the
-//! library contract's codes, so the HTTP layer answers exactly as Kotlin's `LibraryFailure` handler does.
+//! The Kavita library provider: the calls the server makes to a reader's Kavita account. Pinned to Kavita 0.9.1.4.
+//! Every failure is one of the library contract's codes, which the HTTP layer answers with its `LibraryFailure`
+//! replies.
 
 mod browse;
 mod catalog;
@@ -158,7 +158,7 @@ impl Kavita {
         })
     }
 
-    /// `Kavita.account`: the account `key` belongs to, checked, with its creation time as Kotlin writes it.
+    /// `Kavita.account`: the account `key` belongs to, checked, with its creation time as the server stores it.
     async fn checked_account(&self, key: &str) -> Result<(KavitaAccount, String), Failure> {
         let account: KavitaAccount = reply(
             self.http
@@ -168,7 +168,7 @@ impl Kavita {
                 .await,
         )
         .await?;
-        if account.id <= 0 || account.username.chars().all(is_kotlin_whitespace) {
+        if account.id <= 0 || account.username.chars().all(is_text_whitespace) {
             return Err(Failure("upstream_contract"));
         }
         let created = time::creation(&account.created_utc).ok_or(Failure("upstream_contract"))?;
@@ -209,13 +209,13 @@ impl Kavita {
     }
 }
 
-/// Kotlin's `Char.isWhitespace`, for `isBlank`.
-fn is_kotlin_whitespace(c: char) -> bool {
+/// Whitespace as the provider's blank and trim checks count it: Unicode whitespace and U+001C to U+001F.
+fn is_text_whitespace(c: char) -> bool {
     c.is_whitespace() || matches!(c, '\u{1C}'..='\u{1F}')
 }
 
 fn trim(s: &str) -> &str {
-    s.trim_matches(is_kotlin_whitespace)
+    s.trim_matches(is_text_whitespace)
 }
 
 /// `Kavita.response`: the status decides first, then the body must be JSON of the expected shape.
@@ -223,7 +223,7 @@ async fn reply<T: DeserializeOwned>(sent: reqwest::Result<reqwest::Response>) ->
     reply_with_header(sent, "").await.map(|(value, _)| value)
 }
 
-/// [`reply`], with the reply's first `name` header as Ktor reads it (ISO-8859-1), if it has one.
+/// [`reply`], with the reply's first `name` header read as ISO-8859-1, if it has one.
 async fn reply_with_header<T: DeserializeOwned>(
     sent: reqwest::Result<reqwest::Response>,
     name: &str,
@@ -249,7 +249,7 @@ async fn reply_with_header<T: DeserializeOwned>(
             return Err(Failure("upstream_contract"));
         }
     }
-    // Kotlin decodes strictly: text that isn't UTF-8 fails outside the parser, as an unavailable upstream.
+    // Decoded strictly: text that isn't UTF-8 fails outside the parser, as an unavailable upstream.
     let text = std::str::from_utf8(&data).map_err(|_| Failure("upstream_unavailable"))?;
     let value = serde_json::from_str(text).map_err(|_| Failure("upstream_contract"))?;
     Ok((value, header))

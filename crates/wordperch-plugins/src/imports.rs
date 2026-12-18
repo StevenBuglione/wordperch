@@ -4,7 +4,7 @@
 //! permission wasn't granted traps, which is what a stub linked in its place would do, so a component that imports
 //! more than it was granted still starts and fails only if it calls what it may not. `log`, `clock` and `settings` are
 //! always allowed; `storage` and `reader-storage` need `storage`; `http` needs a `network:<host>` grant (and checks the
-//! host per request); `library` needs `library:read`. Storage limits and texts are Kotlin's `PluginContextImpl`.
+//! host per request); `library` needs `library:read`. Storage limits and texts are the plugin API's.
 #![allow(
     clippy::unused_async_trait_impl,
     reason = "the bindings make every import async; the ones that only read the database answer at once"
@@ -53,8 +53,8 @@ impl Caller {
         }
     }
 
-    /// Where `reader-storage` keeps this caller's keys: `reader/<reader id or owner>/`, as Kotlin's hello-assistant
-    /// writes them by hand.
+    /// Where `reader-storage` keeps this caller's keys: `reader/<reader id or owner>/`, the layout the
+    /// hello-assistant sample writes by hand.
     pub fn storage_prefix(&self) -> Option<String> {
         match self {
             Self::Owner => Some("reader/owner/".into()),
@@ -180,7 +180,7 @@ fn valid_key(key: &str) -> bool {
     (1..=200).contains(&length(key))
 }
 
-/// Storage's `put` rules, Kotlin's texts.
+/// Storage's `put` rules and their texts.
 fn check_put(key: &str, value: &str) -> Result<(), String> {
     if !valid_key(key) {
         return Err("Keys are 1 to 200 characters.".into());

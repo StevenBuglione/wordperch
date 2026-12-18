@@ -1,5 +1,5 @@
-//! The WebAssembly twin of `plugins/testing/greeter-v1` (#269): the same behaviour, so the conformance comparison can
-//! install the JAR on Kotlin and this component on the front door and expect the same answers.
+//! A test plugin (#269), version 1 of `fixture.greeter`, with fixed behaviour, so the conformance suite can install it
+//! on the server and expect the same answers every time.
 //!
 //! Version 1 greets in English and counts its calls in storage: `GET hello/{name}` answers
 //! `{"greeting":"Hello, <name>","version":1,"calls":<n>}`, `GET slow` answers `"finished by version 1"` after a
@@ -27,7 +27,7 @@ impl Greeter {
                 })))
             })
             .get("slow", Access::Reader, |_, _| {
-                // Kotlin's twin waits 1.5 s. A component can't sleep: the only sleep is the test-only `testing`
+                // It waits about 1.5 s. A component can't sleep: the only sleep is the test-only `testing`
                 // import, which a production server refuses, and this fixture must install on one for the comparison.
                 // So it waits on the server's clock until it has moved two seconds on, one to two seconds.
                 let until = clock::now_seconds() + 2;
@@ -37,7 +37,7 @@ impl Greeter {
     }
 }
 
-/// Adds one to the number stored under `key` and returns it, as Kotlin's `toInt() + 1` does.
+/// Adds one to the number stored under `key` and returns it, as a whole number.
 fn count(key: &str) -> Result<i64, String> {
     let next = match storage::get(key) {
         Some(stored) => stored.parse::<i32>().map_err(|e| format!("{e}"))? + 1,
@@ -63,7 +63,7 @@ impl Plugin for Greeter {
         Ok((view == "greeting").then(|| ViewNode::section("Greeter", vec![ViewNode::text("Hello from version 1")])))
     }
 
-    /// Kotlin's default: the view as it is now.
+    /// The default: the view as it is now.
     fn act(&self, view: &str, action: ViewAction) -> Result<Option<ViewNode>, String> {
         self.render(view, action.request)
     }

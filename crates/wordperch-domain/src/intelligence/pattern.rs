@@ -1,8 +1,8 @@
-//! A small backtracking matcher with the semantics of the Java regular expressions Kotlin's `Regex` compiles, over
-//! UTF-16 code units: ordered alternation, greedy repetition that gives back one step at a time, captures, Java's
-//! `\b`, `^` without `MULTILINE`, and one-class look-arounds as `Pattern` reads them (a look-behind looks one unit
-//! back). Kotlin always adds `UNICODE_CASE`, so a case-insensitive literal matches as `SliceU` does: a unit matches
-//! when the pattern's folded unit equals it or its fold, `toLowerCase(toUpperCase(c))`.
+//! A small backtracking matcher with the semantics of `java.util.regex.Pattern`, over UTF-16 code units: ordered
+//! alternation, greedy repetition that gives back one step at a time, captures, Java's `\b`, `^` without
+//! `MULTILINE`, and one-class look-arounds as `Pattern` reads them (a look-behind looks one unit back).
+//! Case-insensitive matching always has `UNICODE_CASE`, so a case-insensitive literal matches as `SliceU` does: a
+//! unit matches when the pattern's folded unit equals it or its fold, `toLowerCase(toUpperCase(c))`.
 //!
 //! Patterns are built in code ([`P`]), not parsed: each one says which Java pattern it stands for.
 
@@ -105,9 +105,9 @@ type Next<'k> = &'k mut dyn FnMut(usize, &mut Groups) -> bool;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Case {
     Exact,
-    /// `(?i)` written in the pattern: ASCII letters only, as Kotlin's one-argument `Regex` compiles it.
+    /// `(?i)` written in the pattern: ASCII letters only, as `Pattern.compile` with no flags reads it.
     Ascii,
-    /// `RegexOption.IGNORE_CASE`, to which Kotlin adds `UNICODE_CASE`.
+    /// `CASE_INSENSITIVE | UNICODE_CASE`.
     Unicode,
 }
 
@@ -147,7 +147,7 @@ pub(crate) fn fold(unit: u16) -> u16 {
     })
 }
 
-/// Kotlin's `Char.equals(other, ignoreCase = true)`.
+/// Two units equal ignoring case: equal, or equal upper-cased, or equal lower-cased after that.
 pub(crate) fn same_ignoring_case(a: u16, b: u16) -> bool {
     if a == b {
         return true;
@@ -160,7 +160,7 @@ pub(crate) fn same_ignoring_case(a: u16, b: u16) -> bool {
     ua == ub || low(ua) == low(ub)
 }
 
-/// Kotlin's `indexOf(other, from, ignoreCase = true)`.
+/// The first index from `from` where `other` starts, units compared by [`same_ignoring_case`].
 pub(crate) fn index_ignoring_case(text: &[u16], other: &[u16], from: usize) -> Option<usize> {
     if other.len() > text.len() {
         return None;
@@ -173,7 +173,7 @@ pub(crate) fn index_ignoring_case(text: &[u16], other: &[u16], from: usize) -> O
     })
 }
 
-/// Kotlin's `contains(other, ignoreCase = true)`.
+/// Whether `other` is in `text`, units compared by [`same_ignoring_case`].
 pub(crate) fn contains_ignoring_case(text: &[u16], other: &[u16]) -> bool {
     index_ignoring_case(text, other, 0).is_some()
 }

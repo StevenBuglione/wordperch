@@ -1,4 +1,4 @@
-//! `Comic.comicInfo`: what a `ComicInfo.xml` says, read by Xerces with namespaces off and no DTD. Anything that
+//! What a `ComicInfo.xml` says, read by Xerces with namespaces off and no DTD. Anything that
 //! can't be parsed gives no information rather than refusing the comic.
 
 use serde::{Deserialize, Serialize};
@@ -29,7 +29,7 @@ fn field(xml: &Xml<'_, '_>, name: &str) -> Option<String> {
     ((1..=256).contains(&length) && !text.chars().any(utf16::is_iso_control)).then(|| text.to_owned())
 }
 
-/// `Comic.comicInfo(bytes)`.
+/// What `bytes`, a `ComicInfo.xml`, says.
 pub fn comic_info(bytes: &[u8]) -> ComicInfo {
     xml::with_document_without_namespaces(bytes, |xml| ComicInfo {
         series: field(xml, "Series"),

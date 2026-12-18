@@ -94,8 +94,8 @@ impl Contributions {
     }
 }
 
-/// Why the server would refuse these contributions from a plugin with this manifest, in the words of Kotlin's
-/// `PluginContext.contribute`; empty when it would accept them. The server grants a plugin exactly the permissions
+/// Why the server would refuse these contributions from a plugin with this manifest, in the server's own words;
+/// empty when it would accept them. The server grants a plugin exactly the permissions
 /// its manifest asks for.
 pub fn contribution_problems(manifest: &Manifest, contributions: &Contributions) -> Vec<String> {
     let mut problems = Vec::new();

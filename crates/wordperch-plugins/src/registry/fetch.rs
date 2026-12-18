@@ -14,7 +14,7 @@ use super::{FORMAT, Failure};
 pub(super) const MAX_INDEX: u64 = 1024 * 1024;
 /// The most packages an index may list.
 const MAX_ENTRIES: usize = 500;
-/// What a registry is asked for. Kotlin asked for `application/java-archive`; packages are components now.
+/// What a registry is asked for: its index, or a package, which is a WebAssembly component.
 const ACCEPT: &str = "application/json, application/wasm";
 
 /// The registry client, and whether plain HTTP to loopback is allowed (tests only).
@@ -57,7 +57,7 @@ impl Fetcher {
     pub(super) async fn index(&self, url: &str) -> Result<RegistryIndex, Failure> {
         let bytes = self.fetch(url, MAX_INDEX).await?;
         let refuse = |detail: &str| Failure::new("invalid_registry_index", 502, detail);
-        // Kotlin decodes the bytes as UTF-8, replacing what isn't, before it parses them.
+        // The bytes are decoded as UTF-8, replacing what isn't, before they are parsed.
         let index: RegistryIndex = serde_json::from_str(&String::from_utf8_lossy(&bytes))
             .map_err(|_| refuse("The registry's index isn't readable."))?;
         if index.format != FORMAT {

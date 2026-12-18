@@ -1,6 +1,5 @@
-//! Readers' automations (Kotlin `automation/Automations.kt` and the storage half of `AutomationService.kt`): what a
-//! reader set up, the events waiting for each automation, and what came of each delivery. The statements are
-//! Kotlin's, so either process reads what the other wrote.
+//! Readers' automations, as stored: what a reader set up, the events waiting for each automation, and what came of
+//! each delivery.
 
 use std::path::PathBuf;
 
@@ -16,7 +15,7 @@ pub const READWISE: &str = "readwise";
 /// A plugin's hook, delivered by the server's own plugin host (M9, [`crate::hooks`]).
 pub const HOOK: &str = "hook";
 
-/// Every event a reader can automate, in the order Settings lists them (`ReaderEvents.KINDS`).
+/// Every event a reader can automate, in the order Settings lists them.
 pub const KINDS: [&str; 6] = [
     "book.finished",
     "chapter.completed",
@@ -42,7 +41,7 @@ pub struct Options {
 }
 
 impl Options {
-    /// As Kotlin's `Main.kt` reads `WORDPERCH_AUTOMATION_*`.
+    /// From the `WORDPERCH_AUTOMATION_*` settings.
     pub fn read(var: &impl Fn(&str) -> Option<String>) -> Self {
         let set = |name: &str| var(name).filter(|v| !utf16::is_blank(v));
         Self {
@@ -163,7 +162,7 @@ pub struct TestResult {
 }
 
 /// `AutomationTarget`: something a reader can automate on this server, whether it is available here and why not.
-/// Every field is written, as Ktor's JSON writes defaults and nulls.
+/// Every field is written, defaults and nulls included.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Target {
     pub target: String,
@@ -218,7 +217,7 @@ impl Outcome {
         }
     }
 
-    /// The state a reader sees (`AutomationService.state`).
+    /// The state a reader sees.
     pub fn state(&self) -> &'static str {
         match self {
             Self::Delivered(_) => "delivered",
@@ -229,7 +228,7 @@ impl Outcome {
     }
 }
 
-/// A JSON primitive's content, as Kotlin's `jsonPrimitive.content` reads it.
+/// A JSON primitive's content: a string's text, or a number's or a boolean's literal.
 pub fn primitive(value: &Value) -> Option<String> {
     match value {
         Value::String(s) => Some(s.clone()),
@@ -266,7 +265,7 @@ fn kind_order(kind: &str) -> i64 {
         .map_or(-1, |i| i64::try_from(i).unwrap_or(i64::MAX))
 }
 
-/// `Automations.record`.
+/// The automation `id`, whoever it belongs to.
 pub fn record(db: &Connection, id: &str) -> Result<Option<Record>> {
     let row = db
         .query_row(
@@ -299,14 +298,14 @@ pub fn record(db: &Connection, id: &str) -> Result<Option<Record>> {
     }))
 }
 
-/// `Automations.own`: another reader's automation is as missing as one that never existed.
+/// The automation `id` of `principal`: another reader's automation is as missing as one that never existed.
 pub fn own(db: &Connection, principal: &str, id: &str) -> Result<Record> {
     record(db, id)?
         .filter(|r| r.principal == principal)
         .ok_or(Error::Failure("automation_not_found"))
 }
 
-/// `Automations.list`.
+/// Every automation of `principal`, as Settings lists them.
 pub fn list(db: &Connection, principal: &str) -> Result<Vec<View>> {
     let mut statement = db.prepare(
         "SELECT a.id, a.target, a.label, a.events, a.config, a.paused, a.created_at, a.last_state, a.last_at, a.last_detail,
@@ -348,7 +347,7 @@ pub fn list(db: &Connection, principal: &str) -> Result<Vec<View>> {
     Ok(out)
 }
 
-/// `Automations.view`.
+/// One automation of `principal`, as Settings shows it.
 pub fn view(db: &Connection, principal: &str, id: &str) -> Result<View> {
     list(db, principal)?
         .into_iter()
@@ -356,8 +355,9 @@ pub fn view(db: &Connection, principal: &str, id: &str) -> Result<View> {
         .ok_or(Error::Failure("automation_not_found"))
 }
 
-/// The targets built into the server, as `AutomationService.offered` lists them before plugin hooks: Markdown when the
-/// owner set an export folder, the others once the key store is ready (always, here: Rust answers only then).
+/// The events each target built into the server takes. The targets are offered before plugin hooks: Markdown when
+/// the owner set an export folder, the others once the key store is ready (always, here: the server answers only
+/// then).
 pub fn built_in_events(target: &str) -> Option<&'static [&'static str]> {
     match target {
         MARKDOWN | WEBHOOK => Some(&KINDS),
@@ -366,8 +366,8 @@ pub fn built_in_events(target: &str) -> Option<&'static [&'static str]> {
     }
 }
 
-/// The targets built into the server, as `AutomationService.offered` lists them before plugin hooks: Markdown when the
-/// owner set an export folder, the others once the installation key is ready (`vault_ready`).
+/// The targets built into the server, listed before plugin hooks: Markdown when the owner set an export folder, the
+/// others once the installation key is ready (`vault_ready`).
 pub fn built_in_targets(options: &Options, vault_ready: bool) -> Vec<Target> {
     let target = |target: &str, label: &str, events: &[&str], available: bool, reason: Option<&str>| Target {
         target: target.to_owned(),
@@ -424,7 +424,7 @@ fn chosen(requested: &[String], allowed: &[&str]) -> Result<Vec<String>> {
     Ok(out)
 }
 
-/// A Markdown folder inside the reader's own (`Automations.FOLDER`, and never `..`).
+/// A Markdown folder inside the reader's own (never `..`).
 fn folder(input: Option<&str>) -> Result<String> {
     let refused = Error::Failure("invalid_automation");
     let folder = utf16::trim(input.ok_or(Error::Failure("invalid_automation"))?);
@@ -437,7 +437,7 @@ fn folder(input: Option<&str>) -> Result<String> {
     Ok(folder.to_owned())
 }
 
-/// `WebhookTarget.checkForm`: an absolute https address (http only when the owner allows the home network), with no
+/// A webhook's address: an absolute https address (http only when the owner allows the home network), with no
 /// credentials or fragment. The address as stored: trimmed, otherwise as written.
 pub fn webhook_form(url: &str, allow_private: bool) -> Result<wordperch_accounts::identity::ServerUri<'_>> {
     let refused = Error::Failure("invalid_automation");
@@ -452,7 +452,7 @@ pub fn webhook_form(url: &str, allow_private: bool) -> Result<wordperch_accounts
     Ok(uri)
 }
 
-/// `Automations.create`: checks `input` against what the server offers and writes the automation. `hooks` are the
+/// Checks `input` against what the server offers and writes the automation. `hooks` are the
 /// hook targets offered to the reader ([`crate::hooks::targets`]). The caller seals a Readwise token or a webhook's
 /// new secret in the same transaction.
 pub fn create(
@@ -489,7 +489,7 @@ pub fn create(
     let mut settings = Map::new();
     match input.target.as_str() {
         HOOK => {
-            // The offer's own names, in Kotlin's order: plugin, then hook.
+            // The offer's own names, plugin first, then hook.
             let offer = offer.ok_or(Error::Failure("invalid_automation"))?;
             settings.insert("plugin".into(), Value::String(offer.plugin.clone().unwrap_or_default()));
             settings.insert("hook".into(), Value::String(offer.hook.clone().unwrap_or_default()));
@@ -525,7 +525,7 @@ pub fn create(
     own(db, principal, &id)
 }
 
-/// The associated data a secret is sealed with (`AutomationService.context`).
+/// The associated data a secret is sealed with.
 fn context(record: &Record) -> String {
     format!("wordperch.automation-secret/v1/{}/{}", record.principal, record.id)
 }
@@ -550,7 +550,7 @@ pub fn secret(db: &Connection, aead: &wordperch_crypto::tink::Aead, record: &Rec
         .map(|plain| String::from_utf8_lossy(&plain).into_owned()))
 }
 
-/// A Readwise token as `AutomationService.create` keeps it: trimmed, at most 400 characters, no control characters.
+/// A Readwise token as it is kept: trimmed, at most 400 characters, no control characters.
 pub fn readwise_token(token: Option<&str>) -> Result<String> {
     let token = utf16::trim(token.unwrap_or_default());
     if utf16::utf16_len(token) > 400 || token.chars().any(utf16::is_iso_control) {
@@ -559,8 +559,8 @@ pub fn readwise_token(token: Option<&str>) -> Result<String> {
     Ok(token.to_owned())
 }
 
-/// `Automations.change`. A hook's events are checked against what its hook takes now when it is offered (`hooks`),
-/// else against those the automation already has.
+/// Applies `change` to `record`. A hook's events are checked against what its hook takes now when it is offered
+/// (`hooks`), else against those the automation already has.
 pub fn change(db: &Connection, record: &Record, change: &Change, hooks: &[Target], now: i64) -> Result<()> {
     let name = change
         .label
@@ -609,7 +609,7 @@ pub fn change(db: &Connection, record: &Record, change: &Change, hooks: &[Target
     Ok(())
 }
 
-/// `Automations.delete`: the automation and everything it still had to send.
+/// Deletes the automation and everything it still had to send.
 pub fn delete(db: &Connection, principal: &str, id: &str) -> Result<()> {
     own(db, principal, id)?;
     db.execute("DELETE FROM automation_delivery WHERE automation_id=?", [id])?;
@@ -617,7 +617,7 @@ pub fn delete(db: &Connection, principal: &str, id: &str) -> Result<()> {
     drop_delivered_events(db)
 }
 
-/// `Automations.retry`: failed deliveries back in the queue, in their order, to try now.
+/// Puts failed deliveries back in the queue, in their order, to try now.
 pub fn retry(db: &Connection, principal: &str, id: &str, now: i64) -> Result<()> {
     own(db, principal, id)?;
     db.execute(
@@ -627,7 +627,7 @@ pub fn retry(db: &Connection, principal: &str, id: &str, now: i64) -> Result<()>
     Ok(())
 }
 
-/// `Automations.deliveries`: the latest 50, newest first.
+/// The automation's latest 50 deliveries, newest first.
 pub fn deliveries(db: &Connection, principal: &str, id: &str) -> Result<Vec<Delivery>> {
     own(db, principal, id)?;
     let mut statement = db.prepare(
@@ -656,7 +656,7 @@ pub fn deliveries(db: &Connection, principal: &str, id: &str) -> Result<Vec<Deli
     Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
-/// `Automations.dropDeliveredEvents`.
+/// Deletes the events no delivery still holds.
 pub fn drop_delivered_events(db: &Connection) -> Result<()> {
     db.execute(
         "DELETE FROM automation_event WHERE NOT EXISTS (SELECT 1 FROM automation_delivery d WHERE d.event_id=automation_event.id)",
@@ -665,7 +665,7 @@ pub fn drop_delivered_events(db: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// `Automations.prune`: the newest 100 finished deliveries of each automation are kept.
+/// Prunes deliveries: the newest 100 finished deliveries of each automation are kept.
 pub fn prune(db: &Connection) -> Result<()> {
     db.execute(
         "DELETE FROM automation_delivery WHERE state<>'pending' AND seq NOT IN (
@@ -685,7 +685,7 @@ pub struct Due {
     pub attempts: i64,
 }
 
-/// The next waiting event of each automation that is due, oldest first (`AutomationService.round`). Plugin hooks are
+/// The next waiting event of each automation that is due, oldest first. Plugin hooks are
 /// included only with `hooks`, which the server's round always passes.
 pub fn due(db: &Connection, now: i64, limit: i64, hooks: bool) -> Result<Vec<Due>> {
     let others = if hooks { "" } else { "AND a.target<>'hook'" };
@@ -748,14 +748,14 @@ pub fn event_row(db: &Connection, id: &str) -> Result<Option<EventRow>> {
 }
 
 /// 30 seconds, doubling to six hours, with up to a quarter more at random (`jitter` in `[0, 0.25)`); a longer
-/// `Retry-After` wins, up to a day (`AutomationService.backoff`).
+/// `Retry-After` wins, up to a day.
 pub fn backoff(attempts: i64, retry_after: Option<i64>, jitter: f64) -> i64 {
     let shift = (attempts - 1).clamp(0, 20);
     let base = (30_i64 << shift).min(6 * 3600);
     #[expect(
         clippy::cast_precision_loss,
         clippy::cast_possible_truncation,
-        reason = "Kotlin's toLong of a double"
+        reason = "a double's whole part, saturating"
     )]
     let jittered = base + (base as f64 * jitter) as i64;
     jittered.max(retry_after.unwrap_or(0).min(24 * 3600))
@@ -772,7 +772,7 @@ pub fn jitter() -> f64 {
     unit * 0.25
 }
 
-/// Keeps what one delivery came to (`AutomationService.record`).
+/// Keeps what one delivery came to.
 pub fn finish(db: &Connection, item: &Due, outcome: &Outcome, now: i64, jitter: f64) -> Result<()> {
     let attempts = item.attempts + 1;
     let (state, next) = match outcome {
@@ -820,7 +820,7 @@ mod tests {
     }
 
     #[test]
-    fn built_in_targets_are_written_as_kotlins_list_writes_them() {
+    fn built_in_targets_are_written_in_the_offered_order() {
         let none = Options::read(&|_| None);
         let targets = serde_json::to_value(built_in_targets(&none, false)).unwrap();
         assert_eq!(
@@ -846,7 +846,7 @@ mod tests {
     }
 
     #[test]
-    fn labels_events_and_folders_are_checked_as_kotlin_checks_them() {
+    fn labels_events_and_folders_are_checked() {
         assert_eq!(label("  Book club ").unwrap(), "Book club");
         assert!(label(" ").is_err());
         assert!(label(&"x".repeat(61)).is_err());

@@ -1,11 +1,11 @@
 //! PDFs as WordPerch reads them, `wp-pdf-text-2` (#124, #266): chapters, pages, words and drawn pages.
 //!
-//! The Kotlin server reads PDFs with `PDFBox` as `wp-pdf-text-1` (`content/Pdf.kt`). Rust reads them with pdfium, in
+//! Earlier PDF editions were read with `PDFBox` as `wp-pdf-text-1`. They are now read with pdfium, in
 //! the helper process ([`crate::helper`]), because pdfium is C++ that reads whatever a library holds. pdfium can't
 //! give `PDFBox`'s text character for character, so this is a new text version; the edition map carries a reader's
 //! notes and places from a book's `-1` edition to its `-2` edition, as for any new edition of a book.
 //!
-//! What stays exactly as Kotlin has it, so that carrying is easy and the reader sees the same book:
+//! What stays exactly as in `-1` editions, so that carrying is easy and the reader sees the same book:
 //! - the chapter plan: one chapter per top-level outline entry (and the pages before the first), or groups of
 //!   [`PAGES_PER_GROUP`] pages; the same hrefs (`pdf-pages-0002-0003`), so a note keeps its chapter;
 //! - how a page's text becomes paragraphs (running page numbers dropped, words broken at a line's end hyphen joined,
@@ -16,7 +16,7 @@
 //! What differs is how a page's characters become lines and words ([`strip`], a port of `PDFBox`'s stripper onto
 //! pdfium's characters). The helper runs that port next to pdfium and sends back each page's text; everything else
 //! here is pure and runs in the server. `tests/vectors.rs` checks it on recorded pdfium output and measures how many
-//! notes and places carry over from the Kotlin vectors' `-1` text.
+//! notes and places carry over from the recorded `-1` text.
 
 pub mod standard;
 pub mod strip;
@@ -34,9 +34,9 @@ pub use strip::{PARAGRAPH, WordBox, WordLine};
 
 /// The text version of a PDF edition read here.
 pub const TEXT_VERSION: &str = "wp-pdf-text-2";
-/// The text version the Kotlin server gives PDF editions; their files are `layout-1.json` and `words-<n>-1.json`.
-pub const KOTLIN_TEXT_VERSION: &str = "wp-pdf-text-1";
-/// The layout file of a `-2` edition, in `pages/<sha>/`, beside Kotlin's `layout-1.json`.
+/// The text version of PDF editions read with `PDFBox`; their files are `layout-1.json` and `words-<n>-1.json`.
+pub const PDFBOX_TEXT_VERSION: &str = "wp-pdf-text-1";
+/// The layout file of a `-2` edition, in `pages/<sha>/`, beside a `-1` edition's `layout-1.json`.
 pub const LAYOUT_FILE: &str = "layout-2.json";
 /// The most characters of reading text a PDF may have (`MAX_PDF_TEXT`).
 pub const MAX_TEXT: usize = 8 * 1024 * 1024;
@@ -52,12 +52,12 @@ pub const PAGE_WIDTHS: [u32; 5] = [480, 720, 1080, 1440, 2160];
 /// A very tall page is drawn no taller than this (`MAX_PAGE_PIXELS_HIGH`).
 pub const MAX_PAGE_PIXELS_HIGH: f32 = 6480.0;
 
-/// The words file of page `page` (from 1) of a `-2` edition, beside Kotlin's `words-<n>-1.json`.
+/// The words file of page `page` (from 1) of a `-2` edition, beside a `-1` edition's `words-<n>-1.json`.
 pub fn words_file(page: usize) -> String {
     format!("words-{page}-2.json")
 }
 
-/// `Pdf.isPdf`: `%PDF-` somewhere in the first 1024 bytes.
+/// `%PDF-` somewhere in the first 1024 bytes.
 pub fn is_pdf(head: &[u8]) -> bool {
     head[..head.len().min(1024)].windows(5).any(|w| w == b"%PDF-")
 }
@@ -89,7 +89,7 @@ pub struct SourcePage {
 }
 
 impl SourcePage {
-    /// The page as it is shown: its crop box, turned when the page is rotated (`Pdf.size`).
+    /// The page as it is shown: its crop box, turned when the page is rotated.
     pub fn size(&self) -> (f32, f32) {
         if self.rotation.is_multiple_of(180) {
             (self.width, self.height)
@@ -130,7 +130,7 @@ fn clean_title(title: &str) -> Option<String> {
     (!kept.is_empty()).then_some(kept)
 }
 
-/// `Pdf.plan`: chapters from the top-level outline entries that lead to a page, or groups of pages.
+/// Chapters from the top-level outline entries that lead to a page, or groups of pages.
 pub fn plan(outline: &[OutlineEntry], pages: usize) -> Vec<Part> {
     let mut starts: BTreeMap<usize, Option<String>> = BTreeMap::new();
     for entry in outline.iter().take(MAX_OUTLINE) {
@@ -171,7 +171,7 @@ pub fn plan(outline: &[OutlineEntry], pages: usize) -> Vec<Part> {
     parts
 }
 
-/// The running page number `Pdf.kt` drops: `(?i)^(page\s+)?(\d{1,5}|[ivxlcdm]{1,7})(\s+of\s+\d{1,5})?$`.
+/// The running page number a page's text drops: `(?i)^(page\s+)?(\d{1,5}|[ivxlcdm]{1,7})(\s+of\s+\d{1,5})?$`.
 pub fn is_page_number(line: &str) -> bool {
     fn spaces(s: &str) -> (usize, &str) {
         let rest = s.trim_start_matches(crate::java::text::is_regex_space);
@@ -218,7 +218,7 @@ fn lone(line: Option<&String>) -> bool {
     line.is_some_and(|l| is_page_number(utf16::trim(&l.replace(PARAGRAPH, " "))))
 }
 
-/// `Pdf.paragraphs`: one page's paragraphs from the stripper's text for it.
+/// One page's paragraphs from the stripper's text for it.
 pub fn paragraphs(page_text: &str) -> Vec<String> {
     let mut kept: Vec<String> = page_text
         .split('\n')
@@ -270,7 +270,7 @@ pub fn paragraphs(page_text: &str) -> Vec<String> {
 }
 
 /// "light-" then "house": a letter and a hyphen end the text so far, and the next line starts with a lower-case
-/// letter (both checked on UTF-16 units, as Kotlin's `Char`s).
+/// letter (both checked on UTF-16 units).
 fn broken_word(text: &str, line: &str) -> bool {
     let units: Vec<u16> = text.encode_utf16().collect();
     let n = units.len();
@@ -285,7 +285,7 @@ fn broken_word(text: &str, line: &str) -> bool {
             .is_some_and(char::is_lowercase)
 }
 
-/// Kotlin's `String.equals(other, ignoreCase = true)` on UTF-16 units.
+/// `String.equalsIgnoreCase` on UTF-16 units: equal after upper-casing, or after lower-casing, each unit.
 fn equals_ignore_case(a: &[u16], b: &[u16]) -> bool {
     use crate::java::chars::{to_lower, to_upper};
     a.len() == b.len()
@@ -299,7 +299,7 @@ fn starts_with_ignore_case(text: &[u16], prefix: &[u16]) -> bool {
     text.len() >= prefix.len() && equals_ignore_case(&text[..prefix.len()], prefix)
 }
 
-/// `Pdf.withTitle`: the chapter's paragraphs with its outline title first, unless the page begins with it, and how
+/// The chapter's paragraphs with its outline title first, unless the page begins with it, and how
 /// many paragraphs that put in front.
 fn with_title(blocks: Vec<String>, title: Option<&str>) -> (Vec<String>, usize) {
     let Some(title) = title else {
@@ -335,7 +335,7 @@ pub struct Chapter {
     pub words: Vec<usize>,
 }
 
-/// `Pdf.chapter`, from the stripper's text of each of the part's pages.
+/// A chapter, from the stripper's text of each of the part's pages.
 pub fn chapter<'a>(pages: impl IntoIterator<Item = &'a str>, title: Option<&str>) -> Chapter {
     let mut raw: Vec<String> = Vec::new();
     let mut first_block = Vec::new();
@@ -374,7 +374,7 @@ pub fn chapter<'a>(pages: impl IntoIterator<Item = &'a str>, title: Option<&str>
     Chapter { text, starts, words }
 }
 
-/// Why a PDF can't be read, as the reader is told (`ReaderFailure` codes).
+/// Why a PDF can't be read, as the reader is told (the reader API's failure codes).
 #[derive(Debug, thiserror::Error)]
 pub enum PdfError {
     /// `invalid_pdf`, `unsupported_pdf_encryption`, `pdf_text_limit` or `page_not_found`.
@@ -416,7 +416,7 @@ pub struct Layout {
 }
 
 impl Layout {
-    /// The layout file's JSON, as kotlinx writes `PdfLayout` (floats as JDK 17 writes them, defaults left out).
+    /// The layout file's JSON (`PdfLayout`; floats as JDK 17's `Float.toString` writes them, defaults left out).
     pub fn to_json(&self) -> String {
         let widths: Vec<String> = PAGE_WIDTHS.iter().map(u32::to_string).collect();
         let pages: Vec<String> = self
@@ -474,7 +474,7 @@ impl Metadata {
         }
     }
 
-    /// `edition_metadata.fields` as Kotlin stores it.
+    /// `edition_metadata.fields` as stored.
     pub fn to_json(&self) -> String {
         serde_json::to_string(self).unwrap_or_default()
     }
@@ -498,7 +498,7 @@ pub struct PdfBook {
 }
 
 impl PdfBook {
-    /// `Pdf.markup`: an outline chapter's heading is its title, which its text begins with. Other chapters, and
+    /// An outline chapter's heading is its title, which its text begins with. Other chapters, and
     /// every page of a scan, have no markup.
     pub fn markup_json(&self, href: &str) -> String {
         let marks = self
@@ -524,7 +524,7 @@ fn letters(text: &str) -> i64 {
     i64::try_from(count).unwrap_or(i64::MAX)
 }
 
-/// `Pdf.extract`: the reading text and pages of a PDF from the text of every page.
+/// The reading text and pages of a PDF from the text of every page.
 pub fn build(source: &PdfSource) -> Result<PdfBook, PdfError> {
     let count = source.pages.len();
     if count == 0 {
@@ -621,7 +621,7 @@ pub struct PdfWords {
 }
 
 impl PdfWords {
-    /// The words file's JSON, as kotlinx writes `PdfWords`.
+    /// The words file's JSON (`PdfWords`).
     pub fn to_json(&self) -> String {
         let words: Vec<String> = self
             .words
@@ -647,11 +647,11 @@ impl PdfWords {
     }
 }
 
-/// `Pdf.round`: clamped to 0..1, then cut to four decimals.
+/// Clamped to 0..1, then cut to four decimals.
 #[allow(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
-    reason = "Kotlin's Float.toInt(), which truncates toward zero, and back"
+    reason = "a 32-bit float cut to an integer, toward zero, and back"
 )]
 fn round(value: f32) -> f32 {
     ((value.clamp(0.0, 1.0) * 10000.0) as i32) as f32 / 10000.0
@@ -668,7 +668,7 @@ fn index_of(text: &[u16], needle: &[u16], from: usize) -> Option<usize> {
         .map(|i| i + from)
 }
 
-/// `Pdf.pageWords`: a page's printed words found in its chapter's text in reading order, a short way ahead of the
+/// A page's printed words found in its chapter's text in reading order, a short way ahead of the
 /// last one each time, so a running header the text left out is skipped.
 pub fn page_words(page: &SourcePage, lines: &[WordLine], text: &str, from: usize) -> Vec<PdfWord> {
     let (page_w, page_h) = page.size();
@@ -722,7 +722,7 @@ pub fn page_words(page: &SourcePage, lines: &[WordLine], text: &str, from: usize
     found
 }
 
-/// `Pdf.words`: the words on every page of the chapter page `page` (from 0) is in, by page, from a source that
+/// The words on every page of the chapter page `page` (from 0) is in, by page, from a source that
 /// has the text and lines of those pages ([`Job::PdfWords`]).
 pub fn words(source: &PdfSource, page: usize) -> Result<BTreeMap<usize, PdfWords>, PdfError> {
     if page >= source.pages.len() {
@@ -760,7 +760,7 @@ pub struct DrawnPage {
     pub bytes: u64,
 }
 
-/// The pixel size a page is drawn at for `width` (`Pdf.render` with `PDFRenderer.renderImage`): scaled to the
+/// The pixel size a page is drawn at for `width` (`PDFRenderer.renderImage`'s sizing): scaled to the
 /// width, no taller than [`MAX_PAGE_PIXELS_HIGH`], at least one pixel each way.
 #[allow(
     clippy::cast_possible_truncation,
@@ -794,7 +794,7 @@ fn unexpected() -> PdfError {
     PdfError::refused("invalid_pdf")
 }
 
-/// Reads a PDF through the helper: what preparing it stores (`Pdf.read`).
+/// Reads a PDF through the helper: what preparing it stores.
 pub fn read(helper: &Helper, path: &Path) -> Result<PdfBook, PdfError> {
     match reply(helper.run(Job::PdfRead { path: path.to_owned() }))? {
         JobResult::Pdf(source) => build(&source),
@@ -802,7 +802,7 @@ pub fn read(helper: &Helper, path: &Path) -> Result<PdfBook, PdfError> {
     }
 }
 
-/// The words on every page of the chapter page `page` (from 0) is in (`Pdf.words`).
+/// The words on every page of the chapter page `page` (from 0) is in.
 pub fn read_words(helper: &Helper, path: &Path, page: usize) -> Result<BTreeMap<usize, PdfWords>, PdfError> {
     let page_index = u32::try_from(page).map_err(|_| PdfError::refused("page_not_found"))?;
     match reply(helper.run(Job::PdfWords {
@@ -814,7 +814,7 @@ pub fn read_words(helper: &Helper, path: &Path, page: usize) -> Result<BTreeMap<
     }
 }
 
-/// Draws page `page` (from 0) `width` pixels wide into `output` (`Pdf.render`): a PNG for a text PDF, a JPEG at
+/// Draws page `page` (from 0) `width` pixels wide into `output`: a PNG for a text PDF, a JPEG at
 /// quality 0.85 for a scan.
 pub fn render(
     helper: &Helper,

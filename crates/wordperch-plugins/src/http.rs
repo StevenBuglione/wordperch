@@ -1,6 +1,6 @@
 //! Outbound HTTP for plugins: the host's rules, checked before anything is sent, and the [`PluginHttp`] seam that sends.
 //!
-//! The rules are Kotlin's `PluginContextImpl.http`: https only (plain http to 127.0.0.1 or localhost only when a test
+//! The rules: https only (plain http to 127.0.0.1 or localhost only when a test
 //! built the host so), no credentials in the address, the host must match one of the plugin's `network:<host>` grants
 //! (`*.example.org` matches any subdomain), at most 1 MiB sent and 4 MiB received, a 10 s connect and 30 s request
 //! limit, no redirects, and `User-Agent: WordPerch-plugin/<id>`. [`Reqwest`] sends in production; tests give the host
@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use crate::manifest::{NETWORK_PREFIX, length};
 
-/// At most this much is sent (Kotlin's `MAX_SENT`, counted in characters).
+/// At most this much is sent (counted in characters).
 pub const MAX_SENT: usize = 1024 * 1024;
 /// At most this much is received.
 pub const MAX_BODY: usize = 4 * 1024 * 1024;
@@ -139,7 +139,7 @@ pub fn allow(
     })
 }
 
-/// Sends with reqwest and rustls: Mozilla's roots, no redirects, no proxy, Kotlin's time limits.
+/// Sends with reqwest and rustls: Mozilla's roots, no redirects, no proxy, and the time limits above.
 #[derive(Debug, Clone)]
 pub struct Reqwest {
     client: reqwest::Client,
@@ -290,7 +290,7 @@ mod tests {
     }
 
     #[test]
-    fn the_rules_are_kotlins() {
+    fn the_rules_hold() {
         let network = ["network:upstream.example", "network:*.example.org"];
         assert!(check("https://upstream.example/a?b=c", &network, false).is_ok());
         assert!(check("https://api.example.org/", &network, false).is_ok());

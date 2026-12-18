@@ -1,4 +1,4 @@
-//! The queue on the real schema, as Kotlin's `JobsTest` checks it: the owner's list and its actions, reordering,
+//! The queue on the real schema: the owner's list and its actions, reordering,
 //! pausing, cancelling a run in progress, failures and their advice, a reader's list, the estimate, the queue's
 //! window and pruning; and the backup job.
 #![allow(
@@ -111,7 +111,7 @@ fn pausing_and_cancelling_a_run_stops_it_at_its_next_report() {
     submit(&store, "a", "pdf_pages", "a", None, 100);
     let run = claim(&store, "pdf_pages", "token", 200);
     assert_eq!(job(&store, "a", ALL, 1_000).actions, ["pause", "cancel"]);
-    // The queue has no `pdf_pages` kind until the server serves a library, as in Kotlin: nothing to pause then.
+    // The queue has no `pdf_pages` kind until the server serves a library: nothing to pause then.
     assert_eq!(job(&store, "a", NO_LIBRARY, 1_000).actions, ["cancel"]);
     assert_eq!(act(&store, "a", Action::Pause, NO_LIBRARY), Controlled::Unavailable);
     assert_eq!(act(&store, "a", Action::Pause, ALL), Controlled::Done { stop: true });
@@ -170,7 +170,7 @@ fn a_failure_says_what_to_do_and_a_resume_starts_its_attempts_again() {
         assert!(failed.advice.as_deref().unwrap().starts_with(advice), "{failed:?}");
         assert_eq!(failed.actions, ["resume", "cancel"]);
     }
-    // Without a library Kotlin has no catalogue kind, so the advice is the shared one.
+    // Without a library the queue has no catalogue kind, so the advice is the shared one.
     let shared = job(&store, "catalog_sync-upstream_key_rejected", NO_LIBRARY, 1_000);
     assert_eq!(shared.advice.as_deref(), Some(kinds::advice("upstream_key_rejected")));
     assert_eq!(

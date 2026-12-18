@@ -1,5 +1,5 @@
-//! The household Home edition (Kotlin `HomeEditions`, #99): each day's themed rows, from the calendar, the owner's
-//! dates and the library's own genres and tags. Readers' Homes narrow an edition to what each may open.
+//! The household Home edition (#99): each day's themed rows, from the calendar, the owner's dates and the library's own
+//! genres and tags. Readers' Homes narrow an edition to what each may open.
 //!
 //! The household model's part (tagging books, writing titles, combining themes) is retired (D4, #271): an edition
 //! is always the rules' one, and the `ai` setting can't be turned on without a model, which this server never has.
@@ -123,7 +123,7 @@ fn checked(title: &str, starts: Date, ends: Date, words: &[String]) -> Result<(S
         }
     }
     let control = |t: &str| t.chars().any(utf16::is_iso_control);
-    // Kotlin's `||` reaches `starts.plusDays(62)` only past the checks before it, and Java throws past the range.
+    // `starts + 62 days` is reached only past the checks before it, and is an unhandled error past the date range.
     let too_long = || {
         starts
             .plus_or_thrown(62)

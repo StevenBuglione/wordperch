@@ -1,23 +1,22 @@
-//! How AI tasks, threads and their events are written as JSON, in the two ways Kotlin writes them.
+//! How AI tasks, threads and their events are written as JSON, in two encodings.
 //!
-//! A route's reply is written by Ktor's default JSON, which writes every field, a default or `null` included
-//! ([`Mode::Full`]). The task stream (`AI_TASK_EVENTS`) and the JSON columns of `ai_task`, `ai_thread` and
-//! `ai_message` leave out every field equal to its default ([`Mode::Lean`]): `encodeDefaults = false`. Every
-//! nullable field of these types defaults to `null`, so a lean object leaves out its nulls too. Fields keep the order
-//! of Kotlin's constructors; a polymorphic value's `type` comes first.
+//! A route's reply writes every field, a default or `null` included ([`Mode::Full`]). The task stream
+//! (`AI_TASK_EVENTS`) and the JSON columns of `ai_task`, `ai_thread` and `ai_message` leave out every field equal to
+//! its default ([`Mode::Lean`]). Every nullable field of these types defaults to `null`, so a lean object leaves out
+//! its nulls too. Fields keep their declared order; a polymorphic value's `type` comes first.
 
 use serde_json::{Map, Value};
 
-/// Which of Kotlin's two encodings to write.
+/// Which of the two encodings to write.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
-    /// Ktor's `DefaultJson`: every field.
+    /// Every field.
     Full,
-    /// `encodeDefaults = false`: fields equal to their default are left out.
+    /// Fields equal to their default are left out.
     Lean,
 }
 
-/// A value written as Kotlin writes it.
+/// A value written as JSON in either encoding.
 pub trait Wire {
     fn wire(&self, mode: Mode) -> Value;
 }

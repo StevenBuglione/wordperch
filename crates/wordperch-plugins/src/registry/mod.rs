@@ -1,13 +1,12 @@
-//! The owner's plugin registries, their listings, installs from them, and each reader's choice to use what was
-//! approved (Kotlin `PluginRegistries`, #95). Slice 3 of M9 (#269), built before its routes (slice 6).
+//! The owner's plugin registries, their listings, installs from them, and each reader's choice to use what was approved
+//! (#95). Slice 3 of M9 (#269), built before its routes (slice 6).
 //!
-//! A registry is a static index (`wordperch-registry-1`) at an HTTPS address, and the ed25519 keys whose signatures
-//! the owner trusts for it. [`Registries`] reads and writes the same rows as Kotlin (`V63__plugin_registries.sql`), so
-//! either server reads what the other wrote. It needs the plugin host for what is installed and to install: the
-//! [`Host`] trait, which the host implements.
+//! A registry is a static index (`wordperch-registry-1`) at an HTTPS address, and the ed25519 keys whose signatures the
+//! owner trusts for it. [`Registries`] reads and writes the registry tables (`V63__plugin_registries.sql`). It needs
+//! the plugin host for what is installed and to install: the [`Host`] trait, which the host implements.
 //!
 //! Plain HTTP is refused everywhere except to loopback in tests ([`Registries::allowing_loopback_http_for_tests`],
-//! which no setting reaches), as Kotlin's `allowLoopbackHttp`.
+//! which no setting reaches).
 
 mod assess;
 mod fetch;
@@ -88,7 +87,7 @@ impl From<wordperch_store::rusqlite::Error> for Error {
     }
 }
 
-/// An installed plugin as the registry needs it (from Kotlin's `PluginInfo`).
+/// An installed plugin as the registry needs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Installed {
     pub id: String,
@@ -125,7 +124,7 @@ pub struct PackageManifest {
 
 /// What the registry needs from the plugin host.
 pub trait Host: Sync {
-    /// The installed plugin as the host describes it (Kotlin `PluginInfo`), which an install answers with.
+    /// The installed plugin as the host describes it, which an install answers with.
     type Info: Send;
 
     /// Every installed plugin (`host.list()`).

@@ -140,7 +140,7 @@ fn only_an_administrator_learns_which_library_this_is() {
 }
 
 #[test]
-fn listings_page_and_filter_as_kotlins_do() {
+fn listings_page_and_filter_as_the_contract_says() {
     let first = provider().catalog(ADA, 1, 1).unwrap();
     assert_eq!((first.rows.len(), first.has_more), (1, true));
     let row = &first.rows[0];

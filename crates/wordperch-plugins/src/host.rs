@@ -1,9 +1,9 @@
-//! The plugin host: installs, starts, upgrades and stops plugins while the server runs (Kotlin's `PluginHost`).
+//! The plugin host: installs, starts, upgrades and stops plugins while the server runs.
 //!
 //! The plugins folder is the source of truth for what is installed: a `<id>.wasm` copied in is picked up, one replaced
 //! is upgraded, one removed is stopped. The admin operations write the same folder. [`Host::reconcile`] brings the
 //! running set in line with the folder and the owner's decisions in `plugin_installation`; [`Host::watch`] calls it
-//! when the folder changes (a 2 s poll; a file must be unchanged for 750 ms before it is read). A JVM plugin left in
+//! when the folder changes (a 2 s poll; a file must be unchanged for 750 ms before it is read). A Java plugin left in
 //! the folder (`*.jar`) is listed as failed and never opened, unless a WebAssembly plugin has taken its id.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -30,7 +30,7 @@ mod registry;
 pub const SETTLE: Duration = Duration::from_millis(750);
 /// How often [`Host::watch`] looks at the folder.
 pub const POLL: Duration = Duration::from_secs(2);
-/// What a JVM plugin left in the folder is listed with (D3).
+/// What a Java plugin left in the folder is listed with (D3).
 pub const JAVA_PROBLEM: &str = "Built for the Java plugin system. Install its WebAssembly version.";
 
 /// How the host runs plugins.
@@ -187,7 +187,7 @@ enum Kind {
     Jar,
 }
 
-/// Whether a file in the folder is a package (`*.wasm`) or a JVM plugin (`*.jar`), as Kotlin's globs match them.
+/// Whether a file in the folder is a package (`*.wasm`) or a Java plugin (`*.jar`), by its extension.
 fn kind(name: &str) -> Option<Kind> {
     match Path::new(name).extension().and_then(std::ffi::OsStr::to_str) {
         Some("wasm") => Some(Kind::Wasm),
@@ -529,7 +529,7 @@ impl Host {
             .ok_or_else(|| HostError::Invalid("The plugin disappeared during installation.".into()))
     }
 
-    /// Stops and removes a plugin, or a JVM plugin left in the folder. Its settings and storage go too unless
+    /// Stops and removes a plugin, or a Java plugin left in the folder. Its settings and storage go too unless
     /// `keep_data`. `false` when there is no such plugin.
     pub async fn uninstall(&self, id: &str, keep_data: bool) -> Result<bool, HostError> {
         let _changing = self.0.changes.lock().await;

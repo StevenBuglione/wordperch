@@ -1,4 +1,4 @@
-//! `Store::verify` on databases migrated the way Flyway does it, from the embedded files and the Kotlin fixture.
+//! `Store::verify` on migrated databases, from the embedded files and the recorded history (`tests/fixtures/store`).
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers in common/ fail the test the way a test would"
@@ -28,7 +28,7 @@ fn a_fully_migrated_database_passes() {
 }
 
 #[test]
-fn healthy_needs_the_installation_row_the_kotlin_store_inserts() {
+fn healthy_needs_the_installation_row() {
     let dir = tempfile::tempdir().unwrap();
     let path = common::migrated(dir.path(), usize::MAX);
     let store = Store::open(&path).unwrap();
@@ -41,7 +41,7 @@ fn healthy_needs_the_installation_row_the_kotlin_store_inserts() {
 }
 
 #[test]
-fn an_older_database_reports_the_migrations_kotlin_will_apply() {
+fn an_older_database_reports_the_migrations_still_to_apply() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(common::migrated(dir.path(), 40)).unwrap();
     let report = store.verify().unwrap();

@@ -1,6 +1,6 @@
-//! One chapter's reading text and markup: Kotlin's `Epub.chapter`, `normalize` and `resolve` (`content/Epub.kt`).
+//! One chapter's reading text and markup: the chapter's text gathered, normalised and its links resolved.
 //!
-//! Text is gathered in UTF-16 units, as Kotlin's `StringBuilder` holds it, so every offset is a Kotlin offset.
+//! Text is gathered in UTF-16 units, so every offset is a stored offset (UTF-16 units).
 
 use std::collections::HashMap;
 
@@ -12,7 +12,7 @@ use crate::html::{Dom, NodeId};
 use crate::java::text::is_regex_z_or_space;
 use crate::java::uri::url_decode_units;
 
-/// What Kotlin's `chapter` removes before reading (`select(...).remove()`).
+/// The elements a chapter drops before it is read.
 const REMOVED: &[&str] = &[
     "script", "style", "template", "noscript", "svg", "math", "iframe", "object",
 ];
@@ -33,7 +33,7 @@ const BLOCK_TAGS: &[&str] = &[
     "article",
 ];
 
-/// A mark on a chapter's text, offsets in UTF-16 units. Strings are Kotlin's (UTF-16 units).
+/// A mark on a chapter's text, offsets in UTF-16 units. Strings are measured in UTF-16 units.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Mark {
     pub start: usize,
@@ -62,7 +62,7 @@ impl Mark {
     }
 }
 
-/// Markup found in the block being gathered, at raw offsets into it (Kotlin's `Raw`).
+/// Markup found in the block being gathered, at raw offsets into it.
 struct Raw {
     kind: &'static str,
     start: usize,
@@ -133,7 +133,7 @@ struct Walk<'a> {
     epigraph: Option<NodeId>,
     prose: usize,
     at: usize,
-    /// The first failure inside the traversal (Kotlin's exception), which stops the chapter.
+    /// The first failure inside the traversal, which stops the chapter.
     error: Option<Failure>,
 }
 
@@ -319,7 +319,7 @@ impl Walk<'_> {
     }
 }
 
-/// Kotlin's `Char.isWhitespace()` on one UTF-16 unit.
+/// [`utf16::is_whitespace`] on one UTF-16 unit.
 fn is_whitespace_unit(unit: u16) -> bool {
     char::from_u32(u32::from(unit)).is_some_and(utf16::is_whitespace)
 }

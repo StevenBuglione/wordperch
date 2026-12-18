@@ -73,7 +73,7 @@ async fn an_agent_runs_from_its_transcript_and_is_removed() {
         assert_eq!(process.wait().await, 3);
         assert!(stdout.contains("Mara left the key by the river."), "{stdout}");
         assert_eq!(stderr, "synthetic warning\n");
-        // Byte for byte the body Kotlin sends, which the gate checked.
+        // Byte for byte the body the gate checked.
         assert_eq!(
             engine.created()[0].to_string(),
             vector("agent, no network", name).to_string()

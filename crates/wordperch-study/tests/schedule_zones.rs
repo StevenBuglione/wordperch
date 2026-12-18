@@ -1,7 +1,6 @@
-//! Metadata schedules' next runs against the JDK's (`tests/fixtures/time/zones.json`, made by the Kotlin server's
-//! `ZoneVectorsTest`): daily and weekly wall times around each 2025 transition of zones with gaps, overlaps, negative
-//! and half-hour daylight time and a skipped day, then the refusals. None of these zones' rules changed after the
-//! JDK's tzdb 2026b.
+//! Metadata schedules' next runs against the JDK's (`tests/fixtures/time/zones.json`, fixed vectors of `ZoneId.of`
+//! rules): daily and weekly wall times around each 2025 transition of zones with gaps, overlaps, negative and half-hour
+//! daylight time and a skipped day, then the refusals. None of these zones' rules changed after the JDK's tzdb 2026b.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 

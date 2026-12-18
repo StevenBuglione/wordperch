@@ -1,5 +1,5 @@
-//! Every agent program's image plan, in the order the runtime lists them (Kotlin `AgentImages.builtInPlans`):
-//! Claude, Codex, then OpenCode. A program whose plan can't be made is left out, as Kotlin's `mapNotNull` does.
+//! Every agent program's image plan, in the order the runtime lists them: Claude, Codex, then OpenCode. A program whose
+//! plan can't be made is left out.
 
 use wordperch_agents::host::{Env, Hosting, PlanSource};
 use wordperch_agents::runtime::AgentRuntime;

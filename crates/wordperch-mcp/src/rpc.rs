@@ -1,5 +1,5 @@
-//! Kotlin's stateless JSON-RPC over one `POST` (`mcp/Mcp.kt` `handleMcp`, `dispatch`, `dispatchTurn`): the checks in
-//! Kotlin's order, the replies word for word, and the tool call a request asks for, which the caller runs.
+//! Stateless JSON-RPC over one `POST`, for an agent token or a chat turn's token: the checks in a fixed order, the
+//! replies word for word, and the tool call a request asks for, which the caller runs.
 
 use serde_json::json;
 
@@ -18,7 +18,7 @@ const INVALID_REQUEST: i32 = -32_600;
 const METHOD_NOT_FOUND: i32 = -32_601;
 const INVALID_PARAMS: i32 = -32_602;
 
-/// The server's version, as Kotlin's jar names it (`serverVersion`).
+/// The server's version (`serverInfo.version`).
 pub const SERVER_VERSION: &str = include_str!("../../../gradle/wordperch-version.txt");
 
 /// The body of `GET` and `DELETE` (405, `Allow: POST`).
@@ -56,8 +56,8 @@ pub enum Caller {
     Turn,
 }
 
-/// A tool call the caller runs: the request's `id` as kotlinx writes it (or the message of the exception writing it
-/// throws once the tool has run), the tool and its arguments.
+/// A tool call the caller runs: the request's `id` as [`Json::write`] writes it (or the message of the failure
+/// writing it gives once the tool has run), the tool and its arguments.
 #[derive(Debug)]
 pub struct Call {
     pub id: Result<String, String>,
@@ -93,7 +93,7 @@ pub fn answer(id: &str, result: &str) -> String {
     format!(r#"{{"jsonrpc":"2.0","id":{id},"result":{result}}}"#)
 }
 
-/// The reply to a tool call: its result, or Ktor's 500 with the message of the exception writing the `id` threw.
+/// The reply to a tool call: its result, or a plain 500 with the message of the failure writing the `id` gave.
 pub fn answered(call: &Call, result: &str) -> Reply {
     match &call.id {
         Ok(id) => Reply::new(200, answer(id, result)),
@@ -184,7 +184,7 @@ pub fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Cal
         .unwrap_or(&empty);
     match (dispatch(caller, method, params), id) {
         (Ok(Dispatch::Call(tool, arguments)), id) => Outcome::Call(Call { id, tool, arguments }),
-        // Writing the reply throws: Ktor's 500 with the exception's message.
+        // Writing the reply fails: a plain 500 with the failure's message.
         (_, Err(message)) => Outcome::Reply(Reply::new(500, message)),
         (Ok(Dispatch::Result(result)), Ok(id)) => Outcome::Reply(Reply::new(200, answer(&id, &result))),
         (Err((code, message)), Ok(id)) => Outcome::Reply(Reply::new(200, failure(Some(&id), code, &message))),
@@ -248,7 +248,7 @@ pub enum Bad {
     Arguments(String),
 }
 
-/// A tool's arguments, checked as Kotlin's `Arguments` checks them.
+/// A tool's arguments, each checked for its type as it is read.
 #[derive(Debug)]
 pub struct Arguments<'a> {
     values: &'a [(String, Json)],

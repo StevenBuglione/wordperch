@@ -1,13 +1,14 @@
-//! Number and time rules of the JVM the Kotlin server ran on, so both servers write the same text.
+//! Number and time rules WordPerch's formats are written in, as the Java platform (JDK 17) specifies them, so the
+//! server always writes the same text.
 //!
-//! - [`double_to_string`] is `Double.toString`, which kotlinx.serialization writes for a `Double`, with JDK 17's
+//! - [`double_to_string`] is `Double.toString`, the form a `Double` takes in WordPerch's JSON, with JDK 17's
 //!   digits ([`float`]), and [`float::float_to_string`] is `Float.toString`.
 //! - [`zone_of`] is `ZoneId.of`, with regions such as `Europe/Paris` from the system's time-zone database, [`zone`]
 //!   the zone a reader's statistics follow, and [`system_offset`] the offset of `ZoneId.systemDefault()`.
 //! - [`civil`] and [`epoch_day`] convert epoch days as `LocalDate` does.
 //! - [`string_hash`] and [`hash_set_order`] are `String.hashCode` and the order a `HashSet` of strings iterates in.
 //! - [`name_uuid`] is `UUID.nameUUIDFromBytes`: an MD5 name-based (version 3) UUID.
-//! - [`number`] reads numbers as `Double.parseDouble` and Kotlin's `toIntOrNull` do, and [`utf8`] decodes bytes as
+//! - [`number`] reads numbers as `Double.parseDouble` and `Character.digit` do, and [`utf8`] decodes bytes as
 //!   the JDK does when it replaces or reports what isn't UTF-8.
 
 mod bignum;
@@ -18,7 +19,7 @@ mod zone;
 
 pub use zone::{Refusal, Zone, offset, system_offset, zone, zone_of};
 
-/// Java's `Double.toString` as JDK 17 writes it, the JVM both shipped Kotlin servers ran on. See [`float`].
+/// Java's `Double.toString` as JDK 17 writes it. See [`float`].
 pub fn double_to_string(value: f64) -> String {
     float::double_to_string(value)
 }
@@ -319,7 +320,7 @@ mod tests {
     fn the_clock_is_written_with_every_nanosecond_java_keeps() {
         use std::time::{Duration, UNIX_EPOCH};
         let at = |seconds, nanos| instant_of(UNIX_EPOCH + Duration::new(seconds, nanos));
-        // As a Kotlin `backup create` wrote `capturedAt` on JDK 17 here: nine digits, never cut to microseconds.
+        // `capturedAt` as a backup's manifest records it: nine digits, never cut to microseconds.
         assert_eq!(at(1_797_606_070, 360_767_686), "2026-12-18T15:01:10.360767686Z");
         assert_eq!(at(1_797_606_070, 360_767_000), "2026-12-18T15:01:10.360767Z");
         assert_eq!(at(1_797_606_070, 360_000_000), "2026-12-18T15:01:10.360Z");
@@ -333,7 +334,7 @@ mod tests {
     }
 
     #[test]
-    fn names_and_hashes_match_the_jvm() {
+    fn names_and_hashes_match_the_java_spec() {
         assert_eq!(name_uuid(b""), "d41d8cd9-8f00-3204-a980-0998ecf8427e");
         assert_eq!(hex(&md5(b"abc")), "900150983cd24fb0d6963f7d28e17f72");
         // Two blocks: the padding spills past the first.

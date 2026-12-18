@@ -10,7 +10,7 @@ use crate::migration::SchemaVersion;
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
     /// Another connection held the write lock past the busy timeout. The HTTP layer answers `storage_unavailable`, as
-    /// Kotlin did for any SQL failure.
+    /// it does for any SQL failure.
     #[error("the database is busy: another writer held it past the busy timeout")]
     Busy(#[source] rusqlite::Error),
     /// The database could not be opened.
@@ -56,10 +56,10 @@ impl From<rusqlite::Error> for StoreError {
 }
 
 /// How a database's `flyway_schema_history` disagrees with the embedded migrations. Each is a database this build
-/// must not serve. Flyway refuses the same databases when it validates before migrating.
+/// must not serve. The schema-history format's own validation refuses the same databases before migrating.
 #[derive(Debug, thiserror::Error)]
 pub enum SchemaError {
-    /// A newer build migrated this database. Mirrors the Kotlin server's `requireKnownSchema`.
+    /// A newer build migrated this database.
     #[error(
         "This database is at schema {found}, made by a newer WordPerch. This build reads schema {} at most. \
          Nothing was changed. Start the newer build, or restore a backup from before that upgrade together with \

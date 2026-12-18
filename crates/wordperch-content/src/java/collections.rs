@@ -1,16 +1,16 @@
 //! Orders the JDK gives collections, for when a comparator is not a total order.
 //!
-//! Kotlin's comic page order compares a run of non-ASCII digits as a number but splits names only on ASCII ones, so
+//! The comic page order compares a run of non-ASCII digits as a number but splits names only on ASCII ones, so
 //! for some names it is not transitive. Then the result depends on the sort algorithm and on the order names went
-//! in, so both are ported: [`tim_sort`] is `java.util.TimSort` (what `sortedWith` runs), and [`hash_map_order`] is
-//! the order a `HashMap<String, _>` hands its keys back in (where `Comic.read` keeps its pages before sorting them).
+//! in, so both are fixed: [`tim_sort`] is `java.util.TimSort`, and [`hash_map_order`] is the order a
+//! `java.util.HashMap<String, _>` hands its keys back in (the order pages go into the sort).
 //! For a total order neither matters: every stable sort agrees.
 
 #![allow(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
     clippy::cast_sign_loss,
-    reason = "a port of JVM arithmetic: Java's narrowing casts wrap and truncate exactly as `as` does"
+    reason = "the format's integer arithmetic: its narrowing casts wrap and truncate exactly as `as` does"
 )]
 
 use std::cmp::Ordering;
@@ -25,7 +25,7 @@ const MIN_MERGE: usize = 32;
 const MIN_GALLOP: usize = 7;
 
 /// `Arrays.sort(a, c)`: JDK 17's `TimSort`, step for step, so an inconsistent comparator gives the same order (or the
-/// same refusal) as on the JVM.
+/// same refusal) as that algorithm.
 pub fn tim_sort<T: Copy>(a: &mut [T], mut compare: impl FnMut(&T, &T) -> Ordering) -> Result<(), ContractViolation> {
     let n = a.len();
     if n < 2 {

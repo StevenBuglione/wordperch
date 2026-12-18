@@ -1,4 +1,4 @@
-//! A database's schema and history as `FlywayHistoryFixtureTest` records them in `tests/fixtures/store`, for the
+//! A database's schema and history as recorded in `tests/fixtures/store`, for the
 //! migration tests (`migrate.rs`, `continuity.rs`), which include it with `#[path]`.
 
 use std::path::Path;

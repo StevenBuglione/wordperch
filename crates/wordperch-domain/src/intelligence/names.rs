@@ -1,4 +1,4 @@
-//! The names in what the reader has read (Kotlin `assistant/Xray.kt`'s `NameIndex`): capitalised runs, merged so
+//! The names in what the reader has read (`NameIndex`): capitalised runs, merged so
 //! "Duncan" counts for "Duncan Idaho" when that's the only Duncan, each a person or a place.
 
 use std::collections::{HashMap, HashSet};

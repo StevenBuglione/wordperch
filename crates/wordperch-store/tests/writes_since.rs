@@ -1,11 +1,10 @@
-//! #11, the port of the Kotlin server's `WritesSinceTest`: readers keep writing after a snapshot, the server is
+//! #11: readers keep writing after a snapshot, the server is
 //! rolled back to it, and `backup export-since` and `backup import-writes` carry their later writes over. Where the
 //! restored server changed the same thing again, the newer value stays.
 //!
 //! The library is the synthetic two-reader one `continuity.rs` walks (`common/readers.rs`), built one migration at a
-//! time as Kotlin's `ReaderHistory.build` builds it, and restored with `snapshot::restore` (`backup restore`).
-//! `tests/integration/writes_since.py` checks the same commands across the two servers: each imports what the other
-//! exported, with the same rows as the result.
+//! time, and restored with `snapshot::restore` (`backup restore`). `tests/integration/writes_since.py` checks the
+//! same commands end to end.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers in common/ fail the test the way a test would"
@@ -63,7 +62,7 @@ fn open(state: &Path) -> Connection {
     db
 }
 
-/// Kotlin's `ReaderHistory.build`: the whole history written into a new database at `state`, one migration at a
+/// The whole history written into a new database at `state`, one migration at a
 /// time. Returns the newest schema.
 fn build(state: &Path, assets: &Path) -> u64 {
     let mut newest = 0;
@@ -75,7 +74,7 @@ fn build(state: &Path, assets: &Path) -> u64 {
     newest
 }
 
-/// A server and its database: `migrate` is the Kotlin `Store`'s start, which writes the installation row.
+/// A server and its database: `migrate` is the server's start, which writes the installation row.
 fn store(state: &Path, assets: &Path) -> Store {
     migrate(state, assets).unwrap();
     Store::open(state.join(DATABASE_FILE)).unwrap()
@@ -260,7 +259,7 @@ fn message<T: std::fmt::Debug>(result: Result<T, WritesError>) -> String {
     result.unwrap_err().to_string()
 }
 
-/// Kotlin's checks before it reads anything, with its messages, and a file it would not read.
+/// The checks before an import reads anything, with their messages, and a file it would not read.
 #[test]
 fn refusals_name_what_is_wrong() {
     let run = rollback();
@@ -348,7 +347,7 @@ fn a_refused_row_is_skipped_with_the_reason() {
     fs::write(&file, &text).unwrap();
     assert!(
         import_writes(&run.restored, &file).is_err(),
-        "an unknown field is refused, as kotlinx refuses it"
+        "an unknown field is refused"
     );
     let rows = r#"{"id":"bad-goal","principal_id":"alice","book_id":"harbor","edition_id":"harbor-e","href":"c1.xhtml",
         "utf16_offset":-1,"excerpt":"x","chapter":1,"created_at":1},

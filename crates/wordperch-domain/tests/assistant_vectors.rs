@@ -1,5 +1,5 @@
-//! The reader's no-model Intelligence against the vectors Kotlin answered (`tests/fixtures/assistant/vectors.json`,
-//! made by the Kotlin server's `AssistantVectorsTest`): the scope read from an edition's rows, X-Ray's index, debriefs,
+//! The reader's no-model Intelligence against its fixed vectors (`tests/fixtures/assistant/vectors.json`): the scope
+//! read from an edition's rows, X-Ray's index, debriefs,
 //! recap scopes, chapter titles, sentences, and the patterns of the assistant's turns.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -142,7 +142,7 @@ fn check_scope(n: usize, case: &Value) {
 }
 
 #[test]
-fn scopes_answer_as_kotlin_does() {
+fn scopes_answer_as_their_vectors_say() {
     let vectors = vectors();
     let cases = list(&vectors["scopes"]);
     assert!(cases.len() > 50);
@@ -152,7 +152,7 @@ fn scopes_answer_as_kotlin_does() {
 }
 
 #[test]
-fn queries_read_as_kotlin_reads_them() {
+fn queries_read_as_their_vectors_say() {
     let vectors = vectors();
     for case in list(&vectors["queries"]) {
         let query = units(&text(&case["query"]));

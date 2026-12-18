@@ -1,4 +1,4 @@
-//! The patterns the assistant's rule-based turns read a query with (Kotlin `assistant/AssistantTurns.kt`): a reading
+//! The patterns the assistant's rule-based turns read a query with: a reading
 //! pace, a chapter number, a choice by number, and the words a grounded lookup searches for. Each is Java's `find`,
 //! case-insensitive in ASCII only, with its backtracking.
 
@@ -114,7 +114,7 @@ pub fn ordinal(query: &[u16]) -> Option<i32> {
     })
 }
 
-/// Kotlin's `Char.equals(other, ignoreCase = true)` against an ASCII character: its two cases, and the characters
+/// A unit equal to an ASCII character ignoring case: its two cases, and the characters
 /// whose upper case is one of them (`ı`, `ſ`) or whose lower case is (`İ`, the Kelvin sign).
 fn same_letter(unit: u16, ascii: u8) -> bool {
     let lower = ascii.to_ascii_lowercase();

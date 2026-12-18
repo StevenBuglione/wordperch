@@ -1,5 +1,5 @@
-//! The comic jobs through the real helper: every comic vector Kotlin wrote (`formats/books/**`), CBR included,
-//! read and drawn as Kotlin read and drew it, and the CBRs the helper must refuse.
+//! The comic jobs through the real helper: every recorded comic vector (`formats/books/**`), CBR included,
+//! read and drawn as the vector records it, and the CBRs the helper must refuse.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -82,11 +82,11 @@ fn answer(path: &Path) -> Value {
     Value::Object(answer)
 }
 
-/// Pages `ImageIO` sizes but can't decode, which Kotlin lists and then fails to draw (`invalid_comic`): the helper
-/// draws them, as far as the image crate decodes them, else blank, at the size the layout gives them. The reverse,
+/// Pages `ImageIO` sizes but can't decode, which the vectors list and then record as not drawn (`invalid_comic`):
+/// the helper draws them, as far as the image crate decodes them, else blank, at the size the layout gives them. The reverse,
 /// a picture `ImageIO` decodes in part and the image crate not at all (an empty GIF, a JPEG after its tables, a PNG
 /// with a wrong CRC), is drawn blank at its size, as the vectors check.
-const DRAWN_WHERE_KOTLIN_FAILS: [&str; 9] = [
+const DRAWN_WHERE_THE_VECTORS_FAIL: [&str; 9] = [
     "images.cbz/jpeg-progressive.jpg",
     "images.cbz/png-cut.png",
     "images.cbz/png-interlaced.png",
@@ -98,26 +98,31 @@ const DRAWN_WHERE_KOTLIN_FAILS: [&str; 9] = [
     "images.cbz/webp-lossy.webp",
 ];
 
-/// Kotlin's drawn pages, with those it fails to draw that the helper draws at the size the layout gives.
+/// The vectors' drawn pages, with those they record as not drawn that the helper draws at the size the layout gives.
 fn drawn_as_expected(book: &Value, pages: &[String]) -> Value {
     let comic = input(book).file_name().unwrap().to_string_lossy().into_owned();
     let layout: Value = serde_json::from_str(book["layout"].as_str().unwrap()).unwrap();
-    let drawn = book["drawn"].as_array().unwrap().iter().enumerate().map(|(i, kotlin)| {
-        if !DRAWN_WHERE_KOTLIN_FAILS.contains(&format!("{comic}/{}", pages[i]).as_str()) {
-            return kotlin.clone();
-        }
-        assert_eq!(kotlin, "invalid_comic", "{comic} page {i} is drawn by Kotlin now");
-        let page = &layout["pages"][i];
-        let side = |key: &str| page[key].as_str().map_or_else(|| page[key].to_string(), str::to_owned);
-        let pixels = |key: &str| side(key).trim_end_matches(".0").parse::<i32>().unwrap();
-        let (w, h) = comic::drawn_size(pixels("width"), pixels("height"), 480).unwrap();
-        Value::from(format!("{w}x{h}"))
-    });
+    let drawn = book["drawn"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+        .map(|(i, recorded)| {
+            if !DRAWN_WHERE_THE_VECTORS_FAIL.contains(&format!("{comic}/{}", pages[i]).as_str()) {
+                return recorded.clone();
+            }
+            assert_eq!(recorded, "invalid_comic", "{comic} page {i} is recorded as drawn now");
+            let page = &layout["pages"][i];
+            let side = |key: &str| page[key].as_str().map_or_else(|| page[key].to_string(), str::to_owned);
+            let pixels = |key: &str| side(key).trim_end_matches(".0").parse::<i32>().unwrap();
+            let (w, h) = comic::drawn_size(pixels("width"), pixels("height"), 480).unwrap();
+            Value::from(format!("{w}x{h}"))
+        });
     drawn.collect()
 }
 
 #[test]
-fn every_comic_reads_and_draws_as_kotlin_does() {
+fn every_comic_reads_and_draws_as_its_vector_says() {
     let vectors = comic_vectors();
     assert!(
         vectors.len() >= 24,
@@ -131,13 +136,16 @@ fn every_comic_reads_and_draws_as_kotlin_does() {
             .filter_map(|k| book.get(k).filter(|v| !v.is_null()).map(|v| (k.to_owned(), v.clone())))
             .collect();
         if book["drawn"].is_array() {
-            let read = comic::read(&helper(Limits::default()), &input(book), None).expect("a comic Kotlin read");
+            let read = comic::read(&helper(Limits::default()), &input(book), None).expect("a comic the vectors read");
             let pages: Vec<String> = read.pages.into_iter().map(|p| p.name).collect();
             expected.insert("drawn".into(), drawn_as_expected(book, &pages));
         }
         let got = answer(&input(book));
         if got != Value::Object(expected.clone()) {
-            differences.push(format!("{name}:\n  rust   {got}\n  kotlin {}", Value::Object(expected)));
+            differences.push(format!(
+                "{name}:\n  got      {got}\n  expected {}",
+                Value::Object(expected)
+            ));
         }
     }
     assert!(

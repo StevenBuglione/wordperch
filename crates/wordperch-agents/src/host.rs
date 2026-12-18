@@ -1,11 +1,10 @@
-//! What every agent program on this server runs on (Kotlin `AgentHost`, `AgentImages`, `AgentEgress`, #170, #175,
-//! #176, #177): one rootless engine with readers' volumes named by the key in the state folder, the volume helper
-//! that ships with the server, the images the update schedule verified and each program's egress proxy.
-//! [`AgentHost::runtime`] is `None` when no rootless engine is ready; every program is then refused with
-//! [`NO_ENGINE`]. Nothing ever falls back to a host process.
+//! What every agent program on this server runs on (#170, #175, #176, #177): one rootless engine with readers' volumes
+//! named by the key in the state folder, the volume helper that ships with the server, the images the update schedule
+//! verified and each program's egress proxy. [`AgentHost::runtime`] is `None` when no rootless engine is ready; every
+//! program is then refused with [`NO_ENGINE`]. Nothing ever falls back to a host process.
 //!
 //! The image plans (each program's source, layout and smoke test) come from the providers (S6); until a provider
-//! supplies one, its plan waits with the Kotlin server's reason.
+//! supplies one, its plan waits with the reason the owner is shown.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -31,7 +30,7 @@ pub const CODEX_WAITING: &str =
     "Place OpenAI's Codex 0.177.4 archive on your server and set WORDPERCH_CODEX_ARCHIVE to it";
 pub const OPENCODE_WAITING: &str =
     "Place OpenCode's 2.5.1 archive on your server and set WORDPERCH_OPENCODE_ARCHIVE to it";
-/// Why a managed program's vendor download waits (Kotlin `VendorDownload.WAITING`).
+/// Why a managed program's vendor download waits.
 pub const VENDOR_WAITING: &str = "Automatic downloads of this program aren't turned on yet";
 /// Why a program whose files the owner placed still waits in this build: its layout and qualification are S6's.
 pub const NOT_PORTED: &str = "This server can't build this program's image yet";
@@ -42,8 +41,7 @@ pub type ProxyFn = Arc<dyn Fn(String) -> crate::supervisor::BoxFuture<Result<Str
 /// The plans for one runtime: each program's recipe, source, layout and smoke test.
 pub type PlanSource = Arc<dyn Fn(&AgentRuntime, &Env, &Hosting) -> Vec<HarnessPlan> + Send + Sync>;
 
-/// What a program's smoke test may use besides the runtime (Kotlin's `prepare` and `proxy` closures in
-/// `AgentImages.builtInPlans`): the volume helper image and each provider's egress proxy.
+/// What a program's smoke test may use besides the runtime: the volume helper image and each provider's egress proxy.
 #[derive(Clone)]
 pub struct Hosting {
     pub prepare: ImageFn,
@@ -117,7 +115,7 @@ where
     })
 }
 
-/// The agent images and their update schedule (Kotlin `AgentImages`). `None` has no engine or no recipes.
+/// The agent images and their update schedule. `None` has no engine or no recipes.
 pub enum Images {
     None {
         schedule: &'static str,
@@ -137,8 +135,8 @@ impl std::fmt::Debug for Images {
 }
 
 impl Images {
-    /// Updated only when asked, with the ledger in `state` and `plans` for the images (Kotlin `AgentImages.system`
-    /// with `WORDPERCH_AGENT_UPDATES=manual`, as `wordperch agents check` makes them).
+    /// Updated only when asked, with the ledger in `state` and `plans` for the images (as with
+    /// `WORDPERCH_AGENT_UPDATES=manual`, which is how `wordperch agents check` makes them).
     pub fn manual(runtime: AgentRuntime, state: &Path, plans: PlanSource, env: Env, hosting: Hosting) -> Self {
         managed(runtime, state, plans, env, "manual", hosting, Arc::new(SystemTime::now))
     }
@@ -210,7 +208,7 @@ impl Images {
     }
 }
 
-/// The server's egress proxies (Kotlin `AgentEgress`).
+/// The server's egress proxies.
 pub enum Egress {
     None,
     Supervised {
@@ -226,8 +224,7 @@ impl std::fmt::Debug for Egress {
 }
 
 impl Egress {
-    /// The proxies for `plans`' providers on `runtime`, from `image`, health-checked every 30 seconds (Kotlin
-    /// `AgentEgress.Supervised`).
+    /// The proxies for `plans`' providers on `runtime`, from `image`, health-checked every 30 seconds.
     pub fn supervised(runtime: AgentRuntime, plans: EgressPlans, image: ImageFn, clock: Clock) -> Self {
         let policy_plans = plans.clone();
         let supervisor = Arc::new(EgressSupervisor::new(
@@ -309,7 +306,7 @@ fn random_key() -> Vec<u8> {
 impl AgentHost {
     /// The server's own: the rootless engine at its standard place (`env` is read only to find this user's
     /// folders), the key and ledger in `state`, and `plans` for the images. Call inside a Tokio runtime: the update
-    /// schedule and the proxies' health checks start here. A mistyped setting stops it here, as in Kotlin.
+    /// schedule and the proxies' health checks start here. A mistyped setting stops it here.
     pub async fn system(env: Env, state: &Path, plans: PlanSource) -> Result<Self, String> {
         Self::open(env, state, plans, false).await
     }
@@ -321,7 +318,7 @@ impl AgentHost {
         Self::open(env, state, plans, true).await
     }
 
-    /// The host with no runtime, images or proxies, reporting `schedule` (as Kotlin's did while it ran no agents):
+    /// The host with no runtime, images or proxies, reporting `schedule`:
     /// what the owner sees when the server's own host can't be built. The owner's probe still looks for an engine.
     pub fn unavailable(env: Env, schedule: &'static str) -> Self {
         Self {

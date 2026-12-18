@@ -1,5 +1,5 @@
-//! Kavita behind the library contract (Kotlin `KavitaLibraryProvider`): each operation makes the Kavita requests the
-//! Kotlin provider makes. Kavita's IDs are integers, here their decimal strings; a book is a Kavita chapter.
+//! Kavita behind the library contract: each operation makes the Kavita requests it needs. Kavita's IDs are integers,
+//! here their decimal strings; a book is a Kavita chapter.
 
 use wordperch_library_protocol::{
     BookListing, BookRef, Call, Capability, CatalogPage, ContentReceipt, ContentSink, Cover, LibraryCollection,

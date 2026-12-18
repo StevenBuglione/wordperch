@@ -1,7 +1,7 @@
-//! The Kotlin server's Web Push vectors (`tests/fixtures/crypto/webpush.json`), made with throwaway keys by
-//! `CryptoVectorsTest`: each message must encrypt to Kotlin's bytes from the recorded sender key and salt and open with
-//! the recorded device key, each VAPID token must verify and carry the claims this crate writes, and topics, keys and
-//! decodings must come out the same. The `rust` section, which this file writes, is opened again by the Kotlin test.
+//! The fixed Web Push vectors (`tests/fixtures/crypto/webpush.json`), made with throwaway keys: each message must
+//! encrypt to the recorded bytes from the recorded sender key and salt and open with the recorded device key, each
+//! VAPID token must verify and carry the claims this crate writes, and topics, keys and decodings must come out the
+//! same. This file also writes the `rust` section.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -36,7 +36,7 @@ fn entries<'a>(value: &'a Value, name: &str) -> &'a Vec<Value> {
         .unwrap_or_else(|| panic!("`{name}` is not a list"))
 }
 
-/// The key whose scalar is `private`, as Kotlin's `WebPush.keys` rebuilds a recorded one.
+/// The key whose scalar is `private`, rebuilt from a recorded one.
 fn fixed(private: &[u8]) -> Sender {
     #[allow(
         deprecated,
@@ -76,7 +76,7 @@ fn vapid_key(vectors: &Value) -> VapidKey {
 }
 
 #[test]
-fn kotlins_messages_encrypt_to_the_same_bytes_and_open() {
+fn recorded_messages_encrypt_to_the_same_bytes_and_open() {
     let vectors = vectors();
     for entry in entries(&vectors, "messages") {
         let sender = fixed(&bytes(entry, "senderPrivate"));
@@ -107,7 +107,7 @@ fn kotlins_messages_encrypt_to_the_same_bytes_and_open() {
 }
 
 #[test]
-fn kotlins_vapid_tokens_verify_and_carry_the_same_claims() {
+fn recorded_vapid_tokens_verify_and_carry_the_same_claims() {
     let vectors = vectors();
     let key = vapid_key(&vectors);
     for entry in entries(&vectors["vapid"], "tokens") {
@@ -116,7 +116,7 @@ fn kotlins_vapid_tokens_verify_and_carry_the_same_claims() {
 }
 
 #[test]
-fn topics_keys_and_decodings_match_kotlin() {
+fn topics_keys_and_decodings_match_the_vectors() {
     let vectors = vectors();
     for entry in entries(&vectors, "topics") {
         assert_eq!(webpush::topic(text(entry, "id")), text(entry, "topic"));
@@ -147,7 +147,7 @@ fn the_rust_section_opens_and_verifies() {
 }
 
 /// Writes the `rust` section: messages this crate encrypted with fresh sender keys for the recorded devices, and VAPID
-/// tokens it signed with the recorded key, which `CryptoVectorsTest` opens and verifies in Kotlin.
+/// tokens it signed with the recorded key.
 #[test]
 #[ignore = "writes tests/fixtures/crypto/webpush.json"]
 fn write_rust_push_vectors() {
@@ -181,10 +181,7 @@ fn write_rust_push_vectors() {
     let mut rust = Map::new();
     rust.insert(
         "note".into(),
-        Value::String(
-            "Made by the wordperch-crypto crate for the throwaway keys above; CryptoVectorsTest opens each in Kotlin."
-                .into(),
-        ),
+        Value::String("Made by the wordperch-crypto crate for the throwaway keys above.".into()),
     );
     rust.insert("messages".into(), Value::Array(messages));
     rust.insert("tokens".into(), Value::Array(tokens));

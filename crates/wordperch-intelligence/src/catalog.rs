@@ -1,6 +1,6 @@
-//! The chat's model menu (Kotlin `AiModelCatalog`, #211, #241): each of the reader's AI accounts with its models,
-//! a default per answered mode, the reader's starred models and the ones they used lately; and OpenRouter's public
-//! model list (`OpenRouterModels`), fetched at most every six hours.
+//! The chat's model menu (#211, #241): each of the reader's AI accounts with its models, a default per answered mode,
+//! the reader's starred models and the ones they used lately; and OpenRouter's public model list, fetched at most every
+//! six hours.
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -33,7 +33,7 @@ pub struct ModelOption {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[allow(
     clippy::struct_excessive_bools,
-    reason = "the model's features, as Kotlin lists them"
+    reason = "the model's features, as the menu lists them"
 )]
 pub struct Model {
     pub id: String,
@@ -152,7 +152,7 @@ impl Wire for Favorites {
     }
 }
 
-/// `AiTaskProviders.destination`: who a provider sends to, in the reader's words.
+/// Who a provider sends to, in the reader's words.
 pub fn destination(recipient: &str) -> String {
     match recipient.to_lowercase().as_str() {
         "anthropic" => "Anthropic".into(),
@@ -170,7 +170,7 @@ fn capitalized(text: &str) -> String {
         .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
 }
 
-/// `AiTaskProviders.account`: whose allowance a charge draws on.
+/// Whose allowance a charge draws on.
 pub fn account_of(charge: &str) -> &'static str {
     match charge {
         "allowance" => "your plan",
@@ -309,7 +309,7 @@ pub struct Inputs<'a> {
     pub open_router: &'a [Model],
 }
 
-/// `AiModelCatalog.of`.
+/// The model menu from its inputs.
 pub fn of(inputs: &Inputs<'_>) -> Models {
     let default_settings = Preferences::default();
     let settings = inputs.settings.unwrap_or(&default_settings);
@@ -452,7 +452,7 @@ impl OpenRouterList {
 /// nothing; one that isn't an object, or whose `data` isn't a list, is refused.
 #[allow(
     clippy::result_unit_err,
-    reason = "Kotlin's parse throws without a reason the caller uses"
+    reason = "a list that can't be read is refused without a reason the caller uses"
 )]
 pub fn parse(body: &str) -> Result<Vec<Model>, ()> {
     let value: Value = serde_json::from_str(body).map_err(|_| ())?;
@@ -475,8 +475,7 @@ pub fn parse(body: &str) -> Result<Vec<Model>, ()> {
     Ok(models)
 }
 
-/// `jsonPrimitive.contentOrNull`: a string's text, a number's or boolean's literal; nothing for null, a list or an
-/// object.
+/// A primitive's content: a string's text, a number's or boolean's literal; nothing for null, a list or an object.
 fn content(value: Option<&Value>) -> Option<String> {
     match value? {
         Value::String(s) => Some(s.clone()),
@@ -708,7 +707,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn prices_read_as_kotlin_writes_them() {
+    fn prices_are_written_per_million_tokens() {
         let cases = [
             ("0.000001", "1.00"),
             ("0.0000025", "2.50"),

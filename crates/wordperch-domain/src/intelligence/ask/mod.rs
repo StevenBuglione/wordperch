@@ -1,4 +1,4 @@
-//! Ask (Kotlin `assistant/Ask.kt`): a question about one book, answered only from what the reader has read.
+//! Ask: a question about one book, answered only from what the reader has read.
 //!
 //! [`ask`] finds the passages and either answers at once (nothing read yet, a chapter still ahead, a quiz, nothing
 //! found) or hands back a [`Pending`] answer: the [`Brief`] a model is sent and the answer without one. Whatever the
@@ -58,7 +58,7 @@ pub struct AskNote {
     pub quote: String,
 }
 
-/// `AskAnswer`, its fields in Kotlin's order. `prose` and `reasoning` never go on the wire.
+/// `AskAnswer`, its fields in wire order. `prose` and `reasoning` never go on the wire.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AskAnswer {

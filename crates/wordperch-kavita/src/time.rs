@@ -1,7 +1,7 @@
 //! Kavita's account creation time, read as Java's `ISO_DATE_TIME.parseBest(Instant, LocalDateTime)` reads it and
-//! written as `Instant.toString()` writes it, so it compares with what Kotlin stored.
+//! written as `Instant.toString()` writes it, so it compares with what the server stored.
 
-/// `KavitaAccount.creation()`: the instant, or `None` for anything Kotlin refuses (`upstream_contract`).
+/// `KavitaAccount.creation()`: the instant, or `None` for anything else (`upstream_contract`).
 pub(crate) fn creation(text: &str) -> Option<String> {
     let (seconds, nanos) = parse(text)?;
     if seconds < 0 {

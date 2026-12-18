@@ -1,4 +1,4 @@
-//! `java.net.URI(origin).host`, which Kotlin's cross-site check compares with `Host` (JDK 17 `URI.Parser`): the host
+//! `java.net.URI(origin).host`, which the cross-site check compares with `Host` (JDK 17 `URI.Parser`): the host
 //! of a server-based authority, or `None` where Java's is null, either because the URI has no such authority (an
 //! opaque URI such as `null`, a registry-based authority) or because the constructor throws.
 //!

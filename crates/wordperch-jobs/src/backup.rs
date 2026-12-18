@@ -1,4 +1,4 @@
-//! The `backup` job (Kotlin `ops/BackupJob.kt`): the verified snapshot `backup create-with-originals` writes, in a
+//! The `backup` job: the verified snapshot `backup create-with-originals` writes, in a
 //! new folder of the backup directory named for when it started. It can't pause, since SQLite copies the database in
 //! one go, but it stops between steps once cancelled. A stopped or interrupted backup leaves only its hidden staging
 //! folder, which the next backup clears first.
@@ -32,7 +32,7 @@ impl From<SnapshotError> for Ended {
         match error {
             SnapshotError::Io(_) => Self::Failed("backup_write_failed"),
             SnapshotError::Check(_) => Self::Failed("backup_check_failed"),
-            // Kotlin's `SQLException` is neither: the queue records it as unexpected. A backup never refuses a schema.
+            // A SQLite failure is neither: the queue records it as unexpected. A backup never refuses a schema.
             SnapshotError::Sqlite(_) | SnapshotError::Schema(_) => Self::Failed("unexpected_error"),
             SnapshotError::Stopped => Self::Superseded,
         }
@@ -50,7 +50,7 @@ pub fn run(
     prepare(directory).map_err(|_| Ended::Failed("backup_write_failed"))?;
     let target = destination(directory, now().0);
     let step = &mut |done: u64, total: u64| progress(count(done), count(total));
-    // `capturedAt` as Kotlin's `Instant.now()` writes it: the clock's nanoseconds.
+    // `capturedAt` as Java's `Instant.toString()` writes it, with the clock's nanoseconds.
     snapshot::write(store, &target, Some(assets), step, &|| {
         wordperch_domain::java::instant_of(SystemTime::now())
     })?;

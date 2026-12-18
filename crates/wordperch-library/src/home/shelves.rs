@@ -1,5 +1,5 @@
-//! Home's curated rows for one reader (Kotlin `HomeShelves`, #99): plain rules over their own library and history,
-//! and the household edition's themed rows narrowed to what they may open and haven't read.
+//! Home's curated rows for one reader (#99): plain rules over their own library and history, and the household
+//! edition's themed rows narrowed to what they may open and haven't read.
 //!
 //! - Each row needs [`MIN_BOOKS`] books or it's left out, holds at most [`MAX_BOOKS`], and a book appears in one row.
 //! - At most [`MAX_ROWS`]: Next in your series, Unread from authors you finish, Short reads for tonight, Back on your
@@ -38,8 +38,8 @@ pub struct Book {
     pub number: Option<f64>,
 }
 
-/// What the reader has done (`History`): `finished` and `started` books in the order Kotlin's sets keep them,
-/// `touched` each started book's last reading in epoch seconds, and `taken` books Home already shows elsewhere.
+/// What the reader has done (`History`): `finished` and `started` books in insertion order, `touched` each started
+/// book's last reading in epoch seconds, and `taken` books Home already shows elsewhere.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct History {
     pub finished: Vec<String>,
@@ -100,7 +100,7 @@ pub fn key(text: &str) -> i64 {
 
 /// `SeriesVolumes.missing`: the whole numbers from 1 up to the highest volume owned that no owned book carries;
 /// empty when the numbering can't be a run of volumes.
-#[expect(clippy::cast_possible_truncation, reason = "Kotlin's Double.toInt")]
+#[expect(clippy::cast_possible_truncation, reason = "a saturating Double.toInt")]
 fn missing(owned: &[Option<f64>]) -> Vec<i32> {
     let numbers: Vec<f64> = owned
         .iter()

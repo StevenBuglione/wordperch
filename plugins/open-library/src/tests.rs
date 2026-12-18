@@ -1,4 +1,4 @@
-//! Open Library against Kotlin's vectors (`tests/fixtures/plugins/openlibrary/cases.json`), natively in the SDK's
+//! Open Library against the recorded vectors (`tests/fixtures/plugins/openlibrary/cases.json`), natively in the SDK's
 //! test host: for each of the ten book queries, the requests it sends, the rows it keeps, what it logs, its candidates
 //! and its book-facts view, with `rust.json`'s decided differences. Only recorded synthetic answers: a request with
 //! no recorded answer fails the test, so nothing reaches openlibrary.org.
@@ -15,7 +15,7 @@ use crate::search::{CACHE_SECONDS, cache_key, cache_value, url};
 use crate::{BOOK_FACTS, OpenLibrary, SOURCE, book_facts};
 
 const MANIFEST: &str = include_str!("../plugin.json");
-/// The time Kotlin's vectors write into every cache row.
+/// The time the vectors write into every cache row.
 const NOW: i64 = 1_766_000_000;
 
 fn vectors() -> PathBuf {
@@ -149,7 +149,7 @@ fn host(case: &Case) -> (TestHost<OpenLibrary>, BTreeMap<String, String>) {
 }
 
 #[test]
-fn the_vectors_cases_answer_as_kotlin_does() {
+fn the_vectors_cases_answer_as_recorded() {
     for case in cases() {
         let name = &case.name;
         let (host, before) = host(&case);
@@ -186,9 +186,9 @@ fn the_vectors_cases_answer_as_kotlin_does() {
         assert_eq!(logged, case.log, "{name}: log");
 
         match found {
-            Err(_) => assert!(case.failed, "{name}: failed, and Kotlin's didn't"),
+            Err(_) => assert!(case.failed, "{name}: failed, and the vector didn't"),
             Ok(found) => {
-                assert!(!case.failed, "{name}: answered, and Kotlin's failed");
+                assert!(!case.failed, "{name}: answered, and the vector failed");
                 let candidates: Vec<Value> = found.iter().map(candidate).collect();
                 assert_eq!(Some(Value::from(candidates)), case.candidates, "{name}: candidates");
                 let facts = found.first().map(|c| Value::from(book_facts(c).to_json()));
@@ -243,7 +243,7 @@ fn a_match_without_details_says_so() {
     );
 }
 
-/// A row Kotlin kept for an answer that wasn't JSON, or a row that can't be read, is fetched again and replaced.
+/// A row kept for an answer that wasn't JSON, or a row that can't be read, is fetched again and replaced.
 #[test]
 fn an_unreadable_cached_answer_is_fetched_again() {
     let query = BookQuery {
@@ -269,7 +269,7 @@ fn an_unreadable_cached_answer_is_fetched_again() {
 }
 
 #[test]
-fn quoted_and_missing_numbers_read_as_kotlin_reads_them() {
+fn quoted_and_missing_numbers_read_as_the_format_allows() {
     let found = crate::search::parse_search(
         r#"{"docs":[{"key":"/works/A","first_publish_year":"1999","number_of_pages_median":null,"isbn":["123"]}]}"#,
     )

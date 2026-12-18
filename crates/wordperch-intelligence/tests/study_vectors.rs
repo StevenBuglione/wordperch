@@ -1,7 +1,7 @@
-//! Study's pages against what Kotlin builds (`tests/fixtures/assistant/study.json`, written by the server's
-//! `StudyVectorsTest`) for the scopes of `ask.json`: recaps, quizzes and highlights explained, with no model, with a
-//! careful model's lines and with lines that must be dropped; and a quiz answered question by question. Pages Kotlin
-//! keeps only as a digest are checked by digesting Rust's the same way: SHA-256 of the compact JSON.
+//! Study's pages against the recorded pages in `tests/fixtures/assistant/study.json`, for the scopes of `ask.json`:
+//! recaps, quizzes and highlights explained, with no model, with a careful model's lines and with lines that must be
+//! dropped; and a quiz answered question by question. Pages kept only as a digest are checked by digesting this
+//! server's the same way: SHA-256 of the compact JSON.
 
 #![allow(clippy::unwrap_used, reason = "a vector that doesn't parse fails the test")]
 
@@ -105,7 +105,7 @@ fn compose(blocks: &[&str], questions: &[&str]) -> Option<(Vec<usize>, Vec<usize
 }
 
 #[test]
-fn study_pages_match_kotlins() {
+fn study_pages_match_the_vectors() {
     let asked = fixture("ask.json");
     let study = fixture("study.json");
     let books = study["books"].as_array().unwrap();
@@ -130,7 +130,7 @@ fn study_pages_match_kotlins() {
 }
 
 #[test]
-fn quizzes_are_graded_as_kotlin_grades_them() {
+fn quizzes_are_graded_as_the_vectors_say() {
     let study = fixture("study.json");
     let mut graded = 0;
     for (n, book) in study["books"].as_array().unwrap().iter().enumerate() {

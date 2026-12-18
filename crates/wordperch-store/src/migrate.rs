@@ -1,14 +1,13 @@
-//! Creates and migrates the database, as the Kotlin server's `Store` did at every start (`install/Installation.kt`,
-//! Flyway 13.13.0 with its defaults), so either server can open what the other left.
+//! Creates and migrates the database at every start, keeping `flyway_schema_history` in the schema-history format
+//! (Flyway 13.13.0's, with its defaults).
 //!
-//! The order is Kotlin's, step for step:
+//! The order, step for step:
 //!
 //! 1. The state and assets folders are created and must be writable, and the state may not be on a network file
 //!    system.
 //! 2. The schema lock: this process's turn for the folder (one thread at a time), then a POSIX record lock (`fcntl`)
-//!    on `<state>/.schema.lock`, the kind Java's `FileChannel.lock()` takes, so a Kotlin process and this one exclude
-//!    each other.
-//! 3. `upgradeFromCopy`: a leftover `.partial` copy is deleted; if the copy from before an upgrade exists, the last
+//!    on `<state>/.schema.lock`, so two processes exclude each other.
+//! 3. The upgrade: a leftover `.partial` copy is deleted; if the copy from before an upgrade exists, the last
 //!    upgrade stopped partway and the copy is put back over the database; a database a newer build migrated is
 //!    refused ([`SchemaError::Newer`]); if a migration is pending, the database is copied first; then the history is
 //!    validated as Flyway validates it and each pending migration runs, each in its own transaction unless its
@@ -38,7 +37,7 @@ use crate::store::{DATABASE_FILE, Role, StoreOptions, UPGRADE_COPY, connect};
 /// The lock file in the state folder that one migrating process holds.
 pub const SCHEMA_LOCK: &str = ".schema.lock";
 
-/// File systems SQLite's locking can't be trusted on, which the Kotlin store refuses.
+/// File systems SQLite's locking can't be trusted on, which the store refuses.
 const NETWORK_FILE_SYSTEMS: [&str; 7] = ["cifs", "smb", "smbfs", "nfs", "nfs4", "9p", "fuse.sshfs"];
 
 /// Flyway's history table on SQLite, as Flyway 13 creates it (`tests/fixtures/store/flyway-table.json`). SQLite keeps
@@ -58,7 +57,7 @@ const HISTORY_TABLE: &str = "CREATE TABLE \"flyway_schema_history\" (
 const HISTORY_INDEX: &str = "CREATE INDEX \"flyway_schema_history_s_idx\" ON \"flyway_schema_history\" (\"success\")";
 
 /// The state folders this process is migrating. A record lock doesn't exclude two threads of one process, so one
-/// thread at a time takes it for each folder, as Kotlin's `migrationLock` made one thread at a time take it.
+/// thread at a time takes it for each folder.
 static MIGRATING: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
 static MIGRATED: Condvar = Condvar::new();
 
@@ -88,8 +87,8 @@ impl Drop for Turn {
     }
 }
 
-/// Why the database could not be migrated. Each message is the Kotlin server's for the same failure, where it has
-/// its own; a command prints it after "WordPerch could not start or run the command: " and exits with 1.
+/// Why the database could not be migrated. Each message is fixed for its failure; a command prints it after "WordPerch
+/// could not start or run the command: " and exits with 1.
 #[derive(Debug, thiserror::Error)]
 pub enum MigrateError {
     /// A folder could not be created or isn't writable.
@@ -181,7 +180,7 @@ pub struct Migrated {
     pub restored: bool,
 }
 
-/// The state and assets folders as the Kotlin server reads them: `WORDPERCH_STATE_DIR` (default `data/state`) and
+/// The state and assets folders: `WORDPERCH_STATE_DIR` (default `data/state`) and
 /// `WORDPERCH_ASSETS_DIR` (default `data/assets`), made absolute and normalized. A command that needs the database
 /// calls `migrate(&folders.state, &folders.assets)` with these; it needs no other server setting.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -198,7 +197,7 @@ impl Folders {
         Self::read(&|name| std::env::var(name).ok())
     }
 
-    /// Reads both folders with `var`, as Kotlin's `Path(env[name] ?: default).toAbsolutePath().normalize()`.
+    /// Reads both folders with `var`: each variable or its default, made absolute and normalized.
     pub fn read(var: &dyn Fn(&str) -> Option<String>) -> io::Result<Self> {
         let folder = |name: &str, default: &str| {
             std::path::absolute(var(name).unwrap_or_else(|| default.into())).map(|path| normalized(&path))
@@ -225,8 +224,8 @@ pub(crate) fn normalized(path: &Path) -> PathBuf {
     out
 }
 
-/// Creates the database in `state` if it is missing and brings it to this build's newest migration, as the Kotlin
-/// server's start did. See the module documentation for the order of work.
+/// Creates the database in `state` if it is missing and brings it to this build's newest migration. See the module
+/// documentation for the order of work.
 pub fn migrate(state: &Path, assets: &Path) -> Result<Migrated, MigrateError> {
     Migrator::new(state, assets).run()
 }
@@ -321,7 +320,8 @@ impl<'a> Migrator<'a> {
         Ok(migrated)
     }
 
-    /// Kotlin's `upgradeFromCopy`: so that a process stopped partway leaves a database the next start can finish.
+    /// The upgrade, step 3 of the module documentation: so that a process stopped partway leaves a database the next
+    /// start can finish.
     fn upgrade_from_copy(&self, db: &mut Connection) -> Result<Migrated, MigrateError> {
         let copy = self.state.join(UPGRADE_COPY);
         let partial = self.state.join(format!("{UPGRADE_COPY}.partial"));
@@ -441,7 +441,7 @@ fn record(db: &Connection, migration: &Migration, started: Instant, success: boo
 /// The copy from before the upgrade: written beside it, made private, synced, then moved into place in one step.
 fn keep_copy(db: &Connection, state: &Path, partial: &Path, copy: &Path) -> Result<(), MigrateError> {
     if let Err(error) = db.backup(MAIN_DB, partial, None::<fn(Progress)>) {
-        // Kotlin leaves it for the next start to delete; nothing reads a partial copy either way.
+        // Otherwise the next start deletes it; nothing reads a partial copy either way.
         let _ = fs::remove_file(partial);
         return Err(MigrateError::Copy {
             code: result_code(&error),
@@ -453,7 +453,7 @@ fn keep_copy(db: &Connection, state: &Path, partial: &Path, copy: &Path) -> Resu
         path: partial.to_owned(),
         source,
     };
-    // Best effort, as in Kotlin: the state folder is the service's own.
+    // Best effort: the state folder is the service's own.
     let _ = fs::set_permissions(partial, fs::Permissions::from_mode(0o600));
     OpenOptions::new()
         .write(true)
@@ -461,12 +461,12 @@ fn keep_copy(db: &Connection, state: &Path, partial: &Path, copy: &Path) -> Resu
         .and_then(|f| f.sync_all())
         .map_err(|e| file("sync", e))?;
     fs::rename(partial, copy).map_err(|e| file("move", e))?;
-    // Kotlin's atomic move doesn't sync the folder; doing so keeps the copy's name across a power cut too.
+    // Syncing the folder keeps the copy's name across a power cut too.
     let _ = File::open(state).and_then(|folder| folder.sync_all());
     Ok(())
 }
 
-/// SQLite's primary result code, as the Kotlin store's messages give it.
+/// SQLite's primary result code, as the messages give it.
 fn result_code(error: &rusqlite::Error) -> i32 {
     error.sqlite_error().map_or(1, |e| e.extended_code.get() & 0xff)
 }
@@ -482,7 +482,7 @@ fn remove_if_present(path: &Path) -> Result<(), MigrateError> {
     }
 }
 
-/// Kotlin's `requireWritableDirectory`: created if missing, then a folder this process may write in.
+/// A writable folder: created if missing, then a folder this process may write in.
 fn writable(path: &Path) -> Result<(), MigrateError> {
     let refused = || MigrateError::Folder(path.to_owned());
     fs::create_dir_all(path).map_err(|_| refused())?;
@@ -609,7 +609,7 @@ mod tests {
     }
 
     #[test]
-    fn folders_are_read_as_kotlin_reads_them() {
+    fn folders_default_and_are_made_absolute() {
         let read = |state: Option<&str>| {
             Folders::read(&|name| {
                 (name == "WORDPERCH_STATE_DIR")

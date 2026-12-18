@@ -1,23 +1,23 @@
-//! Text rules as the Kotlin plugin API applies them, so a plugin's checks here agree with the server's: lengths count
-//! UTF-16 code units (Kotlin's `String.length`) and "blank" uses Kotlin's `Char.isWhitespace`. Plugins ported from
-//! Kotlin use them to keep their old behaviour exactly.
+//! Text rules as the plugin API applies them, so a plugin's checks here agree with the server's: lengths count
+//! UTF-16 code units and "blank" uses [`whitespace`], Java's `Character.isWhitespace` or `isSpaceChar`, not Rust's
+//! `char::is_whitespace`.
 
-/// The length Kotlin reports for `text`: UTF-16 code units, so an emoji counts as two.
+/// The length of `text` in UTF-16 code units, so an emoji counts as two.
 pub fn length(text: &str) -> usize {
     text.encode_utf16().count()
 }
 
-/// Kotlin's `isBlank()`: empty, or only whitespace as Kotlin sees it.
+/// Whether `text` is empty or only [`whitespace`].
 pub fn blank(text: &str) -> bool {
     text.chars().all(whitespace)
 }
 
-/// Kotlin's `trim()`: `text` without leading and trailing whitespace as Kotlin sees it.
+/// `text` without leading and trailing [`whitespace`].
 pub fn trim(text: &str) -> &str {
     text.trim_matches(whitespace)
 }
 
-/// Kotlin's `Char.isWhitespace()`: Java's `isWhitespace` or `isSpaceChar`. It differs from Rust's `char::is_whitespace`
+/// Java's `Character.isWhitespace` or `isSpaceChar`. It differs from Rust's `char::is_whitespace`
 /// in counting U+001C to U+001F and not counting U+0085.
 pub fn whitespace(c: char) -> bool {
     matches!(
@@ -36,7 +36,7 @@ pub fn whitespace(c: char) -> bool {
     )
 }
 
-/// `text` cut to at most `limit` UTF-16 code units, as Kotlin's `take(limit)`, without splitting a character.
+/// `text` cut to at most `limit` UTF-16 code units, without splitting a character.
 pub fn take(text: &str, limit: usize) -> &str {
     let mut units = 0;
     for (at, c) in text.char_indices() {
@@ -117,7 +117,7 @@ mod tests {
     }
 
     #[test]
-    fn lengths_and_blanks_follow_kotlin() {
+    fn lengths_and_blanks_count_utf16_and_java_whitespace() {
         assert_eq!(length("📚é"), 3);
         assert!(blank(""));
         assert!(blank(" \t\u{a0}\u{1f}"));

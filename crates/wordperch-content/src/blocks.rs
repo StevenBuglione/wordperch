@@ -1,4 +1,4 @@
-//! A resource's reading blocks: Kotlin's `readingBlocks` (`content/ReadingBlocks.kt`).
+//! A resource's reading blocks: its text cut into the blocks reading positions point into.
 
 use sha2::{Digest, Sha256};
 
@@ -17,7 +17,7 @@ pub struct Block {
     pub sha256: String,
 }
 
-/// Lowercase hex, as Kotlin's `toHexString()` writes it.
+/// Lowercase hex, two digits a byte.
 pub fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
     bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut out, b| {

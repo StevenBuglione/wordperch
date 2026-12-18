@@ -1,5 +1,5 @@
 """Write WordPerch's synthetic PDF fixtures (#124): a text PDF with an outline and an image-only "scanned" PDF,
-and the corpus in pdf/corpus/ that compares the Rust server's PDF text with the Kotlin server's (#266): columns,
+and the corpus in pdf/corpus/ that compares `wp-pdf-text-2` with the recorded `wp-pdf-text-1` text (#266): columns,
 indents and lists, hyphenation, ligatures, right-to-left text, rotated pages and text, and a scan with an outline.
 
     python3 -I tests/fixtures/pdfs.py           # rewrite tests/fixtures/pdf/*.pdf and pdf/corpus/*.pdf

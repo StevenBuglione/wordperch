@@ -1,6 +1,5 @@
-//! What the owner sees and decides about books that may be one work in several libraries (Kotlin
-//! `library/WorkMatches.kt`): the automatic links, likely pairs, and every decision. This splits an automatic link
-//! and records or reverses a decision.
+//! What the owner sees and decides about books that may be one work in several libraries: the automatic links, likely
+//! pairs, and every decision. This splits an automatic link and records or reverses a decision.
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -108,7 +107,7 @@ pub fn matches(db: &Connection, names: &[(String, String)]) -> rusqlite::Result<
             .find(|(c, _)| c == connection)
             .map_or_else(|| connection.to_owned(), |(_, n)| n.clone())
     };
-    // A work reads as its first entry: the first library's in the owner's order (a stable sort, as Kotlin's).
+    // A work reads as its first entry: the first library's in the owner's order (a stable sort).
     let rank = |connection: &str| names.iter().position(|(c, _)| c == connection).unwrap_or(usize::MAX);
     let mut ordered: Vec<&Row> = all.iter().collect();
     ordered.sort_by_key(|row| rank(&row.connection));

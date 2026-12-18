@@ -1,6 +1,5 @@
-//! The owner's Home controls (Kotlin `library/HomeRoutes.kt`, #99): themes and dates, a pinned row, freezing, and
-//! today's and tomorrow's editions as previews. The household model is retired (D4, #271): `aiAvailable` is false
-//! and `ai` can't be turned on.
+//! The owner's Home controls (#99): themes and dates, a pinned row, freezing, and today's and tomorrow's editions as
+//! previews. The household model is retired (D4, #271): `aiAvailable` is false and `ai` can't be turned on.
 
 use std::collections::HashMap;
 

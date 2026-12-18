@@ -1,7 +1,8 @@
-//! Signed JWTs as Kotlin's `OpenIdConnect` checks them: the asymmetric algorithms it accepts, keys from a JWK set, and
-//! the claim checks of ID tokens (OIDC Core 3.1.3.7) and back-channel logout tokens (Back-Channel Logout 1.0, 2.6).
+//! Signed JWTs as WordPerch's OpenID Connect sign-in checks them: the asymmetric algorithms it accepts, keys from a
+//! JWK set, and the claim checks of ID tokens (OIDC Core 3.1.3.7) and back-channel logout tokens (Back-Channel
+//! Logout 1.0, 2.6).
 //!
-//! Every check runs in Kotlin's order, so a token refused for two reasons is refused with the same code.
+//! Every check runs in a fixed order, so a token refused for two reasons is always refused with the same code.
 
 use base64::Engine as _;
 use base64::alphabet::URL_SAFE;
@@ -101,7 +102,7 @@ impl Algorithm {
     }
 }
 
-/// A public key built from a JWK, as Kotlin's `Algorithm.publicKey` would build one.
+/// A public key built from a JWK for one algorithm.
 #[derive(Debug, Clone)]
 pub(crate) enum Key {
     Rsa {
@@ -171,7 +172,7 @@ impl Key {
     }
 }
 
-/// The keys in a JWK set that could have signed with `algorithm` under `kid` (Kotlin's `signingKeys` filter).
+/// The keys in a JWK set that could have signed with `algorithm` under `kid`.
 pub(crate) fn candidates(keys: &[Value], kid: Option<&str>, algorithm: Algorithm) -> Vec<Key> {
     keys.iter()
         .filter_map(Value::as_object)
@@ -206,7 +207,7 @@ fn object(part: &str) -> Result<Object, Failure> {
     }
 }
 
-/// The first half of Kotlin's `verifySigned`: shape, header, claims, signature bytes, algorithm and `crit`.
+/// The first half of checking a signed token: shape, header, claims, signature bytes, algorithm and `crit`.
 pub(crate) fn parse(token: &str) -> Result<Parsed, Failure> {
     let parts: Vec<&str> = token.split('.').collect();
     if parts.len() != 3 || utf16::utf16_len(token) > 16_384 {
@@ -247,12 +248,12 @@ pub(crate) fn text<'a>(claims: &'a Object, name: &str) -> Option<&'a str> {
     claims.get(name).and_then(Value::as_str)
 }
 
-/// A claim that is a whole JSON number (kotlinx's `longOrNull` on a non-string primitive).
+/// A claim that is a whole JSON number (a non-string primitive that reads as a 64-bit integer).
 pub(crate) fn whole(claims: &Object, name: &str) -> Option<i64> {
     claims.get(name).and_then(Value::as_i64)
 }
 
-/// The second half of Kotlin's `verifySigned`: issuer, audience, authorized party, `iat` and `nbf`.
+/// The second half of checking a signed token: issuer, audience, authorized party, `iat` and `nbf`.
 pub(crate) fn check_signed(claims: &Object, issuer: &str, client_id: &str, now: i64) -> Result<(), Failure> {
     if text(claims, "iss") != Some(issuer) {
         return Err(Failure("oidc_token_invalid"));
@@ -276,7 +277,7 @@ pub(crate) fn check_signed(claims: &Object, issuer: &str, client_id: &str, now: 
     Ok(())
 }
 
-/// Kotlin's `verify` after the signature: expiry and, for a sign-in, the nonce sent with it.
+/// An ID token's checks after the signature: expiry and, for a sign-in, the nonce sent with it.
 pub(crate) fn check_id_token(claims: &Object, now: i64, nonce: Option<&str>) -> Result<(), Failure> {
     let expiry = whole(claims, "exp").ok_or(Failure("oidc_token_invalid"))?;
     if expiry.saturating_add(SKEW_SECONDS) <= now {
@@ -302,7 +303,7 @@ pub struct Logout {
     pub expires_at: i64,
 }
 
-/// Kotlin's `verifyLogout` after the signature checks.
+/// A back-channel logout token's checks after the signature checks.
 pub(crate) fn check_logout(header: &Object, claims: &Object, issuer: &str, now: i64) -> Result<Logout, Failure> {
     if let Some(kind) = header.get("typ").and_then(primitive_content) {
         let kind = kind.to_lowercase();
@@ -353,7 +354,7 @@ pub(crate) fn check_logout(header: &Object, claims: &Object, issuer: &str, now: 
 }
 
 /// Strings found at a dotted claim path: one string split at spaces, or a list's strings; in first-seen order
-/// without repeats (Kotlin's `claimValues`).
+/// without repeats.
 pub(crate) fn claim_values(claims: &Object, path: &str) -> Vec<String> {
     let mut current = Some(Value::Object(claims.clone()));
     for segment in path.split('.') {

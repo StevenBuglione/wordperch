@@ -1,6 +1,6 @@
-//! Readers' OpenRouter keys through OpenCode (Kotlin `OpenCodeProviderContractTest`) on the fake engine, with the
-//! stand-in OpenRouter on the loopback. A stand-in relay logs the one completion it forwarded, OpenRouter keeps the
-//! matching record, and a stand-in OpenCode answers the prompt over ACP in the format the relay was told to hold it to.
+//! Readers' OpenRouter keys through OpenCode on the fake engine, with the stand-in OpenRouter on the loopback. A
+//! stand-in relay logs the one completion it forwarded, OpenRouter keeps the matching record, and a stand-in OpenCode
+//! answers the prompt over ACP in the format the relay was told to hold it to.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};

@@ -1,5 +1,5 @@
-//! Readers' OpenRouter keys (Kotlin `OpenRouterProviderTest`) against a stand-in for OpenRouter's JSON API on this
-//! machine's loopback. No real host is contacted, and every key is synthetic and built from pieces.
+//! Readers' OpenRouter keys against a stand-in for OpenRouter's JSON API on this machine's loopback. No real host is
+//! contacted, and every key is synthetic and built from pieces.
 
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 

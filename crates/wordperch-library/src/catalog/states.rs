@@ -1,6 +1,6 @@
-//! Where a reader is in each book they have started (Kotlin `Library.readingStates`, with `loadEditionSummaries`,
-//! `readingPosition` and `sectionWords` from `display/DisplayCinema.kt`): WordPerch's own reading first, then their
-//! progress in Kavita's reader, so a book finished there is finished here too; a book they marked finished is.
+//! Where a reader is in each book they have started, with each edition's summary, reading position and section words:
+//! WordPerch's own reading first, then their progress in Kavita's reader, so a book finished there is finished here
+//! too; a book they marked finished is.
 
 use std::collections::HashMap;
 
@@ -79,8 +79,8 @@ pub struct Position {
     pub words: i32,
 }
 
-/// Kotlin's `Long.toInt()`: the low 32 bits.
-#[expect(clippy::cast_possible_truncation, reason = "Kotlin's Long.toInt")]
+/// The low 32 bits of a 64-bit value.
+#[expect(clippy::cast_possible_truncation, reason = "the low 32 bits")]
 const fn int(value: i64) -> i32 {
     value as i32
 }
@@ -144,7 +144,7 @@ pub fn position_in(sections: &[SectionWords], href: Option<&str>, offset: i32) -
     }
 }
 
-/// The first creator in an edition's metadata, as Kotlin's lenient JSON reads it.
+/// The first creator in an edition's metadata, read leniently.
 fn first_creator(fields: Option<&str>) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(fields?).ok()?;
     match value.get("creators")?.as_array()?.first()? {
@@ -243,9 +243,8 @@ pub fn started<S: std::hash::BuildHasher>(states: &HashMap<String, BookState, S>
     started.into_iter().map(|(id, _)| id.clone()).collect()
 }
 
-/// [`reading_states`], with the books in the order Kotlin's `HashMap` of them iterates: by bucket, and within one
-/// where each book was first put, Kavita's progress first, then the reader's editions, then the books they marked
-/// finished.
+/// [`reading_states`], with the books in the order a Java `HashMap` of them iterates: by bucket, and within one where
+/// each book was first put, Kavita's progress first, then the reader's editions, then the books they marked finished.
 pub fn reading_states_ordered(
     db: &Connection,
     principal: &str,
@@ -262,7 +261,7 @@ pub fn reading_states_ordered(
         .collect::<rusqlite::Result<_>>()?;
     let summaries = summaries(db, principal, &started)?;
     let mut states = HashMap::new();
-    // A map keeps the last row for a book listed twice, as Kotlin's `buildMap` does.
+    // A map keeps the last row for a book listed twice.
     let mut progress: HashMap<String, (i64, i64)> = HashMap::new();
     let mut listed: Vec<String> = Vec::new();
     for (id, read, pages) in kavita_progress(db, principal, connection)? {

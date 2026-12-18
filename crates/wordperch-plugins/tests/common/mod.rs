@@ -37,7 +37,7 @@ pub(crate) fn bob() -> Caller {
     Caller::Reader(BOB.into())
 }
 
-/// A database with every migration, as the Kotlin server leaves it.
+/// A database with every migration applied.
 pub(crate) fn store(dir: &std::path::Path) -> Arc<Store> {
     let path = dir.join(DATABASE_FILE);
     let db = Connection::open(&path).unwrap();

@@ -1,6 +1,6 @@
 [package]
 name = "wordperch-fixture-greeter-v1"
-description = "The WebAssembly twin of plugins/testing/greeter-v1: an endpoint, a slow endpoint, a view, storage and a schedule."
+description = "A test plugin: an endpoint, a slow endpoint, a view, storage and a schedule."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

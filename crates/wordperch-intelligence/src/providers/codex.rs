@@ -1,6 +1,5 @@
 //! Each reader's own ChatGPT plan through `OpenAI`'s unmodified Codex CLI, run only in the agent runtime's sandbox
-//! (Kotlin `CodexProvider` and `shared/intelligence/codex/Codex.kt`, #170, #154). Off until its inference path
-//! qualifies: `ReaderConnection` serves it to the operator alone.
+//! (#170, #154). Off until its inference path qualifies: `ReaderConnection` serves it to the operator alone.
 //!
 //! Sign-in is Codex's own `codex login --device-auth`: the reader opens `OpenAI`'s page on their own device and types
 //! the code shown, and pastes nothing back. The tokens Codex leaves live only in that reader's vault slot. Every step
@@ -10,9 +9,8 @@
 //! Nothing here has run against `OpenAI`. The device sign-in's printed form, the shape of `auth.json` and Codex's
 //! wording for a refused token come from `OpenAI`'s documentation and must be confirmed by a live sandboxed run.
 //!
-//! The operator's live voice (#170, Kotlin `CodexProvider.voice`, `CodexRealtime`, `CodexVoiceSession`, slice 8)
-//! opens one [`Step`] with App Server's arguments ([`realtime`]), talks to the process it holds, and ends with
-//! [`Step::close`], which writes any refresh back by the same rules ([`CodexProvider::voice`]).
+//! The operator's live voice (#170) opens one [`Step`] with App Server's arguments ([`realtime`]), talks to the process
+//! it holds, and ends with [`Step::close`], which writes any refresh back by the same rules ([`CodexProvider::voice`]).
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -67,7 +65,7 @@ pub const SETTING_OFF: &str = "Device code sign-in is off for this ChatGPT accou
 ChatGPT's security settings, or for a workspace account ask its admin to allow it in the workspace's permissions, \
 then try again.";
 
-/// What went wrong with Codex (Kotlin `CodexProblem`).
+/// What went wrong with Codex.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CodexProblem {
     Sandbox,
@@ -84,7 +82,7 @@ pub enum CodexProblem {
 }
 
 impl CodexProblem {
-    /// Kotlin's enum name, as a failure's message prints it.
+    /// The category's stored name, as a failure's message prints it.
     pub const fn name(self) -> &'static str {
         match self {
             Self::Sandbox => "SANDBOX",
@@ -173,7 +171,7 @@ impl Default for Times {
     }
 }
 
-/// The declaration routes show (Kotlin `CodexProvider.DECLARATION`).
+/// The declaration routes show.
 pub fn declaration() -> Declaration {
     Declaration {
         id: "codex",
@@ -559,7 +557,7 @@ impl Session {
         lock(&self.output).clone()
     }
 
-    /// Keeps what Codex prints on `stream`, up to 64 KiB, as Kotlin's reading threads do.
+    /// Keeps what Codex prints on `stream`, up to 64 KiB.
     fn collect(&self, stream: Option<tokio::io::DuplexStream>) {
         let Some(stream) = stream else { return };
         let output = Arc::clone(&self.output);

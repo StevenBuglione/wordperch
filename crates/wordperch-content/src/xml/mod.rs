@@ -1,4 +1,4 @@
-//! XML as the JDK's Xerces reads it for the Kotlin server (`DocumentBuilderFactory`, namespace-aware, secure
+//! XML as the JDK's Xerces reads it (`DocumentBuilderFactory`, namespace-aware, secure
 //! processing on, DOCTYPE refused): the EPUB container and package files now, FB2 next.
 //!
 //! The bytes are decoded as `XMLEntityManager` and `XMLEntityScanner` decode them, then parsed by roxmltree:
@@ -14,7 +14,7 @@
 //!   Big5, ISO-2022-JP, -KR and -CN, JIS X 0208 and 0212) are Java's decoders ([`multibyte`]);
 //! - a name Xerces's map lacks goes to Java as it is (the JDK's Xerces allows Java encoding names): any name or
 //!   alias of a Java charset ([`java_names`]) reads the document in it, UTF-8 and US-ASCII included, with Java's
-//!   replacements. The Java charsets with no decoder here are refused ([`XmlError::Encoding`]) where Kotlin reads
+//!   replacements. The Java charsets with no decoder here are refused ([`XmlError::Encoding`]) where the JDK reads
 //!   them: Big5-HKSCS, EUC-TW, ISO-2022-JP-2 and the other `x-` multi-byte charsets, the IBM double-byte code
 //!   pages, UTF-32 and CESU-8;
 //! - XML 1.1 documents have NEL and U+2028 as line ends, refuse the restricted control characters written out and

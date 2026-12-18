@@ -1,10 +1,10 @@
-//! Reader fonts, checked and normalised as the Kotlin server's `FontFiles` does: every upload becomes one plain
+//! Reader fonts, checked and normalised: every upload becomes one plain
 //! OpenType file (TTF or CFF-flavoured OTF). WOFF is inflated and WOFF2 decoded (with its transformed `glyf`,
 //! `loca` and `hmtx` rebuilt) to the same bytes, and the result must open as Apache `FontBox` 3.0.8 opens it, which
 //! [`fontbox`] reproduces. Anything malformed, too large or not a single font is refused with the same code.
 //!
 //! Where this can't match the JDK exactly, the difference is confined to fonts built to break a parser:
-//! - A composite glyph 0 whose parts refer back to it, nested deeper than the JVM's stack, overflows it in `FontBox`
+//! - A composite glyph 0 whose parts refer back to it, nested deeper than a Java stack, overflows it in `FontBox`
 //!   (refused); here its parts aren't followed, as `FontBox` ignores every other error in them (accepted).
 //! - Bytes after a WOFF2's Brotli stream are refused by the JDK's decoder only when it has read to the end of its
 //!   input; on large streams that depends on where it refills its window (see `woff2::tail_noticed`).
@@ -45,8 +45,8 @@ impl Refusal {
     }
 }
 
-/// A font ready to keep: its plain OpenType bytes and what its tables say. `family` and `style` are as the JVM
-/// writes them out (half a surrogate pair cut by the length limit becomes `?`).
+/// A font ready to keep: its plain OpenType bytes and what its tables say. `family` and `style` are as stored
+/// (half a surrogate pair cut by the length limit becomes `?`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Checked {
     pub sfnt: Vec<u8>,
@@ -60,7 +60,7 @@ pub struct Checked {
     pub italic: bool,
 }
 
-/// `FontFiles.check`.
+/// Checks an uploaded font and normalises it to plain OpenType.
 pub fn check(upload: &[u8]) -> Result<Checked, Refusal> {
     if upload.len() > MAX_UPLOAD {
         return Err(Refusal::TooLarge);

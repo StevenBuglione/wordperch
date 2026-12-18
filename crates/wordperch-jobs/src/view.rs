@@ -1,4 +1,4 @@
-//! The jobs as Admin → Jobs and a reader's devices see them (Kotlin `Jobs.list`, `Jobs.forReader`): the order,
+//! The jobs as Admin → Jobs and a reader's devices see them: the order,
 //! the actions each offers, the advice for a failure and the estimate of the time left.
 
 use rusqlite::{Connection, Row, params};
@@ -7,7 +7,7 @@ use serde::Serialize;
 use crate::kinds::Registered;
 
 /// A job as the owner sees it, or a reader without names or controls (`ServerJob`). Every field is written, nulls
-/// and an empty list included, as Ktor's `json()` writes Kotlin's.
+/// and an empty list included.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerJob {
@@ -73,13 +73,13 @@ impl Line {
 }
 
 /// The jobs for the owner: open ones first in the queue's order, then failures, then those finished in the last
-/// week, at most 200 (`Jobs.list`).
+/// week, at most 200.
 pub fn list(db: &Connection, registered: Registered, now: i64) -> rusqlite::Result<Vec<ServerJob>> {
     read(db, None, registered, now)
 }
 
 /// A reader's own open jobs and those that failed in the last day, with the server's own, without names or
-/// controls (`Jobs.forReader`).
+/// controls.
 pub fn for_reader(
     db: &Connection,
     principal: &str,
@@ -155,7 +155,7 @@ fn read(
     Ok(jobs)
 }
 
-/// What the owner may do with `line` now, in Kotlin's order.
+/// What the owner may do with `line` now, in a fixed order.
 fn actions(line: &Line, waiting: &[&str], registered: Registered) -> Vec<&'static str> {
     let mut actions = Vec::new();
     match line.state.as_str() {
@@ -180,7 +180,7 @@ fn actions(line: &Line, waiting: &[&str], registered: Registered) -> Vec<&'stati
     actions
 }
 
-/// Seconds left at the current run's pace: none until the run has moved and run for two seconds (`Jobs.eta`).
+/// Seconds left at the current run's pace: none until the run has moved and run for two seconds.
 fn eta(line: &Line, now: i64) -> Option<i64> {
     if line.state != "running" {
         return None;

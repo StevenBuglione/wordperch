@@ -1,5 +1,5 @@
-//! The SDK's view trees against the vectors Kotlin wrote (`tests/fixtures/plugins/views.json`): every tree reads and
-//! writes back byte for byte as the server sends it, and `problems()` finds exactly what Kotlin's finds.
+//! The SDK's view trees against the recorded vectors (`tests/fixtures/plugins/views.json`): every tree reads and
+//! writes back byte for byte as the server sends it, and `problems()` finds exactly what the vectors list.
 
 use serde_json::Value;
 use wordperch_plugin::{ChoiceOption, ViewNode, view_limits};
@@ -13,7 +13,7 @@ fn vectors() -> Value {
 }
 
 #[test]
-fn every_tree_reads_and_writes_as_kotlin_does() {
+fn every_tree_reads_and_writes_as_its_vectors_say() {
     let vectors = vectors();
     let trees = vectors["trees"].as_array().expect("trees");
     assert!(trees.len() >= 36, "{} trees", trees.len());
@@ -39,7 +39,7 @@ fn every_tree_reads_and_writes_as_kotlin_does() {
 }
 
 #[test]
-fn the_limits_are_kotlins() {
+fn the_limits_match_the_vectors() {
     let limits = &vectors()["limits"];
     assert_eq!(limits["parts"], view_limits::PARTS);
     assert_eq!(limits["depth"], view_limits::DEPTH);

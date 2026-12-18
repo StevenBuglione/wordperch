@@ -1,5 +1,5 @@
 //! A plugin package: one WebAssembly component with its manifest in a top-level `wordperch-plugin` custom section,
-//! read and checked without running any of its code (Kotlin's `PluginArchive`).
+//! read and checked without running any of its code.
 //!
 //! The checks, in order: the size (64 MiB), the component preamble, exactly one manifest section of at most 64 KiB, the
 //! manifest's [`problems`](crate::manifest::Manifest::problems), compiling the component, imports only from the

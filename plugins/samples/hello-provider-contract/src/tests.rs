@@ -1,5 +1,5 @@
 //! What the provider does, natively, with a stand-in model. The provider contract kit (slice 8) runs the whole contract
-//! against the component; these follow the Kotlin sample's own tests: the refusals that send the model nothing, the
+//! against the component; these cover the provider's own rules: the refusals that send the model nothing, the
 //! grounding check and failures that never carry the passage.
 
 use std::cell::Cell;
@@ -10,7 +10,7 @@ use crate::wordperch::plugin::provider_types::{Draft, Location, ModelSource, Pro
 const TEXT: &str = "Mara left the old iron key with Jory beside the river. Then she walked home.";
 const READER: &str = "5eef5000-0000-4000-8000-0000000000ad";
 
-/// Kotlin's `FirstSentence`, which can go offline, be not ready or answer something else.
+/// A first-sentence stand-in model, which can go offline, be not ready or answer something else.
 #[derive(Default)]
 struct StandIn {
     offline: bool,
@@ -161,7 +161,7 @@ fn a_reply_that_isnt_grounded_or_an_object_fails_without_the_passage() {
 }
 
 #[test]
-fn the_declaration_and_models_are_kotlins() {
+fn the_declaration_and_models_are_as_declared() {
     let declared = declaration();
     assert_eq!(
         (declared.id.as_str(), declared.label.as_str()),

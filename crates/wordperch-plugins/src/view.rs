@@ -1,11 +1,10 @@
-//! Plugin views as the server checks and sends them (Kotlin `ViewNode` and `ViewNode.problems`, `PA/ViewNode.kt`).
+//! Plugin views as the server checks and sends them.
 //!
-//! A plugin answers a view's `render` or `act` with its tree as JSON text. The routes read it into a [`ViewNode`],
-//! drop it when it has [`ViewNode::problems`] (a view a reader would never see, an action that fails) and send it
-//! written as ktor's `DefaultJson` writes Kotlin's: every field in the catalogue's order, defaults and nulls included,
-//! and numbers in Java's form ([`ViewNode::to_json`]). `tests/fixtures/plugins/views.json`, written by Kotlin, is the
-//! reference for both. The SDK runs the same rules in the guest (`plugins/sdk/rust/src/view.rs`), so a plugin's own
-//! tests agree with the server.
+//! A plugin answers a view's `render` or `act` with its tree as JSON text. The routes read it into a [`ViewNode`], drop
+//! it when it has [`ViewNode::problems`] (a view a reader would never see, an action that fails) and send it written
+//! with every field in the catalogue's order, defaults and nulls included, and numbers in Java's `Double.toString` form
+//! ([`ViewNode::to_json`]). `tests/fixtures/plugins/views.json` is the reference for both. The SDK runs the same rules
+//! in the guest (`plugins/sdk/rust/src/view.rs`), so a plugin's own tests agree with the server.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -134,7 +133,7 @@ impl ViewNode {
         serde_json::from_str(json).map_err(|error| error.to_string())
     }
 
-    /// The tree as the server sends it, byte for byte as Kotlin's.
+    /// The tree as the server sends it, byte for byte as the vectors record it.
     pub fn to_json(&self) -> String {
         let mut out = String::new();
         self.write(&mut out);
@@ -308,8 +307,8 @@ const fn button_style(style: ButtonStyle) -> &'static str {
 }
 
 impl ViewNode {
-    /// Why the server drops this tree, in Kotlin's words, or nothing when it is fine. `actions` are the view's
-    /// declared actions: interactive parts may name only those.
+    /// Why the server drops this tree, in the words the owner sees, or nothing when it is fine. `actions` are the
+    /// view's declared actions: interactive parts may name only those.
     pub fn problems(&self, actions: &[String]) -> Vec<String> {
         let mut check = Check {
             actions,
@@ -505,7 +504,7 @@ mod tests {
     }
 
     #[test]
-    fn every_tree_reads_writes_and_is_judged_as_kotlin_does() {
+    fn every_tree_reads_writes_and_is_judged_as_its_vectors_say() {
         let vectors = vectors();
         let trees = vectors["trees"].as_array().expect("trees");
         assert!(trees.len() >= 36, "{} trees", trees.len());
@@ -521,7 +520,7 @@ mod tests {
     }
 
     #[test]
-    fn the_limits_and_the_reply_shape_are_kotlins() {
+    fn the_limits_and_the_reply_shape_hold() {
         let vectors = vectors();
         let limits = &vectors["limits"];
         assert_eq!(limits["parts"], limits::PARTS);

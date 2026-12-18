@@ -1,8 +1,7 @@
 //! A plugin's manifest, `plugin.json` in the package's `wordperch-plugin` section, and the rules it must meet.
 //!
-//! Kotlin's `PluginManifest` (`plugins/api/.../Manifest.kt`) for plugin API 2.0: the same patterns, limits and problem
-//! texts, except that the API is 2.0 and a WebAssembly plugin names no `main` class. Lengths count UTF-16 units, as
-//! Kotlin's `String.length` does. Unknown keys are ignored, as Kotlin's reader ignores them.
+//! The manifest of plugin API 2.0: its patterns, limits and problem texts. A WebAssembly plugin names no `main` class.
+//! Lengths count UTF-16 units. Unknown keys are ignored.
 
 use std::sync::LazyLock;
 
@@ -29,7 +28,7 @@ pub const NETWORK_PREFIX: &str = "network:";
 pub const EVENTS_PREFIX: &str = "events:";
 pub const KNOWN: &[&str] = &[STORAGE, LIBRARY_READ, TEXT_READ];
 
-/// The kinds of reader event a hook can take (Kotlin's `ReaderEvents.KINDS`), each needing `events:<kind>`.
+/// The kinds of reader event a hook can take , each needing `events:<kind>`.
 pub const EVENT_KINDS: &[&str] = &[
     "book.finished",
     "chapter.completed",
@@ -48,7 +47,7 @@ static VERSION: LazyLock<Regex> = LazyLock::new(|| whole(VERSION_PATTERN));
 static HOST: LazyLock<Regex> = LazyLock::new(|| whole(HOST_PATTERN));
 static SETTING_KEY: LazyLock<Regex> = LazyLock::new(|| whole(SETTING_KEY_PATTERN));
 
-/// Kotlin's `String.length`: UTF-16 units.
+/// A text's length in UTF-16 units.
 pub(crate) fn length(text: &str) -> usize {
     text.encode_utf16().count()
 }
@@ -71,7 +70,7 @@ pub struct Manifest {
     pub permissions: Vec<String>,
     #[serde(default)]
     pub settings: Vec<SettingSpec>,
-    /// A JVM plugin's class. A WebAssembly plugin has none; one that names it was made for plugin API 1.
+    /// A Java plugin's class. A WebAssembly plugin has none; one that names it was made for plugin API 1.
     #[serde(default)]
     pub main: Option<serde_json::Value>,
 }
@@ -197,7 +196,7 @@ mod tests {
     }
 
     #[test]
-    fn problems_read_as_kotlins() {
+    fn problems_have_the_api_texts() {
         let bad = manifest(
             r#"{"id":"X","name":" ","version":"01.0.0","api":1,"main":"a.B","description":"",
                 "permissions":["network:-bad","events:book.burned","storage","storage"],

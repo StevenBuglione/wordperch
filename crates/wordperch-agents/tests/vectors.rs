@@ -1,4 +1,4 @@
-//! The agent runtime against the Kotlin server's vectors (#268): the sandbox's create bodies and gate,
+//! The agent runtime against its recorded vectors (#268): the sandbox's create bodies and gate,
 //! readers' volume names, the built-in recipes, the owner's view and the image ledger file.
 
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
@@ -35,7 +35,7 @@ fn run(role: Role, image: &str, command: &[&str], provider: &str, change: impl F
     run
 }
 
-/// `SandboxVectorsTest.RUNS`, in order.
+/// The runs the vectors record, in order.
 fn runs() -> Vec<Run> {
     let i = image();
     let mut list = vec![
@@ -108,7 +108,7 @@ fn gate(spec: &Value, role: &str) -> Value {
 }
 
 #[test]
-fn create_bodies_and_the_gate_match_kotlins_vectors() {
+fn create_bodies_and_the_gate_match_the_vectors() {
     let vectors = fixture("intelligence/sandbox.json");
     let specs = vectors["specs"].as_array().unwrap();
     let mut index = 0;
@@ -142,7 +142,7 @@ fn unhex(text: &str) -> Vec<u8> {
 }
 
 #[test]
-fn volume_names_match_kotlins_vectors() {
+fn volume_names_match_the_vectors() {
     let vectors = fixture("crypto/agents.json");
     for case in vectors["volumeNames"].as_array().unwrap() {
         let key = unhex(case["key"].as_str().unwrap());
@@ -160,7 +160,7 @@ fn volume_names_match_kotlins_vectors() {
 }
 
 #[test]
-fn recipes_match_kotlins_vectors() {
+fn recipes_match_the_vectors() {
     let vectors = fixture("intelligence/runtime.json");
     let harnesses: Vec<Value> = recipes::harnesses()
         .iter()
@@ -261,7 +261,7 @@ fn agent_runs() -> AgentRuns {
 }
 
 #[test]
-fn the_owners_view_matches_kotlins_vectors() {
+fn the_owners_view_matches_the_vectors() {
     let claude = Harness::new("claude", "Claude", "2.1.337");
     let codex = Harness::new("codex", "ChatGPT plan with Codex", "0.177.4");
     let report = |engine, warning: Option<&str>, unavailable: Option<&str>, harnesses| RuntimeReport {
@@ -365,7 +365,7 @@ fn the_owners_view_matches_kotlins_vectors() {
 }
 
 #[test]
-fn the_image_ledger_file_matches_kotlins() {
+fn the_image_ledger_file_matches_the_vectors() {
     let vectors = fixture("intelligence/runtime.json");
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("agent-images.json");

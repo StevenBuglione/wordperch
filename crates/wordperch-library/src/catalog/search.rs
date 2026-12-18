@@ -1,8 +1,7 @@
-//! What the catalogue offers a search besides its books (Kotlin `Catalog.authorsMatching`, `Catalog.names`, `folded`
-//! and `Library.kt`'s `nearestSpelling`): the writers whose own names match, and the nearest spelling among the
-//! names the reader may see when nothing matched.
+//! What the catalogue offers a search besides its books: the writers whose own names match, and the nearest spelling
+//! among the names the reader may see when nothing matched.
 //!
-//! Lengths and letters are counted as Kotlin counts them, in UTF-16 units.
+//! Lengths and letters are counted in UTF-16 units.
 
 use std::sync::LazyLock;
 

@@ -1,6 +1,5 @@
 //! The registry's JSON: the index a registry serves (`wordperch-registry-1`) and what Admin and each reader's Settings
-//! see, field for field as Kotlin's `PluginRegistries.kt` writes them (`tests/fixtures/plugins/wire.json`). Every
-//! field is written, nulls included, as Ktor's `json()` does.
+//! see, field for field as `tests/fixtures/plugins/wire.json` records them. Every field is written, nulls included.
 
 use serde::{Deserialize, Serialize};
 

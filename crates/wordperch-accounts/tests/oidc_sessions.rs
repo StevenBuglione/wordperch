@@ -1,5 +1,5 @@
 //! Identity-provider sign-ins against the real schema: the pending round trip, and how the provider ends what a
-//! sign-in issued (Kotlin's `ProviderSessions`).
+//! sign-in issued.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"

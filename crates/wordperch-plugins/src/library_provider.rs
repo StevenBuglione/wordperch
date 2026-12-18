@@ -1,4 +1,4 @@
-//! A library provider written as a WebAssembly component (Kotlin `WasmLibraryProvider`): the test-only
+//! A library provider written as a WebAssembly component : the test-only
 //! `library-plugin` world (`plugins/wit/library-provider.wit`) behind [`LibraryProvider`], so the library contract kit
 //! runs against a WebAssembly provider (#269). Nothing serves this world yet: the server opens no library from a plugin
 //! until #209, and Rust's `Library` reaches Kavita directly.
@@ -37,7 +37,7 @@ mod world {
     });
 }
 
-/// How long one call may take (Kotlin's `callTimeout`).
+/// How long one call may take.
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(10);
 /// A call's CPU cap, as the plugin host's.
 const FUEL: u64 = 10_000_000_000;

@@ -1,4 +1,4 @@
-//! kotlinx's `JsonTreeReader` in strict mode: a `JsonElement` read wherever a type takes any JSON. An unquoted run of
+//! The dialect's tree reader, in strict mode: a `JsonElement` read wherever a type takes any JSON. An unquoted run of
 //! ordinary characters is a literal, whatever it says, and an array goes on reading values after its `]`.
 
 use super::Error;

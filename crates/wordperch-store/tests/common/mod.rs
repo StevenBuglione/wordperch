@@ -1,4 +1,4 @@
-//! Shared by the integration tests: the Kotlin fixtures and a database migrated the way Flyway does it.
+//! Shared by the integration tests: the recorded fixtures and a database migrated with its schema-history rows.
 
 use std::path::{Path, PathBuf};
 
@@ -6,7 +6,7 @@ use rusqlite::{Connection, params};
 use serde::Deserialize;
 use wordperch_store::{DATABASE_FILE, migrations};
 
-/// One row of `tests/fixtures/store/flyway-history.json`, as Flyway wrote it for the Kotlin store.
+/// One row of `tests/fixtures/store/flyway-history.json`, the recorded schema history.
 #[derive(Debug, Deserialize)]
 pub(crate) struct HistoryRow {
     pub(crate) installed_rank: i64,
@@ -50,8 +50,8 @@ CREATE TABLE "flyway_schema_history" (
 CREATE INDEX "flyway_schema_history_s_idx" ON "flyway_schema_history" ("success");
 "#;
 
-/// A database in `dir` with the first `count` embedded migrations run in order, as Flyway runs them (inside a
-/// transaction unless `executeInTransaction=false`), and the matching history rows copied from the Kotlin fixture.
+/// A database in `dir` with the first `count` embedded migrations run in order (each inside a transaction unless
+/// `executeInTransaction=false`), and the matching history rows copied from the recorded fixture.
 pub(crate) fn migrated(dir: &Path, count: usize) -> PathBuf {
     let path = dir.join(DATABASE_FILE);
     let mut db = Connection::open(&path).unwrap();
@@ -65,7 +65,7 @@ pub(crate) fn migrated(dir: &Path, count: usize) -> PathBuf {
     path
 }
 
-/// Runs one migration as Flyway runs it and records it in the history, as `row` of the Kotlin fixture says.
+/// Runs one migration and records it in the history, as `row` of the recorded fixture says.
 pub(crate) fn apply(db: &mut Connection, migration: &wordperch_store::Migration, row: &HistoryRow) {
     assert_eq!(
         migration.script, row.script,

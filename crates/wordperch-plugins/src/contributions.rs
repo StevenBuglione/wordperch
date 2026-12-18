@@ -1,5 +1,5 @@
-//! The check of what a plugin's `start` contributes, as a whole, before anything of it runs: Kotlin's
-//! `PluginContextImpl.contribute` applied to the list. Each extension point's permission, ids and actions, the events
+//! The check of what a plugin's `start` contributes, as a whole, before anything of it runs: each
+//! contribution's rules applied to the whole list. Each extension point's permission, ids and actions, the events
 //! each hook takes and their `events:<kind>` permissions, and no repeats. The first problem fails the plugin.
 
 use std::collections::{BTreeSet, HashSet};
@@ -17,7 +17,7 @@ static PATH: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^[a-z0-9-]+(/[a-z0-9-]+|/\{[a-zA-Z]+\})*$").unwrap_or_else(|_| unreachable!("the pattern is valid"))
 });
 
-/// The name Kotlin gives an endpoint's method in its messages.
+/// The name an endpoint's method has in the problem messages.
 pub fn method_name(method: Method) -> &'static str {
     match method {
         Method::Get => "GET",
@@ -95,7 +95,7 @@ pub fn check(contributions: &Contributions, granted: &BTreeSet<String>) -> Resul
     Ok(())
 }
 
-/// How many extensions the contributions add, as Kotlin's start log counts them (schedules aren't extensions).
+/// How many extensions the contributions add, as the start log counts them (schedules aren't extensions).
 pub fn count(contributions: &Contributions) -> usize {
     contributions.endpoints.len()
         + contributions.views.len()
@@ -155,7 +155,7 @@ mod tests {
     }
 
     #[test]
-    fn endpoints_and_views_have_kotlins_reasons() {
+    fn endpoints_and_views_have_their_reasons() {
         assert_eq!(problem(empty(), &[]), None);
         let fine = Contributions {
             endpoints: vec![endpoint("hello/{name}"), endpoint("a-b/c")],
@@ -205,7 +205,7 @@ mod tests {
     }
 
     #[test]
-    fn hooks_sources_and_schedules_have_kotlins_reasons() {
+    fn hooks_sources_and_schedules_have_their_reasons() {
         let none = Contributions {
             hooks: vec![hook("h", &[])],
             ..empty()

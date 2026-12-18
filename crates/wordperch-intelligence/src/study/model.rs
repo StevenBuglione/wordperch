@@ -1,6 +1,5 @@
-//! A study's model step (Kotlin `ContractTasks.study` run through `runLocal`): the recap, quiz or lens over the
-//! sources as a study set, sent through the model-call gate and grounded in the passages before the page's own
-//! checks see it.
+//! A study's model step: the recap, quiz or lens over the sources as a study set, sent through the model-call gate and
+//! grounded in the passages before the page's own checks see it.
 //!
 //! A reader's account answers through [`gate::run_task`] and hands back a grounded study set ([`written`]). A plain
 //! provider's reply through [`gate::run_local`] is text, read here with OpenRouter's study-set format ([`draft`]).
@@ -68,7 +67,7 @@ fn lines(items: Vec<StudyItem>) -> StudyDraft {
     }
 }
 
-/// `ContractTasks.study` on the reader's own `account`, as one task through the gate: its grounded study set, or
+/// The study task on the reader's own `account`, as one task through the gate: its grounded study set, or
 /// [`UNAVAILABLE`] for any other draft.
 pub async fn written(gated: &Gated<'_>, account: &dyn Account, call: Call, task: TaskRequest) -> Result<StudyDraft> {
     match gate::run_task(gated, account, call, task, false).await?.draft {

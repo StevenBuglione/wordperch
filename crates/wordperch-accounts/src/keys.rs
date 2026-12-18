@@ -1,4 +1,4 @@
-//! Scripts' API keys: creating, listing and revoking them, and checking one on a request (Kotlin `keys/ApiKeys.kt`):
+//! Scripts' API keys: creating, listing and revoking them, and checking one on a request:
 //! [`bearer`] finds a key in `Authorization`, [`authenticate`] checks it, [`scope_for`] says which routes it may call
 //! (`ApiRoutes`) and [`log_use`] keeps the request in its use log. A reader's key also acts as its reader when it is
 //! the reader cookie (`crate::reader::grant`).
@@ -12,7 +12,7 @@ use wordperch_domain::utf16;
 
 use crate::{Error, Result};
 
-/// The scopes, in the order Kotlin's `ApiScope` declares and stores them.
+/// The scopes, in the order they are listed and stored.
 const SCOPES: [&str; 5] = ["library:read", "notes:read", "notes:write", "progress:read", "admin"];
 const MAX_ACTIVE: i64 = 20;
 const MAX_LIBRARIES: usize = 50;
@@ -251,8 +251,8 @@ pub fn token_shaped(token: &str) -> bool {
     token.strip_prefix(API_KEY_PREFIX).is_some_and(crate::token_shaped)
 }
 
-/// `ApiKeys.bearer`: the key in a `Bearer` `Authorization` value (at most 200 characters, the scheme in any case,
-/// trimmed as Kotlin trims), or `None` when it isn't a script key in form.
+/// The key in a `Bearer` `Authorization` value (at most 200 characters, the scheme in any case, trimmed with
+/// [`utf16::trim`]), or `None` when it isn't a script key in form.
 pub fn bearer(header: &str) -> Option<&str> {
     let scheme = header.get(..7).filter(|s| s.eq_ignore_ascii_case("bearer "))?;
     let token = utf16::trim(&header[scheme.len()..]);
@@ -349,7 +349,7 @@ impl Access {
         scope.is_some_and(|scope| self.scopes.iter().any(|s| s == scope))
     }
 
-    /// Kotlin's `ownerKey()`: the owner's key with the admin scope, which acts as the owner in Admin.
+    /// The owner's key with the admin scope, which acts as the owner in Admin.
     pub fn owner(&self) -> bool {
         self.principal.is_none() && self.scopes.iter().any(|s| s == "admin")
     }
@@ -440,7 +440,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_bearer_key_is_read_as_kotlin_reads_it() {
+    fn a_bearer_key_is_read_from_its_header() {
         let key = format!("wpk_{}", "A".repeat(43));
         assert_eq!(bearer(&format!("Bearer {key}")), Some(key.as_str()));
         assert_eq!(bearer(&format!("bEARER  {key} ")), Some(key.as_str()));
@@ -454,7 +454,7 @@ mod tests {
     }
 
     #[test]
-    fn a_route_needs_the_scope_kotlin_lists() {
+    fn a_route_needs_its_listed_scope() {
         assert_eq!(scope_for("GET", "/api/v2/books"), Some("library:read"));
         assert_eq!(scope_for("HEAD", "/api/v2/books/b-1/cover"), Some("library:read"));
         assert_eq!(scope_for("GET", "/api/v2/books/%2F/notes"), Some("notes:read"));

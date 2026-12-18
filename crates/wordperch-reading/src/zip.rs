@@ -1,9 +1,8 @@
-//! A ZIP archive written in one go, for the export (Kotlin's `ZipOutputStream`): each entry DEFLATE-compressed, with
-//! its sizes and CRC in the local header, then the central directory. Names are UTF-8, flagged as such when they
-//! aren't ASCII. Entry times are the export's own time in UTC.
+//! A ZIP archive written in one go, for the export: each entry DEFLATE-compressed, with its sizes and CRC in the local
+//! header, then the central directory. Names are UTF-8, flagged as such when they aren't ASCII. Entry times are the
+//! export's own time in UTC.
 //!
-//! The bytes differ from Kotlin's (its entries carry data descriptors and local times), but the entries, their order
-//! and their contents are the same.
+//! No entry carries a data descriptor; the entries, their order and their contents are what the export lists.
 
 use wordperch_domain::java;
 

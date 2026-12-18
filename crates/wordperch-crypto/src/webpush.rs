@@ -1,11 +1,10 @@
-//! Web Push message encryption (RFC 8291, `aes128gcm` from RFC 8188) and VAPID (RFC 8292), byte for byte as Kotlin's
-//! `push/WebPush.kt` makes them. Browsers' push services and `UnifiedPush` distributors both take these messages; only
-//! the device can read them.
+//! Web Push message encryption (RFC 8291, `aes128gcm` from RFC 8188) and VAPID (RFC 8292). Browsers' push services
+//! and `UnifiedPush` distributors both take these messages; only the device can read them.
 //!
 //! Everything runs on *ring*: P-256 ECDH for the message key, AES-128-GCM for the record and ECDSA P-256 for the VAPID
 //! token. The `web-push` and `ece` crates are not used, because they bring OpenSSL, which the workspace refuses.
-//! `tests/fixtures/crypto/webpush.json` holds messages and tokens Kotlin made, which [`encrypt`] must reproduce and
-//! [`verify_vapid`] must accept, and the ones this module made, which Kotlin opens.
+//! `tests/fixtures/crypto/webpush.json` holds fixed test messages and tokens, which [`encrypt`] must reproduce and
+//! [`verify_vapid`] must accept, and a `rust` section of ones this module made.
 
 use std::fmt::Write as _;
 
@@ -28,7 +27,7 @@ const POINT: usize = 65;
 const HEADER: usize = 16 + 4 + 1 + POINT;
 /// How long a VAPID token is good for: twelve hours.
 const VAPID_SECONDS: i64 = 12 * 3600;
-/// The JOSE header of every VAPID token, as Kotlin writes it.
+/// The JOSE header of every VAPID token, byte for byte.
 const JWT_HEADER: &str = r#"{"typ":"JWT","alg":"ES256"}"#;
 
 /// Java's URL-safe decoder: no padding (it was trimmed), and the unused bits of a last partial group ignored.
@@ -62,7 +61,7 @@ pub fn valid_public_key(raw: &[u8]) -> bool {
     if raw.len() != POINT || raw[0] != 4 {
         return false;
     }
-    // ring checks the range and the curve; Kotlin also refuses a zero coordinate, which ring would allow for X.
+    // ring checks the range and the curve; a zero coordinate, which ring would allow for X, is refused too.
     if raw[1..33].iter().all(|b| *b == 0) || raw[33..].iter().all(|b| *b == 0) {
         return false;
     }
@@ -327,7 +326,7 @@ pub fn verify_vapid(header: &str) -> Result<Vapid, Error> {
     })
 }
 
-/// A JSON string as kotlinx writes one (`JsonPrimitive(text).toString()`): `"` and `\` escaped, control characters as
+/// A JSON string in WordPerch's compact form: `"` and `\` escaped, control characters as
 /// `\b \t \n \f \r` or `\u00xx` in lower case, everything else as it is.
 fn json_string(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
@@ -417,7 +416,7 @@ mod tests {
     }
 
     #[test]
-    fn strings_and_topics_are_written_as_kotlin_writes_them() {
+    fn strings_and_topics_are_written_in_their_fixed_form() {
         assert_eq!(
             json_string("a\"\\\u{8}\t\n\u{c}\r\u{1}\u{1f}é/"),
             r#""a\"\\\b\t\n\f\r\u0001\u001fé/""#

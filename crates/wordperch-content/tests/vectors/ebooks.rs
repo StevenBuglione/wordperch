@@ -1,6 +1,6 @@
-//! KEPUB and FB2 (#266, slice 3) against Kotlin: format sniffing for every book, each converted EPUB file for file
-//! and then read as an EPUB, and the JVM rules underneath (MIME Base64, a regex `\b`, `Kepub.unwrap`, and the
-//! multi-byte charsets Xerces decodes).
+//! KEPUB and FB2 (#266, slice 3) against their recorded vectors: format sniffing for every book, each converted EPUB
+//! file for file and then read as an EPUB, and the Java rules underneath (MIME Base64, a regex `\b`, KEPUB span
+//! removal, and the multi-byte charsets Xerces decodes).
 
 use std::collections::BTreeMap;
 
@@ -113,7 +113,7 @@ const KEPUB_TOKENS: &[&str] = &[
 ];
 
 #[test]
-fn kepub_spans_come_out_as_kotlin_takes_them_out() {
+fn kepub_spans_come_out_as_recorded() {
     let vectors = fixture("kepub.json");
     every_code_point(
         "Character.isLetterOrDigit",
@@ -190,7 +190,7 @@ fn charset_sweep(charset: &str, name: &str) -> Vec<String> {
     }
 }
 
-/// The Java charsets with no decoder here, which a document may still name (Kotlin reads it; Rust refuses it).
+/// The Java charsets with no decoder here, which a document may still name (the JDK reads it; this server refuses it).
 const UNDECODED: &[&str] = &[
     "Big5-HKSCS",
     "CESU-8",
@@ -309,9 +309,9 @@ fn documents_in_any_charset_read_as_xerces_reads_them() {
     assert_eq!(refused, expected);
 }
 
-/// Every book's format as `Ebooks.format` sniffs it, past PDFs and comics.
+/// Every book's format as [`ebooks::format`] sniffs it, past PDFs and comics.
 #[test]
-fn every_book_is_sniffed_as_kotlin_sniffs_it() {
+fn every_book_is_sniffed_as_recorded() {
     let mut checked = 0;
     for (name, book) in book_vectors() {
         if book["pdf"] != Value::Bool(false) || !book["comic"].is_null() {
@@ -340,9 +340,9 @@ fn format_of(book: &Value) -> Option<Format> {
     }
 }
 
-/// The converted EPUB's files, then what reading it gives, as Kotlin's.
+/// The converted EPUB's files, then what reading it gives, as recorded.
 #[test]
-fn every_kepub_and_fb2_converts_as_kotlin_converts_it() {
+fn every_kepub_and_fb2_converts_as_recorded() {
     let dir = tempfile::tempdir().unwrap();
     let mut checked = 0;
     let mut differences = Vec::new();
@@ -355,7 +355,7 @@ fn every_kepub_and_fb2_converts_as_kotlin_converts_it() {
         let bytes = match ebooks::converted(&book_input(&book), format) {
             Err(failure) => {
                 if book.get("converted").is_some() || book["error"].as_str() != Some(failure.code()) {
-                    differences.push(format!("{short}: {failure}, but Kotlin gives {}", book["error"]));
+                    differences.push(format!("{short}: {failure}, but the vector records {}", book["error"]));
                 }
                 continue;
             }
@@ -373,13 +373,13 @@ fn every_kepub_and_fb2_converts_as_kotlin_converts_it() {
             .as_object()
             .map_or_else(BTreeMap::new, |m| m.clone().into_iter().collect());
         if files != expected {
-            differences.push(format!("{short}: converted files {files:?}, Kotlin's {expected:?}"));
+            differences.push(format!("{short}: converted files {files:?}, recorded {expected:?}"));
             continue;
         }
-        let mut kotlin = serde_json::Map::new();
+        let mut recorded = serde_json::Map::new();
         for key in ["error", "resources", "blocks", "metadata", "markup", "images"] {
             if let Some(value) = book.get(key).filter(|v| !v.is_null()) {
-                kotlin.insert(key.into(), value.clone());
+                recorded.insert(key.into(), value.clone());
             }
         }
         let mut answer = epub_answer(&book, &path);
@@ -387,7 +387,7 @@ fn every_kepub_and_fb2_converts_as_kotlin_converts_it() {
             map.remove("textVersion");
         }
         assert_eq!(book["textVersion"].as_str(), Some(format.text_version()), "{short}");
-        if let Some(difference) = first_difference("", &answer, &Value::Object(kotlin)) {
+        if let Some(difference) = first_difference("", &answer, &Value::Object(recorded)) {
             differences.push(format!("{short}: {difference}"));
         }
     }

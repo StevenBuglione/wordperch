@@ -26,11 +26,11 @@ use crate::bindings::exports::wordperch::plugin::{assistants, endpoints, views};
 use crate::bindings::{WordperchPlugin, WordperchPluginPre};
 use crate::imports::{Caller, Env, State};
 
-/// Kotlin's `CALL_TIMEOUT`: endpoints, view actions, hook deliveries, schedules.
+/// How long a call may take: endpoints, view actions, hook deliveries, schedules.
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(30);
-/// Kotlin's `RENDER_TIMEOUT`, for each view.
+/// How long each view may take to render.
 pub const RENDER_TIMEOUT: Duration = Duration::from_secs(5);
-/// Kotlin's `LOOKUP_TIMEOUT`, for each metadata source.
+/// How long each metadata source may take to look up.
 pub const LOOKUP_TIMEOUT: Duration = Duration::from_secs(15);
 /// How long `stop` may take when the host drops an instance.
 const STOP_TIMEOUT: Duration = Duration::from_secs(1);

@@ -30,7 +30,7 @@ pub(super) struct Context<'a> {
     pub registry: &'a str,
 }
 
-/// `assess`: signature, fields, API range, and what is already installed, in Kotlin's order.
+/// `assess`: signature, fields, API range, and what is already installed, in that order.
 pub(super) fn assess(
     entry: &RegistryEntry,
     cx: &Context<'_>,
@@ -166,7 +166,7 @@ fn parse_api(text: &str) -> Option<(u32, u32)> {
 }
 
 /// Semantic version order; a prerelease sorts before its release (`compareVersions`). Each part before `-` is a
-/// number, or 0 when it isn't one; parts beyond the shorter version are ignored; prereleases compare as Kotlin
+/// number, or 0 when it isn't one; parts beyond the shorter version are ignored; prereleases compare as
 /// strings, by UTF-16 code unit.
 pub fn compare_versions(a: &str, b: &str) -> Ordering {
     fn parts(version: &str) -> impl Iterator<Item = i32> + '_ {
@@ -198,7 +198,7 @@ mod tests {
     }
 
     #[test]
-    fn the_api_range_fits_this_server_as_kotlin_decides() {
+    fn the_api_range_must_include_this_servers_api() {
         assert!(compatible(&range("2.0", None)));
         assert!(compatible(&range("2.0", Some("2.0"))));
         assert!(compatible(&range("2.0", Some("3.5"))));

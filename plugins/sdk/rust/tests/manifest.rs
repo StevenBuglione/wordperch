@@ -1,4 +1,4 @@
-//! Manifest rules for plugin API 2: Kotlin's `PluginManifest.problems()` and the plugin kit's `ManifestCheck`, with
+//! Manifest rules for plugin API 2: the server's problems and the plugin kit's checks, with
 //! `api` 2 and no `main`.
 
 use wordperch_plugin::manifest::{self, Manifest, check};
@@ -33,7 +33,7 @@ fn the_probe_fixture_manifest_writes_as_before() {
 }
 
 #[test]
-fn every_rule_has_kotlins_words() {
+fn every_rule_has_its_words() {
     let json = r#"{"id":"Bad","name":" ","version":"1.0","api":2,"apiMinor":3,
         "description":"DESCRIPTION","permissions":["storage","storage","network:localhost","events:book.read","disk"],
         "settings":[{"key":"Key","label":""},{"key":"Key","label":"ok"}]}"#
@@ -105,7 +105,7 @@ fn the_kit_advises_as_a_reviewer_would() {
 }
 
 #[test]
-fn the_patterns_match_kotlins_regular_expressions() {
+fn the_patterns_match_the_manifest_regular_expressions() {
     for (id, ok) in [
         ("ab", true),
         ("a", false),

@@ -1,5 +1,5 @@
 {
-  "note": "Every key here is a THROWAWAY made for this fixture by WordPerch's Kotlin code. None was ever used by an installation. Made by CryptoVectorsTest; the `rust` section by the wordperch-crypto crate. See docs/contributing/rust.md.",
+  "note": "Every key here is a THROWAWAY made for this fixture. None was ever used by an installation. These are fixed test vectors; the `rust` section is written by the wordperch-crypto crate. See docs/contributing/rust.md.",
   "keyset": "CIiOisoPEmQKWAowdHlwZS5nb29nbGVhcGlzLmNvbS9nb29nbGUuY3J5cHRvLnRpbmsuQWVzR2NtS2V5EiIaICa6NwIcCGf1DNYey9mWkAuaOVX6ZBFDz2pYKoyOgLkmGAEQARiIjorKDyAB",
   "aead": [
     {
@@ -237,7 +237,7 @@
     }
   ],
   "rust": {
-    "note": "Made by the wordperch-crypto crate under the throwaway keysets above; CryptoVectorsTest opens each in Kotlin.",
+    "note": "Made by the wordperch-crypto crate under the throwaway keysets above.",
     "aead": [
       {
         "use": "vault-key",

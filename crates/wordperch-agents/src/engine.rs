@@ -1,5 +1,5 @@
-//! The engine's API over its Unix socket (Kotlin `EngineApi`). JSON calls go through a raw HTTP/1.1 client so every
-//! request body is exactly the JSON the sandbox gate checked, and replies are read as JSON the way Kotlin reads them;
+//! The engine's API over its Unix socket. JSON calls go through a raw HTTP/1.1 client so every
+//! request body is exactly the JSON the sandbox gate checked, and replies are read as JSON values;
 //! bollard drives the attach stream (the HTTP upgrade and the multiplexed framing). Version 1.41 of the compatible
 //! API is served by Docker 20.10 and later and by Podman.
 
@@ -211,7 +211,7 @@ fn checked(method: &str, path: &str, reply: Reply, ok: &[u16]) -> Result<Reply, 
     )))
 }
 
-/// A query value, percent-encoded as Java's `URLEncoder` does for the characters WordPerch sends.
+/// A query value, percent-encoded as `java.net.URLEncoder` specifies for the characters WordPerch sends.
 pub fn encode(value: &str) -> String {
     const SET: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC
         .remove(b'-')
@@ -224,7 +224,7 @@ pub fn encode(value: &str) -> String {
         .replace(' ', "+")
 }
 
-/// A JSON string as kotlinx writes a primitive: quoted and escaped.
+/// A JSON string primitive: quoted and escaped.
 pub(crate) fn quote(text: &str) -> String {
     Value::String(text.to_owned()).to_string()
 }

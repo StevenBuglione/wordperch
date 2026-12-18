@@ -1,8 +1,7 @@
-//! A reader's Inbox, newest first (Kotlin `ReaderAccountStore.inbox`, with the chapter reach `Library.inboxFor` gives
-//! it): books added in the last month, X-Ray guides published for books the reader started, the admin's answers to
-//! what they sent, what was kept for them (replies held back until they reach a chapter, loan notes) and notes
-//! started on another device. Each kind is left out when the reader turned it off in Notifications, and only books
-//! the caller's `visible` passes are named.
+//! A reader's Inbox, newest first, within the reader's chapter reach: books added in the last month, X-Ray guides
+//! published for books the reader started, the admin's answers to what they sent, what was kept for them (replies held
+//! back until they reach a chapter, loan notes) and notes started on another device. Each kind is left out when the
+//! reader turned it off in Notifications, and only books the caller's `visible` passes are named.
 //!
 //! Everything comes from the database: the X-Ray's readiness is its published `enrichment_field_revision` rows.
 
@@ -27,7 +26,7 @@ const MONTH: i64 = 30 * DAY;
 const NEWEST: usize = 60;
 /// A day that brought more books than this is one piece of news.
 const MANY: usize = 3;
-/// Sections shorter than this are front or back matter, not chapters (Kotlin `CHAPTER_MIN_CHARS`).
+/// Sections shorter than this are front or back matter, not chapters.
 const CHAPTER_MIN_CHARS: usize = 1000;
 
 /// `InboxItem`, every field written.
@@ -113,7 +112,7 @@ pub fn inbox(db: &Connection, principal: &str, now: i64, visible: &mut Visible<'
     kept(&mut news, admin)?;
     drafts(&mut news)?;
     let mut items = news.items;
-    // Stable, as Kotlin's `sortedByDescending`: items of the same second keep the order they were found in.
+    // A stable sort: items of the same second keep the order they were found in.
     items.sort_by_key(|i| std::cmp::Reverse(i.at));
     items.truncate(NEWEST);
     let unread = items.iter().filter(|i| i.unread).count();
@@ -141,7 +140,7 @@ fn new_books(news: &mut News<'_, '_>, now: i64) -> Result<()> {
     for (id, name, at) in rows {
         let at = wordperch_domain::reading::kavita::kavita_time(at.as_deref());
         if at >= month {
-            // Kotlin writes a missing title into its text as `null`.
+            // A missing title is written into the text as `null`.
             added.push((id, name.unwrap_or_else(|| "null".to_owned()), at));
         }
     }
@@ -399,10 +398,10 @@ fn drafts(news: &mut News<'_, '_>) -> Result<()> {
     Ok(())
 }
 
-/// How far the reader has read `book` here, by chapter: the chapter their gap-free reading reaches, and the further
-/// of that and their saved place's. Every chapter (`i32::MAX`) once the whole book is read; `None` when the book has
-/// no edition. A chapter counts chapter-length sections from 1, as Kotlin's `askScope(…).upTo` does; a place in no
-/// section is chapter 0.
+/// How far the reader has read `book` here, by chapter: the chapter their gap-free reading reaches, and the further of
+/// that and their saved place's. Every chapter (`i32::MAX`) once the whole book is read; `None` when the book has no
+/// edition. A chapter counts chapter-length sections from 1, as an Ask scope's reach does; a place in no section is
+/// chapter 0.
 pub fn chapters(db: &Connection, principal: &str, book: &str) -> Result<Option<(i32, i32)>> {
     // `loadEditionSummaries`: the edition with the reader's saved place, else the newest.
     let edition: Option<String> = db

@@ -1,12 +1,11 @@
-//! Silent wake-ups to iPhones and iPads through Apple's push service (APNs), for `wordperch relay` (M10, #270): a
-//! port of Kotlin's `push/Relay.kt` `Apns`.
+//! Silent wake-ups to iPhones and iPads through Apple's push service (APNs), for `wordperch relay` (M10, #270).
 //!
 //! The relay signs with the owner's own push key (a `.p8` from their Apple developer account). A wake-up carries
 //! nothing but "check now": no title, no book.
 //!
 //! APNs takes only HTTP/2, so the client speaks nothing else: hyper's HTTP/2 client, over TLS offering only `h2`, on
-//! one connection kept open between wake-ups as Java's client keeps it. reqwest isn't used: its `http2` feature
-//! would turn on hyper-util's, and with it HTTP/2 on the front door's own listener, which Kotlin never offered.
+//! one connection kept open between wake-ups. reqwest isn't used: its `http2` feature
+//! would turn on hyper-util's, and with it HTTP/2 on the front door's own listener, which the server doesn't offer.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -66,7 +65,7 @@ impl std::fmt::Debug for Apns {
 
 impl Apns {
     /// A client for the service at `base`: `https://<host>/`, or `http://<host>:<port>/` for a stand-in, which is
-    /// then reached without TLS. Kotlin's limits: ten seconds to connect, fifteen for a wake-up, no proxy.
+    /// then reached without TLS. Ten seconds to connect, fifteen for a wake-up, no proxy.
     pub fn new(key: EcdsaKeyPair, key_id: &str, team_id: &str, topic: &str, base: &str) -> Result<Self, String> {
         let link = Link::new(base)?;
         Ok(Self {
@@ -92,8 +91,8 @@ impl Apns {
         self
     }
 
-    /// The ES256 provider token (`providerToken`): `{"alg":"ES256","kid":…}` and `{"iss":…,"iat":…}`, written as
-    /// Kotlin writes them, kept for 40 minutes.
+    /// The ES256 provider token (`providerToken`): `{"alg":"ES256","kid":…}` and `{"iss":…,"iat":…}`, in that
+    /// member order, kept for 40 minutes.
     pub fn provider_token(&self) -> Result<String, String> {
         let mut cached = self.token.lock().unwrap_or_else(PoisonError::into_inner);
         let now = (self.now)();
@@ -115,7 +114,7 @@ impl Apns {
     }
 
     /// Wakes `device` (a hex APNs token) with a silent background push. Whatever fails before APNs answers is
-    /// [`Outcome::Retry`], as the relay's route makes of Kotlin's exceptions.
+    /// [`Outcome::Retry`] for the relay's route.
     pub async fn wake(&self, device: &str, collapse: &str) -> Outcome {
         if !device_token(device) {
             return Outcome::Retry;
@@ -151,7 +150,7 @@ struct Link {
     sender: tokio::sync::Mutex<Option<SendRequest<Full<Bytes>>>>,
 }
 
-/// Kotlin's limits: `connectTimeout(10 s)`, and `timeout(15 s)` for each wake-up.
+/// Ten seconds to connect, and fifteen for each wake-up.
 const CONNECT: Duration = Duration::from_secs(10);
 const REQUEST: Duration = Duration::from_secs(15);
 
@@ -250,9 +249,9 @@ pub fn device_token(text: &str) -> bool {
     (64..=200).contains(&text.len()) && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// Reads an Apple `.p8` key (`Apns.key`): PEM armour around PKCS#8. The errors are the texts Kotlin's start-up
-/// prints. *ring* needs the public key inside the document, as Apple's files have it; a key without it, or on
-/// another curve, is refused with the JDK's "invalid key format".
+/// Reads an Apple `.p8` key: PEM armour around PKCS#8. The errors are the texts the relay's start-up prints. *ring*
+/// needs the public key inside the document, as Apple's files have it; a key without it, or on another curve, is
+/// refused with "invalid key format".
 pub fn read_key(file: &Path) -> Result<EcdsaKeyPair, String> {
     let bytes = std::fs::read(file).map_err(|e| read_error(file, &e))?;
     let text = std::str::from_utf8(&bytes).map_err(|e| {
@@ -268,7 +267,7 @@ pub fn read_key(file: &Path) -> Result<EcdsaKeyPair, String> {
         .map_err(|_| "java.security.InvalidKeyException: invalid key format".to_owned())
 }
 
-/// The JDK's messages for a file it can't read: the path for a missing or forbidden file, the system's text else.
+/// The messages for a file that can't be read: the path for a missing or forbidden file, the system's text else.
 fn read_error(file: &Path, error: &std::io::Error) -> String {
     match error.kind() {
         std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied => java_path(file),
@@ -276,7 +275,7 @@ fn read_error(file: &Path, error: &std::io::Error) -> String {
     }
 }
 
-/// The system's text for an error, without Rust's ` (os error N)`, as Java's exceptions carry it.
+/// The system's text for an error, without Rust's ` (os error N)`.
 pub fn system_text(error: &std::io::Error) -> String {
     let text = error.to_string();
     match text.rfind(" (os error ") {
@@ -392,7 +391,7 @@ mod tests {
         (apns, key.public)
     }
 
-    /// Kotlin's `RelayTest.aWakeUpIsSilentSignedAndCarriesNoNews`, over HTTP/2.
+    /// A wake-up over HTTP/2 to a stand-in APNs.
     #[tokio::test]
     async fn a_wake_up_is_silent_signed_and_carries_no_news() {
         let apple = Apple::start().unwrap();
@@ -500,7 +499,7 @@ mod tests {
     }
 
     #[test]
-    fn unreadable_keys_fail_with_kotlins_messages() {
+    fn unreadable_keys_fail_with_the_relays_messages() {
         let folder = std::env::temp_dir().join(format!("keys-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let error = |name: &str, bytes: &[u8]| {

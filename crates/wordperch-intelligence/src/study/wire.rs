@@ -1,5 +1,5 @@
-//! Study's types as Kotlin writes them: every field in a route's reply ([`Mode::Full`]), defaults left out on the
-//! study stream's lines and in `reader_study.state` ([`Mode::Lean`]). Fields keep the order of Kotlin's constructors.
+//! Study's types as JSON: every field in a route's reply ([`Mode::Full`]), defaults left out on the study stream's
+//! lines and in `reader_study.state` ([`Mode::Lean`]). Fields keep their declared order.
 
 use serde_json::Value;
 use wordperch_domain::intelligence::study::{

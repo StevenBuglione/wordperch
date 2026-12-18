@@ -1,5 +1,5 @@
-//! Where automations send their events (Kotlin `automation/Targets.kt`): a signed webhook, Readwise's highlights API
-//! and a Markdown file per book. Each answer is Kotlin's, word for word, as the reader sees it in Settings.
+//! Where automations send their events: a signed webhook, Readwise's highlights API
+//! and a Markdown file per book. Each answer is fixed, word for word, as the reader sees it in Settings.
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -63,7 +63,7 @@ pub struct Quiz {
     pub total: i32,
 }
 
-/// A sample event for a target's test, with no reader data in it (`AutomationService.sample`).
+/// A sample event for a target's test, with no reader data in it.
 pub fn sample(kind: &str, now: i64) -> Result<Event, wordperch_accounts::Error> {
     Ok(Event {
         id: format!("test-{}", wordperch_accounts::uuid()?),
@@ -81,7 +81,7 @@ pub fn sample(kind: &str, now: i64) -> Result<Event, wordperch_accounts::Error> 
     })
 }
 
-/// `AutomationService.cap`: text longer than `limit` UTF-16 units is cut, trimmed and ends in an ellipsis.
+/// Text longer than `limit` UTF-16 units is cut, trimmed and ends in an ellipsis.
 pub fn cap(text: &str, limit: usize) -> String {
     if utf16::utf16_len(text) <= limit {
         return text.to_owned();
@@ -91,7 +91,7 @@ pub fn cap(text: &str, limit: usize) -> String {
 }
 
 /// An HTTP answer as an outcome: 2xx sent; 408, 425, 429 and 5xx tried again, honouring `Retry-After`; the rest
-/// refused (`Targets.kt` `answer`).
+/// refused.
 pub fn answer(status: u16, retry_after: Option<&str>, who: &str) -> Outcome {
     let after = retry_after
         .map(utf16::trim)
@@ -118,7 +118,7 @@ async fn call(request: reqwest::RequestBuilder, who: &str) -> Outcome {
                 .map(str::to_owned);
             answer(response.status().as_u16(), after.as_deref(), who)
         }
-        // Java's timeout is an `IOException` too, which `call` reports as unreachable.
+        // A timeout is reported as unreachable too.
         Err(_) => Outcome::Retry(format!("{who} couldn't be reached."), None),
     }
 }
@@ -126,8 +126,8 @@ async fn call(request: reqwest::RequestBuilder, who: &str) -> Outcome {
 /// Why a webhook couldn't be sent before any request: the address refused, as `checkAddress` throws.
 pub const ADDRESS_REFUSED: &str = "invalid_automation";
 
-/// Sends `event` to a webhook (`WebhookTarget.send`): the address is checked again first, then its secret read.
-/// `Err` is the address refused, which the caller reports as Kotlin's `guarded` does.
+/// Sends `event` to a webhook: the address is checked again first, then its secret read.
+/// `Err` is the address refused, which the caller reports.
 pub async fn webhook(
     record: &Record,
     event: &Event,
@@ -178,7 +178,7 @@ fn readwise_client() -> Option<reqwest::Client> {
     guard::client(Duration::from_secs(10), Duration::from_secs(30))
 }
 
-/// Sends a highlight or note to Readwise (`ReadwiseTarget.deliver`) with the reader's token.
+/// Sends a highlight or note to Readwise with the reader's token.
 pub async fn readwise(event: &Event, token: impl FnOnce() -> Option<String>, base: &str) -> Outcome {
     let Some(highlight) = &event.highlight else {
         return Outcome::Skipped("Readwise takes highlights and notes only.".into());
@@ -220,7 +220,7 @@ pub async fn readwise(event: &Event, token: impl FnOnce() -> Option<String>, bas
     call(request, "Readwise").await
 }
 
-/// Readwise's token check, which sends no highlight (`ReadwiseTarget.test`).
+/// Readwise's token check, which sends no highlight.
 pub async fn readwise_test(token: impl FnOnce() -> Option<String>, base: &str) -> Outcome {
     let Some(key) = token() else {
         return Outcome::Failed("The Readwise token can't be read.".into());
@@ -243,7 +243,7 @@ pub struct Note {
     pub chapter: Option<i32>,
 }
 
-/// The reader's own folder under the export root and the folder they chose in it (`MarkdownTarget.folder`).
+/// The reader's own folder under the export root and the folder they chose in it.
 pub fn markdown_folder(root: Option<&Path>, record: &Record) -> Option<PathBuf> {
     let reader = root?.join(wordperch_crypto::tokens::automation_folder(&record.principal));
     let chosen = record.config("folder")?;
@@ -290,7 +290,7 @@ fn yaml(text: &str) -> String {
     out
 }
 
-/// The book's title as a file name, made distinct when another book already has it here (`MarkdownTarget.file`).
+/// The book's title as a file name, made distinct when another book already has it here.
 fn file(folder: &Path, book: &str, title: &str) -> PathBuf {
     let spaced: String = title
         .chars()
@@ -327,7 +327,7 @@ fn file(folder: &Path, book: &str, title: &str) -> PathBuf {
     folder.join(format!("{name} ({short}).md"))
 }
 
-/// The file's text (`MarkdownTarget.markdown`); `updated` is the time now in seconds.
+/// The file's text; `updated` is the time now in seconds.
 pub fn markdown(event: &Event, notes: &[Note], finished: Option<i64>, updated: i64) -> String {
     use std::fmt::Write as _;
     let book = &event.book;
@@ -350,7 +350,7 @@ pub fn markdown(event: &Event, notes: &[Note], finished: Option<i64>, updated: i
         return out;
     }
     out.push_str("\n## Highlights and notes\n");
-    // Kotlin starts from chapter -1, so a first note in a chapter numbered -1 gets no heading.
+    // The chapter starts at -1, so a first note in a chapter numbered -1 gets no heading.
     let mut chapter: Option<i32> = Some(-1);
     for note in notes {
         if chapter != note.chapter {
@@ -393,7 +393,7 @@ fn temp_file(folder: &Path, prefix: &str) -> std::io::Result<(PathBuf, std::fs::
     }
 }
 
-/// Writes the book's file again from what is true now (`MarkdownTarget.deliver`), replacing it in one rename.
+/// Writes the book's file again from what is true now, replacing it in one rename.
 pub fn write_markdown(
     folder: &Path,
     event: &Event,
@@ -415,7 +415,7 @@ pub fn write_markdown(
     Ok(Outcome::Delivered(Some(format!("Wrote {name}."))))
 }
 
-/// `MarkdownTarget.test`: the folder can be written.
+/// The Markdown target's test: the folder can be written.
 pub fn markdown_test(folder: Option<PathBuf>) -> Outcome {
     let Some(folder) = folder else {
         return Outcome::Failed("The owner hasn't set a folder for exports on this server.".into());
@@ -441,7 +441,7 @@ mod tests {
     }
 
     #[test]
-    fn answers_map_as_kotlins_do() {
+    fn answers_map_to_outcomes() {
         assert_eq!(
             answer(204, None, "Readwise"),
             Outcome::Delivered(Some("Readwise answered 204.".into()))
@@ -466,7 +466,7 @@ mod tests {
     }
 
     #[test]
-    fn events_serialize_as_kotlins_webhook_body() {
+    fn events_serialize_as_the_webhook_body() {
         let mut e = event("The Tide");
         e.highlight = Some(Highlight {
             id: "n".into(),
@@ -487,7 +487,7 @@ mod tests {
     }
 
     #[test]
-    fn markdown_files_are_named_and_written_as_kotlin_writes_them() {
+    fn markdown_files_are_named_and_written() {
         let dir = std::env::temp_dir().join(format!("wordperch-md-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let notes = [

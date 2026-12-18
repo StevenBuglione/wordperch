@@ -1,13 +1,13 @@
-//! Every AI task this database records, running or recent (Kotlin `AiTaskStore`, #212): one stream of steps,
-//! status and streamed text per reader, and Stop.
+//! Every AI task this database records, running or recent (#212): one stream of steps, status and streamed text per
+//! reader, and Stop.
 //!
 //! A running task lives in memory as a [`Handle`], which writes each change to its `ai_task` row and publishes it.
 //! The rows outlive the process: a task still running when the server stopped is failed with `server_restarted` by
 //! [`sweep`] at the next start. Events go to every subscriber of the task's reader; a subscriber that falls behind
 //! loses the oldest, never blocks a task.
 //!
-//! A handle's methods write to the database as they are called, as Kotlin's do; they are short writes, made from
-//! whatever thread the caller runs on.
+//! A handle's methods write to the database as they are called; they are short writes, made from whatever thread the
+//! caller runs on.
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -45,8 +45,8 @@ pub fn now_ms() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-/// At start-up, before anything runs: every task left queued or running is failed with `server_restarted`. Returns
-/// how many were. A database without the table yet (before Kotlin migrated it) has none.
+/// At start-up, before anything runs: every task left queued or running is failed with `server_restarted`. Returns how
+/// many were. A database without the table yet (before its migration) has none.
 pub fn sweep(db: &Connection, now: i64) -> Result<usize> {
     let table: Option<i64> = db
         .query_row(
@@ -161,7 +161,7 @@ impl Trails {
     }
 }
 
-/// What starts a task (`AiTaskStore.start`'s parameters).
+/// What starts a task.
 #[derive(Debug, Clone)]
 pub struct Start {
     /// The reader it is for, or `None` for background work.
@@ -487,8 +487,8 @@ impl Tasks {
         })
     }
 
-    /// One row as Kotlin's `task(r)` reads it. A row Kotlin can't read (an unknown status or origin, JSON that doesn't
-    /// decode) fails with its exception.
+    /// One row. A row that can't be read (an unknown status or origin, JSON that doesn't decode) fails with the
+    /// stored-state error.
     fn task(&self, r: &rusqlite::Row<'_>) -> Result<Task> {
         let unread = || Error::Unhandled(NO_MATCH.to_owned());
         let id: String = r.get(0)?;
@@ -588,7 +588,7 @@ fn write(store: &Store, task: &Task) -> Result<()> {
     })
 }
 
-/// `AiTaskProviders.mode`: the conversation mode a kind of task answers in.
+/// The conversation mode a kind of task answers in.
 pub const fn mode(kind: TaskKind) -> Option<&'static str> {
     match kind {
         TaskKind::Ask => Some("ask"),
@@ -746,9 +746,8 @@ impl Handle {
         lock(&self.state).cancellable = cancellable;
     }
 
-    /// Whether work runs for the task now, so Stop signals it ([`Handle::stop_signal`]) rather than ending the task
-    /// at once: [`Tasks::run`] sets it around its work, and a caller that runs its own loop (Talk) sets it itself, as
-    /// Kotlin's `Handle.job`.
+    /// Whether work runs for the task now, so Stop signals it ([`Handle::stop_signal`]) rather than ending the task at
+    /// once: [`Tasks::run`] sets it around its work, and a caller that runs its own loop (Talk) sets it itself.
     pub fn set_running(&self, running: bool) {
         lock(&self.state).running = running;
     }
@@ -781,7 +780,7 @@ impl Handle {
         state.task = shown.clone();
         drop(state);
         if let Some(tasks) = self.tasks.upgrade() {
-            // A write that fails leaves the row as it was; the task goes on, as Kotlin's would throw into its work.
+            // A write that fails leaves the row as it was; the task goes on.
             let _ = write(tasks.store(), &shown);
         }
         Some(shown)

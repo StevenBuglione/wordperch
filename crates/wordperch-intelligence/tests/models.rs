@@ -1,6 +1,5 @@
-//! A reader's own account answering Ask, Explain and Word through the gate (Kotlin's `runLocal` with
-//! `ContractTasks.answer`, `prose` and `word`, `Intelligence.resolve` and `AccountRoute.run`), with a scripted
-//! provider on the real schema: nothing runs a program or reaches a network.
+//! A reader's own account answering Ask, Explain and Word through the gate, with a scripted provider on the real
+//! schema: nothing runs a program or reaches a network.
 
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
@@ -226,7 +225,7 @@ fn code<T: std::fmt::Debug>(result: Result<T, Error>) -> &'static str {
 }
 
 #[test]
-fn an_account_is_resolved_as_kotlin_resolves_it() {
+fn an_account_is_resolved_from_the_readers_choice() {
     let (_dir, store) = store();
     let (_, route) = open_router();
     let routes = vec![Arc::clone(&route)];
@@ -594,8 +593,8 @@ async fn an_explain_only_route_answers_a_plain_explain_as_one_item() {
     );
 }
 
-/// The minute sweep (`Intelligence.expireReceipts`): a request still open after 15 minutes ends `unknown`, its charge
-/// too unless it had none; one Kotlin's rule doesn't name stays open; ended receipts past a month go.
+/// The minute sweep: a request still open after 15 minutes ends `unknown`, its charge too unless it had none; one the
+/// rule doesn't name stays open; ended receipts past a month go.
 #[test]
 fn the_minute_sweep_ends_abandoned_requests_and_drops_old_receipts() {
     let (_dir, store) = store();

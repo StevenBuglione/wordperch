@@ -1,4 +1,4 @@
-//! Chapters the reader completed (`reading/ChapterCompletion.kt`, #181). A chapter must have been read through first:
+//! Chapters the reader completed (#181). A chapter must have been read through first:
 //! confirmed reading from its first character to its last, so a seek or a jump from Contents never completes one. A
 //! chapter read through without the step counts as completed too. A comic issue completes at its last page. Pinned by
 //! `tests/fixtures/reading-rules/chapters.json`.

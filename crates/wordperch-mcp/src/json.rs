@@ -1,12 +1,12 @@
-//! A request body as kotlinx.serialization's `Json.parseToJsonElement` reads it (Kotlin `Mcp.kt`), through
-//! [`wordperch_domain::json::element`]: its leniency included (an unquoted word is a literal, an array reads on
-//! after its `]`, a key given twice keeps its first place and its last value). A literal keeps the text it was
-//! written with and is written back as kotlinx writes a `JsonLiteral`: an `id` of `01` is sent back as `1`, `1E2` as
-//! `100.0`, `hello` as `"hello"`. Only a body nested deeper than Rust reads is [`Parsed::Unsure`].
+//! A request body read as a JSON tree by [`wordperch_domain::json::element`], with its leniency (an unquoted word is
+//! a literal, an array reads on after its `]`, a key given twice keeps its first place and its last value). A
+//! literal keeps the text it was written with and is written back in its canonical form ([`literal`]): an `id` of
+//! `01` is sent back as `1`, `1E2` as `100.0`, `hello` as `"hello"`. Only a body nested deeper than the reader goes
+//! is [`Parsed::Unsure`].
 
 use wordperch_domain::json::{self, Element};
 
-/// A JSON value. Objects keep their keys in order, as kotlinx's `JsonObject` does.
+/// A JSON value. Objects keep their keys in order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Json {
     Null,
@@ -17,14 +17,14 @@ pub enum Json {
     Object(Vec<(String, Json)>),
 }
 
-/// How kotlinx reads a body.
+/// What a body reads as.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Parsed {
     Value(Json),
-    /// kotlinx refuses it.
+    /// The reader refuses it.
     NotJson,
-    /// Nested deeper than Rust reads, which kotlinx would have read (its reader recurses on the heap past 200
-    /// levels). No client sends one; it is answered as a body that isn't JSON.
+    /// Nested deeper than the reader goes (past 200 levels). No client sends one; it is answered as a body that isn't
+    /// JSON.
     Unsure,
 }
 
@@ -40,8 +40,7 @@ impl Json {
         }
     }
 
-    /// kotlinx's `JsonPrimitive.contentOrNull`: a string's text, a literal's as written; `None` for `null`, an array
-    /// or an object.
+    /// A primitive's content: a string's text, a literal's as written; `None` for `null`, an array or an object.
     pub fn content(&self) -> Option<&str> {
         match self {
             Self::Literal(raw) | Self::String(raw) => Some(raw),
@@ -49,13 +48,13 @@ impl Json {
         }
     }
 
-    /// Whether this is a primitive other than `null` (`it is JsonPrimitive && it !is JsonNull`).
+    /// Whether this is a primitive other than `null`.
     pub const fn is_value_primitive(&self) -> bool {
         matches!(self, Self::Literal(_) | Self::String(_))
     }
 
-    /// The value as kotlinx's `JsonElementSerializer` writes it compactly: a literal as `JsonLiteralSerializer` does
-    /// ([`literal`]). `Err` with the exception's message for a literal that is a number but not a finite one.
+    /// The value written compactly, each literal in its canonical form ([`literal`]). `Err` with the failure's message
+    /// for a literal that is a number but not a finite one.
     pub fn write(&self, out: &mut String) -> Result<(), String> {
         match self {
             Self::Null => out.push_str("null"),
@@ -95,9 +94,9 @@ impl Json {
     }
 }
 
-/// An unquoted literal as `JsonLiteralSerializer` writes it: a `Long` (`toLongOrNull`, so `01` is `1`), a `ULong`, a
-/// `Double` (`toDoubleOrNull`, written as `Double.toString`: `1e2` is `100.0`), `true` or `false` exactly, or else a
-/// string (`TRUE`, `hello`).
+/// An unquoted literal in its canonical form: a 64-bit integer (so `01` is `1`), an unsigned 64-bit integer, a double
+/// (read as `Double.parseDouble` reads it, written as `Double.toString` writes it: `1e2` is `100.0`), `true` or `false`
+/// exactly, or else a string (`TRUE`, `hello`).
 fn literal(raw: &str) -> Result<String, String> {
     use wordperch_domain::java::{self, number};
     if let Some(long) = number::to_long_or_null(raw) {
@@ -123,7 +122,7 @@ fn literal(raw: &str) -> Result<String, String> {
     })
 }
 
-/// A string as kotlinx quotes it, which is as `serde_json` does: `"` and `\`, the five short escapes, and `\u00xx` for
+/// A string quoted as `serde_json` quotes it: `"` and `\`, the five short escapes, and `\u00xx` for
 /// the other control characters.
 pub fn quote(text: &str) -> String {
     serde_json::to_string(text).unwrap_or_else(|_| unreachable!("a string always serializes"))
@@ -193,7 +192,7 @@ mod tests {
     }
 
     #[test]
-    fn refuses_what_kotlinx_refuses() {
+    fn refuses_what_is_not_json() {
         for text in [
             "",
             "  \n",
@@ -212,8 +211,8 @@ mod tests {
     }
 
     #[test]
-    fn writes_literals_as_kotlinx_does() {
-        // Recorded from kotlinx 1.11 on JDK 17: `Json.encodeToString(JsonElement.serializer(), …)`.
+    fn writes_literals_in_their_canonical_form() {
+        // Fixed vectors of each literal's written form.
         for (raw, written) in [
             ("1", "1"),
             ("01", "1"),
@@ -256,7 +255,7 @@ mod tests {
     }
 
     #[test]
-    fn reads_kotlinx_leniency_as_kotlinx_does() {
+    fn reads_the_lenient_forms() {
         assert_eq!(value("tru"), Json::Literal("tru".into()));
         assert_eq!(value("{\"a\":01}").to_json().unwrap(), "{\"a\":1}");
         assert_eq!(

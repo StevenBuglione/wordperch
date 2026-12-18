@@ -1,9 +1,9 @@
-//! Short-lived tokens for one chat turn (#215, Kotlin `mcp/TurnTokens.kt`): a harness reaches WordPerch's book tools
-//! as one reader, for one book, during one turn alone, within a budget of calls, characters and time. They live in
-//! memory only, by digest, so a restart revokes them all.
+//! Short-lived tokens for one chat turn (#215): a harness reaches WordPerch's book tools as one reader, for one book,
+//! during one turn alone, within a budget of calls, characters and time. They live in memory only, by digest, so a
+//! restart revokes them all.
 //!
-//! Nothing mints one yet, in either server: chat turns that run agents move later, and mint here. Until then this
-//! process holds none, so a `wpt_` token is refused, as Kotlin refuses it.
+//! Nothing mints one yet: chat turns that run agents come later, and mint here. Until then this process holds none,
+//! so a `wpt_` token is refused.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};

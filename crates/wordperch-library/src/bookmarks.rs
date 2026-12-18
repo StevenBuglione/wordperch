@@ -1,5 +1,5 @@
-//! A reader's bookmarks (Kotlin `ReaderBookmarkStore`): listing them in one book, marking a place, and removing one.
-//! Marking a place needs the book's edition, which the server may prepare first (M6); the caller finds it.
+//! A reader's bookmarks: listing them in one book, marking a place, and removing one. Marking a place needs the book's
+//! edition, which the server may prepare first (M6); the caller finds it.
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};
@@ -12,7 +12,7 @@ const MAX_PER_BOOK: i64 = 500;
 /// How far down a scanned page a bookmark may sit, in ten-thousandths (`SCAN_PAGE_DEPTH`).
 pub const SCAN_PAGE_DEPTH: usize = 10_000;
 
-/// `ReaderBookmark`, in Kotlin's field order.
+/// `ReaderBookmark`, its fields in the order the API writes them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Bookmark {
@@ -25,7 +25,7 @@ pub struct Bookmark {
     pub created_at: i64,
 }
 
-/// `ReaderBookmarkInput`, read as strictly as Kotlin's `Json` reads it.
+/// `ReaderBookmarkInput`, read strictly: unknown keys are refused.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Input {

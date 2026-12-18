@@ -1,4 +1,4 @@
-//! Confirmed reading in one section (`shared/core` `Coverage.kt`): ranges merge, and only a range from the very start
+//! Confirmed reading in one section: ranges merge, and only a range from the very start
 //! is a confirmed prefix. A seek is never a range. Pinned by `tests/fixtures/reading.json` `coverage.vectors`.
 
 use super::anchor::valid_offsets;

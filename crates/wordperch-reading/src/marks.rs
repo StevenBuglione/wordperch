@@ -1,6 +1,5 @@
-//! The reader's own marks on a book (finished, hidden, up next, a rating) and the order of Up next (Kotlin
-//! `ReaderAccountStore.marks`, `mark`, `marked`, `reorderUpNext`, `startOver`). The caller checks the reader's
-//! access to the book first where Kotlin does.
+//! The reader's own marks on a book (finished, hidden, up next, a rating), the order of Up next and starting a book
+//! over. Where a mark needs it, the caller checks the reader's access to the book first.
 
 use std::collections::HashSet;
 
@@ -93,9 +92,8 @@ pub struct Change {
     pub rating: Option<String>,
 }
 
-/// Marks a book (`ReaderAccountStore.mark`). Each finish is kept, even when the book is read again or unmarked, and
-/// automations hear of it; a finished book is no longer up next. A rating Kotlin doesn't know is
-/// `invalid_preferences`.
+/// Marks a book. Each finish is kept, even when the book is read again or unmarked, and automations hear of it; a
+/// finished book is no longer up next. A rating outside the accepted values is `invalid_preferences`.
 pub fn mark(db: &Connection, principal: &str, book: &str, change: &Change, now: i64) -> Result<Marks> {
     match change.rating.as_deref() {
         None => {}

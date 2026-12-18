@@ -1,5 +1,5 @@
-//! Readers' push devices and what each is told (Kotlin `push/PushDevices.kt`): registration with Kotlin's checks in
-//! Kotlin's order, the `push_device` statements, and which Inbox news goes to a device when.
+//! Readers' push devices and what each is told: registration and its checks, in a fixed order, the `push_device`
+//! statements, and which Inbox news goes to a device when.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
@@ -55,7 +55,7 @@ pub struct TestResult {
     pub sent: bool,
 }
 
-/// `PushMessage`, written as Kotlin's `Json { encodeDefaults = false }` writes it: `book` only when there is one.
+/// `PushMessage`, with defaults left out: `book` only when there is one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Message {
     pub id: String,
@@ -83,7 +83,7 @@ pub struct Device {
     pub failures: i64,
 }
 
-/// `PushDevices.validDevice`: `[A-Za-z0-9_-]{8,64}`.
+/// Whether `id` is a device ID: `[A-Za-z0-9_-]{8,64}`.
 pub fn valid_device(id: &str) -> bool {
     (8..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
@@ -155,7 +155,7 @@ pub struct Rules {
     pub allow_private: bool,
 }
 
-/// The checks of `PushDevices.save` before it writes, in Kotlin's order.
+/// The checks [`save`] makes before it writes, in order.
 pub fn check(id: &str, input: &DeviceInput, rules: Rules) -> Result<String> {
     let invalid = || Error::Failure("invalid_push_device");
     if !valid_device(id) {
@@ -193,7 +193,7 @@ pub fn check(id: &str, input: &DeviceInput, rules: Rules) -> Result<String> {
     Ok(name)
 }
 
-/// `PushDevices.save`: checks `input` and stores it as `principal`'s device `id`, tied to the session `session`.
+/// Checks `input` and stores it as `principal`'s device `id`, tied to the session `session`.
 /// News already in the Inbox is not pushed: a device starts from now.
 pub fn save(
     db: &Connection,
@@ -254,7 +254,7 @@ pub fn remove_all(db: &Connection, principal: &str) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// `PushDevices.principals`: drops devices gone stale, failing for good or whose sign-in ended, then names every
+/// Drops devices gone stale, failing for good or whose sign-in ended, then names every
 /// reader with a device left.
 pub fn principals(db: &Connection, now: i64) -> rusqlite::Result<Vec<String>> {
     db.execute(
@@ -324,7 +324,7 @@ pub fn failed(db: &Connection, device: &Device, error: &str) -> rusqlite::Result
     Ok(())
 }
 
-/// `ReaderAccountStore.lastReadAt`: when the reader last saved their place anywhere.
+/// When the reader last saved their place anywhere.
 pub fn last_read_at(db: &Connection, principal: &str) -> rusqlite::Result<i64> {
     db.query_row(
         "SELECT COALESCE(MAX(saved_at), 0) FROM reading_checkpoint WHERE principal_id=?",
@@ -369,7 +369,7 @@ pub fn alerting(prefs: &dyn Fn(&str) -> Option<String>, form: &str) -> Vec<&'sta
         .collect()
 }
 
-/// `PushDevices.due`: what to send `device` from `items` now, and how far that reaches. News it hasn't been sent, of
+/// What to send `device` from `items` now, and how far that reaches. News it hasn't been sent, of
 /// kinds the reader routes to it, still unread; nothing in quiet hours, or while the reader reads unless they asked
 /// for alerts then. More than three at once become one count.
 pub fn due(
@@ -475,7 +475,7 @@ mod tests {
     }
 
     #[test]
-    fn devices_are_checked_in_kotlins_order() {
+    fn devices_are_checked_in_order() {
         let input = |transport: &str, endpoint: &str| DeviceInput {
             name: "  My\t phone ".into(),
             transport: transport.into(),
@@ -529,10 +529,10 @@ mod tests {
         );
     }
 
-    /// `pushMessages` in `tests/fixtures/crypto/webpush.json`: Kotlin's encoding of `PushMessage`, which every
+    /// `pushMessages` in `tests/fixtures/crypto/webpush.json`: the recorded encoding of `PushMessage`, which every
     /// message this crate encrypts must repeat byte for byte.
     #[test]
-    fn messages_are_written_as_kotlin_writes_them() {
+    fn messages_are_written_as_the_vectors_record_them() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/crypto/webpush.json");
         let vectors: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         for entry in vectors["pushMessages"].as_array().unwrap() {

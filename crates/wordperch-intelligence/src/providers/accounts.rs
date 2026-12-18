@@ -1,8 +1,7 @@
-//! The AI accounts readers may connect on this server (Kotlin `AccountRoutes.fromEnvironment`/`fromSettings` and
-//! `AiSignIns`): the operator's list in `WORDPERCH_AI_PROVIDERS`, then, when that doesn't list OpenRouter, readers'
-//! OpenCode as the owner turned it on in Admin. None are on by default. Each entry holds core's side of the
-//! provider's reader accounts ([`ReaderProviders`]), so sign-ins, handoffs and the one task per reader hold across
-//! every route that reaches it.
+//! The AI accounts readers may connect on this server: the operator's list in `WORDPERCH_AI_PROVIDERS`, then, when that
+//! doesn't list OpenRouter, readers' OpenCode as the owner turned it on in Admin. None are on by default. Each entry
+//! holds core's side of the provider's reader accounts ([`ReaderProviders`]), so sign-ins, handoffs and the one task
+//! per reader hold across every route that reaches it.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -37,7 +36,7 @@ pub const FREE_TERMS_REQUIRED: &str = "openrouter_free_consent_required";
 /// Why a reader can't connect a listed provider, or `None` when they can.
 pub type NotForFn = Arc<dyn Fn(&str) -> Option<&'static str> + Send + Sync>;
 
-/// One provider a reader may connect (Kotlin `AiSignIns.Entry`).
+/// One provider a reader may connect.
 #[derive(Clone)]
 pub struct Entry {
     pub id: &'static str,
@@ -79,8 +78,8 @@ impl std::fmt::Debug for Wiring {
     }
 }
 
-/// Whether readers may use `id` now (`ServerSettings.aiAllowed`): Claude by the owner's switch, Codex while an
-/// operator is named, the others as listed.
+/// Whether readers may use `id` now: Claude by the owner's switch, Codex while an operator is named, the others as
+/// listed.
 pub fn allowed(db: &rusqlite::Connection, id: &str) -> wordperch_accounts::Result<bool> {
     Ok(match id {
         "claude" => settings::value(db, "ai.claude_readers")?.as_deref() == Some("true"),
@@ -103,8 +102,8 @@ struct Listed {
     open_router: Option<String>,
 }
 
-/// [`from_environment`], with the Codex provider its entry runs when the environment lists Codex: the operator's
-/// voice uses the same one, so the plan and the voice share each reader's single step (Kotlin `voice`).
+/// [`from_environment`], with the Codex provider its entry runs when the environment lists Codex: the operator's voice
+/// uses the same one, so the plan and the voice share each reader's single step.
 fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Listed {
     let named: Vec<String> = env("WORDPERCH_AI_PROVIDERS")
         .unwrap_or_default()
@@ -155,7 +154,7 @@ fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Listed 
     }
 }
 
-/// Why the `openai` provider may be listed but can't serve a reader yet (Kotlin `AccountRoutes.waiting`).
+/// Why the `openai` provider may be listed but can't serve a reader yet.
 pub const OPENAI_WAITING: &str = "OpenAI API keys run only once their route qualifies (#170).";
 
 fn off(provider: &str, reason: &str) {
@@ -285,7 +284,7 @@ pub fn readers_open_code(wiring: &Wiring, named: Option<&RouterRoute>) -> Entry 
     }
 }
 
-/// `ReaderOpenCode.refusal`: why a reader's key can't run a task through OpenCode now.
+/// Why a reader's key can't run a task through OpenCode now.
 fn refusal(owner: &ReaderOpenCode, preferences: &crate::preferences::Preferences) -> Option<&'static str> {
     if !preferences.open_router_free_only {
         None
@@ -298,7 +297,7 @@ fn refusal(owner: &ReaderOpenCode, preferences: &crate::preferences::Preferences
     }
 }
 
-/// `ReaderOpenCode.freeModelFor`.
+/// The free model a reader's OpenCode tasks run on, when they asked for free models only.
 fn free_model_for(owner: &ReaderOpenCode, preferences: &crate::preferences::Preferences) -> Option<String> {
     if !preferences.open_router_free_only {
         return None;
@@ -408,8 +407,8 @@ fn free_ceiling() -> Decimal {
     Decimal::parse("0.01").unwrap_or(Decimal::ZERO)
 }
 
-/// The accounts readers may connect now: the environment's list, then the owner's, rebuilt only when the owner's
-/// choice changes (a sign-in under way on the old entries simply ends, as Kotlin's `refreshAccounts`).
+/// The accounts readers may connect now: the environment's list, then the owner's, rebuilt only when the owner's choice
+/// changes (a sign-in under way on the old entries simply ends).
 pub struct Accounts {
     wiring: Wiring,
     listed: Vec<Entry>,
@@ -482,8 +481,8 @@ impl Accounts {
         })
     }
 
-    /// The routes readers' tasks may run on now (`AccountRoutes.routes`), in order: each allowed entry with the model
-    /// it runs. Readers' OpenCode runs the operator's free model, or the owner's as Admin last set it.
+    /// The routes readers' tasks may run on now, in order: each allowed entry with the model it runs. Readers' OpenCode
+    /// runs the operator's free model, or the owner's as Admin last set it.
     pub fn routes(&self) -> wordperch_accounts::Result<Vec<Arc<AccountRoute>>> {
         let mut routes = Vec::new();
         for entry in self.entries()? {

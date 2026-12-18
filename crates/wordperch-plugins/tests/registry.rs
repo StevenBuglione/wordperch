@@ -1,6 +1,6 @@
-//! The registries against the loopback stand-in (`wordperch_testkit::registry`), ported from Kotlin's
-//! `PluginRegistryTest` where no route is needed (#269, slice 3): adding registries, listings and their refusals,
-//! installs and every check before one, readers' choices and the gate, over the same rows Kotlin keeps.
+//! The registries against the loopback stand-in (`wordperch_testkit::registry`), where no route is needed (slice 3
+//! of #269): adding registries, listings and their refusals, installs and every check before one, readers' choices and
+//! the gate, over the registry rows.
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 
 use std::sync::{Arc, Mutex};
@@ -105,7 +105,7 @@ fn entry(id: &str, version: &str, permissions: &[&str]) -> Entry {
     entry
 }
 
-/// A database with every migration Kotlin runs, and two readers.
+/// A database with every migration, and two readers.
 fn database(dir: &TempDir) -> Arc<Store> {
     let path = dir.path().join(DATABASE_FILE);
     let db = Connection::open(&path).unwrap();
@@ -180,7 +180,7 @@ fn request(id: &str, version: &str, permissions: &[&str]) -> InstallRequest {
 }
 
 #[test]
-fn registries_are_added_listed_and_removed_with_kotlins_checks() {
+fn registries_are_added_listed_and_removed_with_their_checks() {
     let dir = tempfile::tempdir().unwrap();
     let registries = Registries::new(database(&dir)).unwrap().with_clock(|| NOW);
     let key = "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=";

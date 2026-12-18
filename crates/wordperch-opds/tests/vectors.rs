@@ -1,4 +1,4 @@
-//! The Kotlin server's OPDS vectors (`tests/fixtures/opds/vectors.json`, written by `OpdsVectorsTest`): every
+//! The fixed OPDS vectors (`tests/fixtures/opds/vectors.json`): every
 //! rendered feed and `OpenSearch` document byte for byte, the rules beside them, and the headers the routes send.
 
 #![allow(clippy::unwrap_used)]
@@ -73,7 +73,7 @@ fn feeds_are_written_as_the_jdk_writes_them() {
 }
 
 #[test]
-fn segments_names_numbers_and_passwords_follow_kotlin() {
+fn segments_names_numbers_and_passwords_match_the_vectors() {
     let vectors = vectors();
     for case in vectors["segments"].as_array().unwrap() {
         assert_eq!(

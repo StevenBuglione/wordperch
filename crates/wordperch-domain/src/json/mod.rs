@@ -1,27 +1,27 @@
-//! A JSON request body read as the Kotlin server reads one: `Json.decodeFromString<T>` with kotlinx.serialization's
-//! default `Json` (strict, unknown keys refused), into the serde type that mirrors `T`.
+//! A JSON request body read in the WordPerch API's JSON dialect: strict (unknown keys refused), into the serde type
+//! that describes the body.
 //!
-//! kotlinx's reader is not standard JSON, and a body it reads where `serde_json` wouldn't (or refuses where
-//! `serde_json` wouldn't) must get Kotlin's answer. The differences this module keeps:
+//! The dialect is not standard JSON, and a body it reads where `serde_json` wouldn't (or refuses where `serde_json`
+//! wouldn't) must get the API's answer. The differences this module keeps:
 //!
 //! - **Numbers** for `Int`, `Long`, `Short` and `Byte` may be quoted (`"12"`), have leading zeros (`007`) or a
 //!   whole exponent (`1e2`); `1.0` is refused. `Double` and `Float` read a quoted or unquoted run with Java's
 //!   `Double.parseDouble` (`0x1p3`, `1d`, `" 1.5 "`), and refuse anything not finite.
 //! - **Booleans** may be quoted and in any case (`"TRUE"`).
 //! - **Strings** must be quoted, may hold raw control characters, and a `\u` escape may leave half a surrogate pair,
-//!   which the JVM writes out as `?` (and so does this).
+//!   which is written out as `?`.
 //! - **Objects** read as a class need no commas between members, and a member named twice keeps its last value;
 //!   as a map, they need commas. Neither takes a leading or trailing comma, and arrays take neither either.
 //! - **Anything** (`JsonElement`, here only through [`Literal`]) is read by the tree reader, where an unquoted run
 //!   (`hello`) is a literal and an array goes on reading after its `]`.
 //!
-//! [`from_str_ignoring_unknown_keys`] reads as a `Json { ignoreUnknownKeys = true }` does: a member no class has is
-//! stepped over as `skipElement` steps over it, which reads an object or array token by token, only checking that
+//! [`from_str_ignoring_unknown_keys`] reads the same dialect with unknown keys allowed: a member no class has is
+//! stepped over (`Lexer::skip_element`), which reads an object or array token by token, only checking that
 //! each bracket closes the one it should and that strings are well formed (`{"x":{a b}}`), and any other value as an
 //! unquoted run (`{"x":hello}`).
 //!
-//! What it doesn't repeat: a map's repeated key keeps its last value even where kotlinx merges two lists; and inside
-//! an earlier copy of a repeated member, a member repeated more often than any other is read once.
+//! Two corners the dialect leaves as they are: a map's repeated key keeps its last value, lists included (they are not
+//! merged); and inside an earlier copy of a repeated member, a member repeated more often than any other is read once.
 
 mod de;
 mod lexer;
@@ -32,7 +32,7 @@ pub use tree::Element;
 
 use serde::de::DeserializeOwned;
 
-/// Why kotlinx refused a body. Every refusal is the same to the server: `sourceRequest`'s 400 with its route's code.
+/// Why a body was refused. Every refusal is the same to the server: `sourceRequest`'s 400 with its route's code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error(pub String);
 
@@ -53,9 +53,9 @@ impl serde::de::Error for Error {
 /// What a body is to `sourceRequest`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
-    /// Not UTF-8: `decodeToString(throwOnInvalidSequence = true)` throws, which no handler catches.
+    /// Not UTF-8, which no route's refusal covers.
     NotUtf8,
-    /// kotlinx refused it (an `IllegalArgumentException`).
+    /// The dialect refused it.
     Invalid(Error),
 }
 
@@ -103,7 +103,7 @@ pub fn element(text: &str) -> Result<Element, Error> {
     Ok(element)
 }
 
-/// `JsonPrimitive.longOrNull` for a literal's content: a whole number as kotlinx's lexer reads one, the exponent
+/// A literal's content as a whole number, as the lexer reads one (`lexer::numeric`), the exponent
 /// included (`1e2` is 100, `1e` is 1), and nothing after it.
 pub fn long_or_null(content: &str) -> Option<i64> {
     let mut lexer = lexer::Lexer::new(content);
@@ -145,7 +145,7 @@ fn single(mut chars: impl Iterator<Item = char>) -> Option<char> {
 /// The name that asks [`de::Decoder`] for a primitive's content.
 const LITERAL: &str = "$wordperch::json::Literal";
 
-/// A `JsonPrimitive`'s content, as a serializer that reads `decodeJsonElement()` takes it (`ProviderIdSerializer`):
+/// A JSON primitive's content, as a field that takes any primitive (a library ID) reads it:
 /// a string's text, any other primitive as written (`1.50`, `TRUE`, `hello`), `"null"` for a bare `null`. An array or
 /// an object is refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -196,8 +196,8 @@ impl<'de> serde::de::Visitor<'de> for LiteralVisitor {
     }
 }
 
-/// A JSON object read as kotlinx reads a `Map<String, V>` into its `LinkedHashMap`: the entries in the order first
-/// seen, a key given again keeping its first place and taking the last value.
+/// A JSON object read as an ordered map: the entries in the order first seen, a key given again keeping its first
+/// place and taking the last value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entries<V>(pub Vec<(String, V)>);
 
@@ -226,7 +226,7 @@ impl<'de, V: serde::Deserialize<'de>> serde::Deserialize<'de> for Entries<V> {
     }
 }
 
-/// Text from UTF-16 code units as the JVM writes it out: half a surrogate pair becomes `?`.
+/// Text from UTF-16 code units as it is written out: half a surrogate pair becomes `?`.
 fn text(units: &[u16]) -> String {
     crate::utf16::from_units(units)
 }

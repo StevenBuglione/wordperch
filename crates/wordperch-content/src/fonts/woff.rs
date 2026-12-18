@@ -1,4 +1,4 @@
-//! WOFF 1.0, decoded as the Kotlin server's `Woff` does: the same tables, each zlib-compressed when that made it
+//! WOFF 1.0, decoded to the same tables, each zlib-compressed when that made it
 //! smaller, inflated with `java.util.zip.Inflater` and its loop.
 
 use std::collections::BTreeMap;

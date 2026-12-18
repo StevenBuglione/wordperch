@@ -1,7 +1,6 @@
-//! The Hello Library contract component passes the library provider contract as a WebAssembly provider (Kotlin
-//! `WasmLibraryProviderTest` with `HelloUpstreams`), asking the contract's library through the world's one import.
-//! Rust's server reaches Kavita directly and opens no library from a plugin until #209, so Kotlin's
-//! `LibraryProviderFlowTest` maps to these kit runs.
+//! The Hello Library contract component passes the library provider contract as a WebAssembly provider, asking the
+//! contract's library through the world's one import. The server reaches Kavita directly and opens no library from a
+//! plugin until #209, so these kit runs are the whole flow.
 #![allow(clippy::expect_used, reason = "tests fail by panicking")]
 
 use std::io::{Cursor, Read};

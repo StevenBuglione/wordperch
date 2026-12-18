@@ -1,4 +1,4 @@
-//! A catalogue sync's statements against the real schema, every migration applied in order as Flyway applies them.
+//! A catalogue sync's statements against the real schema, every migration applied in order.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"

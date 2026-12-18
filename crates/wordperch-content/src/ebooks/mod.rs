@@ -1,10 +1,10 @@
-//! Ebook formats the Kotlin server reads by converting them, once, to an EPUB (`content/Ebooks.kt`, #126): KEPUB
+//! Ebook formats the server reads by converting them, once, to an EPUB (#126): KEPUB
 //! (`wp-kepub-1`) and `FictionBook` 2, alone or in a zip (`wp-fb2-1`). A Kindle book is refused.
 //!
-//! - [`format`] is `Ebooks.format`: what the first bytes and the zip directory say the file is.
-//! - [`convert`] is `Ebooks.convert`: the EPUB made from the original, written to a temporary file and moved into
-//!   place. [`crate::epub`] then reads it as any EPUB. The zip is this server's own (it is a cache), but every
-//!   file in it is the one Kotlin writes, so the text, blocks, metadata, markup and pictures come out the same.
+//! - [`format`]: what the first bytes and the zip directory say the file is.
+//! - [`convert`]: the EPUB made from the original, written to a temporary file and moved into place.
+//!   [`crate::epub`] then reads it as any EPUB. The zip is this server's own (it is a cache), but every file in it
+//!   is fixed by the format version, so the text, blocks, metadata, markup and pictures always come out the same.
 //!
 //! The text decoding underneath is the JDK's: KEPUB chapters are UTF-8 with the JDK's replacements, and an FB2 is
 //! read in any charset Xerces reads ([`crate::xml`]), single-byte and multi-byte alike.
@@ -28,7 +28,7 @@ pub const KEPUB_TEXT_VERSION: &str = "wp-kepub-1";
 /// The largest FB2 (or picture total) converted.
 pub const MAX_FB2_BYTES: usize = 32 * 1024 * 1024;
 
-/// A format to convert (`Ebooks.Format`).
+/// A format to convert.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
     /// An EPUB a Kobo made: every sentence in a `koboSpan`, the body in two wrappers.
@@ -40,7 +40,7 @@ pub enum Format {
 }
 
 impl Format {
-    /// Kotlin's enum name, as the format vectors record it.
+    /// The format's stored name, as the format vectors record it.
     pub fn name(self) -> &'static str {
         match self {
             Self::Kepub => "KEPUB",
@@ -75,7 +75,7 @@ impl Format {
     }
 }
 
-/// Why a book can't be converted: Kotlin's `ReaderFailure` codes, and the I/O failures it doesn't turn into one.
+/// Why a book can't be converted: the reader API's failure codes, and the I/O failures that have no code.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Failure {
     #[error("unsupported_ebook_drm")]
@@ -88,15 +88,15 @@ pub enum Failure {
     TextLimit,
     #[error("invalid_fb2")]
     InvalidFb2,
-    /// Kotlin throws an `IOException` (or, for a Kindle header cut short before its record offset or naming a
-    /// record at the very top of the `int` range, an index exception), not a `ReaderFailure`: the original can't be read, or the converted zip can't be
-    /// written (a KEPUB with two files of one name). The message is for the log.
+    /// An I/O failure (or, for a Kindle header cut short before its record offset or naming a record at the very
+    /// top of the `int` range, an index out of range), not a reader failure code: the original can't be read, or
+    /// the converted zip can't be written (a KEPUB with two files of one name). The message is for the log.
     #[error("io: {0}")]
     Io(String),
 }
 
 impl Failure {
-    /// The code the reader API answers with; `io` for a failure Kotlin gives no code.
+    /// The code the reader API answers with; `io` for a failure with no code.
     pub fn code(&self) -> &'static str {
         match self {
             Self::KindleDrm => "unsupported_ebook_drm",
@@ -113,7 +113,7 @@ pub(crate) fn io(e: impl std::fmt::Display) -> Failure {
     Failure::Io(e.to_string())
 }
 
-/// `Ebooks.format(path)`: the format to convert, `None` for anything else (an EPUB, or not a book at all). A
+/// The format to convert, `None` for anything else (an EPUB, or not a book at all). A
 /// Kindle book is refused.
 pub fn format(path: &Path) -> Result<Option<Format>, Failure> {
     let mut head = Vec::with_capacity(4096);
@@ -163,14 +163,14 @@ fn kobo(zip: &ZipFile, names: &[&str]) -> Result<bool, ZipError> {
     Ok(false)
 }
 
-/// `Ebooks.kindle(head)`: whether `head` starts a Kindle book (a Palm database of type BOOKMOBI), and whether its
+/// Whether `head` starts a Kindle book (a Palm database of type BOOKMOBI), and whether its
 /// text is encrypted; `None` when it isn't one.
 pub fn kindle(head: &[u8]) -> Result<Option<bool>, Failure> {
     if head.len() < 78 || &head[60..68] != b"BOOKMOBI" {
         return Ok(None);
     }
     // The first record holds the PalmDOC header, whose bytes 12-13 say how the text is encrypted (0 for none).
-    // Kotlin reads its offset without checking that the head holds it.
+    // Its offset is read without checking that the head holds it.
     let offset = head
         .get(78..82)
         .ok_or_else(|| Failure::Io("a Kindle header cut short".into()))?;
@@ -179,7 +179,7 @@ pub fn kindle(head: &[u8]) -> Result<Option<bool>, Failure> {
     if first < 0 || first.wrapping_add(14) > len {
         return Ok(Some(false));
     }
-    // An offset near `i32::MAX` wraps past the test above; Kotlin then indexes outside the array.
+    // An offset near `i32::MAX` wraps past the test above and then indexes outside the array.
     let at = usize::try_from(first.wrapping_add(12)).map_err(io)?;
     let flag = head
         .get(at..at + 2)
@@ -187,7 +187,8 @@ pub fn kindle(head: &[u8]) -> Result<Option<bool>, Failure> {
     Ok(Some(flag != [0, 0]))
 }
 
-/// `Ebooks.fb2Head`: after a byte order mark and blanks the file starts with `<`, and `<FictionBook` is in the head.
+/// Whether a file looks like an FB2: after a byte order mark and blanks the file starts with `<`, and
+/// `<FictionBook` is in the head.
 fn fb2_head(head: &[u8]) -> bool {
     let start = head
         .iter()
@@ -195,7 +196,7 @@ fn fb2_head(head: &[u8]) -> bool {
     start.is_some_and(|at| head[at] == b'<') && head.windows(12).any(|w| w == b"<FictionBook")
 }
 
-/// `Ebooks.convert`'s EPUB, as bytes.
+/// The EPUB [`convert`] writes, as bytes.
 pub fn converted(original: &Path, format: Format) -> Result<Vec<u8>, Failure> {
     let files = match format {
         Format::Kepub => kepub::clean(&ZipFile::open(original).map_err(io)?)?,
@@ -229,7 +230,7 @@ pub fn converted(original: &Path, format: Format) -> Result<Vec<u8>, Failure> {
     write::zip(&files)
 }
 
-/// `Ebooks.convert(original, format, target)`: the EPUB made from `original` at `target`, replacing what was there
+/// The EPUB made from `original` at `target`, replacing what was there
 /// in one step (a temporary file beside it, then a rename).
 pub fn convert(original: &Path, format: Format, target: &Path) -> Result<(), Failure> {
     let bytes = converted(original, format)?;

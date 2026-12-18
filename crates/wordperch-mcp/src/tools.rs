@@ -1,5 +1,5 @@
 //! The tools WordPerch offers agents, their schemas and annotations, and what each failure means, word for word as
-//! Kotlin's `Mcp` object lists them.
+//! the tool list sends them.
 
 use serde_json::{Map, Value, json};
 

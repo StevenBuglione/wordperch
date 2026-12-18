@@ -1,9 +1,8 @@
-//! Study pages (Kotlin `wordperch.study.ReadingStudy`, `StudyGuide.kt`, `StudyHistory.kt` and `StudyQuality.kt`):
-//! a recap, an explanation or a quiz built from the passages the reader has read, with whatever lines a model wrote
-//! about them kept only where the passages support them, and the quiz's grades and record.
+//! Study pages: a recap, an explanation or a quiz built from the passages the reader has read, with whatever lines a
+//! model wrote about them kept only where the passages support them, and the quiz's grades and record.
 //!
-//! Text is compared in UTF-16 code units, as the JVM compares it. The JSON these types are written in belongs to the
-//! caller: Kotlin writes them in two ways (every field, or defaults left out).
+//! Text is compared in UTF-16 code units. The JSON these types are written in belongs to the caller, which writes
+//! them in two ways (every field, or defaults left out).
 
 mod guide;
 mod history;

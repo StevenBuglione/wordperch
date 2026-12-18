@@ -1,4 +1,4 @@
-//! Ask's built views (Kotlin `assistant/AskParts.kt`): tables, a glossary, charts, a chapter slider, the reader's
+//! Ask's built views: tables, a glossary, charts, a chapter slider, the reader's
 //! notes and a quiz, from the book up to the reader's place. Nothing here is written by a model.
 
 use std::collections::HashMap;
@@ -37,7 +37,7 @@ pub struct AskBar {
     pub value: i32,
 }
 
-/// `AskPart`, its fields in Kotlin's order.
+/// `AskPart`, its fields in wire order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AskPart {
     pub id: String,

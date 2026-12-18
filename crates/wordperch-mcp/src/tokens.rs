@@ -1,5 +1,5 @@
-//! A reader's own agent tokens as `/mcp` reads them (Kotlin `library/AgentTokens.kt`): finding the reader a token
-//! opens, recording what an agent did, and how much book text a token quoted. Settings makes, lists and revokes them
+//! A reader's own agent tokens as `/mcp` reads them: finding the reader a token opens, recording what an agent did,
+//! and how much book text a token quoted. Settings makes, lists and revokes them
 //! (`wordperch_intelligence::agent_tokens`), with the same verifier.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -53,8 +53,8 @@ pub fn turn_shaped(secret: &str) -> bool {
     shaped(secret, TURN_TOKEN_PREFIX)
 }
 
-/// `AgentTokens.authenticate`: the reader and token a valid, unrevoked token belongs to, for an active reader of
-/// `connection`; use is recorded at most once a minute. Run in a write transaction, as Kotlin's is.
+/// The reader and token a valid, unrevoked token belongs to, for an active reader of `connection`; use is recorded at
+/// most once a minute. Run in a write transaction.
 pub fn authenticate(db: &Connection, token: &str, connection: &str, now: i64) -> Result<Option<AgentAccess>> {
     let digest = verifier(token);
     let row = db
@@ -127,7 +127,7 @@ pub fn quoted(db: &Connection, token: &str, book: &str, since: i64) -> Result<i3
         params![token, book, since],
         |r| r.get(0),
     )?;
-    // `ResultSet.getInt` narrows as the JVM does.
+    // The sum is read as a 32-bit integer: its low 32 bits, wrapping.
     #[allow(clippy::cast_possible_truncation)]
     Ok(total as i32)
 }
@@ -137,7 +137,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_bearer_tokens_as_kotlin_does() {
+    fn reads_bearer_tokens_in_their_shape() {
         let token = format!("wpa_{}", "A".repeat(43));
         assert_eq!(agent_bearer(&format!("bearer  {token} ")), Some(token.as_str()));
         assert_eq!(agent_bearer(&format!("Bearer {token}x")), None);

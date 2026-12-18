@@ -1,5 +1,5 @@
-//! What a reader is told about a task that failed or was refused (Kotlin `AiProblems`, and `accountProblem` in
-//! `AssistantRoutes.kt` for the AI account chosen for it), and which problems a retry may fix.
+//! What a reader is told about a task that failed or was refused (and about the AI account chosen for it), and which
+//! problems a retry may fix.
 
 use super::model::{Refusal, Status, Task, TaskError};
 
@@ -39,7 +39,7 @@ const REFUSALS: [&str; 14] = [
     "study_schedule_grant_required",
 ];
 
-/// `AiTaskStore.outcome`: how a task that stopped with `reason` ends.
+/// How a task that stopped with `reason` ends.
 pub fn outcome(reason: &str) -> Status {
     if reason == STOPPED {
         Status::Stopped
@@ -89,7 +89,7 @@ pub fn account_problem(reason: &str) -> Option<&'static str> {
     })
 }
 
-/// `AiProblems.words`: the reader's words for `code`.
+/// The reader's words for `code`.
 pub fn words(code: &str) -> &'static str {
     if let Some(words) = account_problem(code) {
         return words;
@@ -130,7 +130,7 @@ pub fn words(code: &str) -> &'static str {
     }
 }
 
-/// `AiProblems.refusal`: the kind of refusal `code` is.
+/// The kind of refusal `code` is.
 pub fn refusal(code: &str) -> &'static str {
     if code == "intelligence_book_private" || code == "ai_book_private" {
         "book_private"
@@ -157,7 +157,7 @@ pub fn refusal(code: &str) -> &'static str {
     }
 }
 
-/// `AiProblems.explained`: a failed task with its error, a refused one with its refusal.
+/// A failed task with its error, a refused one with its refusal.
 pub fn explained(mut task: Task) -> Task {
     let Some(code) = task.problem.clone() else {
         return task;

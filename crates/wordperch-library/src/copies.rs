@@ -1,6 +1,6 @@
-//! Works and copies (Kotlin `library/Copies.kt`, `docs/v2.0/platform/library-identity.md`). A book ID names a work,
-//! the row in `library_series` that notes, places and editions hang off; each library's item for it is a copy in
-//! `library_copy`, keyed by the library's own series and book IDs as text.
+//! Works and copies (`docs/v2.0/platform/library-identity.md`). A book ID names a work, the row in `library_series`
+//! that notes, places and editions hang off; each library's item for it is a copy in `library_copy`, keyed by the
+//! library's own series and book IDs as text.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_accounts::Result;

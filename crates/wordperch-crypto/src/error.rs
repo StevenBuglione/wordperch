@@ -4,7 +4,7 @@ use std::fmt;
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Error {
-    /// The key file is not an owner-only (mode 0600) regular file of 1 to 4096 bytes, as the Kotlin server requires.
+    /// The key file is not an owner-only (mode 0600) regular file of 1 to 4096 bytes.
     KeyFile,
     /// The key file could not be read or written.
     Io(std::io::Error),

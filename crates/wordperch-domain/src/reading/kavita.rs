@@ -1,4 +1,4 @@
-//! Where a reader is in a book, from WordPerch's own saved position or from Kavita's reader (`library/KavitaPlace.kt`).
+//! Where a reader is in a book, from WordPerch's own saved position or from Kavita's reader.
 //!
 //! Kavita saves an EPUB position as the page (spine section) the reader is on, so its place is the start of that
 //! section, or the paragraph its scroll anchor names. Pinned by `tests/fixtures/reading-rules/kavita-place.json`.

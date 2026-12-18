@@ -1,6 +1,6 @@
-//! X-Ray's offer to describe someone (Kotlin `XrayOffer`, sealed by `StudyOperations.seal`): the person view offers a
-//! description only once the reader's account would write it, and a description is written only for an offer this
-//! process made in the same session, about the same person, reading and choice.
+//! X-Ray's offer to describe someone, sealed with the study operations' key: the person view offers a description only
+//! once the reader's account would write it, and a description is written only for an offer this process made in the
+//! same session, about the same person, reading and choice.
 //!
 //! A seal is base64url without padding of HMAC-SHA256 over the fields as a JSON array. The key is random per
 //! process, so an offer never outlives the server (`tests/fixtures/crypto/agents.json` checks it with a fixed key).
@@ -35,7 +35,7 @@ pub fn seal(fields: &[&str]) -> String {
     seal_with(KEY.as_slice(), fields)
 }
 
-/// `Grant.studySession()`: the reader's session (a reader's or a TV's, by its verifier), sealed.
+/// The reader's session (a reader's or a TV's, by its verifier), sealed.
 pub fn session(reader: &str, display: bool, verifier: &[u8]) -> String {
     let verifier = base64::engine::general_purpose::STANDARD.encode(verifier);
     seal(&[reader, if display { "display" } else { "reader" }, &verifier])
@@ -99,7 +99,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn seals_match_kotlins() {
+    fn seals_match_the_vectors() {
         let vectors: serde_json::Value =
             serde_json::from_str(include_str!("../../../../tests/fixtures/crypto/agents.json")).unwrap();
         let key: Vec<u8> = (0..32)

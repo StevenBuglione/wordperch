@@ -1,4 +1,4 @@
-//! The WebAssembly twin of `plugins/testing/greeter-v2` (#269): version 2 of `fixture.greeter`, new code under the
+//! A test plugin (#269), version 2 of `fixture.greeter`, new code under the
 //! same id, loaded without a restart. It greets in Spanish and keeps counting in the same storage, so an upgrade from
 //! version 1 carries on from version 1's count. It has the endpoint only: no slow endpoint, view or schedule.
 

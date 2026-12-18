@@ -1,4 +1,4 @@
-//! The owner's update schedule (Kotlin `ImageUpdates.kt`, #154): once a day, and only while the program is idle.
+//! The owner's update schedule (#154): once a day, and only while the program is idle.
 //! Each check builds the recipe's image if it changed, verifies it and runs its smoke test through
 //! [`RecipeImages`]; a failed check keeps the working image and is recorded for the owner. While a program has a
 //! container running its check waits and is retried every 15 minutes, so an update never replaces an image under a
@@ -31,7 +31,7 @@ impl std::fmt::Debug for HarnessPlan {
 }
 
 impl HarnessPlan {
-    /// A plan whose program is not available here: every step refuses with `reason` (Kotlin's waiting plans).
+    /// A plan whose program is not available here: every step refuses with `reason`.
     pub fn waiting(recipe: ImageRecipe, reason: &str) -> Self {
         let (layout, smoke) = (reason.to_owned(), reason.to_owned());
         Self {
@@ -77,7 +77,7 @@ pub struct ImageUpdates {
     pub retry: Duration,
     records: Mutex<BTreeMap<String, UpdateRecord>>,
     due: Mutex<BTreeMap<String, SystemTime>>,
-    /// One check, rollback or tick at a time, as Kotlin's `@Synchronized`.
+    /// One check, rollback or tick at a time.
     turn: tokio::sync::Mutex<()>,
 }
 

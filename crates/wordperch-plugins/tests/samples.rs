@@ -1,8 +1,8 @@
-//! The plugin kit's samples rewritten as WebAssembly components on the SDK (#269, slice 5), in the host, as Kotlin's
-//! `PluginKitSamplesTest` saw the JVM samples: Hello Assistant installs, waits for approval and then writes grounded
-//! study questions and summaries, and its three views keep each reader's choices under their own `reader/<id>/` rows;
-//! Hello Library and Hello Provider install and start. The two test-only contract components, Hello Library's library
-//! provider and Hello Provider's AI provider, run in wasmtime against stand-ins of their worlds' imports.
+//! The plugin kit's samples rewritten as WebAssembly components on the SDK (#269, slice 5), in the host: Hello
+//! Assistant installs, waits for approval and then writes grounded study questions and summaries, and its three views
+//! keep each reader's choices under their own `reader/<id>/` rows; Hello Library and Hello Provider install and start.
+//! The two test-only contract components, Hello Library's library provider and Hello Provider's AI provider, run in
+//! wasmtime against stand-ins of their worlds' imports.
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests fail by panicking")]
 
 mod common;
@@ -111,7 +111,7 @@ async fn hello_assistant_quotes_the_passage_and_keeps_each_readers_choices() {
     let sheet = act(&running, &ada(), "chapter-review", "review", None).await;
     assert!(sheet.contains("This chapter is marked for review."), "{sheet}");
 
-    // The rows Kotlin's sample wrote: a reader's own keys, and the owner's under `reader/owner/`.
+    // The sample's rows: a reader's own keys, and the owner's under `reader/owner/`.
     assert_eq!(
         lab.row(ASSISTANT, &format!("reader/{ADA}/summaries")).as_deref(),
         Some("true")
@@ -128,7 +128,7 @@ async fn hello_assistant_quotes_the_passage_and_keeps_each_readers_choices() {
     assert_eq!(
         lab.row(ASSISTANT, &review).as_deref(),
         Some("true"),
-        "Java's hashCode in hex, as Kotlin's key"
+        "Java's String.hashCode in hex, as the sample's key"
     );
     let ben = running
         .render(
@@ -246,7 +246,7 @@ fn hello_librarys_contract_component_answers_for_the_linked_account() {
     assert_eq!(store.data().sunk, BOOK);
 }
 
-/// The model: Kotlin's first-sentence stand-in.
+/// The model: a first-sentence stand-in.
 struct Model;
 
 impl provider::wordperch::plugin::provider_types::Host for Model {}

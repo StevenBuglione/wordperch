@@ -1,6 +1,6 @@
 [package]
 name = "wordperch-openui"
-description = "A parser for openui-lang, ported from the MIT-licensed JVM library."
+description = "A parser for openui-lang, ported from the MIT-licensed reference library."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,6 +1,6 @@
-//! What a reader has confirmed reading (Kotlin `reading/ReadingEvidence.kt` and `reading/ChapterCompletion.kt`): how
-//! far their gap-free reading reaches, their ranges in a section, the chapters they completed, and the writer leases
-//! that report the reading. The rules are `wordperch_domain::reading`'s; this reads and writes the rows.
+//! What a reader has confirmed reading: how far their gap-free reading reaches, their ranges in a section, the chapters
+//! they completed, and the writer leases that report the reading. The rules are `wordperch_domain::reading`'s; this
+//! reads and writes the rows.
 //!
 //! A lease is live only for the boot ID it was written under (S10): the server makes a new one at every start.
 
@@ -243,7 +243,7 @@ pub fn solo_writer_active(db: &Connection, user: &str, boot: &str, now_ms: i64) 
     let Some(row) = writer(db, user)? else {
         return Ok(false);
     };
-    // The session is asked only for a lease of this boot that hasn't run out, as Kotlin's `&&` does.
+    // The session is asked only for a lease of this boot that hasn't run out.
     if row.server_epoch != boot || row.expires <= now_ms {
         return Ok(false);
     }
@@ -287,7 +287,7 @@ pub struct Start<'a> {
 /// lease is live (any edition, any session).
 #[expect(
     clippy::too_many_arguments,
-    reason = "Kotlin's own arguments, with the boot and the new epoch"
+    reason = "the writer's own arguments, with the boot and the new epoch"
 )]
 pub fn start_writer(
     db: &Connection,

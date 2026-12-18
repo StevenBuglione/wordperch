@@ -1,7 +1,7 @@
 //! Open Library rewritten as a WebAssembly component on the SDK (#269, slice 5), in the host: the committed
-//! `plugins/open-library/openlibrary.wasm` against Kotlin's ten vectors (`tests/fixtures/plugins/openlibrary`), with
-//! `rust.json`'s decided difference. For each book query: the requests it sends, the `plugin_storage` rows it writes
-//! (the same keys and values Kotlin's plugin wrote, so a rollback keeps the cache), what it logs, its candidates and its
+//! `plugins/open-library/openlibrary.wasm` against the ten recorded vectors (`tests/fixtures/plugins/openlibrary`),
+//! with `rust.json`'s decided difference. For each book query: the requests it sends, the `plugin_storage` rows it
+//! writes (the keys and values the vectors record, so an upgrade keeps the cache), what it logs, its candidates and its
 //! book-facts view. HTTP is `Recorded`: a request with no recorded answer fails the test, so nothing reaches
 //! openlibrary.org, and the permission is granted only to this recorded host.
 #![allow(clippy::expect_used, clippy::unwrap_used, reason = "tests fail by panicking")]
@@ -25,7 +25,7 @@ use wordperch_store::DATABASE_FILE;
 
 const ID: &str = "openlibrary";
 const PERMISSIONS: &[&str] = &["library:read", "network:openlibrary.org", "storage"];
-/// The lab's clock, which is also the time Kotlin's vectors write into every cache row.
+/// The lab's clock, which is also the time the vectors write into every cache row.
 const NOW: i64 = 1_766_000_000;
 /// A reader's id for these tests (the `5eef5000-` seed prefix).
 const READER: &str = "5eef5000-0000-4000-8000-00000000000a";
@@ -137,7 +137,7 @@ fn rows(lab: &Lab) -> BTreeMap<String, String> {
         .collect()
 }
 
-/// The cache key Kotlin's plugin used: `search:` and the SHA-256 of the search address.
+/// The cache key: `search:` and the SHA-256 of the search address.
 fn cache_key(url: &str) -> String {
     format!("search:{}", wordperch_plugins::package::sha256(url.as_bytes()))
 }
@@ -154,7 +154,7 @@ fn view_request(query: BookQuery) -> ViewRequest {
     }
 }
 
-/// Fills the cache as the case says: Kotlin's isbn answer, a minute or a month and a minute old.
+/// Fills the cache as the case says: the vectors' isbn answer, a minute or a month and a minute old.
 fn prefill(lab: &Lab, case: &Value) -> BTreeMap<String, String> {
     let at = match case["cache"].as_str().unwrap() {
         "fresh" => NOW - 60,
@@ -199,7 +199,7 @@ async fn check(case: &Value) {
         .map(|(key, value)| json!({"key": key, "value": value}))
         .collect();
     assert_eq!(Value::from(stored), case["stored"], "{name}: stored");
-    let logged: Vec<String> = lab.logged().into_iter().filter_map(|line| kotlin_log(&line)).collect();
+    let logged: Vec<String> = lab.logged().into_iter().filter_map(|line| vector_log(&line)).collect();
     assert_eq!(json!(logged), case["log"], "{name}: log");
     if case["failed"] == true {
         assert!(found.is_err(), "{name}: {found:?}");
@@ -221,8 +221,8 @@ async fn check(case: &Value) {
     assert_eq!(lab.http.unrecorded(), Vec::<String>::new(), "{name}");
 }
 
-/// A host log line as the vectors write Kotlin's: `info <message>` or `warn <message>`.
-fn kotlin_log(line: &str) -> Option<String> {
+/// A host log line as the vectors write it: `info <message>` or `warn <message>`.
+fn vector_log(line: &str) -> Option<String> {
     if let Some(message) = line.strip_prefix("plugin openlibrary: ") {
         Some(format!("info {message}"))
     } else {
@@ -232,15 +232,15 @@ fn kotlin_log(line: &str) -> Option<String> {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_vectors_cases_answer_as_kotlins_plugin_did() {
+async fn the_vectors_cases_answer_as_recorded() {
     for case in cases() {
         check(&case).await;
     }
 }
 
-/// A cache row Kotlin's plugin wrote is read as it is: after a rollback and an upgrade, nothing is fetched again.
+/// A cache row already stored is read as it is: after an upgrade, nothing is fetched again.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_row_kotlin_wrote_is_served_from_the_cache() {
+async fn a_stored_row_is_served_from_the_cache() {
     let lab = Lab::new(|_| {});
     let running = running(&lab).await;
     let isbn = cases().into_iter().find(|c| c["name"] == "isbn").unwrap();
@@ -251,7 +251,7 @@ async fn a_row_kotlin_wrote_is_served_from_the_cache() {
         Value::from(found.iter().map(candidate).collect::<Vec<_>>()),
         isbn["candidates"]
     );
-    assert!(lab.http.sent().is_empty(), "served from Kotlin's row");
+    assert!(lab.http.sent().is_empty(), "served from the stored row");
     assert!(
         running
             .lookup("another-source", &query(&isbn), LOOKUP_TIMEOUT)

@@ -1,5 +1,4 @@
-//! What reaching Kotlin's library for a reader reads and writes (Kotlin `Library.withUpstream`, `keyOf`,
-//! `grantForSchedule` and `stillCurrent`, with `CredentialVault.use` and `needsRelink`): the reader's key, the
+//! What reaching the library for a reader reads and writes: the reader's key from their vault, the
 //! Kavita account's creation time kept on first use, and a reader whose key Kavita refused signed out.
 //!
 //! The calls to Kavita between these steps are the caller's.
@@ -64,7 +63,7 @@ pub fn still_current(db: &Connection, linked: &Linked, connection: &str) -> Resu
         .is_some())
 }
 
-/// Why a key can't be had: Kotlin's exception, as a failure reason.
+/// Why a key can't be had, as a failure reason.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyFailure {
     /// A `ReaderFailure` with this reason.

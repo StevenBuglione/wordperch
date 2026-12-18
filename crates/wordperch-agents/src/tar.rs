@@ -1,6 +1,6 @@
-//! A minimal ustar reader and writer (Kotlin `sandbox/Tar.kt`): image build contexts, files staged for a task and
+//! A minimal ustar reader and writer: image build contexts, files staged for a task and
 //! one file read back from a volume. Entries are regular files and folders only, never links, and times are zero,
-//! so equal input gives equal bytes on both servers.
+//! so equal input gives equal bytes.
 
 use crate::Refused;
 
@@ -27,7 +27,7 @@ impl TarEntry {
     }
 
     pub fn owned(path: &str, bytes: Option<Vec<u8>>, mode: u32, uid: u32, gid: u32) -> Result<Self, Refused> {
-        // Kotlin's `path.length < 100` counts UTF-16 units.
+        // The 100-unit limit counts UTF-16 units.
         let units = path.encode_utf16().count();
         if path.is_empty() || path.starts_with('/') || path.split('/').any(|p| p == "..") || units >= 100 {
             return Err(Refused::new("bad tar path"));
@@ -173,7 +173,7 @@ mod tests {
     }
 
     #[test]
-    fn the_header_matches_kotlins_layout() {
+    fn the_header_matches_the_ustar_layout() {
         let bytes = write(&[TarEntry::new("a", Some(b"hi".to_vec()), 0o644).unwrap()]);
         assert_eq!(&bytes[100..108], b"0000644\0");
         assert_eq!(&bytes[124..136], b"00000000002\0");

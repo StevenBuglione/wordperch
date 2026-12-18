@@ -1,6 +1,6 @@
-//! The phone as the TV's remote (Kotlin `display/DisplayRemote.kt`): what one of the reader's TVs shows, with the
-//! passage on its screen; the TV's reports of what it shows; and the phone's requests (pause, play, a page turn, a
-//! book to open), which the TV takes with its next report.
+//! The phone as the TV's remote: what one of the reader's TVs shows, with the passage on its screen; the TV's reports
+//! of what it shows; and the phone's requests (pause, play, a page turn, a book to open), which the TV takes with its
+//! next report.
 //!
 //! The TV's report and the waiting requests are rows (`display_now`, `display_remote_command`); whether a TV is live
 //! and whether a request has lapsed are read from their times. The server keeps none of it in memory.
@@ -13,7 +13,7 @@ use wordperch_domain::utf16;
 /// A TV that hasn't reported for this long isn't showing anything the phone can act on.
 const LIVE_SECONDS: i64 = 20;
 
-/// One of the reader's TVs as the phone's remote sees it (Kotlin `RemoteNow`, every field written).
+/// One of the reader's TVs as the phone's remote sees it (`RemoteNow`, every field written).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Now {
@@ -46,7 +46,7 @@ type Row = (
     i64,
 );
 
-/// Kotlin's `uuidFormat`: a lower-case UUID.
+/// Whether `text` is a lower-case UUID.
 pub fn is_uuid(text: &str) -> bool {
     text.len() == 36
         && text.bytes().enumerate().all(|(i, b)| {
@@ -58,7 +58,7 @@ pub fn is_uuid(text: &str) -> bool {
         })
 }
 
-/// Kotlin's `deviceLabel`: the name trimmed, when it is 1 to 60 characters without control characters.
+/// A device's label: the name trimmed, when it is 1 to 60 characters without control characters.
 pub fn device_label(name: Option<&str>) -> Option<String> {
     let name = utf16::trim(name?);
     let fits = !name.is_empty() && utf16::utf16_len(name) <= 60 && !name.chars().any(utf16::is_iso_control);
@@ -122,8 +122,8 @@ pub fn now(db: &Connection, principal: &str, device: &str, now: i64) -> Result<N
             updated_at: None,
         });
     };
-    // JDBC's `getInt` keeps the low 32 bits.
-    #[expect(clippy::cast_possible_truncation, reason = "Kotlin reads the column as an Int")]
+    // A 32-bit column read keeps the low 32 bits.
+    #[expect(clippy::cast_possible_truncation, reason = "the column is read as a 32-bit Int")]
     let offset = offset.map(|o| o as i32);
     let passage = match (&edition, &href, offset) {
         (Some(edition), Some(href), Some(offset)) => passage(db, edition, href, offset)?,
@@ -327,8 +327,8 @@ pub fn command(db: &Connection, principal: &str, device: &str, action: &str, id:
     Ok(())
 }
 
-/// The paragraph on the TV's screen from its place: up to about 400 characters, ending at a word. Offsets are
-/// UTF-16 code units, as Kotlin's.
+/// The paragraph on the TV's screen from its place: up to about 400 characters, ending at a word. Offsets are UTF-16
+/// code units.
 pub fn passage(db: &Connection, edition: &str, href: &str, offset: i32) -> Result<Option<(String, i32, i32)>> {
     let text: Option<String> = db
         .query_row(
@@ -358,7 +358,7 @@ fn valid_offsets(text: &[u16], start: usize, end: usize) -> bool {
     start <= text.len() && (start..=text.len()).contains(&end) && boundary(start) && boundary(end)
 }
 
-/// UTF-16 text as the JVM writes it out as UTF-8: a lone surrogate becomes `?`.
+/// UTF-16 text written out as UTF-8: a lone surrogate becomes `?`.
 fn utf16_text(units: &[u16]) -> String {
     char::decode_utf16(units.iter().copied())
         .map(|c| c.unwrap_or('?'))
@@ -369,7 +369,7 @@ fn utf16_text(units: &[u16]) -> String {
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap,
     clippy::cast_sign_loss,
-    reason = "Kotlin's Int offsets into a text shorter than 2^31 units"
+    reason = "32-bit offsets into a text shorter than 2^31 units"
 )]
 fn passage_in(text: &[u16], offset: i32) -> Option<(String, i32, i32)> {
     let length = text.len();
@@ -445,7 +445,7 @@ mod tests {
     }
 
     #[test]
-    fn a_report_s_titles_are_tidied_as_kotlin_tidies_them() {
+    fn a_report_s_titles_are_tidied() {
         assert_eq!(label("  The \t\n Lantern  "), "The Lantern");
         assert_eq!(label("A\u{A0}\u{A0}B"), "A\u{A0}\u{A0}B");
         assert_eq!(label(&"x".repeat(250)), "x".repeat(200));
@@ -500,7 +500,7 @@ mod tests {
     }
 
     #[test]
-    fn labels_and_ids_follow_kotlin() {
+    fn labels_and_ids_are_checked() {
         assert_eq!(device_label(Some("  Living room ")).as_deref(), Some("Living room"));
         assert_eq!(device_label(Some(" ")), None);
         assert_eq!(device_label(Some(&"x".repeat(61))), None);

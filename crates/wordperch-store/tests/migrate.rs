@@ -1,4 +1,4 @@
-//! `migrate` against what Flyway does for the Kotlin store (`tests/fixtures/store`), and what it does when the
+//! `migrate` against the recorded schema history (`tests/fixtures/store`), and what it does when the
 //! database or its folder is in a state it must refuse or recover from.
 #![allow(
     clippy::unwrap_used,
@@ -39,8 +39,8 @@ impl Install {
         }
     }
 
-    /// A state folder holding a database Flyway migrated through the first `count` migrations, as the Kotlin store
-    /// left it (`common::migrated`).
+    /// A state folder holding a database migrated through the first `count` migrations, with the recorded history
+    /// rows (`common::migrated`).
     fn flyway(count: usize) -> Self {
         let install = Self::new();
         std::fs::create_dir_all(&install.state).unwrap();
@@ -249,7 +249,7 @@ fn a_migration_changed_since_it_was_applied_is_refused() {
         scalar(&install.db(), "SELECT max(installed_rank) FROM flyway_schema_history"),
         "40"
     );
-    // As in Kotlin, the copy from before the upgrade is kept; putting it back changes nothing.
+    // The copy from before the upgrade is kept; putting it back changes nothing.
     assert!(install.state.join(UPGRADE_COPY).exists());
     assert!(install.migrate().is_err());
 }
@@ -453,7 +453,7 @@ fn child() {
     }
 }
 
-/// The schema lock is a POSIX record lock, the kind Kotlin's `FileChannel.lock()` takes: another process holding it
+/// The schema lock is a POSIX record lock: another process holding it
 /// holds up the migration until it lets go.
 #[test]
 fn the_schema_lock_waits_for_another_process() {

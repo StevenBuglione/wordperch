@@ -1,6 +1,6 @@
-//! Region time zones against the JDK's (`tests/fixtures/time/zones.json`, made by the Kotlin server's
-//! `ZoneVectorsTest` on JDK 17 with tzdb 2026b): what `ZoneId.of` makes of each name, an instant in each zone as
-//! `ZonedDateTime.toString` writes it with its day and offset, and a digest per zone of instants from 1900 to 2100.
+//! Region time zones against the JDK's (`tests/fixtures/time/zones.json`, recorded from JDK 17 with tzdb 2026b):
+//! what `ZoneId.of` makes of each name, an instant in each zone as `ZonedDateTime.toString` writes it with its day and
+//! offset, and a digest per zone of instants from 1900 to 2100.
 //! The metadata schedules' cases are `wordperch-study`'s.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]

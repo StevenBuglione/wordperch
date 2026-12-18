@@ -1,9 +1,8 @@
-//! Collections and smart shelves (Kotlin `library/ShelfStore.kt`, `wordperch.reader` `Shelves.kt`). Every change
-//! names the reader, so only they can change theirs. Another reader of the same library sees a collection only once
-//! it's shared, and only to read.
+//! Collections and smart shelves. Every change names the reader, so only they can change theirs. Another reader of the
+//! same library sees a collection only once it's shared, and only to read.
 //!
-//! A smart shelf's rules are stored as kotlinx writes them with `encodeDefaults = false`: only the rules given, in
-//! declaration order, with hours as Java writes a `Double` (`1.0E-4`). Replies write every rule.
+//! A smart shelf's rules are stored with default values left out: only the rules given, in declaration order, with
+//! hours as Java writes a `Double` (`1.0E-4`). Replies write every rule.
 
 use std::collections::HashSet;
 
@@ -22,7 +21,7 @@ const STATES: [&str; 3] = ["unread", "reading", "finished"];
 const RATINGS: [&str; 4] = ["loved", "liked", "not", "unrated"];
 const SORTS: [&str; 3] = ["added", "title", "author"];
 
-/// A `Double` as kotlinx writes it: Java's `Double.toString`.
+/// A `Double` written as Java's `Double.toString` writes it.
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(transparent)]
 pub struct JavaDouble(pub f64);
@@ -139,7 +138,7 @@ impl Rules {
         .map_err(|_| Error::Internal("the shelf's rules could not be written"))
     }
 
-    /// Stored rules as Kotlin reads them back: unknown keys ignored, and anything unreadable as no rules at all.
+    /// Stored rules read back: unknown keys ignored, and anything unreadable as no rules at all.
     pub fn read_stored(text: &str) -> Self {
         let Ok(serde_json::Value::Object(mut fields)) = serde_json::from_str(text) else {
             return Self::default();
@@ -295,7 +294,7 @@ pub struct Listed {
 const COLUMNS: &str = "s.id, s.kind, s.name, s.description, s.rules, s.sort, s.shared, s.home, s.updated_at, s.principal_id, \
     (SELECT count(*) FROM reader_shelf_book b WHERE b.shelf_id = s.id)";
 
-/// Kotlin's `ResultSet.shelf(viewer, owner, holding, ask)`.
+/// A shelf from its row, as `viewer` sees it.
 fn shelf(
     r: &Row<'_>,
     viewer: &str,
@@ -552,7 +551,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rules_are_stored_as_kotlinx_writes_them() {
+    fn rules_are_stored_without_defaults() {
         let rules = Rules {
             genres: vec!["Sci \"Fi\"".into()],
             min_hours: Some(JavaDouble(0.0001)),

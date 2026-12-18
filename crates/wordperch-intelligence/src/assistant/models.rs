@@ -1,8 +1,7 @@
-//! A reader's own AI account answering Ask, Explain, Word and X-Ray (Kotlin `Intelligence.resolve`'s account side,
-//! `LocalChoice`, `Library.modelChoice`, `writer`, `proseWriter`, `wordForReader`'s model and `ContractTasks.answer`,
-//! `prose` and `word`). Every call goes through the gate ([`gate::run_task`]) as one AI task, or within the task a
-//! conversation's answer runs. This server runs no model of its own here: only the account the reader chose answers,
-//! and nothing falls back from an account to another route.
+//! A reader's own AI account answering Ask, Explain, Word and X-Ray (the account side of the model choice, and the
+//! answer, prose and word tasks). Every call goes through the gate ([`gate::run_task`]) as one AI task, or within the
+//! task a conversation's answer runs. This server runs no model of its own here: only the account the reader chose
+//! answers, and nothing falls back from an account to another route.
 
 use std::sync::Arc;
 
@@ -20,7 +19,7 @@ use crate::providers::task::{AnswerForm, Draft, TaskRequest, TaskResult};
 use crate::tasks::model::TaskProvider;
 use crate::threads::ACCOUNT_PREFIX;
 
-/// A provider's "cannot run now", as Kotlin's callers name it (`unavailable`).
+/// A provider's "cannot run now" code.
 pub const UNAVAILABLE: &str = "local_provider_unavailable";
 
 /// The tasks a reader picks a model for (`IntelligenceTask`).
@@ -94,9 +93,9 @@ impl Choice {
     }
 }
 
-/// `Intelligence.resolve` where this server runs no model: the reader's account for `task` on `book`, `None` for
-/// none (the book's own answer), or the refusal. `requested` is the choice the request names; otherwise the reader's
-/// setting for the task applies. `routes` are the accounts readers may use now.
+/// The model choice where this server runs no model: the reader's account for `task` on `book`, `None` for none (the
+/// book's own answer), or the refusal. `requested` is the choice the request names; otherwise the reader's setting for
+/// the task applies. `routes` are the accounts readers may use now.
 pub fn resolve(
     db: &Connection,
     reader: &str,
@@ -185,8 +184,8 @@ impl Runner<'_> {
         gate::run_task(&self.gated, choice.route.as_ref(), call, request, stream).await
     }
 
-    /// `writer` and `ContractTasks.answer`: Ask (or X-Ray, with `subject`) over the brief's excerpts, as Ask's draft.
-    /// `task` is the capability (`ask`, `explain` or `xray`); an explanation of a note sends only its first excerpt.
+    /// The answer task: Ask (or X-Ray, with `subject`) over the brief's excerpts, as Ask's draft. `task` is the
+    /// capability (`ask`, `explain` or `xray`); an explanation of a note sends only its first excerpt.
     pub async fn answer(
         &self,
         choice: &Choice,
@@ -245,8 +244,8 @@ impl Runner<'_> {
         }
     }
 
-    /// `proseWriter` and `ContractTasks.prose`: a conversation's answer in the model's own words, streamed onto its
-    /// task. A reply that isn't prose, or that OpenRouter's check found ungrounded, is no answer.
+    /// The prose task: a conversation's answer in the model's own words, streamed onto its task. A reply that isn't
+    /// prose, or that OpenRouter's check found ungrounded, is no answer.
     pub async fn prose(&self, choice: &Choice, brief: &Brief, operation: Option<&str>) -> Result<Prose> {
         let request = TaskRequest {
             question: Some(brief.question.clone()),
@@ -267,7 +266,7 @@ impl Runner<'_> {
         }
     }
 
-    /// `ContractTasks.word`: `word` as it is used in `sentence`, or its translation into `language`.
+    /// The word task: `word` as it is used in `sentence`, or its translation into `language`.
     pub async fn word(
         &self,
         choice: &Choice,
@@ -316,7 +315,7 @@ fn moments(citations: Vec<crate::providers::task::Citation>) -> Vec<DraftMoment>
         .collect()
 }
 
-/// `AnswerForm.ordinal`.
+/// The layout's place in [`AnswerForm`]'s wire order.
 const fn layout(form: AnswerForm) -> usize {
     match form {
         AnswerForm::SummarySources => 0,

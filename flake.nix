@@ -53,9 +53,9 @@
       ];
 
       # The agent runtime's static Go helpers (#154, #157, #175, #268): the egress proxy, the volume helper, Claude's
-      # launcher, OpenCode's key relay and WordPerch's tools, for each Linux architecture an engine runs, as the
-      # retired Kotlin server's Gradle build once made them. They have no dependencies and nothing is downloaded. The
-      # server package carries them in libexec/wordperch/agent/<program>-linux-<arch>.
+      # launcher, OpenCode's key relay and WordPerch's tools, for each Linux architecture an engine runs. They have no
+      # dependencies and nothing is downloaded. The server package carries them in
+      # libexec/wordperch/agent/<program>-linux-<arch>.
       agentHelpers = pkgs: pkgs.buildGoModule {
         pname = "wordperch-agent-helpers";
         version = pkgs.lib.trim (builtins.readFile ./gradle/wordperch-version.txt);
@@ -260,13 +260,11 @@
       # The server's container image (#270, M10 decision D10): the package above as the service user 10001 with its
       # state, assets and secrets folders, the CA bundle, the time zones and a small shell for operators' commands,
       # laid out as deploy/Dockerfile's image was. The web reader goes in /opt/wordperch/web from
-      # `tools/dev/flutter-reader`, which Nix doesn't build. `kotlin` adds the JDK the archived Kotlin server needs, for
-      # tests/integration/server_image.py's `--kind kotlin` images (rollback and upgrade checks); that script adds the
-      # reader, and for Kotlin that server, for the restore and container checks.
-      image = pkgs: { kotlin ? false }: pkgs.dockerTools.buildLayeredImage {
-        name = if kotlin then "wordperch-kotlin" else "wordperch";
-        contents = [ (server pkgs) pkgs.busybox pkgs.cacert ]
-          ++ pkgs.lib.optionals kotlin [ pkgs.jdk17_headless ];
+      # `tools/dev/flutter-reader`, which Nix doesn't build: tests/integration/server_image.py adds it for the restore
+      # and container checks.
+      image = pkgs: pkgs.dockerTools.buildLayeredImage {
+        name = "wordperch";
+        contents = [ (server pkgs) pkgs.busybox pkgs.cacert ];
         fakeRootCommands = ''
           mkdir -p etc tmp var/lib/wordperch/state var/lib/wordperch/assets var/lib/wordperch/secrets opt/wordperch
           echo 'root:x:0:0:root:/root:/bin/sh' > etc/passwd
@@ -290,7 +288,7 @@
             "WORDPERCH_WEB_DIR=/opt/wordperch/web"
             "WORDPERCH_BIND_ADDRESS=0.0.0.0"
             "WORDPERCH_PORT=8785"
-          ] ++ pkgs.lib.optionals kotlin [ "JAVA_HOME=${pkgs.jdk17_headless}/lib/openjdk" ];
+          ];
         };
       };
     in
@@ -298,9 +296,7 @@
       packages = forAllSystems (pkgs: rec {
         wordperch-server = server pkgs;
         wordperch-agent-helpers = agentHelpers pkgs;
-        wordperch-image = image pkgs { };
-        # Only for tests: the image above with a JDK for the archived Kotlin server.
-        wordperch-image-kotlin = image pkgs { kotlin = true; };
+        wordperch-image = image pkgs;
         # Plain nixpkgs, without this flake's overlays: its rustc and LLD are the ones the fixtures were always built with.
         plugin-fixtures = pluginFixtures nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
         plugin-kit-templates = pluginKitTemplates nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};

@@ -1,12 +1,12 @@
 [package]
 name = "wordperch-store"
-description = "SQLite storage: the connection pool, transactions, the Flyway-compatible migration runner, backups and the schema lock."
+description = "SQLite storage: the connection pool, transactions, the migration runner, backups and the schema lock."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish = false
-# The migrations in `migrations/` are embedded, byte for byte as the retired Kotlin server's Flyway ran them.
+# The migrations in `migrations/` are embedded byte for byte, so their schema-history checksums never change.
 build = "build.rs"
 
 [lints]
@@ -16,7 +16,7 @@ workspace = true
 crc32fast = "1.5.0"
 getrandom = "0.4"
 rusqlite.workspace = true
-# The schema lock: a POSIX record lock (`fcntl`), the kind the Kotlin server's `FileChannel.lock()` takes.
+# The schema lock: a POSIX record lock (`fcntl`) on the database's lock file.
 rustix = { version = "1", features = ["fs"] }
 serde.workspace = true
 serde_json.workspace = true
@@ -27,6 +27,6 @@ wordperch-domain = { path = "../wordperch-domain" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-# Tests stop a migration partway with a SQL function, as the Kotlin test did.
+# Tests stop a migration partway with a SQL function.
 rusqlite = { workspace = true, features = ["functions"] }
 tempfile = "3.27.0"

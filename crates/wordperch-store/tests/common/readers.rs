@@ -1,6 +1,5 @@
-//! A synthetic two-reader library as readers would have built it up across schema versions (#8, #11): the port of
-//! the Kotlin server's test helper `ReaderHistory.kt`, with the same statements and facts. [`HISTORY`] says what to
-//! write on each schema; [`FACTS`] read the reader's data back the same way on every schema that has it.
+//! A synthetic two-reader library as readers would have built it up across schema versions (#8, #11). [`HISTORY`]
+//! says what to write on each schema; [`FACTS`] read the reader's data back the same way on every schema that has it.
 //! [`NOT_READER_DATA`] names the tables no fact reads, and why.
 //!
 //! Shared by the migration tests that walk the schema (`continuity.rs`, `interrupted.rs`), which include it with

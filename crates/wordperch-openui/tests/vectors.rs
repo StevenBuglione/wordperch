@@ -1,4 +1,4 @@
-//! Checks the parser against the vectors that `OpenUiVectorsTest` records from the JVM library and `ReadingUi`.
+//! Checks the parser against the vectors recorded from the reference library (`tests/fixtures/openui/vectors.json`).
 //! A program the vectors mark `dynamic` must be refused; every other program must be read exactly as the library
 //! read it: the decision, the step that refused it, the diagnostics and every value.
 #![allow(clippy::unwrap_used)]
@@ -53,7 +53,7 @@ fn same(a: &Json, b: &Json) -> bool {
     }
 }
 
-/// What Rust makes of one program, in the vectors' shape, or `None` when it refused it as outside the fragment.
+/// What the parser makes of one program, in the vectors' shape, or `None` when it refused it as outside the fragment.
 fn outcome(program: &str) -> Option<Json> {
     let parsed = parse(program).ok()?;
     let meta = &parsed.meta;

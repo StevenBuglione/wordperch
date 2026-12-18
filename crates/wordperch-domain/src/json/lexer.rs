@@ -1,9 +1,8 @@
-//! kotlinx's `StringJsonLexer` (`AbstractJsonLexer`) in the strict mode of the default `Json`: which characters are
-//! tokens, how strings, numbers, booleans and `null` are read, and where each fails.
+//! The API JSON dialect's lexer, in strict mode: which characters are tokens, how strings, numbers, booleans and
+//! `null` are read, and where each fails.
 //!
-//! Positions are byte offsets into the text. Every character kotlinx treats specially is ASCII, and any other
-//! character, in either reading, is an ordinary one (`TC_OTHER`), so byte offsets stop where kotlinx's UTF-16 offsets
-//! do.
+//! Positions are byte offsets into the text. Every character the dialect treats specially is ASCII, and any other
+//! character is an ordinary one (`TC_OTHER`), so byte offsets stop where UTF-16 offsets would.
 
 use super::Error;
 
@@ -285,7 +284,7 @@ impl<'a> Lexer<'a> {
     }
 }
 
-/// `consumeNumericLiteral`: a whole number as kotlinx reads one for `Long`, `Int`, `Short` and `Byte`, perhaps quoted
+/// A whole number as the dialect reads one for `Long`, `Int`, `Short` and `Byte`, perhaps quoted
 /// and perhaps with an exponent, with `Long`'s arithmetic as it wraps.
 pub(super) fn numeric(lexer: &mut Lexer<'_>) -> Result<i64, Error> {
     let mut at = lexer.skip_whitespace();
@@ -320,7 +319,7 @@ pub(super) fn numeric(lexer: &mut Lexer<'_>) -> Result<i64, Error> {
     number.finish()
 }
 
-/// What `consumeNumericLiteral` has read so far. The value accumulates negatively, as kotlinx's does.
+/// What [`numeric`] has read so far. The value accumulates negatively, so `Long.MIN_VALUE` reads.
 #[derive(Default)]
 struct Number {
     value: i64,
@@ -369,7 +368,7 @@ impl Number {
     #[expect(
         clippy::cast_precision_loss,
         clippy::cast_possible_truncation,
-        reason = "kotlinx's own conversions"
+        reason = "the dialect's own conversions: an exponent is applied in `Double`, then converted to `Long`"
     )]
     fn finish(mut self) -> Result<i64, Error> {
         if self.has_exponent {

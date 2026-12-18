@@ -1,7 +1,6 @@
-//! Claude's image (Kotlin `AnthropicBuilds`, `ClaudeInstall`, `ClaudeImage`, `AgentImages.claudePlan` and
-//! `claudeQualification`, #175): built from the installation the owner chose with `WORDPERCH_CLAUDE_PROGRAM`, which
-//! must be one of Anthropic's published builds, unwrapped and unpatched. Nothing is downloaded, and the owner updates
-//! the program ("Unmanaged"); WordPerch checks, sandboxes and qualifies it.
+//! Claude's image and its qualification (#175): built from the installation the owner chose with
+//! `WORDPERCH_CLAUDE_PROGRAM`, which must be one of Anthropic's published builds, unwrapped and unpatched. Nothing is
+//! downloaded, and the owner updates the program ("Unmanaged"); WordPerch checks, sandboxes and qualifies it.
 
 use std::collections::BTreeMap;
 use std::io::{Read as _, Seek as _, SeekFrom};
@@ -37,7 +36,7 @@ pub const LIBRARIES: [&str; 5] = ["libc.so.6", "libm.so.6", "libpthread.so.0", "
 const LOADERS: [&str; 2] = ["/lib64/ld-linux-x86-64.so.2", "/lib/ld-linux-aarch64.so.1"];
 const TRUST_STORE: &str = "/etc/ssl/certs/ca-certificates.crt";
 
-/// Why a candidate is not Anthropic's unmodified, qualified program (Kotlin `BinaryRefusal`).
+/// Why a candidate is not Anthropic's unmodified, qualified program.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BinaryRefusal {
     Missing,
@@ -84,7 +83,7 @@ impl std::fmt::Debug for ClaudeInstall {
     }
 }
 
-/// Checks `candidate` against Anthropic's `published` builds (Kotlin `ClaudeInstall.verify`).
+/// Checks `candidate` against Anthropic's `published` builds.
 pub fn verify(candidate: &Path, published: &BTreeMap<String, String>) -> Result<ClaudeInstall, BinaryRefusal> {
     let real = std::fs::canonicalize(candidate).map_err(|_| BinaryRefusal::Missing)?;
     let meta = std::fs::symlink_metadata(&real).map_err(|_| BinaryRefusal::Missing)?;
@@ -256,7 +255,7 @@ fn setting(env: &Env, name: &str) -> Option<String> {
     env(name).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
 }
 
-/// Claude's plan (Kotlin `AgentImages.claudePlan`) with Anthropic's published builds.
+/// Claude's plan with Anthropic's published builds.
 pub fn plan(runtime: &AgentRuntime, env: &Env, hosting: &Hosting) -> Option<HarnessPlan> {
     plan_with(
         runtime,

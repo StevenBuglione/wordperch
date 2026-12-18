@@ -1,5 +1,5 @@
-//! How far the reader's gap-free reading reaches, and the spoiler fence it draws (`reading/ReadingEvidence.kt`
-//! `confirmedReach`, `ConfirmedReach`, `placeAhead`, `countReadToPlace`). Pinned by
+//! How far the reader's gap-free reading reaches, and the spoiler fence it draws (`confirmedReach`, `placeAhead`,
+//! `countReadToPlace`). Pinned by
 //! `tests/fixtures/reading-rules/reach.json`.
 //!
 //! Only text read from the start of each section counts, and every earlier section must be read through: a seek or a

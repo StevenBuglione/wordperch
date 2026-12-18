@@ -1,4 +1,4 @@
-//! HTML as `Jsoup.parse` (jsoup 1.24.1) reads it for the Kotlin server: html5ever builds the tree, and this module
+//! HTML as `Jsoup.parse` (jsoup 1.24.1) reads it: html5ever builds the tree, and this module
 //! keeps the parts of jsoup's model the EPUB code looks at.
 //!
 //! - The parse follows the HTML5 tree-construction rules on both sides, with scripting on, a leading byte order
@@ -10,7 +10,7 @@
 //! - A numeric reference to a surrogate (`&#55296;`) is a lone UTF-16 unit in jsoup's strings, where html5ever
 //!   gives U+FFFD. [`Surrogates`] swaps each such reference for a private-use stand-in before parsing, and
 //!   [`Dom::units`] turns the stand-ins back into the code units jsoup holds, so every length, offset and comparison
-//!   is jsoup's; `wordperch_domain::utf16::from_units` then writes an unpaired one as `?`, as the JVM writes it.
+//!   is jsoup's; `wordperch_domain::utf16::from_units` then writes an unpaired one as `?`, as stored text holds it.
 //!
 //! What html5ever does differently from jsoup, and which this module does not hide, is listed in
 //! `docs/v2.0/platform/rust-server.md` (Book formats, EPUB).

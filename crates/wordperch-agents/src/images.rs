@@ -1,8 +1,8 @@
-//! Agent images built from recipes (Kotlin `RecipeImages.kt`, #177). Every image is built locally through
+//! Agent images built from recipes (#177). Every image is built locally through
 //! [`AgentRuntime::build_image`], `FROM scratch` or from an approved base already on the engine; nothing is pulled.
 //! A candidate replaces the working image only after its bytes match the recipe and it passes the smoke test. Each
 //! image is recorded by its content-addressed id with what it was built from, in the ledger
-//! `<state>/agent-images.json` (the same file, in the same format, as the Kotlin server's).
+//! `<state>/agent-images.json`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -40,7 +40,7 @@ pub struct LedgerEntry {
     pub current: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub previous: Option<String>,
-    /// In Kotlin's order: the new image's record first.
+    /// The new image's record first.
     #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub facts: IndexMap<String, ImageFacts>,
 }
@@ -72,7 +72,7 @@ impl ImageLedger for MemoryLedger {
 }
 
 /// The ledger as one private JSON file, replaced atomically on every change. Entries keep the file's order and new
-/// programs go last, as Kotlin's `LinkedHashMap` does.
+/// programs go last.
 #[derive(Debug)]
 pub struct FileLedger {
     file: PathBuf,
@@ -112,7 +112,7 @@ impl ImageLedger for FileLedger {
         let mut all = self.read()?;
         let value = serde_json::to_value(&entry).map_err(|e| Error::refused(e.to_string()))?;
         all.insert(program.to_owned(), value);
-        // Re-encode each entry so unknown keys from a newer file are dropped, as kotlinx does.
+        // Re-encode each entry so unknown keys from a newer file are dropped.
         let mut next = serde_json::Map::new();
         for (name, value) in all {
             let entry: LedgerEntry = serde_json::from_value(value).map_err(|e| Error::refused(e.to_string()))?;
@@ -212,7 +212,7 @@ pub struct ProgramImages {
     pub previous: Option<ImageReport>,
 }
 
-/// Builds, verifies, updates and rolls back agent images from recipes (Kotlin `RecipeImages`).
+/// Builds, verifies, updates and rolls back agent images from recipes.
 pub struct RecipeImages {
     runtime: AgentRuntime,
     ledger: Arc<dyn ImageLedger>,

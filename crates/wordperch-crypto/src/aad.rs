@@ -1,7 +1,7 @@
-//! The associated data each use of the installation key binds its ciphertext to, byte for byte as the Kotlin server
-//! builds it. A value encrypted for one use, reader or row does not open for another.
+//! The associated data each use of the installation key binds its ciphertext to, byte for byte as the stored
+//! ciphertexts expect it. A value encrypted for one use, reader or row does not open for another.
 //!
-//! The text is UTF-8, as Kotlin's `encodeToByteArray` writes it.
+//! The text is UTF-8.
 
 use crate::tokens::to_hex;
 

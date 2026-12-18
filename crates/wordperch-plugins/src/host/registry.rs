@@ -11,7 +11,7 @@ use crate::manifest::{API_MAJOR, API_MINOR, Manifest};
 use crate::package::{self, InvalidPlugin};
 use crate::registry::{self, Failure, Installed, ListingFields, PackageManifest};
 
-/// The refusal Kotlin's routes give each host error.
+/// The refusal the registry routes give each host error.
 fn failure(error: HostError) -> Failure {
     match error {
         HostError::NotFound => Failure::new("plugin_not_found", 404, "That plugin isn't available."),

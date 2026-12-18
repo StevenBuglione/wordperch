@@ -1,6 +1,5 @@
-//! A reader's notes and highlights once they are made: editing, revisions and restoring one, deleting, placing a
-//! note whose passage a new file lost, leaving it unplaced, and dropping a TV's draft (Kotlin `ReaderNoteStore`,
-//! `NoteSuggestionStore.revisions`/`restore`, `NoteCarryOver.place`/`leave`, `Library.newestEdition`).
+//! A reader's notes and highlights once they are made: editing, revisions and restoring one, deleting, placing a note
+//! whose passage a new file lost, leaving it unplaced, and dropping a TV's draft.
 //!
 //! Making a note or a TV's draft is here too ([`insert`], [`save_draft`]); the caller has found the edition first,
 //! which the server may prepare (M6). Every function here takes the caller's transaction. The `card_created` and `card_changed` triggers keep flashcard reviews in step with the notes, and
@@ -11,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
 use wordperch_domain::utf16;
 
-/// `ReaderNote`, in Kotlin's field order. Offsets are UTF-16 code units in the note's edition.
+/// `ReaderNote`, its fields in the order the API writes them. Offsets are UTF-16 code units in the note's edition.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Note {
@@ -39,8 +38,8 @@ const fn first_revision() -> i32 {
 }
 
 impl Note {
-    /// The note as Kotlin stores it inside other JSON (`encodeDefaults = false`): no `chapter` or `placement` when
-    /// there is none, no `revision` while it is 1.
+    /// The note as it is stored inside other JSON, default values left out: no `chapter` or `placement` when there is
+    /// none, no `revision` while it is 1.
     pub fn stored(&self) -> serde_json::Value {
         let mut out = serde_json::Map::new();
         out.insert("id".into(), self.id.clone().into());
@@ -203,8 +202,8 @@ pub fn change(db: &Connection, principal: &str, id: &str, body: &str, now: i64, 
     commit(db, principal, &note, &edition, &after, "edit", now, None)
 }
 
-/// Deletes a note with its history, the notes merged into it and its open suggestions. A note that isn't the
-/// reader's is `note_not_found`, after the deletes (which the caller's transaction then undoes, as Kotlin's does).
+/// Deletes a note with its history, the notes merged into it and its open suggestions. A note that isn't the reader's
+/// is `note_not_found`, after the deletes (which the caller's transaction then undoes).
 pub fn delete(db: &Connection, principal: &str, id: &str) -> Result<()> {
     let gone = db.execute("DELETE FROM reader_note WHERE id=? AND principal_id=?", [id, principal])?;
     for (table, column) in [
@@ -229,7 +228,7 @@ pub fn discard_draft(db: &Connection, principal: &str, id: &str) -> rusqlite::Re
     Ok(())
 }
 
-/// `NoteRevision`, in Kotlin's field order.
+/// `NoteRevision`, its fields in the order the API writes them.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Revision {
@@ -257,7 +256,7 @@ pub(crate) struct Absorbed {
 }
 
 impl Absorbed {
-    /// As Kotlin stores it: `{"note":…,"edition":…}` without default values.
+    /// As it is stored: `{"note":…,"edition":…}` without default values.
     pub(crate) fn stored(note: &Note, edition: &str) -> String {
         serde_json::json!({ "note": note.stored(), "edition": edition }).to_string()
     }
@@ -432,11 +431,11 @@ pub fn newest_edition(db: &Connection, book: &str, principal: &str) -> rusqlite:
     .optional()
 }
 
-/// Sections shorter than this are front or back matter, not chapters (Kotlin `CHAPTER_MIN_CHARS`).
+/// Sections shorter than this are front or back matter, not chapters.
 const CHAPTER_MIN_CHARS: i64 = 1000;
 
-/// The chapter `href` is in, counting chapter-length sections from 1 in spine order, as Kotlin's
-/// `readingPosition(…).chapter` does; `None` for a section the edition doesn't have. SQLite measures the sections.
+/// The chapter `href` is in, counting chapter-length sections from 1 in spine order, as a reading position's chapter is
+/// counted; `None` for a section the edition doesn't have. SQLite measures the sections.
 pub fn chapter(db: &Connection, edition: &str, href: &str) -> rusqlite::Result<Option<i32>> {
     let sections = db
         .prepare("SELECT href, LENGTH(text) FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
@@ -491,7 +490,7 @@ pub struct Place {
     pub end: i32,
 }
 
-/// Whether `[start, end)` lies on whole characters of `text` (Kotlin `validOffsets`): no surrogate pair cut.
+/// Whether `[start, end)` lies on whole characters of `text`: no surrogate pair cut.
 fn valid_offsets(units: &[u16], start: usize, end: usize) -> bool {
     let boundary = |at: usize| {
         at == 0
@@ -575,7 +574,7 @@ pub fn drafts(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Draft>> 
     .collect()
 }
 
-/// `ReaderNoteInput`, read as strictly as Kotlin's `Json` reads it.
+/// `ReaderNoteInput`, read strictly: unknown keys are refused.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Input {
@@ -592,7 +591,7 @@ pub struct Input {
     pub id: Option<String>,
 }
 
-/// Kotlin's `noteId`: a UUID in lower-case hex.
+/// Whether `id` is a note ID: a UUID in lower-case hex.
 fn note_id(id: &str) -> bool {
     let parts: Vec<&str> = id.split('-').collect();
     parts.len() == 5

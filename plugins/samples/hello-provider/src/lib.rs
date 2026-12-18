@@ -1,5 +1,5 @@
 //! The Hello Provider sample (#269), the plugin kit's provider template rewritten on the `wordperch-plugin` SDK: the
-//! plugin an owner installs. As the Kotlin sample's `HelloProviderPlugin` does, it only says it is installed, since the
+//! plugin an owner installs. It only says it is installed, since the
 //! server registers no AI provider from a plugin yet. Its provider is the `hello-provider-contract` component beside
 //! it, which the provider contract kit runs.
 
