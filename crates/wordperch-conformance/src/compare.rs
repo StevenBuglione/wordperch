@@ -10,20 +10,6 @@
 //!   keys, reading-app logins. Error codes (`{"code": "owner_exists"}`) are never masked;
 //! - in headers ([`normalize_header`]): cookie values, rate-limit reset times, `Retry-After` seconds and the
 //!   random query values of a redirect;
-//! - a PDF's own reading ([`pdf_text`]): Kotlin reads a PDF as `wp-pdf-text-1` with `PDFBox`, the front door as
-//!   `wp-pdf-text-2` with pdfium (#266). Only what that changes is masked, and only in the PDF scenarios
-//!   (`suite::prepare::PDF`): the text version, the drawn page's bytes and its tag's version suffix, and the
-//!   word boxes' four coordinates. Every text, offset, page size, status and other header is still compared, and in
-//!   the database only `reading_edition.text_version` of a PDF edition is masked.
-//! - a comic's drawn pages ([`comic_page`]): both servers draw the same picture at the same size, but Java's JPEG
-//!   writer and the content helper's give different bytes. Only a drawn page's bytes are masked, and only in the
-//!   comic scenarios (`suite::prepare::COMIC`); its status, tag and every other header are compared.
-//! - a plugin's package ([`plugin_package`], #269): Kotlin installs a fixture's JAR and the front door its WebAssembly
-//!   twin, so a plugin's `file` and `sha256`, the plugin API version (`api`, `pluginApi` and the "this server has 1.13."
-//!   of a refusal) and Kotlin's class-loader leak list (`retainedAfterUnload`) are masked, only in the plugin scenarios
-//!   (`suite::plugins::PLUGIN`), and so are an upload's two by-design refusals: the 415 code (`expected_plugin_jar`,
-//!   `expected_plugin_package`) and an `invalid_plugin` reason, which comes from each package format's reader.
-//!   Everything else, statuses, codes, texts and rows included, is compared.
 //! - Admin's overview ([`measured`]): each process's own `uptimeSeconds` and the machine's load in `health`, compared by
 //!   presence only. Its counts, version and library address are compared.
 //! - a backup that may still wait or already run ([`open_backup`]): the list an owner's request replies with is read
@@ -31,7 +17,7 @@
 //!   actions are masked, and only in the backup scenarios (`suite::jobs::BACKUP`); once it ends, all is compared.
 //! - Home's daily picks ([`daily_picks`], M10 S5a): Home orders a curated or themed row by a hash of each book's ID,
 //!   and each install gives the synthetic catalogue's books IDs of its own, so a row's order, a full row's choice and
-//!   what it leaves the rows after it differ even between two Kotlin servers. Only in the Home scenarios
+//!   what it leaves the rows after it differ between two installs. Only in the Home scenarios
 //!   (`suite::home::DAILY`), Next in your series is compared in title order (its books are claimed before any picked
 //!   row), the picked rows' books are masked, and an owner's preview row's `sample` is compared by its length. Every
 //!   other part of Home, the Back on your shelf and Borrowed rows whole, and each row's ID, title and reason are
@@ -597,18 +583,16 @@ fn scenario_exchanges(
             what,
         });
     };
-    let pdf = scenario.starts_with(crate::suite::prepare::PDF);
-    let comic = scenario.starts_with(crate::suite::prepare::COMIC);
     let backup = scenario.starts_with(crate::suite::jobs::BACKUP);
-    let plugin = scenario.starts_with(crate::suite::plugins::PLUGIN);
     let home = scenario.starts_with(crate::suite::home::DAILY);
-    let masked = |e: &&Exchange| match (pdf, comic, backup, plugin) {
-        (true, ..) => pdf_text(e),
-        (_, true, ..) => comic_page(e),
-        (_, _, true, _) => open_backup(e),
-        (.., true) => plugin_package(e),
-        _ if home => daily_picks(e),
-        _ => (*e).clone(),
+    let masked = |e: &&Exchange| {
+        if backup {
+            open_backup(e)
+        } else if home {
+            daily_picks(e)
+        } else {
+            (*e).clone()
+        }
     };
     let (a, b): (Vec<Exchange>, Vec<Exchange>) = (a.iter().map(masked).collect(), b.iter().map(masked).collect());
     for (x, y) in a.iter().zip(&b) {
@@ -670,87 +654,6 @@ fn scenario_exchanges(
     }
 }
 
-/// The PDF text versions, Kotlin's and the front door's.
-const PDF_TEXT_VERSIONS: [&str; 2] = ["wp-pdf-text-1", "wp-pdf-text-2"];
-
-/// An exchange of a PDF scenario with what the two readings of a PDF legitimately change masked (see the module).
-pub fn pdf_text(exchange: &Exchange) -> Exchange {
-    let mut out = exchange.clone();
-    let path = exchange.target.split('?').next().unwrap_or_default();
-    let segments: Vec<&str> = path.split('/').collect();
-    // `.../pages/{page}`: a drawn page; `.../pages/{page}/words`: its words.
-    let page = segments.len() >= 2 && segments[segments.len() - 2] == "pages";
-    let words = segments.last() == Some(&"words");
-    if page {
-        out.raw = out.raw.map(|(_, _)| (0, 0));
-        for (name, value) in &mut out.headers {
-            if name == "etag" {
-                for version in ["-1\"", "-2\""] {
-                    if let Some(kept) = value.strip_suffix(version) {
-                        *value = format!("{kept}-<pdf-text>\"");
-                    }
-                }
-            }
-        }
-    }
-    if let Some(body) = &mut out.body {
-        mask_pdf(body, words);
-    }
-    out
-}
-
-/// A reply of a plugin scenario with what a JAR and its WebAssembly twin legitimately change masked (see the module).
-pub fn plugin_package(exchange: &Exchange) -> Exchange {
-    let mut out = exchange.clone();
-    if let Some(body) = &mut out.body {
-        mask_plugin(body);
-    }
-    out
-}
-
-fn mask_plugin(value: &mut Value) {
-    match value {
-        Value::Object(map) => {
-            // An upload's refusals name the package each server takes (decision 7): 415 `expected_plugin_jar` on
-            // Kotlin, `expected_plugin_package` on Rust, and a non-plugin's reason from a JAR's or a component's reader.
-            match map.get("code").and_then(Value::as_str) {
-                Some("expected_plugin_jar" | "expected_plugin_package") => {
-                    map.insert("code".into(), Value::String("<expected_plugin_package>".into()));
-                }
-                Some("invalid_plugin") if map.contains_key("detail") => {
-                    map.insert("detail".into(), Value::String("<detail>".into()));
-                }
-                _ => {}
-            }
-            // A plugin as Admin lists it (`PluginInfo`): its package's file name and digest.
-            let info = ["id", "status", "file"].iter().all(|k| map.contains_key(*k));
-            for (key, item) in map.iter_mut() {
-                let package = info && matches!(key.as_str(), "file" | "sha256") && !item.is_null();
-                if package || matches!(key.as_str(), "api" | "pluginApi" | "retainedAfterUnload") {
-                    *item = Value::String(format!("<{key}>"));
-                } else {
-                    mask_plugin(item);
-                }
-            }
-        }
-        Value::Array(items) => items.iter_mut().for_each(mask_plugin),
-        Value::String(text) => {
-            // `plugin_api_mismatch`: "...; this server has 1.13." on Kotlin, "...; this server has 2.0." on Rust.
-            if let Some(at) = text.find("this server has ") {
-                let start = at + "this server has ".len();
-                let end = text[start..]
-                    .find(|c: char| !c.is_ascii_digit() && c != '.')
-                    .map_or(text.len(), |n| start + n);
-                let version = text[start..end].trim_end_matches('.');
-                if !version.is_empty() {
-                    text.replace_range(start..start + version.len(), "<api>");
-                }
-            }
-        }
-        _ => {}
-    }
-}
-
 /// A list of jobs with each backup that waits or runs masked (see the module).
 pub fn open_backup(exchange: &Exchange) -> Exchange {
     let mut out = exchange.clone();
@@ -803,46 +706,6 @@ pub fn daily_picks(exchange: &Exchange) -> Exchange {
         }
     }
     out
-}
-
-/// `.../pages/{page}`, a drawn page, with its bytes masked (see the module).
-pub fn comic_page(exchange: &Exchange) -> Exchange {
-    let mut out = exchange.clone();
-    let path = exchange.target.split('?').next().unwrap_or_default();
-    let segments: Vec<&str> = path.split('/').collect();
-    if segments.len() >= 2 && segments[segments.len() - 2] == "pages" {
-        out.raw = out.raw.map(|(_, _)| (0, 0));
-    }
-    out
-}
-
-fn mask_pdf(value: &mut Value, words: bool) {
-    match value {
-        Value::Object(map) => {
-            for (key, item) in map.iter_mut() {
-                let version = key == "textVersion" && item.as_str().is_some_and(|v| PDF_TEXT_VERSIONS.contains(&v));
-                if version || (words && matches!(key.as_str(), "x" | "y" | "w" | "h") && item.is_number()) {
-                    *item = Value::String("<pdf-text>".into());
-                } else {
-                    mask_pdf(item, words);
-                }
-            }
-        }
-        Value::Array(items) => items.iter_mut().for_each(|v| mask_pdf(v, words)),
-        _ => {}
-    }
-}
-
-/// A database row with a PDF edition's text version masked (see the module).
-pub fn pdf_row(table: &str, row: &mut Map<String, Value>) {
-    if table != "reading_edition" {
-        return;
-    }
-    if let Some(version) = row.get_mut("text_version")
-        && version.as_str().is_some_and(|v| PDF_TEXT_VERSIONS.contains(&v))
-    {
-        *version = Value::String("<pdf-text>".into());
-    }
 }
 
 /// A JSON pointer to the first place two values differ, with both values.
@@ -922,44 +785,6 @@ mod tests {
                 .is_some_and(|l| l.contains("<one of their books>"))
         );
         assert_eq!(*chosen_by_id("/api/v2/books", &found), found);
-    }
-
-    #[test]
-    fn a_plugins_package_and_api_version_are_masked_and_nothing_else() {
-        let exchange = |file: &str, sha: &str, api: &str| Exchange {
-            body: Some(json!({
-                "plugins": [{"id": "fixture.greeter", "status": "ACTIVE", "file": file, "sha256": sha, "problem": null,
-                    "granted": ["storage"]}],
-                "retainedAfterUnload": if api == "1.13" { json!(["fixture.greeter 1.0.0"]) } else { json!([]) },
-                "detail": format!("Made for plugin API 1.0 and later; this server has {api}."),
-                "listing": {"pluginApi": {"min": api}, "sha256": "cc"},
-            })),
-            scenario: "a plugin".into(),
-            method: "GET".into(),
-            target: "/api/v2/admin/plugins".into(),
-            operation: None,
-            status: 200,
-            headers: Vec::new(),
-            raw: None,
-            problems: Vec::new(),
-        };
-        let kotlin = plugin_package(&exchange("greeter-v1.jar", "aa", "1.13"));
-        let rust = plugin_package(&exchange("fixture.greeter.wasm", "bb", "2.0"));
-        assert_eq!(kotlin.body, rust.body);
-        let body = kotlin.body.expect("a body");
-        assert_eq!(body["plugins"][0]["file"], "<file>");
-        assert_eq!(
-            body["detail"],
-            "Made for plugin API 1.0 and later; this server has <api>."
-        );
-        // Only a plugin's own digest is masked: a digest elsewhere is still compared.
-        assert_eq!(body["listing"]["sha256"], "cc");
-        assert_eq!(body["plugins"][0]["granted"], json!(["storage"]));
-        let mut failed = exchange("x.wasm", "bb", "2.0");
-        if let Some(body) = &mut failed.body {
-            body["plugins"][0]["status"] = json!("FAILED");
-        }
-        assert_ne!(plugin_package(&failed).body, rust.body);
     }
 
     #[test]

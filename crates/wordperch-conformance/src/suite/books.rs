@@ -126,7 +126,7 @@ fn notes(cx: &Context<'_>) -> anyhow::Result<()> {
         for invalid in invalid_notes(&href) {
             refused(&send(cx, Method::POST, who, &path, &invalid)?, 422, "invalid_note")?;
         }
-        // A book with no edition: Kotlin's to prepare, which refuses a book the reader can't open.
+        // A book with no edition: the server prepares it, which refuses a book the reader can't open.
         let missing = format!("{base}/books/{MISSING}/notes");
         refused(&send(cx, Method::POST, who, &missing, &note)?, 404, "book_not_found")?;
         for (start, end, section) in [(0, 4, "nowhere.xhtml"), (0, 1_000_000, href.as_str())] {
@@ -218,7 +218,7 @@ fn reviews(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The second reader's Archive book has no edition: Kotlin prepares it, or says why it can't.
+/// The second reader's Archive book has no edition: the server prepares it, or says why it can't.
 fn archive_notes(cx: &Context<'_>) -> anyhow::Result<()> {
     let Some(other) = cx.state.get("other") else {
         return Ok(());

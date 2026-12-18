@@ -1,6 +1,5 @@
-//! A reader's phone and their paired TV (Kotlin `DisplayRoutes.kt`, `DisplayReader.kt`, `DisplayRemote.kt`): the word
-//! the phone puts on the TV, its numbered moves with their receipts, a shared reading taking the TV, the TV's reports
-//! of what it shows, and the phone's requests as its remote. Each refusal is asked in the order the server checks.
+//! A reader's phone and their paired TV: the word the phone puts on the TV, its numbered moves with their receipts, a
+//! shared reading taking the TV, the TV's reports of what it shows, and the phone's requests as its remote. Each refusal is asked in the order the server checks.
 //!
 //! The TV is the one [`super::stored`] paired; the last scenario removes it.
 

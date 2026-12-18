@@ -14,7 +14,7 @@ use crate::contract::Contract;
 mod live;
 pub use live::{Frame, PING};
 
-/// One request and its reply, as both servers in a comparison saw it. It serialises as a golden recording keeps it
+/// One request and its reply, as both servers in a comparison saw it. It serialises as a recording keeps it
 /// ([`crate::golden`]).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Exchange {
@@ -382,8 +382,8 @@ impl Client {
         Ok(reply)
     }
 
-    /// [`Client::unlisted`] with a body, for an exception's reply the contract doesn't declare: Kotlin's 500 with
-    /// the exception's message, which Rust reproduces for stored state that doesn't read (M10 decision D5).
+    /// [`Client::unlisted`] with a body, for an exception's reply the contract doesn't declare: the bare 500 with
+    /// the exception's message, which the server answers for stored state that doesn't read (decision D5).
     pub fn thrown(&self, method: Method, who: As<'_>, target: &str, payload: Payload<'_>) -> anyhow::Result<Reply> {
         let name = method.as_str().to_owned();
         let reply = self.exchange(method, who, target, payload, &[], false)?;

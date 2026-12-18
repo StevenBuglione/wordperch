@@ -171,8 +171,8 @@ fn dates(cx: &Context<'_>) -> anyhow::Result<()> {
         )?;
     }
     // Near the last day a date can have, a short title or ends before starts are refused first; then the 62-day
-    // window's end can't be a date, and `LocalDate.plusDays` throws: Kotlin's 500 with its message, compared but not
-    // judged (this once reached the fallback's bare 500).
+    // window's end can't be a date, and adding days past `LocalDate`'s range fails: the bare 500 with its message,
+    // compared but not judged (this once reached the fallback's bare 500).
     let last = |title: &str, starts: &str| json!({"title": title, "starts": starts, "ends": "+999999999-12-25", "words": ["mystery"]});
     for wrong in [last("x", "+999999999-12-20"), last("Mystery week", "+999999999-12-26")] {
         refused(

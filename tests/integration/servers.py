@@ -1,8 +1,7 @@
-"""Which WordPerch server an integration check runs (#270, M10 slice S7).
+"""Which WordPerch server an integration check runs (#270).
 
-WORDPERCH_TEST_SERVER names it: `rust`, the default, is the `wordperch` binary at WORDPERCH_RUST_SERVER (default
-target/release/wordperch), which prepares and migrates an install with its own commands and serves it; `kotlin` is the
-archived Kotlin server alone, built from its last commit by kotlin_server_archive.py (slice S9).
+WORDPERCH_TEST_SERVER names it: `rust`, the default and only kind, is the `wordperch` binary at WORDPERCH_RUST_SERVER
+(default target/release/wordperch), which prepares and migrates an install with its own commands and serves it.
 """
 import os
 from pathlib import Path
@@ -10,11 +9,11 @@ import shutil
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-KINDS = ("rust", "kotlin")
+KINDS = ("rust",)
 
 
 def server_kind():
-    """The server WORDPERCH_TEST_SERVER names: `rust` unless it says `kotlin`."""
+    """The server WORDPERCH_TEST_SERVER names: `rust`."""
     kind = os.environ.get("WORDPERCH_TEST_SERVER") or "rust"
     if kind not in KINDS:
         sys.exit(f"WORDPERCH_TEST_SERVER is {kind!r}; use one of: {', '.join(KINDS)}")
@@ -29,19 +28,11 @@ def rust_server():
     return rust.resolve()
 
 
-def kotlin_server():
-    """The archived Kotlin server's bin/wordperch, built once from its commit (kotlin_server_archive.py)."""
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import kotlin_server_archive  # noqa: E402
-    return kotlin_server_archive.executable()
-
-
 def installed_server(env):
-    """The executable for the server WORDPERCH_TEST_SERVER names. [env] is the server's environment, which neither
-    needs changed."""
+    """The executable for the server WORDPERCH_TEST_SERVER names. [env] is the server's environment, which it
+    doesn't need changed."""
     del env
-    if server_kind() == "kotlin":
-        return kotlin_server()
+    server_kind()
     return rust_server()
 
 
@@ -55,11 +46,8 @@ exec "$release/rust/bin/wordperch" "$@"
 
 def packaged_server(dest):
     """A self-contained server folder at [dest] whose bin/wordperch runs the server WORDPERCH_TEST_SERVER names, for
-    checks that copy a release elsewhere. For `kotlin` it is a copy of the archived Kotlin distribution; for Rust it
-    holds the Rust binary and its content helper in rust/bin."""
-    if server_kind() == "kotlin":
-        shutil.copytree(kotlin_server().parents[1], dest, symlinks=True)
-        return dest
+    checks that copy a release elsewhere. It holds the Rust binary and its content helper in rust/bin."""
+    server_kind()
     rust = rust_server()
     (dest / "rust/bin").mkdir(parents=True)
     for program in (rust, rust.with_name("wordperch-content-helper")):

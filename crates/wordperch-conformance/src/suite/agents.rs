@@ -3,7 +3,7 @@
 //! only `HOME`, `PATH` and `LANG`), so they look only at the rootful places. What they find there is the machine's:
 //! nothing on the workstation, a rootful Docker on venus, which both servers accept with a warning. Either way no
 //! agent program is installed, nothing is updated or rolled back, and both servers must give the same view. The views
-//! with each kind of engine are checked against Kotlin's own in `tests/fixtures/intelligence/runtime.json`.
+//! with each kind of engine are checked against the vectors in `tests/fixtures/intelligence/runtime.json`.
 
 use anyhow::ensure;
 use reqwest::Method;

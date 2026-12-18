@@ -1,6 +1,6 @@
 [package]
 name = "wordperch-conformance"
-description = "The language-neutral conformance suite and the Kotlin-versus-Rust differential runner, run over HTTP against any server."
+description = "The server's black-box contract: a language-neutral conformance suite and a differential runner, run over HTTP against any server."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

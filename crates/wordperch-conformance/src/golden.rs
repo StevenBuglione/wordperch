@@ -1,10 +1,5 @@
-//! Golden recordings (#270, M10): what one server answered and wrote in a run of the suite, kept in a file so a later
-//! run can be compared with it once the Kotlin server is gone (inventory decision D3: golden files recorded from the
-//! last Kotlin run, plus `--compare rust,rust`).
-//!
-//! This is the groundwork (slice S0): a run becomes a [`Recording`], which saves and reads back unchanged, and the
-//! comparison takes two recordings ([`crate::compare::recordings`]). Writing the normalised golden files
-//! (`record --server kotlin`) and comparing a server with them (`compare --against`) come with slice S6.
+//! Recordings (#270): what one server answered and wrote in a run of the suite. A run becomes a [`Recording`], which
+//! saves and reads back unchanged, and the comparison takes two recordings ([`crate::compare::recordings`]).
 
 use std::path::Path;
 
@@ -51,7 +46,7 @@ mod tests {
             .cloned()
             .unwrap_or_default();
         Recording {
-            server: "kotlin".into(),
+            server: "rust-1".into(),
             exchanges: vec![Exchange {
                 scenario: "health and release".into(),
                 method: "GET".into(),
@@ -74,7 +69,7 @@ mod tests {
     #[test]
     fn a_recording_reads_back_unchanged() -> anyhow::Result<()> {
         let dir = std::env::temp_dir().join(format!("wordperch-golden-{}", std::process::id()));
-        let path = dir.join("golden/kotlin.json");
+        let path = dir.join("golden/rust-1.json");
         let recording = recording();
         recording.save(&path)?;
         let read = Recording::load(&path);

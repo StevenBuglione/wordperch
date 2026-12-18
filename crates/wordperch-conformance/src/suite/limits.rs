@@ -1,6 +1,6 @@
 //! Rate limits: keeping the windows of two servers in step, and the sign-in bucket running out.
 //!
-//! Ktor's limiter (and so the contract) gives each bucket one installation-wide window per process. A window starts
+//! The server's limiter (and so the contract) gives each bucket one installation-wide window per process. A window starts
 //! at the first request after the last one ended and lasts a minute; every request to the route counts, refused or
 //! not. Two servers in a comparison run each scenario one after the other, so their windows start a little apart.
 //! [`Context::pace`] keeps them comparable: when a window is about to end, or has too little room left, both

@@ -1,6 +1,6 @@
 //! Settings → AI keys: the reader's credential vault (#268, M8 slice 2). Keys are listed by slot, linked, replaced
 //! and removed, as the reader and, for the list, their paired TV. A key's value never leaves the server again: not in
-//! a reply or its headers, and not in plain text in any file of its state folder (Kotlin's `CredentialVaultTest`).
+//! a reply or its headers, and not in plain text in any file of its state folder.
 //!
 //! `tests/integration/serve.py` seeds an `OpenAI` key that has expired (`settings_rows`); the reader's Kavita key is in
 //! the vault already. The scenarios leave an OpenRouter key linked for the receipts (`suite::ai_settings`), which

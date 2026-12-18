@@ -1,14 +1,12 @@
-//! What Ktor answers on its own, where no route of the Kotlin server does (#270, M10 slice S0): an unknown path or
-//! method, `HEAD` and `OPTIONS` (Kotlin installs no `AutoHeadResponse` and no CORS), the root's and `/reader`'s
-//! redirects, a reader file that isn't there, the voice socket asked without a WebSocket upgrade, a percent escape
-//! that doesn't decode, and an exception no `StatusPages` handler takes (a stored message that isn't JSON,
-//! `tests/integration/serve.py` `fallback_rows`), whose message Ktor sends as plain text.
+//! What the server answers where no route does (#270): an unknown path or method, `HEAD` and `OPTIONS` (no automatic
+//! `HEAD` reply and no CORS), the root's and `/reader`'s redirects, a reader file that isn't there, the voice socket
+//! asked without a WebSocket upgrade, a percent escape that doesn't decode, and an exception no handler takes (a
+//! stored message that isn't JSON, `tests/integration/serve.py` `fallback_rows`), whose message is sent as plain text.
 //!
-//! Since slice S3b the front door answers these itself, resolving each against Kotlin's routing tree, except the
-//! unhandled exception (S3d). None of them is an operation of the contract, or a reply it declares, so they are
-//! compared but not judged ([`crate::client::Client::unlisted`]). Since slice S8c a path routing reads another way
-//! (`//`, an escaped letter) is served by the route it reaches, and reader files are found as `staticFiles` finds
-//! them (folders, `.` and `..`, a NUL).
+//! The server resolves each against its routing tree (`wordperch-http`'s `api::fallback`). None of them is an
+//! operation of the contract, or a reply it declares, so they are compared but not judged
+//! ([`crate::client::Client::unlisted`]). A path routing reads another way (`//`, an escaped letter) is served by the
+//! route it reaches, and reader files are found inside the reader's folder only (folders, `.` and `..`, a NUL).
 //!
 //! A `..` segment can't be sent: the client's URL parser removes it, `%2e%2e` included.
 
@@ -28,7 +26,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: unmatched,
         },
         Scenario {
-            name: "a miss gets the status Ktor's routing picks",
+            name: "a miss gets the status the routing tree picks",
             run: routing,
         },
         Scenario {
@@ -91,13 +89,13 @@ fn unmatched(cx: &Context<'_>) -> anyhow::Result<()> {
         &[
             (Method::PATCH, "/api/v2/me", 405),
             (Method::GET, "/api/v2/me/", 404),
-            // Ktor drops an empty segment: this is `/api/v2/me`.
+            // Routing drops an empty segment: this is `/api/v2/me`.
             (Method::GET, "//api/v2/me", 200),
         ],
     )
 }
 
-/// Ktor keeps the best failure at the path's end, but none below a parameter, a tailcard or the reader's files, and a
+/// Routing keeps the best failure at the path's end, but none below a parameter, a tailcard or the reader's files, and a
 /// deeper one (below the rate limits' wrappers) wins over the root's method; empty segments are dropped and each
 /// segment is decoded on its own.
 fn routing(cx: &Context<'_>) -> anyhow::Result<()> {
@@ -126,7 +124,7 @@ fn routing(cx: &Context<'_>) -> anyhow::Result<()> {
         &[
             (Method::GET, "/api/v2/m%65", 200),
             (Method::GET, "/api/v2//me", 200),
-            // Every route Kotlin has, spelled so (M10 slice S8c), the reader's files and health included.
+            // Every route, spelled so, the reader's files and health included.
             (Method::GET, "/%61pi/v2///me", 200),
             (Method::GET, "/api/v2/books/%FF", 404),
             (Method::GET, "/api/v2/%62ooks?limit=1", 200),
@@ -259,7 +257,7 @@ fn undecodable(cx: &Context<'_>) -> anyhow::Result<()> {
         &[
             (Method::GET, "/api/v2/books/%ZZ", 400),
             (Method::GET, "/no-such-path/%ZZ", 400),
-            // Routes the front door answers refuse such a query as Ktor does (`suite::parsing` has more).
+            // Routes refuse such a query with the plain 400 (`suite::parsing` has more).
             (Method::GET, "/api/v2/search?q=%ZZ", 400),
             (Method::GET, "/api/v2/search?q=%", 400),
             (Method::GET, "/api/v2/books?query=%ZZ", 400),

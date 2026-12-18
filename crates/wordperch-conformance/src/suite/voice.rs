@@ -94,7 +94,7 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         let reply = cx.client.websocket(who, LIVE, None, &open, 4, 10)?;
         denied(&reply, "sign_in_required", SIGNED_OUT).with_context(|| format!("session {n}"))?;
     }
-    // An API key's request is Kotlin's.
+    // An API key can't open the live socket.
     cx.client
         .websocket(As::Bearer(&format!("wpk_{}", "A".repeat(43))), LIVE, None, &[], 4, 10)?
         .expect(401)?;

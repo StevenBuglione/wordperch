@@ -1,7 +1,5 @@
-//! The plugin routes' callers that Kotlin alone resolved before the cut-over (#269, M9 slice 10): scripts' API keys,
-//! a reader's key in their cookie, a book another reader lent, and readers' automations sending to a plugin's hook.
-//! The server answers each one as Kotlin did. Every scenario name starts with [`super::plugins::PLUGIN`], which turns
-//! the plugin masks on, and every scenario removes what it made.
+//! The plugin routes' other callers (#269): scripts' API keys, a reader's key in their cookie, a book another reader
+//! lent, and readers' automations sending to a plugin's hook. Every scenario removes what it made.
 
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
@@ -87,7 +85,7 @@ fn newest(cx: &Context<'_>, owner: As<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// An owner's key in `Authorization` gets Kotlin's API-key refusals on every plugin route, and each is logged; any
+/// An owner's key in `Authorization` gets the API-key refusals on every plugin route, and each is logged; any
 /// other `Authorization` is left alone.
 fn bearer_keys(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = owner(cx);

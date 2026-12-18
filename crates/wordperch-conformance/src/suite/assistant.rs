@@ -205,10 +205,8 @@ fn search_notes(cx: &Context<'_>) -> anyhow::Result<()> {
     )
 }
 
-/// `OR`, `AND` and `NOT` are searched for as words, case aside, as their lower-case spelling is (#272). The archived
-/// Kotlin server answers SQLite's FTS5 syntax error with its `SQLException` handler, 503 `storage_unavailable`, so
-/// until the comparison is `rust,rust` these go through a client nothing compares, and only Rust is held to finding
-/// them.
+/// `OR`, `AND` and `NOT` are searched for as words, case aside, as their lower-case spelling is (#272). These go
+/// through a client nothing records: the scenario checks each answer against its lower-case spelling itself.
 fn search_operator_words(cx: &Context<'_>) -> anyhow::Result<()> {
     let quiet = cx.client.unrecorded()?;
     for (upper, lower) in [
@@ -219,12 +217,7 @@ fn search_operator_words(cx: &Context<'_>) -> anyhow::Result<()> {
         ("lantern+NOT+AND", "lantern+not+and"),
     ] {
         let target = format!("/api/v2/notes/search?q={upper}");
-        let reply = quiet.get(cx.reader(), &target)?;
-        if cx.server.kind == "kotlin" {
-            refused(&reply, 503, "storage_unavailable")?;
-            continue;
-        }
-        let found = reply.expect(200)?;
+        let found = quiet.get(cx.reader(), &target)?.expect(200)?;
         let words = quiet
             .get(cx.reader(), &format!("/api/v2/notes/search?q={lower}"))?
             .expect(200)?;
@@ -347,7 +340,7 @@ fn lookups(cx: &Context<'_>, edition: &str, href: &str) -> anyhow::Result<()> {
     )
 }
 
-/// A turn sent again with its operation answers what was kept, even a reply Kotlin kept.
+/// A turn sent again with its operation answers what was kept, even a reply kept before this server started.
 fn replays(cx: &Context<'_>) -> anyhow::Result<()> {
     let kept = turn(cx, &json!({"query": "anything", "operationId": "seeded-operation"}))?.expect(200)?;
     ensure!(
@@ -399,7 +392,7 @@ fn turn_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
             .post_raw(cx.reader(), TURNS, "application/json", large.as_bytes())?,
         413,
     )?;
-    // A body Kotlin's reader refuses is its own.
+    // A body the route's reader refuses is a 400 of its own.
     coded(&turn(cx, &json!({"query": "hello", "more": 1}))?, 400)?;
     coded(&turn(cx, &json!({"text": "hello"}))?, 400)?;
     refused(

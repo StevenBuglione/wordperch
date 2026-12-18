@@ -1,10 +1,10 @@
-//! Where Kotlin answered with an exception of its own, which no `StatusPages` handler takes (#270, M10 slice S3d,
-//! decision D5): Ktor's 500 with the exception's message as plain text. Rust reproduces these replies for stored
-//! state that doesn't read and for the owner's change Kotlin couldn't build readers' routes from.
+//! Where the server answers with an exception no handler takes (#270, decision D5): the bare 500 with the
+//! exception's message as plain text, for stored state that doesn't read and for an owner's change no readers' route
+//! can be built from.
 //!
 //! `tests/integration/serve.py` seeds the state (`thrown_rows`, ids `5ef03d00-`): a reply kept for an operation that
 //! is a list, not an object, and an archived conversation whose message names its provider with a long list. Each
-//! reply is pinned to the bytes Kotlin sends: kotlinx's `JsonDecodingException` message, or `require`'s.
+//! reply is pinned to its bytes: the JSON reader's `JsonDecodingException` message, or a failed `require`'s.
 //!
 //! None of these replies is one the contract declares, so they are compared but not judged
 //! ([`crate::client::Client::thrown`]).
@@ -19,23 +19,23 @@ use crate::client::{As, Payload, Reply, fnv};
 const SETTINGS: &str = "/api/v2/admin/settings";
 /// The conversation whose one message names its provider with a list.
 const UNREADABLE_PROVIDER: &str = "5ef03d00-0000-4000-8000-000000000002";
-/// A free model readers' OpenCode can't run: OpenRouter's own router (`RouterRoute`'s `require(…) { "model" }`).
+/// A free model readers' OpenCode can't run: OpenRouter's own router (building its route fails `require(…) { "model" }`).
 const ROUTER: &str = "openrouter/auto:free";
 
 pub(super) fn scenarios() -> Vec<Scenario> {
     vec![
         Scenario {
-            name: "stored state that doesn't read answers Kotlin's exception",
+            name: "stored state that doesn't read answers its exception",
             run: unreadable,
         },
         Scenario {
-            name: "turning readers' OpenRouter on with a route Kotlin can't build answers its exception",
+            name: "turning readers' OpenRouter on with a route that can't be built answers its exception",
             run: unbuildable_route,
         },
     ]
 }
 
-/// A 500 with `message` as Ktor writes an exception's.
+/// The bare 500 with `message`, as the server writes an exception's.
 pub(super) fn thrown(reply: &Reply, message: &str) -> anyhow::Result<()> {
     ensure!(
         reply.status == 500,
@@ -79,7 +79,7 @@ fn unreadable(cx: &Context<'_>) -> anyhow::Result<()> {
     )
 }
 
-/// The server writes the change, then answers the exception Kotlin threw building readers' routes from it; the change
+/// The server writes the change, then answers the exception building readers' routes from it throws; the change
 /// stays written.
 fn unbuildable_route(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();

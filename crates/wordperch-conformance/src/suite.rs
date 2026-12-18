@@ -164,22 +164,20 @@ impl<'a> Context<'a> {
             .unwrap_or_else(|| self.descriptor.owner_cookie.clone())
     }
 
-    /// The package of plugin fixture `name` this server installs, with its upload media type: the WebAssembly
-    /// component for the Rust server, else the JAR the archived Kotlin server loads (#269, [`Server::runs_wasm`]).
-    /// Fails when that build of the fixture isn't there.
+    /// Plugin fixture `name`'s WebAssembly component, with its upload media type (#269). Fails when that build of the
+    /// fixture isn't there.
     pub fn plugin_package(&self, name: &str) -> anyhow::Result<(Vec<u8>, &'static str)> {
-        let fixture = self.descriptor.plugin_fixtures.get(name);
-        let (path, media, build) = if self.server.runs_wasm() {
-            (fixture.and_then(|f| f.wasm.as_ref()), "application/wasm", "WebAssembly")
-        } else {
-            (fixture.and_then(|f| f.jar.as_ref()), "application/java-archive", "JAR")
-        };
-        let path = path.with_context(|| {
-            format!("no {build} build of plugin fixture {name}: build it first (docs/v2.0/platform/rust-server.md, M9)")
-        })?;
+        let path = self
+            .descriptor
+            .plugin_fixtures
+            .get(name)
+            .and_then(|f| f.wasm.as_ref())
+            .with_context(|| {
+                format!("no WebAssembly build of plugin fixture {name}: build it first (docs/v2.0/platform/rust-server.md, M9)")
+            })?;
         Ok((
             std::fs::read(path).with_context(|| format!("reading {}", path.display()))?,
-            media,
+            "application/wasm",
         ))
     }
 
@@ -259,7 +257,7 @@ pub fn scenarios() -> Vec<Scenario> {
             run: sessions,
         },
     ];
-    // Ktor's own replies, which the server answers as Kotlin's routing did (#270); they change nothing.
+    // The replies the routing gives where no route answers (#270); they change nothing.
     all.extend(fallback::scenarios());
     all.extend(recovery::scenarios());
     all.extend(principals::scenarios());
@@ -321,7 +319,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend([detail::lent_scenario(), detail::late_scenario()]);
     // After `keys`, whose owner keys it makes room among; late, so its note and bookmark come and go unseen.
     all.extend(script_keys::scenarios());
-    // Late: the second reader signs in again, and readers' OpenRouter is briefly one Kotlin can't build.
+    // Late: the second reader signs in again, and readers' OpenRouter is briefly one no route can be built from.
     all.extend(thrown::scenarios());
     all.extend(kavita_key::scenarios());
     // Last: they leave the reading-app, agent and sign-in buckets empty for up to a minute.

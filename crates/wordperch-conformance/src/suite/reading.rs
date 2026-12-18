@@ -1,5 +1,5 @@
 //! A reader's place, chapters and confirmed reading in the prepared book, and the per-book access check before each
-//! (Kotlin `ReadingRoutes.kt` and its paired-TV twins): saves with their preconditions, receipts and replays, a TV's
+//! (the reading routes and their paired-TV twins): saves with their preconditions, receipts and replays, a TV's
 //! saves, recovery codes, completed chapters, the reading reach and ranges, and reading on while the library is down.
 //! Each refusal is asked in the order the server checks.
 //!

@@ -1,5 +1,5 @@
-//! A steady read load and the numbers the Rust server is measured against: latency per route, throughput, and the
-//! memory of the server's whole process tree (the archived Kotlin server with its children counts as one server).
+//! A steady read load and the numbers the server is measured against: latency per route, throughput, and the
+//! memory of the server's whole process tree (the server with its helper processes counts as one server).
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};

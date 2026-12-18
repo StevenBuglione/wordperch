@@ -1,9 +1,8 @@
 """Packaged synthetic server on loopback, and the disposable fixtures other integration checks share.
 
-Every check runs the server WORDPERCH_TEST_SERVER names (#270, M10 slice S7): `rust`, the default, is the `wordperch`
+Every check runs the server WORDPERCH_TEST_SERVER names (#270): `rust`, the default and only kind, is the `wordperch`
 binary at WORDPERCH_RUST_SERVER (default target/release/wordperch), which prepares, migrates and serves the install
-itself; `kotlin` is the archived Kotlin server alone, which kotlin_server_archive.py builds from its last commit on first
-use (slice S9). Build the Rust server and the reader first:
+itself. Build the server and the reader first:
 
     tools/dev/rust-gate conformance-build   # or tools/dev/cargo build --release -p wordperch-server
     tools/dev/flutter-reader                # the web reader every server serves"""
@@ -30,7 +29,7 @@ from zipfile import ZipFile, ZipInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kavita_contract import WordPerch
-from servers import kotlin_server, rust_server, server_kind
+from servers import rust_server, server_kind
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -1058,14 +1057,11 @@ def wait_for_server(wp, process):
 def fixture_server(*, compare=False, flutter=True):
     """Create disposable books and a packaged server environment. The caller owns the server process.
 
-    The server is the one WORDPERCH_TEST_SERVER names (server_kind); `wp.kind` says which runs, and `wp.kotlin` is
-    the archived Kotlin server when that is the one (else None). Every server serves the Flutter web reader: the
-    Compose one it once chose with `flutter=False` (apps/web-kmp) is retired."""
+    The server is the one WORDPERCH_TEST_SERVER names (server_kind); `wp.kind` says which runs. Every server serves
+    the Flutter web reader."""
     os.umask(0o077)
     kind = server_kind()
-    rust = rust_server() if kind == "rust" else None
-    # The archived Kotlin server needs a JDK.
-    assert rust is not None or shutil.which("java"), "Run with a JDK on PATH (nix shell nixpkgs#jdk17)."
+    rust = rust_server()
     web = ROOT / "apps/flutter/build/reader"
     assert (web / "main.dart.js").is_file(), "Run tools/dev/flutter-reader first."
     with TemporaryDirectory() as folder, ThreadingHTTPServer(("127.0.0.1", 0), ComparisonBooks if compare else Books) as books:
@@ -1076,7 +1072,6 @@ def fixture_server(*, compare=False, flutter=True):
         with socket.socket() as free:
             free.bind(("127.0.0.1", 0))
             port = free.getsockname()[1]
-        kotlin = str(kotlin_server()) if rust is None else None
         base = {"HOME": folder, "PATH": os.environ["PATH"], "LANG": "C.UTF-8"}
         env = dict(base, WORDPERCH_STATE_DIR=str(tmp / "db"), WORDPERCH_ASSETS_DIR=str(tmp / "assets"),
                    WORDPERCH_PLUGINS_DIR=str(tmp / "plugins"), WORDPERCH_WEB_DIR=str(web),
@@ -1084,11 +1079,11 @@ def fixture_server(*, compare=False, flutter=True):
                    WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port),
                    WORDPERCH_ALLOW_READER_ADMISSION="true",
                    WORDPERCH_ALLOW_PRIVATE_HTTP="true", WORDPERCH_KAVITA_URL="http://127.0.0.1:%d" % books.server_port)
-        server = kotlin if rust is None else str(rust)
+        server = str(rust)
 
         wp = WordPerch(port)
         wp.origin = f"http://127.0.0.1:{port}"
-        wp.kind, wp.kotlin = kind, kotlin
+        wp.kind = kind
         try:
             yield tmp, books, server, base, env, wp
         finally:

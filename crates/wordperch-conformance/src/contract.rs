@@ -22,8 +22,8 @@ impl Operation {
             return false;
         }
         let mut parts: Vec<&str> = path.split('/').collect();
-        // A trailing `{path}` is the rest of the path, one or more segments (a plugin's endpoints, Ktor's
-        // `{path...}`), which OpenAPI can't say.
+        // A trailing `{path}` is the rest of the path, one or more segments (a plugin's endpoints, a
+        // tailcard `{path...}`), which OpenAPI can't say.
         if self.segments.last().is_some_and(|s| s == "{path}") && parts.len() > self.segments.len() {
             let rest = parts.split_off(self.segments.len() - 1).join("/");
             if rest.split('/').any(str::is_empty) {

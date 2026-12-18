@@ -1,5 +1,5 @@
-//! The language-neutral conformance suite and the Kotlin-versus-Rust differential runner, run over HTTP against any
-//! server.
+//! The server's black-box contract: a language-neutral conformance suite and a differential runner that compares two
+//! servers, run over HTTP against any server.
 //!
 //! `tests/integration/serve.py` prepares disposable servers with the synthetic fixture library and writes a
 //! [`Descriptor`]. The suite then only speaks HTTP to them, and reads their database files only to compare two
@@ -52,17 +52,15 @@ pub struct Descriptor {
     /// The stand-ins for the services servers post to on their own (`tests/integration/receivers.py`).
     #[serde(default)]
     pub receivers: Option<Receivers>,
-    /// The plugin fixtures, by name (`greeter-v1`, `view-lab`, ...): each one's Kotlin JAR and WebAssembly twin, where
-    /// built (#269). A scenario installs the one its server runs ([`Server::kind`]), so both servers run the same
-    /// behaviour (`tests/integration/serve.py`).
+    /// The plugin fixtures, by name (`greeter-v1`, `view-lab`, ...): each one's WebAssembly component, where built
+    /// (#269, `tests/integration/serve.py`).
     #[serde(default)]
     pub plugin_fixtures: std::collections::BTreeMap<String, PluginFixture>,
 }
 
-/// One plugin fixture's two builds: the JAR Kotlin's host loads and the component the Rust host loads.
+/// One plugin fixture's build: the component the server's plugin host loads.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct PluginFixture {
-    pub jar: Option<PathBuf>,
     pub wasm: Option<PathBuf>,
 }
 
@@ -133,19 +131,6 @@ pub struct Server {
     /// The folder this server writes readers' Markdown automations under (`WORDPERCH_AUTOMATION_EXPORT_DIR`).
     #[serde(default)]
     pub exports: Option<PathBuf>,
-    /// Which plugin package this server installs (#269): `wasm` for the Rust server, `jar` for the archived Kotlin
-    /// one. Unset, it follows [`Server::kind`].
-    #[serde(default)]
-    pub plugins: Option<String>,
-}
-
-impl Server {
-    /// Whether this server runs WebAssembly plugins: the Rust server with its plugin host.
-    pub fn runs_wasm(&self) -> bool {
-        self.plugins
-            .as_deref()
-            .map_or(self.kind != "kotlin", |build| build == "wasm")
-    }
 }
 
 impl Descriptor {

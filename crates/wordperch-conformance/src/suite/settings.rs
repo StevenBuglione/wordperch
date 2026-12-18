@@ -514,7 +514,7 @@ fn adding_fonts(cx: &Context<'_>) -> anyhow::Result<()> {
     font_names_and_limit(cx, ids)
 }
 
-/// File names as Ktor decodes and the server cleans them, then fonts up to the limit, then removes every font.
+/// File names as the query decoder reads and the server cleans them, then fonts up to the limit, then removes every font.
 /// `ids` are the fonts already added. Fonts of one family, slant and weight list in the order of their random IDs,
 /// so the scenario keeps the IDs it was given rather than listing them.
 fn font_names_and_limit(cx: &Context<'_>, mut ids: Vec<String>) -> anyhow::Result<()> {
@@ -537,7 +537,7 @@ fn font_names_and_limit(cx: &Context<'_>, mut ids: Vec<String>) -> anyhow::Resul
         ensure!(expected.is_empty() || name == expected, "{query}: {name}");
         ids.push(text(added.json()?, "id")?.clone());
     }
-    // A query Ktor refuses or reads its own way is answered by it alone.
+    // A query the decoder refuses or reads its own way: whatever the answer, a font it adds is kept.
     for (query, n) in [("?name=%zz", 100), ("?name=%FF.ttf", 101)] {
         let reply = add_font(cx, cx.reader(), query, &variant(&base, n)?, &[])?;
         if reply.status == 200 {
@@ -842,7 +842,7 @@ fn shelf_order(cx: &Context<'_>, later: &str, smart: &str) -> anyhow::Result<()>
             "invalid_shelf_order",
         )?;
     }
-    // The list is Kotlin's (it names the reader's libraries); it shows the new order.
+    // The list names the reader's libraries; it shows the new order.
     let listed = cx.client.get(cx.reader(), &format!("{ME}/shelves"))?.expect(200)?;
     let mine: Vec<Value> = listed.json()?["mine"]
         .as_array()

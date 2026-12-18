@@ -8,8 +8,7 @@ For a Flutter recovery rehearsal on the same Linux host, with the pinned image a
     tools/dev/flutter-reader
     python3 -I tests/integration/offhost_restore.py local --flutter
 
-The server is the one WORDPERCH_TEST_SERVER names (tests/integration/servers.py): the Rust server by default, or the
-archived Kotlin server. A Rust build from a Nix
+The server is the one WORDPERCH_TEST_SERVER names (tests/integration/servers.py): the Rust server. A build from a Nix
 shell links against the Nix store, so `rehearse` needs a target with the same store paths (or a `nix build`).
 
 `rehearse` builds the source side on this computer: the pinned stock Kavita in Docker with two
@@ -228,14 +227,6 @@ def utf16(text):
     return len(text.encode("utf-16-le")) // 2
 
 
-def java_version():
-    java = Path(os.environ["JAVA_HOME"]) / "bin/java" if os.environ.get("JAVA_HOME") else shutil.which("java")
-    if java is None:
-        return "none (the Rust server needs no Java)"
-    out = subprocess.run([str(java), "-version"], capture_output=True, text=True)
-    return out.stderr.splitlines()[0] if out.stderr else "unknown"
-
-
 def host_facts():
     release = {}
     for line in Path("/etc/os-release").read_text().splitlines():
@@ -243,7 +234,7 @@ def host_facts():
         release[key] = value.strip('"')
     memory = next(int(line.split()[1]) for line in Path("/proc/meminfo").read_text().splitlines() if line.startswith("MemTotal"))
     return {"os": release.get("PRETTY_NAME"), "kernel": platform.release(), "arch": platform.machine(),
-            "cores": os.cpu_count(), "memoryGb": round(memory / 1048576, 1), "java": java_version(),
+            "cores": os.cpu_count(), "memoryGb": round(memory / 1048576, 1),
             "python": platform.python_version()}
 
 
@@ -312,8 +303,6 @@ def build_source(work, bundle, kavita_port, media_path, *, flutter=False):
     import servers  # noqa: E402 (the server WORDPERCH_TEST_SERVER names, source side only)
 
     web = fixture.reader_distribution(flutter=flutter)
-    if servers.server_kind() == "kotlin" and not os.environ.get("JAVA_HOME") and not shutil.which("java"):
-        sys.exit("The server needs Java 17: set JAVA_HOME, or on NixOS run under `nix shell nixpkgs#jdk17 -c`.")
     started = time.monotonic()
     install = servers.packaged_server(work / "server")
     subprocess.run([sys.executable, "-I", str(ROOT / "tests/fixtures/generate.py"), str(work / "fixture")], check=True)

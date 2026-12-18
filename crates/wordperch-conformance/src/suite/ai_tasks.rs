@@ -245,7 +245,7 @@ fn models(cx: &Context<'_>) -> anyhow::Result<()> {
         echoed.body
     );
     cx.client.get(cx.reader(), menu)?.expect(200)?;
-    // Checked in Kotlin's order: too many or twice, then each in turn, an account not offered refused as a
+    // Checked in a fixed order: too many or twice, then each in turn, an account not offered refused as a
     // conversation's choice would be.
     for (bad, code) in [
         (

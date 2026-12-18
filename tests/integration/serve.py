@@ -1,22 +1,18 @@
 """Start a disposable WordPerch server with the fixture library, for tools that drive it from outside.
 
-    python3 tests/integration/serve.py --out server.json [--server rust|kotlin]
+    python3 tests/integration/serve.py --out server.json
     python3 tests/integration/serve.py --out pair.json --pair rust,rust --oidc
-    python3 tests/integration/serve.py --out pair.json --pair kotlin,rust
 
 It prepares the same synthetic install as tests/integration/flutter_contract.py: the Kavita stand-in, a claimed
 installation, an owner, a reader with one prepared book and confirmed reading. It then writes a descriptor and
 keeps the server running until it receives SIGTERM or SIGINT, or its standard input closes.
 
-The server is `rust` unless --server, --pair or WORDPERCH_TEST_SERVER says otherwise (#270, M10 slice S7). The install
-is prepared on the Rust server, with its own `admin` commands and migrations, unless every server asked for is
-`kotlin`; then it is prepared on the Kotlin server alone. `kotlin` is the archived Kotlin server, built once from its
-last commit by kotlin_server_archive.py (slice S9).
+The server is `rust`, the only kind (#270). The install is prepared on it, with its own `admin` commands and
+migrations.
 
 With --pair, the prepared state is copied (SQLite's backup API, plus the key, assets and plugins) and a second
 server is started on the copy, so both begin from identical data with the same sessions. The descriptor lists
-both. This is how crates/wordperch-conformance compares two servers (#262): two Rust ones in the main gate, or the
-archived Kotlin server and Rust on demand (`tools/dev/rust-gate compare-kotlin`).
+both. This is how crates/wordperch-conformance compares two servers (#262), in the main gate.
 
 Each server's own CLI (`admin recover`, run against its own copy before it starts) issues it a recovery code, so a
 scenario can recover the owner on each. The prepared state also holds an invitation for the Kavita account `lapsed`
@@ -35,11 +31,9 @@ The descriptor (JSON):
      "kavita_accounts": {"reader": {"key", "username", "password"}, "other": {...}},
      "reader_admission": "open" | "closed", "expired_invitation",
      "fresh": {"servers": [...], "owner_cookie"},
-     "plugin_fixtures": {"greeter-v1": {"jar", "wasm"}, ...}}
-`plugin_fixtures` names each plugin fixture's builds that exist (#269), null where one doesn't: the JAR the archived
-Kotlin server loads (built with it by kotlin_server_archive.py, only when a Kotlin server runs) and its WebAssembly twin
-the Rust server loads (plugins/fixtures/<name>, committed). A scenario installs the one its server runs: each server's `plugins` is `wasm`
-for the Rust server, `jar` for the archived Kotlin one.
+     "plugin_fixtures": {"greeter-v1": {"wasm"}, ...}}
+`plugin_fixtures` names each plugin fixture's WebAssembly component (#269, plugins/fixtures/<name>, committed), null
+where it isn't built.
 startup_ms runs from starting the process to its first ready health check. `reader` is the prepared reader's Kavita
 account; `other` is a second account that is not a reader yet; `third` is a reader whose first catalogue sync is
 held back (live_reader), so their library is always listed live. Kavita's login trades any one's username and
@@ -75,39 +69,16 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flutter_contract import reading_server  # noqa: E402
 from intelligence_demo import KAVITA_ACCOUNTS, stop  # noqa: E402
-import kotlin_server_archive  # noqa: E402
 from kavita_contract import WordPerch  # noqa: E402
 from oidc_provider import TestProvider  # noqa: E402
 from receivers import Receivers  # noqa: E402
-from servers import kotlin_server, rust_server, server_kind  # noqa: E402
-
-KINDS = ("rust", "kotlin")
+from servers import KINDS, rust_server, server_kind  # noqa: E402
 
 
 def free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
-
-
-def own_temp(env):
-    """Points the server's JVMs at a temporary folder inside its disposable install, removed with it: the SQLite driver
-    unpacks its native library on every start and never removes it from a shared /tmp."""
-    folder = Path(env["WORDPERCH_STATE_DIR"]).parent / "java-tmp"
-    folder.mkdir(parents=True, exist_ok=True)
-    return dict(env, JAVA_OPTS=f"{env.get('JAVA_OPTS', '')} -Djava.io.tmpdir={folder}".strip())
-
-
-def server_for(kind, kotlin, env):
-    """The executable and environment that run a server of [kind] on a prepared state copy. [kotlin] is the packaged
-    archived Kotlin server, for comparisons."""
-    env = own_temp(env)
-    return (kotlin if kind == "kotlin" else rust_server()), env
-
-
-def plugin_build(kind):
-    """Which plugin package a server of [kind] installs: `wasm` for Rust, `jar` for the archived Kotlin server."""
-    return "wasm" if kind == "rust" else "jar"
 
 
 def ready(wp, process, seconds=120):
@@ -188,7 +159,7 @@ def owner_libraries(state: Path, book: str):
 
 def seeded_jobs(state: Path):
     """Adds jobs for Admin → Jobs (#267), titled `Seeded: …` so the other scenarios' waits pass them by: a failure of
-    each kind, for the server or the prepared reader, two days old for one Kotlin registers no kind for, and three
+    each kind, for the server or the prepared reader, two days old for one no runner is registered for, and three
     waiting jobs of that kind, which no server runs, to hold back, reorder and cancel."""
     now = int(time.time())
     with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
@@ -474,8 +445,8 @@ FALLBACK = "5ef00000-0000-4000-8000-0000000000{:02d}".format
 
 
 def fallback_rows(state: Path):
-    """An archived conversation of the reader's whose one message isn't JSON, which no route can read: Kotlin answers
-    it with Ktor's reply to an exception no handler takes (`suite::fallback`, #270)."""
+    """An archived conversation of the reader's whose one message isn't JSON, which no route can read: the server
+    answers it with the bare 500 for an exception no handler takes (`suite::fallback`, #270)."""
     now = int(time.time())
     with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
         (reader,) = db.execute("SELECT id FROM library_reader WHERE name='reader'").fetchone()
@@ -504,8 +475,8 @@ THROWN = "5ef03d00-0000-4000-8000-0000000000{:02d}".format
 
 
 def thrown_rows(state: Path):
-    """Stored state of the reader's that Kotlin can't read, whose exception it answers (`suite::thrown`, #270 slice
-    S3d): a reply kept for operation `thrown-operation` that is a list, not an object, and an archived conversation
+    """Stored state of the reader's that doesn't read, whose exception the server answers (`suite::thrown`, #270): a
+    reply kept for operation `thrown-operation` that is a list, not an object, and an archived conversation
     whose message names its provider with a list long enough that the message shows only its start."""
     now = int(time.time())
     with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
@@ -584,7 +555,6 @@ def fresh_install(server, env, tmp: Path):
                    WORDPERCH_PLUGINS_DIR=str(state / "plugins"), WORDPERCH_KEY_FILE=str(state / "key"),
                    WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port), HOME=str(state))
     run_env.pop("WORDPERCH_KAVITA_URL", None)
-    run_env = own_temp(run_env)
 
     def admin(task):
         return subprocess.check_output([server, "admin", task], env=run_env, stderr=subprocess.DEVNULL, text=True).strip()
@@ -618,13 +588,13 @@ def plan(kinds, state: Path, env):
     return plans
 
 
-def start(plans, kotlin, processes, provider=None, owner=None, label=""):
+def start(plans, processes, provider=None, owner=None, label=""):
     """Starts each planned server, each issued a recovery code first, and describes them."""
     servers = []
     for index, (kind, state, port, run_env) in enumerate(plans):
         # Each server's own folder for readers' Markdown automations.
         run_env = dict(run_env, WORDPERCH_AUTOMATION_EXPORT_DIR=str(state / "exports"))
-        executable, run_env = server_for(kind, kotlin, run_env)
+        executable = rust_server()
         recovery = subprocess.check_output([executable, "admin", "recover"], env=run_env,
                                            stderr=subprocess.DEVNULL, text=True).strip()
         started = time.monotonic()
@@ -646,7 +616,7 @@ def main():
     parser = ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", required=True, type=Path, help="where to write the descriptor")
     parser.add_argument("--server", choices=KINDS, default=server_kind())
-    parser.add_argument("--pair", help="two kinds to compare, for example rust,rust or kotlin,rust")
+    parser.add_argument("--pair", help="two kinds to compare: rust,rust")
     parser.add_argument("--oidc", action="store_true", help="sign in through a shared OpenID Connect stand-in")
     parser.add_argument("--reader-admission", choices=("open", "closed"), default="open",
                         help="whether a new Kavita account may sign in without an invitation (default: open)")
@@ -660,10 +630,10 @@ def main():
         signal.signal(sig, lambda *_: done.set())
     threading.Thread(target=lambda: (sys.stdin.read(), done.set()), daemon=True).start()
 
-    # The install is prepared once by the shared fixture, on Rust unless every server is Kotlin, so every side starts
-    # from the same migrations and data. Its server is then stopped, the state copied while nothing writes to it, and
-    # every server started the same way, so their start-up times compare.
-    os.environ["WORDPERCH_TEST_SERVER"] = "kotlin" if set(kinds) == {"kotlin"} else "rust"
+    # The install is prepared once by the shared fixture, so every side starts from the same migrations and data. Its
+    # server is then stopped, the state copied while nothing writes to it, and every server started the same way, so
+    # their start-up times compare.
+    os.environ["WORDPERCH_TEST_SERVER"] = "rust"
     # The other reader's libraries don't hold the book, so the reader can lend it to them.
     with reading_server(flutter=True, owner=True, separate_libraries=True, catalog=True) as (wp, book, _):
         tmp, env, kavita = wp.state, dict(wp.env), wp.env["WORDPERCH_KAVITA_URL"]
@@ -688,19 +658,18 @@ def main():
         receivers = Receivers().start()
         env.update(receivers.env())
         fresh, fresh_env, fresh_owner = fresh_install(wp.server, env, tmp)
-        kotlin = (wp.kotlin or str(kotlin_server())) if "kotlin" in kinds else None
         plans, fresh_plans = plan(kinds, tmp, env), plan(kinds, fresh, fresh_env)
         processes = []
         provider = TestProvider().start() if arg.oidc else None
         try:
-            servers = start(plans, kotlin, processes, provider, wp.owner_session)
-            fresh_servers = start(fresh_plans, kotlin, processes, label="fresh-")
+            servers = start(plans, processes, provider, wp.owner_session)
+            fresh_servers = start(fresh_plans, processes, label="fresh-")
             arg.out.write_text(json.dumps({
                 "servers": servers, "owner_cookie": wp.owner_session, "reader_cookie": wp.reader_session,
                 "book": book, "kavita": kavita, "kavita_accounts": KAVITA_ACCOUNTS,
                 "reader_admission": arg.reader_admission, "expired_invitation": lapsed,
                 "fresh": {"servers": fresh_servers, "owner_cookie": fresh_owner},
-                "receivers": receivers.describe(), "plugin_fixtures": plugin_fixtures("kotlin" in kinds),
+                "receivers": receivers.describe(), "plugin_fixtures": plugin_fixtures(),
                 **({"oidc": provider.describe()} if provider else {})}, indent=2) + "\n")
             print(f"serve: {', '.join(s['name'] + ' ' + s['origin'] for s in servers + fresh_servers)}; descriptor {arg.out}",
                   flush=True)
@@ -716,20 +685,19 @@ def main():
 PLUGIN_FIXTURES = ("greeter-v1", "greeter-v2", "broken", "hook-recorder", "view-lab", "boundary-lab", "probe")
 
 
-def plugin_fixtures(kotlin):
-    """Each plugin fixture's WebAssembly component, and with [kotlin] the archived server's JAR, where built (#269)."""
+def plugin_fixtures():
+    """Each plugin fixture's WebAssembly component, where built (#269)."""
     root = Path(__file__).resolve().parents[2]
     found = {}
     for name in PLUGIN_FIXTURES:
-        jar = kotlin_server_archive.plugin_jar(name) if kotlin else None
         wasm = root / f"plugins/fixtures/{name}/{name}.wasm"
-        found[name] = {"jar": str(jar) if jar else None, "wasm": str(wasm) if wasm.is_file() else None}
+        found[name] = {"wasm": str(wasm) if wasm.is_file() else None}
     return found
 
 
 def describe(kind, origin, state, index, label=""):
-    return {"name": f"{label}{kind}-{index + 1}", "kind": kind, "origin": origin, "database": str(state / "db/wordperch.sqlite3"),
-            "plugins": plugin_build(kind)}
+    return {"name": f"{label}{kind}-{index + 1}", "kind": kind, "origin": origin,
+            "database": str(state / "db/wordperch.sqlite3")}
 
 
 if __name__ == "__main__":

@@ -1,5 +1,4 @@
-//! The reader's Kavita key in their vault (#270, M10 slice S3d; Kotlin `VaultRoutes` with `Library.relinkKavita` and
-//! `unlinkKavita`): a key replaced from Settings must belong to the Kavita account the reader signed in with, and
+//! The reader's Kavita key in their vault (#270): a key replaced from Settings must belong to the Kavita account the reader signed in with, and
 //! removing it signs the reader out everywhere.
 //!
 //! The second reader's key is removed, so they sign in again (through the owner's browser, as password sign-in may be

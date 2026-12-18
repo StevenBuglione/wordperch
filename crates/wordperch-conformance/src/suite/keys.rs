@@ -85,7 +85,7 @@ fn admin_keys(cx: &Context<'_>) -> anyhow::Result<()> {
     ] {
         refused(&cx.client.post(owner, ADMIN, &bad)?, 422, "invalid_api_key")?;
     }
-    // Kotlin answers an unknown field with 400 `invalid_api_key`, which the contract doesn't declare, so it isn't
+    // The server answers an unknown field with 400 `invalid_api_key`, which the contract doesn't declare, so it isn't
     // sent here.
     let (id, secret) = created(&cx.client.post(owner, ADMIN, &script)?.expect(201)?)?;
     let list = cx.client.get(owner, ADMIN)?.expect(200)?;

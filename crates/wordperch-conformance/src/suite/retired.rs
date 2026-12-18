@@ -1,5 +1,5 @@
 //! Operations retired in M10 (#270, slices S5f and S5h): the local model's status and its study prompt and queued
-//! study jobs (#271), the voice-bookmark lab and presenting on a display. Neither server has their routes any more,
+//! study jobs (#271), the voice-bookmark lab and presenting on a display. The server no longer has their routes,
 //! so each gets the framework's reply (see [`super::fallback`]), which frozen clients take as an error. None of them is
 //! in the contract, so they are compared but not judged ([`crate::client::Client::unlisted`]).
 //!
@@ -94,8 +94,8 @@ fn retired(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// A row as Kotlin wrote it when a reader's phone presented a note on their TV, then the TV removed, which takes the
-/// row with it.
+/// A row as an older release wrote it when a reader's phone presented a note on their TV, then the TV removed,
+/// which takes the row with it.
 fn stored_presentation(cx: &Context<'_>) -> anyhow::Result<()> {
     let (other, tv, device) = tv(cx)?;
     let db = Connection::open_with_flags(&cx.server.database, OpenFlags::SQLITE_OPEN_READ_WRITE)?;

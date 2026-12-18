@@ -1,4 +1,4 @@
-//! Scripts' API keys on every route a key may call (Kotlin `ApiRoutes`), checked before the route runs: a reader's
+//! Scripts' API keys on every route a key may call, checked before the route runs: a reader's
 //! key and the owner's, each allowed where its scopes reach and refused elsewhere, every use in its log (M10 slice
 //! 3a). A reader's key in the reader cookie acts as its reader.
 

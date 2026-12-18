@@ -1,5 +1,4 @@
-//! Reporting reading and shared reading (Kotlin `EvidenceWriter` and `reading/SharedReading.kt`, behind
-//! `ReadingRoutes.kt` and `DisplayRoutes.kt`): a device's writer lease on the reader's reading, its numbered batches
+//! Reporting reading and shared reading (the reading and display routes): a device's writer lease on the reader's reading, its numbered batches
 //! with their dwell, replays and conflicts, and its release; a shared reading the browser starts on its TV, read and
 //! commanded from both sides, handed over and back, and stopped. Each refusal is asked in the order the server checks.
 //!

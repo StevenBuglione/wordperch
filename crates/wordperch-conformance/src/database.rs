@@ -105,11 +105,7 @@ pub fn compare(first: &Dump, second: &Dump, ids_a: &mut Ids, ids_b: &mut Ids, li
         let rows = |rows: &[Map<String, Value>], ids: &mut Ids| {
             let mut out: Vec<String> = rows
                 .iter()
-                .map(|r| {
-                    let mut r = r.clone();
-                    crate::compare::pdf_row(table, &mut r);
-                    normalize(&Value::Object(r), None, ids).to_string()
-                })
+                .map(|r| normalize(&Value::Object(r.clone()), None, ids).to_string())
                 .collect();
             out.sort();
             out

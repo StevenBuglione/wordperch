@@ -20,7 +20,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     }]
 }
 
-/// Run last. A paired TV's pairing row stays for Kotlin's two-minute replay window and goes when the next TV asks to
+/// Run last. A paired TV's pairing row stays for its two-minute replay window and goes when the next TV asks to
 /// pair after it; whether a late one has gone by the end would depend on each server's pace. Once the window of the
 /// last pairing has passed, a TV asks and gives up, so both servers clear every pairing that has ended.
 pub(super) fn cleared_scenario() -> Scenario {

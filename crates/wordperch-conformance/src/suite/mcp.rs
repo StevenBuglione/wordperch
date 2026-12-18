@@ -196,7 +196,7 @@ fn protocol(cx: &Context<'_>) -> anyhow::Result<()> {
     ] {
         cx.client.mcp(Some(&reader), &message, &[])?.expect(200)?;
     }
-    // Bodies refused, and bodies kotlinx reads in its own way (the server answers those as Kotlin did).
+    // Bodies refused, and bodies the lenient JSON reader reads in its own way.
     for message in [
         "{nope",
         "[]",

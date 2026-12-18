@@ -1,5 +1,5 @@
-//! Study work a reader keeps (Kotlin `study/StudyRoutes.kt`), the owner's local model and its grants, and the
-//! passwords a reader makes for other reading apps (`library/ReadingApps.kt`).
+//! Study work a reader keeps, the owner's local model and its grants, and the passwords a reader makes for other
+//! reading apps.
 //!
 //! The install holds the study rows `tests/integration/serve.py` seeds (`study_rows`) in the first section of the
 //! reader's book: questions 1 to 3 finished, 1 and 2 kept as notes, 4 queued and 5 stopped mid-run, which the start-up
@@ -165,7 +165,7 @@ fn study_notes(cx: &Context<'_>) -> anyhow::Result<()> {
         "study_job_not_found",
     )?;
     coded(&cx.client.post_raw(cx.reader(), &base, "text/plain", b"{}")?, 415)?;
-    // A body Kotlin's reader refuses is a 400 with the route's code.
+    // A body the route's reader refuses is a 400 with the route's code.
     refused(
         &cx.client
             .post(cx.reader(), &base, &json!({"jobId": job(1), "more": 1}))?,

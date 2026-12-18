@@ -1,6 +1,6 @@
 """A stand-in for OpenRouter (#268), for comparing servers offline. It answers the JSON calls WordPerch's server makes
-itself, ported from services/server/src/test/kotlin/wordperch/server/StandInRouter.kt; completions are never sent by
-the server (OpenCode sends them from its sandbox), so they aren't here. Every key is synthetic.
+itself; completions are never sent by the server (OpenCode sends them from its sandbox), so they aren't here. Every
+key is synthetic.
 
 It is served by tests/integration/receivers.py on its loopback listener under /openrouter/, and a server is pointed at
 it with WORDPERCH_OPENROUTER_BASE and WORDPERCH_OPENROUTER_MODELS_URL (Receivers.env()). Without a queued answer:

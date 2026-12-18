@@ -3,10 +3,10 @@
     python3 tests/integration/upgrade_restore.py <previous-image> <candidate-image>
     python3 tests/integration/upgrade_restore.py --build
 
---build makes both with tests/integration/server_image.py and removes them afterwards (#270, M10 slice S7): the
-previous image is the Kotlin server alone, built from the commit before the newest migration (which must be no newer
-than the archived Kotlin server, kotlin_server_archive.py), and the candidate is this checkout's server
-WORDPERCH_TEST_SERVER names (Rust by default), which must migrate the older database itself.
+--build makes both with tests/integration/server_image.py and removes them afterwards (#270): the previous image is
+the server built from the commit before the newest migration, and the candidate is this checkout's server, which must
+migrate the older database itself. The commit before the newest migration must have a server image
+(`.#wordperch-image`); until a migration lands after the image did, supply the two images yourself.
 """
 import json
 from pathlib import Path
@@ -116,19 +116,15 @@ def built():
     """Builds the previous and candidate images, runs the check on them and removes them."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import server_image  # noqa: E402
-    import kotlin_server_archive  # noqa: E402
     root = server_image.ROOT
     script = max((root / 'crates/wordperch-store/migrations').glob('V*.sql'),
                  key=lambda p: int(p.name[1:].split('_')[0]))
-    # The commit that added the newest migration, followed across the move out of services/server (M10 S9).
+    # The commit that added the newest migration, followed across renames.
     newest = subprocess.check_output(['git', 'log', '--follow', '--diff-filter=A', '--format=%H', '--', script],
                                      cwd=root, text=True).split()[-1]
-    if subprocess.run(['git', 'merge-base', '--is-ancestor', newest, kotlin_server_archive.KOTLIN_SERVER],
-                      cwd=root).returncode:
-        sys.exit(f'{script.name} is newer than the archived Kotlin server: the previous image must be a Rust one.')
     images = []
     try:
-        images.append(server_image.build('kotlin', revision=newest + '^'))
+        images.append(server_image.build(revision=newest + '^'))
         images.append(server_image.build())
         main(*images)
     finally:

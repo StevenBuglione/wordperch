@@ -1,11 +1,10 @@
-//! What the server reads from a request that doesn't parse plainly (#270, M10 slice S3c): a JSON body as
-//! kotlinx.serialization reads it (its leniency, a key given twice, text that isn't UTF-8), a query string as Ktor
-//! decodes it on Netty, headers as ISO-8859-1, an MCP body as `parseToJsonElement` reads it, a metadata bundle as the
-//! JDK's `ZipInputStream` walks it, and a slot of the sign-in wall written in another script's digits.
+//! What the server reads from a request that doesn't parse plainly (#270): a JSON body by the lenient JSON reader
+//! (its leniency, a key given twice, text that isn't UTF-8), a query string as Netty's `QueryStringDecoder` decodes
+//! it, headers as ISO-8859-1, an MCP body as a lenient JSON element, a metadata bundle as Java's `ZipInputStream`
+//! walks it, and a slot of the sign-in wall written in another script's digits.
 //!
-//! The front door used to hand each of these to Kotlin; it now answers them itself, so a comparison checks Rust's
-//! replies byte for byte against Kotlin's. Replies the contract doesn't declare (Ktor's plain-text 400 and 500, an MCP
-//! reply whose `id` is a bare word) are compared but not judged ([`crate::client::Client::unlisted`]).
+//! A comparison checks the replies byte for byte. Replies the contract doesn't declare (the plain-text 400 and 500,
+//! an MCP reply whose `id` is a bare word) are compared but not judged ([`crate::client::Client::unlisted`]).
 
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
@@ -19,11 +18,11 @@ const KEY: &str = "5ef03c00-0000-4000-8000-000000000001";
 pub(super) fn scenarios() -> Vec<Scenario> {
     vec![
         Scenario {
-            name: "a JSON body is read as kotlinx reads it",
+            name: "a JSON body is read leniently",
             run: bodies,
         },
         Scenario {
-            name: "a query is decoded as Ktor decodes it",
+            name: "a query is decoded strictly",
             run: queries,
         },
         Scenario {
@@ -31,7 +30,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: headers,
         },
         Scenario {
-            name: "an MCP body is read as kotlinx reads it",
+            name: "an MCP body is read leniently",
             run: mcp,
         },
         Scenario {
@@ -58,7 +57,7 @@ fn bodies(cx: &Context<'_>) -> anyhow::Result<()> {
     let who = As::Cookie(&other);
     let goals = "/api/v2/me/stats/goals";
     let put = Method::PUT;
-    // kotlinx refuses these: a fraction for an `Int`, a key it doesn't know, a second copy of a key that isn't the
+    // The reader refuses these: a fraction for an `Int`, a key it doesn't know, a second copy of a key that isn't the
     // member's type, a trailing comma, an unquoted word, a top-level array.
     for body in [
         r#"{"revision":0,"booksPerYear":1.5}"#,
@@ -82,7 +81,7 @@ fn bodies(cx: &Context<'_>) -> anyhow::Result<()> {
         let reply = json_body(cx, who, &put, goals, body.as_bytes())?;
         ensure!(reply.status != 400, "{body}: refused as {}", reply.status);
     }
-    // Text that isn't UTF-8 throws out of Kotlin's reader: Ktor's 500, with the decoder's message.
+    // Text that isn't UTF-8 fails the reader: the bare 500, with the decoder's message.
     for body in [&b"{\"revision\":\"\xff\"}"[..], b"{\"revision\":\"\xe2\x82\"}"] {
         let reply = cx
             .client
@@ -93,7 +92,7 @@ fn bodies(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 fn queries(cx: &Context<'_>) -> anyhow::Result<()> {
-    // A query Netty can't decode fails any route that matches, before anything else is asked: Ktor's plain 400.
+    // A query that doesn't decode fails any route that matches, before anything else is asked: the plain 400.
     for (who, target) in [
         (As::Nobody, "/api/v2/me?x=%zz"),
         (As::Nobody, "/health/live?%"),
@@ -203,13 +202,13 @@ fn mcp(cx: &Context<'_>) -> anyhow::Result<()> {
         r#"{"jsonrpc":2.0,"id":1,"method":"ping"}"#.to_owned(),
         r#"{"jsonrpc":"2.0","id":1,"method":"ping",}"#.to_owned(),
         r#"[{"jsonrpc":"2.0","id":1,"method":"ping"}]x"#.to_owned(),
-        // A literal is written back as kotlinx writes one: `1E2` as a `Double`; one that isn't finite throws.
+        // A literal is written back as a `Double`, `1E2` included; one that isn't finite throws.
         r#"{"jsonrpc":"2.0","id":1E2,"method":"ping"}"#.to_owned(),
         r#"{"jsonrpc":"2.0","id":1e400,"method":"ping"}"#.to_owned(),
         r#"{"jsonrpc":"2.0","id":NaN}"#.to_owned(),
         r#"{"jsonrpc":"1.0","id":-Infinity}"#.to_owned(),
         r#"{"jsonrpc":"2.0","id":1e999,"method":"tools/call","params":{"name":"get_study_cards"}}"#.to_owned(),
-        // Numbers and flags as kotlinx reads a literal: an exponent, `1e` (one), a fraction, `TRUE`, `falſe`.
+        // Numbers and flags as the lenient reader reads a literal: an exponent, `1e` (one), a fraction, `TRUE`, `falſe`.
         call(r#"{"limit":1e1}"#),
         call(r#"{"limit":1e}"#),
         call(r#"{"limit":10e-1}"#),
@@ -306,7 +305,7 @@ fn walks() -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
         described(&[0x0807_4b50, crc, plen, size]),
         described(&[crc, plen, size, 0]),
         [entry(0, 0, (7, 3, 0), b"a", b""), stored.clone()].concat(),
-        // kotlinx reads a quoted number, and every copy of a key, keeping the last.
+        // The lenient reader reads a quoted number, and every copy of a key, keeping the last.
         lenient(r#""quoteStart":"0""#),
         lenient(r#""quoteStart":1,"quoteStart":0"#),
     ];

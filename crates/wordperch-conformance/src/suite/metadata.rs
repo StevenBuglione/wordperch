@@ -1,4 +1,4 @@
-//! A reader's metadata work and an edition's fields (Kotlin `metadata/MetadataRoutes.kt`): batches, jobs and
+//! A reader's metadata work and an edition's fields: batches, jobs and
 //! schedules, the fields readers add and their bundles, and the owner's view of every job and of who curates.
 //!
 //! The install holds the rows `tests/integration/serve.py` seeds (`metadata_rows`): batch 1 with jobs 10 to 13 (job 13
@@ -188,9 +188,9 @@ fn schedules(cx: &Context<'_>) -> anyhow::Result<()> {
         403,
         "curator_grant_required",
     )?;
-    // A paused schedule keeps its next run, written in the new zone: one `ZoneId.of` refuses fails as Kotlin's
-    // exception does, with nothing changed; a region's writes it in that zone.
-    // Kotlin's unhandled exception is a 500 the contract leaves out, so it is compared but not judged.
+    // A paused schedule keeps its next run, written in the new zone: one `ZoneId.of` refuses fails with the bare
+    // 500 and the exception's message, with nothing changed; a region's writes it in that zone.
+    // That 500 is a reply the contract leaves out, so it is compared but not judged.
     for zone in ["Mars/Olympus", "+25:00", "Europe/Paris "] {
         let body = json!({"etag": etag, "zoneId": zone});
         cx.client
@@ -269,7 +269,7 @@ fn creating(cx: &Context<'_>) -> anyhow::Result<()> {
         400,
         "invalid_metadata_schedule",
     )?;
-    // kotlinx's own reading: no comma between members, a quoted boolean in capitals, a member named twice.
+    // The lenient JSON reader's own reading: no comma between members, a quoted boolean in capitals, a member named twice.
     let quirky = br#"{"operationId":"5ef05800-0000-4000-8000-000000000004" "items":[],"remoteConsent":"TRUE","providerId":null,"providerId":"p"}"#;
     refused(
         &cx.client.post_raw(cx.reader(), batches, "application/json", quirky)?,

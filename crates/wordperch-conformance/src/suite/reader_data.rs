@@ -29,7 +29,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: import_refusals,
         },
         Scenario {
-            name: "an import reads odd text and ZIPs as Kotlin does",
+            name: "an import reads odd text and ZIPs leniently",
             run: import_oddities,
         },
         Scenario {
@@ -132,8 +132,8 @@ fn import_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Text kotlinx reads its own way with `ignoreUnknownKeys`, and ZIPs the JDK's `ZipInputStream` throws on (Kotlin's
-/// 500 carries the exception's message, or nothing). Nothing here writes: each archive read is empty.
+/// Text the lenient JSON reader reads its own way, unknown keys ignored, and ZIPs Java's `ZipInputStream` throws on
+/// (the bare 500 carries the exception's message, or nothing). Nothing here writes: each archive read is empty.
 fn import_oddities(cx: &Context<'_>) -> anyhow::Result<()> {
     let texts: [(&[u8], u16); 11] = [
         (br#"{"version":"1"}"#, 200),
@@ -193,7 +193,7 @@ fn import_oddities(cx: &Context<'_>) -> anyhow::Result<()> {
     ];
     for (zip, status) in zips {
         if status == 500 {
-            // Kotlin's uncaught exception: a 500 the contract doesn't declare, compared but not judged by it.
+            // The bare 500: a reply the contract doesn't declare, compared but not judged by it.
             cx.client
                 .thrown(Method::POST, cx.reader(), IMPORT, Payload::Raw("application/zip", &zip))?
                 .expect(status)?;

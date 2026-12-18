@@ -119,7 +119,7 @@ fn server_settings(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// What `GET /me/ai` offers the reader: Kotlin's routes, rebuilt when the settings change.
+/// What `GET /me/ai` offers the reader: the server's routes, rebuilt when the settings change.
 fn offered(cx: &Context<'_>) -> anyhow::Result<Value> {
     Ok(cx
         .client

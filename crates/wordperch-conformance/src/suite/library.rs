@@ -66,7 +66,8 @@ fn elsewhere(cx: &Context<'_>) -> String {
 }
 
 /// The refusals the three routes share once the body is read: an address too long and a key of the wrong shape (422
-/// `invalid_library_configuration`), then an address Kotlin's parser refuses.
+/// `invalid_library_configuration`), then an address that isn't a plain Kavita origin
+/// (`invalid_kavita_origin`).
 fn shape_refusals(cx: &Context<'_>, path: &str) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let post = |body: Value| cx.client.post(As::Cookie(&owner), path, &body);
@@ -179,8 +180,8 @@ fn sign_in(cx: &Context<'_>) -> anyhow::Result<String> {
     cookie(&signed, "wordperch-reader")
 }
 
-/// Reads that need the library the server serves (once Kotlin's alone): once the reader's shelf is indexed, their Home.
-fn kotlin_reads(cx: &Context<'_>, reader: &str) -> anyhow::Result<()> {
+/// Reads that need the library the server serves: once the reader's shelf is indexed, their Home.
+fn library_reads(cx: &Context<'_>, reader: &str) -> anyhow::Result<()> {
     let deadline = Instant::now() + Duration::from_secs(30);
     cx.client.wait_for(As::Cookie(reader), "/api/v2/books", 30, |reply| {
         reply.status != 200 || reply.body.as_ref().is_some_and(|b| !b["counts"].is_null()) || Instant::now() > deadline
@@ -234,7 +235,7 @@ fn connect_fresh(cx: &Context<'_>) -> anyhow::Result<()> {
     ensure!(connected.json()? == &expected, "{}", connected.json()?);
     ensure!(library_configured(cx)?, "the connected library isn't served");
     let reader = sign_in(cx)?;
-    kotlin_reads(cx, &reader)?;
+    library_reads(cx, &reader)?;
     empty_wall(cx)?;
     let setup = cx.client.get(As::Cookie(&owner), "/api/v2/admin/setup")?.expect(200)?;
     ensure!(setup.json()?["found"] == expected["found"], "{}", setup.json()?);
@@ -272,7 +273,7 @@ fn replace(cx: &Context<'_>) -> anyhow::Result<()> {
     );
     // The reader comes back through the new source, and the server serves it.
     let reader = sign_in(cx)?;
-    kotlin_reads(cx, &reader)?;
+    library_reads(cx, &reader)?;
     empty_wall(cx)?;
     refused(
         &post(CONNECT, configuration(&cx.descriptor.kavita, ADMIN))?,

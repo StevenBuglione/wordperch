@@ -1,11 +1,9 @@
 //! The plugin scenarios (#269, M9): installed plugins, registries, readers' choices, endpoints, views, suggestions and
 //! reading providers.
 //!
-//! A scenario that installs a plugin uses its twin fixtures: the JAR on the archived Kotlin server and the WebAssembly
-//! component on the Rust server ([`crate::suite::Context::plugin_package`]), written from one behaviour table. The
-//! comparison masks only what the two packages legitimately change ([`crate::compare::plugin_package`]); any other
-//! difference is a failure. Every scenario removes what it installed with its data, so the databases end alike.
-//! Greeter's `slow` endpoint is never called: its timing is the only behaviour the twins don't share.
+//! A scenario that installs a plugin uses its fixture's WebAssembly component
+//! ([`crate::suite::Context::plugin_package`]). Every scenario removes what it installed with its data, so the
+//! databases end alike. Greeter's `slow` endpoint is never called, as its timing would make two runs differ.
 
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
@@ -15,9 +13,6 @@ use super::annotations::pair_tv;
 use super::settings::body_refusals;
 use super::{Context, Scenario, coded, refused};
 use crate::client::{As, NO_ORIGIN, Payload, Reply};
-
-/// The start of every plugin scenario's name, which turns the plugin masks on for it.
-pub const PLUGIN: &str = "a plugin";
 
 pub(super) const ADMIN: &str = "/api/v2/admin/plugins";
 const REGISTRIES: &str = "/api/v2/admin/plugin-registries";

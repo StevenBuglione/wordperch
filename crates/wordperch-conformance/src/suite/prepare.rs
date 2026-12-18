@@ -6,10 +6,8 @@
 //! The stand-in's `POST /stand-in/download` chooses what downloading the book gives; each scenario puts the EPUB
 //! back however it ends. They run late, as they leave the book with more editions than the other scenarios expect.
 //! A server reuses the file it verified for an hour and checks it behind the reader's back, so after each switch
-//! [`settle`] opens the book, unrecorded, until the server has noticed the new file. Where the Rust server reads a
-//! PDF as `wp-pdf-text-2` and the archived Kotlin one as `wp-pdf-text-1`, the comparison masks only what that changes
-//! (`compare::pdf_text`), in the scenarios named [`PDF`]. A comic's drawn pages differ only in their JPEG bytes
-//! (`compare::comic_page`), in the scenarios named [`COMIC`].
+//! [`settle`] opens the book, unrecorded, until the server has noticed the new file. The server reads a PDF's text as
+//! `wp-pdf-text-2`.
 
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
@@ -18,11 +16,6 @@ use serde_json::{Value, json};
 use super::annotations::pair_tv;
 use super::{Context, Scenario, coded, refused, text};
 use crate::client::{As, NO_ORIGIN, Reply};
-
-/// The name every PDF scenario starts with: the comparison's PDF masks apply to these only.
-pub const PDF: &str = "a PDF";
-/// The name every comic scenario starts with: the comparison's comic mask applies to these only.
-pub const COMIC: &str = "a comic";
 
 pub(super) fn scenarios() -> Vec<Scenario> {
     vec![
@@ -88,7 +81,7 @@ fn switch(kavita: &str, mode: &str) -> anyhow::Result<()> {
 }
 
 /// Opens the book without recording until it is prepared as `version` (a text version, the file's digest, or `pdf`
-/// for either PDF version): the server's verified copy of the previous file is dropped by its check behind the
+/// for a PDF's text version): the server's verified copy of the previous file is dropped by its check behind the
 /// reader's back.
 fn settle(cx: &Context<'_>, version: &str) -> anyhow::Result<()> {
     let quiet = cx.client.unrecorded()?;
@@ -129,11 +122,6 @@ fn prepare(cx: &Context<'_>) -> anyhow::Result<Reply> {
         None,
         &[],
     )
-}
-
-/// Whether this is the Rust server.
-fn front_door(cx: &Context<'_>) -> bool {
-    cx.server.kind == "rust"
 }
 
 fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
@@ -196,14 +184,9 @@ fn pdf(cx: &Context<'_>) -> anyhow::Result<()> {
     );
     ensure!(text(copy, "layout")? == "pdf", "a text PDF reads in its layout: {copy}");
     let version = text(copy, "textVersion")?;
-    let expected = if front_door(cx) {
-        "wp-pdf-text-2"
-    } else {
-        "wp-pdf-text-1"
-    };
     ensure!(
-        version == expected,
-        "{} prepared {version}, not {expected}",
+        version == "wp-pdf-text-2",
+        "{} prepared {version}, not wp-pdf-text-2",
         cx.server.name
     );
     pdf_pages(cx, &edition, &tv)?;

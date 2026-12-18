@@ -1,4 +1,4 @@
-"""Verify study shortcuts against a temporary Kotlin server and a synthetic library."""
+"""Verify study shortcuts against a temporary server and a synthetic library."""
 import argparse
 from contextlib import closing, contextmanager
 import json

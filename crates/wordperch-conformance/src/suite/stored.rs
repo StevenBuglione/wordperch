@@ -1,6 +1,5 @@
-//! A prepared edition's stored text (Kotlin `ReadingRoutes.kt` `manifest` and `blocks`, `CatalogRoutes.kt`
-//! `publication`, `DisplayRoutes.kt` `section`): the blocks, one block's text, the book's metadata and its export,
-//! and a section's text for a TV. Each refusal is asked in the order the server checks, and the export's download
+//! A prepared edition's stored text (`manifest`, `blocks`, `publication` and a TV's `section`): the blocks, one
+//! block's text, the book's metadata and its export, and a section's text for a TV. Each refusal is asked in the order the server checks, and the export's download
 //! permission once the owner turns downloads off for the reader (handed back to the provider's groups at the end).
 //!
 //! It pairs the TV the display word scenarios use ([`super::tv`]), which the last of them removes.

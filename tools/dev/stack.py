@@ -10,8 +10,7 @@ Devices reach it through `adb reverse` or an SSH tunnel, so their requests come 
   python3 -I tools/dev/stack.py --flutter  # runs until Ctrl-C, then removes everything
 
 The stack only serves the verified Flutter reader. The server is the one WORDPERCH_TEST_SERVER names
-(tests/integration/servers.py): the Rust server at WORDPERCH_RUST_SERVER by default. The archived Kotlin server
-(`kotlin`) reads only JAR plugins, so it starts without Open Library.
+(tests/integration/servers.py): the Rust server at WORDPERCH_RUST_SERVER.
 
 With WORDPERCH_DEV_KAVITA=<origin> it starts only the server, for a Kavita you already run. The owner
 claims the server with the code in .dev-stack/claim.code, then connects that Kavita on the owner page
@@ -42,7 +41,7 @@ from zipfile import ZIP_STORED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests" / "integration"))
 import kavita_contract as fixture  # noqa: E402
-from servers import installed_server, server_kind  # noqa: E402
+from servers import installed_server  # noqa: E402
 
 # A second stack can run beside the first with its own port and state, e.g. WORDPERCH_DEV_STATE=.dev-stack-sample.
 STATE = ROOT / os.environ.get("WORDPERCH_DEV_STATE", ".dev-stack")
@@ -358,10 +357,8 @@ def sample(executable, web, state):
         (state / "owner.cookie").write_text(owner)
         os.chmod(state / "owner.cookie", 0o600)
 
-        # The plugin goes in by copying it to the plugins directory, then the owner approves it. The archived Kotlin
-        # server reads only JARs, so it runs without it.
-        if server_kind() != "kotlin":
-            install_open_library(wp, owner, state)
+        # The plugin goes in by copying it to the plugins directory, then the owner approves it.
+        install_open_library(wp, owner, state)
 
         info = {"server": f"http://127.0.0.1:{PORT}", "kavita": api.origin, "readerKeyFile": str(state / "reader.key"),
                 "ownerCookieFile": str(state / "owner.cookie"), "books": [s[0] for s in SAMPLES]}

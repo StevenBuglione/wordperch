@@ -1,13 +1,12 @@
 //! A book's cover and the sign-in wall: covers as the reader and their paired TV see them, each refusal in the
-//! server's order, then the wall filling with the covers readers open, whichever server served them, and the owner
-//! turning it off and on.
+//! server's order, then the wall filling with the covers readers open, and the owner turning it off and on.
 //!
 //! The Archive reader opens the covers: the Kavita stand-in gives some of the Archive's one-book series a JPEG, a GIF,
 //! a WebP with a parameter on its type, an image of exactly 2 MiB, and covers Kavita lacks (404), refuses (403),
 //! serves as SVG, oversized or empty, or fails on (500); every other cover is a small synthetic PNG named after its
 //! book. A cover's bytes are compared whole (length and hash) between the servers, and so are the wall's.
 //!
-//! **One wall.** A request with an `Authorization` header that isn't an API key (once handed to Kotlin) is answered
+//! **One wall.** A request with an `Authorization` header that isn't an API key is answered
 //! like any other: the server ignores the header and puts the cover on the wall. So does a borrowed book's cover.
 //! Admin's count of the wall's covers must match what the wall lists at once.
 
@@ -24,8 +23,8 @@ use crate::client::{As, Reply};
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 const WALL: &str = "/api/v2/showcase";
-/// An `Authorization` that is no API key, which the server ignores (it once sent such a request to Kotlin).
-const KOTLIN: (&str, &str) = ("Authorization", "Bearer for-kotlin");
+/// An `Authorization` that is no API key, which the server ignores.
+const NOT_A_KEY: (&str, &str) = ("Authorization", "Bearer not-an-api-key");
 
 /// The Archive's books the scenarios open, by title, with what the stand-in serves for each.
 const OPENED: [(&str, &str); 5] = [
@@ -53,7 +52,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: wall,
         },
         Scenario {
-            name: "covers Kotlin serves go on the wall too",
+            name: "covers asked for with an Authorization that is no API key go on the wall too",
             run: forwarded,
         },
         Scenario {
@@ -108,20 +107,20 @@ fn listed(reply: &Reply) -> anyhow::Result<Vec<String>> {
         .collect()
 }
 
-/// The wall as Rust and Kotlin list it: the same covers, which are `expected` slots.
+/// The wall as it is listed with and without [`NOT_A_KEY`]: the same covers, which are `expected` slots.
 fn wall_is(cx: &Context<'_>, expected: usize) -> anyhow::Result<Vec<String>> {
-    let rust = cx.client.get(As::Nobody, WALL)?.expect(200)?;
-    let kotlin = cx
+    let plain = cx.client.get(As::Nobody, WALL)?.expect(200)?;
+    let keyed = cx
         .client
-        .send(Method::GET, As::Nobody, WALL, None, &[KOTLIN])?
+        .send(Method::GET, As::Nobody, WALL, None, &[NOT_A_KEY])?
         .expect(200)?;
-    ensure!(rust.json()? == kotlin.json()?, "{} vs {}", rust.json()?, kotlin.json()?);
+    ensure!(plain.json()? == keyed.json()?, "{} vs {}", plain.json()?, keyed.json()?);
     ensure!(
-        rust.header_values("cache-control") == ["no-store"],
+        plain.header_values("cache-control") == ["no-store"],
         "{:?}",
-        rust.header_values("cache-control")
+        plain.header_values("cache-control")
     );
-    let covers = listed(&rust)?;
+    let covers = listed(&plain)?;
     let slots: Vec<String> = (0..expected).map(|n| format!("showcase/{n}")).collect();
     ensure!(covers == slots, "the wall lists {covers:?}, not {expected} slots");
     counted(cx, expected)?;
@@ -223,12 +222,12 @@ fn wall(cx: &Context<'_>) -> anyhow::Result<()> {
             .get(As::Cookie(&other), &cover_path("/api/v2", book(&books, title)?))?
             .expect(200)?;
         let path = format!("/api/v2/{slot}");
-        let rust = cx.client.get(As::Nobody, &path)?.expect(200)?;
-        let kotlin = cx
+        let plain = cx.client.get(As::Nobody, &path)?.expect(200)?;
+        let keyed = cx
             .client
-            .send(Method::GET, As::Nobody, &path, None, &[KOTLIN])?
+            .send(Method::GET, As::Nobody, &path, None, &[NOT_A_KEY])?
             .expect(200)?;
-        for shown in [&rust, &kotlin] {
+        for shown in [&plain, &keyed] {
             ensure!(shown.raw == cover.raw, "{slot} doesn't hold {title}'s cover");
             ensure!(
                 shown.header_values("content-type") == [kind],
@@ -263,7 +262,7 @@ fn forwarded(cx: &Context<'_>) -> anyhow::Result<()> {
     let path = cover_path("/api/v2", book(&books, "Harbour Lights 2")?);
     let served = cx
         .client
-        .send(Method::GET, As::Cookie(&other), &path, None, &[KOTLIN])?
+        .send(Method::GET, As::Cookie(&other), &path, None, &[NOT_A_KEY])?
         .expect(200)?;
     let covers = wall_is(cx, OPENED.len() + 1)?;
     let last = format!("/api/v2/{}", covers.last().context("an empty wall")?);
@@ -325,16 +324,16 @@ fn switched(cx: &Context<'_>) -> anyhow::Result<()> {
     wall_setting(cx, false)?;
     let off = cx.client.get(As::Nobody, WALL)?.expect(200)?;
     ensure!(listed(&off)?.is_empty(), "{}", off.json()?);
-    let kotlin = cx
+    let keyed = cx
         .client
-        .send(Method::GET, As::Nobody, WALL, None, &[KOTLIN])?
+        .send(Method::GET, As::Nobody, WALL, None, &[NOT_A_KEY])?
         .expect(200)?;
-    ensure!(off.json()? == kotlin.json()?, "{} vs {}", off.json()?, kotlin.json()?);
+    ensure!(off.json()? == keyed.json()?, "{} vs {}", off.json()?, keyed.json()?);
     counted(cx, before)?;
     refused(&cx.client.get(As::Nobody, &format!("{WALL}/0"))?, 404, "book_not_found")?;
     refused(
         &cx.client
-            .send(Method::GET, As::Nobody, &format!("{WALL}/0"), None, &[KOTLIN])?,
+            .send(Method::GET, As::Nobody, &format!("{WALL}/0"), None, &[NOT_A_KEY])?,
         404,
         "book_not_found",
     )?;
@@ -342,7 +341,7 @@ fn switched(cx: &Context<'_>) -> anyhow::Result<()> {
     let amber = cover_path("/api/v2", book(&books, "Amber Road 1")?);
     cx.client.get(As::Cookie(&other), &amber)?.expect(200)?;
     cx.client
-        .send(Method::GET, As::Cookie(&other), &amber, None, &[KOTLIN])?
+        .send(Method::GET, As::Cookie(&other), &amber, None, &[NOT_A_KEY])?
         .expect(200)?;
     wall_setting(cx, true)?;
     wall_is(cx, before)?;
