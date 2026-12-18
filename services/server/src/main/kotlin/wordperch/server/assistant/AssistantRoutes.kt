@@ -122,11 +122,6 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
         call.privateResponse()
         call.respond(library.resolveReceipt(call.request.cookies[readerCookie], id, change, call.request.headers["X-WordPerch-Reader"]))
     }
-    get("/api/v2/reader/local-provider") {
-        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
-        call.privateResponse()
-        call.respond(library.localProviderStatus(call.request.cookies[readerCookie], provider))
-    }
     get("/api/v2/providers") {
         val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
         call.privateResponse()
@@ -204,41 +199,6 @@ internal fun Route.assistantRoutes(ctx: ServerContext) {
         val input = call.sourceRequest<AssistantTurnRequest>("invalid_assistant_turn", 16_384) ?: return@post
         call.privateResponse()
         call.respond(library.runAssistantTurnForReader(call.request.cookies[readerCookie], input))
-    }
-    route("/api/v2/displays/{id}/presentation") {
-        post {
-            if (!call.trustedMutation(config)) return@post
-            val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
-            val id = call.displayId()
-            val input = call.sourceRequest<PresentOnDisplayRequest>("invalid_display_request", 16_384) ?: return@post
-            call.privateResponse()
-            call.respond(library.presentOnDisplayForReader(call.request.cookies[readerCookie], input.copy(displayId = id)))
-        }
-        post("/save-draft") {
-            if (!call.trustedMutation(config)) return@post
-            val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
-            val id = call.displayId()
-            val input = call.sourceRequest<SaveDisplayDraftRequest>("invalid_display_request") ?: return@post
-            if (!uuidFormat.matches(input.operationId)) throw ReaderFailure("invalid_display_request")
-            call.privateResponse()
-            call.respond(library.saveDisplayDraftForReader(call.request.cookies[readerCookie], id, input))
-        }
-        post("/undo") {
-            if (!call.trustedMutation(config)) return@post
-            val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
-            val id = call.displayId()
-            val input = call.sourceRequest<UndoDisplayNoteRequest>("invalid_display_request") ?: return@post
-            if (!uuidFormat.matches(input.operationId)) throw ReaderFailure("invalid_display_request")
-            call.privateResponse()
-            call.respond(library.undoDisplayNoteForReader(call.request.cookies[readerCookie], id, input))
-        }
-        delete {
-            if (!call.trustedMutation(config)) return@delete
-            val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
-            library.dismissDisplayForReader(call.request.cookies[readerCookie], call.displayId())
-            call.privateResponse()
-            call.respond(HttpStatusCode.NoContent)
-        }
     }
 }
 

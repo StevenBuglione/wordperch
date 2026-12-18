@@ -10,7 +10,6 @@ Rust server still runs the packaged Kotlin server as its child, so build both fi
     tools/dev/flutter-reader                # the web reader every server serves"""
 import argparse
 from base64 import b64decode, b64encode
-from hashlib import sha256
 from io import BytesIO
 import json
 import os
@@ -434,247 +433,6 @@ class ComparisonBooks(Books):
         self.server.inferences.append((model, json.dumps(request["messages"])))
         content = json.dumps(dict(items=[dict(component="Recap", source=0, point=self.answers[model])]))
         self.send_json(dict(model=model, done=True, done_reason="stop", message=dict(role="assistant", content=content)))
-
-
-def check_study_handoff(browser, wp, reader, book, output):
-    """Start a round elsewhere. Reopening a saved recap or resuming the round must never infer."""
-    path = f"books/{book}/intelligence/"
-    plan, _ = wp.request(path + "prepare", body=dict(mode="quiz", choice="source", operationId=str(uuid4())), session=reader)
-    run = {k: plan[k] for k in ("operationId", "preparationId")}
-    stream, _ = wp.request(path + "run", body=run, session=reader, binary=True)
-    started = json.loads(stream.splitlines()[-1])
-    assert started["session"] and len(started["questions"]) == 1
-    _, peer = wp.request("auth/kavita", body={"key": "synthetic-reader"})
-    assert peer != reader
-    home = wp.request("home", session=peer)[0]
-    assert home["featured"]["id"] == book and home["featured"].get("progressPercent", 0) == 0
-    note = next(n for n in home["notes"] if n["body"].endswith("\n\n#recap"))
-    title = note["body"].removesuffix("\n\n#recap")
-    assert title in ComparisonBooks.answers.values()
-    context = browser.new_context(service_workers="block", viewport=dict(width=1194, height=834))
-    try:
-        context.route("**/*", lambda r: r.continue_() if r.request.url.startswith(wp.origin + "/") else r.abort())
-        name, value = peer.split("=", 1)
-        context.add_cookies([dict(name=name, value=value, url=wp.origin, httpOnly=True)])
-        page = context.new_page()
-        page.set_default_timeout(9500)
-        page.add_init_script('localStorage.setItem("wordperch.welcomed","1")')
-        calls, errors = [], []
-        page.on("pageerror", lambda e: errors.append(e.name))
-        page.on("request", lambda r: calls.append(r.url.split("/")[-1]) if "/intelligence/" in r.url else None)
-
-        def capture(name):
-            page.wait_for_timeout(650)
-            page.screenshot(path=output / f"handoff-{name}.png")
-
-        url = wp.origin + "/reader/#/"
-        resume = page.get_by_role("button", name="Resume quiz")
-        page.goto(url)
-        resume.wait_for()
-        capture("home")
-        page.get_by_role("button", name="Saved recap", exact=True).click(force=True)
-        page.get_by_role("heading", name=title, exact=True).wait_for()
-        page.get_by_role("button", name="Read passage").wait_for()
-        capture("recap")
-        assert not calls
-        page.get_by_role("tab", name="Home", exact=True).click(force=True)
-        resume.wait_for()
-        page.wait_for_timeout(650)
-        # Read the no-store bodies before Compose consumes the stream.
-        replies = {}
-        def observe(route):
-            response = route.fetch(max_redirects=0)
-            assert "no-store" in response.headers.get("cache-control", "")
-            replies[route.request.url.split("/")[-1]] = json.loads(response.body().splitlines()[-1])
-            route.fulfill(response=response)
-        page.route("**/intelligence/prepare", observe, times=1)
-        page.route("**/intelligence/run", observe, times=1)
-        with page.expect_response("**/intelligence/prepare") as offer, page.expect_response("**/intelligence/run") as result:
-            resume.click(force=True)
-        assert result.value.ok and offer.value.request.post_data_json["resumeOnly"]
-        assert replies["prepare"]["destination"] == "source"
-        current = replies["run"]
-        assert current["cached"] and current["session"] == started["session"] and current["questions"] == started["questions"]
-        capture("quiz")
-        page.set_viewport_size(dict(width=402, height=874))
-        capture("quiz-phone")
-        # Another device finishes after this reader has already seen the shortcut.
-        page.keyboard.press("Escape")
-        page.wait_for_url(url)
-        resume.wait_for()
-        capture("home-phone")
-        bounds = resume.bounding_box()
-        assert bounds and bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= 402, bounds
-        wp.request(f"books/{book}/study", body=dict(mode="grade", session=started["session"],
-                   picks=started["questions"][0]["correct"]), session=reader, binary=True)
-        with page.expect_response("**/intelligence/prepare") as stale:
-            resume.click(force=True)
-        assert stale.value.status == 409
-        page.get_by_text("This quiz is no longer available. No new round was started.").wait_for()
-        capture("stale")
-        page.get_by_role("button", name="Done", exact=True).click(force=True)
-        page.wait_for_url(url)
-        page.wait_for_timeout(900)
-        assert resume.count() == 0
-        assert calls == ["prepare", "run", "prepare"], calls
-        assert not errors, errors
-    finally:
-        context.close()
-    print("Study handoff passed • saved recap, same quiz, stale resume rejected")
-
-
-def synthetic_reviews(file):
-    """Fictional paired results for two pinned fixture revisions. Never use as a real benchmark."""
-    answerable = ("handoff short emoji accent dialogue negative quantity unit reason time spanish french "
-                  "correction repeated metaphor boundary promise").split()
-    skipped = "permission speaker motive cause missing-chapter destination ambiguous".split()
-    runs = []
-    for name, pin in ComparisonBooks.pins.items():
-        model_id = "local:" + sha256(f"{name}@{pin}".encode()).hexdigest()[:32]
-        fast = name == "Atlas"
-        cases = [dict(id=case, outcome="incomplete" if fast and case == "short" else "useful",
-                      coldMs=1400 if fast else 1600, warmMs=580 if fast else 880) for case in answerable]
-        cases += [dict(id=case, outcome="abstain") for case in skipped]
-        runs.append(dict(modelId=model_id, safetyFailures=0, cases=cases))
-    file.write_text(json.dumps(dict(task="explain", pack="explain-v1", cohort="a" * 64, runs=runs)))
-    return str(file)
-
-
-def check_guide(page, wp, reader, output, books):
-    page.goto(wp.origin + "/reader/#/settings/intelligence")
-    page.get_by_role("button", name="By feature").click(force=True)
-    page.get_by_role("button", name="Explain").click(force=True)
-    page.get_by_role("tab", name="Quality").click(force=True)
-    use = page.get_by_role("button", name="Use Birch", exact=True)
-    use.wait_for()
-    page.wait_for_timeout(500)
-    page.screenshot(path=str(output / "guide-quality.png"))
-    with page.expect_response(lambda r: r.request.method == "PATCH" and r.url.endswith("/me/intelligence")) as saved:
-        use.click(force=True)
-    assert saved.value.ok
-    page.get_by_role("button", name="Explain Birch").wait_for()
-    prefs, _ = wp.request("me/intelligence", session=reader)
-    birch = next(item["id"] for item in prefs["models"] if item["label"] == "Birch")
-    assert prefs["settings"]["tasks"] == {"explain": birch}
-    assert prefs["settings"].get("defaultModel", "auto") == "auto"
-    assert not books.inferences
-    page.wait_for_timeout(500)
-    page.screenshot(path=str(output / "guide-pinned.png"))
-
-
-def check_comparison(wp, reader, output, book, state, books):
-    from playwright.sync_api import sync_playwright
-    output.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(state / "wordperch.sqlite3")) as db, db:
-        [(owner,)] = db.execute("SELECT id FROM library_reader").fetchall()
-        for model, pin in ComparisonBooks.pins.items():
-            db.execute("INSERT INTO local_provider_grant(principal_id,profile,granted_at) VALUES(?,?,?)",
-                       (owner, model + "@" + pin, int(time.time())))
-    models, _ = wp.request("me/intelligence", session=reader)
-    assert len(models["models"]) == 2
-    assert sorted((r["useful"], r["warmP95Ms"]) for r in models["reviews"]) == [(16, 580), (17, 880)]
-    with sync_playwright() as play:
-        browser = play.chromium.launch(executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
-                                       args=["--disable-background-networking", "--enable-unsafe-swiftshader"])
-        context = browser.new_context(service_workers="block", viewport=dict(width=1440, height=900))
-        context.route("**/*", lambda r: r.continue_() if r.request.url.startswith(wp.origin + "/") else r.abort())
-        name, value = reader.split("=", 1)
-        context.add_cookies([dict(name=name, value=value, url=wp.origin, httpOnly=True)])
-        page = context.new_page()
-        page.add_init_script('localStorage.setItem("wordperch.welcomed","1")')
-        errors, operations = [], []
-        page.on("pageerror", lambda error: errors.append(error.name))
-        page.on("request", lambda req: operations.append(req.post_data_json)
-                if req.url.endswith("/intelligence/run") else None)
-        page.set_default_timeout(12000)
-
-        check_guide(page, wp, reader, output, books)
-
-        def shot(label):
-            page.wait_for_timeout(900)
-            page.screenshot(path=str(output / ("comparison-" + label + ".png")))
-
-        with page.expect_response(lambda r: r.url.endswith("/intelligence/prepare")) as prep, \
-                page.expect_response(lambda r: r.url.endswith("/intelligence/run")) as first:
-            page.goto(f"{wp.origin}/reader/#/ask/{book}/Recap")
-            # A recap starts with its setup (#61): nothing is prepared until Recap.
-            page.get_by_role("button", name="Recap", exact=True).click(force=True)
-        assert first.value.ok and prep.value.json()["comparisonAllowed"]
-        shot("first")
-        assert len(books.inferences) == 1
-        page.mouse.click(400, 330)
-        shot("approval")
-        assert len(books.inferences) == 1
-        with page.expect_response(lambda r: r.url.endswith("/intelligence/prepare")) as second, \
-                page.expect_response(lambda r: r.url.endswith("/intelligence/run")) as answer:
-            page.keyboard.press("Enter")
-        assert answer.value.ok and second.value.json()["compareTo"] == prep.value.json()["operationId"]
-        assert second.value.json()["model"] == "Birch"
-        attempt = second.value.request.post_data_json
-        assert all(set(op) == {"operationId", "preparationId"} for op in operations)
-        for profile, width, height in [("web", 1440, 900), ("phone", 402, 874), ("phone-landscape", 874, 402),
-                                       ("tablet", 1194, 834), ("wide", 1920, 1080)]:
-            page.set_viewport_size(dict(width=width, height=height))
-            shot(profile)
-            if profile == "phone":
-                with page.expect_response(lambda r: r.url.endswith("/intelligence/save")) as saved:
-                    page.mouse.click(216, 455)
-                assert saved.value.ok
-                body = saved.value.request.post_data_json
-                assert body["operationId"] == second.value.json()["operationId"]
-                assert set(body) == {"operationId", "block", "format"} and body["format"] == "note"
-                shot("saved")
-                page.mouse.click(54, 147)
-                shot("switched")
-                with page.expect_response(lambda r: r.url.endswith("/intelligence/save")) as earlier:
-                    page.mouse.click(216, 430)
-                assert earlier.value.ok
-                assert earlier.value.request.post_data_json["operationId"] == prep.value.json()["operationId"]
-                assert earlier.value.json()["noteId"] != saved.value.json()["noteId"]
-                restores = []
-                page.on("response", lambda response: restores.append((response.status, response.request.post_data_json))
-                        if response.url.endswith("/intelligence/restore") else None)
-                with page.expect_response(f"{wp.origin}/api/v2/books/{book}/prepare") as edition:
-                    page.mouse.click(84, 408)
-                assert edition.value.ok
-                shot("chapter")
-                page.go_back()
-                shot("resumed")
-                assert restores == [(200, op) for op in operations]
-        page.keyboard.press("Escape")
-        shot("returned")
-        assert not errors and len(operations) == 2
-        assert [model for model, _ in books.inferences] == ["Atlas", "Birch"]
-        assert books.inferences[0][1] == books.inferences[1][1]
-        assert ComparisonBooks.answers["Atlas"] not in books.inferences[1][1]
-        receipts, _ = wp.request("me/intelligence/usage", session=reader)
-        assert len(receipts) == 2 and all(r["state"] == "completed" for r in receipts)
-        check_study_handoff(browser, wp, reader, book, output)
-        assert len(books.inferences) == 2 and wp.request("me/intelligence/usage", session=reader)[0] == receipts
-        browser.close()
-    print("Comparison passed • explicit approval, identical inputs, separate receipts and notes, resize, Escape, no replay")
-    return attempt
-
-
-def check_comparison_rollback(wp, reader, book, state, books, previous):
-    """After restart both local models remain granted. Only comparison has been switched off."""
-    path = f"books/{book}/intelligence/prepare"
-    settings, _ = wp.request("me/intelligence", session=reader)
-    assert len(settings["models"]) == 2 and not settings.get("reviews")
-    assert settings["settings"]["tasks"] == {"explain": next(
-        item["id"] for item in settings["models"] if item["label"] == "Birch")}
-    primary, _ = wp.request(path, body=dict(mode="recap", operationId=str(uuid4())), session=reader)
-    assert primary["model"] == "Atlas" and not primary.get("comparisonAllowed")
-    wp.request(path, body=previous, session=reader, status=409)
-    wp.request(path, body=dict(previous, operationId=str(uuid4()), compareTo=primary["operationId"]),
-               session=reader, status=409)
-    receipts, _ = wp.request("me/intelligence/usage", session=reader)
-    assert len(receipts) == 2 and len(books.inferences) == 2
-    with closing(sqlite3.connect(state / "wordperch.sqlite3")) as db:
-        notes = db.execute("SELECT quote,body FROM reader_note WHERE book_id=? AND body LIKE '%#recap'", (book,)).fetchall()
-        assert len(notes) == 2 and len({note[0] for note in notes}) == 1
-        assert {note[1] for note in notes} == {answer + "\n\n#recap" for answer in ComparisonBooks.answers.values()}
-    print("Comparison rollback passed • previous and new attempts rejected, two notes and receipts preserved")
 
 
 def binary(tmp, project, name, root=ROOT):
@@ -1358,14 +1116,9 @@ def fixture_server(*, compare=False, flutter=True):
             books.shutdown()
 
 
-def run(screens=None, compare=False):
-    with fixture_server(compare=compare) as (tmp, books, server, base, env, wp):
-        if compare:
-            books.inferences = []
-            env["WORDPERCH_MODEL_REVIEWS"] = synthetic_reviews(tmp / "reviews.json")
-            env.update(WORDPERCH_MODEL_COMPARISON="true", WORDPERCH_LOCAL_OLLAMA_ORIGIN=env["WORDPERCH_KAVITA_URL"],
-                       WORDPERCH_LOCAL_OLLAMA_MODEL="Atlas", WORDPERCH_LOCAL_OLLAMA_DIGEST=ComparisonBooks.pins["Atlas"],
-                       WORDPERCH_LOCAL_OLLAMA_PINS=json.dumps({"Birch": ComparisonBooks.pins["Birch"]}))
+def run(screens=None):
+    # The two-model comparison mode (--compare) needed local models, retired in M10 (#271).
+    with fixture_server() as (tmp, books, server, base, env, wp):
 
         def admin(action):
             return subprocess.check_output([server, "admin", action], env=env, stderr=subprocess.DEVNULL, text=True).strip()
@@ -1375,19 +1128,6 @@ def run(screens=None, compare=False):
         process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             wait_for_server(wp, process)
-            if compare:
-                wp.request("setup/claim", body=dict(code=owner, name="Comparison"), status=201)
-                _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
-                def open_book(book):
-                    return wp.request(f"books/{book}/prepare", method="POST", session=reader)[0]
-                book = synthetic_reading(tmp / "db", open_book=open_book)
-                previous = check_comparison(wp, reader, screens, book, tmp / "db", books)
-                stop(process)
-                del env["WORDPERCH_MODEL_COMPARISON"], env["WORDPERCH_MODEL_REVIEWS"]
-                process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                wait_for_server(wp, process)
-                check_comparison_rollback(wp, reader, book, tmp / "db", books, previous)
-                return
             wp.request("setup/claim", body=dict(code=owner, name="Trial"), status=201)
             _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
             book = synthetic_reading(tmp / "db")
@@ -1410,8 +1150,5 @@ def run(screens=None, compare=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screens", type=Path, help="Run Chromium via Python Playwright and capture the Wasm UI")
-    parser.add_argument("--compare", action="store_true", help="Run the independent two-model browser fixture")
     args = parser.parse_args()
-    if args.compare and not args.screens:
-        parser.error("--compare requires --screens")
-    run(args.screens, args.compare)
+    run(args.screens)

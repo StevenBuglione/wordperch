@@ -310,19 +310,6 @@ pub struct PublicationMetadataExport {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
-pub struct QueueStudyPrompt {
-    pub href: String,
-    pub consent: bool,
-    #[wire(format = "uuid")]
-    pub operation_id: String,
-    /// UTC Unix seconds for one future generation
-    #[serde(default)]
-    #[wire(optional, nullable)]
-    pub run_at: Option<i64>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase")]
 pub struct ReadingAck {
     pub sequence: i64,
     pub end: i64,
@@ -609,13 +596,6 @@ pub struct StudyPrompt {
     pub href: String,
     pub start: i64,
     pub end: i64,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase")]
-pub struct StudyPromptRequest {
-    pub href: String,
-    pub consent: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]

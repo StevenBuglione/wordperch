@@ -2523,29 +2523,6 @@
           "422": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
-      },
-      "post": {
-        "operationId": "queueStudyJob",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/QueueStudyPrompt"}}}
-        },
-        "responses": {
-          "202": {
-            "description": "Study job state",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StudyJobStatus"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "413": {"$ref": "#/components/responses/Error"},
-          "415": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "429": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
       }
     },
     "/api/v2/editions/{edition}/study-jobs/{id}": {
@@ -2576,32 +2553,6 @@
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/editions/{edition}/study-prompt": {
-      "parameters": [{"name": "edition", "in": "path", "required": true, "schema": {"type": "string"}}],
-      "post": {
-        "operationId": "createLocalStudyPrompt",
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StudyPromptRequest"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "A study question with its source citation",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StudyPrompt"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "413": {"$ref": "#/components/responses/Error"},
-          "415": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "429": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -5422,19 +5373,6 @@
         }
       }
     },
-    "/api/v2/reader/local-provider": {
-      "get": {
-        "operationId": "localProviderStatus",
-        "responses": {
-          "200": {
-            "description": "Pinned local inference provider status",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/LocalProviderStatus"}}}
-          },
-          "401": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
     "/api/v2/books": {
       "get": {
         "operationId": "readerShelf",
@@ -5633,127 +5571,6 @@
           "503": {"$ref": "#/components/responses/Error"}
         },
         "x-wordperch-display": "postDisplayBooksIdNotes"
-      }
-    },
-    "/api/v2/books/{id}/intelligence/bookmark/prepare": {
-      "post": {
-        "operationId": "prepareVoiceBookmark",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceBookmarkStart"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "Reserve one synthetic bookmark in a loopback voice trial",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceBookmarkGrant"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "413": {"$ref": "#/components/responses/Error"},
-          "415": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/books/{id}/intelligence/bookmark/commit": {
-      "post": {
-        "operationId": "commitVoiceBookmark",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceBookmarkGrant"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "Consume the current grant once and return the saved bookmark",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderBookmark"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "413": {"$ref": "#/components/responses/Error"},
-          "415": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/books/{id}/intelligence/bookmark/receipt": {
-      "post": {
-        "operationId": "receiptVoiceBookmark",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceBookmarkGrant"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "Read the original session’s bookmark receipt without submitting a command",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderBookmark"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "413": {"$ref": "#/components/responses/Error"},
-          "415": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/books/{id}/intelligence/bookmark/undo": {
-      "post": {
-        "operationId": "undoVoiceBookmark",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceBookmarkGrant"}}}
-        },
-        "responses": {
-          "204": {
-            "description": "Remove only the verified bookmark from the active preview session. Requires an explicit tap after voice stops."
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "413": {"$ref": "#/components/responses/Error"},
-          "415": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/books/{id}/intelligence/bookmark/cancel": {
-      "post": {
-        "operationId": "cancelVoiceBookmark",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VoiceBookmarkGrant"}}}
-        },
-        "responses": {
-          "204": {"description": "Discard a pending grant and leave a completed bookmark intact"},
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "409": {"$ref": "#/components/responses/Error"},
-          "413": {"$ref": "#/components/responses/Error"},
-          "415": {"$ref": "#/components/responses/Error"},
-          "422": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
       }
     },
     "/api/v2/books/{id}/loans": {
@@ -8168,81 +7985,6 @@
         }
       }
     },
-    "/api/v2/displays/{id}/presentation": {
-      "post": {
-        "operationId": "postDisplaysIdPresentation",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PresentOnDisplayRequest"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/DisplayPresentationView"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      },
-      "delete": {
-        "operationId": "deleteDisplaysIdPresentation",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "responses": {
-          "204": {"description": "Done"},
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/displays/{id}/presentation/save-draft": {
-      "post": {
-        "operationId": "postDisplaysIdPresentationSaveDraft",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SaveDisplayDraftRequest"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StudyNote"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
-    "/api/v2/displays/{id}/presentation/undo": {
-      "post": {
-        "operationId": "postDisplaysIdPresentationUndo",
-        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
-        "requestBody": {
-          "required": true,
-          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UndoDisplayNoteRequest"}}}
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StudyNote"}}}
-          },
-          "400": {"$ref": "#/components/responses/Error"},
-          "401": {"$ref": "#/components/responses/Error"},
-          "403": {"$ref": "#/components/responses/Error"},
-          "404": {"$ref": "#/components/responses/Error"},
-          "503": {"$ref": "#/components/responses/Error"}
-        }
-      }
-    },
     "/api/v2/note-drafts": {
       "get": {
         "operationId": "getNoteDrafts",
@@ -10360,38 +10102,6 @@
         "required": ["commands"],
         "properties": {"commands": {"type": "array", "items": {"$ref": "#/components/schemas/RemoteCommand"}}}
       },
-      "DisplayPresentationView": {
-        "type": "object",
-        "required": [
-          "displayId",
-          "revision",
-          "componentKind",
-          "title",
-          "quote",
-          "href",
-          "start",
-          "end",
-          "draftText",
-          "ackRevision",
-          "updatedAt"
-        ],
-        "properties": {
-          "displayId": {"type": "string"},
-          "editionId": {"type": ["string", "null"]},
-          "revision": {"type": "integer"},
-          "componentKind": {"type": "string"},
-          "title": {"type": "string"},
-          "quote": {"type": "string"},
-          "href": {"type": "string"},
-          "start": {"type": "integer"},
-          "end": {"type": "integer"},
-          "draftText": {"type": "string"},
-          "noteId": {"type": ["string", "null"]},
-          "noteRevision": {"type": ["integer", "null"]},
-          "ackRevision": {"type": "integer"},
-          "updatedAt": {"type": "integer"}
-        }
-      },
       "DisplayProgressSave": {
         "type": "object",
         "required": ["href", "offset"],
@@ -10837,7 +10547,7 @@
           "notes": {"type": "array", "items": {"$ref": "#/components/schemas/HomeNote"}},
           "presentation": {
             "type": ["object", "null"],
-            "description": "A presentation sent to this display, for paired displays only."
+            "description": "Always null: presenting on a display was retired in M10. Kept for older TV builds."
           },
           "reading": {"type": "array", "items": {"$ref": "#/components/schemas/HomeBook"}},
           "catchUp": {"type": "array", "items": {"$ref": "#/components/schemas/CatchUp"}},
@@ -11199,17 +10909,6 @@
         "type": "object",
         "required": ["allowed"],
         "properties": {"allowed": {"type": "boolean"}, "canSchedule": {"type": ["boolean", "null"]}}
-      },
-      "LocalProviderStatus": {
-        "type": "object",
-        "required": ["enabled", "ready"],
-        "properties": {
-          "reason": {"type": ["string", "null"]},
-          "enabled": {"type": "boolean"},
-          "ready": {"type": "boolean"},
-          "model": {"type": ["string", "null"]},
-          "canSchedule": {"type": "boolean"}
-        }
       },
       "MatchBook": {
         "type": "object",
@@ -11873,27 +11572,12 @@
           }
         }
       },
-      "PresentOnDisplayRequest": {
-        "type": "object",
-        "required": ["displayId", "title"],
-        "properties": {
-          "displayId": {"type": "string"},
-          "editionId": {"type": ["string", "null"]},
-          "componentKind": {"type": "string"},
-          "title": {"type": "string"},
-          "quote": {"type": "string"},
-          "href": {"type": "string"},
-          "start": {"type": "integer"},
-          "end": {"type": "integer"},
-          "draftText": {"type": "string"}
-        }
-      },
       "ProviderDescriptor": {
         "type": "object",
         "required": ["id", "kind", "destination", "model", "profile", "ready", "tasks"],
         "properties": {
           "id": {"type": "string"},
-          "kind": {"enum": ["local_ollama", "official_codex_cli", "synthetic_fake", "plugin"]},
+          "kind": {"enum": ["official_codex_cli", "synthetic_fake", "plugin"]},
           "destination": {"enum": ["local", "remote"]},
           "model": {"type": "string"},
           "profile": {"type": "string"},
@@ -11975,16 +11659,6 @@
         }
       },
       "PushTestResult": {"type": "object", "required": ["sent"], "properties": {"sent": {"type": "boolean"}}},
-      "QueueStudyPrompt": {
-        "type": "object",
-        "required": ["href", "consent", "operationId"],
-        "properties": {
-          "href": {"type": "string"},
-          "consent": {"type": "boolean"},
-          "operationId": {"type": "string", "format": "uuid"},
-          "runAt": {"type": ["integer", "null"], "description": "UTC Unix seconds for one future generation"}
-        }
-      },
       "Reader": {
         "type": "object",
         "required": ["id", "name", "role"],
@@ -12564,11 +12238,6 @@
           "passageEnd": {"type": ["integer", "null"]},
           "updatedAt": {"type": ["integer", "null"]}
         }
-      },
-      "SaveDisplayDraftRequest": {
-        "type": "object",
-        "required": ["operationId"],
-        "properties": {"operationId": {"type": "string"}, "draftText": {"type": ["string", "null"]}}
       },
       "SavedParagraph": {
         "type": "object",
@@ -13283,11 +12952,6 @@
           "end": {"type": "integer"}
         }
       },
-      "StudyPromptRequest": {
-        "type": "object",
-        "required": ["href", "consent"],
-        "properties": {"href": {"type": "string"}, "consent": {"type": "boolean"}}
-      },
       "StudyRecord": {
         "type": "object",
         "properties": {
@@ -13434,11 +13098,6 @@
         "required": ["id", "label"],
         "properties": {"id": {"type": "string"}, "label": {"type": "string"}}
       },
-      "UndoDisplayNoteRequest": {
-        "type": "object",
-        "required": ["expectedRevision", "operationId"],
-        "properties": {"expectedRevision": {"type": "integer"}, "operationId": {"type": "string"}}
-      },
       "UpNextOrder": {
         "type": "object",
         "required": ["books"],
@@ -13536,18 +13195,6 @@
             "enum": ["codex_operator_only", "codex_voice_off", "codex_voice_unavailable", "signed_out", null]
           }
         }
-      },
-      "VoiceBookmarkGrant": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["operationId"],
-        "properties": {"operationId": {"type": "string", "format": "uuid"}}
-      },
-      "VoiceBookmarkStart": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["readerId"],
-        "properties": {"readerId": {"type": "string"}}
       },
       "VoiceCancel": {
         "type": "object",

@@ -156,8 +156,6 @@ health
       reader
         capabilities
           (method:GET) *
-        local-provider
-          (method:GET) *
       auth
         logout
           (method:POST) *
@@ -541,8 +539,6 @@ health
               (method:POST) *
             (method:POST) *
             (method:DELETE) *
-          study-prompt
-            (method:POST) *
           study-notes
             (method:GET) *
             (method:POST) *
@@ -555,7 +551,6 @@ health
                 (method:GET) *
           study-jobs
             (method:GET) *
-            (method:POST) *
             {id}
               (method:GET) *
               (method:DELETE) *
@@ -658,17 +653,6 @@ health
               (method:POST) *
             run
               (method:POST) *
-            bookmark
-              prepare
-                (method:POST) *
-              commit
-                (method:POST) *
-              receipt
-                (method:POST) *
-              cancel
-                (method:POST) *
-              undo
-                (method:POST) *
           recap-scopes
             (method:GET) *
           next-issue
@@ -697,15 +681,6 @@ health
       assistant
         turns
           (method:POST) *
-      displays
-        {id}
-          presentation
-            (method:POST) *
-            save-draft
-              (method:POST) *
-            undo
-              (method:POST) *
-            (method:DELETE) *
       note-drafts
         (method:GET) *
         {draft}

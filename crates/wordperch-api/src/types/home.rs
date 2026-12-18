@@ -67,7 +67,7 @@ pub struct Home {
     #[serde(default)]
     #[wire(
         optional,
-        schema = r#"{"type": ["object", "null"], "description": "A presentation sent to this display, for paired displays only."}"#
+        schema = r#"{"type": ["object", "null"], "description": "Always null: presenting on a display was retired in M10. Kept for older TV builds."}"#
     )]
     pub presentation: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

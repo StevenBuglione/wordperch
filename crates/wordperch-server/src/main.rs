@@ -165,7 +165,6 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         catalog_page_size: var("WORDPERCH_CATALOG_PAGE_SIZE")
             .and_then(|v| v.parse::<i32>().ok())
             .map_or(30, |n| n.clamp(1, 100).unsigned_abs()),
-        local_model: std::env::var("WORDPERCH_LOCAL_OLLAMA_MODEL").is_ok_and(|m| !m.trim().is_empty()),
         // Set once the front door makes this start's boot ID (see `serve`).
         boot: String::new(),
         push: wordperch_http::PushOptions::read(&raw, public).map_err(anyhow::Error::msg)?,
@@ -504,7 +503,6 @@ mod tests {
             admit_readers: false,
             catalog_syncs: true,
             catalog_page_size: 30,
-            local_model: false,
             boot: String::new(),
             push: wordperch_http::PushOptions::read(&|_| None, "").unwrap(),
             push_round: std::time::Duration::from_secs(60),

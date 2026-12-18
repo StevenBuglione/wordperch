@@ -91,18 +91,6 @@ internal fun Route.studyRoutes(ctx: ServerContext) {
             call.respond(library.manageProviderGrants(owner, local, id to input).single())
         }
     }
-    post("/api/v2/editions/{edition}/study-prompt") {
-        if (!call.trustedMutation(config)) return@post
-        val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
-        val input = call.sourceRequest<StudyPromptRequest>("invalid_reading_batch") ?: return@post
-        if (!input.consent) throw ReaderFailure("study_prompt_consent_required")
-        if (input.href.length !in 1..1024) throw ReaderFailure("invalid_anchor")
-        val local = provider ?: throw ReaderFailure("local_provider_unavailable")
-        val result = library.createStudyPrompt(call.request.cookies[readerCookie],
-            requireNotNull(call.parameters["edition"]), input.href, local)
-        call.privateResponse()
-        call.respond(result)
-    }
     route("/api/v2/editions/{edition}/study-notes") {
         get {
             val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
@@ -154,17 +142,6 @@ internal fun Route.studyRoutes(ctx: ServerContext) {
             val result = library.latestStudyJob(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]), href)
             call.privateResponse()
             if (result == null) call.respond(HttpStatusCode.NoContent) else call.respond(result)
-        }
-        post {
-            if (!call.trustedMutation(config)) return@post
-            val library = setup?.active ?: throw ReaderFailure("reader_unavailable")
-            val local = provider ?: throw ReaderFailure("local_provider_unavailable")
-            val input = call.sourceRequest<QueueStudyPrompt>("invalid_reading_batch") ?: return@post
-            if (!input.consent) throw ReaderFailure("study_prompt_consent_required")
-            if (input.href.length !in 1..1024 || !uuidFormat.matches(input.operationId)) throw ReaderFailure("invalid_anchor")
-            val result = library.enqueueStudy(call.request.cookies[readerCookie], requireNotNull(call.parameters["edition"]), input, local)
-            call.privateResponse()
-            call.respond(HttpStatusCode.Accepted, result)
         }
         get("/{id}") {
             val library = setup?.active ?: throw ReaderFailure("reader_unavailable")

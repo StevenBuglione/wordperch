@@ -648,11 +648,6 @@ final class ApiCalls {
     return _decode(() => StudyJobStatus.fromJson(_json(reply) as Json));
   }
 
-  Future<StudyJobStatus> queueStudyJob({required String edition, required QueueStudyPrompt body, String? reader}) async {
-    final reply = await api.call(Operation.queueStudyJob, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => StudyJobStatus.fromJson(_json(reply) as Json));
-  }
-
   Future<StudyJobStatus> readStudyJob({required String edition, required String id, String? reader}) async {
     final reply = await api.call(Operation.readStudyJob, path: {'edition': edition, 'id': id}, reader: reader);
     return _decode(() => StudyJobStatus.fromJson(_json(reply) as Json));
@@ -661,11 +656,6 @@ final class ApiCalls {
   Future<StudyJobStatus> cancelStudyJob({required String edition, required String id, String? reader}) async {
     final reply = await api.call(Operation.cancelStudyJob, path: {'edition': edition, 'id': id}, reader: reader);
     return _decode(() => StudyJobStatus.fromJson(_json(reply) as Json));
-  }
-
-  Future<StudyPrompt> createLocalStudyPrompt({required String edition, required StudyPromptRequest body, String? reader}) async {
-    final reply = await api.call(Operation.createLocalStudyPrompt, path: {'edition': edition}, body: body.toJson(), reader: reader);
-    return _decode(() => StudyPrompt.fromJson(_json(reply) as Json));
   }
 
   Future<ReadingEvidence> readEvidence({required String edition, required String href, String? reader}) async {
@@ -1350,11 +1340,6 @@ final class ApiCalls {
     return _decode(() => ReaderCapabilities.fromJson(_json(reply) as Json));
   }
 
-  Future<LocalProviderStatus> localProviderStatus({String? reader}) async {
-    final reply = await api.call(Operation.localProviderStatus, reader: reader);
-    return _decode(() => LocalProviderStatus.fromJson(_json(reply) as Json));
-  }
-
   Future<Shelf> readerShelf({String? query, String? cursor, String? author, String? series, String? status, String? sort, String? shelf, int? wpm, String? reader}) async {
     final reply = await api.call(Operation.readerShelf, query: {'query': ?query, 'cursor': ?cursor, 'author': ?author, 'series': ?series, 'status': ?status, 'sort': ?sort, 'shelf': ?shelf, 'wpm': ?wpm?.toString()}, reader: reader);
     return _decode(() => Shelf.fromJson(_json(reply) as Json));
@@ -1392,29 +1377,6 @@ final class ApiCalls {
   Future<ReaderNote> readerAddNote({required String id, required ReaderNoteInput body, String? reader}) async {
     final reply = await api.call(Operation.readerAddNote, path: {'id': id}, body: body.toJson(), reader: reader);
     return _decode(() => ReaderNote.fromJson(_json(reply) as Json));
-  }
-
-  Future<VoiceBookmarkGrant> prepareVoiceBookmark({required String id, required VoiceBookmarkStart body, String? reader}) async {
-    final reply = await api.call(Operation.prepareVoiceBookmark, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => VoiceBookmarkGrant.fromJson(_json(reply) as Json));
-  }
-
-  Future<ReaderBookmark> commitVoiceBookmark({required String id, required VoiceBookmarkGrant body, String? reader}) async {
-    final reply = await api.call(Operation.commitVoiceBookmark, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderBookmark.fromJson(_json(reply) as Json));
-  }
-
-  Future<ReaderBookmark> receiptVoiceBookmark({required String id, required VoiceBookmarkGrant body, String? reader}) async {
-    final reply = await api.call(Operation.receiptVoiceBookmark, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => ReaderBookmark.fromJson(_json(reply) as Json));
-  }
-
-  Future<void> undoVoiceBookmark({required String id, required VoiceBookmarkGrant body, String? reader}) async {
-    await api.call(Operation.undoVoiceBookmark, path: {'id': id}, body: body.toJson(), reader: reader);
-  }
-
-  Future<void> cancelVoiceBookmark({required String id, required VoiceBookmarkGrant body, String? reader}) async {
-    await api.call(Operation.cancelVoiceBookmark, path: {'id': id}, body: body.toJson(), reader: reader);
   }
 
   Future<BookLoans> readerBookLoans({required String id, String? reader}) async {
@@ -2008,25 +1970,6 @@ final class ApiCalls {
     return _decode(() => AssistantTurnResponse.fromJson(_json(reply) as Json));
   }
 
-  Future<DisplayPresentationView> postDisplaysIdPresentation({required String id, required PresentOnDisplayRequest body, String? reader}) async {
-    final reply = await api.call(Operation.postDisplaysIdPresentation, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => DisplayPresentationView.fromJson(_json(reply) as Json));
-  }
-
-  Future<void> deleteDisplaysIdPresentation({required String id, String? reader}) async {
-    await api.call(Operation.deleteDisplaysIdPresentation, path: {'id': id}, reader: reader);
-  }
-
-  Future<StudyNote> postDisplaysIdPresentationSaveDraft({required String id, required SaveDisplayDraftRequest body, String? reader}) async {
-    final reply = await api.call(Operation.postDisplaysIdPresentationSaveDraft, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => StudyNote.fromJson(_json(reply) as Json));
-  }
-
-  Future<StudyNote> postDisplaysIdPresentationUndo({required String id, required UndoDisplayNoteRequest body, String? reader}) async {
-    final reply = await api.call(Operation.postDisplaysIdPresentationUndo, path: {'id': id}, body: body.toJson(), reader: reader);
-    return _decode(() => StudyNote.fromJson(_json(reply) as Json));
-  }
-
   Future<NoteDrafts> getNoteDrafts({String? reader}) async {
     final reply = await api.call(Operation.getNoteDrafts, reader: reader);
     return _decode(() => NoteDrafts.fromJson(_json(reply) as Json));
@@ -2168,10 +2111,8 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.listStudyNotes, 200) => [for (final e in json as List) StudyNote.fromJson(e as Json)],
     (Operation.saveStudyNote, 200) => StudyNote.fromJson(json as Json),
     (Operation.latestStudyJob, 200) => StudyJobStatus.fromJson(json as Json),
-    (Operation.queueStudyJob, 202) => StudyJobStatus.fromJson(json as Json),
     (Operation.readStudyJob, 200) => StudyJobStatus.fromJson(json as Json),
     (Operation.cancelStudyJob, 200) => StudyJobStatus.fromJson(json as Json),
-    (Operation.createLocalStudyPrompt, 200) => StudyPrompt.fromJson(json as Json),
     (Operation.readEvidence, 200) => ReadingEvidence.fromJson(json as Json),
     (Operation.acknowledgeReading, 200) => ReadingAck.fromJson(json as Json),
     (Operation.startReadingWriter, 200) => ReadingWriter.fromJson(json as Json),
@@ -2281,7 +2222,6 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.listDisplays, 200) => DisplayDevices.fromJson(json),
     (Operation.getDevicesIdNow, 200) => RemoteNow.fromJson(json as Json),
     (Operation.readerCapabilities, 200) => ReaderCapabilities.fromJson(json as Json),
-    (Operation.localProviderStatus, 200) => LocalProviderStatus.fromJson(json as Json),
     (Operation.readerShelf, 200) => Shelf.fromJson(json as Json),
     (Operation.bookDetail, 200) => ShelfBook.fromJson(json as Json),
     (Operation.prepareBook, 200) => ReadingCopy.fromJson(json as Json),
@@ -2289,9 +2229,6 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.readerNextIssue, 200) => NextIssue.fromJson(json as Json),
     (Operation.readerBookNotes, 200) => ReaderNotes.fromJson(json as Json),
     (Operation.readerAddNote, 201) => ReaderNote.fromJson(json as Json),
-    (Operation.prepareVoiceBookmark, 200) => VoiceBookmarkGrant.fromJson(json as Json),
-    (Operation.commitVoiceBookmark, 200) => ReaderBookmark.fromJson(json as Json),
-    (Operation.receiptVoiceBookmark, 200) => ReaderBookmark.fromJson(json as Json),
     (Operation.readerBookLoans, 200) => BookLoans.fromJson(json as Json),
     (Operation.readerLendBook, 201) => BookLoans.fromJson(json as Json),
     (Operation.readerBookmarks, 200) => ReaderBookmarks.fromJson(json as Json),
@@ -2393,9 +2330,6 @@ Object? decodeReply(Operation operation, int status, Object? json) {
     (Operation.readerStudyStatus, 200) => StudyOperation.fromJson(json as Json),
     (Operation.readerStudyCancel, 200) => StudyOperation.fromJson(json as Json),
     (Operation.postAssistantTurns, 200) => AssistantTurnResponse.fromJson(json as Json),
-    (Operation.postDisplaysIdPresentation, 200) => DisplayPresentationView.fromJson(json as Json),
-    (Operation.postDisplaysIdPresentationSaveDraft, 200) => StudyNote.fromJson(json as Json),
-    (Operation.postDisplaysIdPresentationUndo, 200) => StudyNote.fromJson(json as Json),
     (Operation.getNoteDrafts, 200) => NoteDrafts.fromJson(json as Json),
     (Operation.pluginViews, 200) => PluginViews.fromJson(json as Json),
     (Operation.pluginViewAction, 200) => PluginViewOut.fromJson(json as Json),

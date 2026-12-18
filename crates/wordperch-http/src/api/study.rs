@@ -1,9 +1,10 @@
 //! Study routes (Kotlin `study/StudyRoutes.kt`): a reader's saved study questions and their reflections, the study
-//! jobs Kotlin's local model works through, and the owner's view of the local model and who may use it.
+//! jobs a local model once worked through, and the owner's view of local models and who may use them.
 //!
-//! Making a question (`study-prompt`, queueing a job) needs the model, so those stay in Kotlin. With a local model
-//! configured, the owner's model list and grants stay there too; without one, Rust gives Kotlin's empty answers and
-//! refusals. Every route under `editions/{edition}/study-…` needs the Intelligence permission first.
+//! Local models are retired (#271, M10 S5h): making a question (`study-prompt`) and queueing a job are gone from the
+//! contract and both servers. Jobs and grants already stored still read; the owner's model list is empty and granting
+//! is refused, as with no model configured, so frozen Admin builds still work. Every route under
+//! `editions/{edition}/study-…` needs the Intelligence permission first.
 
 use std::sync::Arc;
 
@@ -94,12 +95,9 @@ pub(super) async fn serve(
     finish(call, private, result)
 }
 
-/// `GET /admin/intelligence`: the local models, none without one. Kotlin reads the owner cookie itself here, so the
+/// `GET /admin/intelligence`: the local models, always none (#271). Kotlin reads the owner cookie itself here, so the
 /// owner's key, though `ApiRoutes` lets it through, is refused `owner_required`.
 async fn models(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
-    if api.config.local_model {
-        return Err(Stop::Forward);
-    }
     super::account::owner_session(api, parts).await?;
     Ok(ok(&[(); 0]))
 }
@@ -112,9 +110,6 @@ fn model(parts: &Parts) -> Result<Option<String>, Stop> {
 /// `GET /admin/local-provider/grants`: with no local model, nobody may use one. A model named is unknown, refused
 /// once the reply is private.
 async fn grants(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
-    if api.config.local_model {
-        return Err(Stop::Forward);
-    }
     owner(api, parts).await?;
     super::account::early(library(api).await)?;
     match model(parts)? {
@@ -125,9 +120,6 @@ async fn grants(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
 
 /// `PUT /admin/local-provider/grants/{id}`: with no local model there is nothing to grant.
 async fn change_grant(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
-    if api.config.local_model {
-        return Err(Stop::Forward);
-    }
     if !trusted(api, parts) {
         return Err(untrusted());
     }

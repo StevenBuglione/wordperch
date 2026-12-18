@@ -4,7 +4,7 @@
 //! `runStudy`, `study`, `planStudy` and `intelligence`).
 //!
 //! Built dark with the rest of Intelligence (see [`super::Intelligence`]): Rust answers these only while no model can
-//! (no local model, and no reader can have an AI account). A recap, quiz or Explain is then built from the passages
+//! (no reader can have an AI account; local models are retired, #271). A recap, quiz or Explain is then built from the passages
 //! alone, a comparison has nothing to compare, and Settings offers only the passages and the server's choice. The
 //! prepared tickets and the study drafts live in this process, as Kotlin's do in its own: a ticket Kotlin made is
 //! unknown here, and the other way round, which only matters while the switch changes.
@@ -137,7 +137,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     let mut call = Call { parts, body };
     // A ticket's state and cancel come here with Intelligence Kotlin's too, to be counted (see `Route::paired`).
     // Comparisons between models run here too since S9 (`WORDPERCH_MODEL_COMPARISON`).
-    if !api.config.intelligence.rust || api.config.local_model {
+    if !api.config.intelligence.rust {
         return Err(call.back());
     }
     let json_refused = super::ai::ndjson_only(&call.parts);

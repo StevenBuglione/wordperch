@@ -230,27 +230,14 @@ private fun run(args: Array<String>) {
         System.err.println("WordPerch library is unavailable. Check the configured Kavita URL and owner-only key.")
     }
     val port = (env["WORDPERCH_PORT"] ?: "8785").toInt()
-    val localProvider = env["WORDPERCH_LOCAL_OLLAMA_MODEL"]?.takeIf(String::isNotBlank)?.let {
-        LocalReadingProvider(
-            URI(env["WORDPERCH_LOCAL_OLLAMA_ORIGIN"] ?: "http://127.0.0.1:11434"), it,
-            requireNotNull(env["WORDPERCH_LOCAL_OLLAMA_DIGEST"]) { "Set the installed Ollama model digest." },
-        )
-    }
     // A server process must never borrow the host's CLI login for other readers.
     if (!env["WORDPERCH_CODEX_CLI_BIN"].isNullOrBlank())
         System.err.println("Shared Codex CLI access is disabled. Remove WORDPERCH_CODEX_CLI_BIN.")
-    val extraPins = env["WORDPERCH_LOCAL_OLLAMA_PINS"]?.takeIf(String::isNotBlank)?.let {
-        Json.decodeFromString<Map<String, String>>(it)
-    }.orEmpty()
-    require(extraPins.isEmpty() || (localProvider != null && extraPins.size <= 7 && localProvider.model !in extraPins)) {
-        "Additional local models need a primary model and up to seven distinct model pins."
-    }
-    val localModels = listOfNotNull(localProvider) + extraPins.map { (name, pin) ->
-        LocalReadingProvider(URI(env["WORDPERCH_LOCAL_OLLAMA_ORIGIN"] ?: "http://127.0.0.1:11434"), name, pin, primary = false)
-    }
+    // Local models are retired (#271, M10): the server reads no Ollama settings, so the registry holds only plugins'
+    // assistants, Home's editions follow the rules, and the local-model routes are gone.
     val plugins = pluginHost(env, state, store, KotlinRunners.off)
     val pluginProviders = plugins?.let(::PluginProviderSource)
-    val registry = ProviderRegistry(localModels, { pluginProviders?.providers().orEmpty() },
+    val registry = ProviderRegistry(emptyList(), { pluginProviders?.providers().orEmpty() },
         wordperch.server.providers.ModelReviews.load(env["WORDPERCH_MODEL_REVIEWS"]))
     // Push: devices are told about Inbox news while WordPerch is closed. The relay, for iPhone and iPad, is the owner's
     // own opt-in service holding their Apple push key; without it those devices check in the background instead.
@@ -278,10 +265,6 @@ private fun run(args: Array<String>) {
     val oidc = wordperch.server.auth.OidcSettings.fromEnvironment(
         env, externalOrigin.ifEmpty { "http://localhost:$localPort" }, config.base, env["WORDPERCH_ALLOW_PRIVATE_HTTP"] == "true",
     )?.let { wordperch.server.auth.OpenIdConnect(it) }
-    // Home's editions may use the household's pinned local model, only when the owner turns it on (#99), and only
-    // while this process runs models (`intelligence-runs`, #268).
-    setup.homeModel = localProvider?.ollama?.takeIf { KotlinRunners.runsIntelligence(KotlinRunners.off) }
-        ?.let { o -> wordperch.server.library.HomeModel { s, u, f, p -> o.homeDraft(s, u, f, p) } }
     val agentHost = agentHost(env, state, KotlinRunners.off)
     // Under `intelligence-runs` deletes must reach the front door's study memory: without its address, don't start.
     wordperch.server.frontdoor.RustStudy.current
@@ -319,7 +302,7 @@ private fun run(args: Array<String>) {
     }
     try {
         embeddedServer(Netty, host = env["WORDPERCH_BIND_ADDRESS"] ?: "127.0.0.1", port = port) {
-            wordperch(store, config, setup, localProvider, registry, plugins, push,
+            wordperch(store, config, setup, null, registry, plugins, push,
                 oidc = oidc, agentImages = agentImages, agentEgress = agentEgress, agentRuns = agentRuns,
                 automationOptions = automationOptions, oidcAllowHttp = env["WORDPERCH_ALLOW_PRIVATE_HTTP"] == "true",
                 passwordSignInForced = env["WORDPERCH_PASSWORD_SIGN_IN"] == "on",

@@ -21,15 +21,6 @@ async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     owner(api, parts).await
 }
 
-/// The owner's controls are Kotlin's while it has a local model.
-fn rust_answers(api: &Api) -> Result<(), Stop> {
-    if api.config.local_model {
-        Err(Stop::Forward)
-    } else {
-        Ok(())
-    }
-}
-
 /// The owner's view after `change`, in one transaction: today's edition is built and saved when it is missing.
 async fn answer<T: Send + 'static>(
     api: &Arc<Api>,
@@ -51,7 +42,6 @@ async fn answer<T: Send + 'static>(
 
 /// `GET /api/v2/admin/home`.
 pub(super) async fn view(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
-    rust_answers(api)?;
     owner(api, parts).await?;
     library(api).await?;
     answer(api, |_, _, _, _| Ok(())).await
@@ -59,7 +49,6 @@ pub(super) async fn view(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop
 
 /// `PUT /api/v2/admin/home`.
 pub(super) async fn change(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
-    rust_answers(api)?;
     source_owner(api, &call.parts).await?;
     library(api).await?;
     let change: Change = call.json(2048).await?;
@@ -71,7 +60,6 @@ pub(super) async fn change(api: &Arc<Api>, call: &mut Call) -> Result<Response, 
 
 /// `POST /api/v2/admin/home/dates`.
 pub(super) async fn add_date(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
-    rust_answers(api)?;
     source_owner(api, &call.parts).await?;
     library(api).await?;
     let input: DateInput = call.json(2048).await?;
@@ -90,7 +78,6 @@ pub(super) async fn add_date(api: &Arc<Api>, call: &mut Call) -> Result<Response
 
 /// `DELETE /api/v2/admin/home/dates/{id}`.
 pub(super) async fn remove_date(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
-    rust_answers(api)?;
     source_owner(api, parts).await?;
     library(api).await?;
     let shaped = id.len() == 13

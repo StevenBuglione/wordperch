@@ -222,9 +222,8 @@ pub(super) enum Route {
     Providers,
 }
 
-/// `local` is the path after `/api/v2/`. `GET /providers` stays Kotlin's while a local model keeps Intelligence
-/// there (`local_model`), since Kotlin lists that model with the plugins' assistants.
-pub(super) fn route(method: &Method, local: &str, local_model: bool) -> Option<Route> {
+/// `local` is the path after `/api/v2/`.
+pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if let Some(rest) = local.strip_prefix("plugins/") {
         return endpoint_route(method, rest);
     }
@@ -249,7 +248,7 @@ pub(super) fn route(method: &Method, local: &str, local_model: bool) -> Option<R
             let id = books.strip_prefix("books/")?.strip_suffix("/suggestions")?;
             Some(Route::Suggestions(super::segment(id)?))
         }
-        (&Method::GET, "providers") if !local_model => Some(Route::Providers),
+        (&Method::GET, "providers") => Some(Route::Providers),
         _ => None,
     }
 }
@@ -491,7 +490,7 @@ mod tests {
     use super::*;
 
     fn parsed(method: &Method, local: &str) -> Option<String> {
-        route(method, local, false).map(|route| format!("{route:?}"))
+        route(method, local).map(|route| format!("{route:?}"))
     }
 
     #[test]
@@ -536,7 +535,7 @@ mod tests {
         ] {
             assert_eq!(parsed(&method, local), None, "{local}");
         }
-        // A local model keeps `/providers` Kotlin's, which lists it beside plugins' assistants.
-        assert!(route(&Method::GET, "providers", true).is_none());
+        // Local models are retired (#271): `/providers` is always Rust's.
+        assert!(matches!(route(&Method::GET, "providers"), Some(Route::Providers)));
     }
 }

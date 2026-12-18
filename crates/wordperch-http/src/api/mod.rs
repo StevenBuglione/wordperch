@@ -108,8 +108,6 @@ pub struct ApiConfig {
     /// `WORDPERCH_CATALOG_PAGE_SIZE`, 1 to 100, else 30: how many series a page of the live listing asks Kavita for
     /// before a reader's first sync (Kotlin `Library.pageSize`).
     pub catalog_page_size: u32,
-    /// `WORDPERCH_LOCAL_OLLAMA_MODEL` is set: Kotlin has a local model, so its routes that list or use one stay there.
-    pub local_model: bool,
     /// The boot ID the front door gave the Kotlin child as `WORDPERCH_BOOT_ID` (Kotlin `BootId.current`). Reading
     /// leases (an evidence writer's, a shared session's) are live only under the boot they were written in, so both
     /// servers check them against this one ID: a lease either takes holds for the other, and none survives a restart
@@ -130,10 +128,10 @@ pub struct ApiConfig {
 }
 
 impl ApiConfig {
-    /// Whether the front door runs Intelligence: `WORDPERCH_RUST_INTELLIGENCE` on (the default since S9) and no local
-    /// model keeping it in Kotlin. The Kotlin child then runs no model or agent (`intelligence-runs`).
+    /// Whether the front door runs Intelligence: `WORDPERCH_RUST_INTELLIGENCE` on (the default since S9). The Kotlin
+    /// child then runs no model or agent (`intelligence-runs`). Local models are retired (#271, M10 S5h).
     pub fn runs_intelligence(&self) -> bool {
-        self.intelligence.rust && !self.local_model
+        self.intelligence.rust
     }
 
     /// Whether the front door runs the WebAssembly plugin host and delivers readers' automations to its hooks
@@ -630,7 +628,7 @@ impl Api {
         if !self.config.runs_plugins() {
             return None;
         }
-        plugins::route(method, local, self.config.local_model).map(Route::Plugins)
+        plugins::route(method, local).map(Route::Plugins)
     }
 
     #[allow(clippy::too_many_lines, reason = "the route table: one arm per route")]

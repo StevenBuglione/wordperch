@@ -6,8 +6,6 @@ import wordperch.plugin.api.library.Cover
 
 import wordperch.server.http.*
 import wordperch.server.library.*
-import wordperch.study.VoiceBookmarkGrant
-import wordperch.study.VoiceBookmarkStart
 
 import io.ktor.http.ContentType
 import io.ktor.http.Cookie
@@ -153,31 +151,6 @@ internal fun Route.catalogRoutes(ctx: ServerContext) {
         val draft = call.parameters["draft"]?.takeIf { it.length == 36 } ?: throw ReaderFailure("note_not_found")
         library.discardNoteDraft(call.readerToken(), draft)
         call.respond(HttpStatusCode.NoContent)
-    }
-    route("/api/v2/books/{id}/intelligence/bookmark") {
-        fun ApplicationCall.voiceLibrary(): Library {
-            if (!config.voiceTrial) throw ReaderFailure("assistant_turn_not_found")
-            privateResponse()
-            return setup?.active ?: throw ReaderFailure("reader_unavailable")
-        }
-        post("/prepare") {
-            if (!call.trustedMutation(config)) return@post
-            val library = call.voiceLibrary()
-            val start = call.sourceRequest<VoiceBookmarkStart>("invalid_bookmark", 256) ?: return@post
-            call.respond(library.prepareVoiceBookmark(call.readerToken(), requireNotNull(call.parameters["id"]), start))
-        }
-        for (action in listOf("commit", "receipt", "cancel", "undo")) post("/" + action) {
-            if (!call.trustedMutation(config)) return@post
-            val library = call.voiceLibrary()
-            val turn = call.sourceRequest<VoiceBookmarkGrant>("invalid_bookmark", 256) ?: return@post
-            val token = call.readerToken()
-            val book = requireNotNull(call.parameters["id"])
-            if (action == "cancel" || action == "undo") {
-                if (action == "undo") library.undoVoiceBookmark(token, book, turn)
-                else library.cancelVoiceBookmark(token, book, turn)
-                call.respond(HttpStatusCode.NoContent)
-            } else call.respond(library.voiceBookmarkResult(token, book, turn, commit = action == "commit"))
-        }
     }
     // Lending a book to another reader in the household (#100).
     route("/api/v2/books/{id}/loans") {

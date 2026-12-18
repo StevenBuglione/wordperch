@@ -42,7 +42,6 @@ import wordperch.server.library.LibrarySetup
 import wordperch.server.push.PushOptions
 import wordperch.server.library.NewLibrary
 import wordperch.server.library.SharedLibraries
-import wordperch.study.VoiceBookmarkStart
 import wordperch.server.library.initializeKey
 import wordperch.server.library.installSource
 import wordperch.server.providers.DeviceCodeAccounts
@@ -103,7 +102,7 @@ class FrontDoorTest {
         assertEquals(0, code, log)
         val lines = log.lines().filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
         assertEquals(boot, lines["boot"], log)
-        assertEquals(List(4) { boot }.joinToString(","), lines["owners"], log)
+        assertEquals(List(3) { boot }.joinToString(","), lines["owners"], log)
         assertEquals("jobs,push", lines["off"], log)
     }
 
@@ -892,14 +891,13 @@ class FrontDoorTest {
 }
 
 /**
- * The boot ID each lease owner writes or compares: the library's shared boot (shared reading and its evidence writer),
- * a voice bookmark turn's row, and a default evidence writer's row.
+ * The boot ID each lease owner writes or compares: the library's shared boot (shared reading and its evidence writer)
+ * and a default evidence writer's row. (Voice bookmark turns are retired, M10.)
  */
 internal suspend fun leaseOwners(root: Path): List<String> = IntelligenceFixture(root).use { f ->
-    f.library.prepareVoiceBookmark(f.reader, "book", VoiceBookmarkStart("one"))
     f.store.transaction { db -> EvidenceWriter().start(db, "two", verifier(f.other), "edition", ReadingWriterInput("a.xhtml", 0, 0), System.currentTimeMillis()) }
     fun read(sql: String) = f.store.dataSource.connection.use { db -> db.createStatement().use { it.executeQuery(sql).use { r -> r.next(); r.getString(1) } } }
-    listOf(f.library.sharedBoot, BootId.current, read("SELECT boot FROM voice_bookmark_turn"), read("SELECT server_epoch FROM reading_evidence_writer"))
+    listOf(f.library.sharedBoot, BootId.current, read("SELECT server_epoch FROM reading_evidence_writer"))
 }
 
 /** Runs in a child JVM with the front door's variables set, and prints what this process uses. */

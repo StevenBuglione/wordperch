@@ -4,8 +4,7 @@
 //! `providers/AiConsentRoutes.kt`, `vault/VaultRoutes.kt`, `library/AgentTokens.kt`, `auth/SignInRoutes.kt` and
 //! `admin/AdminRoutes.kt`).
 //!
-//! While a local model is configured, Kotlin keeps every Intelligence route, these included. Kotlin keeps readers' AI
-//! routes in memory (S19): after Rust changes readers' OpenCode it asks Kotlin to rebuild them (hook `accounts`), and
+//! Kotlin keeps readers' AI routes in memory (S19): after Rust changes readers' OpenCode it asks Kotlin to rebuild them (hook `accounts`), and
 //! Rust reads the settings again on every request.
 
 mod admin;
@@ -98,9 +97,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
-    if api.config.local_model {
-        return Err(call.back());
-    }
     let (private, result) = match route {
         Route::BookPrivacy(book) => receipts::book_privacy(api, &mut call, book).await,
         Route::Usage => receipts::usage(api, &call.parts).await,

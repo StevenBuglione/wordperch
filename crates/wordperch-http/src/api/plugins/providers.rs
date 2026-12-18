@@ -3,8 +3,7 @@
 //!
 //! A provider the reader holds the owner's grant for (and, for a registry plugin, turned on) is probed: ready when
 //! the plugin says so within `RENDER_TIMEOUT`, with the two tasks plugins run. Any other is listed unready with
-//! `provider_grant_required`. Kotlin also lists a local model here; while one is set (`local_model`), this route stays
-//! Kotlin's, so its list then leaves out plugins' assistants.
+//! `provider_grant_required`. Local models are retired (#271), so no local model is listed beside them.
 
 use std::sync::Arc;
 

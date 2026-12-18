@@ -3,8 +3,8 @@
 //!
 //! The install holds the study rows `tests/integration/serve.py` seeds (`study_rows`) in the first section of the
 //! reader's book: questions 1 to 3 finished, 1 and 2 kept as notes, 4 queued and 5 stopped mid-run, which the start-up
-//! sweep fails. No local model is configured, so making a question is refused and the owner's lists are empty. Each
-//! scenario leaves what it adds behind in a state both servers reach alike.
+//! sweep fails. Local models are retired (#271): the stored jobs and the reader's stored grant still read, and the
+//! owner's lists are empty. Each scenario leaves what it adds behind in a state both servers reach alike.
 
 use anyhow::ensure;
 use reqwest::Method;
@@ -117,13 +117,7 @@ fn study_jobs(cx: &Context<'_>) -> anyhow::Result<()> {
         404,
         "book_not_found",
     )?;
-    // Making a question needs a local model.
-    let asked = cx.client.post(
-        cx.reader(),
-        &base,
-        &json!({"href": href, "consent": true, "operationId": MISSING}),
-    )?;
-    refused(&asked, 503, "local_provider_unavailable")?;
+    // Making a question was retired with local models (#271): `super::retired`.
     Ok(())
 }
 

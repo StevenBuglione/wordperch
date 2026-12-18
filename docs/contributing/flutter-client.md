@@ -169,21 +169,7 @@ Run `tests/integration/flutter_voice.py` against the isolated release build. The
 
 ### Isolated bookmark voice lab
 
-The opt-in Kotlin voice lab has its own Flutter entry point in `lib/voice_lab_main.dart`. It replaces only the reader’s Intelligence panel inside the disposable loopback launcher. A paired display cannot use it. The media adapter still owns capture, WebRTC, playback and teardown. The Dart turn owns the one-use grant for the fixed sample, validates the anchor and reads the receipt before accepting a spoken confirmation. Checking an uncertain save cannot start another turn. Undo requires a separate tap after shutdown and never repeats on an uncertain response.
-
-The regular reader build rejects the lab bridge. The lab omits the reader’s offline cache registration. The server accepts its Flutter marker only in the existing loopback voice trial. A bundle containing both markers fails validation.
-
-With the existing Linux lab prerequisites, including JDK 17, the pinned Codex CLI, Chromium, Playwright and espeak-ng, run these from the repository root. If the system version has moved, `WORDPERCH_VOICE_CLI` can point at the reviewed Nix store executable. The digest and protocol checks still apply.
-
-```bash
-tools/dev/gradlew :services:server:distZip
-tools/dev/flutter-reader
-tools/dev/flutter-reader --voice-lab
-python3 -I tools/dev/codex_voice_check.py
-python3 -I tools/dev/codex_voice_suite.py --offline --flutter
-```
-
-The 13 offline cases use an empty account, a local media peer, synthetic speech and a disposable server. This verifies the UI and action contract. It cannot establish live recognition, account access, entitlement or cost. For private layout captures add an output directory to `python3 -I tools/dev/codex_voice_lab.py --flutter --offline`. Keep these outside Git. The separately packaged desktop voice launcher is an opt-in plan trial. Opening it is outside this offline procedure.
+Retired in M10 (slice S5h of [#270](https://github.com/StevenBuglione/wordperch/issues/270)) with the voice-bookmark routes it used. `tools/dev/flutter-reader` builds only the reader, which never imported the lab. The lab's entry point, `--voice-lab` and the Codex voice tools run only at [`1d93e258`](https://github.com/StevenBuglione/wordperch/tree/1d93e258).
 
 ## Activity and book privacy
 
@@ -451,7 +437,7 @@ The browser test signs into the same synthetic account twice. It opens a generat
 
 ### Browser installation identity
 
-Both web builds consume the unchanged [install manifest and launcher icons](../../design/brand/web). Keep the relative ID, scope and launch URL so installations under a server prefix reopen at the reader. Only the six approved PNGs and manifest enter the offline icon list. The isolated voice lab omits the install manifest.
+Both web builds consume the unchanged [install manifest and launcher icons](../../design/brand/web). Keep the relative ID, scope and launch URL so installations under a server prefix reopen at the reader. Only the six approved PNGs and manifest enter the offline icon list.
 
 Run `node --test tests/integration/app_assets.test.mjs` and `python3 tests/integration/flutter_install.py` after building the reader and disposable server. Chromium, WebKit and Firefox check the relative launch identity, image sizes, exact served files and offline response bytes. A physical Home Screen install remains a separate device check.
 

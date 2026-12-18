@@ -8,9 +8,8 @@ import 'metadata.dart';
 import 'runtime.dart';
 
 class OwnerIntelligence extends StatelessWidget {
-  const OwnerIntelligence(this.api, this.reader, {super.key});
+  const OwnerIntelligence(this.api, {super.key});
   final Api api;
-  final bool reader;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -140,117 +139,6 @@ class OwnerIntelligence extends StatelessWidget {
         );
       }),
       MetadataJobs(api),
-      PrepareTitles(api, reader),
-      _Access(api),
-    ],
-  );
-}
-
-class _Access extends StatefulWidget {
-  const _Access(this.api);
-  final Api api;
-  @override
-  State<_Access> createState() => _AccessState();
-}
-
-class _AccessState extends State<_Access> {
-  String? model;
-  bool busy = false;
-  late Future<List<Json>> models = load();
-  Future<List<Json>>? grants;
-  Map<String, String> get query => {'model': ?model};
-  Future<List<Json>> load() async {
-    final all = (await widget.api.call(Operation.adminIntelligence)).objects;
-    model = all.firstOrNull?['id'] as String?;
-    grants = fetch();
-    return all;
-  }
-
-  Future<List<Json>> fetch() async => (await widget.api.call(
-    Operation.listProviderGrants,
-    query: query,
-  )).objects;
-  Future<void> change(
-    Json reader,
-    bool allowed, {
-    bool schedule = false,
-  }) async {
-    if (busy) return;
-    setState(() => busy = true);
-    try {
-      await widget.api.call(
-        Operation.changeProviderGrant,
-        path: {'id': reader['id'] as String},
-        query: query,
-        body: {'allowed': allowed, 'canSchedule': schedule},
-      );
-    } catch (e) {
-      if (mounted) toast(context, humanError(e));
-    }
-    if (mounted) {
-      setState(() {
-        grants = fetch();
-        busy = false;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      section(context.words.adminLocalModelAccess),
-      Pending(
-        models,
-        (data) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            actions([
-              for (final m in data)
-                ChoiceChip(
-                  label: Text(
-                    '${m['label']}${m['status'] == 'offline' ? ' · Offline' : ''}',
-                  ),
-                  selected: model == m['id'],
-                  onSelected: busy
-                      ? null
-                      : (_) => setState(() {
-                          model = m['id'] as String;
-                          grants = fetch();
-                        }),
-                ),
-            ]),
-            Pending(
-              grants!,
-              (rows) => Column(
-                children: [
-                  if (rows.isEmpty) Text(context.words.clientNoReadersYet),
-                  for (final row in rows)
-                    panel([
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(row['name'] as String),
-                        value: row['allowed'] == true,
-                        onChanged: busy ? null : (v) => change(row, v),
-                      ),
-                      if (row['allowed'] == true)
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text('Scheduling for ${row['name']}'),
-                          value: row['canSchedule'] == true,
-                          onChanged: busy
-                              ? null
-                              : (v) => change(row, true, schedule: v),
-                        ),
-                    ]),
-                ],
-              ),
-              retry: () => setState(() => grants = fetch()),
-            ),
-          ],
-        ),
-        retry: () => setState(() => models = load()),
-      ),
     ],
   );
 }

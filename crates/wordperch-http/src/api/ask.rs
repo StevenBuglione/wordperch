@@ -3,7 +3,7 @@
 //! Explain and Words modes write with them (`ThreadAnswers.kt`).
 //!
 //! Rust's with the rest of Intelligence (see [`super::Intelligence`], on by default since S9): Rust answers these
-//! unless `WORDPERCH_RUST_INTELLIGENCE=off` or a local model leaves them to Kotlin. A reader's own AI account writes the answer when
+//! unless `WORDPERCH_RUST_INTELLIGENCE=off` leaves them to Kotlin. A reader's own AI account writes the answer when
 //! they chose it, each model call one AI task through the gate ([`super::running`]); otherwise the answer is the
 //! book's own: the passages, the built views and the dictionary.
 
@@ -67,9 +67,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
-    if api.config.local_model {
-        return Err(call.back());
-    }
     let result = match route {
         Route::Ask { book, display } => ask_route(api, &mut call, book, display).await,
         Route::Word { book } => word_route(api, &mut call, book).await,

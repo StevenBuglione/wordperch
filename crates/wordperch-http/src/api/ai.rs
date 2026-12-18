@@ -4,7 +4,7 @@
 //! reader's routes under `/api/v2/display`.
 //!
 //! Rust takes these while it runs Intelligence (`WORDPERCH_RUST_INTELLIGENCE`, on by default since S9; see
-//! [`super::Intelligence`]), and never while a local model is configured. The menu lists the reader's own AI accounts (slice 6's
+//! [`super::Intelligence`]). The menu lists the reader's own AI accounts (slice 6's
 //! [`super::ai_accounts`]) with OpenRouter's public list, and a message is answered with the account it names, each
 //! model call one task through the gate ([`super::ask`], [`super::running`]).
 
@@ -124,9 +124,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
-    if api.config.local_model {
-        return Err(call.back());
-    }
     let ndjson_only = ndjson_only(&call.parts);
     let result = match route {
         Route::Tasks { display } => tasks_route(api, &call.parts, display).await,

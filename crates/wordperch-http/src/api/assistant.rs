@@ -3,9 +3,8 @@
 //! and the chapter debrief, a book's recap scopes, the search of saved study notes, the assistant's rule-based turns
 //! and clearing what the reader asked. None of them runs a model.
 //!
-//! While a local model is configured, Kotlin keeps every Intelligence route, these included. Where Kotlin answers with
-//! an exception of its own, so does Rust (`Error::Unhandled`), except notes search that SQLite refuses (#272, slice
-//! S5i), which goes to Kotlin ([`wordperch_intelligence::assistant::KOTLIN_ANSWERS`]).
+//! Where Kotlin answers with an exception of its own, so does Rust (`Error::Unhandled`), except notes search that
+//! SQLite refuses (#272, slice S5i), which goes to Kotlin ([`wordperch_intelligence::assistant::KOTLIN_ANSWERS`]).
 //! Clearing the ask history drops the reader's study memory first, Rust's and (asked) Kotlin's, as its own clearing does.
 
 use std::sync::Arc;
@@ -66,9 +65,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
-    if api.config.local_model {
-        return Err(call.back());
-    }
     let (private, result) = match route {
         Route::Xray { book, display } => (Private::Before, xray_route(api, &call.parts, book, display).await),
         Route::Debrief { book, display } => (Private::Before, debrief_route(api, &call.parts, book, display).await),

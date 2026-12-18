@@ -4,10 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:wordperch_playground/data/access.dart';
-import 'package:wordperch_playground/data/api.dart';
+import 'package:wordperch_playground/reader/admin/common.dart';
 import 'package:wordperch_playground/reader/admin/home.dart';
 import 'package:wordperch_playground/reader/admin/permissions.dart';
-import 'package:wordperch_playground/reader/admin/metadata.dart';
 import 'package:wordperch_playground/reader/admin/readers.dart';
 import 'package:wordperch_playground/reader/admin/plugins.dart';
 import 'package:wordperch_playground/reader/admin/intelligence.dart';
@@ -19,7 +18,6 @@ class _Server {
   final requests = <http.Request>[];
   final bool denied;
   _Server({this.denied = false});
-  bool allowSchedules = false;
   late final api = Api(
     Uri.parse('https://example.test/private'),
     client: MockClient((r) async {
@@ -71,10 +69,7 @@ class _Server {
             {'group': 'Family'},
           ],
         },
-        'admin/intelligence' ||
-        'admin/intelligence/usage' ||
-        'admin/local-provider/grants' ||
-        'metadata/schedules' => <Json>[],
+        'admin/intelligence/usage' || 'metadata/schedules' => <Json>[],
         'admin/settings' => {
           'name': 'Test server',
           'readerOpenCode': {'on': false, 'fixed': true},
@@ -94,11 +89,6 @@ class _Server {
           'items': [
             {'id': 'f', 'reader': 'Test', 'state': 'new', 'body': 'A test'},
           ],
-        },
-        'reader/local-provider' => {
-          'enabled': true,
-          'ready': true,
-          'canSchedule': allowSchedules,
         },
         'books' => {
           'books': [
@@ -199,9 +189,15 @@ void main() {
         expect(t.takeException(), isNull, reason: name);
       }
       expect(s.writes, isEmpty);
+      // Local models are retired (#271): Admin asks for none of their routes.
       expect(
-        s.requests.any((r) => r.url.path.endsWith('reader/local-provider')),
-        isFalse,
+        s.requests.where(
+          (r) =>
+              r.url.path.endsWith('reader/local-provider') ||
+              r.url.path.endsWith('admin/intelligence') ||
+              r.url.path.contains('admin/local-provider'),
+        ),
+        isEmpty,
       );
       expect(
         s.requests.any((r) => r.url.path.endsWith('admin/settings')),
@@ -236,7 +232,7 @@ void main() {
       await t.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: SingleChildScrollView(child: OwnerIntelligence(s.api, false)),
+            body: SingleChildScrollView(child: OwnerIntelligence(s.api)),
           ),
         ),
       );
@@ -259,34 +255,39 @@ void main() {
       expect(t.widget<SwitchListTile>(voice).onChanged, isNull);
     },
   );
-  testWidgets('only an allowed reader can submit a private recap', (t) async {
-    final s = _Server();
+  // Frozen builds (203+) still ask for the retired local model status (#271) in Admin → AI. Both servers answer a
+  // route they no longer have with Ktor's bare 404; the section must show its error and a retry, not fail.
+  testWidgets('a retired route shows the section error, as frozen builds do', (
+    t,
+  ) async {
+    var asked = 0;
+    final api = Api(
+      Uri.parse('https://example.test'),
+      client: MockClient((r) async {
+        asked++;
+        return http.Response('', 404);
+      }),
+    );
+    var built = false;
     await t.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: SingleChildScrollView(child: PrepareTitles(s.api, true)),
+          body: OwnerSection(api, Operation.adminOverview, (_, _, _) {
+            built = true;
+            return const SizedBox.shrink();
+          }),
         ),
       ),
     );
     await t.pumpAndSettle();
-    expect(find.text('Weekly'), findsNothing);
-    expect(s.writes, isEmpty);
-    await t.tap(find.text('Sample'));
+    expect(built, isFalse);
+    expect(t.takeException(), isNull);
+    expect(
+      find.text('This item is no longer in your library.'),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Try again'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Prepare (1)'));
-    await t.pumpAndSettle();
-    final req = s.writes.single;
-    expect(req.url.path, endsWith('/metadata/batches'));
-    final body = jsonDecode(req.body) as Json;
-    expect(body.remove('operationId'), isNotEmpty);
-    expect(body, {
-      'items': [
-        {'seriesId': 'item'},
-      ],
-      'recipe': 'chapter_summary',
-      'language': 'en',
-      'visibility': 'private',
-      'consent': true,
-    });
+    expect(asked, 2);
   });
 }

@@ -50,9 +50,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 
 /// Answers a voice route, or gives the request back for Kotlin.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
-    if api.config.local_model {
-        return Err(request);
-    }
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
     match route {

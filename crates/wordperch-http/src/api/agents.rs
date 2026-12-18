@@ -3,7 +3,7 @@
 //! last update.
 //!
 //! Rust's whenever the front door runs Intelligence (`WORDPERCH_RUST_INTELLIGENCE`, on by default since S9); with it
-//! `off` or a local model configured, Kotlin answers. Rust builds its agent host when the server starts, before the
+//! `off`, Kotlin answers. Rust builds its agent host when the server starts, before the
 //! Kotlin child, from the rootless engine found then, as Kotlin did.
 
 use std::sync::{Arc, LazyLock};
@@ -93,7 +93,7 @@ pub(super) async fn before_kotlin(state: &std::path::Path) -> Option<Arc<AgentHo
     }
 }
 
-/// Whether Rust answers Intelligence: switched on, and no local model keeping it in Kotlin.
+/// Whether Rust answers Intelligence: switched on.
 fn runs_here(api: &Api) -> bool {
     api.config.runs_intelligence()
 }

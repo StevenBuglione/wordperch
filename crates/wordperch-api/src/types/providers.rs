@@ -17,7 +17,7 @@ use crate::wire::Wire;
 #[serde(rename_all = "camelCase")]
 pub struct ProviderDescriptor {
     pub id: String,
-    #[wire(schema = r#"{"enum": ["local_ollama", "official_codex_cli", "synthetic_fake", "plugin"]}"#)]
+    #[wire(schema = r#"{"enum": ["official_codex_cli", "synthetic_fake", "plugin"]}"#)]
     pub kind: serde_json::Value,
     #[wire(schema = r#"{"enum": ["local", "remote"]}"#)]
     pub destination: serde_json::Value,

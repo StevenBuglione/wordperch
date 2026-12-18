@@ -50,6 +50,7 @@ mod reader_data;
 mod readers;
 mod reading;
 mod recovery;
+mod retired;
 mod script_keys;
 mod search;
 mod settings;
@@ -273,7 +274,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(stored::scenarios());
     all.extend(tv::scenarios());
     all.extend(leases::scenarios());
-    all.extend(catalog::scenarios());
+    all.extend(catalog::scenarios().into_iter().chain(retired::scenarios()));
     all.extend(detail::scenarios());
     all.extend(live::scenarios());
     all.extend(home::scenarios());

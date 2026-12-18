@@ -78,7 +78,7 @@ class LabsRefuse(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "never run inside an automated test"):
             lab_state.start()
         for lab in sorted(p for p in (ROOT / "tools/dev").glob("*_lab.py") if not p.name.startswith("test_")) + [ROOT / "tools/dev" / name for name in (
-                "opencode_sandbox.py", "codex_voice_suite.py", "codex_voice_check.py")]:
+                "opencode_sandbox.py",)]:
             source = lab.read_text()
             self.assertIn('if __name__ == "__main__":\n    lab_state.start()\n', source, lab.name)
             run = subprocess.run([sys.executable, "-I", str(lab)], capture_output=True, text=True, timeout=60,

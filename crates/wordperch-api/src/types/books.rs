@@ -966,19 +966,6 @@ pub struct TrialChoice {
     pub label: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct VoiceBookmarkGrant {
-    #[wire(format = "uuid")]
-    pub operation_id: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct VoiceBookmarkStart {
-    pub reader_id: String,
-}
-
 /// Half-open UTF-16 offsets in the original resource, verified inside confirmed reading progress.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]

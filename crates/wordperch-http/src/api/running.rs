@@ -1,8 +1,8 @@
 //! What a model call about one book runs with (M8 slice 7b, part 2): the account routes readers may use now, the
 //! task store, and the reader's library as the gate checks it (Kotlin `runLocal`'s `withBook` and evidence).
 //!
-//! These run only while Rust answers Intelligence's routes (`WORDPERCH_RUST_INTELLIGENCE`, on by default since S9,
-//! no local model), and then this process is the one that runs models: the Kotlin child has `intelligence-runs`.
+//! These run only while Rust answers Intelligence's routes (`WORDPERCH_RUST_INTELLIGENCE`, on by default since S9),
+//! and then this process is the one that runs models: the Kotlin child has `intelligence-runs`.
 
 use std::future::Future;
 use std::pin::Pin;

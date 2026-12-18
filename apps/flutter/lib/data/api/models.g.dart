@@ -5634,74 +5634,6 @@ final class DisplayNowReply {
   };
 }
 
-final class DisplayPresentationView {
-  const DisplayPresentationView({
-    required this.displayId,
-    this.editionId,
-    required this.revision,
-    required this.componentKind,
-    required this.title,
-    required this.quote,
-    required this.href,
-    required this.start,
-    required this.end,
-    required this.draftText,
-    this.noteId,
-    this.noteRevision,
-    required this.ackRevision,
-    required this.updatedAt,
-  });
-
-  factory DisplayPresentationView.fromJson(Json json) => DisplayPresentationView(
-    displayId: switch (json['displayId']) { final v? => v as String, _ => throw const FormatException('displayId') },
-    editionId: switch (json['editionId']) { null => null, final v => v as String },
-    revision: switch (json['revision']) { final v? => (v as num).toInt(), _ => throw const FormatException('revision') },
-    componentKind: switch (json['componentKind']) { final v? => v as String, _ => throw const FormatException('componentKind') },
-    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
-    quote: switch (json['quote']) { final v? => v as String, _ => throw const FormatException('quote') },
-    href: switch (json['href']) { final v? => v as String, _ => throw const FormatException('href') },
-    start: switch (json['start']) { final v? => (v as num).toInt(), _ => throw const FormatException('start') },
-    end: switch (json['end']) { final v? => (v as num).toInt(), _ => throw const FormatException('end') },
-    draftText: switch (json['draftText']) { final v? => v as String, _ => throw const FormatException('draftText') },
-    noteId: switch (json['noteId']) { null => null, final v => v as String },
-    noteRevision: switch (json['noteRevision']) { null => null, final v => (v as num).toInt() },
-    ackRevision: switch (json['ackRevision']) { final v? => (v as num).toInt(), _ => throw const FormatException('ackRevision') },
-    updatedAt: switch (json['updatedAt']) { final v? => (v as num).toInt(), _ => throw const FormatException('updatedAt') },
-  );
-
-  final String displayId;
-  final String? editionId;
-  final int revision;
-  final String componentKind;
-  final String title;
-  final String quote;
-  final String href;
-  final int start;
-  final int end;
-  final String draftText;
-  final String? noteId;
-  final int? noteRevision;
-  final int ackRevision;
-  final int updatedAt;
-
-  Json toJson() => {
-    'displayId': displayId,
-    if (editionId != null) 'editionId': editionId!,
-    'revision': revision,
-    'componentKind': componentKind,
-    'title': title,
-    'quote': quote,
-    'href': href,
-    'start': start,
-    'end': end,
-    'draftText': draftText,
-    if (noteId != null) 'noteId': noteId!,
-    if (noteRevision != null) 'noteRevision': noteRevision!,
-    'ackRevision': ackRevision,
-    'updatedAt': updatedAt,
-  };
-}
-
 final class DisplayProgressSave {
   const DisplayProgressSave({
     required this.href,
@@ -6944,7 +6876,7 @@ final class Home {
   final HomeBook? featured;
   final List<HomeBook> books;
   final List<HomeNote> notes;
-  /// A presentation sent to this display, for paired displays only.
+  /// Always null: presenting on a display was retired in M10. Kept for older TV builds.
   final Json? presentation;
   final List<HomeBook>? reading;
   final List<CatchUp>? catchUp;
@@ -7961,38 +7893,6 @@ final class LocalProviderGrantUpdate {
 
   Json toJson() => {
     'allowed': allowed,
-    if (canSchedule != null) 'canSchedule': canSchedule!,
-  };
-}
-
-final class LocalProviderStatus {
-  const LocalProviderStatus({
-    this.reason,
-    required this.enabled,
-    required this.ready,
-    this.model,
-    this.canSchedule,
-  });
-
-  factory LocalProviderStatus.fromJson(Json json) => LocalProviderStatus(
-    reason: switch (json['reason']) { null => null, final v => v as String },
-    enabled: switch (json['enabled']) { final v? => v as bool, _ => throw const FormatException('enabled') },
-    ready: switch (json['ready']) { final v? => v as bool, _ => throw const FormatException('ready') },
-    model: switch (json['model']) { null => null, final v => v as String },
-    canSchedule: switch (json['canSchedule']) { null => null, final v => v as bool },
-  );
-
-  final String? reason;
-  final bool enabled;
-  final bool ready;
-  final String? model;
-  final bool? canSchedule;
-
-  Json toJson() => {
-    if (reason != null) 'reason': reason!,
-    'enabled': enabled,
-    'ready': ready,
-    if (model != null) 'model': model!,
     if (canSchedule != null) 'canSchedule': canSchedule!,
   };
 }
@@ -9806,54 +9706,6 @@ final class PreparedStudy {
   };
 }
 
-final class PresentOnDisplayRequest {
-  const PresentOnDisplayRequest({
-    required this.displayId,
-    this.editionId,
-    this.componentKind,
-    required this.title,
-    this.quote,
-    this.href,
-    this.start,
-    this.end,
-    this.draftText,
-  });
-
-  factory PresentOnDisplayRequest.fromJson(Json json) => PresentOnDisplayRequest(
-    displayId: switch (json['displayId']) { final v? => v as String, _ => throw const FormatException('displayId') },
-    editionId: switch (json['editionId']) { null => null, final v => v as String },
-    componentKind: switch (json['componentKind']) { null => null, final v => v as String },
-    title: switch (json['title']) { final v? => v as String, _ => throw const FormatException('title') },
-    quote: switch (json['quote']) { null => null, final v => v as String },
-    href: switch (json['href']) { null => null, final v => v as String },
-    start: switch (json['start']) { null => null, final v => (v as num).toInt() },
-    end: switch (json['end']) { null => null, final v => (v as num).toInt() },
-    draftText: switch (json['draftText']) { null => null, final v => v as String },
-  );
-
-  final String displayId;
-  final String? editionId;
-  final String? componentKind;
-  final String title;
-  final String? quote;
-  final String? href;
-  final int? start;
-  final int? end;
-  final String? draftText;
-
-  Json toJson() => {
-    'displayId': displayId,
-    if (editionId != null) 'editionId': editionId!,
-    if (componentKind != null) 'componentKind': componentKind!,
-    'title': title,
-    if (quote != null) 'quote': quote!,
-    if (href != null) 'href': href!,
-    if (start != null) 'start': start!,
-    if (end != null) 'end': end!,
-    if (draftText != null) 'draftText': draftText!,
-  };
-}
-
 final class ProviderDescriptor {
   const ProviderDescriptor({
     required this.id,
@@ -10140,35 +9992,6 @@ final class PushTestResult {
 
   Json toJson() => {
     'sent': sent,
-  };
-}
-
-final class QueueStudyPrompt {
-  const QueueStudyPrompt({
-    required this.href,
-    required this.consent,
-    required this.operationId,
-    this.runAt,
-  });
-
-  factory QueueStudyPrompt.fromJson(Json json) => QueueStudyPrompt(
-    href: switch (json['href']) { final v? => v as String, _ => throw const FormatException('href') },
-    consent: switch (json['consent']) { final v? => v as bool, _ => throw const FormatException('consent') },
-    operationId: switch (json['operationId']) { final v? => v as String, _ => throw const FormatException('operationId') },
-    runAt: switch (json['runAt']) { null => null, final v => (v as num).toInt() },
-  );
-
-  final String href;
-  final bool consent;
-  final String operationId;
-  /// UTC Unix seconds for one future generation
-  final int? runAt;
-
-  Json toJson() => {
-    'href': href,
-    'consent': consent,
-    'operationId': operationId,
-    if (runAt != null) 'runAt': runAt!,
   };
 }
 
@@ -11939,26 +11762,6 @@ final class RemoteNow {
     if (passageStart != null) 'passageStart': passageStart!,
     if (passageEnd != null) 'passageEnd': passageEnd!,
     if (updatedAt != null) 'updatedAt': updatedAt!,
-  };
-}
-
-final class SaveDisplayDraftRequest {
-  const SaveDisplayDraftRequest({
-    required this.operationId,
-    this.draftText,
-  });
-
-  factory SaveDisplayDraftRequest.fromJson(Json json) => SaveDisplayDraftRequest(
-    operationId: switch (json['operationId']) { final v? => v as String, _ => throw const FormatException('operationId') },
-    draftText: switch (json['draftText']) { null => null, final v => v as String },
-  );
-
-  final String operationId;
-  final String? draftText;
-
-  Json toJson() => {
-    'operationId': operationId,
-    if (draftText != null) 'draftText': draftText!,
   };
 }
 
@@ -13982,26 +13785,6 @@ final class StudyPrompt {
   };
 }
 
-final class StudyPromptRequest {
-  const StudyPromptRequest({
-    required this.href,
-    required this.consent,
-  });
-
-  factory StudyPromptRequest.fromJson(Json json) => StudyPromptRequest(
-    href: switch (json['href']) { final v? => v as String, _ => throw const FormatException('href') },
-    consent: switch (json['consent']) { final v? => v as bool, _ => throw const FormatException('consent') },
-  );
-
-  final String href;
-  final bool consent;
-
-  Json toJson() => {
-    'href': href,
-    'consent': consent,
-  };
-}
-
 final class StudyRecord {
   const StudyRecord({
     this.complete,
@@ -14387,26 +14170,6 @@ final class TrialChoice {
   };
 }
 
-final class UndoDisplayNoteRequest {
-  const UndoDisplayNoteRequest({
-    required this.expectedRevision,
-    required this.operationId,
-  });
-
-  factory UndoDisplayNoteRequest.fromJson(Json json) => UndoDisplayNoteRequest(
-    expectedRevision: switch (json['expectedRevision']) { final v? => (v as num).toInt(), _ => throw const FormatException('expectedRevision') },
-    operationId: switch (json['operationId']) { final v? => v as String, _ => throw const FormatException('operationId') },
-  );
-
-  final int expectedRevision;
-  final String operationId;
-
-  Json toJson() => {
-    'expectedRevision': expectedRevision,
-    'operationId': operationId,
-  };
-}
-
 final class UpNextOrder {
   const UpNextOrder({
     required this.books,
@@ -14706,38 +14469,6 @@ final class VoiceAvailability {
     'account': account,
     if (reason != null) 'reason': reason!,
     if (code != null) 'code': code!.toJson(),
-  };
-}
-
-final class VoiceBookmarkGrant {
-  const VoiceBookmarkGrant({
-    required this.operationId,
-  });
-
-  factory VoiceBookmarkGrant.fromJson(Json json) => VoiceBookmarkGrant(
-    operationId: switch (json['operationId']) { final v? => v as String, _ => throw const FormatException('operationId') },
-  );
-
-  final String operationId;
-
-  Json toJson() => {
-    'operationId': operationId,
-  };
-}
-
-final class VoiceBookmarkStart {
-  const VoiceBookmarkStart({
-    required this.readerId,
-  });
-
-  factory VoiceBookmarkStart.fromJson(Json json) => VoiceBookmarkStart(
-    readerId: switch (json['readerId']) { final v? => v as String, _ => throw const FormatException('readerId') },
-  );
-
-  final String readerId;
-
-  Json toJson() => {
-    'readerId': readerId,
   };
 }
 

@@ -15,22 +15,6 @@ use crate::wire::Wire;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
 #[serde(rename_all = "camelCase")]
-pub struct LocalProviderStatus {
-    #[serde(default)]
-    #[wire(optional, nullable)]
-    pub reason: Option<String>,
-    pub enabled: bool,
-    pub ready: bool,
-    #[serde(default)]
-    #[wire(optional, nullable)]
-    pub model: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[wire(optional)]
-    pub can_schedule: Option<bool>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Wire)]
-#[serde(rename_all = "camelCase")]
 pub struct ReaderCapabilities {
     pub can_browse: bool,
     pub can_read: bool,

@@ -89,6 +89,7 @@ internal data class DisplayCinemaHome(
     val featured: DisplayCinemaBook? = null,
     val books: List<DisplayCinemaBook>,
     val notes: List<DisplayCinemaNote>,
+    /** Always null: presenting on a display was retired in M10 (D4). Kept for older TV builds. */
     val presentation: DisplayPresentationView? = null,
     /** Other books in progress, most recent first. */
     val reading: List<DisplayCinemaBook> = emptyList(),

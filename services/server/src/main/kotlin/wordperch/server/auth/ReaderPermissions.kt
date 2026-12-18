@@ -152,8 +152,8 @@ internal fun requiredPermission(method: HttpMethod, path: String): Permission? {
 
 private val enrichments = Regex("/api/v2/editions/[^/]+/enrichments(/.*)?")
 private val bookIntelligence = Regex("/api/v2/me/books/[^/]+/intelligence")
-private val bookAi = Regex("/api/v2/(display/)?books/[^/]+/(ask|study|read-to-place|xray/person|intelligence/bookmark(/.*)?)")
-private val studyAi = Regex("/api/v2/editions/[^/]+/(study-prompt|study-notes|study-jobs)(/.*)?")
+private val bookAi = Regex("/api/v2/(display/)?books/[^/]+/(ask|study|read-to-place|xray/person)")
+private val studyAi = Regex("/api/v2/editions/[^/]+/(study-notes|study-jobs)(/.*)?")
 private val publicationExport = Regex("/api/v2/editions/[^/]+/publication/export")
 
 /** Refuses, before any route runs, a request whose reader the owner has not allowed to do what it asks. */

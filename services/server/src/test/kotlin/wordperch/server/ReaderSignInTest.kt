@@ -540,7 +540,7 @@ internal class ReaderSignInTest {
             ("POST" to "/api/v2/display/books/b/study") to Permission.INTELLIGENCE,
             ("GET" to "/api/v2/books/b/xray/person") to Permission.INTELLIGENCE,
             ("GET" to "/api/v2/books/b/xray") to null,
-            ("POST" to "/api/v2/books/b/intelligence/bookmark/prepare") to Permission.INTELLIGENCE,
+            ("POST" to "/api/v2/books/b/intelligence/bookmark/prepare") to null,
             ("POST" to "/api/v2/editions/e/study-jobs") to Permission.INTELLIGENCE,
             ("GET" to "/api/v2/editions/e/study-notes/n") to Permission.INTELLIGENCE,
             ("POST" to "/api/v2/intelligence/pairings") to Permission.INTELLIGENCE,

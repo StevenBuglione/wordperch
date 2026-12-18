@@ -9,8 +9,6 @@ import wordperch.server.install.Store
 import wordperch.server.library.ReaderFailure
 import wordperch.server.library.installSource
 import wordperch.server.reading.*
-import wordperch.server.study.StudyNoteChange
-import wordperch.server.study.changeStudyNote
 import wordperch.server.study.listStudyNotes
 import wordperch.server.study.readStudyNote
 import org.junit.Rule
@@ -273,8 +271,8 @@ class AssistantNotebookTest {
     }
 
     @Test
-    fun a5ScopedTvPresentationDraftSaveUndoConflictAndAudioTicketIsolation() {
-        val (store, editionId, _) = seed("a5")
+    fun a5ScopedTvAudioTicketIsolation() {
+        val (store, _, _) = seed("a5")
         val (tv1, tv2, bobTv) = store.transaction { db ->
             val p1 = newDisplay(db, "Living Room TV", 5_000)
             approveDisplay(db, "alice", p1.id, p1.code, 5_001)
@@ -287,38 +285,6 @@ class AssistantNotebookTest {
             val dbob = redeemDisplay(db, pb.id, pb.proof, 5_008).device.id
             Triple(d1, d2, dbob)
         }
-
-        // Present specifically on tv1: tv2 stays empty, Bob cannot read or target tv1.
-        val presented = store.transaction { db ->
-            presentOnSelectedDisplay(db, "alice", PresentOnDisplayRequest(
-                displayId = tv1, editionId = editionId, componentKind = "draft",
-                title = "Harbor passage", quote = "Harbor bells rang at dawn.",
-                href = "chapter-1.xhtml", start = 0, end = 26, draftText = "TV draft thought",
-            ), 5_010)
-        }
-        assertEquals(1, presented.revision)
-        assertNull(store.transaction { db -> readDisplayPresentation(db, "alice", tv2) })
-        assertEquals("display_not_found", assertFailsWith<ReaderFailure> {
-            store.transaction { db -> readDisplayPresentation(db, "bob", tv1) }
-        }.reason)
-
-        // Acknowledge visible revision on tv1.
-        val acked = store.transaction { db -> acknowledgeDisplayPresentation(db, tv1, "alice", 1) }
-        assertEquals(1, acked.ackRevision)
-
-        // Save TV draft idempotently, then make an independent phone edit -> stale TV undo raises 409 without erasing phone edit!
-        val saveOp = UUID.randomUUID().toString()
-        val saved = store.transaction { db -> saveDisplayDraftAsNote(db, "alice", tv1, SaveDisplayDraftRequest(saveOp), 5_020) }
-        assertEquals(saved, store.transaction { db -> saveDisplayDraftAsNote(db, "alice", tv1, SaveDisplayDraftRequest(saveOp), 5_021) })
-        val phoneEdit = store.transaction { db ->
-            changeStudyNote(db, "alice", editionId, saved.id,
-                StudyNoteChange(1, UUID.randomUUID().toString(), reflection = "Independent phone edit"), 5_030)
-        }
-        assertEquals(2, phoneEdit.revision)
-        assertEquals("study_note_changed", assertFailsWith<ReaderFailure> {
-            store.transaction { db -> undoDisplaySavedNote(db, "alice", tv1, UndoDisplayNoteRequest(1, UUID.randomUUID().toString()), 5_035) }
-        }.reason)
-        assertEquals("Independent phone edit", store.transaction { db -> readStudyNote(db, "alice", editionId, saved.id).reflection })
 
         // Audio ticket bound to (alice, tv1): Bob and Alice's second device tv2 are both denied!
         val turn = store.transaction { db -> executeAssistantTurn(db, "alice", AssistantTurnRequest("Set pace to 300"), 5_040) }
@@ -335,8 +301,5 @@ class AssistantNotebookTest {
             store.transaction { db -> claimAudioTicket(db, "alice", tv1, ticket.id, 5_045) }
         }.reason)
 
-        // Dismissing clears tv1 presentation.
-        store.transaction { db -> dismissDisplayPresentation(db, "alice", tv1) }
-        assertNull(store.transaction { db -> readDisplayPresentation(db, "alice", tv1) })
     }
 }

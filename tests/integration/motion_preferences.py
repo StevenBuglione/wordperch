@@ -1,13 +1,56 @@
 """Check the normal reader's live Reduce Motion preference in an isolated library."""
 import argparse
+from contextlib import contextmanager
 import os
 from pathlib import Path
+import socket
+import subprocess
 import sys
+import tempfile
+from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/dev"))
-from codex_voice_lab import library
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import intelligence_demo as demo  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@contextmanager
+def library(*, flutter=False):
+    """A disposable server, synthetic library and reader (kept from the retired voice lab's host, M10 S5h)."""
+    with tempfile.TemporaryDirectory() as folder, demo.ThreadingHTTPServer(("127.0.0.1", 0), demo.Books) as books:
+        tmp = Path(folder)
+        Thread(target=books.serve_forever, daemon=True).start()
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+        server = demo.binary(tmp, "services/server", "wordperch")
+        web = ROOT / ("apps/flutter/build/reader" if flutter else "apps/web-kmp/build/dist/wasmJs/productionExecutable")
+        env = dict(HOME=folder, PATH=os.environ["PATH"], LANG="C.UTF-8",
+                   WORDPERCH_STATE_DIR=str(tmp / "db"), WORDPERCH_ASSETS_DIR=str(tmp / "assets"),
+                   WORDPERCH_PLUGINS_DIR=str(tmp / "plugins"), WORDPERCH_KEY_FILE=str(tmp / "key"),
+                   WORDPERCH_WEB_DIR=str(web), WORDPERCH_BIND_ADDRESS="127.0.0.1", WORDPERCH_PORT=str(port),
+                   WORDPERCH_LOCAL_PORT=str(port), WORDPERCH_ALLOW_READER_ADMISSION="true",
+                   WORDPERCH_ALLOW_PRIVATE_HTTP="true", WORDPERCH_KAVITA_URL="http://127.0.0.1:%d" % books.server_port)
+
+        def admin(action):
+            return subprocess.check_output([server, "admin", action], env=env, stderr=subprocess.DEVNULL,
+                                           text=True).strip()
+        admin("init-key")
+        owner = admin("claim")
+        wp = demo.WordPerch(port)
+        wp.origin = "http://127.0.0.1:%d" % port
+        process = subprocess.Popen([server], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            demo.wait_for_server(wp, process)
+            wp.request("setup/claim", body=dict(code=owner, name="Trial"), status=201)
+            _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            yield wp, reader, demo.synthetic_reading(tmp / "db", open_book=None)
+        finally:
+            demo.stop(process)
+            books.shutdown()
 
 
 def exercise(browser, wp, reader, width, height, output):

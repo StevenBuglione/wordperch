@@ -2288,9 +2288,6 @@ internal class Library(
                             ?: cinemaBook(b.id, b.title, upstream.first[b.libraryId].orEmpty(), summaries[b.id] ?: shelfSummaries[b.id], coverPath(b.id, device)).copy(author = b.author)
                     }.map { b -> row.notes[b.id]?.let { b.copy(note = it) } ?: b })
                 }
-                val presentation = device?.let { d ->
-                    readDisplayPresentation(db, grant.id, d.id)?.let { acknowledgeDisplayPresentation(db, d.id, grant.id, it.revision) }
-                }
                 DisplayCinemaHome(
                     deviceName = device?.name,
                     readerName = grant.name,
@@ -2299,7 +2296,6 @@ internal class Library(
                     featured = featured,
                     books = books.filter { it.id !in hidden },
                     notes = loadDisplayNotes(db, grant.id),
-                    presentation = presentation,
                     reading = reading.filter { it.id != featured?.id },
                     upNext = upNext.filter { it.id != featured?.id },
                     shelves = shelves,
@@ -2658,50 +2654,6 @@ internal class Library(
                 if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
                 ReaderNoteStore.delete(db, grant.id, note)
             }
-        }
-    }
-
-    private val voiceBookmarks = VoiceBookmarks(sharedBoot)
-
-    private suspend fun <T> withVoiceBook(token: String?, book: String, action: (Connection, Grant, Long) -> T): T {
-        val grant = grant(token)
-        withBook(grant, book) { _, _, _, account ->
-            if (!account.canDownload) throw ReaderFailure("book_not_found")
-        }
-        return withContext(Dispatchers.IO) {
-            store.transaction { db ->
-                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
-                action(db, grant, clock.instant().epochSecond)
-            }
-        }
-    }
-
-    suspend fun prepareVoiceBookmark(token: String?, book: String, start: VoiceBookmarkStart) =
-        withVoiceBook(token, book) { db, grant, now ->
-            if (start.readerId != grant.id) throw ReaderFailure("checkpoint_reader_changed")
-            voiceBookmarks.prepare(db, grant.id, grant.session, book, now)
-        }
-
-    suspend fun voiceBookmarkResult(token: String?, book: String, turn: VoiceBookmarkGrant, commit: Boolean) =
-        withVoiceBook(token, book) { db, grant, now ->
-            voiceBookmarks.result(db, grant.id, grant.session, book, turn.operationId, now, commit)
-        }
-
-    /** An explicit reader tap can undo only this session's completed action.
-     * Verify the original receipt and remove its exact bookmark in one transaction.
-     * Deletion also invalidates the grant, so a late commit cannot recreate it. */
-    suspend fun undoVoiceBookmark(token: String?, book: String, turn: VoiceBookmarkGrant) {
-        withVoiceBook(token, book) { db, grant, now ->
-            val saved = voiceBookmarks.result(db, grant.id, grant.session, book, turn.operationId, now, commit = false)
-            ReaderBookmarkStore.delete(db, grant.id, saved.id)
-        }
-    }
-
-    suspend fun cancelVoiceBookmark(token: String?, book: String, turn: VoiceBookmarkGrant) {
-        // Cancellation does not depend on a healthy upstream.
-        val grant = grant(token)
-        withContext(Dispatchers.IO) {
-            store.transaction { db -> voiceBookmarks.cancel(db, grant.id, grant.session, book, turn.operationId) }
         }
     }
 
@@ -3125,18 +3077,6 @@ internal class Library(
                 )
             }
         }
-    }
-
-    suspend fun localProviderStatus(token: String?, provider: LocalReadingProvider?): LocalProviderStatus {
-        val grant = grant(token)
-        if (provider == null) return LocalProviderStatus(false, false)
-        val (allowed, scheduled) = withContext(Dispatchers.IO) {
-            store.dataSource.connection.use { db ->
-                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
-                canUseProvider(db, grant.id, provider.profile) to canUseProvider(db, grant.id, provider.profile, scheduled = true)
-            }
-        }
-        return if (allowed) provider.status().copy(canSchedule = scheduled) else LocalProviderStatus(false, false, reason = "provider_grant_required")
     }
 
     suspend fun manageProviderGrants(owner: String?, provider: LocalReadingProvider,
@@ -4512,46 +4452,6 @@ internal class Library(
                     if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
                     executeAssistantTurn(db, grant.id, request, clock.instant().epochSecond)
                 }
-            }
-        }
-    }
-
-    suspend fun presentOnDisplayForReader(token: String?, request: PresentOnDisplayRequest): DisplayPresentationView {
-        val grant = grant(token)
-        return withContext(Dispatchers.IO) {
-            store.transaction { db ->
-                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
-                presentOnSelectedDisplay(db, grant.id, request, clock.instant().epochSecond)
-            }
-        }
-    }
-
-    suspend fun saveDisplayDraftForReader(token: String?, displayId: String, request: SaveDisplayDraftRequest): StudyNote {
-        val grant = grant(token)
-        return withContext(Dispatchers.IO) {
-            store.transaction { db ->
-                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
-                saveDisplayDraftAsNote(db, grant.id, displayId, request, clock.instant().epochSecond)
-            }
-        }
-    }
-
-    suspend fun undoDisplayNoteForReader(token: String?, displayId: String, request: UndoDisplayNoteRequest): StudyNote {
-        val grant = grant(token)
-        return withContext(Dispatchers.IO) {
-            store.transaction { db ->
-                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
-                undoDisplaySavedNote(db, grant.id, displayId, request, clock.instant().epochSecond)
-            }
-        }
-    }
-
-    suspend fun dismissDisplayForReader(token: String?, displayId: String) {
-        val grant = grant(token)
-        withContext(Dispatchers.IO) {
-            store.transaction { db ->
-                if (!stillCurrent(db, grant)) throw ReaderFailure("sign_in_required")
-                dismissDisplayPresentation(db, grant.id, displayId)
             }
         }
     }

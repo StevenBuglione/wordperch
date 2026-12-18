@@ -105,7 +105,6 @@ def run(directory):
     check(gradle, "--console=plain", ":services:server:installDist", ":services:server:distZip",
           ":plugins:open-library:jar", ":shared:client:desktopTest",
           ":shared:core:desktopTest", ":shared:core:wasmJsNodeTest", ":services:server:test")
-    check("tools/dev/flutter-reader", "--voice-lab")
     check("tools/dev/flutter-native", "android")
     verify_web(directory)
     check(sys.executable, "tests/integration/flutter_install.py")

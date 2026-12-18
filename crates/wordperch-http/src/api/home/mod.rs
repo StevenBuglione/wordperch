@@ -1,10 +1,11 @@
 //! Home (Kotlin `Library.readerHome` and `displayHome`, `library/HomeRoutes.kt` and the `home-editions` runner,
 //! #99): a reader's or a TV's Home, the owner's Home controls and the hourly household edition.
 //!
-//! Rust answers Home once the reader's catalogue is ready and they ask for no search; a search, a catalogue that
-//! isn't ready (Kotlin lists the books live from Kavita) and a TV with a presentation waiting (S5f) are Kotlin's. The
-//! owner's controls are Kotlin's while it has a local model (S5h); the model path is retired (D4, #271), so Home
-//! never asks one. Days fall in the server's own zone (`java::system_offset`).
+//! Rust answers Home once the reader's catalogue is ready and they ask for no search; a search and a catalogue that
+//! isn't ready (Kotlin lists the books live from Kavita) are Kotlin's. Local models and presenting on a display are
+//! retired (D4, #271, slices S5f and S5h), so Home never asks a model, the owner's controls are always Rust's, and a
+//! TV's `presentation` is always null, whatever rows a database still holds. Days fall in the server's own zone
+//! (`java::system_offset`).
 
 mod admin;
 mod curated;

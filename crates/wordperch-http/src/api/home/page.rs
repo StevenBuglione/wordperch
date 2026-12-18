@@ -97,7 +97,7 @@ pub(super) async fn home(api: &Arc<Api>, parts: &Parts, display: bool) -> Result
     }
     let (wpm, offset) = (int(parts, "wpm")?, int(parts, "utcOffset")?);
     let reader = reader(api, token, display).await?;
-    if waiting_presentation(api, &reader).await? || !ready(api, &reader).await? {
+    if !ready(api, &reader).await? {
         return Err(forward(api, &reader));
     }
     let upstream = match with_upstream(api, &reader).await {
@@ -127,28 +127,6 @@ pub(super) async fn home(api: &Arc<Api>, parts: &Parts, display: bool) -> Result
         .db(move |store| store.write(|tx| assemble(tx, &api2.home, &ask)))
         .await?;
     Ok(ok(&home))
-}
-
-/// A TV with a presentation waiting acknowledges it on Home: Kotlin's until the presentation is Rust's (S5f).
-async fn waiting_presentation(api: &Arc<Api>, reader: &Reader) -> Result<bool, Stop> {
-    let Some(device) = reader.device.clone() else {
-        return Ok(false);
-    };
-    let principal = reader.grant.id.clone();
-    Ok(api
-        .db(move |store| {
-            store.read(|db| {
-                Ok(db
-                    .query_row(
-                        "SELECT 1 FROM display_presentation WHERE display_id=? AND principal_id=?",
-                        [&device, &principal],
-                        |_| Ok(()),
-                    )
-                    .optional()?
-                    .is_some())
-            })
-        })
-        .await?)
 }
 
 async fn ready(api: &Arc<Api>, reader: &Reader) -> Result<bool, Stop> {

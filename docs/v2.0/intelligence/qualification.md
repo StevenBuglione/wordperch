@@ -760,7 +760,7 @@ These install results still hold, because they concern the binary, not a run:
 
 ## Rehearse connector upgrades and voice interruptions
 
-*The connector upgrade steps were retired in #260 and run only at [`a2e35485`](https://github.com/StevenBuglione/wordperch/tree/a2e354856097140e75bdc07bf6218595fe7a29bf). The voice steps remain historical Kotlin commands, as noted at the top of this page.*
+*The connector upgrade steps were retired in #260 and run only at [`a2e35485`](https://github.com/StevenBuglione/wordperch/tree/a2e354856097140e75bdc07bf6218595fe7a29bf). The voice steps remain historical Kotlin commands, as noted at the top of this page; their tools were retired in M10 (slice S5h) and run only at [`1d93e258`](https://github.com/StevenBuglione/wordperch/tree/1d93e258).*
 
 Use a separate checkout of the previous trusted source revision. Build `:services:server:distZip :apps:connector:distZip` there. Keep only the intended distributions in each build directory. Run the following on the candidate with JDK 17, Chromium, Python 3 and the packaged preview dependencies. The test servers, synthetic Kavita user and books are disposable. The commands never need a provider account.
 
@@ -788,6 +788,8 @@ For an isolated Linux network namespace, give Chromium a dummy network interface
 
 ### Voice preview controls
 
+*The voice-bookmark lab was retired in M10 (slice S5h of [#270](https://github.com/StevenBuglione/wordperch/issues/270)): its routes, its Flutter entry point, `tools/dev/package-voice-preview` and the `codex_voice_*` tools are gone. They run only at [`1d93e258`](https://github.com/StevenBuglione/wordperch/tree/1d93e258). What follows is the record.*
+
 On December 13, 2026, the separate Kotlin/Wasm preview ran over loopback HTTP on Linux with Chromium 156, Codex App Server 0.177.3 in an empty offline profile, synthetic input and a local WebRTC reply tone. No microphone, provider call, book from an existing library or paid account was used.
 
 | Interaction | Verified result |
@@ -810,6 +812,8 @@ The only spoken action is a bookmark at the reviewed location in the disposable 
 Only the Linux desktop preview includes this controller. Phone, landscape and tablet browser sizes exercise layout on that desktop. Public web, Android, iOS, iPadOS and TV have no voice action route. Keep them disabled pending device-specific consent, remote session revocation, privacy, billing and audio evidence. For rollback close the preview, verify logout or report it as unconfirmed, and run the ordinary server and web artifacts without the preview flag. Never restore a database to undo a voice turn.
 
 ### Voice reliability suite
+
+*The voice-bookmark lab was retired in M10 (slice S5h of [#270](https://github.com/StevenBuglione/wordperch/issues/270)): its routes, its Flutter entry point, `tools/dev/package-voice-preview` and the `codex_voice_*` tools are gone. They run only at [`1d93e258`](https://github.com/StevenBuglione/wordperch/tree/1d93e258). What follows is the record.*
 
 [Issue 54](https://github.com/StevenBuglione/wordperch/issues/54) freezes a synthetic suite in [`tests/fixtures/voice-suite.json`](../../../tests/fixtures/voice-suite.json). Every turn produces one redacted record with three separate results:
 

@@ -13,7 +13,6 @@ mod books;
 mod capabilities;
 mod devices;
 mod display;
-mod displays;
 mod editions;
 mod highlights;
 mod home;
@@ -67,7 +66,6 @@ pub fn paths() -> Vec<&'static PathItem> {
         highlights::PATHS,
         intelligence::PATHS,
         assistant::PATHS,
-        displays::PATHS,
         note_drafts::PATHS,
         plugin_views::PATHS,
         plugins::PATHS,

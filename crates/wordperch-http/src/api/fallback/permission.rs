@@ -27,10 +27,9 @@ static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| {
     Patterns {
         enrichments: anchored("/api/v2/editions/[^/]+/enrichments(/.*)?"),
         book_intelligence: anchored("/api/v2/me/books/[^/]+/intelligence"),
-        book_ai: anchored(
-            "/api/v2/(display/)?books/[^/]+/(ask|study|read-to-place|xray/person|intelligence/bookmark(/.*)?)",
-        ),
-        study_ai: anchored("/api/v2/editions/[^/]+/(study-prompt|study-notes|study-jobs)(/.*)?"),
+        // The voice bookmarks and the study prompt were retired (M10 slice S5h), from Kotlin's patterns too.
+        book_ai: anchored("/api/v2/(display/)?books/[^/]+/(ask|study|read-to-place|xray/person)"),
+        study_ai: anchored("/api/v2/editions/[^/]+/(study-notes|study-jobs)(/.*)?"),
         publication_export: anchored("/api/v2/editions/[^/]+/publication/export"),
     }
 });

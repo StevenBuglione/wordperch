@@ -107,9 +107,6 @@ pub(super) async fn serve(
     request: axum::extract::Request,
     route: Route,
 ) -> Result<Response, axum::extract::Request> {
-    if api.config.local_model {
-        return Err(request);
-    }
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let result = match route {

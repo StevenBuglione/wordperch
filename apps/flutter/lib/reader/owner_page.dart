@@ -131,7 +131,7 @@ class _OwnerPage extends State<OwnerPage> {
       _Place.readers => OwnerReaders(api),
       _Place.identity => OwnerIdentity(api),
       _Place.home => OwnerHome(api),
-      _Place.intelligence => OwnerIntelligence(api, widget.reader),
+      _Place.intelligence => OwnerIntelligence(api),
       _Place.plugins => OwnerPlugins(api),
       _Place.jobs => OwnerJobs(api),
       _Place.keys => OwnerKeys(api),
