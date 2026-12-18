@@ -289,6 +289,8 @@ private fun run(args: Array<String>) {
     setup.homeModel = localProvider?.ollama?.takeIf { KotlinRunners.runsIntelligence(KotlinRunners.off) }
         ?.let { o -> wordperch.server.library.HomeModel { s, u, f, p -> o.homeDraft(s, u, f, p) } }
     val agentHost = agentHost(env, state, KotlinRunners.off)
+    // Under `intelligence-runs` deletes must reach the front door's study memory: without its address, don't start.
+    wordperch.server.frontdoor.RustStudy.current
     val agentEgress = agentHost.egress
     val agentImages = agentHost.images
     val agentRuns = agentHost.runs

@@ -1007,12 +1007,12 @@ No route moves in slice 0. It gives the later slices what they compare against a
 
 #### Compare, Study and the model settings, built dark (slice 7b, part 3)
 
-- **Built dark.** With `WORDPERCH_RUST_INTELLIGENCE=on` the front door answers these routes in `crates/wordperch-http/src/api/study_ops/`, accounts included, as part 2 does for Ask. `WORDPERCH_LOCAL_OLLAMA_MODEL` and `WORDPERCH_MODEL_COMPARISON=true` send them to Kotlin. Unset or `off`, they are Kotlin's as before.
+- **Built dark.** With `WORDPERCH_RUST_INTELLIGENCE=on` the front door answers these routes in `crates/wordperch-http/src/api/study_ops/`, accounts included, as part 2 does for Ask. `WORDPERCH_LOCAL_OLLAMA_MODEL` and `WORDPERCH_MODEL_COMPARISON=true` send them to Kotlin. Unset or `off`, they are Kotlin's as before. Since S9 `WORDPERCH_MODEL_COMPARISON` no longer sends them to Kotlin (see the cut-over).
   - `POST /books/{id}/study` and `/display/books/{id}/study`: a recap, explanation, quiz or progress page as NDJSON. A quiz is graded, resumed or restarted, and its record (`reader_study`) kept. Finishing a round emits `quiz.completed` with `correct` and `total`, once per round, as Kotlin's `planStudy` does.
   - The tickets, for the reader and their paired TV: `POST …/books/{id}/intelligence/{prepare,run,restore,save}`, `GET …/intelligence/operations/{id}` and `POST …/cancel`. `run` streams `{mode, preparing}` and then the page or Kotlin's error line (`accountProblem`).
   - `GET` and `PATCH /me/intelligence` and `GET /display/intelligence`: the settings, the reader's accounts as options (each as connected as its provider says), receipts, the book's privacy and totals. A change accepts `source`, `auto`, what a slot held before, or a connected account for a task its household path is qualified for (`supportsAccount`: OpenRouter for the six reading tasks, the operator's Codex for Explain). An account is never the default.
 - **With an account** (`Library.modelChoice` and `finish`): `assistant::models::resolve` picks the account named by `choice` or the reader's settings for the task. A draft the account wrote for exactly that request before comes from the cache. Otherwise the first line is the preview, `preparing`, and the study set runs as one task through `gate::run_task` on the account's `AccountRoute` (`study::model::written`). The gate checks the reader, choice, passages and reach (`validate`) as it sends. The page is then built from the grounded set, checked again, committed with the Ask history (`Quiz me`, `Recap my reading`, `Explain a highlight`), and its draft kept. An account that can't answer never falls back to the passages: the stream ends with its refusal. A prepared request names the account, its recipient and who pays.
-- **Compare.** Comparisons stay Kotlin's. With `WORDPERCH_MODEL_COMPARISON` unset, Kotlin refuses `compareTo` as stale, and so does Rust. With it set, Study is Kotlin's.
+- **Compare.** Comparisons stay Kotlin's. With `WORDPERCH_MODEL_COMPARISON` unset, Kotlin refuses `compareTo` as stale, and so does Rust. With it set, Study is Kotlin's. S9 ported them.
 - **The domain** (`wordperch_domain::intelligence::study`): Study's request and page, the guide that picks and quotes passages, the quality checks (`valid`, `authorized`), source-only questions and the quiz record (`StudyHistory`) with its grading, as pure rules over UTF-16.
 - **The rest** (`wordperch_intelligence::study`):
   - `operations`: tickets keyed by reader and operation, at most 512 and 64 a reader (`local_provider_busy`), two minutes each. They are sealed with X-Ray's offer key (`assistant::offer::seal`). A ticket runs once, and a second run waits for the first one's page.
@@ -1026,7 +1026,7 @@ No route moves in slice 0. It gives the later slices what they compare against a
   - The gate settles a ticket's receipt `completed` as soon as the account answers. Kotlin leaves it open until the page is kept, then settles it `sources` when no line of the set was accepted.
   - Kotlin shows a provider's partial study set as it streams. Rust waits for the whole set.
 
-  No comparison reaches either case: every account run there stops before anything is sent.
+  No comparison reaches either case: every account run there stops before anything is sent. S9 closed both.
 - **Vectors.** `StudyVectorsTest` (with the slice 0 flag) writes `tests/fixtures/assistant/study.json`. It holds 82 study pages for synthetic books (16 with a model's blocks, 6 with a model's questions, 31 withheld) and 10 quiz records graded. `tests/study_vectors.rs` checks every one, through the wire and as digests.
 - **Tests on stand-ins only.** `crates/wordperch-intelligence/tests/study.rs` runs on the real schema. It covers:
   - a ticket run once and followed, cancelled, expired, ended by session and book, and the per-reader limit;
@@ -1079,7 +1079,7 @@ No route moves in slice 0. It gives the later slices what they compare against a
   - The task is a Talk task with the voice's provider (`account:codex`, `CG`, your plan, sent to OpenAI). Activity's Stop ends the session (`Handle::set_running`, now public).
   - The loop has Kotlin's whole-second timers: 30 s listening windows, 180 s idle and 900 s at most. While listening is off or muted, speech and answers are dropped.
   - The end: `ended` with the reason and seconds, then `1000 ended`. The task ends done, stopped or failed with `codex_voice_dropped`, and the receipt completes.
-- **What stays Kotlin's after the first frame.** A session about a lent book, one whose passage Kotlin's own exception refuses (`LibraryFailure`, a block outside its text) and an opening whose `offset` is an object or a list are opened again on Kotlin (`relay`). Rust replays the reader's headers and first frame over a loopback WebSocket, then passes frames both ways, Kotlin's close included. Nothing has been sent to the reader by then.
+- **What stays Kotlin's after the first frame.** A session about a lent book, one whose passage Kotlin's own exception refuses (`LibraryFailure`, a block outside its text) and an opening whose `offset` is an object or a list are opened again on Kotlin (`relay`). Rust replays the reader's headers and first frame over a loopback WebSocket, then passes frames both ways, Kotlin's close included. Nothing has been sent to the reader by then. S9 removed the relay: Rust answers all of these itself.
 - **Known differences (R14).**
   - A close the reader starts is answered by tungstenite with their own code and no reason, where Ktor answers its reason or `1000 OK`.
   - A fragmented message over 64 KiB is closed `Frame is too big: N`, without Ktor's `. Max size is 65536`.
@@ -1112,13 +1112,13 @@ No route moves in slice 0. It gives the later slices what they compare against a
 
 - **For S9.**
   - Turn the switch on together with `intelligence-runs`, so Kotlin's voice (`ctx.codexVoice`) no longer runs agents beside Rust's. The Codex step lock (S26) is per process: a Kotlin Explain and a Rust voice could otherwise share one reader's volume.
-  - The relay stays for lent books until loans' `withBook` moves.
+  - The relay stays for lent books until loans' `withBook` moves (done in S9).
   - Rust's sweep at start ends a Talk task the last run left running, as Kotlin's does.
   - A voice receipt left `started` by a crash stays as Kotlin leaves it.
 
 #### The cut-over (slice 9)
 
-- **On by default.** `WORDPERCH_RUST_INTELLIGENCE` is on unless it is `off`, the rollback; any other value still refuses to start. `WORDPERCH_RUST_ROUTES=off` still gives every route to Kotlin, and `WORDPERCH_LOCAL_OLLAMA_MODEL` still keeps Intelligence in Kotlin. Every route slices 1 to 8 built dark is now live, and the front door answers the voice WebSocket upgrade itself. A lent book's session is still relayed to Kotlin (slice 8), which now denies it, as below, until loans' `withBook` moves.
+- **On by default.** `WORDPERCH_RUST_INTELLIGENCE` is on unless it is `off`, the rollback; any other value still refuses to start. `WORDPERCH_RUST_ROUTES=off` still gives every route to Kotlin, and `WORDPERCH_LOCAL_OLLAMA_MODEL` still keeps Intelligence in Kotlin. Every route slices 1 to 8 built dark is now live, comparisons included, and the front door answers the voice WebSocket upgrade itself, every session to its end.
 - **Kotlin runs no Intelligence.** While the front door runs Intelligence (`ApiConfig::runs_intelligence`: on, no local model), it gives the Kotlin child `ai-sweep`, `device-code` and `intelligence-runs` in `WORDPERCH_KOTLIN_OFF`. `WORDPERCH_FRONT_DOOR_URL` is already set whenever Rust answers its routes. With the setting off, a local model or every route Kotlin's, the child gets none of the three and runs as before.
 - **Before the Kotlin child starts** (`api::Startup::before_kotlin`, only while Rust runs Intelligence):
   1. the AI tasks the last start left queued or running are marked failed (`server_restarted`);
@@ -1126,24 +1126,35 @@ No route moves in slice 0. It gives the later slices what they compare against a
 
   Kotlin never sweeps under `intelligence-runs`. If the task sweep can't run before Kotlin (an interrupted upgrade Kotlin must finish first, a failure), it runs once when Rust's task store is first made, before Rust starts any task.
 - **Kotlin's `intelligence-runs`, finished.** Beside slice 0's refusals, an AI sign-in, QR handoff or redeem that still reaches Kotlin (an API key in the reader's cookie, a switch under way) is refused with the provider's `*_unavailable` (503) before the provider hears of it. A voice session is denied `codex_voice_unavailable` before its passage is read, with no receipt, task or App Server (`ServerContext.runsIntelligence`). `AiSignInRoutesTest.withIntelligenceRunsOffNoSignInOrHandoffStartsHere` and `CodexVoiceTest.withIntelligenceRunsOffNoVoiceSessionStartsHere` prove both.
-- **What waits for Study** (slice 7b's study part). Compare, Study, study operations, `/me/intelligence` and `/display/intelligence` stay forwarded to Kotlin until that part lands. Under `intelligence-runs` Kotlin answers them without a model: a study page falls back to the book, and a run that needs one is refused with its provider's `*_unavailable`. Three items move with Study: Rust's `/internal/forget-study` (which Kotlin's `DELETE /me` and `/me/books/{id}` call, R8), Rust's logout fencing Rust's tickets, and study status and cancel in Rust's `pairing` bucket.
+- **Study's last items** (part 3's known differences and its list for S9):
+  - **Deletes.** The front door's loopback listener answers `POST /internal/forget-study` (`{"reader", "book"?}`, the internal secret, `204`). It ends the reader's Rust tickets and drafts, for one book or all, and deletes their unfinished `ai_operation` rows. Under `intelligence-runs`, Kotlin's `DELETE /me/books/{id}` and `DELETE /me` call it after clearing their own memory (`frontdoor/RustStudy.kt`); a failed call fails the delete, and a child under the switch without `WORDPERCH_FRONT_DOOR_URL` refuses to start.
+  - **Receipt timing.** `gate::Call::study` names the ticket a call runs for. The gate then records the receipt and marks the ticket dispatched, but leaves the receipt open: the page settles it `completed` when it is kept, or `sources` when none of the set was accepted, and a failed or stopped run settles it as it ends, as Kotlin's `runStudy` does.
+  - **Partial sets.** A run and `/study` stream the study set as the account writes it (`task.progress`, `model::partial`): each partial with more of the model's blocks is checked against the reader's scope and the ticket again and written as a `preparing` line, in order, before the last line. No account provider reports progress in Kotlin either, so today's streams are the same.
+  - **Compare.** `compareTo` is Rust's. With `WORDPERCH_MODEL_COMPARISON` it must name a live ticket of the reader's for an explanation or recap that an account or local model answered, from the same book, edition, sources and reach. The second model is priced (`gate::quote`, Kotlin's `SpendConsents.quote`) where consent is needed, confirmed, and named in its receipt's `compares`. Without the setting it is stale, as in Kotlin.
+  - **Contract.** `/study` and the ticket routes now declare the `413`, `415` and `422` Kotlin sends (prepare and study all three, save, restore and run `413` and `415`), for the reader and the paired TV.
+- **Talk without the relay.** A lent book's session opens through the lender's access (`book::talk_series_name`, sharing prepare's `withLoan` port, `access::lent_copy`): the borrower's age limit, the lender's account (ending the loan when it can no longer open the book), then both readers still signed in. Where Kotlin's handler threw (an `offset` that is an object or a list, the library failing, a block outside its text), the session ends without a close frame, as Ktor's did. `api/voice/relay.rs` is gone, and no voice session reaches Kotlin while Rust runs Intelligence.
 - **Tests on stand-ins only.** No agent program, engine, provider or account was used.
   - `wordperch-agents/tests/runtime.rs`: on the fake engine, as Podman and as Docker, a container the last start left is removed by `system_swept`, and with no engine found no engine is asked anything.
   - `wordperch-server`: the child's `WORDPERCH_KOTLIN_OFF` with Intelligence on and off and with every route Kotlin's.
   - `tests/integration/intelligence_frozen.py` starts a front door with the setting unset and reads the Kotlin child's environment. It then stops the child (`SIGSTOP`) and checks that a conversation is answered, the task stream carries the answer, Stop answers and the owner's agent runtime is shown, each at once.
+  - `wordperch-http`: `/internal/forget-study` by book and by reader, its secret and a bad body; a study stream's partial lines in order before the last, a refusal last, and none after a server failure; a comparison's question; a session that ends without a close.
+  - `wordperch-intelligence/tests/study.rs`: a ticket's receipt left open by the gate, an account's partial sets grounded, and a comparison priced, refused until confirmed and named on its receipt.
+  - `FrontDoorTest.withIntelligenceRunsOffDeletesForgetTheFrontDoorsStudy`: the switch's address and secret, and both deletes calling the front door, a failure failing the delete.
+  - The `/mcp` export scenario writes its highlights a second apart, so the two installs order them alike.
+  - `flutter_study.py` and `flutter_voice.py` failed on `main` since the Flutter move (#254), on Kotlin too: the Notebook's quiz record now sends `{"mode": "progress", "resumeOnly": false}`, which the script counted as a study request, and the script's `dropped` frame lacked the `code` and `reason` the generated client requires, so it was ignored. Both scripts are fixed; the product was right.
 - **Results.**
 
   | Check | Result |
   | --- | --- |
-  | `wordperch-agents` (fake engine), `wordperch-server`, `wordperch-http` | The start-up sweep on Podman and Docker and with no engine; the child's switches; 33 `wordperch-http` tests pass |
-  | `AiSignInRoutesTest`, `CodexVoiceTest`, `FrontDoorTest` | 6, 6 and 30 tests pass |
-  | `--compare kotlin,rust --oidc`, the setting unset (on) | 4,138 exchanges, 0 differences, 0 contract problems; fresh pair 28 exchanges, 0 differences |
-  | The same with `WORDPERCH_RUST_INTELLIGENCE=off`, and with `WORDPERCH_RUST_ROUTES=off` | 4,138 exchanges, 0 differences, 0 contract problems each; fresh pairs 28 exchanges, 0 differences |
+  | `wordperch-agents` (fake engine), `wordperch-server`, `wordperch-http`, `wordperch-intelligence` | The start-up sweep on Podman and Docker and with no engine; the child's switches; 35 `wordperch-http` tests and 147 in `wordperch-intelligence`, `wordperch-server` and `wordperch-conformance` pass, `tests/study.rs`'s 11 among them |
+  | `AiSignInRoutesTest`, `CodexVoiceTest`, `FrontDoorTest`, `IntelligenceAccessTest`, `ContractCoverageTest` | 6, 6, 31, 20 and 3 tests pass |
+  | `--compare kotlin,rust --oidc`, the setting unset (on) | 4,240 exchanges, 0 differences, 0 contract problems; fresh pair 28 exchanges, 0 differences |
+  | The same with `WORDPERCH_RUST_INTELLIGENCE=off`, and with `WORDPERCH_RUST_ROUTES=off` | 4,240 exchanges, 0 differences, 0 contract problems each; fresh pairs 28 exchanges, 0 differences |
+  | Kotlin alone (`--server kotlin --oidc`) | 178 of 178 scenarios, 4,240 exchanges, fresh install 2 of 2, 0 contract problems |
   | `intelligence_frozen.py` | Passes: the child has the three switches and `WORDPERCH_FRONT_DOOR_URL`; with it stopped, the conversation, the stream, Stop and the runtime view answered at once |
-  | `WORDPERCH_TEST_SERVER=rust`: `flutter_chats`, `flutter_model_menu`, `flutter_spending`, `flutter_usage`, `flutter_receipt`, `flutter_accounts`, `flutter_activity`, `flutter_book_ask` | Pass in Chromium and WebKit |
-  | `study_home.py`'s server half (`saved_study`, with and without a saved place) on the Rust front door and on Kotlin | Pass. Its browser walkthrough needs the KMP reader retired in #254, so it can't run on `main` |
-  | `flutter_study.py`, `flutter_voice.py` | Fail the same way on plain Kotlin and with the setting `off` (a study POST the script doesn't expect; Talk's `Reconnect` button), so not from this slice |
-  | `tools/dev/rust-gate check` | Pass: format, boundaries, contract, Dart client, clippy, 506 tests, doctests, dependencies, workspace-hack |
+  | `WORDPERCH_TEST_SERVER=rust`: `flutter_study`, `flutter_voice`, `flutter_chats`, `flutter_model_menu`, `flutter_spending`, `flutter_usage`, `flutter_receipt`, `flutter_accounts`, `flutter_activity`, `flutter_book_ask` | Pass in Chromium and WebKit |
+  | `study_home.py`'s server half (`saved_study`, with and without a saved place) on the Rust front door | Pass. Its browser walkthrough needs the KMP reader retired in #254, so it can't run on `main` |
+  | `tools/dev/rust-gate check` | Pass: format, boundaries, contract, Dart client, clippy, 525 tests, doctests, dependencies, workspace-hack |
 
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 

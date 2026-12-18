@@ -180,6 +180,7 @@ impl Runner<'_> {
             operation: operation.map(str::to_owned),
             title: Some(title),
             compares: None,
+            study: None,
         };
         gate::run_task(&self.gated, choice.route.as_ref(), call, request, stream).await
     }

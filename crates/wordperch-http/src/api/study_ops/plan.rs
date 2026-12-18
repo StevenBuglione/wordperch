@@ -17,6 +17,7 @@ use wordperch_domain::intelligence::study::{
 use wordperch_intelligence::assistant::models::{self, Choice};
 use wordperch_intelligence::assistant::{self as intelligence, read_scope};
 use wordperch_intelligence::gate::{self, Gated};
+use wordperch_intelligence::providers::task as gate_task;
 use wordperch_intelligence::study::cache::Cache;
 use wordperch_intelligence::study::operations::{self as operations, Operations, STALE, Ticket};
 use wordperch_intelligence::study::{compose, model, store as kept};
@@ -27,6 +28,9 @@ use super::{Api, Stop, stale};
 use crate::api::book::{with_book, with_book_titled};
 use crate::api::catalog::Reader;
 use crate::api::running;
+
+/// Where a stream's partial pages go as the reader's account writes (`emit`).
+pub(super) type Emit = tokio::sync::mpsc::UnboundedSender<StudyPage>;
 
 /// What a request will answer with: Kotlin's `StudyPlan`.
 pub(super) struct Planned {
@@ -40,6 +44,12 @@ pub(super) struct Planned {
     choice: Option<Choice>,
     /// The rest of `finish`, for a plan whose page is committed when it runs; `None` when the preview is the answer.
     work: Option<Work>,
+    /// Whether the reader may compare this answer with a second model's (`allowComparison`).
+    comparison_allowed: bool,
+    /// What a comparison on the reader's own account may cost them, priced when it is prepared (#67).
+    cost: Option<operations::StudyCost>,
+    /// The first answer a comparison is made with (`original`).
+    original: Option<Arc<Ticket>>,
 }
 
 /// What `finish` commits: the request, its passages and the quiz record it was planned from.
@@ -73,8 +83,8 @@ impl Planned {
                 }
             }),
             dispatch: self.dispatch,
-            comparison_allowed: false,
-            cost: None,
+            comparison_allowed: self.comparison_allowed,
+            cost: self.cost.clone(),
         }
     }
 }
@@ -91,12 +101,16 @@ struct Check {
     revision: i32,
     choice: Option<gate::Choice>,
     ticket: Option<Arc<Ticket>>,
+    original: Option<Arc<Ticket>>,
 }
 
 impl Check {
     /// Still signed in the same way and reading the same edition, the choice still standing, the passages still those
     /// read, and a ticket's quiz not moved on. `live` checks the ticket too (its `publish` does when it keeps a page).
     fn validate(&self, db: &Connection, live: bool) -> Result<()> {
+        if let Some(original) = &self.original {
+            original_holds(db, &self.reader.grant.id, &self.book, original, self.choice.is_some())?;
+        }
         if live && let Some(ticket) = &self.ticket {
             ticket.ensure_live(now())?;
         }
@@ -228,6 +242,9 @@ fn immediate(
         dispatch: false,
         choice: None,
         work: None,
+        comparison_allowed: false,
+        cost: None,
+        original: None,
     }
 }
 
@@ -238,13 +255,15 @@ pub(super) async fn plan(
     book: &str,
     input: &StudyRequest,
     operations: &Operations,
+    quote: bool,
 ) -> std::result::Result<Planned, Stop> {
     check(input)?;
     with_book(api, reader, book).await?;
-    if input.compare_to.is_some() {
-        // A comparison needs a first answer a model wrote, and a second model.
-        return Err(stale());
-    }
+    // Only an explicit, second model may reuse a completed answer's scope; the answer itself is never sent again.
+    let original = match &input.compare_to {
+        Some(anchor) => Some(original(api, reader, book, input, anchor, operations)?),
+        None => None,
+    };
     let (p, b) = (reader.grant.id.clone(), book.to_owned());
     let existing = api
         .db(move |store| store.read(|db| Ok(notes::edition_for(db, &p, &b)?)))
@@ -260,6 +279,9 @@ pub(super) async fn plan(
             dispatch: false,
             choice: None,
             work: None,
+            comparison_allowed: false,
+            cost: None,
+            original: None,
         });
     }
     let edition = match existing {
@@ -284,8 +306,132 @@ pub(super) async fn plan(
             Ok(immediate(operations, reader, book, &edition, input, page))
         }
         "grade" => grade(api, reader, book, &edition, input, operations).await,
-        _ => plan_page(api, reader, book, &edition, input, history, operations).await,
+        _ => {
+            let mut planned = plan_page(
+                api,
+                reader,
+                book,
+                (&edition, original.as_ref()),
+                input,
+                history,
+                operations,
+            )
+            .await?;
+            compared(api, reader, book, input, &mut planned, original, quote).await?;
+            Ok(planned)
+        }
     }
+}
+
+/// `planStudy`'s `original`: the first answer `anchor` names, which a second model of the reader's may answer again
+/// when Study's comparisons are allowed (`WORDPERCH_MODEL_COMPARISON`); otherwise the request is stale.
+fn original(
+    api: &Arc<Api>,
+    reader: &Reader,
+    book: &str,
+    input: &StudyRequest,
+    anchor: &str,
+    operations: &Operations,
+) -> std::result::Result<Arc<Ticket>, Stop> {
+    let route = input
+        .choice
+        .as_deref()
+        .is_some_and(|c| c.starts_with("local:") || c.starts_with("account:"));
+    if !api.config.intelligence.comparisons
+        || !["explain", "recap"].contains(&input.mode.as_str())
+        || !wordperch_domain::reading::shared::is_uuid(anchor)
+        || !route
+        || input.operation_id.as_deref() == Some(anchor)
+    {
+        return Err(stale());
+    }
+    let session = operations.session(&reader.grant.id, reader.grant.display, &reader.grant.digest);
+    let first = operations
+        .lookup(&reader.grant.id, &session, anchor, Some(book), None, now())?
+        .ok_or_else(stale)?;
+    if comparable(&first, input, anchor) {
+        Ok(first)
+    } else {
+        Err(stale())
+    }
+}
+
+/// Whether `input` asks `first`'s question again of a second model: the first allowed it, was answered by a model,
+/// and the request is the same but for the model, its operation and the answer it compares with.
+pub(super) fn comparable(first: &Ticket, input: &StudyRequest, anchor: &str) -> bool {
+    let Some(account) = &first.account else {
+        return false;
+    };
+    let again = StudyRequest {
+        choice: input.choice.clone(),
+        operation_id: input.operation_id.clone(),
+        compare_to: Some(anchor.to_owned()),
+        ..first.request.clone()
+    };
+    first.comparison_allowed
+        && input.choice.as_deref() != Some(account.choice.route.provider.id.as_str())
+        && again == *input
+}
+
+/// `checkOriginal`: the first answer's ticket still live, its account's choice still standing, and a model of the
+/// reader's answering again about a book not private from AI.
+fn original_holds(db: &Connection, reader: &str, book: &str, original: &Ticket, chosen: bool) -> Result<()> {
+    original.ensure_live(now())?;
+    if let Some(account) = &original.account {
+        gate::check(db, reader, book, &account.choice)?;
+    }
+    if !chosen || gate::privacy(db, reader, book)?.1 {
+        return Err(Error::Failure(STALE));
+    }
+    Ok(())
+}
+
+/// `allowComparison` and the comparison's `cost`: a first answer may be compared when another of the reader's
+/// accounts takes the task and the book isn't private; a comparison on a paid account is priced as it is prepared.
+async fn compared(
+    api: &Arc<Api>,
+    reader: &Reader,
+    book: &str,
+    input: &StudyRequest,
+    planned: &mut Planned,
+    original: Option<Arc<Ticket>>,
+    quote: bool,
+) -> std::result::Result<(), Stop> {
+    let route = planned.choice.as_ref().map(|c| Arc::clone(&c.route));
+    let (r, b) = (reader.grant.id.clone(), book.to_owned());
+    if let Some(first) = &original {
+        let (first, chosen) = (Arc::clone(first), route.is_some());
+        api.db(move |store| store.read(|db| original_holds(db, &r, &b, &first, chosen)))
+            .await?;
+    } else if api.config.intelligence.comparisons
+        && input.mode != "quiz"
+        && let Some(route) = &route
+    {
+        let private = api
+            .db(move |store| store.read(|db| Ok(gate::privacy(db, &r, &b)?.1)))
+            .await?;
+        let others = running::routes_for(api, &reader.grant.id).await?;
+        planned.comparison_allowed = !private
+            && others
+                .iter()
+                .any(|other| other.choice_id() != route.choice_id() && other.tasks().contains(&input.mode));
+    }
+    if quote
+        && planned.dispatch
+        && let (Some(first), Some(route)) = (&original, &route)
+        && !route.free()
+        && gate::consent_required(route.id())
+    {
+        let (r, mode, provider) = (reader.grant.id.clone(), input.mode.clone(), route.id());
+        let compares = first.request.operation_id.clone().unwrap_or_default();
+        let since = now() - gate::DAY;
+        let cost = api
+            .db(move |store| store.read(|db| gate::quote(db, &r, provider, &mode, since, &compares)))
+            .await?;
+        planned.cost = Some(cost);
+    }
+    planned.original = original;
+    Ok(())
 }
 
 /// `planStudy`'s `grade`: the answer graded and kept; the last one completes the quiz (#108).
@@ -336,7 +482,7 @@ async fn plan_page(
     api: &Arc<Api>,
     reader: &Reader,
     book: &str,
-    edition: &str,
+    (edition, original): (&str, Option<&Arc<Ticket>>),
     input: &StudyRequest,
     history: StudyHistory,
     operations: &Operations,
@@ -378,6 +524,9 @@ async fn plan_page(
         history.record.complete,
         compose,
     );
+    if let Some(original) = original {
+        compares_with(original, input, &sources, reading.up_to, edition)?;
+    }
     if sources.is_empty() {
         let (r, b, e) = (reader.clone(), book.to_owned(), edition.to_owned());
         let ahead = api
@@ -432,6 +581,27 @@ async fn plan_page(
         read,
         choice,
     ))
+}
+
+/// A comparison's first answer: a model wrote it, over the same passages, read as far, in the same edition.
+fn compares_with(
+    original: &Ticket,
+    input: &StudyRequest,
+    sources: &[StudySource],
+    up_to: Option<i32>,
+    edition: &str,
+) -> std::result::Result<(), Stop> {
+    let prior = original.completed(now())?;
+    if !prior.blocks.iter().any(|b| b.ai)
+        || prior.sources != sources
+        || prior.up_to != up_to
+        || original.edition != edition
+        || sources.is_empty()
+        || wordperch_domain::intelligence::study::source_only_question(input, sources).is_some()
+    {
+        return Err(stale());
+    }
+    Ok(())
 }
 
 /// What the reader had read when a page was planned.
@@ -524,6 +694,9 @@ fn sealed(
         proof,
         dispatch,
         choice,
+        comparison_allowed: false,
+        cost: None,
+        original: None,
         work: Some(Work {
             input: input.clone(),
             sources,
@@ -543,6 +716,7 @@ pub(super) async fn start(
     book: &str,
     planned: &Planned,
     ticket: Option<Arc<Ticket>>,
+    emit: Option<&Emit>,
 ) -> std::result::Result<StudyPage, Stop> {
     let Some(work) = &planned.work else {
         return Ok(planned.preview.clone());
@@ -557,11 +731,12 @@ pub(super) async fn start(
         revision: work.history.revision,
         choice: planned.choice.as_ref().map(|c| c.gate.clone()),
         ticket,
+        original: planned.original.clone(),
     };
     let draft = match (&work.cached, &planned.choice) {
         (Some(cached), _) => Some(cached.clone()),
         // A reader's own account never falls back to the passages alone: they see why it didn't run (#191).
-        (None, Some(choice)) => Some(written(api, &check, work, choice).await?),
+        (None, Some(choice)) => Some(Box::pin(written(api, &check, work, choice, emit)).await?),
         (None, None) => None,
     };
     let ready = draft.as_ref().map_or_else(
@@ -627,7 +802,15 @@ pub(super) async fn start(
 }
 
 /// `ContractTasks.study` run on the reader's account, as one task through the gate.
-async fn written(api: &Arc<Api>, check: &Check, work: &Work, choice: &Choice) -> std::result::Result<StudyDraft, Stop> {
+/// With `emit`, each grounded partial set the account reports (`progress`) is shown as it arrives, as Kotlin's `finish`
+/// does, while the set is still being written.
+async fn written(
+    api: &Arc<Api>,
+    check: &Check,
+    work: &Work,
+    choice: &Choice,
+    emit: Option<&Emit>,
+) -> std::result::Result<StudyDraft, Stop> {
     let tasks = running::tasks(api)?;
     let library = Studying {
         api: api.clone(),
@@ -641,7 +824,7 @@ async fn written(api: &Arc<Api>, check: &Check, work: &Work, choice: &Choice) ->
         runs: running::RUNS,
     };
     let reader = &check.reader.grant.id;
-    let task = model::task_request(reader, &work.input, &work.sources, &work.history.record.weak);
+    let mut task = model::task_request(reader, &work.input, &work.sources, &work.history.record.weak);
     let call = gate::Call {
         reader: reader.clone(),
         book: check.book.clone(),
@@ -649,16 +832,91 @@ async fn written(api: &Arc<Api>, check: &Check, work: &Work, choice: &Choice) ->
         choice: choice.gate.clone(),
         operation: work.input.operation_id.clone(),
         title: None,
-        compares: None,
+        // A comparison names the answer it is compared with, and goes only once a paid one's cost is confirmed.
+        compares: check.ticket.as_ref().and_then(|t| {
+            let ticket = gate::Ticket {
+                needs_confirmation: t.needs_confirmation(),
+                confirmed: t.confirmed(),
+            };
+            t.request.compare_to.clone().map(|id| (id, ticket))
+        }),
+        // A ticket's receipt stays open until its page is kept (`start`) or its run fails (`execute`).
+        study: check.ticket.clone(),
     };
-    let written = model::written(&gated, choice.route.as_ref(), call, task).await;
-    if written.is_ok()
-        && let Some(ticket) = &check.ticket
-    {
-        // Its receipt was written as it was sent.
-        ticket.dispatch_now();
+    let Some(emit) = emit else {
+        return Ok(model::written(&gated, choice.route.as_ref(), call, task).await?);
+    };
+    let (sender, mut partials) = tokio::sync::mpsc::unbounded_channel();
+    let grounding = task.clone();
+    task.progress = Some(Arc::new(move |draft: &gate_task::Draft| {
+        if let Some(partial) = model::partial(&grounding, draft) {
+            let _ = sender.send(partial);
+        }
+    }));
+    let mut run = Box::pin(model::written(&gated, choice.route.as_ref(), call, task));
+    let mut shown = 0;
+    loop {
+        tokio::select! {
+            biased;
+            Some(partial) = partials.recv() => shown = show(api, check, work, &partial, shown, emit).await?,
+            written = &mut run => {
+                // What the account reported before it finished is shown first, as it was as it arrived in Kotlin.
+                while let Ok(partial) = partials.try_recv() {
+                    shown = show(api, check, work, &partial, shown, emit).await?;
+                }
+                return Ok(written?);
+            }
+        }
     }
-    Ok(written?)
+}
+
+/// `finish`'s `onItems`: a partial set, shown (`preparing`) once it adds a model's block, after the book, the request
+/// and the ticket are checked again and the page against what the reader may read; the blocks shown so far.
+async fn show(
+    api: &Arc<Api>,
+    check: &Check,
+    work: &Work,
+    partial: &StudyDraft,
+    shown: usize,
+    emit: &Emit,
+) -> std::result::Result<usize, Stop> {
+    let summary = work.history.summary();
+    let complete = work.history.record.complete;
+    let frame = build_study_page(
+        &work.input,
+        work.up_to,
+        &work.sources,
+        Some(partial),
+        &summary,
+        complete,
+        compose,
+    );
+    let count = frame.blocks.iter().filter(|b| b.ai).count();
+    if count <= shown {
+        return Ok(shown);
+    }
+    with_book(api, &check.reader, &check.book).await?;
+    let (checked, page) = (check.clone(), frame.clone());
+    api.db(move |store| {
+        store.read(|db| {
+            checked.validate(db, true)?;
+            let reading = read_scope(db, &checked.reader.grant.id, &checked.edition, &checked.book)?;
+            if page.authorized(&reading) {
+                Ok(())
+            } else {
+                Err(Error::Failure("invalid_question"))
+            }
+        })
+    })
+    .await?;
+    if let Some(ticket) = &check.ticket {
+        ticket.ensure_live(now())?;
+    }
+    let _ = emit.send(StudyPage {
+        preparing: true,
+        ..frame
+    });
+    Ok(count)
 }
 
 /// `finish`'s `commit`: the page checked against what the reader may read now, then `kept` (the receipt and the Ask
@@ -784,6 +1042,7 @@ pub(super) async fn execute(
     book: &str,
     ticket: Arc<Ticket>,
     planned: Planned,
+    emit: &Emit,
 ) -> std::result::Result<StudyPage, Stop> {
     if !ticket.acquire(&planned.proof, planned.dispatch, now())? {
         let page = ticket.wait().await?;
@@ -792,7 +1051,7 @@ pub(super) async fn execute(
         return Ok(page);
     }
     let ran = async {
-        let page = start(api, reader, book, &planned, Some(ticket.clone())).await?;
+        let page = start(api, reader, book, &planned, Some(ticket.clone()), Some(emit)).await?;
         if !ticket.finished() {
             let page = recheck(api, reader, &ticket, page, false).await?;
             return Ok(ticket.publish(now(), || Ok(page))?);
@@ -800,8 +1059,19 @@ pub(super) async fn execute(
         Ok(page)
     }
     .await;
-    if ran.is_err() {
-        ticket.fail(false);
+    if let Err(stop) = &ran {
+        let stopped = matches!(stop, Stop::Fail(Error::Failure(code)) if *code == wordperch_intelligence::tasks::problems::STOPPED);
+        let state = ticket.fail(stopped);
+        // `onFailure`: a receipt written for this run ends as the ticket did, unless the provider already ended it.
+        if state != "completed"
+            && ticket.dispatched()
+            && let Some(operation) = ticket.request.operation_id.clone()
+        {
+            let reader = reader.grant.id.clone();
+            let _ = api
+                .db(move |store| store.write(|tx| gate::settle(tx, &reader, &operation, state, now())))
+                .await;
+        }
     }
     ran
 }

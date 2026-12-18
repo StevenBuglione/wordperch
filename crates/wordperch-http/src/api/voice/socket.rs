@@ -256,6 +256,34 @@ mod tests {
         }
     }
 
+    /// What Talk does where Kotlin's handler threw (an `offset` object, the library failing): the session returns
+    /// without a close, and the reader's socket ends without a close frame, as Ktor's did.
+    #[tokio::test]
+    async fn a_session_that_ends_without_a_close_drops_the_connection() {
+        let app = axum::Router::new().route(
+            "/live",
+            get(|upgrade: WebSocketUpgrade| async move {
+                limited(upgrade).on_upgrade(|ws| {
+                    run(ws, Timing::default(), |mut socket| async move {
+                        let _first = socket.incoming.recv().await;
+                    })
+                })
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let mut client = connect(&format!("ws://{address}/live")).await;
+        client
+            .send(Client::text(r#"{"type":"open","offset":{}}"#))
+            .await
+            .unwrap();
+        match client.next().await {
+            None | Some(Err(_)) => {}
+            Some(Ok(other)) => panic!("no frame, not even a close: {other:?}"),
+        }
+    }
+
     #[tokio::test]
     async fn a_frame_over_64_kib_closes_the_socket() {
         let url = echo(Timing::default()).await;

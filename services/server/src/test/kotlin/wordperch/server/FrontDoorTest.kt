@@ -14,6 +14,7 @@ import io.ktor.server.application.Application
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
@@ -710,6 +711,46 @@ class FrontDoorTest {
             }
         } finally {
             runtime.toFile().deleteRecursively()
+        }
+    }
+
+    /**
+     * With `intelligence-runs` off (#268) the front door holds the study tickets and drafts, so a reader's deletes ask
+     * its `POST /internal/forget-study` (with the internal secret) to forget the book's or all their study work before
+     * anything is deleted here; a front door that can't forget fails the delete. The switch needs its address.
+     */
+    @Test fun withIntelligenceRunsOffDeletesForgetTheFrontDoorsStudy() = runBlocking {
+        assertNull(wordperch.server.frontdoor.RustStudy.resolve(emptyMap(), emptySet()))
+        assertFailsWith<IllegalArgumentException> {
+            wordperch.server.frontdoor.RustStudy.resolve(emptyMap(), setOf(KotlinRunner.INTELLIGENCE_RUNS))
+        }
+        val asked = java.util.concurrent.CopyOnWriteArrayList<kotlinx.serialization.json.JsonObject>()
+        var status = 204
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/internal/forget-study") { exchange ->
+            val allowed = exchange.requestHeaders.getFirst(INTERNAL_HEADER) == secret
+            if (allowed) asked += kotlinx.serialization.json.Json.parseToJsonElement(exchange.requestBody.readBytes().decodeToString())
+                as kotlinx.serialization.json.JsonObject
+            exchange.sendResponseHeaders(if (allowed) status else 404, -1)
+            exchange.close()
+        }
+        server.start()
+        try {
+            val front = wordperch.server.frontdoor.RustStudy(java.net.URI("http://127.0.0.1:${server.address.port}"), secret)
+            IntelligenceFixture(directory.newFolder().toPath(), runsModels = false, rustStudy = front).use { f ->
+                status = 500
+                assertFailsWith<IllegalStateException> { f.library.forgetBook(f.reader, "book") }
+                status = 204
+                f.library.forgetBook(f.reader, "book")
+                f.library.deleteProfile(f.reader)
+            }
+            assertEquals(3, asked.size)
+            val reader = asked[0]["reader"]!!.jsonPrimitive.content
+            assertTrue(reader.isNotEmpty())
+            assertEquals(listOf(reader to "book", reader to "book", reader to null),
+                asked.map { it["reader"]!!.jsonPrimitive.content to it["book"]?.jsonPrimitive?.content })
+        } finally {
+            server.stop(0)
         }
     }
 

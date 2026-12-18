@@ -56,11 +56,6 @@ impl Upstream {
         }
     }
 
-    /// Kotlin's `host:port`, for a connection of Rust's own to it (Talk's relay).
-    pub(crate) fn authority(&self) -> &str {
-        &self.authority
-    }
-
     /// Waits up to a minute for Kotlin to answer, as a request does while it starts or restarts. Whether it did.
     pub(crate) async fn wait_ready(&self) -> bool {
         let mut ready = self.ready.clone();

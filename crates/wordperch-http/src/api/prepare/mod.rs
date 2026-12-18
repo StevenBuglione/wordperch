@@ -13,7 +13,7 @@
 //! Once the front door answers the reading routes, Kotlin prepares nothing: its `originals` switch sends every
 //! `prepareForGrant` here through `/internal/prepare` ([`internal`]).
 
-mod access;
+pub(super) mod access;
 mod files;
 mod format;
 pub(in crate::api) mod internal;

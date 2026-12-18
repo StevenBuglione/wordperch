@@ -14,7 +14,7 @@
 //! the same check with the cover as its action, asked of Kavita before the closing `stillCurrent`.
 //!
 //! A book another reader lent this one goes to Kotlin before anything is written for it: its access is the lender's
-//! (`withLoan`). [`opens_own`] is `opensOwn`, which lending asks of both readers. Kotlin's `ownBook` also tries the copies in other libraries (#187), but its build opens none
+//! (`withLoan`). Talk, which writes nothing for the book, opens a borrowed one here ([`talk_series_name`]). [`opens_own`] is `opensOwn`, which lending asks of both readers. Kotlin's `ownBook` also tries the copies in other libraries (#187), but its build opens none
 //! (`LibraryWiring.shared` is `NONE`), so only the active library's copy is read here.
 
 use std::sync::Arc;
@@ -163,6 +163,28 @@ pub(super) async fn series_name(api: &Arc<Api>, reader: &Reader, book: &str) -> 
     }
     open_loan(api, reader, book).await?;
     let (own, _) = own_copy(api, reader, book, false).await?;
+    current(api, reader).await?;
+    Ok(own.series.name)
+}
+
+/// `withBook(grant, book) { _, series, _, _ -> series.name }` for Talk (`voicePassage`), a borrowed book included: a
+/// book another reader lent this one opens through the lender's access (prepare's `withLoan`, `lent_copy`). Talk
+/// writes nothing for the book, so it needs nothing else of a loan.
+pub(super) async fn talk_series_name(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<String, Stop> {
+    let (p, b) = (reader.grant.id.clone(), book.to_owned());
+    let loan = api
+        .db(move |store| store.write(|tx| loans::open(tx, &p, &b, now())))
+        .await?;
+    let Some(loan) = loan else {
+        let (own, _) = own_copy(api, reader, book, false).await?;
+        current(api, reader).await?;
+        return Ok(own.series.name);
+    };
+    let (own, _, lender) = super::prepare::access::lent_copy(api, reader, &loan).await?;
+    // `ownCopy`'s closing check for the lender, inside `withLoan`'s catch, then the borrower's.
+    if let Err(stop) = current(api, &lender).await {
+        return Err(super::prepare::access::lost(api, &loan, stop).await);
+    }
     current(api, reader).await?;
     Ok(own.series.name)
 }

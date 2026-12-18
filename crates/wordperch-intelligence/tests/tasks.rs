@@ -512,6 +512,7 @@ fn call(route: &str, charge: &str, free_terms: bool) -> Call {
         operation: Some(OP.into()),
         title: Some("Where is the key?".into()),
         compares: None,
+        study: None,
     }
 }
 

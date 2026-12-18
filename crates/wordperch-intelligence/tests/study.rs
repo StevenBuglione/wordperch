@@ -464,6 +464,7 @@ fn call() -> Call {
         operation: Some(OP.into()),
         title: Some("Recap my reading".into()),
         compares: None,
+        study: None,
     }
 }
 
@@ -561,4 +562,262 @@ async fn an_account_writes_a_study_set_as_one_task_with_its_receipt() {
     let gated = gate::Gated { runs: false, ..gated };
     let refused = model::written(&gated, &Writing, call(), task).await;
     assert!(refused.is_err(), "nothing is sent where this process runs no model");
+}
+
+/// A reader's account that sends, then fails.
+struct Failing;
+
+impl gate::Account for Failing {
+    fn run<'a>(
+        &'a self,
+        _reader: &'a str,
+        _request: TaskRequest,
+        receipt: &'a dyn gate::Receipt,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<TaskResult, Error>> + Send + 'a>> {
+        Box::pin(async move {
+            receipt.sending().await?;
+            Err(Error::Failure("openrouter_failed"))
+        })
+    }
+}
+
+/// Kotlin's `dispatchLocal` with a ticket: the ticket is marked sent as the receipt is written, and the receipt
+/// stays open after the call, answered or failed, for the ticket to settle when its page is kept or its run fails.
+#[tokio::test]
+async fn a_tickets_receipt_stays_open_for_the_ticket_to_settle() {
+    let (_dir, store) = store();
+    let tasks = Tasks::new(store.clone());
+    let sources = vec![
+        serde_json::from_value(json!({"chapter": 1, "href": "c1.xhtml", "start": 0, "end": 9, "quote": "Mara rose"}))
+            .unwrap(),
+    ];
+    let task = model::task_request("ann", &StudyRequest::default(), &sources, &[]);
+    let gated = gate::Gated {
+        tasks: &tasks,
+        current: None,
+        link: None,
+        library: &Open,
+        runs: true,
+    };
+    let open = |id: &str| -> Option<i64> {
+        store
+            .read(|db| {
+                Ok::<_, Error>(db.query_row("SELECT finished_at FROM ai_operation WHERE id=?", [id], |r| r.get(0))?)
+            })
+            .unwrap()
+    };
+    let ops = Operations::default();
+    ops.prepare("ann", "s1", "b1", &recap(), &plan("p"), 100).unwrap();
+    let ticket = ops.lookup("ann", "s1", OP, None, None, 100).unwrap().unwrap();
+    assert!(!ticket.dispatched());
+    let held = Call {
+        study: Some(ticket.clone()),
+        ..call()
+    };
+    model::written(&gated, &Writing, held, task.clone()).await.unwrap();
+    assert!(ticket.dispatched(), "marked sent as its receipt was written");
+    assert_eq!(open(OP), None, "an answered ticket's receipt waits for its page");
+
+    let second = "5eedd200-0000-4000-8000-000000000002";
+    let failed = Call {
+        operation: Some(second.into()),
+        study: Some(ticket),
+        ..call()
+    };
+    assert!(model::written(&gated, &Failing, failed, task.clone()).await.is_err());
+    assert_eq!(
+        open(second),
+        None,
+        "a failed ticket's receipt is the ticket's to settle"
+    );
+
+    let third = "5eedd200-0000-4000-8000-000000000003";
+    let plain = Call {
+        operation: Some(third.into()),
+        ..call()
+    };
+    assert!(model::written(&gated, &Failing, plain, task).await.is_err());
+    assert!(open(third).is_some(), "without a ticket the gate settles it");
+}
+
+/// A reader's account that reports its study set as it writes it, twice, then finishes it.
+struct Streaming;
+
+impl gate::Account for Streaming {
+    fn run<'a>(
+        &'a self,
+        _reader: &'a str,
+        request: TaskRequest,
+        receipt: &'a dyn gate::Receipt,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<TaskResult, Error>> + Send + 'a>> {
+        Box::pin(async move {
+            receipt.sending().await?;
+            let item = |quote: &str| StudyItem {
+                passage: 0,
+                kind: "Recap".into(),
+                point: "Mara wakes early.".into(),
+                prompt: String::new(),
+                quote: quote.into(),
+            };
+            let progress = request.progress.clone().unwrap();
+            progress(&Draft::StudySet(vec![item("not in the passage")]));
+            progress(&Draft::StudySet(vec![item("Mara rose")]));
+            let draft = task::check(&request, Draft::StudySet(vec![item("Mara rose")]))
+                .map_err(|_| Error::Failure(model::UNAVAILABLE))?;
+            Ok(TaskResult {
+                draft,
+                usage: gate::Usage::default(),
+            })
+        })
+    }
+}
+
+/// Kotlin's `ContractTasks.study` `progress`: what the account reports as it writes reaches the caller through the
+/// gate, each grounded as the whole set is.
+#[tokio::test]
+async fn an_accounts_partial_sets_reach_the_page_grounded() {
+    let (_dir, store) = store();
+    let tasks = Tasks::new(store);
+    let sources = vec![
+        serde_json::from_value(json!({"chapter": 1, "href": "c1.xhtml", "start": 0, "end": 9, "quote": "Mara rose"}))
+            .unwrap(),
+    ];
+    let mut task = model::task_request("ann", &StudyRequest::default(), &sources, &[]);
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let (grounding, kept) = (task.clone(), seen.clone());
+    task.progress = Some(Arc::new(move |draft: &Draft| {
+        if let Some(partial) = model::partial(&grounding, draft) {
+            kept.lock().unwrap().push(partial);
+        }
+    }));
+    let gated = gate::Gated {
+        tasks: &tasks,
+        current: None,
+        link: None,
+        library: &Open,
+        runs: true,
+    };
+    let draft = model::written(&gated, &Streaming, call(), task).await.unwrap();
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), 2);
+    assert_eq!(seen[1], draft);
+}
+
+/// A paid OpenRouter route, as a comparison on the reader's own credits runs it.
+fn paid(call: Call) -> Call {
+    let mut call = call;
+    call.choice.route.id = "openrouter".into();
+    call.choice.route.charge = "unknown".into();
+    call.choice.route.paid = true;
+    call.choice.route.provider.id = "account:openrouter".into();
+    call
+}
+
+/// Kotlin's comparisons (#67), now run by Rust (S9): a paid comparison is priced against what its first answer cost,
+/// goes only once its cost is confirmed on its ticket, and its receipt names the answer it is compared with.
+#[tokio::test]
+async fn a_comparison_is_priced_confirmed_and_named_on_its_receipt() {
+    let (_dir, store) = store();
+    let now = wordperch_accounts::now();
+    store
+        .write(|tx| {
+            tx.execute_batch(&format!(
+                "INSERT INTO reader_spend_consent(principal_id, provider, per_task, daily, currency, accepted_at, revision)
+                 VALUES('ann','openrouter',50000,200000,'USD',1,1);
+                 INSERT INTO ai_operation(principal_id, id, book_id, task, model, destination, state, started_at,
+                   finished_at, provider, charge, cost, currency)
+                 VALUES('ann','{OP}','b1','recap','synthetic/a','openrouter','completed',{now},{now},'openrouter',
+                   'confirmed',10000,'USD');"
+            ))?;
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+    let cost = store
+        .read(|db| gate::quote(db, "ann", "openrouter", "recap", now - gate::DAY, OP))
+        .unwrap();
+    assert_eq!(
+        (cost.currency.as_deref(), cost.estimate, cost.ceiling),
+        (Some("USD"), Some(10000), Some(40000)),
+        "the first answer's cost comes off the bound"
+    );
+    assert!(gate::consent_required("openrouter") && !gate::consent_required("claude"));
+
+    let account = wordperch_intelligence::study::operations::Account {
+        choice: paid(call()).choice,
+        payer: "personal-credits".into(),
+        label: "OpenRouter".into(),
+    };
+    let first = Plan {
+        account: Some(account.clone()),
+        dispatch: true,
+        comparison_allowed: true,
+        ..plan("p")
+    };
+    let ops = Operations::default();
+    ops.prepare("ann", "s1", "b1", &recap(), &first, 100).unwrap();
+    let second_id = "5eedd200-0000-4000-8000-000000000002";
+    let again = StudyRequest {
+        operation_id: Some(second_id.into()),
+        compare_to: Some(OP.into()),
+        choice: Some("account:claude".into()),
+        ..recap()
+    };
+    let second = Plan {
+        account: Some(account),
+        dispatch: true,
+        cost: Some(cost),
+        ..plan("q")
+    };
+    let prepared = ops.prepare("ann", "s1", "b1", &again, &second, 100).unwrap();
+    let token = prepared
+        .confirmation
+        .clone()
+        .expect("a paid comparison asks to confirm its cost");
+    let ticket = ops.lookup("ann", "s1", second_id, None, None, 100).unwrap().unwrap();
+
+    let tasks = Tasks::new(store.clone());
+    let gated = gate::Gated {
+        tasks: &tasks,
+        current: None,
+        link: None,
+        library: &Open,
+        runs: true,
+    };
+    let sources = vec![
+        serde_json::from_value(json!({"chapter": 1, "href": "c1.xhtml", "start": 0, "end": 9, "quote": "Mara rose"}))
+            .unwrap(),
+    ];
+    let task = model::task_request("ann", &again, &sources, &[]);
+    let comparing = |confirmed: bool| Call {
+        operation: Some(second_id.into()),
+        compares: Some((
+            OP.into(),
+            gate::Ticket {
+                needs_confirmation: ticket.needs_confirmation(),
+                confirmed,
+            },
+        )),
+        study: Some(ticket.clone()),
+        ..paid(call())
+    };
+    let unconfirmed = model::written(&gated, &Writing, comparing(false), task.clone()).await;
+    assert!(matches!(
+        unconfirmed,
+        Err(Error::Failure("intelligence_confirmation_required"))
+    ));
+    assert!(!ticket.dispatched(), "nothing was sent");
+
+    ticket.confirm(Some(&token), 100).unwrap();
+    assert!(ticket.confirmed());
+    model::written(&gated, &Writing, comparing(true), task).await.unwrap();
+    let named: Option<String> = store
+        .read(|db| {
+            Ok::<_, Error>(
+                db.query_row("SELECT compares FROM ai_operation WHERE id=?", [second_id], |r| {
+                    r.get(0)
+                })?,
+            )
+        })
+        .unwrap();
+    assert_eq!(named.as_deref(), Some(OP));
 }

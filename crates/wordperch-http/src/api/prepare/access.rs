@@ -105,6 +105,17 @@ fn readable(own: Own, order: Order, mine: bool, loan: Option<(Loan, Reader)>) ->
 
 /// `withLoan` up to its action: the borrower's age limit applies, then the lender's own access to the book.
 async fn with_loan(api: &Arc<Api>, reader: &Reader, loan: Loan) -> Result<Readable, Stop> {
+    let (own, order, lender) = lent_copy(api, reader, &loan).await?;
+    Ok(readable(own, order, false, Some((loan, lender))))
+}
+
+/// `withLoan`'s checks and the lender's copy (`ownBook(lender)`), without `ownCopy`'s closing checks: the copy, its
+/// reading order if any, and the lender the book opens through. A lender who can no longer open it ends the loan.
+pub(in crate::api) async fn lent_copy(
+    api: &Arc<Api>,
+    reader: &Reader,
+    loan: &Loan,
+) -> Result<(Own, Order, Reader), Stop> {
     let age = with_upstream(api, reader).await?.age;
     let (b, c) = (loan.book.clone(), reader.connection.clone());
     let listed = api
@@ -126,19 +137,19 @@ async fn with_loan(api: &Arc<Api>, reader: &Reader, loan: Loan) -> Result<Readab
     let lender = match scheduled(api, &loan.lender).await {
         Ok(lender) => lender,
         Err(Stop::Fail(Error::Failure(_))) => {
-            end_loan(api, &loan).await?;
+            end_loan(api, loan).await?;
             return Err(refused("book_not_found"));
         }
         Err(other) => return Err(other),
     };
     match own_copy(api, &lender, &loan.book, false).await {
-        Ok((own, order)) => Ok(readable(own, order, false, Some((loan, lender)))),
-        Err(stop) => Err(lost(api, &loan, stop).await),
+        Ok((own, order)) => Ok((own, order, lender)),
+        Err(stop) => Err(lost(api, loan, stop).await),
     }
 }
 
 /// A lender who can no longer open or download the book ends the loan.
-async fn lost(api: &Arc<Api>, loan: &Loan, stop: Stop) -> Stop {
+pub(in crate::api) async fn lost(api: &Arc<Api>, loan: &Loan, stop: Stop) -> Stop {
     if matches!(stop, Stop::Fail(Error::Failure("book_not_found" | "download_denied")))
         && let Err(other) = end_loan(api, loan).await
     {

@@ -43,6 +43,15 @@ pub fn study_draft(task: &TaskRequest, text: &str) -> Result<StudyDraft> {
     }
 }
 
+/// `progress`'s partial set, grounded as the whole one is (`Grounding.check(task, partial) as? Draft.StudySet`), or
+/// `None` when it isn't a grounded study set yet.
+pub fn partial(task: &TaskRequest, draft: &Draft) -> Option<StudyDraft> {
+    match task::check(task, draft.clone()) {
+        Ok(Draft::StudySet(items)) => Some(lines(items)),
+        _ => None,
+    }
+}
+
 /// `studyDraft(set)`.
 fn lines(items: Vec<StudyItem>) -> StudyDraft {
     StudyDraft {

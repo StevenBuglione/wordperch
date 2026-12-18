@@ -3,10 +3,11 @@
 //! trusted origin, with the operator's ChatGPT voice through Codex App Server in the sandbox.
 //!
 //! Rust takes both while it runs Intelligence (`WORDPERCH_RUST_INTELLIGENCE`, on by default since S9, and no local
-//! model); otherwise the front door passes the upgrade to Kotlin as before. A session Rust can't answer once it has read the first frame (a lent
-//! book, a frame Kotlin's handler throws on) is opened again on Kotlin ([`relay`]).
+//! model); otherwise the front door passes the upgrade to Kotlin as before. Every session Rust takes it answers
+//! itself (S9): a lent book opens through the lender's access, and a case Kotlin's handler threw on (an `offset` that
+//! is an object or a list, the library failing, a passage outside its text) drops the connection without a close,
+//! as Kotlin's did. None is opened again on Kotlin, which runs no voice session under `intelligence-runs`.
 
-mod relay;
 mod socket;
 
 use std::sync::Arc;
@@ -94,7 +95,6 @@ struct Connection {
     trusted: bool,
     token: Option<String>,
     served: bool,
-    relay: relay::Relay,
 }
 
 /// The upgrade, once the cases Kotlin answers went to it: an API key in the reader's cookie, a library Kotlin could
@@ -117,7 +117,6 @@ async fn live(api: &Arc<Api>, mut call: Call) -> Result<Response, Request> {
         trusted: trusted(api, &call.parts),
         token,
         served,
-        relay: relay::Relay::new(api.upstream.authority(), &call.parts.uri, &call.parts.headers),
     };
     let api = Arc::clone(api);
     Ok(socket::limited(upgrade).on_upgrade(move |ws| {
@@ -153,12 +152,13 @@ async fn session(api: &Arc<Api>, connection: Connection, socket: &mut Socket) {
     let open = match voice::opening(text) {
         Opening::Open(open) => open,
         Opening::Denied(code, words) => return deny(socket, code, words).await,
-        Opening::Kotlin => return relay(&connection, socket, first).await,
+        // Kotlin's handler threw: the connection goes without a close.
+        Opening::Kotlin => return,
     };
     let (title, passage) = match fence(api, token, &open).await {
         Ok(found) => found,
         Err(Fence::Denied(code)) => return deny(socket, code, voice::passage_words(code)).await,
-        Err(Fence::Kotlin) => return relay(&connection, socket, first).await,
+        Err(Fence::Thrown) => return,
     };
     let talk = Talk {
         tasks: match api.threads() {
@@ -174,12 +174,6 @@ async fn session(api: &Arc<Api>, connection: Connection, socket: &mut Socket) {
         limits: voice::session::Limits::default(),
     };
     voice::talk(talk, socket).await;
-}
-
-async fn relay(connection: &Connection, socket: &mut Socket, first: Option<Incoming>) {
-    if let Some(first) = first {
-        connection.relay.run(socket, first).await;
-    }
 }
 
 /// The reader, signed in and allowed to talk; otherwise the session was refused.
@@ -229,25 +223,26 @@ async fn admitted(
 enum Fence {
     /// Kotlin's `ReaderFailure`, which the session is denied with.
     Denied(&'static str),
-    /// A case Rust leaves to Kotlin.
-    Kotlin,
+    /// What Kotlin's `voicePassage` threw other than a `ReaderFailure` (the library failing, the server's own
+    /// failure): its handler ended without a close.
+    Thrown,
 }
 
 /// `voicePassage`: the book's title and the passage, from the server's own copy, within what the reader has read.
 async fn fence(api: &Arc<Api>, token: String, open: &voice::Open) -> Result<(String, String), Fence> {
-    let kotlin = |stop: Stop| match stop {
+    let thrown = |stop: Stop| match stop {
         Stop::Fail(Error::Failure(code)) if code != wordperch_intelligence::assistant::KOTLIN_ANSWERS => {
             Fence::Denied(code)
         }
-        _ => Fence::Kotlin,
+        _ => Fence::Thrown,
     };
-    let reader = super::catalog::reader(api, Some(token), false).await.map_err(kotlin)?;
+    let reader = super::catalog::reader(api, Some(token), false).await.map_err(thrown)?;
     if !voice::place_valid(&open.href, open.offset) {
         return Err(Fence::Denied("invalid_question"));
     }
-    let title = super::book::series_name(api, &reader, &open.book)
+    let title = super::book::talk_series_name(api, &reader, &open.book)
         .await
-        .map_err(kotlin)?;
+        .map_err(thrown)?;
     let (id, book, href, offset) = (
         reader.grant.id.clone(),
         open.book.clone(),
@@ -257,6 +252,6 @@ async fn fence(api: &Arc<Api>, token: String, open: &voice::Open) -> Result<(Str
     let passage = api
         .db(move |store| store.read(|db| voice::passage(db, &id, &book, &href, offset)))
         .await
-        .map_err(|e| kotlin(Stop::Fail(e)))?;
+        .map_err(|e| thrown(Stop::Fail(e)))?;
     Ok((wordperch_domain::kotlin::take(&title, 200).into_owned(), passage))
 }

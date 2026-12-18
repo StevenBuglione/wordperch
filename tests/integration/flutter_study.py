@@ -13,7 +13,8 @@ def verify(engine, width, height):
         def record(req):
             path = urlsplit(req.url).path
             if req.method == "POST" and ("/intelligence/" in path or path.endswith("/study")):
-                if path.endswith("/study") and req.post_data_json == {"mode": "progress"}:
+                # The quiz record the Notebook shows; the client writes `resumeOnly` and any other default too.
+                if path.endswith("/study") and (req.post_data_json or {}).get("mode") == "progress":
                     return
                 posts.append((path.rsplit("/", 1)[-1], req.post_data_json))
 
@@ -33,7 +34,7 @@ def verify(engine, width, height):
             click(page, "Reveal answer")
             expect(page.get_by_text("Jory promised to keep it lit until morning.", exact=True)).to_be_visible()
             click(page, "Try again")
-            assert not posts
+            assert not posts, posts
             click(page, "Explain")
             expect(button(page, "Test myself")).to_be_visible()
             expect(button(page, "About this answer")).to_have_count(0)

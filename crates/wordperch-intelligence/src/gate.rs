@@ -90,6 +90,10 @@ pub struct Call {
     pub title: Option<String>,
     /// The receipt this call is compared with, and its ticket.
     pub compares: Option<(String, Ticket)>,
+    /// The study ticket the call runs for (`ticket` in Kotlin's `dispatchLocal`). Its receipt then stays open past
+    /// the call, whatever happens: the ticket settles it when its page is kept (`completed`, or `sources` when none of
+    /// the set was accepted) or when its run fails. The ticket is marked sent as the receipt is written.
+    pub study: Option<Arc<crate::study::operations::Ticket>>,
 }
 
 /// What a provider reports a call cost (`ReportedUsage`).
@@ -238,6 +242,43 @@ pub fn reserve(
         return Err(Error::Failure("intelligence_limit_spend"));
     }
     Ok(Some(ceiling))
+}
+
+/// `SpendConsents.required`: whether requests through `provider` need the reader's consent.
+pub fn consent_required(provider: &str) -> bool {
+    metered(provider).is_some()
+}
+
+/// `SpendConsents.quote`: what a comparison of `compares` on `provider` may cost the reader, priced before anything
+/// is sent: the ceiling [`reserve`] would hold, and the average reported cost of their recent `task` requests there.
+pub fn quote(
+    db: &Connection,
+    reader: &str,
+    provider: &str,
+    task: &str,
+    since: i64,
+    compares: &str,
+) -> Result<crate::study::operations::StudyCost> {
+    let ceiling = reserve(db, reader, provider, since, Some(compares))?;
+    let estimate = match ceiling {
+        None => None,
+        Some(ceiling) => db
+            .query_row(
+                "SELECT CAST(ROUND(AVG(cost)) AS INTEGER) FROM ai_operation WHERE principal_id=? AND provider=? AND \
+                 task=? AND charge IN ('estimate','confirmed') AND cost IS NOT NULL AND currency=?",
+                [reader, provider, task, CURRENCY],
+                |r| r.get::<_, Option<i64>>(0),
+            )
+            .optional()?
+            .flatten()
+            .map(|estimate| estimate.min(ceiling)),
+    };
+    Ok(crate::study::operations::StudyCost {
+        currency: ceiling.map(|_| CURRENCY.to_owned()),
+        estimate,
+        ceiling,
+        free: false,
+    })
 }
 
 /// `Intelligence.privacy`: the book's privacy revision, and whether it is private from AI.
@@ -519,6 +560,9 @@ impl Gate<'_> {
             record(tx, &receipt, wordperch_accounts::now())
         })?;
         *self.reserved.lock().unwrap_or_else(PoisonError::into_inner) = (true, ceiling);
+        if let Some(ticket) = &call.study {
+            ticket.dispatch_now();
+        }
         let sent = Sent {
             passages: self.request.passages,
             notes: 0,
@@ -725,7 +769,7 @@ async fn run_with<T: Send>(gated: &Gated<'_>, call: &Call, request: Request, sen
             dispatch(gated, call, operation, handle, request, sender)
         })
         .await;
-    if matches!(result, Err(Error::Failure(STOPPED))) {
+    if call.study.is_none() && matches!(result, Err(Error::Failure(STOPPED))) {
         // Stop ended the call where it was: a receipt still open is settled as cancelled, as Kotlin's `finally`.
         let now = wordperch_accounts::now();
         let _ = tasks
@@ -770,13 +814,15 @@ async fn dispatch<T>(
         Err(Error::Failure(reason)) => Some(failed_state(reason, gate.handle.stopped())),
         Err(_) => Some("failed"),
     };
-    if let Some(state) = state.filter(|_| gate.started()) {
+    // A study ticket's receipt is the ticket's to settle (Kotlin's `finally` skips it for a ticket).
+    let settles = gate.started() && call.study.is_none();
+    if let Some(state) = state.filter(|_| settles) {
         let now = wordperch_accounts::now();
         let _ = tasks
             .store()
             .write(|tx| settle(tx, &call.reader, &gate.operation, state, now));
     }
-    if checked.is_ok() && gate.started() {
+    if checked.is_ok() && settles {
         let now = wordperch_accounts::now();
         let _ = tasks
             .store()

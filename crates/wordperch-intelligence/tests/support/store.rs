@@ -98,6 +98,7 @@ pub(crate) fn call(
         operation: Some(OP.into()),
         title: None,
         compares: None,
+        study: None,
     }
 }
 

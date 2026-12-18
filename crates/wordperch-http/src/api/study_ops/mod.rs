@@ -55,6 +55,12 @@ impl State {
         self.operations.invalidate(reader, book, None)
     }
 
+    /// The tickets and drafts, for tests of what forgets them.
+    #[cfg(test)]
+    pub(super) fn parts(&self) -> (&Operations, &Cache) {
+        (&self.operations, &self.cache)
+    }
+
     /// `forgetSessionStudy`: the work one reader session started ends with it, at sign-out.
     pub(super) fn forget_session(&self, reader: &str, token: &str) {
         let session = self
@@ -130,8 +136,8 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     // A ticket's state and cancel come here with Intelligence Kotlin's too, to be counted (see `Route::paired`).
-    // Comparisons between models stay Kotlin's, so an operator who allows them keeps all of Study there.
-    if !api.config.intelligence.rust || api.config.local_model || api.config.intelligence.comparisons {
+    // Comparisons between models run here too since S9 (`WORDPERCH_MODEL_COMPARISON`).
+    if !api.config.intelligence.rust || api.config.local_model {
         return Err(call.back());
     }
     let json_refused = super::ai::ndjson_only(&call.parts);
@@ -208,7 +214,7 @@ async fn prepare(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -
     }
     let reader = signed_in(api, &call.parts, display).await?;
     let operations = api.study.operations();
-    let planned = plan::plan(api, &reader, &book, &input, &operations).await?;
+    let planned = plan::plan(api, &reader, &book, &input, &operations, true).await?;
     let prepared = operations.prepare(
         &reader.grant.id,
         &session(&operations, &reader),
@@ -330,7 +336,7 @@ async fn restore(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -
     }
     let page = plan::recheck(api, &reader, &ticket, page, false).await?;
     let operations = api.study.operations();
-    let again = plan::plan(api, &reader, &book, &ticket.request, &operations).await?;
+    let again = plan::plan(api, &reader, &book, &ticket.request, &operations, false).await?;
     if again.proof != ticket.proof {
         return Err(stale());
     }
@@ -344,7 +350,7 @@ async fn run(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Re
     let (reader, ticket) = ticket(api, &call.parts, &book, &input, display).await?;
     ticket.confirm(input.confirmation.as_deref(), now())?;
     let operations = api.study.operations();
-    let planned = plan::plan(api, &reader, &book, &ticket.request, &operations).await?;
+    let planned = plan::plan(api, &reader, &book, &ticket.request, &operations, false).await?;
     ticket.check_plan(&planned.proof, planned.dispatch, now())?;
     let first = StudyPage {
         preparing: true,
@@ -353,8 +359,8 @@ async fn run(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Re
     let api = api.clone();
     let mut reply = stream(
         first,
-        Some(Box::pin(async move {
-            plan::execute(&api, &reader, &book, ticket, planned).await
+        Some(Box::new(move |emit| {
+            Box::pin(async move { plan::execute(&api, &reader, &book, ticket, planned, &emit).await })
         })),
     );
     // Kotlin's route makes the reply private, and so does its `studyResponse`: the headers come twice.
@@ -375,22 +381,23 @@ async fn study(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> 
         return Err(stale());
     }
     let operations = api.study.operations();
-    let planned = plan::plan(api, &reader, &book, &input, &operations).await?;
+    let planned = plan::plan(api, &reader, &book, &input, &operations, false).await?;
     if !planned.dispatch {
-        let page = plan::start(api, &reader, &book, &planned, None).await?;
+        let page = plan::start(api, &reader, &book, &planned, None, None).await?;
         return Ok(stream(page, None));
     }
     let (api, first) = (api.clone(), planned.preview.clone());
     Ok(stream(
         first,
-        Some(Box::pin(async move {
-            plan::start(&api, &reader, &book, &planned, None).await
+        Some(Box::new(move |emit| {
+            Box::pin(async move { plan::start(&api, &reader, &book, &planned, None, Some(&emit)).await })
         })),
     ))
 }
 
-/// The work a stream's last line waits for.
-type Work = std::pin::Pin<Box<dyn Future<Output = Result<StudyPage, Stop>> + Send>>;
+/// The work a stream's last line waits for, given where its partial pages go.
+type Work =
+    Box<dyn FnOnce(plan::Emit) -> std::pin::Pin<Box<dyn Future<Output = Result<StudyPage, Stop>> + Send>> + Send>;
 
 /// `studyResponse`: the first page at once, then, when there is more to come, the page the work ends with, or what
 /// stopped it. A failure of Kotlin's own kind (not a reader's) ends the stream without a last line, as Kotlin's does.
@@ -401,7 +408,23 @@ fn stream(first: StudyPage, rest: Option<Work>) -> Response {
             return;
         }
         let Some(rest) = rest else { return };
-        let last = match rest.await {
+        let (emit, mut partials) = tokio::sync::mpsc::unbounded_channel();
+        let mut work = rest(emit);
+        // Partial pages go out as they come, each before the page the work ends with (Kotlin's `emit`).
+        let ended = loop {
+            tokio::select! {
+                biased;
+                Some(partial) = partials.recv() => {
+                    let _ = writer.write_all(line(&partial).as_bytes()).await;
+                    let _ = writer.flush().await;
+                }
+                ended = &mut work => break ended,
+            }
+        };
+        while let Ok(partial) = partials.try_recv() {
+            let _ = writer.write_all(line(&partial).as_bytes()).await;
+        }
+        let last = match ended {
             Ok(page) => page,
             Err(Stop::Fail(Error::Failure(code))) if code != KOTLIN_ANSWERS => StudyPage {
                 message: Some(plan::account_problem(code).to_owned()),
@@ -422,4 +445,172 @@ fn stream(first: StudyPage, rest: Option<Work>) -> Response {
         .insert(header::CONTENT_TYPE, HeaderValue::from_static("application/x-ndjson"));
     private(response.headers_mut());
     response
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, reason = "a failed step fails the test")]
+
+    use http_body_util::BodyExt as _;
+
+    use super::*;
+
+    fn page(mode: &str, message: &str) -> StudyPage {
+        StudyPage {
+            message: Some(message.into()),
+            ..StudyPage::of(mode)
+        }
+    }
+
+    async fn lines(response: Response) -> Vec<String> {
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        String::from_utf8(body.to_vec())
+            .unwrap()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// Kotlin's `studyResponse`: the first page, each partial page as the account reports it, then the last page; a
+    /// reader's failure is the last line, a failure of the server's own ends the stream without one.
+    #[tokio::test]
+    async fn a_study_stream_shows_partial_pages_in_order_before_the_last() {
+        let work: Work = Box::new(|emit| {
+            Box::pin(async move {
+                emit.send(page("recap", "one")).unwrap();
+                tokio::task::yield_now().await;
+                emit.send(page("recap", "two")).unwrap();
+                Ok(page("recap", "done"))
+            })
+        });
+        let got = lines(stream(page("recap", "first"), Some(work))).await;
+        let expected: Vec<String> = ["first", "one", "two", "done"]
+            .iter()
+            .map(|m| line(&page("recap", m)).trim_end().to_owned())
+            .collect();
+        assert_eq!(got, expected);
+
+        let refused: Work = Box::new(|emit| {
+            Box::pin(async move {
+                emit.send(page("recap", "one")).unwrap();
+                Err(Stop::Fail(Error::Failure("openrouter_unavailable")))
+            })
+        });
+        let got = lines(stream(page("recap", "first"), Some(refused))).await;
+        assert_eq!(got.len(), 3);
+        assert!(got[2].contains("OpenRouter isn"));
+
+        let broken: Work = Box::new(|_| Box::pin(async { Err(Stop::Fail(Error::Internal("broken"))) }));
+        assert_eq!(lines(stream(page("recap", "first"), Some(broken))).await.len(), 1);
+    }
+
+    fn account() -> wordperch_intelligence::study::operations::Account {
+        let provider = wordperch_intelligence::tasks::model::TaskProvider {
+            id: "account:openrouter".into(),
+            label: "OpenRouter".into(),
+            monogram: "O".into(),
+            account: None,
+            model: Some("synthetic/a".into()),
+            via: None,
+            free: false,
+        };
+        let route = wordperch_intelligence::gate::Route {
+            id: "openrouter".into(),
+            charge: "unknown".into(),
+            paid: true,
+            free_terms: false,
+            provider,
+            recipient: "openrouter".into(),
+        };
+        wordperch_intelligence::study::operations::Account {
+            choice: wordperch_intelligence::gate::Choice {
+                route,
+                model: "synthetic/a".into(),
+                preferences: 0,
+                book: 0,
+                task: "recap".into(),
+            },
+            payer: "personal-credits".into(),
+            label: "OpenRouter".into(),
+        }
+    }
+
+    /// `planStudy`'s `original`: a comparison asks the first answer's question again, the same in all but its model,
+    /// operation and anchor, of another of the reader's models, and only when the first allowed it.
+    #[test]
+    fn a_comparison_asks_the_first_question_again_of_another_model() {
+        const FIRST: &str = "5eedd200-0000-4000-8000-000000000001";
+        let ops = Operations::default();
+        let request = StudyRequest {
+            operation_id: Some(FIRST.into()),
+            choice: Some("account:openrouter".into()),
+            ..StudyRequest::default()
+        };
+        let planned = |allowed: bool, account| wordperch_intelligence::study::operations::Plan {
+            preview: StudyPage::of("recap"),
+            edition: "e1".into(),
+            proof: "p".into(),
+            account,
+            dispatch: true,
+            comparison_allowed: allowed,
+            cost: None,
+        };
+        ops.prepare("ann", "s1", "b1", &request, &planned(true, Some(account())), 100)
+            .unwrap();
+        let first = ops.lookup("ann", "s1", FIRST, None, None, 100).unwrap().unwrap();
+        let again = StudyRequest {
+            operation_id: Some("5eedd200-0000-4000-8000-000000000002".into()),
+            compare_to: Some(FIRST.into()),
+            choice: Some("account:claude".into()),
+            ..request.clone()
+        };
+        assert!(plan::comparable(&first, &again, FIRST));
+        let same_model = StudyRequest {
+            choice: request.choice.clone(),
+            ..again.clone()
+        };
+        assert!(!plan::comparable(&first, &same_model, FIRST), "a second model");
+        let other_question = StudyRequest {
+            depth: "deep".into(),
+            ..again.clone()
+        };
+        assert!(!plan::comparable(&first, &other_question, FIRST), "the same question");
+
+        let closed = "5eedd200-0000-4000-8000-000000000003";
+        let unallowed = StudyRequest {
+            operation_id: Some(closed.into()),
+            ..request.clone()
+        };
+        ops.prepare("ann", "s1", "b1", &unallowed, &planned(false, Some(account())), 100)
+            .unwrap();
+        let first = ops.lookup("ann", "s1", closed, None, None, 100).unwrap().unwrap();
+        assert!(!plan::comparable(
+            &first,
+            &StudyRequest {
+                compare_to: Some(closed.into()),
+                ..again.clone()
+            },
+            closed
+        ));
+
+        let passages = "5eedd200-0000-4000-8000-000000000004";
+        let alone = StudyRequest {
+            operation_id: Some(passages.into()),
+            ..request
+        };
+        ops.prepare("ann", "s1", "b1", &alone, &planned(true, None), 100)
+            .unwrap();
+        let first = ops.lookup("ann", "s1", passages, None, None, 100).unwrap().unwrap();
+        assert!(
+            !plan::comparable(
+                &first,
+                &StudyRequest {
+                    compare_to: Some(passages.into()),
+                    ..again
+                },
+                passages
+            ),
+            "a model's answer"
+        );
+    }
 }

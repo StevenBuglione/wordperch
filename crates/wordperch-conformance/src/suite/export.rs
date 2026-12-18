@@ -106,9 +106,14 @@ fn disposition(reply: &Reply) -> String {
     reply.header_values("content-disposition").join(" | ")
 }
 
+/// The notes, each written in a second of its own: lists ordered by when a note changed (MCP's `list_highlights`)
+/// then show them in the same order on every install, however the writes fall across a second's boundary.
 fn notes(cx: &Context<'_>) -> anyhow::Result<()> {
     let (_, href) = cx.chapter()?;
-    for (id, body) in NOTES {
+    for (n, (id, body)) in NOTES.into_iter().enumerate() {
+        if n > 0 {
+            next_second();
+        }
         let note =
             json!({"id": id, "href": href, "start": 0, "end": 12, "quote": "Opening words\nof the book", "body": body});
         cx.client
@@ -116,6 +121,15 @@ fn notes(cx: &Context<'_>) -> anyhow::Result<()> {
             .expect(201)?;
     }
     Ok(())
+}
+
+/// Waits until the clock's whole second is past the one it reads now: a write after this is stamped later than any
+/// write that finished before it.
+fn next_second() {
+    let since = |t: std::time::SystemTime| t.duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    let now = since(std::time::SystemTime::now());
+    let wait = std::time::Duration::from_secs(now.as_secs() + 1).saturating_sub(now);
+    std::thread::sleep(wait + std::time::Duration::from_millis(5));
 }
 
 fn export(cx: &Context<'_>) -> anyhow::Result<()> {

@@ -145,6 +145,8 @@ internal class Library(
     private val queuesPages: Boolean = wordperch.server.frontdoor.KotlinRunners.runs(wordperch.server.frontdoor.KotlinRunner.PDF_PAGES_RUNS),
     /** Whether this process runs models: not once the front door runs them (`intelligence-runs`, #268). */
     private val runsModels: Boolean = wordperch.server.frontdoor.KotlinRunners.runsIntelligence(wordperch.server.frontdoor.KotlinRunners.off),
+    /** The front door's study memory, once it runs Intelligence (`intelligence-runs`, #268): deletes forget it too. */
+    private val rustStudy: wordperch.server.frontdoor.RustStudy? = wordperch.server.frontdoor.RustStudy.current,
 ) : AutoCloseable, wordperch.server.auth.TokenSeal {
     private val connection = source.id
     /** How every library's IDs read in the API: this one's as they are, another's qualified by its key. */
@@ -4437,6 +4439,7 @@ internal class Library(
         val grant = grant(token)
         withBook(grant, id) { _, _, _, _ -> }
         clearStudyMemory(grant.id, id)
+        rustStudy?.forget(grant.id, id)
         account(token, false, write = true) { db, g ->
             ReaderAccountStore.forgetBook(db, g.id, id)
         }
@@ -4469,7 +4472,9 @@ internal class Library(
     internal val vaultKey: Aead get() = cipher
 
     suspend fun deleteProfile(token: String?) {
-        clearStudyMemory(grant(token).id)
+        val reader = grant(token).id
+        clearStudyMemory(reader)
+        rustStudy?.forget(reader, null)
         account(token, false, write = true) { db, g -> ReaderAccountStore.deleteProfile(db, g.id) }
     }
 

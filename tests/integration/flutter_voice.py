@@ -90,7 +90,7 @@ def verify(engine, width, height):
             click(page, "Send")
             assert commands[-2:] == [dict(type="replies", mode="text"), dict(type="text", text="Who?")]
             wires[-1].send(bytes(480))
-            wires[-1].send('{"type":"dropped"}')
+            wires[-1].send('{"type":"dropped","code":"codex_voice_dropped","reason":"ChatGPT\'s voice stopped. Tap Reconnect to try again."}')
             expect(button(page, "Reconnect")).to_be_visible()
             assert page.evaluate("device.played") == 1 and len(wires) == 1
             click(page, "Reconnect")
