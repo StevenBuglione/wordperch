@@ -435,7 +435,9 @@ pub async fn a_second_line_or_refused_code_never_connects_and_is_never_repeated(
         assert!(!pasted.detail.as_deref().unwrap_or_default().contains("pasted-text"));
         sign_in.cancel();
         subject.refuse_next_sign_in();
-        let refused = accounts.begin_sign_in(A).await.expect("a sign-in starts");
+        let refused = after_cancel(|| accounts.begin_sign_in(A))
+            .await
+            .expect("a sign-in starts");
         let submitted = match refused.prepare("") {
             Ok(code) => refused.submit(code).await,
             Err(failure) => Err(failure),
@@ -742,7 +744,30 @@ pub async fn cancelling_stops_the_task_and_leaves_the_provider_usable(kit: &mut 
         .await
         .expect("cancelled in time");
     assert!(ended.is_err_and(|e| e.is_cancelled()), "cancelled");
-    run_task(&kit.watch, &*subject, request(&*subject, A, "explain")).await;
+    let again = after_cancel(|| subject.provider().run(request(&*subject, A, "explain"))).await;
+    kit.watch.saw(&again);
+    again.unwrap_or_else(|f| panic!("explain failed after the cancel: {f}"));
+}
+
+/// The next step after a cancel, retried while the provider still reports itself busy, for up to five seconds.
+///
+/// Kotlin's `cancelAndJoin` waits for a cancelled task's cleanup. Rust drops a cancelled future at once, and a
+/// provider may finish tearing it down on a task of its own (Codex removes the step's container and writes the
+/// sign-in back before it frees the reader's step), so for that moment the provider is briefly busy.
+async fn after_cancel<T, F, R>(mut call: F) -> Result<T, Failure>
+where
+    F: FnMut() -> R,
+    R: Future<Output = Result<T, Failure>>,
+{
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    loop {
+        match call().await {
+            Err(busy) if busy.problem == Problem::Unavailable && tokio::time::Instant::now() < deadline => {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            other => return other,
+        }
+    }
 }
 
 /// Failures name a category only: never the passage, the model's output, a code or a key.

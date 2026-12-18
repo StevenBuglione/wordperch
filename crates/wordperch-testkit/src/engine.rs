@@ -6,7 +6,8 @@
 //! (Podman calls a user network "bridge" and lists its default capabilities, as the real one does), and replays a
 //! recorded [`Transcript`] as the attach stream of each container started from an image. No program runs and no
 //! image is pulled: an unknown image's container prints nothing and exits 0. An image build records the tag and the
-//! Containerfile's labels, so the built image can be inspected, listed and removed.
+//! Containerfile's labels, so the built image can be inspected, listed and removed. A test that can't script each
+//! container ahead gives an image a [`Program`], which picks each container's transcript and reacts to what it reads.
 //!
 //! ```no_run
 //! # use wordperch_testkit::engine::{FakeEngine, Kind, Transcript};
@@ -63,6 +64,9 @@ pub struct Transcript {
     /// Where the program reads a line of its standard input: before the frame at each index (the length of
     /// `frames` for after the last). What it reads is kept ([`FakeEngine::inputs`]).
     pub reads: Vec<usize>,
+    /// Keeps the attach stream open this long after the frames, unless killed first, as a program that takes a
+    /// moment to finish does.
+    pub ends_after: Option<std::time::Duration>,
 }
 
 impl Transcript {
@@ -72,7 +76,15 @@ impl Transcript {
             exit,
             held: false,
             reads: Vec::new(),
+            ends_after: None,
         }
+    }
+
+    /// Ends `after` its last frame, unless it is killed first.
+    #[must_use]
+    pub const fn ends_after(mut self, after: std::time::Duration) -> Self {
+        self.ends_after = Some(after);
+        self
     }
 
     /// Reads one line of standard input here (up to a newline or its end), before the frames that follow.
@@ -129,14 +141,64 @@ impl Transcript {
 
     /// The frames from `from` up to `to`, multiplexed.
     pub fn multiplexed_range(&self, from: usize, to: usize) -> Vec<u8> {
-        let mut out = Vec::new();
-        for (stream, payload) in self.frames.get(from..to).unwrap_or_default() {
-            out.extend_from_slice(&[*stream, 0, 0, 0]);
-            let size = u32::try_from(payload.len()).unwrap_or(u32::MAX);
-            out.extend_from_slice(&size.to_be_bytes());
-            out.extend_from_slice(payload);
-        }
-        out
+        multiplex(self.frames.get(from..to).unwrap_or_default())
+    }
+}
+
+fn multiplex(frames: &[(u8, Vec<u8>)]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for (stream, payload) in frames {
+        out.extend_from_slice(&[*stream, 0, 0, 0]);
+        let size = u32::try_from(payload.len()).unwrap_or(u32::MAX);
+        out.extend_from_slice(&size.to_be_bytes());
+        out.extend_from_slice(payload);
+    }
+    out
+}
+
+/// What a [`Program`] does with a line it read: frames it prints at once, and the exit code it will end with.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Reaction {
+    pub frames: Vec<(u8, Vec<u8>)>,
+    pub exit: Option<i64>,
+}
+
+impl Reaction {
+    /// Prints `text` on standard output.
+    #[must_use]
+    pub fn stdout(mut self, text: &str) -> Self {
+        self.frames.push((1, text.as_bytes().to_vec()));
+        self
+    }
+
+    /// Ends with `code`.
+    #[must_use]
+    pub const fn exit(mut self, code: i64) -> Self {
+        self.exit = Some(code);
+        self
+    }
+}
+
+/// A stand-in program for an image that answers as it runs, for a test that can't script each container ahead:
+/// what a container plays, chosen from its settings when it is created, and what it does with each line it reads.
+pub trait Program: Send + Sync {
+    /// What a container created with `spec` (its create body) plays; `None` leaves it to the image's script.
+    fn start(&self, spec: &Value) -> Option<Transcript>;
+
+    /// What the container created with `spec` does after reading `line` at one of its transcript's read points.
+    fn read(&self, spec: &Value, line: &[u8]) -> Reaction {
+        let _ = (spec, line);
+        Reaction::default()
+    }
+}
+
+/// The programs by image; `Debug` shows only their images.
+#[derive(Default)]
+struct Programs(BTreeMap<String, Arc<dyn Program>>);
+
+impl std::fmt::Debug for Programs {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list().entries(self.0.keys()).finish()
     }
 }
 
@@ -158,6 +220,8 @@ struct State {
     inputs: Vec<Input>,
     /// Files a container's archive answers with, by their path inside it.
     files: BTreeMap<String, Vec<u8>>,
+    /// Stand-in programs, by image: after the queue, before the script.
+    programs: Programs,
 }
 
 /// A line a container read from its standard input.
@@ -244,6 +308,11 @@ impl FakeEngine {
             .entry(image.to_owned())
             .or_default()
             .push_back(transcript);
+    }
+
+    /// Runs `program` for containers from `image` that have nothing queued.
+    pub fn program(&self, image: &str, program: Arc<dyn Program>) {
+        lock(&self.state).programs.0.insert(image.to_owned(), program);
     }
 
     /// Every line containers read from their standard input, oldest first.
@@ -348,11 +417,16 @@ fn serve(kind: Kind, stream: UnixStream, state: &Mutex<State>) -> std::io::Resul
                   Connection: Upgrade\r\nUpgrade: tcp\r\n\r\n",
             )?;
             play(&attach, &mut reader, &mut writer, state)?;
-            if let Some(container) = answer.hold {
-                while {
-                    let state = lock(state);
-                    state.containers.contains_key(&container) && !state.killed.contains(&container)
-                } {
+            let running = || {
+                let state = lock(state);
+                state.containers.contains_key(&attach.container) && !state.killed.contains(&attach.container)
+            };
+            let until = attach
+                .transcript
+                .ends_after
+                .map(|after| std::time::Instant::now() + after);
+            if answer.hold.is_some() || until.is_some() {
+                while running() && until.is_none_or(|until| std::time::Instant::now() < until) {
                     std::thread::sleep(std::time::Duration::from_millis(10));
                 }
             }
@@ -388,17 +462,28 @@ fn play(
         at = read;
         let mut line = Vec::new();
         reader.read_until(b'\n', &mut line)?;
-        let gone = {
+        let (gone, program) = {
             let mut state = lock(state);
             state.inputs.push(Input {
                 image: attach.image.clone(),
                 command: attach.command.clone(),
-                bytes: line,
+                bytes: line.clone(),
             });
-            !state.containers.contains_key(&attach.container) || state.killed.contains(&attach.container)
+            let program = state.programs.0.get(&attach.image).cloned();
+            let spec = state.containers.get(&attach.container).cloned();
+            let gone = spec.is_none() || state.killed.contains(&attach.container);
+            (gone, program.zip(spec))
         };
         if gone {
             return Ok(());
+        }
+        if let Some((program, spec)) = program {
+            let reaction = program.read(&spec, &line);
+            if let (Some(exit), Some(assigned)) = (reaction.exit, lock(state).assigned.get_mut(&attach.container)) {
+                assigned.exit = exit;
+            }
+            writer.write_all(&multiplex(&reaction.frames))?;
+            writer.flush()?;
         }
     }
     writer.write_all(&transcript.multiplexed_range(at, transcript.frames.len()))
@@ -550,7 +635,10 @@ fn containers(kind: Kind, request: &Request, segments: &[&str], state: &mut Stat
                 .queues
                 .get_mut(&image)
                 .and_then(std::collections::VecDeque::pop_front);
-            let assigned = queued.unwrap_or_else(|| state.scripts.get(&image).cloned().unwrap_or_default());
+            let program = state.programs.0.get(&image).cloned();
+            let assigned = queued
+                .or_else(|| program.and_then(|p| p.start(&spec)))
+                .unwrap_or_else(|| state.scripts.get(&image).cloned().unwrap_or_default());
             state.assigned.insert(id.clone(), assigned);
             state.containers.insert(id.clone(), spec);
             reply(201, json!({"Id": id, "Warnings": []}))
