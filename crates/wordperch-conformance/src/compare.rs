@@ -182,6 +182,8 @@ pub fn is_time_name(name: &str) -> bool {
     .any(|end| lower.ends_with(end))
         || lower.ends_with("_ms")
         || lower.ends_with("millis")
+        // How long an answer took to write (`elapsedMs`).
+        || lower == "elapsedms"
         // Reading time is kept per hour (`reader_reading_time.hour`): the hour a run reads in.
         || lower == "hour"
 }

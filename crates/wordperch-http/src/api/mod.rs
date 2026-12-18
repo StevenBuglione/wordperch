@@ -18,6 +18,7 @@ mod ai;
 mod ai_accounts;
 mod ai_settings;
 mod annotations;
+mod ask;
 mod assistant;
 mod automations;
 mod book;
@@ -219,6 +220,7 @@ enum Route {
     Automations(automations::Route),
     Assistant(assistant::Route),
     Ai(ai::Route),
+    Ask(ask::Route),
     AiAccounts(ai_accounts::Route),
     Voice(voice::Route),
     AiSettings(ai_settings::Route),
@@ -263,6 +265,7 @@ fn intelligence(method: &Method, local: &str) -> Option<Route> {
         .map(Route::Ai)
         .or_else(|| ai_accounts::route(method, local).map(Route::AiAccounts))
         .or_else(|| voice::route(method, local).map(Route::Voice))
+        .or_else(|| ask::route(method, local).map(Route::Ask))
 }
 
 /// One path segment as Ktor's `{id}` gives it: non-empty and percent-decoded.
@@ -470,6 +473,7 @@ impl Api {
             Route::Automations(route) => automations::serve(self, request, route).await,
             Route::Assistant(route) => assistant::serve(self, request, route).await,
             Route::Ai(route) => ai::serve(self, request, route).await,
+            Route::Ask(route) => ask::serve(self, request, route).await,
             Route::AiAccounts(route) => ai_accounts::serve(self, request, route).await,
             Route::Voice(route) => voice::serve(self, request, route).await,
             Route::AiSettings(route) => ai_settings::serve(self, request, route).await,

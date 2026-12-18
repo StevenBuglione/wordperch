@@ -1,13 +1,14 @@
-//! The reader's AI tasks and saved conversations (M8 slice 7a, Kotlin `intelligence/AiTaskRoutes.kt`): the task
-//! list, one task, its NDJSON stream and Stop; conversations listed, made, read, changed, deleted and stopped; the
-//! chat's model menu and its favourites. A paired TV has each under `/api/v2/display`.
+//! The reader's AI tasks and saved conversations (M8 slices 7a and 7b, Kotlin `intelligence/AiTaskRoutes.kt`): the
+//! task list, one task, its NDJSON stream and Stop; conversations listed, made, read, changed, deleted, stopped and
+//! sent a message; the chat's model menu and its favourites; the owner's background tasks. A paired TV has the
+//! reader's routes under `/api/v2/display`.
 //!
 //! Built dark: Rust takes these only with `WORDPERCH_RUST_INTELLIGENCE=on` (see [`super::Intelligence`]),
-//! and never while a local model is configured. Sending a message (`…/threads/{id}/messages`) and the owner's
-//! background tasks stay with Kotlin until S7b. A reader's own AI accounts are Kotlin's too (S6): while the operator
+//! and never while a local model is configured. A reader's own AI accounts are Kotlin's (S6): while the operator
 //! lists a provider (`WORDPERCH_AI_PROVIDERS`) or the owner turned on readers' OpenCode in Admin
-//! (`ai.reader_opencode`), every route that lists or resolves an account goes to Kotlin, and Rust answers only the
-//! task list, one task and the stream.
+//! (`ai.reader_opencode`), every route that lists or resolves an account, sending a message included, goes to
+//! Kotlin, and Rust answers only the task lists, one task and the stream. A message is then answered from the book
+//! alone ([`super::ask`]).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -20,12 +21,17 @@ use axum::response::{IntoResponse, Response};
 use rusqlite::OptionalExtension as _;
 use tokio::io::AsyncWriteExt as _;
 use wordperch_accounts::Error;
+use wordperch_domain::kotlin;
 use wordperch_intelligence::assistant::KOTLIN_ANSWERS;
+use wordperch_intelligence::assistant::answers;
 use wordperch_intelligence::catalog::{self, Favorites};
 use wordperch_intelligence::preferences;
 use wordperch_intelligence::tasks::model::Event;
+use wordperch_intelligence::tasks::model::{Message, Part, Role};
 use wordperch_intelligence::tasks::wire::{self, Mode, Wire};
-use wordperch_intelligence::threads::{self, Filter, NewThread, ReaderAccounts, ThreadChange, Threads};
+use wordperch_intelligence::threads::{
+    self, Answerer, Filter, NewThread, Outgoing, Question, ReaderAccounts, SharedAccounts, ThreadChange, Threads,
+};
 
 use super::Api;
 use super::account::{Call, Private, Stop, act, early, finish, id_in, token, trusted, untrusted};
@@ -52,6 +58,9 @@ pub(super) enum Route {
     Change { id: String, display: bool },
     Delete { id: String, display: bool },
     Stop { id: String, display: bool },
+    Send { id: String, display: bool },
+    Admin,
+    AdminCancel { id: String },
 }
 
 impl Route {
@@ -59,13 +68,29 @@ impl Route {
     const fn accounts(&self) -> bool {
         !matches!(
             self,
-            Self::Tasks { .. } | Self::Events { .. } | Self::Task { .. } | Self::Favorites { .. }
+            Self::Tasks { .. }
+                | Self::Events { .. }
+                | Self::Task { .. }
+                | Self::Favorites { .. }
+                | Self::Admin
+                | Self::AdminCancel { .. }
         )
     }
 }
 
 /// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
+    match (method, local.strip_prefix("admin/ai/tasks")) {
+        (&Method::GET, Some("")) => return Some(Route::Admin),
+        (&Method::POST, Some(rest)) => {
+            let task = rest.strip_prefix('/')?.strip_suffix("/cancel")?;
+            return Some(Route::AdminCancel {
+                id: super::segment(task)?,
+            });
+        }
+        (_, Some(_)) => return None,
+        _ => {}
+    }
     let (display, rest) = match local.strip_prefix("display/") {
         Some(rest) => (true, rest),
         None => (false, local),
@@ -97,6 +122,10 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
                     id: id(thread)?,
                     display,
                 },
+                (&Method::POST, Some((thread, "messages"))) => Route::Send {
+                    id: id(thread)?,
+                    display,
+                },
                 _ => return None,
             }
         }
@@ -125,6 +154,12 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Change { id, display } => change_route(api, &mut call, id, display).await,
         Route::Delete { id, display } => delete_route(api, &call.parts, id, display).await,
         Route::Stop { id, display } => stop_route(api, &call.parts, id, display).await,
+        Route::Send { id, display } => send_route(api, &mut call, id, display).await,
+        Route::Admin => {
+            let listed = admin_route(api, &call.parts).await;
+            return finish(call, Private::After, listed);
+        }
+        Route::AdminCancel { id } => admin_cancel_route(api, &call.parts, id).await,
     };
     let result = result.map_err(|stop| match stop {
         Stop::Fail(Error::Failure(KOTLIN_ANSWERS)) => Stop::Forward,
@@ -135,7 +170,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
 
 /// Whether a reader may have AI accounts of their own: the operator lists a provider, or the owner turned on readers'
 /// OpenCode (`ServerSettings.readerOpenCode`, a strict `true`). Kotlin's `AccountRoutes.routesFor` is empty otherwise.
-async fn accounts_possible(api: &Arc<Api>) -> bool {
+pub(super) async fn accounts_possible(api: &Arc<Api>) -> bool {
     if api.config.intelligence.ai_providers {
         return true;
     }
@@ -428,6 +463,117 @@ async fn stop_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) ->
     Ok(reply(&thread))
 }
 
+/// `POST …/ai/threads/{id}/messages`: the reader's message saved, and its answer started in the background. Ask,
+/// Explain and Words answer as their own screens do ([`super::ask`]); a TV has no Words.
+async fn send_route(api: &Arc<Api>, call: &mut Call, id: String, display: bool) -> Result<Response, Stop> {
+    trust(api, &call.parts)?;
+    let (reader, token) = reader_id(api, &call.parts, display).await?;
+    let input: Outgoing = call.json(16_384).await.map_err(again)?;
+    id_in(&id, 1..=64, "ai_thread_not_found")?;
+    let answerer = answers(api.clone(), token, display);
+    let shared: SharedAccounts = Arc::new(accounts(reader.clone()));
+    let sent = on_threads(api, move |t| t.send(&reader, &id, &input, &shared, answerer)).await?;
+    Ok(reply(&sent))
+}
+
+/// `threadAnswers`: how a conversation's message is answered, for the reader the cookie belongs to.
+fn answers(api: Arc<Api>, token: Option<String>, display: bool) -> Answerer {
+    Arc::new(move |question: Question| {
+        let (api, token) = (api.clone(), token.clone());
+        Box::pin(async move { thread_answer(&api, token, display, question).await.map_err(failed) })
+    })
+}
+
+/// A route's stop, as a conversation's answer shows it: a failure's own code, and anything Kotlin would have
+/// answered as the server's error.
+fn failed(stop: Stop) -> Error {
+    match stop {
+        Stop::Fail(error) if !matches!(error, Error::Failure(KOTLIN_ANSWERS)) => error,
+        Stop::Library(code) => Error::Failure(code),
+        _ => Error::Failure("server_error"),
+    }
+}
+
+/// The answer to one message: Ask and Explain ask about the book with the previous question and the passage the
+/// reader attached; Words looks the message up as a word.
+async fn thread_answer(
+    api: &Arc<Api>,
+    token: Option<String>,
+    display: bool,
+    question: Question,
+) -> Result<threads::Answer, Stop> {
+    let book = question.thread.book.clone().ok_or(Error::Failure("book_not_found"))?;
+    let text_of = |m: &Message| {
+        m.parts
+            .iter()
+            .find_map(|p| match p {
+                Part::Text { text } => Some(text.clone()),
+                _ => None,
+            })
+            .unwrap_or_default()
+    };
+    let text = text_of(&question.message);
+    let choice = Some(question.choice.account.clone());
+    match question.thread.mode.as_str() {
+        "ask" | "explain" => {
+            let previous = question
+                .earlier
+                .iter()
+                .rev()
+                .find(|m| m.role == Role::Reader)
+                .map(text_of);
+            let quote = question
+                .message
+                .context
+                .iter()
+                .find_map(|c| c.quote.as_deref().filter(|q| !kotlin::is_blank(q)));
+            let input = super::ask::AskInput {
+                question: answers::explained(&text, quote),
+                previous: previous.map(|p| kotlin::take(&p, 300).into_owned()),
+                note_id: None,
+                choice,
+                operation_id: Some(question.operation.clone()),
+                model: question.choice.model.clone(),
+            };
+            let reader = super::catalog::reader(api, token, display).await?;
+            Ok(answers::ask_parts(&super::ask::ask(api, &reader, &book, input).await?))
+        }
+        "words" if !display => {
+            let input = super::ask::WordRequest {
+                word: text,
+                sentence: None,
+                translate_to: None,
+                define: true,
+                choice,
+                location: None,
+                operation_id: Some(question.operation.clone()),
+                model: question.choice.model.clone(),
+            };
+            let reader = super::catalog::reader(api, token, display).await?;
+            Ok(answers::word_parts(
+                &super::ask::word(api, &reader, &book, input).await?,
+            ))
+        }
+        _ => Err(Stop::Fail(Error::Failure("ai_thread_mode_unsupported"))),
+    }
+}
+
+/// `GET /admin/ai/tasks`: the owner's view of background tasks, and how many readers' tasks are running.
+async fn admin_route(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+    super::account::owner(api, parts).await?;
+    let tasks = on_threads(api, |t| t.tasks().admin()).await?;
+    Ok(reply(&tasks))
+}
+
+/// `POST /admin/ai/tasks/{id}/cancel`: the owner stops a background task.
+async fn admin_cancel_route(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+    trust(api, parts)?;
+    super::account::owner(api, parts).await.map_err(again)?;
+    id_in(&id, 1..=64, "ai_task_not_found")?;
+    let task = on_threads(api, move |t| t.tasks().cancel_background(&id)).await?;
+    Ok(reply(&task))
+}
+
 /// The task sweep's place (S9): before the Kotlin child starts, so no task either process runs is swept. `true` when
 /// it ran, or there was nothing to sweep; Kotlin's own sweep then stays off (`ai-sweep`).
 pub fn sweep_before_start(state: &std::path::Path) -> bool {
@@ -508,12 +654,23 @@ mod tests {
             route(&Method::POST, "me/ai/threads/t/stop"),
             Some(Route::Stop { .. })
         ));
+        assert!(matches!(
+            route(&Method::POST, "display/me/ai/threads/t/messages"),
+            Some(Route::Send { display: true, .. })
+        ));
+        assert!(matches!(route(get, "admin/ai/tasks"), Some(Route::Admin)));
+        assert!(matches!(
+            route(&Method::POST, "admin/ai/tasks/a%20b/cancel"),
+            Some(Route::AdminCancel { id }) if id == "a b"
+        ));
         for (method, path) in [
-            (&Method::POST, "me/ai/threads/t/messages"),
             (get, "me/ai/tasks/"),
             (get, "me/ai/openrouter"),
             (get, "me/ai/tasks/a/b"),
-            (&Method::GET, "admin/ai/tasks"),
+            (&Method::GET, "admin/ai/tasks/"),
+            (&Method::POST, "admin/ai/tasks"),
+            (&Method::POST, "admin/ai/tasks/a/b/cancel"),
+            (&Method::GET, "display/admin/ai/tasks"),
         ] {
             assert!(route(method, path).is_none(), "{path}");
         }

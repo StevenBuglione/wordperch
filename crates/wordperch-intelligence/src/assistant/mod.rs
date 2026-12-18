@@ -6,11 +6,13 @@
 //! functions here refuse with [`KOTLIN_ANSWERS`], and the caller leaves the request to Kotlin.
 
 pub mod answers;
+mod asking;
 mod history;
 mod scope;
 mod search;
 mod turns;
 
+pub use asking::{check_scope, no_model, record_ask};
 pub use history::clear_history;
 pub use scope::{behind, read_scope, recap};
 pub use search::{NoteSearchHit, search_notes};

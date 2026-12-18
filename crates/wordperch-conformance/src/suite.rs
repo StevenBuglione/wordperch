@@ -15,6 +15,7 @@ mod ai_accounts;
 mod ai_settings;
 mod ai_tasks;
 mod annotations;
+mod ask;
 mod assistant;
 mod automations;
 mod books;
@@ -250,6 +251,8 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(ai_settings::scenarios());
     all.extend(agent_tokens::scenarios());
     all.extend(ai_tasks::scenarios());
+    // Before `ai_accounts`, which lets readers have accounts: no model can answer these.
+    all.extend(ask::scenarios());
     all.extend(agents::scenarios());
     all.extend(ai_accounts::scenarios());
     all.extend(voice::scenarios());
