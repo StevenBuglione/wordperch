@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the Gradle wrapper with the toolchain this repository expects on a NixOS workstation:
-# JDK 17 from nixpkgs and the Android SDK built by tools/android/sdk.nix (.android-sdk).
+# JDK 17 from nixpkgs and the Android SDK built by tools/android/sdk.nix (.android-sdk). The root Gradle build went
+# with the Kotlin server (#270, M10); older checkouts (the archived server, the household's releases) still use this.
 # Other machines can call ./gradlew directly with JAVA_HOME and ANDROID_HOME set.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -30,5 +31,4 @@ if [[ -e /etc/NIXOS ]]; then
   export LD_LIBRARY_PATH="$libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 cd "$root"
-# Go builds the egress proxy that ships with the server (#154). Both come from the local Nix store.
-exec nix shell nixpkgs#jdk17 nixpkgs#go -c ./gradlew "${extra[@]}" "$@"
+exec nix shell nixpkgs#jdk17 -c ./gradlew "${extra[@]}" "$@"
