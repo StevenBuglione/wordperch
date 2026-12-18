@@ -1551,7 +1551,7 @@ The front door runs plugins by default. `WORDPERCH_RUST_PLUGINS` is on unless it
   | Kotlin against Rust, same requests and settings | 61 of 68 identical; the 7 others are the kept differences |
   | `tools/dev/rust-gate check` | Pass in 385 s: 930 tests |
 
-
+#### `agents check` (slice S2d)
 
 `wordperch agents check` runs in Rust (`wordperch_intelligence::providers::check`, a port of Kotlin's `AgentCheck`). The binary takes exactly `agents check` before it reads any server setting, so the command needs neither `WORDPERCH_KOTLIN_SERVER` nor valid server settings. Every other command line, `agents` with other words included, still goes to Kotlin, which answers with its usage as before.
 
