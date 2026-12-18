@@ -5,8 +5,9 @@
 //!
 //! 1. The state and assets folders are created and must be writable, and the state may not be on a network file
 //!    system.
-//! 2. The schema lock: a process-wide mutex, then a POSIX record lock (`fcntl`) on `<state>/.schema.lock`, the kind
-//!    Java's `FileChannel.lock()` takes, so a Kotlin process and this one exclude each other.
+//! 2. The schema lock: this process's turn for the folder (one thread at a time), then a POSIX record lock (`fcntl`)
+//!    on `<state>/.schema.lock`, the kind Java's `FileChannel.lock()` takes, so a Kotlin process and this one exclude
+//!    each other.
 //! 3. `upgradeFromCopy`: a leftover `.partial` copy is deleted; if the copy from before an upgrade exists, the last
 //!    upgrade stopped partway and the copy is put back over the database; a database a newer build migrated is
 //!    refused ([`SchemaError::Newer`]); if a migration is pending, the database is copied first; then the history is

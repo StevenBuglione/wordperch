@@ -207,6 +207,8 @@ These read the database on every use: reader sessions, owner sessions, paired TV
 
 The SQLite connection pool keeps only connections returned outside a transaction, so none holds an old read snapshot.
 
+**Migrations (M10 slice S1).** The `wordperch` binary migrates the database (`wordperch_store::migrate`) before it starts the Kotlin child, so the child's Flyway finds nothing to apply and only validates. Each process takes the same POSIX record lock on `.schema.lock` while it migrates (Kotlin's `FileChannel.lock()`, Rust's `fcntl` through rustix), and each also queues its own threads first (Kotlin's `migrationLock`, Rust's per-folder turn), so the two never migrate at once.
+
 **Write coordination.** Kotlin queues its own writes behind `Store.writer` (`install/Installation.kt:69`). Against Rust's writes, only `BEGIN IMMEDIATE` and the 5-second busy timeout apply. A Rust write that holds the lock longer makes a Kotlin request fail with `storage_unavailable`. Keep Rust's write transactions short.
 
 ## Process-local state not taken from the database

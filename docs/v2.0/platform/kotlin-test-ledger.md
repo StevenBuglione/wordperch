@@ -1,6 +1,6 @@
 # Kotlin server test ledger (M10)
 
-This ledger lists every test class of the Kotlin server (`services/server/src/test/kotlin/wordperch/server/`) and says where its behaviour is tested once the Kotlin server is gone. It answers acceptance item 1 of [#270](https://github.com/StevenBuglione/wordperch/issues/270): tests ported from the Kotlin tests, listed in the tracking issue. It was written on 2026-12-18 from commit `188f1375`, with the vector test slice S0 added (`ZoneVectorsTest`) and the ports of `agents check` (slice S2d, `1ad95cdc`) and `relay` (slice S2c, `48e6411f`). It is posted to #270 and updated as slices land: each slice changes its rows to **ported**.
+This ledger lists every test class of the Kotlin server (`services/server/src/test/kotlin/wordperch/server/`) and says where its behaviour is tested once the Kotlin server is gone. It answers acceptance item 1 of [#270](https://github.com/StevenBuglione/wordperch/issues/270): tests ported from the Kotlin tests, listed in the tracking issue. It was written on 2026-12-18 from commit `188f1375`, with the vector test slice S0 added (`ZoneVectorsTest`) and the ports of `agents check` (slice S2d, `1ad95cdc`) and `relay` (slice S2c, `48e6411f`), and the migrations (slice S1). It is posted to #270 and updated as slices land: each slice changes its rows to **ported**.
 
 Statuses:
 
@@ -16,10 +16,10 @@ Test counts are the lines holding `@Test` in each file (`grep -c "@Test"`).
 
 | Status | Classes | `@Test` methods |
 | --- | ---: | ---: |
-| ported | 82 | 408 |
+| ported | 84 | 412 |
 | conformance | 16 | 66 |
-| partial | 27 | 160 |
-| to port | 19 | 67 |
+| partial | 30 | 167 |
+| to port | 14 | 56 |
 | dropped | 17 | 101 |
 | **Total** | **161** | **802** |
 
@@ -59,7 +59,7 @@ Paths are under `services/server/src/test/kotlin/wordperch/server/`.
 | `CardReviewTest` | 6 | to port (S1) | Data-migration test. Grading routes are compared in `crates/wordperch-conformance/src/suite/annotations.rs`; the upgrade and restore cases need the Rust migrations. |
 | `CatalogTest` | 7 | partial | Title, summary and genre rules in `crates/wordperch-library/src/catalog/text.rs`; series storage in `crates/wordperch-library/tests/catalog_sync.rs`. Draining a refresh at shutdown and two syncs at once are not tested in Rust. |
 | `CatalogVectorsTest` | 1 | ported | `crates/wordperch-intelligence/tests/vectors.rs` reads `tests/fixtures/intelligence/catalog.json`. |
-| `ChapterCompletionTest` | 3 | partial | Word counts and completion rules in `crates/wordperch-domain/tests/reading_rules.rs` (`chapter_completion_matches_kotlin`). The upgrade case needs the Rust migrations. |
+| `ChapterCompletionTest` | 3 | ported | Word counts and completion rules in `crates/wordperch-domain/tests/reading_rules.rs` (`chapter_completion_matches_kotlin`); the upgrade case in `crates/wordperch-store/tests/data_migrations.rs` (`chapters_already_read_through_count_as_completed`, slice S1). |
 | `ChatQualityTest` | 4 | partial | `crates/wordperch-intelligence/tests/ask_vectors.rs` replays the pack's book and 6 of its 9 questions, with no model and in prose. The pack itself (`tests/fixtures/chat-quality.json`) is not checked in Rust. |
 | `CheckpointTest` | 1 | ported | `crates/wordperch-domain/tests/reading_rules.rs` (`checkpoint_saves_and_preconditions_match_kotlin`) and `crates/wordperch-reading/tests/position.rs`. |
 | `ClaudeProcessTest` | 17 | ported | `crates/wordperch-intelligence/tests/providers_claude.rs` (process boundary, sandbox, sign-in relay, unmodified binary, image plan); engines in `crates/wordperch-agents/tests/runtime.rs`. |
@@ -98,7 +98,7 @@ Paths are under `services/server/src/test/kotlin/wordperch/server/`.
 | `IntelligenceAccessTest` | 20 | partial | Model settings, grants and dispatch in `crates/wordperch-conformance/src/suite/studying.rs`, `crates/wordperch-conformance/src/suite/ask.rs` and `crates/wordperch-intelligence/tests/study.rs`. Local-model access and cache cases are retired (#271). The version 48 upgrade, restore and erase cases are not ported. |
 | `IntelligenceUsageTest` | 9 | ported | `crates/wordperch-intelligence/src/usage.rs`, `src/gate.rs` and `src/generation.rs` through `tests/tasks.rs` and `tests/providers_readers.rs`; views in `crates/wordperch-conformance/src/suite/ai_settings.rs`. The local-work limit is retired (#271). |
 | `InterruptedJobTest` | 3 | partial | A stopped backup leaves nothing in `crates/wordperch-store/tests/snapshot.rs`. A sync or PDF page job killed midway and resumed is not tested in Rust. |
-| `InterruptedMigrationTest` | 1 | to port (S1) | Needs the Rust migration runner. |
+| `InterruptedMigrationTest` | 1 | ported | `crates/wordperch-store/tests/interrupted.rs` (slice S1): a process stopped at the end of every migration, and after the first statement and before the commit of each one outside a transaction, then started again. `tests/integration/kotlin_reopen.py` also kills the front door and the Kotlin server mid-upgrade and starts the other. |
 | `JobsTest` | 10 | ported | `crates/wordperch-jobs/tests/queue.rs` names it. |
 | `KavitaCatalogTest` | 7 | ported | `crates/wordperch-kavita/tests/library_contract.rs` (writer and collection filters), `crates/wordperch-kavita/src/catalog.rs` (reading order), `src/setup.rs` (titles). |
 | `KavitaKeysInVaultTest` | 2 | to port (S1) | Data-migration test. |
@@ -108,10 +108,10 @@ Paths are under `services/server/src/test/kotlin/wordperch/server/`.
 | `LargeLibraryShelfTest` | 5 | partial | Orders and search in `crates/wordperch-library/src/catalog/query.rs` and `crates/wordperch-conformance/src/suite/catalog.rs`. Paging while books change and reusing a reopened book's copy are not tested in Rust. |
 | `LendingTest` | 4 | partial | Loans in `crates/wordperch-library/tests/loans.rs`; routes in `crates/wordperch-conformance/src/suite/books.rs`, `crates/wordperch-conformance/src/suite/annotations.rs`. Opening a lent copy through the lender's access is Kotlin's. |
 | `LibrariesAdminTest` | 3 | conformance | `crates/wordperch-conformance/src/suite/owner.rs` (libraries, works and decisions, readers' accounts). |
-| `LibraryMembersMigrationTest` | 2 | to port (S1) | Data-migration test. |
+| `LibraryMembersMigrationTest` | 2 | partial | `crates/wordperch-store/tests/data_migrations.rs` (slice S1): the V62 upgrade, and a library's key and place. Replacing the source past libraries without a generation (Kotlin's `installSource`) has no Rust code yet. |
 | `LibraryProviderFlowTest` | 3 | ported | `crates/wordperch-kavita/tests/library_contract.rs` and `crates/wordperch-plugins/tests/library_contract.rs` (M9 mapped it to the kit's Kavita run). |
 | `LibrarySecretsTest` | 1 | ported | `crates/wordperch-crypto/tests/vectors.rs` (`encryption_round_trips_and_refuses_tampering`, `key_files_are_written_and_read_as_kotlin_requires`). |
-| `LibrarySourceTest` | 1 | to port (S1) | Data-migration test. |
+| `LibrarySourceTest` | 1 | partial | The V8 upgrade in `crates/wordperch-store/tests/data_migrations.rs` (slice S1). The source replacement review that follows (Kotlin's `recordReplacement`, `finishReplacement`) has no Rust code yet. |
 | `LocalReadingProviderTest` | 2 | dropped | Retired feature (#271): the local model provider's study prompts. |
 | `MarkupTest` | 3 | ported | `crates/wordperch-content/tests/vectors.rs` (EPUB markup); pictures served in `crates/wordperch-conformance/src/suite/stored.rs`, `crates/wordperch-conformance/src/suite/prepare.rs`. |
 | `McpVectorsTest` | 1 | ported | `crates/wordperch-mcp/tests/vectors.rs` reads `tests/fixtures/intelligence/mcp.json`. |
@@ -181,12 +181,12 @@ Paths are under `services/server/src/test/kotlin/wordperch/server/`.
 | `StudyQualityReplayTest` | 3 | partial | Kept and dropped lines in `crates/wordperch-intelligence/tests/study_vectors.rs`. The replay pack (`tests/fixtures/study-quality.json`) is not checked in Rust. |
 | `StudyVectorsTest` | 1 | ported | `crates/wordperch-intelligence/tests/study_vectors.rs` reads `tests/fixtures/assistant/study.json`. |
 | `TaskStreamVectorsTest` | 1 | ported | `crates/wordperch-intelligence/tests/vectors.rs` reads `tests/fixtures/intelligence/stream.json`. |
-| `UpgradeContinuityTest` | 5 | to port (S1) | Needs the Rust migrations. A newer database is already refused in `crates/wordperch-store/tests/verify.rs`, and `crates/wordperch-store/tests/kotlin_fixtures.rs` checks that the embedded migrations make the schema of each step of this test's walk (`tests/fixtures/store/schema.json`, S0). |
+| `UpgradeContinuityTest` | 5 | partial | `crates/wordperch-store/tests/continuity.rs` (slice S1, the walk in `tests/common/readers.rs`): every table checked or explained, every migration keeps readers' data and makes the schema of `tests/fixtures/store/schema.json`, an older build refuses a newer database and changes nothing; an older build opening its own schema in `crates/wordperch-store/tests/migrate.rs`. Restoring at the newest schema is S2a's (`backup restore`). |
 | `VoiceBookmarksTest` | 8 | dropped | Retired feature: voice-bookmark lab operations. |
 | `WebAppServingTest` | 4 | partial | Types, caching and precompressed files in `crates/wordperch-http/src/reader.rs`. Refusing legacy, incomplete or Playground bundles at start is not in Rust. |
 | `WebPushTest` | 4 | ported | `crates/wordperch-crypto/src/webpush.rs` (same cases) and `tests/webpush.rs`. |
 | `WordLookupTest` | 6 | ported | `crates/wordperch-intelligence/tests/ask_vectors.rs` (words with and without a model or dictionary); `crates/wordperch-conformance/src/suite/ask.rs`. |
-| `WorkCopyMigrationTest` | 2 | to port (S1) | Data-migration test. |
+| `WorkCopyMigrationTest` | 2 | partial | The V55 upgrade in `crates/wordperch-store/tests/data_migrations.rs` (slice S1). Provider IDs that are not numbers, through Kotlin's `Copies`, are not tested in Rust (`crates/wordperch-library/src/copies.rs`). |
 | `WorkMatchingTest` | 6 | partial | Matching in `crates/wordperch-library/src/matching.rs`; splits in `crates/wordperch-conformance/src/suite/owner.rs`. Reading the second library's copy when the first is hidden is Kotlin's. |
 | `WritesSinceTest` | 3 | to port (S2b) | `backup export-since`/`import-writes` are Kotlin's. |
 | `XrayTest` | 4 | ported | `crates/wordperch-domain/tests/assistant_vectors.rs` (index), `crates/wordperch-intelligence/tests/ask_vectors.rs` (person view); `crates/wordperch-conformance/src/suite/assistant.rs`. |
@@ -197,8 +197,8 @@ Paths are under `services/server/src/test/kotlin/wordperch/server/`.
 
 Each slice must port these classes, or the named part of a **partial** row.
 
-- **S1**: `CardReviewTest`, `ChapterCompletionTest` (partial), `IntelligenceAccessTest` (partial), `InterruptedMigrationTest`, `KavitaKeysInVaultTest`, `LibraryMembersMigrationTest`, `LibrarySourceTest`, `UpgradeContinuityTest`, `WorkCopyMigrationTest`.
-- **S2a**: `BackupRecoveryTest` (partial), `IntelligenceAccessTest` (partial).
+- **S1**: `CardReviewTest`, `IntelligenceAccessTest` (partial: the version 48 upgrade), `KavitaKeysInVaultTest` (the move into the vault runs in Kotlin's `LibrarySetup`, not a migration), `LibraryMembersMigrationTest` (partial), `LibrarySourceTest` (partial), `WorkCopyMigrationTest` (partial). The migrations themselves are ported; these need the library and Intelligence code they call.
+- **S2a**: `BackupRecoveryTest` (partial), `IntelligenceAccessTest` (partial), `UpgradeContinuityTest` (partial).
 - **S2b**: `WritesSinceTest`.
 - **S2d**: `AgentImagesTest` (partial).
 - **S3a**: `ApiKeysTest`.

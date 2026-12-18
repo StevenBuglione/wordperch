@@ -1,0 +1,335 @@
+//! The migrations that move readers' data, checked as the Kotlin server's tests check them: a database Flyway left at
+//! the version before, written as readers had it, then `migrate`. Ports the upgrade halves of `WorkCopyMigrationTest`
+//! (V55), `LibraryMembersMigrationTest` (V62), `LibrarySourceTest` (V8) and `ChapterCompletionTest` (V57). What
+//! those classes check of the library's and reading's own code afterwards belongs to the crates that hold it.
+#![allow(
+    clippy::unwrap_used,
+    reason = "the shared helpers in common/ fail the test the way a test would"
+)]
+
+mod common;
+
+use std::fmt::Write as _;
+
+use rusqlite::Connection;
+use rusqlite::types::Value;
+use wordperch_store::{DATABASE_FILE, migrate, migrations};
+
+/// A database Flyway left at `version` (Flyway's `target`), written with `sql`, then migrated by this build.
+fn upgraded(version: &str, sql: &str) -> (tempfile::TempDir, Connection) {
+    let dir = tempfile::tempdir().unwrap();
+    let state = dir.path().join("state");
+    std::fs::create_dir_all(&state).unwrap();
+    let count = migrations().iter().position(|m| m.version.as_str() == version).unwrap() + 1;
+    common::migrated(&state, count);
+    let old = Connection::open(state.join(DATABASE_FILE)).unwrap();
+    old.pragma_update(None, "foreign_keys", true).unwrap();
+    old.execute_batch(sql).unwrap();
+    drop(old);
+    migrate(&state, &dir.path().join("assets")).unwrap();
+    let db = Connection::open(state.join(DATABASE_FILE)).unwrap();
+    db.pragma_update(None, "foreign_keys", true).unwrap();
+    (dir, db)
+}
+
+/// Every row `sql` selects, each value with its SQLite type, as JDBC's `getObject` tells them apart.
+fn rows(db: &Connection, sql: &str) -> Vec<Vec<Value>> {
+    let mut statement = db.prepare(sql).unwrap();
+    let columns = statement.column_count();
+    statement
+        .query_map([], |row| (0..columns).map(|i| row.get::<_, Value>(i)).collect())
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+fn t(text: &str) -> Value {
+    Value::Text(text.to_owned())
+}
+
+fn i(n: i64) -> Value {
+    Value::Integer(n)
+}
+
+fn sound(db: &Connection) {
+    assert_eq!(rows(db, "PRAGMA foreign_key_check"), Vec::<Vec<Value>>::new());
+    assert_eq!(rows(db, "PRAGMA integrity_check"), [[t("ok")]]);
+}
+
+/// The source readers sign in to: its ID and generation.
+fn active_source(db: &Connection) -> Vec<Vec<Value>> {
+    rows(
+        db,
+        "SELECT c.id, c.generation FROM library_active_source a JOIN library_connection c ON c.id = a.connection_id",
+    )
+}
+
+/// A library at V54: a series with one book and a series of two, with a reader's place, note, mark and progress.
+const AT_V54: &str = "INSERT INTO library_connection(id, generation, base_url) VALUES('kavita', 1, 'https://library.test');
+         INSERT INTO library_active_source VALUES(1, 'kavita');
+         INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('reader','kavita',7,'Reader',X'00',1);
+         INSERT INTO library_series VALUES('lantern','kavita',1,0),('tide-1','kavita',2,11),('tide-2','kavita',2,12);
+         INSERT INTO reading_edition VALUES('lantern-e','lantern','aa','epub-text-v1'),('tide-e','tide-1','bb','epub-text-v1');
+         INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision) VALUES('reader','lantern-e','a.xhtml',40,3);
+         INSERT INTO reader_note(id,principal_id,book_id,edition_id,href,start_offset,end_offset,quote,body,created_at,updated_at)
+             VALUES('note','reader','tide-1','tide-e','b.xhtml',2,9,'harbour','Why here?',1,1);
+         INSERT INTO reader_book_mark VALUES('reader','tide-2','next',5);
+         INSERT INTO catalog_series(connection_id,upstream_id,library_id,name,sort_name,added_at,changed_at,book_count,seen)
+             VALUES('kavita',1,3,'The Lantern','lantern','2026-01-01','2026-01-01',1,1),('kavita',2,3,'Tide','tide','2026-01-02','2026-01-02',2,1);
+         INSERT INTO catalog_book(connection_id,upstream_series,upstream_chapter,book_id,position,title,sort_title,added_at) VALUES
+             ('kavita',1,0,'lantern',0,'The Lantern','lantern','2026-01-01'),
+             ('kavita',2,11,'tide-1',0,'Tide 1','tide 1','2026-01-02'),
+             ('kavita',2,12,'tide-2',1,'Tide 2','tide 2','2026-01-02');
+         INSERT INTO catalog_writer VALUES('kavita',2,11,40,'Ada Vale',0);
+         INSERT INTO catalog_progress VALUES('reader','kavita',2,12,14,'2026-01-03');";
+
+/// `WorkCopyMigrationTest.upgradeKeepsEveryBookAsItsOwnWorksOnlyCopy`: V55 (#90) makes every book a work with one
+/// copy under the same ID, and stores provider IDs as text.
+#[test]
+fn every_book_becomes_its_own_works_only_copy() {
+    let (_dir, db) = upgraded("54", AT_V54);
+    assert_eq!(
+        rows(&db, "SELECT id FROM library_series ORDER BY id"),
+        [[t("lantern")], [t("tide-1")], [t("tide-2")]]
+    );
+    let copy = |id: &str, series: &str, chapter: &str| {
+        vec![
+            t(id),
+            t(id),
+            t("kavita"),
+            t(series),
+            t(chapter),
+            t("origin"),
+            Value::Null,
+        ]
+    };
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT id, work_id, connection_id, upstream_series, upstream_chapter, link, missing_since FROM library_copy ORDER BY id"
+        ),
+        [
+            copy("lantern", "1", "0"),
+            copy("tide-1", "2", "11"),
+            copy("tide-2", "2", "12")
+        ]
+    );
+    // Reading hangs off the same IDs as before.
+    assert_eq!(
+        rows(&db, "SELECT id, series_id FROM reading_edition ORDER BY id"),
+        [[t("lantern-e"), t("lantern")], [t("tide-e"), t("tide-1")]]
+    );
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT principal_id, edition_id, href, utf16_offset, revision FROM reading_checkpoint"
+        ),
+        [[t("reader"), t("lantern-e"), t("a.xhtml"), i(40), i(3)]]
+    );
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT book_id, edition_id, start_offset, end_offset FROM reader_note"
+        ),
+        [[t("tide-1"), t("tide-e"), i(2), i(9)]]
+    );
+    assert_eq!(
+        rows(&db, "SELECT book_id, mark FROM reader_book_mark"),
+        [[t("tide-2"), t("next")]]
+    );
+    // The catalogue keeps its rows; each is the book's copy, and provider IDs are now text.
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT copy_id, book_id, upstream_series, upstream_chapter FROM catalog_book ORDER BY copy_id"
+        ),
+        [
+            [t("lantern"), t("lantern"), t("1"), t("0")],
+            [t("tide-1"), t("tide-1"), t("2"), t("11")],
+            [t("tide-2"), t("tide-2"), t("2"), t("12")]
+        ]
+    );
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT DISTINCT typeof(upstream_id), typeof(library_id) FROM catalog_series"
+        ),
+        [[t("text"), t("text")]]
+    );
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT upstream_series, upstream_chapter, person_id, name FROM catalog_writer"
+        ),
+        [[t("2"), t("11"), t("40"), t("Ada Vale")]]
+    );
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT upstream_series, upstream_chapter, pages_read FROM catalog_progress"
+        ),
+        [[t("2"), t("12"), i(14)]]
+    );
+    assert_eq!(
+        rows(&db, "SELECT id, upstream_id FROM library_reader"),
+        [[t("reader"), t("7")]]
+    );
+    sound(&db);
+}
+
+/// A household at V61 whose library was replaced once: generation 1, then 2, with a reader and a book on the second.
+const AT_V61: &str = "
+    INSERT INTO library_connection(id, generation, base_url, kavita_install_id) VALUES
+        ('first', 1, 'https://old.library.test', 'install-1'), ('second', 2, 'https://library.test', 'install-1');
+    INSERT INTO library_active_source VALUES(1, 'second');
+    INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('reader','second','7','Reader',X'00',1);
+    INSERT INTO library_series(id) VALUES('lantern');
+    INSERT INTO library_copy VALUES('lantern','lantern','second','10','0','origin',1,NULL);
+    INSERT INTO reading_edition VALUES('lantern-e','lantern','aa','epub-text-v1');
+    INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision) VALUES('reader','lantern-e','a.xhtml',40,3);
+    INSERT INTO catalog_series(connection_id,upstream_id,library_id,name,sort_name,added_at,changed_at,book_count,seen)
+        VALUES('second','10','3','The Lantern','lantern','2026-01-01','2026-01-01',1,1);
+    INSERT INTO catalog_book(connection_id,upstream_series,upstream_chapter,book_id,copy_id,position,title,sort_title,added_at)
+        VALUES('second','10','0','lantern','lantern',0,'The Lantern','lantern','2026-01-01');";
+
+/// `LibraryMembersMigrationTest.upgradeKeepsTheLibraryAndItsGenerations`: V62 (#186) keeps the library readers sign
+/// in to, its earlier generations and everything that hangs off them.
+#[test]
+fn another_library_keeps_the_library_and_its_generations() {
+    let (_dir, db) = upgraded("61", AT_V61);
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT id, generation, base_url, kavita_install_id FROM library_connection ORDER BY id"
+        ),
+        [
+            [t("first"), i(1), t("https://old.library.test"), t("install-1")],
+            [t("second"), i(2), t("https://library.test"), t("install-1")]
+        ]
+    );
+    assert_eq!(active_source(&db), [[t("second"), i(2)]]);
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT principal_id, edition_id, utf16_offset FROM reading_checkpoint"
+        ),
+        [[t("reader"), t("lantern-e"), i(40)]]
+    );
+    assert_eq!(
+        rows(&db, "SELECT book_id, connection_id FROM catalog_book"),
+        [[t("lantern"), t("second")]]
+    );
+    assert_eq!(rows(&db, "SELECT * FROM library_member"), Vec::<Vec<Value>>::new());
+    sound(&db);
+}
+
+/// `LibraryMembersMigrationTest.anotherLibraryHasNoGenerationAndAReplacementStillCounts`, its schema half: a
+/// library's key is short lower-case letters and digits, and two libraries never share a key or a place.
+#[test]
+fn a_librarys_key_and_place_are_its_own() {
+    let (_dir, db) = upgraded("61", AT_V61);
+    db.execute_batch(
+        "INSERT INTO library_connection(id, generation, base_url) VALUES('shelf', NULL, 'folder:/srv/books'), ('shelf-2', NULL, 'folder:/srv/more');
+         INSERT INTO library_member(connection_id, key, name, provider, position, enabled, owner_link, added_at) VALUES('shelf','shelf','Shared shelf','folders',1,1,X'01',5);",
+    )
+    .unwrap();
+    let member = |key: &str, position: u32| {
+        db.execute_batch(&format!(
+            "INSERT INTO library_member(connection_id, key, name, provider, position, enabled, owner_link, added_at) \
+             VALUES('shelf-2',{key},'More','folders',{position},1,X'01',5)"
+        ))
+    };
+    for bad in ["'Shelf'", "'two words'", "''", "'shelf'"] {
+        assert!(member(bad, 2).is_err(), "{bad}");
+    }
+    assert!(
+        member("'more'", 1).is_err(),
+        "a second library in the first one's place"
+    );
+    member("'more'", 2).unwrap();
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT generation FROM library_connection WHERE id IN ('shelf','shelf-2')"
+        ),
+        [[Value::Null], [Value::Null]]
+    );
+    sound(&db);
+}
+
+/// `LibrarySourceTest.upgradesExistingLinksAndKeepsArchivedCheckpointsAfterASwitch`, its upgrade half: V8 makes the
+/// one library the active source at generation 1, keeping its readers' places.
+#[test]
+fn the_first_library_becomes_the_active_source() {
+    let (_dir, db) = upgraded(
+        "7",
+        "INSERT INTO library_connection VALUES(1,'source','https://old.test');
+         INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('reader','source',1,'Reader',X'00',1);
+         INSERT INTO reader_session VALUES(X'01','reader',1000);
+         INSERT INTO library_series(id, connection_id, upstream_id) VALUES('title','source',1);
+         INSERT INTO reading_edition VALUES('edition','title','digest','epub-text-v1');
+         INSERT INTO reading_checkpoint(principal_id,edition_id,href,utf16_offset,revision) VALUES('reader','edition','chapter.xhtml',4,1);",
+    );
+    assert_eq!(active_source(&db), [[t("source"), i(1)]]);
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT href, utf16_offset, revision FROM reading_checkpoint WHERE principal_id='reader' AND edition_id='edition'"
+        ),
+        [[t("chapter.xhtml"), i(4), i(1)]]
+    );
+    assert_eq!(
+        rows(&db, "SELECT id, active FROM library_reader"),
+        [[t("reader"), i(1)]]
+    );
+    sound(&db);
+}
+
+/// `ChapterCompletionTest.anUpgradeKeepsEachChapterAlreadyReadThroughAsCompleted`: V57 (#181) counts each chapter
+/// already read from its first character to its last as completed, and keeps coverage as it was.
+#[test]
+fn chapters_already_read_through_count_as_completed() {
+    let words = |n: usize, word: &str| vec![word; n].join(" ");
+    let sections = [
+        ("c1.xhtml", words(300, "harbor")),
+        ("c2.xhtml", words(300, "ferry") + "\n\n"),
+        ("c3.xhtml", words(300, "compass")),
+    ];
+    let mut sql = String::from(
+        "INSERT INTO library_connection(id, generation, base_url) VALUES('fixture', 1, 'https://fixture.test');
+         INSERT INTO library_active_source VALUES(1, 'fixture');
+         INSERT INTO library_reader(id,connection_id,upstream_id,name,key_ciphertext,active) VALUES('ada','fixture',1,'Ada',X'00',1);
+         INSERT INTO library_series(id) VALUES('book');
+         INSERT INTO library_copy(id, work_id, connection_id, upstream_series, upstream_chapter, link, linked_at)
+             VALUES('book','book','fixture','1','0','origin',0);
+         INSERT INTO reading_edition VALUES('edition','book','hash','text-v1');",
+    );
+    for (n, (href, text)) in sections.iter().enumerate() {
+        let length = text.encode_utf16().count();
+        write!(
+            sql,
+            "INSERT INTO reading_resource VALUES('edition','{href}','{text}','h');
+             INSERT INTO reading_block VALUES('edition','b{n}','{href}',{n},0,{length},'h');"
+        )
+        .unwrap();
+    }
+    let (c1, c3) = (sections[0].1.len(), sections[2].1.len());
+    // Chapter 1 read through; Chapter 2 read but for its end; Chapter 3 read only past its start.
+    write!(
+        sql,
+        "INSERT INTO confirmed_reading_range VALUES('ada','edition','c1.xhtml',0,{c1});
+         INSERT INTO confirmed_reading_range VALUES('ada','edition','c2.xhtml',0,100);
+         INSERT INTO confirmed_reading_range VALUES('ada','edition','c3.xhtml',50,{c3});"
+    )
+    .unwrap();
+    let (_dir, db) = upgraded("55", &sql);
+    assert_eq!(
+        rows(
+            &db,
+            "SELECT principal_id, edition_id, href, mode FROM reader_chapter_completion"
+        ),
+        [[t("ada"), t("edition"), t("c1.xhtml"), t("coverage")]]
+    );
+    assert_eq!(rows(&db, "SELECT count(*) FROM confirmed_reading_range"), [[i(3)]]);
+    sound(&db);
+}
