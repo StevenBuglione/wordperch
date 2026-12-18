@@ -720,6 +720,12 @@ fn containers(kind: Kind, request: &Request, segments: &[&str], state: &mut Stat
             }
             None => reply(404, json!({"message": "no such container"})),
         },
+        // A killed container ends with SIGKILL's 137, as Podman and Docker report it, whatever its script says.
+        ("POST", ["containers", id, "wait"])
+            if state.killed.iter().any(|k| k == id) && state.containers.contains_key(*id) =>
+        {
+            reply(200, json!({"StatusCode": 137}))
+        }
         ("POST", ["containers", id, "wait"]) => match state.containers.get(*id) {
             Some(spec) => reply(200, json!({"StatusCode": transcript(state, id, spec).exit})),
             None => reply(404, json!({"message": "no such container"})),
