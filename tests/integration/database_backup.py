@@ -1,8 +1,8 @@
 """Exercise installed backup commands against isolated WordPerch state, and backups the owner starts in Admin → Jobs.
 
-The commands and backup jobs run on the server WORDPERCH_TEST_SERVER names (kotlin, the default, or rust: the front
-door at WORDPERCH_RUST_SERVER, which runs the `admin` and `backup` commands itself since M10 slice S2a and backups
-itself, #267). Each backup must verify and restore with the installed commands. On the front door a backup also runs
+The commands and backup jobs run on the server WORDPERCH_TEST_SERVER names (rust, the default since M10 slice S7: the
+front door at WORDPERCH_RUST_SERVER, which runs the `admin` and `backup` commands itself since M10 slice S2a and backups
+itself, #267; or kotlin, until slice S9). Each backup must verify and restore with the installed commands. On the front door a backup also runs
 while its Kotlin child is stopped (SIGSTOP), which shows the front door runs it, and each server's commands restore
 what the other's wrote, with the same answers and refusals, so a rollback either way keeps its backups.
 """
@@ -21,11 +21,12 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from intelligence_demo import stop  # noqa: E402
 from kavita_contract import WordPerch  # noqa: E402
+from servers import server_kind  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 BIN = ROOT / "services/server/build/install/wordperch/bin/wordperch"
-KIND = os.environ.get("WORDPERCH_TEST_SERVER", "kotlin")
-RUST = Path(os.environ.get("WORDPERCH_RUST_SERVER", ROOT / "target/release/wordperch"))
+KIND = server_kind()
+RUST = Path(os.environ.get("WORDPERCH_RUST_SERVER") or ROOT / "target/release/wordperch").resolve()
 # The installed commands: the front door's own on rust, Kotlin's otherwise.
 CLI = RUST if KIND == "rust" else BIN
 # What a restore clears or rewrites (DatabaseBackup.restore): sessions, devices, the job queue and pending work.

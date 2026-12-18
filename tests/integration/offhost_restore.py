@@ -10,6 +10,10 @@ For a Flutter recovery rehearsal on the same Linux host, with the pinned image a
     tools/dev/flutter-reader
     python3 -I tests/integration/offhost_restore.py local --flutter
 
+The server is the one WORDPERCH_TEST_SERVER names (tests/integration/servers.py): the Rust server by default, packaged
+with the Kotlin server it runs as its child until M10 slice S8, or the Kotlin server alone. A Rust build from a Nix
+shell links against the Nix store, so `rehearse` needs a target with the same store paths (or a `nix build`).
+
 `rehearse` builds the source side on this computer: the pinned stock Kavita in Docker with two
 separate fixture libraries, and the built WordPerch server with an owner, two admitted readers, saved
 positions, notes, bookmarks and a paired display. It then takes the recovery set:
@@ -305,14 +309,16 @@ def build_source(work, bundle, kavita_port, media_path, *, flutter=False):
     recovery mounts the media where it was before, so the source container mounts it at that path too."""
     sys.path.insert(0, str(HERE))
     import kavita_contract as fixture  # noqa: E402 (Docker helpers and the pinned image, source side only)
+    import servers  # noqa: E402 (the server WORDPERCH_TEST_SERVER names, source side only)
 
-    install = ROOT / "services/server/build/install/wordperch"
+    kotlin = ROOT / "services/server/build/install/wordperch"
     web = fixture.reader_distribution(flutter=flutter)
-    if not (install / "bin/wordperch").exists():
+    if not (kotlin / "bin/wordperch").exists():
         sys.exit("Build first: tools/dev/gradlew :services:server:installDist")
     if not os.environ.get("JAVA_HOME") and not shutil.which("java"):
         sys.exit("The server needs Java 17: set JAVA_HOME, or on NixOS run under `nix shell nixpkgs#jdk17 -c`.")
     started = time.monotonic()
+    install = servers.packaged_server(work / "server", kotlin)
     subprocess.run([sys.executable, "-I", str(ROOT / "tests/fixtures/generate.py"), str(work / "fixture")], check=True)
     media = work / "fixture/library"
     volume = "wordperch-offhost-" + token_urlsafe(6).lower().replace("_", "x").replace("-", "x")
@@ -455,7 +461,8 @@ def build_source(work, bundle, kavita_port, media_path, *, flutter=False):
     dirty = bool(subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT,
                                 capture_output=True, text=True).stdout.strip())
     expected["source"] = {**host_facts(), "wordperch": (ROOT / "gradle/wordperch-version.txt").read_text().strip(),
-                          "commit": commit + ("-dirty" if dirty else ""), "docker": docker("version", "--format", "{{.Server.Version}}"),
+                          "commit": commit + ("-dirty" if dirty else ""), "server": servers.server_kind(),
+                          "docker": docker("version", "--format", "{{.Server.Version}}"),
                           "kavita": expected["kavita"]["version"], "schema": expected["snapshot"]["schema"],
                           "seconds": round(time.monotonic() - started, 1)}
     (bundle / "expected.json").write_text(json.dumps(expected, indent=1))

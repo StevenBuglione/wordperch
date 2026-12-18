@@ -15,12 +15,16 @@ import ssl
 from pathlib import Path
 from secrets import token_urlsafe
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from threading import Thread
 from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from servers import installed_server, server_kind  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "tests/fixtures"
@@ -425,7 +429,6 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
     wp = WordPerch(port)
-    executable = ROOT / "services/server/build/install/wordperch/bin/wordperch"
     env = {
         **os.environ,
         "WORDPERCH_STATE_DIR": str(directory / "wp-state"),
@@ -443,6 +446,8 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
         "WORDPERCH_PUBLIC_ORIGIN": "",
         "WORDPERCH_KAVITA_CA_FILE": str(ca_file) if ca_file else "",
     }
+    # The server WORDPERCH_TEST_SERVER names (#270): Rust's own commands, with the Kotlin server as its child until S8.
+    executable = installed_server(env)
     subprocess.run([str(executable), "admin", "init-key"], check=True, env=env)
     code = subprocess.check_output([str(executable), "admin", "claim"], text=True, env=env).strip()
     def launch():
@@ -470,7 +475,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
                 _, trial_owner = wp.request("setup/claim", body={"code": code, "name": "Independent owner"}, status=201)
                 mismatch, _ = wp.request("admin/library", body={**config, "origin": origin.replace("localhost", "127.0.0.1")},
                                          session=trial_owner, status=503)
-                assert mismatch["code"] == "upstream_tls_error"
+                assert mismatch["code"] == "upstream_tls_error", mismatch
                 bundle = ca_file.read_bytes()
                 try:
                     ca_file.write_bytes(b"invalid fixture CA")
@@ -916,6 +921,8 @@ def run(wordperch, subpath, same_origin_replacement, private_ca, *, flutter=Fals
                               flutter=flutter)
             if wordperch and not same_origin_replacement:
                 result["browserReader"] = "flutter" if flutter else "kotlin"
+            if wordperch:
+                result["server"] = server_kind()
             result["upstreamBasePath"] = base_path or "/"
             result["platform"] = docker("image", "inspect", IMAGE, "--format", "{{.Os}}/{{.Architecture}}")
             print(json.dumps(result, indent=2))
@@ -925,7 +932,8 @@ def run(wordperch, subpath, same_origin_replacement, private_ca, *, flutter=Fals
 
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument("--wordperch", action="store_true", help="also verify the built Kotlin service")
+    parser.add_argument("--wordperch", action="store_true",
+                        help="also verify the built WordPerch server WORDPERCH_TEST_SERVER names (rust by default)")
     parser.add_argument("--flutter", action="store_true", help="serve the verified release Flutter reader")
     parser.add_argument("--subpath", action="store_true", help="verify stock Kavita's native BaseUrl setting")
     parser.add_argument("--same-origin-replacement", action="store_true", help="repoint a stable URL to a separate stock server")

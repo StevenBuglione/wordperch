@@ -22,8 +22,9 @@ def sample():
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
         probe.close()
-        # Never inherit a private library, state path, or server origin.
-        env = {k: v for k, v in os.environ.items() if not k.startswith("WORDPERCH_")}
+        # Never inherit a private library, state path, or server origin; only which server to run (servers.py).
+        env = {k: v for k, v in os.environ.items()
+               if not k.startswith("WORDPERCH_") or k in ("WORDPERCH_TEST_SERVER", "WORDPERCH_RUST_SERVER")}
         env.update(WORDPERCH_DEV_STATE=folder, WORDPERCH_DEV_PORT=str(port),
                    WORDPERCH_TEST="1", WORDPERCH_TEST_HOME=str(sealed_tests.HOME))
         command = [sys.executable, "-I", "tools/dev/stack.py", "--flutter"]

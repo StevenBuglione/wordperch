@@ -1,12 +1,16 @@
 """Start a disposable WordPerch server with the fixture library, for tools that drive it from outside.
 
-    python3 tests/integration/serve.py --out server.json [--server kotlin|rust]
+    python3 tests/integration/serve.py --out server.json [--server rust|kotlin]
     python3 tests/integration/serve.py --out pair.json --pair kotlin,rust
     python3 tests/integration/serve.py --out pair.json --pair kotlin,kotlin --oidc
 
 It prepares the same synthetic install as tests/integration/flutter_contract.py: the Kavita stand-in, a claimed
 installation, an owner, a reader with one prepared book and confirmed reading. It then writes a descriptor and
 keeps the server running until it receives SIGTERM or SIGINT, or its standard input closes.
+
+The server is `rust` unless --server, --pair or WORDPERCH_TEST_SERVER says otherwise (#270, M10 slice S7). The install
+is prepared on the Rust server, with its own `admin` commands and migrations, unless every server asked for is
+`kotlin`; then it is prepared on the Kotlin server alone, which stays possible until slice S9 archives it.
 
 With --pair, the prepared state is copied (SQLite's backup API, plus the key, assets and plugins) and a second
 server is started on the copy, so both begin from identical data with the same sessions. The descriptor lists
@@ -68,12 +72,13 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flutter_contract import reading_server  # noqa: E402
-from intelligence_demo import KAVITA_ACCOUNTS, ROOT, stop  # noqa: E402
+from intelligence_demo import KAVITA_ACCOUNTS, stop  # noqa: E402
 from kavita_contract import WordPerch  # noqa: E402
 from oidc_provider import TestProvider  # noqa: E402
 from receivers import Receivers  # noqa: E402
+from servers import rust_server, server_kind  # noqa: E402
 
-KINDS = ("kotlin", "rust")
+KINDS = ("rust", "kotlin")
 
 
 def free_port():
@@ -91,14 +96,13 @@ def own_temp(env):
 
 
 def server_for(kind, kotlin, env):
-    """The executable and environment that run a server of [kind] on a prepared state copy."""
+    """The executable and environment that run a server of [kind] on a prepared state copy. [kotlin] is the packaged
+    Kotlin server: run alone, or as the Rust server's child until slice S8."""
     env = own_temp(env)
     if kind == "kotlin":
         env.pop("WORDPERCH_KOTLIN_SERVER", None)
         return kotlin, env
-    rust = Path(os.environ.get("WORDPERCH_RUST_SERVER", ROOT / "target/release/wordperch"))
-    if not rust.is_file():
-        sys.exit("serve: set WORDPERCH_RUST_SERVER to the Rust server, or build it (docs/contributing/rust.md)")
+    rust = rust_server()
     env["WORDPERCH_KOTLIN_SERVER"] = str(kotlin)
     # `off` gives every route back to Kotlin, for checking that the front door alone changes nothing.
     if routes := os.environ.get("WORDPERCH_RUST_ROUTES"):
@@ -581,9 +585,9 @@ def metadata_rows(db, reader, edition, href, now):
                     protected, review, reader, now - 500 + n))
 
 
-def fresh_install(kotlin, env, tmp: Path):
+def fresh_install(server, env, tmp: Path):
     """A claimed install with no library, as an owner has it before connecting Kavita: its state, environment and the
-    owner's cookie. Prepared on Kotlin, which is stopped again."""
+    owner's cookie. Prepared on [server], the one that prepared the main install, which is stopped again."""
     state, port = tmp / "fresh", free_port()
     state.mkdir()
     run_env = dict(env, WORDPERCH_STATE_DIR=str(state / "db"), WORDPERCH_ASSETS_DIR=str(state / "assets"),
@@ -593,10 +597,10 @@ def fresh_install(kotlin, env, tmp: Path):
     run_env = own_temp(run_env)
 
     def admin(task):
-        return subprocess.check_output([kotlin, "admin", task], env=run_env, stderr=subprocess.DEVNULL, text=True).strip()
+        return subprocess.check_output([server, "admin", task], env=run_env, stderr=subprocess.DEVNULL, text=True).strip()
     admin("init-key")
     claim = admin("claim")
-    process = subprocess.Popen([kotlin], env=run_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    process = subprocess.Popen([server], env=run_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         wp = WordPerch(port)
         wp.origin = f"http://127.0.0.1:{port}"
@@ -651,7 +655,7 @@ def start(plans, kotlin, processes, provider=None, owner=None, label=""):
 def main():
     parser = ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", required=True, type=Path, help="where to write the descriptor")
-    parser.add_argument("--server", choices=KINDS, default=os.environ.get("WORDPERCH_TEST_SERVER", "kotlin"))
+    parser.add_argument("--server", choices=KINDS, default=server_kind())
     parser.add_argument("--pair", help="two kinds to compare, for example kotlin,rust or kotlin,kotlin")
     parser.add_argument("--oidc", action="store_true", help="sign in through a shared OpenID Connect stand-in")
     parser.add_argument("--reader-admission", choices=("open", "closed"), default="open",
@@ -666,10 +670,10 @@ def main():
         signal.signal(sig, lambda *_: done.set())
     threading.Thread(target=lambda: (sys.stdin.read(), done.set()), daemon=True).start()
 
-    # The install is prepared by the shared fixture, always on Kotlin so every side starts from the same migrations.
-    # Its server is then stopped, the state copied while nothing writes to it, and every server started the same way,
-    # so their start-up times compare.
-    os.environ.pop("WORDPERCH_TEST_SERVER", None)
+    # The install is prepared once by the shared fixture, on Rust unless every server is Kotlin, so every side starts
+    # from the same migrations and data. Its server is then stopped, the state copied while nothing writes to it, and
+    # every server started the same way, so their start-up times compare.
+    os.environ["WORDPERCH_TEST_SERVER"] = "kotlin" if set(kinds) == {"kotlin"} else "rust"
     # The other reader's libraries don't hold the book, so the reader can lend it to them.
     with reading_server(flutter=True, owner=True, separate_libraries=True, catalog=True) as (wp, book, _):
         tmp, env, kavita = wp.state, dict(wp.env), wp.env["WORDPERCH_KAVITA_URL"]
@@ -694,12 +698,13 @@ def main():
         receivers = Receivers().start()
         env.update(receivers.env())
         fresh, fresh_env, fresh_owner = fresh_install(wp.server, env, tmp)
+        kotlin = wp.kotlin
         plans, fresh_plans = plan(kinds, tmp, env), plan(kinds, fresh, fresh_env)
         processes = []
         provider = TestProvider().start() if arg.oidc else None
         try:
-            servers = start(plans, wp.server, processes, provider, wp.owner_session)
-            fresh_servers = start(fresh_plans, wp.server, processes, label="fresh-")
+            servers = start(plans, kotlin, processes, provider, wp.owner_session)
+            fresh_servers = start(fresh_plans, kotlin, processes, label="fresh-")
             arg.out.write_text(json.dumps({
                 "servers": servers, "owner_cookie": wp.owner_session, "reader_cookie": wp.reader_session,
                 "book": book, "kavita": kavita, "kavita_accounts": KAVITA_ACCOUNTS,

@@ -1,7 +1,7 @@
 """Run WordPerch's language-neutral conformance suite against disposable servers (#262).
 
-    python3 tests/integration/conformance.py                         # the suite against Kotlin
-    python3 tests/integration/conformance.py --server rust           # ... against Rust
+    python3 tests/integration/conformance.py                         # the suite against Rust
+    python3 tests/integration/conformance.py --server kotlin         # ... against Kotlin, until M10 slice S9
     python3 tests/integration/conformance.py --compare kotlin,rust   # both, compared reply by reply and row by row
     python3 tests/integration/conformance.py --oidc                  # also sign in through an OpenID Connect stand-in
     python3 tests/integration/conformance.py --load 30 --workers 8   # performance numbers, as JSON
@@ -25,7 +25,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-KINDS = ("kotlin", "rust")
+KINDS = ("rust", "kotlin")
 
 
 def conformance():
@@ -37,7 +37,7 @@ def conformance():
 
 def main():
     parser = ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--server", choices=KINDS, default=os.environ.get("WORDPERCH_TEST_SERVER", "kotlin"))
+    parser.add_argument("--server", choices=KINDS, default=os.environ.get("WORDPERCH_TEST_SERVER") or "rust")
     parser.add_argument("--compare", help="two kinds to compare, for example kotlin,rust")
     parser.add_argument("--load", type=int, metavar="SECONDS", help="measure the server under load instead")
     parser.add_argument("--workers", type=int, default=8)

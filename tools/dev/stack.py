@@ -11,7 +11,9 @@ so their requests come from the server's own loopback origin.
   tools/dev/flutter-reader
   python3 -I tools/dev/stack.py --flutter  # runs until Ctrl-C, then removes everything
 
-The stack only serves the verified Flutter reader.
+The stack only serves the verified Flutter reader. The server is the one WORDPERCH_TEST_SERVER names
+(tests/integration/servers.py): the Rust server at WORDPERCH_RUST_SERVER by default, running the Kotlin server above as
+its child until M10 slice S8, or the Kotlin server alone with `kotlin`. Only the Kotlin server needs the plugin's JAR.
 
 With WORDPERCH_DEV_KAVITA=<origin> it starts only the server, for a Kavita you already run. The owner
 claims the server with the code in .dev-stack/claim.code, then connects that Kavita on the owner page
@@ -42,6 +44,7 @@ from zipfile import ZIP_STORED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests" / "integration"))
 import kavita_contract as fixture  # noqa: E402
+from servers import installed_server, server_kind  # noqa: E402
 
 # A second stack can run beside the first with its own port and state, e.g. WORDPERCH_DEV_STATE=.dev-stack-sample.
 STATE = ROOT / os.environ.get("WORDPERCH_DEV_STATE", ".dev-stack")
@@ -254,10 +257,12 @@ def main():
     problem = None if args.action == "recover" else port_problem(PORT)
     if problem:
         sys.exit(problem)
-    executable = ROOT / "services/server/build/install/wordperch/bin/wordperch"
+    kotlin = ROOT / "services/server/build/install/wordperch/bin/wordperch"
     plugin = next((ROOT / "plugins/open-library/build/libs").glob("open-library*.jar"), None)
-    if not executable.exists() or plugin is None:
+    if not kotlin.exists() or plugin is None and server_kind() == "kotlin":
         sys.exit("Build first: ./gradlew :services:server:installDist :plugins:open-library:jar")
+    # Every server_env inherits the Rust server's WORDPERCH_KOTLIN_SERVER.
+    executable = installed_server(os.environ, kotlin)
     web = reader_build(ROOT, recover=args.action == "recover")
     if args.action == "recover":
         # A one-time owner code for this stack, to sign in as the owner at /reader/#/setup.
@@ -341,7 +346,8 @@ def sample(executable, plugin, web, state):
 
         # The plugin goes in by copying it to the plugins directory, then the owner approves it. Kotlin reads only
         # `*.jar`; the Rust host reads the `.wasm` and keeps the same cache rows.
-        shutil.copy(plugin, state / "plugins" / "openlibrary.jar")
+        if plugin is not None:
+            shutil.copy(plugin, state / "plugins" / "openlibrary.jar")
         shutil.copy(ROOT / "plugins/open-library/openlibrary.wasm", state / "plugins" / "openlibrary.wasm")
         until = monotonic() + 15
         while True:

@@ -33,7 +33,7 @@ The check verifies the files in the image, opens the owner setup page under `/pr
 
 ## Disposable stock library
 
-Build the Kotlin server with `tools/dev/gradlew :services:server:installDist` and the browser distribution with `tools/dev/flutter-reader`. Run the following from the repository root with Docker, Java 17 and Python Playwright available.
+Build the Kotlin server with `tools/dev/gradlew :services:server:installDist`, the Rust server (`tools/dev/rust-gate conformance-build`, then set `WORDPERCH_RUST_SERVER`) and the browser distribution with `tools/dev/flutter-reader`. Every disposable server check runs the Rust server, which still starts the Kotlin server as its child, unless `WORDPERCH_TEST_SERVER=kotlin` asks for the Kotlin server alone ([`tests/integration/servers.py`](../../tests/integration/servers.py)). Run the following from the repository root with Docker, Java 17 and Python Playwright available.
 
 ```sh
 tools/verify household --flutter --subpath
