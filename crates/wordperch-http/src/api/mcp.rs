@@ -13,8 +13,8 @@
 //! **What stays in Kotlin.** A body kotlinx would read in its own lenient way (`wordperch_mcp::json`), an `Origin`
 //! or header Rust can't read as Java and Ktor do, and a tool argument kotlinx reads as a number its own way. Of the
 //! tools, `get_book` and `get_reading_position` (Kotlin's book page, `bookDetail`, isn't in Rust yet); and, as for
-//! every reader route, a borrowed book, a catalogue not ready yet and a book the catalogue doesn't list. Each goes to
-//! Kotlin before anything is written for it. Chat turns' tokens are held here, but nothing mints one yet, so a
+//! every reader route, a borrowed book, which goes to Kotlin before anything is written for it. A catalogue not ready
+//! yet is searched and listed live from Kavita, and a book the catalogue doesn't list is checked with the library. Chat turns' tokens are held here, but nothing mints one yet, so a
 //! `wpt_` token is refused as Kotlin refuses it.
 
 mod tools;

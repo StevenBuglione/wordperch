@@ -13,11 +13,12 @@
 //! here spends from Rust's, refused sign-ins and the redirect included, before anything else. A request Rust hands
 //! to Kotlin after that (see below) spends from Kotlin's bucket as well and carries Kotlin's count.
 //!
-//! **What stays in Kotlin.** A reader whose first catalogue sync hasn't finished is listed live from Kavita by
-//! Kotlin, as for the reader's own screens: their shelves, series, writers and searches go to Kotlin, and so does a
-//! `live.` cursor. A book the reader borrowed is read through the lender's access, in Kotlin. Search lists only the
-//! matching books (`SearchResults.books`): the series, writers, spelling and people Kotlin works out beside them are
-//! never shown in a feed, so Rust doesn't read them.
+//! **Before the first sync.** A reader whose first catalogue sync hasn't finished is listed live from Kavita, as on
+//! their own screens: their shelves (and any page a `live.` cursor continues), series, writers and searches.
+//!
+//! **What stays in Kotlin.** A book the reader borrowed is read through the lender's access, in Kotlin. Search lists
+//! only the matching books (`SearchResults.books`): the series, writers, spelling and people Kotlin works out beside
+//! them are never shown in a feed, so Rust doesn't read them.
 
 use std::sync::Arc;
 
@@ -33,7 +34,7 @@ use wordperch_opds::{ACQUISITION, EPUB, Feed, NAVIGATION, Navigation, SEARCH_TYP
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, library};
-use super::catalog::{Reader, scheduled};
+use super::catalog::scheduled;
 use super::support::private;
 use super::{book, browse, prepare};
 
@@ -135,9 +136,6 @@ async fn answer(api: &Arc<Api>, parts: &Parts, route: Route) -> Result<Response,
         return Err(Stop::Forward);
     }
     let cursor = param(parts, "cursor").filter(|c| kotlin::utf16_len(c) <= MAX_CURSOR);
-    if matches!(route, Route::Shelf { .. }) && cursor.as_deref().is_some_and(|c| c.starts_with("live.")) {
-        return Err(Stop::Forward);
-    }
     let access = authenticate(api, parts).await?;
     let principal = access.principal.as_str();
     match route {
@@ -339,16 +337,9 @@ fn counted(n: i64, one: &str, many: &str) -> String {
     }
 }
 
-/// The reader for a feed of their library, checked ready first: a catalogue that isn't is Kotlin's to list live.
-async fn ready_reader(api: &Arc<Api>, principal: &str) -> Result<Reader, Stop> {
-    let reader = scheduled(api, principal).await?;
-    browse::require_ready(api, &reader).await?;
-    Ok(reader)
-}
-
 /// `GET /opds/series`.
 async fn series(api: &Arc<Api>, principal: &str) -> Result<Response, Stop> {
-    let reader = ready_reader(api, principal).await?;
+    let reader = scheduled(api, principal).await?;
     let all = browse::series_list(api, &reader).await?;
     let mut out = feed(api, "series", "series", "Series", NAVIGATION);
     out.link("up", out.href(""), Some(NAVIGATION));
@@ -373,7 +364,7 @@ async fn series(api: &Arc<Api>, principal: &str) -> Result<Response, Stop> {
 
 /// `GET /opds/authors`.
 async fn authors(api: &Arc<Api>, principal: &str) -> Result<Response, Stop> {
-    let reader = ready_reader(api, principal).await?;
+    let reader = scheduled(api, principal).await?;
     let all = browse::author_list(api, &reader).await?;
     let mut out = feed(api, "authors", "authors", "Authors", NAVIGATION);
     out.link("up", out.href(""), Some(NAVIGATION));

@@ -581,6 +581,11 @@ fn mask_link_cursors(line: &str) -> String {
     while let Some(at) = rest.find("cursor=") {
         out.push_str(&rest[..at + 7]);
         rest = &rest[at + 7..];
+        // A live cursor keeps its prefix in view.
+        if let Some(sealed) = rest.strip_prefix("live.") {
+            out.push_str("live.");
+            rest = sealed;
+        }
         let end = rest
             .find(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'))
             .unwrap_or(rest.len());

@@ -2,8 +2,10 @@
 //! `authorsFor`, `seriesDetailFor`, `authorDetailFor` and `previewShelf`): pages of books with their counts and
 //! cursors, series and writers with where the reader is in each, one series or writer, and a smart shelf's preview.
 //!
-//! Before that sync finishes Kotlin lists the reader's books live from Kavita, with a per-process cache of writers;
-//! those requests, and every page that continues a live list (`live.` cursors), still go to Kotlin.
+//! Before that sync finishes the reader's books, writers, series and searches are listed live from Kavita ([`live`]),
+//! and so is every page that continues a live list (a `live.` cursor), whether the catalogue is ready by then or not.
+
+mod live;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -316,14 +318,7 @@ fn decode(api: &Api, reader: &Reader, scope: &str, value: &str) -> Result<Cursor
         return Err(invalid());
     }
     let aead = api.aead().ok_or(Stop::Forward)?;
-    let engine = base64::engine::GeneralPurpose::new(
-        &base64::alphabet::URL_SAFE,
-        base64::engine::GeneralPurposeConfig::new()
-            .with_encode_padding(false)
-            .with_decode_allow_trailing_bits(true)
-            .with_decode_padding_mode(base64::engine::DecodePaddingMode::Indifferent),
-    );
-    let sealed = engine.decode(value).map_err(|_| invalid())?;
+    let sealed = url_decoder().decode(value).map_err(|_| invalid())?;
     let plain = aead.decrypt(&sealed, &context(reader, scope)).map_err(|_| invalid())?;
     let text = String::from_utf8_lossy(&plain);
     let (deadline, body) = text.split_once(':').ok_or_else(invalid)?;
@@ -352,6 +347,17 @@ fn decode(api: &Api, reader: &Reader, scope: &str, value: &str) -> Result<Cursor
     Ok(Cursor { page, total, after })
 }
 
+/// Java's URL-safe Base64 decoder: padding optional, unused bits ignored.
+fn url_decoder() -> base64::engine::GeneralPurpose {
+    base64::engine::GeneralPurpose::new(
+        &base64::alphabet::URL_SAFE,
+        base64::engine::GeneralPurposeConfig::new()
+            .with_encode_padding(false)
+            .with_decode_allow_trailing_bits(true)
+            .with_decode_padding_mode(base64::engine::DecodePaddingMode::Indifferent),
+    )
+}
+
 /// Kotlin's `String.toLongOrNull`.
 fn int_long(text: &str) -> Option<i64> {
     let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
@@ -361,7 +367,7 @@ fn int_long(text: &str) -> Option<i64> {
     text.parse().ok()
 }
 
-/// Whether the reader's catalogue is ready, read before anything is written: a reader whose isn't goes to Kotlin.
+/// Whether the reader's catalogue is ready (`Catalog.ready`).
 async fn ready(api: &Arc<Api>, reader: &Reader) -> Result<bool, Stop> {
     let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
     Ok(api
@@ -375,30 +381,6 @@ pub(super) async fn view(api: &Arc<Api>, reader: &Reader) -> Result<(Upstream, V
     let view = upstream.view(&reader.connection);
     let is_ready = ready(api, reader).await?;
     Ok((upstream, view, is_ready))
-}
-
-/// The reader for a browse route, or Kotlin's when their catalogue isn't ready yet.
-async fn ready_reader(api: &Arc<Api>, token: Option<String>, display: bool) -> Result<Reader, Stop> {
-    let reader = reader(api, token, display).await?;
-    require_ready(api, &reader).await?;
-    Ok(reader)
-}
-
-/// Goes on once the reader's catalogue is ready; otherwise the request is Kotlin's, which lists the books live.
-pub(super) async fn require_ready(api: &Arc<Api>, reader: &Reader) -> Result<(), Stop> {
-    if ready(api, reader).await? {
-        Ok(())
-    } else {
-        Err(forward(api, reader))
-    }
-}
-
-/// Hands the request to Kotlin, whose `refresh` checks the catalogue's format for this reader as it reaches Kavita.
-pub(super) fn forward(api: &Api, reader: &Reader) -> Stop {
-    if api.config.catalog_syncs {
-        super::catalog::format_checked(api, &reader.connection, &reader.grant.id);
-    }
-    Stop::Forward
 }
 
 /// The reader's reading and finished books.
@@ -432,29 +414,43 @@ pub(super) async fn books(api: &Arc<Api>, parts: &Parts, display: bool) -> Resul
         Some(token) => token,
         None => early(token(api, parts, false).await)?,
     };
-    if cursor.as_deref().is_some_and(|c| c.starts_with("live.")) {
-        return Err(Stop::Forward);
-    }
-    let reader = ready_reader(api, token, display).await?;
+    let reader = reader(api, token, display).await?;
     let bound = match &reader.device {
         Some(device) => format!("display/{device}/"),
         None => String::new(),
     };
-    Ok(ok(&catalog_shelf(api, &reader, ask, cursor.as_deref(), &bound).await?))
+    Ok(ok(&any_shelf(api, &reader, &ask, cursor.as_deref(), &bound).await?))
+}
+
+/// `shelf`: the catalogue's page, or Kavita's while the reader has no catalogue yet. A `live.` cursor stays on
+/// Kavita's pages, so a list doesn't change source when the first sync finishes between two of them.
+async fn any_shelf(
+    api: &Arc<Api>,
+    reader: &Reader,
+    ask: &Ask,
+    cursor: Option<&str>,
+    bound: &str,
+) -> Result<Shelf, Stop> {
+    let live = cursor.is_some_and(|c| c.starts_with("live."));
+    let listed = if live {
+        None
+    } else {
+        catalog_shelf(api, reader, ask, cursor, bound).await?
+    };
+    match listed {
+        Some(shelf) => Ok(shelf),
+        None => live::shelf(api, reader, ask, cursor, bound).await,
+    }
 }
 
 /// `appShelf` for a reading app: one page of the reader's books with `status`, newest first, and the cursor for the
-/// next. A list Kotlin keeps live (a `live.` cursor, a catalogue not ready) is Kotlin's.
+/// next.
 pub(super) async fn app_shelf(
     api: &Arc<Api>,
     reader: &Reader,
     status: &str,
     cursor: Option<&str>,
 ) -> Result<(Vec<ShelfBook>, Option<String>), Stop> {
-    if cursor.is_some_and(|c| c.starts_with("live.")) {
-        return Err(Stop::Forward);
-    }
-    require_ready(api, reader).await?;
     let ask = Ask {
         query: String::new(),
         author: None,
@@ -464,31 +460,31 @@ pub(super) async fn app_shelf(
         shelf: None,
         wpm: None,
     };
-    let shelf = catalog_shelf(api, reader, ask, cursor, "").await?;
+    let shelf = any_shelf(api, reader, &ask, cursor, "").await?;
     Ok((shelf.books, shelf.next_cursor))
 }
 
-/// `catalogShelf` from its `readerView` on: one page of the catalogue shelf with the cursor for the next, or Kotlin's
-/// when the catalogue turned out not to be ready.
+/// `catalogShelf` from its `readerView` on: one page of the catalogue shelf with the cursor for the next, or `None`
+/// while the reader has no catalogue yet.
 async fn catalog_shelf(
     api: &Arc<Api>,
     reader: &Reader,
-    ask: Ask,
+    ask: &Ask,
     cursor: Option<&str>,
     bound: &str,
-) -> Result<Shelf, Stop> {
+) -> Result<Option<Shelf>, Stop> {
     let (upstream, view, is_ready) = view(api, reader).await?;
     if !is_ready {
-        return Err(forward(api, reader));
+        return Ok(None);
     }
     let scope = ask.scope(bound, "catalog");
     let at = cursor.map(|c| decode(api, reader, &scope, c)).transpose()?;
-    let (r, libraries) = (reader.clone(), upstream.libraries.clone());
+    let (r, libraries, ask) = (reader.clone(), upstream.libraries.clone(), ask.clone());
     let (shelf, next) = api
         .db(move |store| store.read(|db| shelf_page(db, &r, &view, &libraries, &ask, at.as_ref())))
         .await?;
     let next_cursor = next.map(|n| encode(api, reader, &scope, &n)).transpose()?;
-    Ok(Shelf { next_cursor, ..shelf })
+    Ok(Some(Shelf { next_cursor, ..shelf }))
 }
 
 /// One page of the catalogue shelf, read as Kotlin reads it, with the cursor for the next.
@@ -865,19 +861,19 @@ pub(super) fn series_groups(
         .collect())
 }
 
-/// `GET /api/v2/series` and its TV twin, once the reader's catalogue is ready.
+/// `GET /api/v2/series` and its TV twin.
 pub(super) async fn series(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<axum::response::Response, Stop> {
     let token = early(token(api, parts, display).await)?;
-    let reader = ready_reader(api, token, display).await?;
+    let reader = reader(api, token, display).await?;
     let series = series_list(api, &reader).await?;
     Ok(ok(&json!({ "series": series })))
 }
 
-/// `catalogSeries` for a reader whose catalogue is ready (checked first), or Kotlin's when it turned out not to be.
+/// `seriesFor`: the catalogue's series (`catalogSeries`), or Kavita's collections while the reader has no catalogue.
 pub(super) async fn series_list(api: &Arc<Api>, reader: &Reader) -> Result<Vec<SeriesGroup>, Stop> {
     let (_, view, is_ready) = view(api, reader).await?;
     if !is_ready {
-        return Err(forward(api, reader));
+        return live::series(api, reader).await;
     }
     let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
     let series = api
@@ -903,19 +899,19 @@ pub(super) struct AuthorRow {
     pub(super) status: &'static str,
 }
 
-/// `GET /api/v2/authors` and its TV twin, once the reader's catalogue is ready.
+/// `GET /api/v2/authors` and its TV twin.
 pub(super) async fn authors(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<axum::response::Response, Stop> {
     let token = early(token(api, parts, display).await)?;
-    let reader = ready_reader(api, token, display).await?;
+    let reader = reader(api, token, display).await?;
     let authors = author_list(api, &reader).await?;
     Ok(ok(&json!({ "authors": authors })))
 }
 
-/// `authorsFor` for a reader whose catalogue is ready (checked first), or Kotlin's when it turned out not to be.
+/// `authorsFor`: the catalogue's writers, or Kavita's while the reader has no catalogue.
 pub(super) async fn author_list(api: &Arc<Api>, reader: &Reader) -> Result<Vec<AuthorRow>, Stop> {
     let (_, view, is_ready) = view(api, reader).await?;
     if !is_ready {
-        return Err(forward(api, reader));
+        return live::authors(api, reader).await;
     }
     let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
     let authors = api
@@ -1231,11 +1227,21 @@ async fn author_of(
     Ok(detail)
 }
 
-/// `searchFor`'s books for a reading app, once the reader's catalogue is ready: the 30 that match best, by title.
-/// Before then Kotlin searches the library live.
+/// `searchFor`'s books for a reading app: the 30 that match best, by title, or before the reader's catalogue is
+/// ready, the first page of Kavita's own search.
 pub(super) async fn app_search(api: &Arc<Api>, reader: &Reader, text: String) -> Result<Vec<ShelfBook>, Stop> {
-    require_ready(api, reader).await?;
+    if text.is_empty() {
+        return Ok(Vec::new());
+    }
+    if !ready(api, reader).await? {
+        return live_search(api, reader, text).await;
+    }
     Ok(super::search::search_for(api, reader, text).await?.books)
+}
+
+/// `searchFor` before the reader's catalogue is ready: the first page of Kavita's own search (`kavitaShelf`).
+pub(super) async fn live_search(api: &Arc<Api>, reader: &Reader, text: String) -> Result<Vec<ShelfBook>, Stop> {
+    live::search(api, reader, text).await
 }
 
 /// `POST /api/v2/me/shelves/preview`: how many books a smart shelf's rules hold now, with the first few.

@@ -1,8 +1,8 @@
 //! OPDS for other reading apps (#129): a reader makes a reading-app password in Settings, and an app signs in with it
 //! (HTTP Basic) to browse their library as Atom feeds under `/opds/`, fetch covers and download books.
 //!
-//! The Archive reader browses: their catalogue is synced by now, so every feed takes the catalogue's path on both
-//! servers (before that sync Kotlin lists books live, and the front door hands such requests to Kotlin). Only the
+//! The Archive reader browses: their catalogue is synced by now, so every feed takes the catalogue's path (`live`
+//! browses a library that isn't, through Kavita). Only the
 //! first reader's book can be downloaded from the Kavita stand-in, so that reader downloads it. Every request here
 //! spends from the `reading-apps` bucket, refused ones included; `limits` runs it out last.
 //!
@@ -66,25 +66,25 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
-fn basic(login: &str, secret: &str) -> String {
+pub(super) fn basic(login: &str, secret: &str) -> String {
     format!("Basic {}", base64(format!("{login}:{secret}").as_bytes()))
 }
 
 /// A GET under `/opds` with this `Authorization`, or none.
-fn get(cx: &Context<'_>, authorization: Option<&str>, path: &str) -> anyhow::Result<Reply> {
+pub(super) fn get(cx: &Context<'_>, authorization: Option<&str>, path: &str) -> anyhow::Result<Reply> {
     let headers: Vec<(&str, &str)> = authorization.map(|a| ("Authorization", a)).into_iter().collect();
     cx.client.send(Method::GET, As::Nobody, path, None, &headers)
 }
 
 /// The feed's lines, once it answered 200.
-fn feed(reply: Reply) -> anyhow::Result<Vec<String>> {
+pub(super) fn feed(reply: Reply) -> anyhow::Result<Vec<String>> {
     let reply = reply.expect(200)?;
     let lines = reply.json()?["xml"].as_array().context("the reply is no feed")?;
     Ok(lines.iter().filter_map(Value::as_str).map(str::to_owned).collect())
 }
 
 /// The values of every `href` in the feed that starts with `prefix`, the prefix taken off.
-fn links(lines: &[String], prefix: &str) -> Vec<String> {
+pub(super) fn links(lines: &[String], prefix: &str) -> Vec<String> {
     let needle = format!("href=\"{prefix}");
     lines
         .iter()
@@ -108,7 +108,7 @@ fn asks_for_password(reply: &Reply) -> anyhow::Result<()> {
 }
 
 /// A new reading-app password for `who`: its ID and the `Authorization` an app sends with it.
-fn password(cx: &Context<'_>, who: As<'_>, label: &str) -> anyhow::Result<(String, String, String)> {
+pub(super) fn password(cx: &Context<'_>, who: As<'_>, label: &str) -> anyhow::Result<(String, String, String)> {
     let made = cx
         .client
         .post(who, "/api/v2/me/reading-apps", &json!({ "label": label }))?

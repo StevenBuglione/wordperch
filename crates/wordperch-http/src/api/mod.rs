@@ -101,6 +101,9 @@ pub struct ApiConfig {
     /// Whether readers' requests queue their catalogue syncs: unless `WORDPERCH_KOTLIN_OFF` names `catalog-sync`
     /// (Kotlin's `Catalog.syncs`).
     pub catalog_syncs: bool,
+    /// `WORDPERCH_CATALOG_PAGE_SIZE`, 1 to 100, else 30: how many series a page of the live listing asks Kavita for
+    /// before a reader's first sync (Kotlin `Library.pageSize`).
+    pub catalog_page_size: u32,
     /// `WORDPERCH_LOCAL_OLLAMA_MODEL` is set: Kotlin has a local model, so its routes that list or use one stay there.
     pub local_model: bool,
     /// The boot ID the front door gave the Kotlin child as `WORDPERCH_BOOT_ID` (Kotlin `BootId.current`). Reading
@@ -216,6 +219,9 @@ pub struct Api {
     /// Kotlin's `accessWritten`: when this process last confirmed each reader's offline access to a book, by
     /// `principal\nwork` (S9).
     access_written: std::sync::Mutex<std::collections::HashMap<String, i64>>,
+    /// Kotlin's `Library.writers`: each series' first writer for the live listing, by `connection/series`, with when
+    /// it was read in milliseconds; kept six hours.
+    live_writers: std::sync::Mutex<std::collections::HashMap<String, (i64, Option<String>)>>,
     /// Preparing books: the files fetched and verified, the originals kept, pages drawn and one-time links (M6).
     prepare: prepare::State,
     /// The reader's AI tasks and conversations, on the shared store once first needed (M8 slice 7a).
@@ -389,6 +395,7 @@ impl Api {
             library_setup: tokio::sync::Mutex::new(()),
             format_checked,
             access_written: std::sync::Mutex::default(),
+            live_writers: std::sync::Mutex::default(),
             prepare: prepare::State::new(config_assets),
             threads: OnceLock::new(),
             sweep_pending,

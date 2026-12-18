@@ -2,7 +2,7 @@
 //! the books, series and writers of the reader's catalogue that match, the nearest spelling when nothing does, and
 //! the people and places met so far in the books they have started.
 //!
-//! A catalogue that isn't ready yet is Kotlin's, which lists the books live from Kavita. Each started book's people
+//! Before the reader's catalogue is ready, the books are Kavita's own search (M10 slice 4). Each started book's people
 //! are read as Kotlin reads them: from its catalogue entry and the reader's edition, else through the library, which
 //! may prepare the book first. A book that fails there adds no one, as Kotlin's `runCatching` leaves it out.
 
@@ -23,7 +23,7 @@ use wordperch_library::catalog::{search, states};
 use super::Api;
 use super::account::{Stop, early, ok, token};
 use super::book::{lent, with_book, with_book_titled};
-use super::browse::{AuthorRow, SeriesGroup, ShelfBook, forward, series_groups, shelf_book, view};
+use super::browse::{AuthorRow, SeriesGroup, ShelfBook, live_search, series_groups, shelf_book, view};
 use super::catalog::{Reader, reader};
 use super::support::{error, failure, query as param};
 
@@ -87,7 +87,13 @@ pub(super) async fn search_for(api: &Arc<Api>, reader: &Reader, q: String) -> Re
     }
     let (upstream, view, is_ready) = view(api, reader).await?;
     if !is_ready {
-        return Err(forward(api, reader));
+        // Before the first sync, Kavita's own search: its books, the first one on top.
+        let books = live_search(api, reader, q.clone()).await?;
+        return Ok(Results {
+            top: books.first().cloned(),
+            books,
+            ..Results::empty(q)
+        });
     }
     let (p, c, libraries, text, seen) = (
         reader.grant.id.clone(),

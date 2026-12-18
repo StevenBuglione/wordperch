@@ -115,6 +115,7 @@ mod tests {
             kavita_ca: None,
             admit_readers: false,
             catalog_syncs: true,
+            catalog_page_size: 30,
             local_model: false,
             boot: "b".repeat(16),
             push: crate::PushOptions::read(&|_| None, "").unwrap(),

@@ -33,6 +33,7 @@ mod keys;
 mod leases;
 mod library;
 mod limits;
+mod live;
 mod mcp;
 mod metadata;
 mod opds;
@@ -266,6 +267,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(leases::scenarios());
     all.extend(catalog::scenarios());
     all.extend(detail::scenarios());
+    all.extend(live::scenarios());
     all.extend(inbox::scenarios());
     all.extend(covers::scenarios());
     all.extend(export::scenarios());

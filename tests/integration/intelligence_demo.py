@@ -11,6 +11,7 @@ from pathlib import Path
 import shutil
 import socket
 import sqlite3
+import urllib.parse
 from contextlib import closing, contextmanager
 import subprocess
 import sys
@@ -54,6 +55,8 @@ def sample_publication(paragraphs=(STORY,)):
 KAVITA_ACCOUNTS = {
     "reader": dict(key="synthetic-reader", username="reader", password="synthetic-reader-password"),
     "other": dict(key="synthetic-other", username="other", password="synthetic-other-password"),
+    # A reader whose first catalogue sync never runs, so their library is always listed live (serve.py holds it back).
+    "third": dict(key="synthetic-third", username="third", password="synthetic-third-password"),
 }
 # Administrators' keys, for connecting the library and replacing its source, by the installation each belongs to:
 # the stand-in's own, and another installation answering at the same address (a Kavita set up again).
@@ -128,8 +131,33 @@ READING_ITEMS = {7: [dict(id=71, order=2, seriesId=3, chapterId=1005), dict(id=7
                      dict(id=92, order=2, seriesId=4, chapterId=CATALOG_BOOKS[4][1][1]["id"])]}
 
 
-def catalog_reply(path):
-    """The Archive's synthetic catalogue, or None for a path it doesn't answer."""
+# What the live listing reads, before a reader's first sync: Kavita's writers (one listed twice, one an ISBN slip, one
+# padded and lower-case, one with no name), its collections (one with a blank title) and its search.
+LIVE_WRITERS = ([dict(id=i, name=n) for i, n in WRITERS] + [dict(id=12, name="Ben Okafor"), dict(id=19, name="9780306406157"),
+                dict(id=20, name="  zoë quill "), dict(id=21)])
+LIVE_COLLECTIONS = [dict(id=5, title="Sea Stories", itemCount=6), dict(id=6, title="  ", itemCount=1),
+                    dict(id=7, title="awards shortlist", itemCount=2), dict(id=8, title="Ölberg and After", itemCount=1)]
+
+
+def live_writers(sid):
+    """A series' writers in Kavita's metadata for the live listing: none for every seventh, a blank one first for
+    series 5, else its first book's."""
+    if sid % 7 == 0 or sid not in CATALOG_BOOKS:
+        return []
+    writers = [dict(name=w["name"]) for w in CATALOG_BOOKS[sid][0][1]["writers"]]
+    return [dict(name="   ")] + writers if sid == 5 else writers
+
+
+def live_search(query):
+    """Kavita's search over the Archive, and the first library's series too, which the Archive's readers can't see."""
+    words = query.lower()
+    found = [s for s in [dict(id=1, libraryId=1, name="The Lantern")] + CATALOG_SERIES if words in s["name"].lower()]
+    return dict(series=[dict(seriesId=s["id"], libraryId=s["libraryId"], name=s["name"]) for s in found])
+
+
+def catalog_reply(path, live=False):
+    """The Archive's synthetic catalogue, or None for a path it doesn't answer. With `live`, as the reader whose
+    library is listed live reads it: each series' metadata names its writers."""
     route, _, query = path.partition("?")
     params = dict(p.partition("=")[::2] for p in query.split("&") if p)
     if route == "/api/Series/v2":
@@ -139,7 +167,15 @@ def catalog_reply(path):
         return series_detail(CATALOG_BOOKS[int(params["seriesId"])])
     if route == "/api/Series/metadata":
         totals = {2: 6, 3: 3, 4: 0}
-        return dict(summary=None, genres=[], releaseYear=0, writers=[], totalCount=totals.get(int(params.get("seriesId", 0)), 0))
+        sid = int(params.get("seriesId", 0))
+        return dict(summary=None, genres=[], releaseYear=0, writers=live_writers(sid) if live else [],
+                    totalCount=totals.get(sid, 0))
+    if route == "/api/Metadata/people-by-role" and params.get("role") == "3":
+        return LIVE_WRITERS
+    if route == "/api/Collection":
+        return LIVE_COLLECTIONS
+    if route == "/api/Search/search":
+        return live_search(urllib.parse.unquote_plus(params.get("queryString", "")))
     if route == "/api/ReadingList/lists":
         return READING_LISTS
     if route == "/api/ReadingList/items":
@@ -308,7 +344,8 @@ class Books(BaseHTTPRequestHandler):
             return self.unavailable()
         body = []
         other = self.headers.get("x-api-key") == "synthetic-other"
-        archive = other and getattr(self.server, "separate_libraries", False)
+        third = self.headers.get("x-api-key") == "synthetic-third"
+        archive = (other or third) and getattr(self.server, "separate_libraries", False)
         if getattr(self.server, "separate_libraries", False) and self.path.startswith("/api/Image/"):
             status, kind, image = archive_cover(self.path) if archive and getattr(self.server, "catalog", False) \
                 else (200, "image/png", PNG)
@@ -324,11 +361,13 @@ class Books(BaseHTTPRequestHandler):
                         roles=["Admin", "Download"])
         elif installation and self.path == "/api/Server/server-info-slim":
             body = dict(installId=installation)
+        elif self.path == "/api/Account" and third:
+            body = dict(id=4, username="third", kavitaVersion="0.9.1.4", createdUtc="2026-01-01T00:00:00Z", roles=["Download"])
         elif self.path == "/api/Account":
             body = dict(id=2 if other else 1, username="other" if other else "reader",
                         kavitaVersion="0.9.1.4", createdUtc="2026-01-01T00:00:00Z", roles=["Download"])
-        elif archive and getattr(self.server, "catalog", False) and catalog_reply(self.path) is not None:
-            body = catalog_reply(self.path)
+        elif archive and getattr(self.server, "catalog", False) and catalog_reply(self.path, third) is not None:
+            body = catalog_reply(self.path, third)
         elif self.path == "/api/Library/libraries":
             body = [dict(id=2, name="Archive")] if archive else [dict(id=1, name="Stories")]
         elif self.path.startswith("/api/Series/v2?"):
@@ -351,6 +390,11 @@ class Books(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(payload)))
         if installation and self.path.startswith("/api/Series/v2?"):
             self.send_header("Pagination", json.dumps(dict(currentPage=1, totalPages=1, totalItems=len(body))))
+        elif third and archive and getattr(self.server, "catalog", False) and self.path.startswith("/api/Series/v2?"):
+            # The live listing's newest series, with Kavita's count of them.
+            size = int(dict(p.partition("=")[::2] for p in self.path.partition("?")[2].split("&")).get("PageSize", 50))
+            self.send_header("Pagination", json.dumps(dict(currentPage=1, totalPages=-(-len(CATALOG_SERIES) // size),
+                                                           totalItems=len(CATALOG_SERIES))))
         self.end_headers()
         self.wfile.write(payload)
 

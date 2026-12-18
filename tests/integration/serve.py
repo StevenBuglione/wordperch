@@ -35,7 +35,8 @@ The descriptor (JSON):
 (plugins/fixtures/<name>, committed). A scenario installs the one its server runs: each server's `plugins` is `wasm`
 when the front door runs plugins (unless `WORDPERCH_RUST_PLUGINS=off`), else `jar`.
 startup_ms runs from starting the process to its first ready health check. `reader` is the prepared reader's Kavita
-account; `other` is a second account that is not a reader yet. Kavita's login trades either's username and
+account; `other` is a second account that is not a reader yet; `third` is a reader whose first catalogue sync is
+held back (live_reader), so their library is always listed live. Kavita's login trades any one's username and
 password for its key.
 Cookies are `name=value` pairs. Everything is disposable and synthetic; no real account is involved.
 
@@ -165,7 +166,7 @@ def owner_libraries(state: Path, book: str):
     now = int(time.time())
     with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
         (home,) = db.execute("SELECT connection_id FROM library_active_source").fetchone()
-        (reader,) = db.execute("SELECT id FROM library_reader").fetchone()
+        (reader,) = db.execute("SELECT id FROM library_reader WHERE name='reader'").fetchone()
         for position, (key, name, enabled, accounts) in enumerate((("shelf", "Shelf", 1, 0), ("attic", "Attic", 0, 1)), 1):
             db.execute("INSERT INTO library_connection(id, generation, base_url) VALUES(?, NULL, ?)",
                        (f"member-{key}", f"https://{key}.example"))
@@ -200,7 +201,7 @@ def seeded_jobs(state: Path):
     waiting jobs of that kind, which no server runs, to hold back, reorder and cancel."""
     now = int(time.time())
     with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
-        (reader,) = db.execute("SELECT id FROM library_reader").fetchone()
+        (reader,) = db.execute("SELECT id FROM library_reader WHERE name='reader'").fetchone()
         (position,) = db.execute("SELECT coalesce(max(position), 0) FROM server_job").fetchone()
         rows = (("seeded-backup", "backup", "server", None, "failed", "backup_write_failed", now - 3600),
                 ("seeded-sync", "catalog_sync", "seeded/nobody", reader, "failed", "upstream_key_rejected", now - 3500),
@@ -216,6 +217,22 @@ def seeded_jobs(state: Path):
                         1 if failure else 0, now - 7200 + offset, finished))
 
 
+LIVE_SYNC = "5ef04800-0000-4000-8000-000000000001"
+
+
+def live_reader(state: Path):
+    """Holds back the first catalogue sync of the reader `third` (signed in while the install was prepared): a paused
+    sync on their subject, titled `Seeded: …`, which no server runs and every request leaves as it is. Their
+    catalogue is never ready, so their shelf, writers, series and searches come live from Kavita."""
+    now = int(time.time())
+    with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
+        reader, connection = db.execute("SELECT id, connection_id FROM library_reader WHERE name='third'").fetchone()
+        (position,) = db.execute("SELECT coalesce(max(position), 0) FROM server_job").fetchone()
+        db.execute("INSERT INTO server_job(id, kind, subject, principal_id, title, state, position, attempts, created_at)"
+                   " VALUES(?, 'catalog_sync', ?, ?, 'Seeded: live listing', 'paused', ?, 0, ?)",
+                   (LIVE_SYNC, f"{connection}/{reader}", reader, position + 1, now - 7000))
+
+
 STUDY_JOB = "5eed1000-0000-4000-8000-0000000000{:02d}".format
 STUDY_NOTE = "5eed2000-0000-4000-8000-0000000000{:02d}".format
 
@@ -228,7 +245,7 @@ def study_rows(state: Path):
     run."""
     now, later = int(time.time()), int(time.time()) + 400 * 86400
     with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
-        (reader,) = db.execute("SELECT id FROM library_reader").fetchone()
+        (reader,) = db.execute("SELECT id FROM library_reader WHERE name='reader'").fetchone()
         edition, href = db.execute("SELECT edition_id, href FROM confirmed_reading_range WHERE principal_id=?"
                                    " LIMIT 1", (reader,)).fetchone()
 
@@ -273,7 +290,7 @@ def assistant_rows(state: Path):
     the assistant's turns: a choice that expired, one already answered and a reply kept for its operation."""
     now, later = int(time.time()), int(time.time()) + 400 * 86400
     with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
-        (reader,) = db.execute("SELECT id FROM library_reader").fetchone()
+        (reader,) = db.execute("SELECT id FROM library_reader WHERE name='reader'").fetchone()
         edition, href = db.execute("SELECT edition_id, href FROM confirmed_reading_range WHERE principal_id=?"
                                    " LIMIT 1", (reader,)).fetchone()
         (book,) = db.execute("SELECT series_id FROM reading_edition WHERE id=?", (edition,)).fetchone()
@@ -329,7 +346,7 @@ def ai_rows(state: Path, book: str):
     ms = now * 1000
     compact = {"separators": (",", ":")}
     with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
-        (reader,) = db.execute("SELECT id FROM library_reader").fetchone()
+        (reader,) = db.execute("SELECT id FROM library_reader WHERE name='reader'").fetchone()
         provider = json.dumps({"id": "account:openrouter", "label": "OpenRouter", "monogram": "O", "account": "your key",
                                "model": "synthetic/lantern-small:free", "free": True}, **compact)
         choice = json.dumps({"account": "account:openrouter", "model": "synthetic/lantern-small:free"}, **compact)
@@ -379,7 +396,7 @@ def ai_task_rows(state: Path, book: str):
     ms = int(time.time()) * 1000
     compact = {"separators": (",", ":")}
     with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
-        (reader,) = db.execute("SELECT id FROM library_reader").fetchone()
+        (reader,) = db.execute("SELECT id FROM library_reader WHERE name='reader'").fetchone()
         for n, kind, status, title, problem, stopped, age in (
                 (1, "ask", "refused", "Ask again", "intelligence_limit_daily", None, 0),
                 (2, "recap", "stopped", "Recap so far", "ai_task_stopped", "reader", 0),
@@ -428,7 +445,7 @@ def settings_rows(state: Path, book: str):
     change and quoted a passage. No server is set up to run models."""
     now = int(time.time())
     with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
-        (reader,) = db.execute("SELECT id FROM library_reader").fetchone()
+        (reader,) = db.execute("SELECT id FROM library_reader WHERE name='reader'").fetchone()
         receipts = ((1, "unknown", "openrouter", "gen-5eed8000billed", None),
                     (2, "unknown", "openrouter", "gen-5eed8000absent", None),
                     (3, "unknown", "openrouter", "gen-5eed8000refused", None),
@@ -621,12 +638,14 @@ def main():
         tmp, env, kavita = wp.state, dict(wp.env), wp.env["WORDPERCH_KAVITA_URL"]
         # The server's VAPID key, made once here so every copy pushes with the same one.
         wp.request("me/push/config", session=wp.reader_session)
+        wp.request("auth/kavita", body={"key": KAVITA_ACCOUNTS["third"]["key"]})
         stop(wp.process)
         if arg.reader_admission == "closed":
             env.pop("WORDPERCH_ALLOW_READER_ADMISSION", None)
         lapsed = expired_invitation(tmp)
         owner_libraries(tmp, book)
         seeded_jobs(tmp)
+        live_reader(tmp)
         study_rows(tmp)
         assistant_rows(tmp)
         ai_rows(tmp, book)

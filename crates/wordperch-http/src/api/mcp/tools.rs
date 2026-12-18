@@ -281,31 +281,50 @@ fn agent_note(note: &notes::Note, title: Option<String>) -> Value {
     Value::Object(out)
 }
 
-/// `visibleBooks`: which of `ids` the reader may still see, by the catalogue. One the catalogue doesn't list, or a
-/// catalogue not ready, Kotlin checks with the library itself.
+/// `visibleBooks`: which of `ids` the reader may still see, by the catalogue once it is ready and lists the book;
+/// otherwise the library itself is asked (`withBook`), where any refusal of the reader's is a no.
 async fn visible(api: &Arc<Api>, reader: &Reader, ids: Vec<String>) -> Result<HashSet<String>, Stop> {
     if ids.is_empty() {
         return Ok(HashSet::new());
     }
     let upstream = with_upstream(api, reader).await?;
     let view = upstream.view(&reader.connection);
-    let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
-    let seen = api
+    let (p, c, asked) = (reader.grant.id.clone(), reader.connection.clone(), ids.clone());
+    let decided: Vec<Option<bool>> = api
         .db(move |store| {
             store.read(|db| {
                 if !sync::ready(db, &p, &c)? {
-                    return Ok(None);
+                    return Ok(vec![None; asked.len()]);
                 }
-                for id in &ids {
-                    if query::book(db, &c, id)?.is_none() {
-                        return Ok(None);
+                let mut listed = Vec::new();
+                for id in &asked {
+                    if query::book(db, &c, id)?.is_some() {
+                        listed.push(id.clone());
                     }
                 }
-                Ok(Some(view.visible_books(db, &ids)?.into_iter().collect()))
+                let seen: HashSet<String> = view.visible_books(db, &listed)?.into_iter().collect();
+                Ok(asked
+                    .iter()
+                    .map(|id| listed.contains(id).then(|| seen.contains(id)))
+                    .collect())
             })
         })
         .await?;
-    seen.ok_or_else(|| browse::forward(api, reader))
+    let mut out = HashSet::new();
+    for (id, known) in ids.into_iter().zip(decided) {
+        let sees = match known {
+            Some(sees) => sees,
+            None => match with_book(api, reader, &id).await {
+                Ok(()) => true,
+                Err(Stop::Fail(Error::Failure(_))) => false,
+                Err(other) => return Err(other),
+            },
+        };
+        if sees {
+            out.insert(id);
+        }
+    }
+    Ok(out)
 }
 
 /// The catalogue's title of each book, in order (`catalog.book(id)?.title`).
