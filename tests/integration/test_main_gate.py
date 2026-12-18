@@ -35,20 +35,8 @@ set -eu
 [[ "$*" == 'run fixture -- '* ]]
 shift 3
 echo "$*" >>../commands
-case "${SIMULATE:-}" in
-  truncated) echo "BUILD SUCCESSFUL"; exit 0 ;;
-  retry*)
-    if [[ "$*" != *-Pkotlin.incremental=false* ]]; then
-      echo 'WordPerch Flutter checks passed'
-      echo 'Incremental compilation failed'
-      exit 1
-    fi
-    if [[ $SIMULATE == retry-empty ]]; then exit 0; fi ;;
-esac
+if [[ ${SIMULATE:-} == truncated ]]; then echo "BUILD SUCCESSFUL"; exit 0; fi
 exec "$@"
-""")
-        self.write("tools/dev/gradlew", """#!/usr/bin/env bash
-if [[ ${SIMULATE:-} != gradle-empty ]]; then echo 'BUILD SUCCESSFUL in 1s'; fi
 """)
         # The Rust checks and the conformance suite (tools/dev/rust-gate [conformance]).
         self.write("tools/dev/rust-gate", """#!/usr/bin/env bash
@@ -78,34 +66,43 @@ fi
         if relative.startswith("tools/"):
             path.chmod(0o755)
 
-    def verify(self, mode="", expected="PASS"):
-        self.git(self.source, "add", ".")
+    def commit(self):
+        self.git(self.source, "add", "--all", ".")
         self.git(self.source, "commit", "--quiet", "--allow-empty", "-m", "test: gate fixture")
-        revision = self.git(self.source, "rev-parse", "HEAD")
-        subprocess.run([ROOT / "tools/dev/main-gate", "--once", "fixture"], check=True,
-                       cwd=self.source, env=dict(self.env, SIMULATE=mode), timeout=20)
+        return self.git(self.source, "rev-parse", "HEAD")
+
+    def gate_once(self, mode=""):
+        return subprocess.run([ROOT / "tools/dev/main-gate", "--once", "fixture"], cwd=self.source,
+                              env=dict(self.env, SIMULATE=mode), timeout=20, capture_output=True, text=True)
+
+    def verify(self, mode="", expected="PASS"):
+        revision = self.commit()
+        self.gate_once(mode).check_returncode()
         line = (self.home / "main-gate.log").read_text().splitlines()[-1]
         self.assertEqual([expected, revision], line.split()[:2], mode)
 
-    def test_tracked_client_selects_checks_even_with_a_stale_builder(self):
-        legacy = "apps/web-kmp/build.gradle.kts"
-        self.write(legacy, "fixture")
+    def test_each_commit_runs_the_flutter_gate(self):
         self.verify()
-        (self.source / legacy).unlink()
-        self.verify()
-        # A builder might retain the old directory even on the next run.
-        stale = self.gate / legacy
+        # A builder might retain files from an older checkout; only tracked source selects the checks.
+        stale = self.gate / "apps/web-kmp/build.gradle.kts"
         stale.parent.mkdir(parents=True, exist_ok=True)
         stale.write_text("old checkout")
         self.verify()
-        self.assertEqual((self.home / "commands").read_text().splitlines(),
-                         ["tools/dev/gradlew --continue check :apps:web-kmp:verifyWebDistribution "
-                          ":apps:android:assembleDebug", "tools/dev/flutter-gate", "tools/dev/flutter-gate"])
+        self.assertEqual((self.home / "commands").read_text().splitlines(), ["tools/dev/flutter-gate"] * 2)
         # flutter-gate runs its checks as parallel lanes, so each run's steps come in any order.
         steps = (self.home / "steps").read_text().splitlines()
         run = sorted(["rust-conformance-build", "rust-check", "rust-ship", "review", "native", "reader",
                       "rust-conformance-run"])
         self.assertEqual([sorted(steps[:len(run)]), sorted(steps[len(run):])], [run, run])
+
+    def test_a_commit_without_the_flutter_checks_stops_the_gate(self):
+        (self.source / "apps/flutter/pubspec.lock").unlink()
+        self.commit()
+        result = self.gate_once()
+        self.assertEqual(1, result.returncode)
+        self.assertIn("no client checks available", result.stderr)
+        self.assertFalse((self.home / "main-gate.log").exists())
+        self.assertFalse((self.home / "commands").exists())
 
     def test_failed_or_missing_client_checks_cannot_reuse_gradle_success(self):
         for failure in ("truncated", "rust-check", "rust-conformance-run", "review", "reader", "native",
@@ -118,8 +115,8 @@ fi
         self.verify("missing-reader", "FAIL")
         self.verify("missing-native", "FAIL")
 
-    def test_retry_requires_fresh_evidence(self):
-        self.verify("retry")
-        self.verify("retry-empty", "FAIL")
-        self.assertEqual((self.home / "commands").read_text().splitlines(),
-                         ["tools/dev/flutter-gate", "tools/dev/flutter-gate -Pkotlin.incremental=false"] * 2)
+    def test_flutter_gate_takes_no_arguments(self):
+        result = subprocess.run([ROOT / "tools/dev/flutter-gate", "-Pkotlin.incremental=false"],
+                                capture_output=True, text=True, timeout=20)
+        self.assertEqual(2, result.returncode)
+        self.assertIn("usage: tools/dev/flutter-gate", result.stderr)

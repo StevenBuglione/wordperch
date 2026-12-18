@@ -14,10 +14,8 @@
 # Each lane's log is printed whole once every lane has finished, in that order, so the main gate's log reads as before.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-# main-gate retries with -Pkotlin.incremental=false after an incremental Kotlin failure. Only Gradle read it, and no
-# lane runs the root Gradle build any more, so it is accepted and has no effect.
-if (( $# > 1 )) || [[ $# == 1 && $1 != -Pkotlin.incremental=false ]]; then
-  echo "usage: tools/dev/flutter-gate [-Pkotlin.incremental=false]" >&2
+if (( $# )); then
+  echo "usage: tools/dev/flutter-gate" >&2
   exit 2
 fi
 export CI=true FLUTTER_SUPPRESS_ANALYTICS=true
