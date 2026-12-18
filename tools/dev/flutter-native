@@ -5,7 +5,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 target=${1:-}
 usage() {
   echo "Usage: $0 {android|tv-household} [armeabi-v7a|arm64-v8a|x86_64]" >&2
-  echo "       $0 emulator|emulator-upgrade|tv-preview|simulator|iphone" >&2
+  echo "       $0 emulator|emulator-release-id|tv-preview|simulator|iphone" >&2
   exit 2
 }
 abi= platform_target=
@@ -21,7 +21,7 @@ case "$target" in
         *) usage ;;
       esac
     fi ;;
-  emulator|emulator-upgrade|tv-preview|simulator|iphone) (( $# == 1 )) || usage ;;
+  emulator|emulator-release-id|tv-preview|simulator|iphone) (( $# == 1 )) || usage ;;
   *) usage ;;
 esac
 export FLUTTER_SUPPRESS_ANALYTICS=true COCOAPODS_DISABLE_STATS=true
@@ -53,7 +53,7 @@ if [[ $platform == android ]]; then
   # A concurrent detached job can own the Gradle process and stop it when
   # its unit finishes. Each temporary host must finish its own build.
   args+=(--no-android-gradle-daemon)
-  unset ORG_GRADLE_PROJECT_readerUpgradeTest ORG_GRADLE_PROJECT_wordperchAbi
+  unset ORG_GRADLE_PROJECT_wordperchReleasedId ORG_GRADLE_PROJECT_wordperchAbi
   if [[ $target == tv-household ]]; then
     # Apply the existing loopback-only network rule to this staged release only.
     # Leave every debug source and the account preview out of the release.
@@ -83,8 +83,8 @@ if {path.split("/")[1] for path in libs} != {abi} or not all(
 PY
     fi
   else
-    if [[ $target == emulator-upgrade ]]; then
-      export ORG_GRADLE_PROJECT_readerUpgradeTest=true
+    if [[ $target == emulator-release-id ]]; then
+      export ORG_GRADLE_PROJECT_wordperchReleasedId=true
     fi
     targets=android-x64
     # Same isolated application ID as the emulator. Include 32-bit Android TV.

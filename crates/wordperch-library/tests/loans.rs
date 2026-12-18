@@ -1,5 +1,5 @@
-//! Loans against the real schema, every migration applied in order. No route lends yet, so this is what checks loans
-//! until one does.
+//! Loans against the real schema, every migration applied in order: the store's rules underneath the loan routes
+//! (`POST /books/{id}/loans` and the renew and end routes), which the conformance suite checks over HTTP.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers fail the test the way a test would"

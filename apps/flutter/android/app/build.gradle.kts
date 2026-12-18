@@ -38,8 +38,9 @@ android {
 
     buildTypes {
         debug {
-            // In-place upgrade checks use a disposable installation and opt in explicitly.
-            if (!providers.gradleProperty("readerUpgradeTest").isPresent) {
+            // The phone emulator check (flutter-native emulator-release-id) runs a disposable debug build
+            // under the released application ID, and opts in explicitly.
+            if (!providers.gradleProperty("wordperchReleasedId").isPresent) {
                 applicationIdSuffix = ".preview"
             }
         }

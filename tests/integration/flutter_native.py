@@ -457,7 +457,7 @@ def signed_fixture(directory, target):
         prepare(directory, {"household": NATIVE / "tv-household/reader.apk"})
         return directory / "household.apk"
     # The phone check runs the debug build under the released application ID.
-    return NATIVE / "emulator-upgrade/reader.apk"
+    return NATIVE / "emulator-release-id/reader.apk"
 
 
 def run():

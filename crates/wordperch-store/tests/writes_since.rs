@@ -3,8 +3,8 @@
 //! restored server changed the same thing again, the newer value stays.
 //!
 //! The library is the synthetic two-reader one `continuity.rs` walks (`common/readers.rs`), built one migration at a
-//! time, and restored with `snapshot::restore` (`backup restore`). `tests/integration/writes_since.py` checks the
-//! same commands end to end.
+//! time, and restored with `snapshot::restore` (`backup restore`). `wordperch-server`'s `tests/commands.rs` runs the
+//! commands through the server binary.
 #![allow(
     clippy::unwrap_used,
     reason = "the shared helpers in common/ fail the test the way a test would"

@@ -8,7 +8,7 @@
 //! whose reader, book, edition or note the server doesn't have is skipped.
 //!
 //! Every statement, check, message and count runs in a fixed order. The file's format is fixed byte for byte but for
-//! `exportedAt`, so any build imports what another exported (`tests/integration/writes_since.py`).
+//! `exportedAt`, so any build imports what another exported.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap};

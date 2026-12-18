@@ -4,9 +4,8 @@ cd "$(dirname "$0")/.."
 case "${1:-}" in
     fixture-parity)
         # The reading-rule, book-format, OPDS, OpenUI, assistant, agent runtime and plugin vectors in Rust, with the PDF
-        # helper's pdfium recordings. The Kotlin server and shared core wrote the vectors and are retired (#270, M10):
-        # the files are frozen, and only the archived commit (tests/integration/kotlin_server_archive.py) can write
-        # them again. The synthetic corpora must be what tests/fixtures/formats.py and tests/fixtures/pdfs.py write.
+        # helper's pdfium recordings. The vector files are frozen: nothing in this tree writes them. The synthetic
+        # corpora must be what tests/fixtures/formats.py and tests/fixtures/pdfs.py write.
         python3 -I tests/fixtures/formats.py --check
         python3 -I tests/fixtures/pdfs.py --check
         exec tools/dev/cargo nextest run --package wordperch-domain --package wordperch-content --package wordperch-content-helper \
