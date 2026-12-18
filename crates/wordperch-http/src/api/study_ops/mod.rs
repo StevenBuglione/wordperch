@@ -12,7 +12,7 @@
 mod plan;
 mod settings;
 
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use axum::body::Body;
 use axum::extract::Request;
@@ -40,33 +40,27 @@ use super::support::{json, private};
 /// The tickets and drafts of this process (`studyOperations`, `studyCache`).
 #[derive(Debug, Default)]
 pub(super) struct State {
-    operations: OnceLock<Arc<Operations>>,
+    operations: Arc<Operations>,
     cache: Cache,
 }
 
 impl State {
-    fn operations(&self) -> Result<Arc<Operations>, Stop> {
-        if let Some(operations) = self.operations.get() {
-            return Ok(operations.clone());
-        }
-        let made = Arc::new(Operations::new()?);
-        Ok(self.operations.get_or_init(|| made).clone())
+    fn operations(&self) -> Arc<Operations> {
+        Arc::clone(&self.operations)
     }
 
     /// `clearStudyMemory`: the reader's tickets (for `book`, or all) end and their drafts go; the operations ended.
     pub(super) fn forget(&self, reader: &str, book: Option<&str>) -> Vec<String> {
         self.cache.forget(reader, book);
-        self.operations
-            .get()
-            .map_or_else(Vec::new, |o| o.invalidate(reader, book, None))
+        self.operations.invalidate(reader, book, None)
     }
 
     /// `forgetSessionStudy`: the work one reader session started ends with it, at sign-out.
     pub(super) fn forget_session(&self, reader: &str, token: &str) {
-        if let Some(operations) = self.operations.get() {
-            let session = operations.session(reader, false, &wordperch_crypto::tokens::verifier(token));
-            operations.invalidate(reader, None, Some(&session));
-        }
+        let session = self
+            .operations
+            .session(reader, false, &wordperch_crypto::tokens::verifier(token));
+        self.operations.invalidate(reader, None, Some(&session));
     }
 }
 
@@ -136,7 +130,8 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     // A ticket's state and cancel come here with Intelligence Kotlin's too, to be counted (see `Route::paired`).
-    if !api.config.intelligence.rust || api.config.local_model || super::ai::accounts_possible(api).await {
+    // Comparisons between models stay Kotlin's, so an operator who allows them keeps all of Study there.
+    if !api.config.intelligence.rust || api.config.local_model || api.config.intelligence.comparisons {
         return Err(call.back());
     }
     let json_refused = super::ai::ndjson_only(&call.parts);
@@ -212,7 +207,7 @@ async fn prepare(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -
         return Err(Stop::Fail(Error::Failure("invalid_question")));
     }
     let reader = signed_in(api, &call.parts, display).await?;
-    let operations = api.study.operations()?;
+    let operations = api.study.operations();
     let planned = plan::plan(api, &reader, &book, &input, &operations).await?;
     let prepared = operations.prepare(
         &reader.grant.id,
@@ -232,7 +227,7 @@ async fn status(api: &Arc<Api>, parts: &Parts, id: String, display: bool, cancel
     }
     let token = token(api, parts, display).await?;
     let reader = act(api, token, display, false, |_, g, _| Ok(g.clone())).await?;
-    let operations = api.study.operations()?;
+    let operations = api.study.operations();
     let mine = operations.session(&reader.id, reader.display, &reader.digest);
     let ticket = operations.lookup(&reader.id, &mine, &id, None, None, now())?;
     Ok(full(&ticket.ok_or_else(stale)?.status(cancel)))
@@ -250,7 +245,7 @@ async fn ticket(
         return Err(stale());
     }
     let reader = signed_in(api, parts, display).await?;
-    let operations = api.study.operations()?;
+    let operations = api.study.operations();
     let found = operations.lookup(
         &reader.grant.id,
         &session(&operations, &reader),
@@ -271,7 +266,7 @@ async fn save(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> R
         return Err(stale());
     }
     let reader = signed_in(api, &call.parts, display).await?;
-    let operations = api.study.operations()?;
+    let operations = api.study.operations();
     let mine = session(&operations, &reader);
     let found = operations.lookup(
         &reader.grant.id,
@@ -290,6 +285,9 @@ async fn save(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> R
                 store.write(|tx| {
                     let at = now();
                     plan::require_current(tx, &reader, at)?;
+                    if let Some(account) = &ticket.account {
+                        wordperch_intelligence::gate::check(tx, &reader.grant.id, &book, &account.choice)?;
+                    }
                     let edition = wordperch_library::notes::edition_for(tx, &reader.grant.id, &book)?;
                     if edition.as_deref() != Some(ticket.edition.as_str()) {
                         return Err(Error::Failure(STALE));
@@ -331,7 +329,7 @@ async fn restore(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -
         return Err(stale());
     }
     let page = plan::recheck(api, &reader, &ticket, page, false).await?;
-    let operations = api.study.operations()?;
+    let operations = api.study.operations();
     let again = plan::plan(api, &reader, &book, &ticket.request, &operations).await?;
     if again.proof != ticket.proof {
         return Err(stale());
@@ -345,23 +343,26 @@ async fn run(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Re
     let input: Run = private_request(api, call, 512).await?;
     let (reader, ticket) = ticket(api, &call.parts, &book, &input, display).await?;
     ticket.confirm(input.confirmation.as_deref(), now())?;
-    let operations = api.study.operations()?;
+    let operations = api.study.operations();
     let planned = plan::plan(api, &reader, &book, &ticket.request, &operations).await?;
-    ticket.check_plan(&planned.proof, false, now())?;
+    ticket.check_plan(&planned.proof, planned.dispatch, now())?;
     let first = StudyPage {
         preparing: true,
         ..StudyPage::of(&ticket.request.mode)
     };
     let api = api.clone();
-    Ok(stream(
+    let mut reply = stream(
         first,
         Some(Box::pin(async move {
             plan::execute(&api, &reader, &book, ticket, planned).await
         })),
-    ))
+    );
+    // Kotlin's route makes the reply private, and so does its `studyResponse`: the headers come twice.
+    private(reply.headers_mut());
+    Ok(reply)
 }
 
-/// `POST /books/{id}/study` and its TV twin: the page, built before anything is sent.
+/// `POST /books/{id}/study` and its TV twin: the page, or the preview and then the page the reader's account wrote.
 async fn study(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
     permitted(api, &call.parts, |p| p.intelligence).await?;
     if !trusted(api, &call.parts) {
@@ -373,10 +374,19 @@ async fn study(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> 
     if input.compare_to.is_some() {
         return Err(stale());
     }
-    let operations = api.study.operations()?;
+    let operations = api.study.operations();
     let planned = plan::plan(api, &reader, &book, &input, &operations).await?;
-    let page = plan::start(api, &reader, &book, &planned, None).await?;
-    Ok(stream(page, None))
+    if !planned.dispatch {
+        let page = plan::start(api, &reader, &book, &planned, None).await?;
+        return Ok(stream(page, None));
+    }
+    let (api, first) = (api.clone(), planned.preview.clone());
+    Ok(stream(
+        first,
+        Some(Box::pin(async move {
+            plan::start(&api, &reader, &book, &planned, None).await
+        })),
+    ))
 }
 
 /// The work a stream's last line waits for.

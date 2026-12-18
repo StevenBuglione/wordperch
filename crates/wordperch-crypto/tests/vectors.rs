@@ -600,21 +600,6 @@ fn rust_rotation(vectors: &Value) -> Value {
 }
 
 #[test]
-fn study_seals_match_kotlins() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/crypto/agents.json");
-    let vectors: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
-    let hex = text(&vectors, "sealKey");
-    let key: Vec<u8> = (0..hex.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
-        .collect();
-    let seals = entries(&vectors, "seals");
-    assert_ne!(seals.len(), 0, "the vectors seal something");
-    for case in seals {
-        let fields: Vec<String> = serde_json::from_value(case["fields"].clone()).unwrap();
-        let signed = serde_json::to_string(&fields).unwrap();
-        assert_eq!(signed, text(case, "signed"));
-        assert_eq!(tokens::study_seal(&key, &signed), text(case, "seal"));
-    }
-    assert!(tokens::same(b"token", b"token") && !tokens::same(b"token", b"toke"));
+fn secrets_compare_whole() {
+    assert!(tokens::same(b"token", b"token") && !tokens::same(b"token", b"toke") && !tokens::same(b"token", b"tokem"));
 }

@@ -121,6 +121,8 @@ pub struct Intelligence {
     pub rust: bool,
     /// `WORDPERCH_AI_PROVIDERS` names a provider: readers may have AI accounts, whose routes stay Kotlin's (S6).
     pub ai_providers: bool,
+    /// `WORDPERCH_MODEL_COMPARISON=true`: readers may compare two models' study answers, which Kotlin alone runs.
+    pub comparisons: bool,
 }
 
 /// The routes Rust answers, and what they share.

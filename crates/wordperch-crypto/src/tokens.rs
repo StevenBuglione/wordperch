@@ -84,15 +84,6 @@ pub fn webhook_signature(secret: &[u8], timestamp: &str, body: &str) -> String {
     to_hex(&mac.finalize().into_bytes())
 }
 
-/// A study seal (`StudyOperations.seal`): unpadded Base64url of the HMAC-SHA256, keyed with the process's random key,
-/// over `signed`, the sealed fields as a compact JSON array.
-pub fn study_seal(key: &[u8], signed: &str) -> String {
-    let mut mac =
-        hmac::Hmac::<Sha256>::new_from_slice(key).unwrap_or_else(|_| unreachable!("HMAC takes a key of any length"));
-    mac.update(signed.as_bytes());
-    URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes())
-}
-
 /// Whether two secrets are the same, in time that doesn't depend on where they differ (`MessageDigest.isEqual`).
 pub fn same(a: &[u8], b: &[u8]) -> bool {
     bool::from(a.ct_eq(b))

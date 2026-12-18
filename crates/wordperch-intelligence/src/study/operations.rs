@@ -1,6 +1,7 @@
 //! `StudyOperations`: the short-lived tickets a prepared study request runs on. A ticket holds the request, the proof
 //! of what it was prepared from and its result; nothing supplied at run time replaces them. Tickets live in this
-//! process only, at most 512 at once and 64 per reader, for two minutes; seals use a key drawn when it starts.
+//! process only, at most 512 at once and 64 per reader, for two minutes. They are sealed with the key X-Ray's offers use
+//! ([`crate::assistant::offer::seal`]), drawn when the process starts, as Kotlin seals both with one `StudyOperations`.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -53,6 +54,8 @@ pub struct Account {
     pub choice: crate::gate::Choice,
     /// Who pays (`connections.payer`): `personal-credits`, `chatgpt-plan`, …
     pub payer: String,
+    /// The provider as the reader knows it (`connections.label`).
+    pub label: String,
 }
 
 /// `StudyPlan` as a ticket keeps it: never the work itself, which the caller holds for this request only.
@@ -152,34 +155,26 @@ pub struct Run {
 }
 
 /// The process's tickets (`StudyOperations`).
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Operations {
-    key: [u8; 32],
     entries: Mutex<HashMap<(String, String), Arc<Ticket>>>,
 }
 
 impl Operations {
-    /// Tickets sealed with a key drawn now.
-    pub fn new() -> Result<Self> {
-        let mut key = [0u8; 32];
-        getrandom::fill(&mut key).map_err(|_| Error::Internal("no randomness for the study key"))?;
-        Ok(Self {
-            key,
-            entries: Mutex::new(HashMap::new()),
-        })
-    }
-
-    /// `seal(fields)`: base64url without padding of HMAC-SHA256 over the fields as a JSON array.
+    /// `seal(fields)`: base64url without padding of HMAC-SHA256 over the fields as a JSON array, with this process's
+    /// key.
+    #[allow(
+        clippy::unused_self,
+        reason = "Kotlin's `studyOperations.seal`: one key for the process"
+    )]
     pub fn seal(&self, fields: &[&str]) -> String {
-        let signed = serde_json::to_string(fields).unwrap_or_default();
-        wordperch_crypto::tokens::study_seal(&self.key, &signed)
+        crate::assistant::offer::seal(fields)
     }
 
     /// The seal of a reader's session (`Grant.studySession()`): `reader` or `display`, and the session's verifier.
+    #[allow(clippy::unused_self, reason = "Kotlin's `studyOperations`: one key for the process")]
     pub fn session(&self, reader: &str, display: bool, digest: &[u8]) -> String {
-        use base64::Engine as _;
-        let verifier = base64::engine::general_purpose::STANDARD.encode(digest);
-        self.seal(&[reader, if display { "display" } else { "reader" }, &verifier])
+        crate::assistant::offer::session(reader, display, digest)
     }
 
     fn prune(entries: &mut HashMap<(String, String), Arc<Ticket>>, now: i64) {
@@ -504,7 +499,7 @@ impl Ticket {
         };
         if let Some(account) = self.account.as_ref().filter(|_| dispatch) {
             let route = &account.choice.route;
-            prepared.recipient.clone_from(&route.provider.label);
+            prepared.recipient.clone_from(&account.label);
             prepared.destination.clone_from(&route.recipient);
             prepared.billing.clone_from(&account.payer);
             prepared.model = Some(account.choice.model.clone());

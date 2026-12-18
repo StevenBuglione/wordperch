@@ -13,8 +13,10 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 use wordperch_accounts::Error;
 use wordperch_domain::intelligence::study::{StudyHistory, StudyPage, StudyRequest};
+use wordperch_intelligence::catalog::ModelOption;
 use wordperch_intelligence::gate::scripted::Scripted;
-use wordperch_intelligence::gate::{Call, Choice, Library, Route};
+use wordperch_intelligence::gate::{self, Call, Choice, Library, Route};
+use wordperch_intelligence::providers::task::{self, Draft, StudyItem, TaskRequest, TaskResult};
 use wordperch_intelligence::study::operations::{Operations, Plan, STALE, Save};
 use wordperch_intelligence::study::{model, settings, store as kept};
 use wordperch_intelligence::tasks::model::TaskProvider;
@@ -75,13 +77,13 @@ fn plan(proof: &str) -> Plan {
     }
 }
 
-fn stale<T: std::fmt::Debug>(result: Result<T, Error>) -> bool {
-    matches!(result, Err(Error::Failure(STALE)))
+fn stale<T>(result: Result<T, Error>) -> bool {
+    matches!(result.err(), Some(Error::Failure(STALE)))
 }
 
 #[tokio::test]
 async fn a_ticket_runs_once_and_others_wait_for_its_page() {
-    let ops = Operations::new().unwrap();
+    let ops = Operations::default();
     let prepared = ops.prepare("ann", "s1", "b1", &recap(), &plan("p"), 100).unwrap();
     let shown = prepared.wire(Mode::Full);
     assert_eq!(
@@ -148,7 +150,7 @@ async fn a_ticket_runs_once_and_others_wait_for_its_page() {
 
 #[tokio::test]
 async fn cancelled_expired_and_signed_out_tickets_end() {
-    let ops = Operations::new().unwrap();
+    let ops = Operations::default();
     ops.prepare("ann", "s1", "b1", &recap(), &plan("p"), 100).unwrap();
     let ticket = ops.lookup("ann", "s1", OP, None, None, 100).unwrap().unwrap();
     assert!(
@@ -191,7 +193,7 @@ async fn cancelled_expired_and_signed_out_tickets_end() {
 
 #[test]
 fn a_finished_round_keeps_its_grades_on_its_tickets() {
-    let ops = Operations::new().unwrap();
+    let ops = Operations::default();
     let quiz = StudyRequest {
         mode: "quiz".into(),
         ..recap()
@@ -212,10 +214,10 @@ fn a_finished_round_keeps_its_grades_on_its_tickets() {
     }));
     ops.finish_quiz("ann", "b1", "e1", &graded, 100);
     assert_eq!(ticket.final_grades(), Some(vec![true]));
-    assert_ne!(
+    assert_eq!(
         ops.seal(&["a"]),
-        Operations::new().unwrap().seal(&["a"]),
-        "each process seals with its own key"
+        wordperch_intelligence::assistant::offer::seal(&["a"]),
+        "tickets and X-Ray's offers share one key"
     );
     assert_eq!(ops.seal(&["a"]), ops.seal(&["a"]));
 }
@@ -313,11 +315,28 @@ fn a_paragraph_is_kept_once_as_a_note_or_a_card() {
 }
 
 #[test]
-fn settings_offer_only_the_passages_and_the_servers_choice() {
+fn settings_offer_the_passages_the_servers_choice_and_qualified_accounts() {
     let (_dir, store) = store();
+    let option = |id: &str, destination: &str, billing: &str, status: &str| ModelOption {
+        id: id.into(),
+        label: "synthetic/a".into(),
+        service: "Synthetic".into(),
+        destination: destination.into(),
+        tasks: ["ask", "explain", "quiz", "recap", "word", "xray"]
+            .map(String::from)
+            .to_vec(),
+        status: status.into(),
+        billing: billing.into(),
+    };
+    let none: &[ModelOption] = &[];
+    let models = [
+        option("account:openrouter", "openrouter", "personal-credits", "ready"),
+        option("account:claude", "anthropic", "claude-plan", "ready"),
+        option("account:codex", "openai", "chatgpt-plan", "needs_sign_in"),
+    ];
     store
         .write(|tx| {
-            let state = settings::state(tx, "ann", false, Some("b1"), 50)?;
+            let state = settings::state(tx, "ann", false, Some("b1"), &models, 50)?;
             let keys: Vec<&str> = state.as_object().unwrap().keys().map(String::as_str).collect();
             assert_eq!(
                 keys,
@@ -345,14 +364,15 @@ fn settings_offer_only_the_passages_and_the_servers_choice() {
                 tx,
                 "ann",
                 &change(0, json!({"defaultModel": "source", "tasks": {"quiz": "auto"}})),
+                none,
                 50,
             )?;
-            let shown = settings::state(tx, "ann", false, None, 50)?;
+            let shown = settings::state(tx, "ann", false, None, none, 50)?;
             assert_eq!(shown["revision"], 1);
             assert_eq!(shown["settings"]["defaultModel"], "source");
             assert_eq!(shown["settings"]["tasks"], json!({"quiz": "auto"}));
             let refused = |revision: i64, body: Value, code: &str| {
-                let result = settings::update(tx, "ann", &change(revision, body), 50);
+                let result = settings::update(tx, "ann", &change(revision, body), &models, 50);
                 assert!(matches!(result, Err(Error::Failure(c)) if c == code), "{code}");
             };
             refused(0, json!({}), "intelligence_conflict");
@@ -360,8 +380,25 @@ fn settings_offer_only_the_passages_and_the_servers_choice() {
             refused(1, json!({"localOnly": false}), "invalid_preferences");
             refused(1, json!({"tasks": {"summary": "auto"}}), "invalid_preferences");
             refused(1, json!({"favorites": ["auto"]}), "invalid_preferences");
-            settings::update(tx, "ann", &change(1, json!({"openRouterFreeAcceptedAt": 1})), 2_000_000_000)?;
-            let accepted = settings::state(tx, "ann", true, None, 80)?;
+            // An account is never the default, and only on a path qualified for the task while it is connected.
+            refused(1, json!({"defaultModel": "account:openrouter"}), "invalid_preferences");
+            refused(1, json!({"tasks": {"quiz": "account:claude"}}), "invalid_preferences");
+            refused(1, json!({"tasks": {"explain": "account:codex"}}), "invalid_preferences");
+            let chosen = json!({"tasks": {"quiz": "account:openrouter"}, "favorites": ["account:openrouter"]});
+            settings::update(tx, "ann", &change(1, chosen.clone()), &models, 50)?;
+            // A slot keeps an account that is gone, but it can't be copied to another task.
+            let kept = json!({"tasks": {"quiz": "account:openrouter"}, "favorites": ["account:openrouter"]});
+            settings::update(tx, "ann", &change(2, kept), none, 50)?;
+            let copied = json!({"tasks": {"quiz": "account:openrouter", "ask": "account:openrouter"}});
+            assert!(settings::update(tx, "ann", &change(3, copied), none, 50).is_err());
+            settings::update(
+                tx,
+                "ann",
+                &change(3, json!({"openRouterFreeAcceptedAt": 1})),
+                none,
+                2_000_000_000,
+            )?;
+            let accepted = settings::state(tx, "ann", true, None, &models[..1], 80)?;
             assert_eq!(
                 accepted["settings"]["openRouterFreeAcceptedAt"], 2_000_000_000_i64,
                 "the server's time, not the device's"
@@ -369,6 +406,12 @@ fn settings_offer_only_the_passages_and_the_servers_choice() {
             assert_eq!(
                 (accepted["recent"].clone(), accepted["usage"].clone()),
                 (json!([]), Value::Null)
+            );
+            assert_eq!(
+                accepted["models"],
+                json!([{"id": "account:openrouter", "label": "synthetic/a", "service": "Synthetic",
+                        "destination": "openrouter", "tasks": ["ask", "explain", "quiz", "recap", "word", "xray"],
+                        "status": "ready", "billing": "personal-credits"}])
             );
             Ok::<_, Error>(())
         })
@@ -443,7 +486,7 @@ async fn a_model_writes_a_grounded_study_set_through_the_gate() {
     let draft = model::draft(&tasks, None, &Open, &provider, call(), &task, true)
         .await
         .unwrap();
-    assert!(!draft.items.is_empty());
+    assert_ne!(draft.items.len(), 0);
     assert_eq!(
         (draft.items[0].source, draft.items[0].answer.as_str()),
         (0, "Mara rose")
@@ -454,4 +497,68 @@ async fn a_model_writes_a_grounded_study_set_through_the_gate() {
     ));
     let off = model::draft(&tasks, None, &Open, &provider, call(), &task, false).await;
     assert!(off.is_err(), "a provider that may not run sends nothing");
+}
+
+/// A reader's account that writes one study item over the first passage once its receipt lets it send.
+struct Writing;
+
+impl gate::Account for Writing {
+    fn run<'a>(
+        &'a self,
+        _reader: &'a str,
+        request: TaskRequest,
+        receipt: &'a dyn gate::Receipt,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<TaskResult, Error>> + Send + 'a>> {
+        Box::pin(async move {
+            receipt.sending().await?;
+            let study = request.study.clone().unwrap();
+            assert_eq!((study.mode.as_str(), request.passages.len()), ("recap", 1));
+            let draft = task::check(
+                &request,
+                Draft::StudySet(vec![StudyItem {
+                    passage: 0,
+                    kind: "Recap".into(),
+                    point: "Mara wakes early.".into(),
+                    prompt: String::new(),
+                    quote: "Mara rose".into(),
+                }]),
+            )
+            .map_err(|_| Error::Failure(model::UNAVAILABLE))?;
+            Ok(TaskResult {
+                draft,
+                usage: gate::Usage::default(),
+            })
+        })
+    }
+}
+
+#[tokio::test]
+async fn an_account_writes_a_study_set_as_one_task_with_its_receipt() {
+    let (_dir, store) = store();
+    let tasks = Tasks::new(store.clone());
+    let sources = vec![
+        serde_json::from_value(json!({"chapter": 1, "href": "c1.xhtml", "start": 0, "end": 9, "quote": "Mara rose"}))
+            .unwrap(),
+    ];
+    let task = model::task_request("ann", &StudyRequest::default(), &sources, &[]);
+    let gated = gate::Gated {
+        tasks: &tasks,
+        current: None,
+        link: None,
+        library: &Open,
+        runs: true,
+    };
+    let draft = model::written(&gated, &Writing, call(), task.clone()).await.unwrap();
+    assert_eq!(draft.items.len(), 1);
+    assert_eq!(
+        (draft.items[0].source, draft.items[0].answer.as_str()),
+        (0, "Mara rose")
+    );
+    let state: String = store
+        .read(|db| Ok::<_, Error>(db.query_row("SELECT state FROM ai_operation WHERE id=?", [OP], |r| r.get(0))?))
+        .unwrap();
+    assert_eq!(state, "completed");
+    let gated = gate::Gated { runs: false, ..gated };
+    let refused = model::written(&gated, &Writing, call(), task).await;
+    assert!(refused.is_err(), "nothing is sent where this process runs no model");
 }

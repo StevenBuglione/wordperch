@@ -1,29 +1,43 @@
-//! `planStudy` where no model answers, and what runs a plan: `finish`'s commit, `recheckStudy` and a ticket's
-//! `execute`. With no model there is no draft, no cached draft and nothing to compare: every page is the passages'
-//! own, and only a quiz keeps anything (its round, in `reader_study`).
+//! `planStudy` and what runs a plan: `finish` (the reader's account asked, or a draft it wrote before, then the page
+//! committed), `recheckStudy` and a ticket's `execute`. This server runs no model of its own: a page is the passages'
+//! own unless the reader chose one of their accounts, which never falls back to the passages when it can't answer.
+//! Comparing two models stays Kotlin's.
 
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 
 use rusqlite::Connection;
 use wordperch_accounts::reader as accounts;
 use wordperch_accounts::{Error, Result, now};
 use wordperch_domain::intelligence::ask::study_sources;
-use wordperch_domain::intelligence::study::{StudyHistory, StudyPage, StudyRequest, StudySource, build_study_page};
+use wordperch_domain::intelligence::study::{
+    StudyDraft, StudyHistory, StudyPage, StudyRequest, StudySource, build_study_page,
+};
+use wordperch_intelligence::assistant::models::{self, Choice};
 use wordperch_intelligence::assistant::{self as intelligence, read_scope};
+use wordperch_intelligence::gate::{self, Gated};
+use wordperch_intelligence::study::cache::Cache;
 use wordperch_intelligence::study::operations::{self as operations, Operations, STALE, Ticket};
-use wordperch_intelligence::study::{compose, store as kept};
+use wordperch_intelligence::study::{compose, model, store as kept};
 use wordperch_intelligence::tasks::wire::{Mode, Wire};
 use wordperch_library::notes;
 
 use super::{Api, Stop, stale};
-use crate::api::book::with_book;
+use crate::api::book::{with_book, with_book_titled};
 use crate::api::catalog::Reader;
+use crate::api::running;
 
-/// What a request will answer with: Kotlin's `StudyPlan` without a model.
+/// What a request will answer with: Kotlin's `StudyPlan`.
 pub(super) struct Planned {
+    /// The first page: the preview, `preparing` while the reader's account writes.
     pub(super) preview: StudyPage,
     pub(super) edition: String,
     pub(super) proof: String,
+    /// Whether running it sends the passages to the reader's account (no draft of theirs is kept for it).
+    pub(super) dispatch: bool,
+    /// The reader's account that writes it, or `None` for the passages alone.
+    choice: Option<Choice>,
     /// The rest of `finish`, for a plan whose page is committed when it runs; `None` when the preview is the answer.
     work: Option<Work>,
 }
@@ -33,6 +47,14 @@ struct Work {
     input: StudyRequest,
     sources: Vec<StudySource>,
     history: StudyHistory,
+    /// The page without a model's writing.
+    page: StudyPage,
+    /// How far the reader had read (`reading.upTo`).
+    up_to: Option<i32>,
+    /// What a draft is kept under (`studyCache`'s key).
+    key: String,
+    /// The draft the account wrote for this before, if it is still kept.
+    cached: Option<StudyDraft>,
 }
 
 impl Planned {
@@ -42,11 +64,82 @@ impl Planned {
             preview: self.preview.clone(),
             edition: self.edition.clone(),
             proof: self.proof.clone(),
-            account: None,
-            dispatch: false,
+            account: self.choice.as_ref().map(|c| {
+                let declared = c.route.declaration();
+                operations::Account {
+                    choice: c.gate.clone(),
+                    payer: declared.payer.to_owned(),
+                    label: declared.label.to_owned(),
+                }
+            }),
+            dispatch: self.dispatch,
             comparison_allowed: false,
             cost: None,
         }
+    }
+}
+
+/// `validate(db, ticket)`: what a plan's page is checked against before the account is asked and when it is kept.
+#[derive(Clone)]
+struct Check {
+    reader: Reader,
+    book: String,
+    edition: String,
+    input: StudyRequest,
+    sources: Vec<StudySource>,
+    up_to: Option<i32>,
+    revision: i32,
+    choice: Option<gate::Choice>,
+    ticket: Option<Arc<Ticket>>,
+}
+
+impl Check {
+    /// Still signed in the same way and reading the same edition, the choice still standing, the passages still those
+    /// read, and a ticket's quiz not moved on. `live` checks the ticket too (its `publish` does when it keeps a page).
+    fn validate(&self, db: &Connection, live: bool) -> Result<()> {
+        if live && let Some(ticket) = &self.ticket {
+            ticket.ensure_live(now())?;
+        }
+        let id = &self.reader.grant.id;
+        current(db, &self.reader, &self.book, &self.edition)?;
+        if let Some(choice) = &self.choice {
+            gate::check(db, id, &self.book, choice)?;
+        }
+        let reading = read_scope(db, id, &self.edition, &self.book)?;
+        if reading.up_to != self.up_to || study_sources(&reading, &self.input.sources()) != self.sources {
+            return Err(Error::Failure("invalid_question"));
+        }
+        if self.ticket.is_some()
+            && self.input.mode == "quiz"
+            && kept::load(db, id, &self.book, &self.edition)?.revision != self.revision
+        {
+            return Err(Error::Failure(STALE));
+        }
+        Ok(())
+    }
+}
+
+/// The reader's library as the gate checks it for a study run: the book opened again, and [`Check::validate`].
+struct Studying {
+    api: Arc<Api>,
+    check: Check,
+}
+
+impl gate::Library for Studying {
+    fn book_title<'a>(
+        &'a self,
+        _reader: &'a str,
+        book: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<String>> + Send + 'a>> {
+        Box::pin(async move {
+            with_book_titled(&self.api, &self.check.reader, book)
+                .await
+                .map_err(running::error)
+        })
+    }
+
+    fn evidence(&self, db: &Connection) -> Result<()> {
+        self.check.validate(db, true)
     }
 }
 
@@ -132,11 +225,13 @@ fn immediate(
         preview: page,
         edition: edition.to_owned(),
         proof,
+        dispatch: false,
+        choice: None,
         work: None,
     }
 }
 
-/// `planStudy` with no model: the page the request answers with, or what it is refused with.
+/// `planStudy`: the page the request answers with, or what it is refused with.
 pub(super) async fn plan(
     api: &Arc<Api>,
     reader: &Reader,
@@ -162,6 +257,8 @@ pub(super) async fn plan(
             preview: StudyPage::of("progress"),
             edition: String::new(),
             proof: String::new(),
+            dispatch: false,
+            choice: None,
             work: None,
         });
     }
@@ -304,31 +401,64 @@ async fn plan_page(
     if wordperch_domain::intelligence::study::source_only_question(input, &sources).is_some() {
         return Ok(immediate(operations, reader, book, edition, input, preview));
     }
-    let (r, mode, choice) = (reader.clone(), input.mode.clone(), input.choice.clone());
-    api.db(move |store| {
-        store.read(|db| {
-            require_current(db, &r, now())?;
-            intelligence::no_model(db, &r.grant.id, &mode, choice.as_deref())
+    // `modelChoice`: the reader's account for the task, or the passages alone.
+    let routes = running::routes(api).await?;
+    let (r, b, mode, requested) = (
+        reader.clone(),
+        book.to_owned(),
+        input.mode.clone(),
+        input.choice.clone(),
+    );
+    let choice = api
+        .db(move |store| {
+            store.read(|db| {
+                require_current(db, &r, now())?;
+                models::resolve(db, &r.grant.id, &b, &mode, requested.as_deref(), &routes)
+            })
         })
-    })
-    .await?;
+        .await?;
+    let read = Read {
+        sources,
+        history,
+        up_to: reading.up_to,
+    };
     Ok(sealed(
-        operations, reader, book, edition, input, preview, sources, history,
+        operations,
+        &api.study.cache,
+        reader,
+        (book, edition),
+        input,
+        preview,
+        read,
+        choice,
     ))
 }
 
-/// The plan `finish` completes, sealed with everything it was made from (`key`, then `proof`).
+/// What the reader had read when a page was planned.
+struct Read {
+    sources: Vec<StudySource>,
+    history: StudyHistory,
+    up_to: Option<i32>,
+}
+
+/// The plan `finish` completes, sealed with everything it was made from (`key`, then `proof`), and the draft the
+/// reader's account wrote for exactly that before, if it is kept.
 #[allow(clippy::too_many_arguments, reason = "Kotlin's key seals each of them")]
 fn sealed(
     operations: &Operations,
+    cache: &Cache,
     reader: &Reader,
-    book: &str,
-    edition: &str,
+    (book, edition): (&str, &str),
     input: &StudyRequest,
     preview: StudyPage,
-    sources: Vec<StudySource>,
-    history: StudyHistory,
+    read: Read,
+    choice: Option<Choice>,
 ) -> Planned {
+    let Read {
+        sources,
+        history,
+        up_to,
+    } = read;
     let quiz = input.mode == "quiz";
     let bare = StudyRequest {
         operation_id: None,
@@ -341,17 +471,23 @@ fn sealed(
     } else {
         String::new()
     };
-    let up_to = preview.up_to.map_or_else(|| "null".to_owned(), |u| u.to_string());
+    let reach = up_to.map_or_else(|| "null".to_owned(), |u| u.to_string());
+    let profile = choice.as_ref().map_or_default(Choice::profile);
+    let generation = choice.as_ref().map_or_default(|c| c.model().to_owned());
+    let revisions = choice.as_ref().map_or_else(
+        || ("null".to_owned(), "null".to_owned()),
+        |c| (c.gate.preferences.to_string(), c.gate.book.to_string()),
+    );
     let key = operations.seal(&[
         "study-v1",
         &reader.grant.id,
         book,
         edition,
-        "",
-        "",
-        "null",
-        "null",
-        &up_to,
+        &profile,
+        &generation,
+        &revisions.0,
+        &revisions.1,
+        &reach,
         &encoded(&bare),
         &sources_json,
         &weak,
@@ -367,19 +503,40 @@ fn sealed(
         input.operation_id.as_deref().unwrap_or_default(),
         input.compare_to.as_deref().unwrap_or_default(),
     ]);
+    let cached = if choice.is_none() || input.restart {
+        None
+    } else {
+        cache.get(&key)
+    };
+    let dispatch = cached.is_none() && choice.is_some();
+    let first = if dispatch {
+        StudyPage {
+            preparing: true,
+            questions: Vec::new(),
+            ..preview.clone()
+        }
+    } else {
+        preview.clone()
+    };
     Planned {
-        preview,
+        preview: first,
         edition: edition.to_owned(),
         proof,
+        dispatch,
+        choice,
         work: Some(Work {
             input: input.clone(),
             sources,
             history,
+            page: preview,
+            up_to,
+            key,
+            cached,
         }),
     }
 }
 
-/// `plan.start(ticket)` with no model: the preview, or `finish`'s committed page.
+/// `plan.start(ticket)`'s `finish`: the preview, or the page the reader's account wrote (or wrote before), committed.
 pub(super) async fn start(
     api: &Arc<Api>,
     reader: &Reader,
@@ -390,49 +547,137 @@ pub(super) async fn start(
     let Some(work) = &planned.work else {
         return Ok(planned.preview.clone());
     };
-    let (r, b, e) = (reader.clone(), book.to_owned(), planned.edition.clone());
-    let (page, input, sources, history) = (
-        planned.preview.clone(),
-        work.input.clone(),
-        work.sources.clone(),
-        work.history.clone(),
+    let check = Check {
+        reader: reader.clone(),
+        book: book.to_owned(),
+        edition: planned.edition.clone(),
+        input: work.input.clone(),
+        sources: work.sources.clone(),
+        up_to: work.up_to,
+        revision: work.history.revision,
+        choice: planned.choice.as_ref().map(|c| c.gate.clone()),
+        ticket,
+    };
+    let draft = match (&work.cached, &planned.choice) {
+        (Some(cached), _) => Some(cached.clone()),
+        // A reader's own account never falls back to the passages alone: they see why it didn't run (#191).
+        (None, Some(choice)) => Some(written(api, &check, work, choice).await?),
+        (None, None) => None,
+    };
+    let ready = draft.as_ref().map_or_else(
+        || work.page.clone(),
+        |draft| {
+            let summary = work.history.summary();
+            build_study_page(
+                &work.input,
+                work.up_to,
+                &work.sources,
+                Some(draft),
+                &summary,
+                work.history.record.complete,
+                compose,
+            )
+        },
     );
-    Ok(api
+    let accepted = ready.blocks.iter().any(|b| b.ai) || ready.questions.iter().any(|q| q.ai);
+    let page = StudyPage {
+        cached: work.cached.is_some(),
+        ..ready
+    };
+    if planned.choice.is_some() {
+        with_book(api, reader, book).await?;
+    }
+    let fresh = planned.choice.is_some() && work.cached.is_none();
+    // Read before `publish` takes the ticket's lock, which its commit runs under.
+    let dispatched = check.ticket.as_ref().is_some_and(|t| t.dispatched());
+    let history = work.history.clone();
+    let published = api
         .db(move |store| {
             // A ticket's `publish` checks it is still live, under its lock, before committing.
             let commit = || {
                 store.write(|tx| {
-                    current(tx, &r, &b, &e)?;
-                    commit(tx, &r.grant.id, &b, &e, page.clone(), &input, &sources, &history)
+                    check.validate(tx, false)?;
+                    commit(tx, &check, page.clone(), &history, |tx, reach| {
+                        let (id, at) = (&check.reader.grant.id, now());
+                        if dispatched && let Some(operation) = &check.input.operation_id {
+                            gate::settle(tx, id, operation, if accepted { "completed" } else { "sources" }, at)?;
+                        }
+                        if fresh {
+                            let asked = match check.input.mode.as_str() {
+                                "quiz" => "Quiz me",
+                                "explain" => "Explain a highlight",
+                                _ => "Recap my reading",
+                            };
+                            intelligence::record_ask(tx, id, &check.book, asked, check.input.chapter.or(reach), at)?;
+                        }
+                        Ok(())
+                    })
                 })
             };
-            match &ticket {
+            match &check.ticket {
                 None => commit(),
                 Some(ticket) => ticket.publish(now(), commit),
             }
         })
-        .await?)
+        .await?;
+    if accepted && let Some(draft) = draft {
+        api.study.cache.put(&work.key, &reader.grant.id, book, draft);
+    }
+    Ok(published)
 }
 
-/// `finish`'s `commit`: the page checked against what the reader may read now; a quiz's new round kept, unless
-/// another device moved the quiz on meanwhile.
-#[allow(clippy::too_many_arguments, reason = "the plan's parts, each checked")]
+/// `ContractTasks.study` run on the reader's account, as one task through the gate.
+async fn written(api: &Arc<Api>, check: &Check, work: &Work, choice: &Choice) -> std::result::Result<StudyDraft, Stop> {
+    let tasks = running::tasks(api)?;
+    let library = Studying {
+        api: api.clone(),
+        check: check.clone(),
+    };
+    let gated = Gated {
+        tasks: &tasks,
+        current: None,
+        link: None,
+        library: &library,
+        runs: running::RUNS,
+    };
+    let reader = &check.reader.grant.id;
+    let task = model::task_request(reader, &work.input, &work.sources, &work.history.record.weak);
+    let call = gate::Call {
+        reader: reader.clone(),
+        book: check.book.clone(),
+        task: work.input.mode.clone(),
+        choice: choice.gate.clone(),
+        operation: work.input.operation_id.clone(),
+        title: None,
+        compares: None,
+    };
+    let written = model::written(&gated, choice.route.as_ref(), call, task).await;
+    if written.is_ok()
+        && let Some(ticket) = &check.ticket
+    {
+        // Its receipt was written as it was sent.
+        ticket.dispatch_now();
+    }
+    Ok(written?)
+}
+
+/// `finish`'s `commit`: the page checked against what the reader may read now, then `kept` (the receipt and the Ask
+/// history, given how far the reader had read); a quiz's new round kept, unless another device moved the quiz on.
 fn commit(
     tx: &Connection,
-    reader: &str,
-    book: &str,
-    edition: &str,
+    check: &Check,
     page: StudyPage,
-    input: &StudyRequest,
-    sources: &[StudySource],
     history: &StudyHistory,
+    kept: impl FnOnce(&Connection, Option<i32>) -> Result<()>,
 ) -> Result<StudyPage> {
+    let (reader, book, edition, input) = (&check.reader.grant.id, &check.book, &check.edition, &check.input);
     let now_reading = read_scope(tx, reader, edition, book)?;
     if !page.authorized(&now_reading)
-        || input.note_id.is_some() && study_sources(&now_reading, &input.sources()) != sources
+        || input.note_id.is_some() && study_sources(&now_reading, &input.sources()) != check.sources
     {
         return Err(Error::Failure("invalid_question"));
     }
+    kept(tx, check.up_to)?;
     if input.mode != "quiz" || page.questions.is_empty() {
         return Ok(page);
     }
@@ -531,7 +776,7 @@ fn rechecked(db: &Connection, reader: &Reader, ticket: &Ticket, page: StudyPage,
     }
 }
 
-/// `ticket.execute(plan, …)` with no model: the one request that runs the ticket commits its page; any other waits
+/// `ticket.execute(plan, …)`: the one request that runs the ticket commits its page; any other waits
 /// for that page and checks it again for itself.
 pub(super) async fn execute(
     api: &Arc<Api>,
@@ -540,7 +785,7 @@ pub(super) async fn execute(
     ticket: Arc<Ticket>,
     planned: Planned,
 ) -> std::result::Result<StudyPage, Stop> {
-    if !ticket.acquire(&planned.proof, false, now())? {
+    if !ticket.acquire(&planned.proof, planned.dispatch, now())? {
         let page = ticket.wait().await?;
         let page = recheck(api, reader, &ticket, page, false).await?;
         ticket.ensure_live(now())?;

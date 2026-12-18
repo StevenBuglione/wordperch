@@ -2,8 +2,8 @@
 //! sources as a study set, sent through the model-call gate and grounded in the passages before the page's own
 //! checks see it.
 //!
-//! The gate returns the model's reply as text; until it hands back drafts (the models lane connects `run_local` to
-//! `ReaderProviders::run`), the text is read here with OpenRouter's study-set format, as a provider's reply would be.
+//! A reader's account answers through [`gate::run_task`] and hands back a grounded study set ([`written`]). A plain
+//! provider's reply through [`gate::run_local`] is text, read here with OpenRouter's study-set format ([`draft`]).
 
 use std::sync::Arc;
 
@@ -11,9 +11,9 @@ use wordperch_accounts::{Error, Result};
 use wordperch_domain::intelligence::ask::StudySource;
 use wordperch_domain::intelligence::study::{StudyDraft, StudyLine, StudyRequest};
 
-use crate::gate::{self, Call, Library, Provider, Request};
+use crate::gate::{self, Account, Call, Gated, Library, Provider, Request};
 use crate::providers::formats::RouterFormat;
-use crate::providers::task::{self, Draft, StudySpec, TaskRequest};
+use crate::providers::task::{self, Draft, StudyItem, StudySpec, TaskRequest};
 use crate::tasks::store::{Handle, Tasks};
 
 /// What Study reports when its model can't answer (`"local_provider_unavailable"`).
@@ -38,18 +38,32 @@ pub fn study_draft(task: &TaskRequest, text: &str) -> Result<StudyDraft> {
         .and_then(|format| format.draft(text, ""))
         .ok_or(Error::Failure(UNAVAILABLE))?;
     match task::check(task, draft) {
-        Ok(Draft::StudySet(items)) => Ok(StudyDraft {
-            items: items
-                .into_iter()
-                .map(|item| StudyLine {
-                    source: usize::try_from(item.passage).unwrap_or(usize::MAX),
-                    component: item.kind,
-                    point: item.point,
-                    prompt: item.prompt,
-                    answer: item.quote,
-                })
-                .collect(),
-        }),
+        Ok(Draft::StudySet(items)) => Ok(lines(items)),
+        _ => Err(Error::Failure(UNAVAILABLE)),
+    }
+}
+
+/// `studyDraft(set)`.
+fn lines(items: Vec<StudyItem>) -> StudyDraft {
+    StudyDraft {
+        items: items
+            .into_iter()
+            .map(|item| StudyLine {
+                source: usize::try_from(item.passage).unwrap_or(usize::MAX),
+                component: item.kind,
+                point: item.point,
+                prompt: item.prompt,
+                answer: item.quote,
+            })
+            .collect(),
+    }
+}
+
+/// `ContractTasks.study` on the reader's own `account`, as one task through the gate: its grounded study set, or
+/// [`UNAVAILABLE`] for any other draft.
+pub async fn written(gated: &Gated<'_>, account: &dyn Account, call: Call, task: TaskRequest) -> Result<StudyDraft> {
+    match gate::run_task(gated, account, call, task, false).await?.draft {
+        Draft::StudySet(items) => Ok(lines(items)),
         _ => Err(Error::Failure(UNAVAILABLE)),
     }
 }

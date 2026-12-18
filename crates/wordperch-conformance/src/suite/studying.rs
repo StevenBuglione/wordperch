@@ -10,12 +10,14 @@ use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
 
+use super::ai_accounts::{begin, complete, key, owner_change};
 use super::annotations::{pair_tv, signed_out, untrusted};
 use super::{Context, Scenario, refused, text};
 use crate::client::{As, Reply};
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 const ACCOUNT: &str = "account:openrouter";
+const SETTINGS: &str = "/api/v2/me/intelligence";
 
 fn seeded(n: u8) -> String {
     format!("5eedd200-0000-4000-8000-0000000000{n:02}")
@@ -336,4 +338,103 @@ fn settings(cx: &Context<'_>) -> anyhow::Result<()> {
         "no model is set up: {state}"
     );
     Ok(())
+}
+
+/// Study with a reader's account (#268, M8 slice 7b), after the accounts' own scenarios: only stand-ins. The owner
+/// turns on readers' OpenRouter through OpenCode, the reader's key is checked against `tests/integration/router.py`,
+/// and the reader never accepts free models' terms, so every run stops at that refusal before anything is sent.
+pub(super) fn accounts() -> Vec<Scenario> {
+    vec![Scenario {
+        name: "Study with a reader's account stops before a model is asked",
+        run: with_account,
+    }]
+}
+
+/// The reader's settings with `tasks` changed, written over the revision they hold.
+fn tasks_set(cx: &Context<'_>, tasks: &Value, default: &str) -> anyhow::Result<Reply> {
+    let state = cx.client.get(cx.reader(), SETTINGS)?.expect(200)?;
+    let state = state.json()?;
+    let mut settings = state["settings"].clone();
+    settings["tasks"] = tasks.clone();
+    settings["defaultModel"] = json!(default);
+    cx.client.send(
+        Method::PATCH,
+        cx.reader(),
+        SETTINGS,
+        Some(&json!({"revision": state["revision"], "settings": settings})),
+        &[],
+    )
+}
+
+fn with_account(cx: &Context<'_>) -> anyhow::Result<()> {
+    let path = format!("/api/v2/books/{}/study", cx.book);
+    let base = format!("/api/v2/books/{}/intelligence", cx.book);
+    cx.pace("display-pairing", 2)?;
+    owner_change(cx, true)?;
+    // Signed out, the account is offered but not ready, and asking it stops there.
+    cx.client.get(cx.reader(), SETTINGS)?.expect(200)?;
+    refused(
+        &tasks_set(cx, &json!({"recap": ACCOUNT}), "auto")?,
+        422,
+        "invalid_preferences",
+    )?;
+    let signed_out_run = json!({"mode": "recap", "choice": ACCOUNT});
+    cx.client
+        .post_stream(cx.reader(), &path, &signed_out_run, 20)?
+        .expect(200)?;
+    let flow = begin(cx)?;
+    complete(cx, &flow, &key("5e"))?.expect(200)?;
+    let listed = cx.client.get(cx.reader(), SETTINGS)?.expect(200)?;
+    ensure!(
+        listed.json()?["models"].to_string().contains(ACCOUNT),
+        "{:?}",
+        listed.body
+    );
+    // Never the default; chosen for three tasks.
+    refused(&tasks_set(cx, &json!({}), ACCOUNT)?, 422, "invalid_preferences")?;
+    let chosen = json!({"recap": ACCOUNT, "quiz": ACCOUNT, "explain": ACCOUNT});
+    tasks_set(cx, &chosen, "auto")?.expect(200)?;
+    for body in [
+        json!({"mode": "recap"}),
+        json!({"mode": "recap", "choice": ACCOUNT, "depth": "deep"}),
+        json!({"mode": "quiz", "count": 3, "restart": true}),
+        json!({"mode": "recap", "choice": "source"}),
+    ] {
+        let reply = cx.client.post_stream(cx.reader(), &path, &body, 20)?.expect(200)?;
+        lines(&reply)?;
+    }
+    refused(
+        &cx.client.post(
+            cx.reader(),
+            &path,
+            &json!({"mode": "recap", "choice": "account:claude"}),
+        )?,
+        409,
+        "intelligence_account_required",
+    )?;
+    // A prepared request names the account and who pays, then stops when it runs.
+    let first = prepared(
+        cx,
+        cx.reader(),
+        &base,
+        &json!({"mode": "recap", "operationId": seeded(30)}),
+    )?;
+    ensure!(first["destination"] == "openrouter", "{first}");
+    let run = ran(cx, cx.reader(), &base, &first)?.expect(200)?;
+    ensure!(last(&run)?["mode"] == "error", "{:?}", run.body);
+    cx.client
+        .get(cx.reader(), &format!("/api/v2/intelligence/operations/{}", seeded(30)))?
+        .expect(200)?;
+    refused(
+        &cx.client.post(
+            cx.reader(),
+            &format!("{base}/restore"),
+            &json!({"operationId": seeded(30), "preparationId": first["preparationId"]}),
+        )?,
+        409,
+        "intelligence_conflict",
+    )?;
+    tasks_set(cx, &json!({}), "auto")?.expect(200)?;
+    cx.client.delete(cx.reader(), "/api/v2/me/ai/openrouter")?.expect(200)?;
+    owner_change(cx, false).context("turning readers' accounts off")
 }

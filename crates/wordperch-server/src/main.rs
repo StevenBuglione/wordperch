@@ -141,6 +141,7 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
                 Some(_) => bail!("WORDPERCH_RUST_INTELLIGENCE must be on or off"),
             },
             ai_providers: var("WORDPERCH_AI_PROVIDERS").is_some_and(|v| v.split(',').any(|p| !p.trim().is_empty())),
+            comparisons: var("WORDPERCH_MODEL_COMPARISON").as_deref() == Some("true"),
         },
         ai: wordperch_http::AiOptions::read(&raw),
     })

@@ -259,6 +259,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(agents::scenarios());
     all.extend(ai_accounts::scenarios());
     all.extend(ask_accounts::scenarios());
+    all.extend(studying::accounts());
     all.extend(voice::scenarios());
     all.extend(metadata::scenarios());
     all.extend(opds::scenarios());

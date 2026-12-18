@@ -16,11 +16,12 @@ case "${1:-}" in
             :services:server:test --tests wordperch.server.ReadingRuleVectorsTest --tests wordperch.server.FormatVectorsTest \
             --tests wordperch.server.OpdsVectorsTest --tests wordperch.server.OpenUiVectorsTest \
             --tests wordperch.server.AssistantVectorsTest --tests wordperch.server.SandboxVectorsTest \
-            --tests wordperch.server.AgentRuntimeVectorsTest --tests wordperch.server.AskVectorsTest
+            --tests wordperch.server.AgentRuntimeVectorsTest --tests wordperch.server.AskVectorsTest \
+            --tests wordperch.server.StudyVectorsTest
         exec tools/dev/cargo nextest run --package wordperch-domain --package wordperch-content --package wordperch-content-helper \
             --package wordperch-opds --package wordperch-openui --package wordperch-agents --package wordperch-http \
             --package wordperch-intelligence \
-            -E 'not package(wordperch-http) & not package(wordperch-intelligence) | test(/^api::opds::/) | binary(ask_vectors)'
+            -E 'not package(wordperch-http) & not package(wordperch-intelligence) | test(/^api::opds::/) | binary(ask_vectors) | binary(study_vectors)'
         ;;
     install)
         shift
