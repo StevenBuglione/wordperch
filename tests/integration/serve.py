@@ -315,10 +315,13 @@ def assistant_rows(state: Path):
         for n, who in ((10, reader), (11, reader), (12, "5eed6000-other-reader")):
             db.execute("INSERT INTO ask_history(id, principal_id, book_id, question, up_to, created_at)"
                        " VALUES(?, ?, ?, 'Who keeps the lantern?', 1, ?)", (ASSISTANT(n), who, book, now - 300 + n))
-        for n, finished in ((13, now - 280), (14, None)):
+        # 14 was abandoned long ago: both servers' first sweep, at start, marks it unknown. Started 290 s before
+        # seeding, it turned unknown about ten minutes into a run, on each server's own minute, and a usage list read
+        # inside that minute differed between them.
+        for n, started, finished in ((13, now - 290, now - 280), (14, now - 16 * 60, None)):
             db.execute("INSERT INTO ai_operation(principal_id, id, book_id, task, model, destination, state, started_at,"
                        " finished_at) VALUES(?, ?, ?, 'ask', 'removed', 'local', ?, ?, ?)",
-                       (reader, ASSISTANT(n), book, "completed" if finished else "started", now - 290, finished))
+                       (reader, ASSISTANT(n), book, "completed" if finished else "started", started, finished))
         session = db.execute("SELECT verifier FROM reader_session WHERE reader_id=? LIMIT 1", (reader,)).fetchone()
         if session:
             db.execute("INSERT INTO voice_bookmark_turn(id, owner_session, principal_id, book_id, edition_id,"
