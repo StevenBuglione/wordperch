@@ -14,6 +14,8 @@ build="$1"
 version="$(cat "$root/VERSION")"
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
 export FLUTTER_SUPPRESS_ANALYTICS=true COCOAPODS_DISABLE_STATS=true
+# CocoaPods stops without a UTF-8 locale, and the signing job that launchd starts on the Mac has none.
+export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 export PATH="$PATH:/opt/homebrew/bin"
 platform=ios
 cd "$root/apps/flutter"
