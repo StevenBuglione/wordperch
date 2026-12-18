@@ -1940,6 +1940,39 @@ The golden recording is only worth keeping if the Kotlin-vs-Rust comparison give
   | The same with `WORDPERCH_RUST_ROUTES=off`, before the pairing-row fix | 1 difference: the `ai_accounts` TV's pairing row kept on Kotlin only, which the pairing-row fix addresses |
   | `main` before this slice (S3d's lane) | 25 differences, all pairings' `X-RateLimit-Remaining`, Rust 3 lower from `ai_accounts` on |
 
+#### The integration harness on Rust (slice S7)
+
+Every disposable server the integration scripts start is now the Rust `wordperch` binary, which still runs the packaged Kotlin server as its child until slice S8. `WORDPERCH_TEST_SERVER=kotlin` runs the Kotlin server alone, for slice S9's archive rehearsal.
+
+- **The choice** (`tests/integration/servers.py`). `server_kind()` reads `WORDPERCH_TEST_SERVER`, `rust` by default. `rust_server()` is `WORDPERCH_RUST_SERVER` or `target/release/wordperch`. `installed_server()` and `packaged_server()` give a script the executable, or a release folder whose `bin/wordperch` runs Rust with `kotlin/` as its child, as the Preview's release does.
+- **Preparation.** `serve.py` and `intelligence_demo.fixture_server` prepare the install with the Rust binary: its `admin` commands, its migrations and its front door. Only when every server asked for is `kotlin` does Kotlin prepare it. `--server` defaults to `rust`, and `--pair kotlin,rust` still compares the two. `conformance.py`, `database_backup.py`, `kavita_contract.py --wordperch`, `offhost_restore.py` and `tools/dev/stack.py` follow the same choice. `fixture_server` serves the Flutter reader whatever `flutter=` says: the Compose reader it chose otherwise (`apps/web-kmp`) is retired.
+- **The image** (D10). `nix build .#wordperch-image` builds the server with `dockerTools.buildLayeredImage`: busybox, CA certificates, time zones, the service account 10001, owner-only state folders and the `WORDPERCH_*` defaults of `deploy/Dockerfile`. It is 96 MB compressed. `wordperch-image-kotlin-child` adds a headless JDK and `JAVA_HOME` for the child (435 MB), only for tests until S8. `tests/integration/server_image.py` loads it and adds this checkout's Kotlin server and Flutter reader, or with `--kind kotlin --revision R` an older Kotlin build and a stand-in reader. It prints a local tag for `portable_restore.py`, `flutter_container.py` and `upgrade_restore.py`. `upgrade_restore.py --build` makes both of its images itself: Kotlin from before the newest migration, then the candidate.
+- **Fixed in Rust.** Each is now the same as Kotlin:
+  - The indexed shelf pages by `WORDPERCH_CATALOG_PAGE_SIZE`, as Kotlin's `Library` does. It always used 30, so a smaller page had no `nextCursor`.
+  - A Kavita certificate for another name is `upstream_tls_error`. It was `upstream_unavailable`, because `io::Error::source()` skips the rustls error that reqwest wraps.
+- **Fixed in the harness.** Each of these failed on both servers:
+  - `stack.py` unblocks SIGINT and SIGTERM for the server it starts. A blocked mask survives exec: the JVM unblocks its own signals, but the Rust server never saw the terminate and was left running. It also approves the plugin awaiting approval, not the JAR the Rust host lists as failed.
+  - `flutter_kavita`, `flutter_notebook`, `note_suggestions`, `flutter_queues`, `study_home` and `intelligence_demo` had drifted from the Flutter client or the schema.
+- **Running them.** Use Playwright's browsers from Nix, a JDK 17, `openssl`, and `flutter pub get` in `apps/flutter` for `flutter_contract`'s Dart probe. `offhost_restore.py local` runs Kavita's .NET program outside its image. On NixOS that needs `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`, as no libicu is found.
+- **Results**, with the Rust server built by `rust-gate conformance-build`. "Kotlin" is the reference run of the same scripts with `WORDPERCH_TEST_SERVER=kotlin`, trimmed to the browser checks once the owner cut verification (addendum).
+
+  | Scripts | Rust | Kotlin |
+  | --- | --- | --- |
+  | 47 Flutter browser scripts (`flutter_accounts` … `flutter_voice`, with `flutter_contract` and `flutter_kavita`), `intelligence_demo`, `database_backup`, `note_suggestions --flutter` | Pass. `flutter_pages` and `flutter_owner` needed a second run under load | Run once, before the harness fixes: the same failures, plus `flutter_saved` and `flutter_owner`, which pass on Rust and were lost to a response-body race and a timeout |
+  | `study_home` | Fails: Home's "Saved explanation" target is 31.6 px tall at 874×402, under the script's 44 px. This is in the Flutter UI | The same |
+  | `kavita_contract --wordperch --flutter`, `--subpath`, `--private-ca`, `--same-origin-replacement` | Pass, after the two Rust fixes | Not rerun |
+  | `intelligence_frozen`, `notify_frozen`, `plugins_frozen`, `kotlin_reopen`, `writes_since` | Pass | Each covers both servers by design |
+  | `offhost_restore local --flutter`, `portable_restore` (Rust to Rust, Kotlin to Rust), `flutter_container`, `upgrade_restore --build` (Kotlin schema 83 to Rust 84) | Pass | Not rerun |
+  | `rust-gate conformance` (`--oidc`, fresh pair), rebased on S2b and S3d | `kotlin-1` and `rust-2`: 5,006 exchanges, 0 differences, 0 contract problems; fresh: 28, 0, 0 | |
+  | `tools/dev/rust-gate check`, rebased on S2b and S3d | Pass in 343 s: 1,044 tests | |
+
+  These are skipped, with the reason:
+  - **Retired Compose reader.** `admin_libraries`, `block_seams`, `escape_back`, `notebook_offline`, `note_proposal`, `player_flow`, `review_profiles`, `study_narration`, `tab_history`, `two_devices`, `web_text_selection` and `motion_preferences` drive the DOM of `apps/web-kmp`. They time out on the Flutter reader with either server and need a Flutter port.
+  - **The shipping Compose web build.** `flutter_home`, `flutter_motion`, `flutter_shell_update` and `flutter_firefox` need it built at the shipping revision. That build downloads its Node toolchain.
+  - **Hardware or a second host.** `android_emulator`, `flutter_android_*`, `flutter_apple`, `flutter_bravia*`, `flutter_iphone`, `flutter_native`, `flutter_safari`, `flutter_tv_update` and `offhost_restore rehearse`.
+  - **Preview or live providers.** `preview_checks`, `local_enrichment_batch`, `local_study_prompt` and `intelligence_demo --compare`.
+  - **No WordPerch server.** Libraries and tools, the Playground and Kavita-only checks, and the `test_*.py` unit tests.
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone ran migrations. Since M10 slice S1 Rust runs them and writes Flyway's history as Flyway does, so the Kotlin server can still reopen the database (`tests/integration/kotlin_reopen.py`).
 
 | Milestone | Scope |
