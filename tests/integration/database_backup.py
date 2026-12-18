@@ -1,10 +1,8 @@
 """Exercise installed backup commands against isolated WordPerch state, and backups the owner starts in Admin → Jobs.
 
-The commands and backup jobs run on the server WORDPERCH_TEST_SERVER names (rust, the default since M10 slice S7: the
-front door at WORDPERCH_RUST_SERVER, which runs the `admin` and `backup` commands itself since M10 slice S2a and backups
-itself, #267; or kotlin, the archived Kotlin server, which kotlin_server_archive.py builds from its last commit on
-first use). Each backup must verify and restore with the installed commands, and each server's commands restore what
-the other's wrote, with the same answers and refusals, so a rollback either way keeps its backups.
+The commands and backup jobs run on the server at WORDPERCH_RUST_SERVER (default target/release/wordperch), which runs
+the `admin` and `backup` commands and backup jobs itself (#267). Each backup must verify and restore with the installed
+commands, the restored state must start, and each refusal must exit 1 with its reason and write nothing.
 """
 import json
 from hashlib import sha256
@@ -20,15 +18,12 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from intelligence_demo import stop  # noqa: E402
 from kavita_contract import WordPerch  # noqa: E402
-from servers import kotlin_server, server_kind  # noqa: E402
+from servers import rust_server, server_kind  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-# The archived Kotlin server's commands, which must restore what Rust's wrote and the other way round.
-BIN = kotlin_server()
 KIND = server_kind()
-RUST = Path(os.environ.get("WORDPERCH_RUST_SERVER") or ROOT / "target/release/wordperch").resolve()
-# The installed commands: the front door's own on rust, Kotlin's otherwise.
-CLI = RUST if KIND == "rust" else BIN
+# The installed commands: the server's own.
+CLI = rust_server()
 # What a restore clears or rewrites (DatabaseBackup.restore): sessions, devices, the job queue and pending work.
 VOLATILE = {"admin_session", "bootstrap_challenge", "library_replacement_review", "shared_reading_receipt",
             "shared_reading", "voice_bookmark_turn", "display_command_receipt", "display_reader_session",
@@ -172,9 +167,7 @@ def jobs():
         command("admin", "init-key")
         claim = command("admin", "claim")
         fingerprint, original = synthetic_original(state, assets)
-        server = [BIN]
-        if kind == "rust":
-            server = [RUST]
+        server = [CLI]
         log = (directory / "server.log").open("w")
         process = subprocess.Popen(server, env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -210,79 +203,65 @@ def installed(binary: Path, state: Path, assets: Path, *args, expected=0, env=No
     return stream.strip().splitlines()[-1] if stream.strip() else ""
 
 
-def crossed():
-    """Each server's commands verify and restore what the other's wrote, and answer alike, so a rollback either way
-    (to the Kotlin server, or forward to Rust) keeps every backup."""
-    with TemporaryDirectory(prefix="wordperch-backup-crossed-") as temp:
+def round_trips():
+    """Each kind of backup verifies and restores with the same answer, into a state equal to the live one that starts
+    again."""
+    with TemporaryDirectory(prefix="wordperch-backup-round-trip-") as temp:
         directory = Path(temp)
-        for writer, reader in ((RUST, BIN), (BIN, RUST)):
-            name = "rust" if writer == RUST else "kotlin"
-            state, assets = directory / f"{name}-state", directory / f"{name}-assets"
-            installed(writer, state, assets, "admin", "claim")
-            with sqlite3.connect(state / "wordperch.sqlite3") as db:
-                db.execute("UPDATE installation SET owner='Fixture Owner' WHERE singleton=1")
-            fingerprint, original = synthetic_original(state, assets)
-            for create in ("create", "create-with-originals"):
-                snapshot = directory / f"{name}-{create}"
-                made = installed(writer, state, assets, "backup", create, snapshot)
-                # Byte for byte the same answer from both servers.
-                assert made == installed(reader, state, assets, "backup", "verify", snapshot)
-                assert made == installed(writer, state, assets, "backup", "verify", snapshot)
-                target = directory / f"{name}-{create}-restored"
-                assert made == installed(reader, state, assets, "backup", "restore", snapshot, target)
-                if create == "create-with-originals":
-                    assert json.loads(made)["originals"] == [{"sha256": fingerprint, "bytes": len(original)}]
-                    assert (target / "originals" / (fingerprint + ".epub")).read_bytes() == original
-                with sqlite3.connect(state / "wordperch.sqlite3") as a, sqlite3.connect(target / "wordperch.sqlite3") as b:
-                    tables = [t for (t,) in a.execute("SELECT name FROM sqlite_schema WHERE type='table'")]
-                    for table in tables:
-                        if table not in VOLATILE and not table.startswith("sqlite_"):
-                            rows = [sorted(map(repr, db.execute(f'SELECT * FROM "{table}"'))) for db in (a, b)]
-                            assert rows[0] == rows[1], f"{table} differs after {name}'s {create} restored"
-                # The restored state starts on either server.
-                for binary in (reader, writer):
-                    assert len(installed(binary, target, directory / "restored-assets", "admin", "recover")) == 43
-            print(f"The {'Kotlin' if reader == BIN else 'Rust'} commands verified and restored {name}'s backups.")
+        state, assets = directory / "state", directory / "assets"
+        installed(CLI, state, assets, "admin", "claim")
+        with sqlite3.connect(state / "wordperch.sqlite3") as db:
+            db.execute("UPDATE installation SET owner='Fixture Owner' WHERE singleton=1")
+        fingerprint, original = synthetic_original(state, assets)
+        for create in ("create", "create-with-originals"):
+            snapshot = directory / create
+            made = installed(CLI, state, assets, "backup", create, snapshot)
+            assert made == installed(CLI, state, assets, "backup", "verify", snapshot)
+            target = directory / f"{create}-restored"
+            assert made == installed(CLI, state, assets, "backup", "restore", snapshot, target)
+            if create == "create-with-originals":
+                assert json.loads(made)["originals"] == [{"sha256": fingerprint, "bytes": len(original)}]
+                assert (target / "originals" / (fingerprint + ".epub")).read_bytes() == original
+            with sqlite3.connect(state / "wordperch.sqlite3") as a, sqlite3.connect(target / "wordperch.sqlite3") as b:
+                tables = [t for (t,) in a.execute("SELECT name FROM sqlite_schema WHERE type='table'")]
+                for table in tables:
+                    if table not in VOLATILE and not table.startswith("sqlite_"):
+                        rows = [sorted(map(repr, db.execute(f'SELECT * FROM "{table}"'))) for db in (a, b)]
+                        assert rows[0] == rows[1], f"{table} differs after the {create} backup restored"
+            # The restored state starts.
+            assert len(installed(CLI, target, directory / "restored-assets", "admin", "recover")) == 43
+        print("The installed commands verified and restored both kinds of backup.")
 
 
-def same_refusals():
-    """Both servers refuse the same command lines with the same reason and exit code, and print the same usage."""
+def refusals():
+    """Each command line the server must refuse exits 1 with its reason on stderr and nothing on stdout."""
     with TemporaryDirectory(prefix="wordperch-backup-refusals-") as temp:
-        directory = Path(temp)
-        answers = {}
-        for binary in (BIN, RUST):
-            root = directory / ("kotlin" if binary == BIN else "rust")
-            state, assets = root / "state", root / "assets"
-            root.mkdir()
-            seen = [installed(binary, state, assets, "backup", "unknown", root, expected=1),
-                    installed(binary, state, assets, "admin", "init-key", expected=1),
-                    installed(binary, state, assets, "admin", "recover", expected=1)]
-            installed(binary, state, assets, "admin", "claim")
-            with sqlite3.connect(state / "wordperch.sqlite3") as db:
-                db.execute("UPDATE installation SET owner='Fixture Owner' WHERE singleton=1")
-            seen.append(installed(binary, state, assets, "admin", "claim", expected=1))
-            installed(binary, state, assets, "backup", "create", root / "snapshot")
-            seen += [installed(binary, state, assets, "backup", "create", root / "snapshot", expected=1),
-                     installed(binary, state, assets, "backup", "restore", root / "snapshot", state, expected=1),
-                     installed(binary, state, assets, "backup", "verify", root / "nothing", expected=1)]
-            with (root / "snapshot" / "wordperch.sqlite3").open("ab") as file:
-                file.write(b"invalid fixture trailer")
-            seen.append(installed(binary, state, assets, "backup", "verify", root / "snapshot", expected=1))
-            key = root / "key"
-            assert installed(binary, state, assets, "admin", "init-key", env={"WORDPERCH_KEY_FILE": str(key)}) == ""
-            assert key.stat().st_mode & 0o777 == 0o600
-            seen.append(installed(binary, state, assets, "admin", "init-key", expected=1,
-                                  env={"WORDPERCH_KEY_FILE": str(key)}).replace(str(root), "<root>"))
-            answers[binary] = seen
-        assert answers[BIN] == answers[RUST], (answers[BIN], answers[RUST])
-        print(f"Both servers refused {len(answers[BIN])} command lines alike.")
+        root = Path(temp)
+        state, assets = root / "state", root / "assets"
+        seen = [installed(CLI, state, assets, "backup", "unknown", root, expected=1),
+                installed(CLI, state, assets, "admin", "init-key", expected=1),
+                installed(CLI, state, assets, "admin", "recover", expected=1)]
+        installed(CLI, state, assets, "admin", "claim")
+        with sqlite3.connect(state / "wordperch.sqlite3") as db:
+            db.execute("UPDATE installation SET owner='Fixture Owner' WHERE singleton=1")
+        seen.append(installed(CLI, state, assets, "admin", "claim", expected=1))
+        installed(CLI, state, assets, "backup", "create", root / "snapshot")
+        seen += [installed(CLI, state, assets, "backup", "create", root / "snapshot", expected=1),
+                 installed(CLI, state, assets, "backup", "restore", root / "snapshot", state, expected=1),
+                 installed(CLI, state, assets, "backup", "verify", root / "nothing", expected=1)]
+        with (root / "snapshot" / "wordperch.sqlite3").open("ab") as file:
+            file.write(b"invalid fixture trailer")
+        seen.append(installed(CLI, state, assets, "backup", "verify", root / "snapshot", expected=1))
+        key = root / "key"
+        assert installed(CLI, state, assets, "admin", "init-key", env={"WORDPERCH_KEY_FILE": str(key)}) == ""
+        assert key.stat().st_mode & 0o777 == 0o600
+        seen.append(installed(CLI, state, assets, "admin", "init-key", expected=1, env={"WORDPERCH_KEY_FILE": str(key)}))
+        assert all(seen), seen
+        print(f"The installed commands refused {len(seen)} command lines with their reasons.")
 
 
 if __name__ == "__main__":
-    if KIND == "rust":
-        assert RUST.is_file(), "Set WORDPERCH_RUST_SERVER to the Rust server, or build it (docs/contributing/rust.md)."
     run()
-    if KIND == "rust":
-        crossed()
-        same_refusals()
+    round_trips()
+    refusals()
     jobs()
