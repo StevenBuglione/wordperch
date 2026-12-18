@@ -901,6 +901,7 @@ No route moves in slice 0. It gives the later slices what they compare against a
   | `--compare kotlin,rust --oidc` with `WORDPERCH_RUST_INTELLIGENCE=on` | 3,977 exchanges, 0 differences, 0 contract problems; fresh pair 28 exchanges, 0 differences |
   | The same with it off | 3,977 exchanges, 0 differences, 0 contract problems; fresh pair 0 differences |
   | Kotlin child stopped with `SIGSTOP`, switch on | The front door listed `/me/ai`, began a sign-in, made a handoff, refused an unknown provider and signed the reader out, each at once |
+  | `tools/dev/rust-gate check` | Pass |
 
 #### AI tasks, conversations and the model menu (slice 7a)
 
