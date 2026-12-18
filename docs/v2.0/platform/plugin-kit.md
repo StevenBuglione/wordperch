@@ -23,7 +23,7 @@ The kit for JAR plugins is described [at the end](#the-java-plugin-kit-retired).
 | Validator | `tools/plugin-kit/check <plugin folder, plugin.json or package>…` | Runs `wordperch-plugin check` (`plugins/sdk/cli`). On a manifest: the server's rules (`Manifest::problems`) plus the kit's, which refuse unknown fields and name a JVM `main` plainly. On a package: everything the host refuses before running it (not a component, no manifest section or two, imports outside `wordperch:plugin/*`, a missing export). It names each problem in plain words and exits 1 on any. Advice, such as a missing author or a wildcard host, is printed but doesn't fail. |
 | Schema | `tools/plugin-kit/plugin.schema.json` | JSON Schema (2020-12) for `plugin.json`, plugin API 2: `api` is 2, `apiMinor` is optional (today's is 0), and `main` is gone. `crates/wordperch-plugins/tests/kit_schema.rs` keeps its patterns, permissions, event kinds, setting types, required fields and API version equal to the host's manifest rules; `plugins/sdk/cli/tests/schema.rs` keeps its fields equal to the SDK's. |
 | View schema | `tools/plugin-kit/view.schema.json` | JSON Schema for a plugin view's tree ([Plugin UI as data](plugin-ui.md)), unchanged by #269. `ViewSchemaTest` keeps its parts, fields and limits equal to `ViewNode`'s, and the SDK writes and checks trees as the server does. |
-| Samples | `plugins/samples-rs/hello-{library,provider,assistant}` | The JAR samples rewritten on the SDK (M9 slice 5), with the test-only contract components `hello-library-contract` and `hello-provider-contract`. |
+| Samples | `plugins/samples/hello-{library,provider,assistant}` | The JAR samples rewritten on the SDK (M9 slice 5), with the test-only contract components `hello-library-contract` and `hello-provider-contract`. |
 | Signing | `wordperch-plugin keygen` and `sign` | Make a registry key and sign a package, after checking it. The retired JDK cross-check, [`SignPluginPackage.java`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/tools/plugins/SignPluginPackage.java), used the same key files. See [Publishing a plugin](plugin-publishing.md). |
 
 ## Kinds and where they run today
@@ -91,7 +91,7 @@ the plugin:
 python3 -m unittest discover -s tests/integration -p test_plugin_kit.py   # tools/dev/rust-gate runs it too
 tools/dev/cargo test --manifest-path plugins/Cargo.toml --package wordperch-plugin-cli
 tools/dev/cargo nextest run --package wordperch-plugins --test kit_schema
-tools/plugin-kit/check plugins/samples-rs/hello-assistant plugins/samples-rs/hello-assistant/hello-assistant.wasm
+tools/plugin-kit/check plugins/samples/hello-assistant plugins/samples/hello-assistant/hello-assistant.wasm
 ```
 
 - `tests/integration/test_plugin_kit.py` scaffolds each kind and checks that every token is filled, that the crate
@@ -116,6 +116,6 @@ Everything runs locally on synthetic data: no registry, account, network or mode
 Before #269 the kit made Kotlin JAR plugins for plugin API 1: Gradle modules with a manifest at
 `META-INF/wordperch/plugin.json` naming a `main` class, each kind's contract suite (`LibraryProviderContract`,
 `ProviderContract`, `ReadingAssistantContract`) wired into `test`, and a Kotlin manifest check in `plugins/kit`. The
-JAR samples in `plugins/samples`, their guides and `plugins/kit` stay for the rollback to the Kotlin server and the
-twin comparisons until M10 removes them. Kotlin's plugin host loads only JARs, and the Rust host lists a leftover JAR
-as failed: "Built for the Java plugin system. Install its WebAssembly version."
+JAR samples, their guides and `plugins/kit` left with the Kotlin server in M10 and are in the
+[archive](https://github.com/StevenBuglione/wordperch/tree/337dcb69a751f28594397e3bdcaa7b81f43d4de7/plugins). Kotlin's
+plugin host loaded only JARs, and the Rust host lists a leftover JAR as failed: "Built for the Java plugin system. Install its WebAssembly version."

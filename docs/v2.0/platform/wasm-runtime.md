@@ -9,7 +9,7 @@
 > [Plugins (M9)](rust-server.md#plugins-m9) slices). Plugin authors build on the `wordperch-plugin` SDK with the
 > [plugin kit](plugin-kit.md) and publish as [Publishing a plugin](plugin-publishing.md) says. Decisions 1 and 2 below
 > gave way to that: the host is not Chicory, and packages are components, not core modules with a JSON ABI. The spike's
-> guest lives on as `plugins/samples-rs/hello-library-contract`, on typed WIT records. The Chicory spike
+> guest lives on as `plugins/samples/hello-library-contract`, on typed WIT records. The Chicory spike
 > (`plugins/wasm-samples`, `PluginHost.Options.wasmPlugins`) was deleted in M10 with the plugin host; it is in the
 > [archive](https://github.com/StevenBuglione/wordperch/tree/337dcb69a751f28594397e3bdcaa7b81f43d4de7/plugins/wasm-samples). The rest of this record is the spike as it was.
 

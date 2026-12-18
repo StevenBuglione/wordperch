@@ -24,7 +24,7 @@ starts and logs one line. Say so plainly; never promise an owner more than the s
 
 The provider itself is a component of the test-only `library-plugin` world in `plugins/wit/library-provider.wit`: the
 library contract's 15 operations as typed WIT records, over three imports (the library service, reading a book file it
-handed over, and the reader's sink). `plugins/samples-rs/hello-library-contract` implements it and is the one to copy.
+handed over, and the reader's sink). `plugins/samples/hello-library-contract` implements it and is the one to copy.
 It can't link the SDK, because a component carries the worlds of every crate it links. The library contract kit runs it
 the way it runs Kavita.
 

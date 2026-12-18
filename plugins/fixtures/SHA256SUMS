@@ -9,8 +9,8 @@ a4949c8bf159e127a17c13cf4b455e2daa579b1409c620c3419e6beb2934e194  host-lab/host-
 ff9d11deb216fc3790347ec713bc8618cb2fea7e0cd94f46f2b5491f2f46ec57  probe/probe.wasm
 98c2d23d3dbc14c905c1f02c22a90a765bcc51c7307ca34a37a12679ab667377  view-lab/view-lab.wasm
 f6bf0ab70d982b22f9c71790ceea63dc1588f6920b0a6e63a28ce0e2f784b6f3  ../open-library/openlibrary.wasm
-56e7015bfb9ffba6babde895c4cc740211046af8adb8c62acfef3c7579a6229f  ../samples-rs/hello-assistant/hello-assistant.wasm
-ddc269cbe9ba418afb04347906e48ad6764fac4aa69973e3b942b78ed746ea17  ../samples-rs/hello-library-contract/hello-library-contract.wasm
-853ead582f126b2a38482f927d87a943367ccc4bc2715f5f1de657b51b8e0b4a  ../samples-rs/hello-library/hello-library.wasm
-7886aeea6913a2b2efd7a55c060fdfa3e2377b1d5c3b66e49c8409135be4e188  ../samples-rs/hello-provider-contract/hello-provider-contract.wasm
-b148e70d3955b7ead110004d0d2f8a1159a5a9b370ba35ba4c1e52b157f64a38  ../samples-rs/hello-provider/hello-provider.wasm
+880f8084f6f3dcf21ed1bfcbf5c4321d7910de2c6b11586c2e31039a373697d6  ../samples/hello-assistant/hello-assistant.wasm
+c0993ed5f81dc7b5eb5015648d1b3d5ab354ea2840c46e9ec656eb39ff1e7f2d  ../samples/hello-library-contract/hello-library-contract.wasm
+853ead582f126b2a38482f927d87a943367ccc4bc2715f5f1de657b51b8e0b4a  ../samples/hello-library/hello-library.wasm
+d9706d74c60905788801fd0ada0d1c78690348eeb86b51de2587f4c755b2f95d  ../samples/hello-provider-contract/hello-provider-contract.wasm
+cf48a774ab5d4d9251757de994074aa32d81a5ad76c63e92ab1d9668a623a9db  ../samples/hello-provider/hello-provider.wasm

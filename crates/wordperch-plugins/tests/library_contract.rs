@@ -15,7 +15,7 @@ use wordperch_testkit::library::data::READER;
 use wordperch_testkit::library::{ContractIds, ContractUpstream, Refusal, Subject};
 
 fn component(dir: &str) -> Vec<u8> {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../plugins/samples-rs/{dir}/{dir}.wasm"));
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../plugins/samples/{dir}/{dir}.wasm"));
     std::fs::read(path).expect("the sample component")
 }
 

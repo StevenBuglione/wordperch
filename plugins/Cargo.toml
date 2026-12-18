@@ -4,11 +4,11 @@
 # together with wasmtime in crates/wordperch-plugins.
 #
 # sdk/rust is the `wordperch-plugin` SDK every plugin builds on; sdk/cli is the `wordperch-plugin` command that packs,
-# checks and signs packages (native only). open-library is the plugin the server ships, and samples-rs the plugin kit's
+# checks and signs packages (native only). open-library is the plugin the server ships, and samples the plugin kit's
 # samples; their packages are built and checked with the fixtures'.
 [workspace]
 resolver = "3"
-members = ["fixtures/*", "open-library", "samples-rs/*", "sdk/rust", "sdk/cli"]
+members = ["fixtures/*", "open-library", "samples/*", "sdk/rust", "sdk/cli"]
 
 [workspace.package]
 version = "0.0.0"

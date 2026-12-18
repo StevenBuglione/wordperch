@@ -51,14 +51,14 @@ def check_label(label):
 def member_of(into, name):
     """The crate's path in plugins/Cargo.toml's members, or exit if it would be outside the plugins workspace."""
     if into.is_absolute() or ".." in into.parts:
-        fail("--into must be a folder inside the repository, such as plugins or plugins/samples-rs")
+        fail("--into must be a folder inside the repository, such as plugins or plugins/samples")
     if not into.parts or into.parts[0] != "plugins":
         fail("plugins live under plugins/, in the plugins' own Cargo workspace, apart from the server's")
     return "/".join(into.parts[1:] + (name,))
 
 
 def covers(pattern, member):
-    """Whether a members entry such as samples-rs/* names the crate: Cargo's `*` stays within one folder."""
+    """Whether a members entry such as samples/* names the crate: Cargo's `*` stays within one folder."""
     parts, wanted = pattern.split("/"), member.split("/")
     return len(parts) == len(wanted) and all(fnmatch.fnmatchcase(m, p) for m, p in zip(wanted, parts))
 

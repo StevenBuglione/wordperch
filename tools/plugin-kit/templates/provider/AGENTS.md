@@ -25,7 +25,7 @@ installs, starts and logs one line. Say so plainly; never promise an owner more 
 
 The provider itself is a component of the test-only `provider-plugin` world in `plugins/wit/provider.wit`: the
 provider's declaration, its models and `run`, over one import (`provider-model`, the model the host supplies).
-`plugins/samples-rs/hello-provider-contract` implements it, with core's grounding rules for its drafts, and is the one
+`plugins/samples/hello-provider-contract` implements it, with core's grounding rules for its drafts, and is the one
 to copy. It can't link the SDK, because a component carries the worlds of every crate it links. The provider contract
 kit runs it as it runs the server's own providers.
 

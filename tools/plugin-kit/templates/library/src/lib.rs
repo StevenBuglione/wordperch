@@ -4,7 +4,7 @@
 //! Plugin API 2 has no extension point for a library yet: the server connects libraries only through its built-in
 //! kinds until setup can open one from a plugin (#209). So the plugin owners install only starts and says so. The
 //! library provider itself is a component of the test-only `library-plugin` world (`plugins/wit/library-provider.wit`);
-//! `plugins/samples-rs/hello-library-contract` is the one to copy, and the library contract kit runs it.
+//! `plugins/samples/hello-library-contract` is the one to copy, and the library contract kit runs it.
 
 use wordperch_plugin::{Contributions, Plugin, log};
 

@@ -111,7 +111,7 @@ struct WasmProvider {
 impl WasmProvider {
     async fn new(model: Arc<StandIn>) -> Self {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../plugins/samples-rs/hello-provider-contract/hello-provider-contract.wasm");
+            .join("../../plugins/samples/hello-provider-contract/hello-provider-contract.wasm");
         let bytes = std::fs::read(path).expect("the sample component");
         let engine = wordperch_plugins::engine::engine().expect("an engine");
         let component = wordperch_plugins::engine::compile(&engine, &bytes).expect("a component");

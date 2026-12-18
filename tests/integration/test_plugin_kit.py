@@ -58,13 +58,13 @@ class Scaffold(unittest.TestCase):
 
     def test_a_folder_a_glob_covers_is_not_listed_twice(self):
         before = self.members()
-        made = self.new("library", "glob-covered", "--into", "plugins/samples-rs")
+        made = self.new("library", "glob-covered", "--into", "plugins/samples")
         self.assertEqual(made.returncode, 0, made.stderr)
-        self.assertTrue((self.root / "plugins/samples-rs/glob-covered/plugin.json").is_file())
+        self.assertTrue((self.root / "plugins/samples/glob-covered/plugin.json").is_file())
         self.assertEqual(self.members(), before)
-        nested = self.new("library", "nested", "--into", "plugins/mine/samples-rs")
+        nested = self.new("library", "nested", "--into", "plugins/mine/samples")
         self.assertEqual(nested.returncode, 0, nested.stderr)
-        self.assertEqual(self.members(), before + ["mine/samples-rs/nested"])
+        self.assertEqual(self.members(), before + ["mine/samples/nested"])
 
     def test_the_kit_refuses_what_would_break_the_build(self):
         self.assertEqual(self.new("library", "my-library").returncode, 0)

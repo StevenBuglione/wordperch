@@ -26,7 +26,7 @@ const TEXT: &str = "Mara left the old iron key with Jory beside the river. Then 
 /// A committed sample package, checked against the digest `plugins/fixtures/build` recorded.
 fn sample(dir: &str, id: &str) -> Arc<[u8]> {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/fixtures");
-    let file = format!("../samples-rs/{dir}/{id}.wasm");
+    let file = format!("../samples/{dir}/{id}.wasm");
     let bytes = std::fs::read(fixtures.join(&file)).expect("the sample");
     let sums = std::fs::read_to_string(fixtures.join("SHA256SUMS")).expect("SHA256SUMS");
     let line = sums

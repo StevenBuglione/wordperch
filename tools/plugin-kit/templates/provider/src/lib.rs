@@ -4,7 +4,7 @@
 //! Plugin API 2 has no extension point for an AI provider yet: the server registers providers only from its own code
 //! until it can register one from a plugin (#191). So the plugin owners install only starts and says so. The provider
 //! itself is a component of the test-only `provider-plugin` world (`plugins/wit/provider.wit`);
-//! `plugins/samples-rs/hello-provider-contract` is the one to copy, and the provider contract kit runs it.
+//! `plugins/samples/hello-provider-contract` is the one to copy, and the provider contract kit runs it.
 
 use wordperch_plugin::{Contributions, Plugin, log};
 

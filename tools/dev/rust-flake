@@ -22,7 +22,7 @@ if [[ $kind == source ]]; then
     tools/dev/opencode/go.mod tools/dev/opencode/{egress,prepare,claudelaunch,relay,tools})
 elif [[ $kind == plugins ]]; then
   files+=(gradle/wordperch-version.txt plugins/Cargo.toml plugins/Cargo.lock plugins/wit plugins/sdk plugins/fixtures
-    plugins/samples-rs plugins/open-library/{Cargo.toml,plugin.json,src}
+    plugins/samples plugins/open-library/{Cargo.toml,plugin.json,src}
     # The plugin kit, which `#plugin-kit-templates` scaffolds from, and the format its scaffolds must keep.
     rustfmt.toml tools/plugin-kit/new tools/plugin-kit/templates)
   # Plugins tools/plugin-kit/new added to the guests' workspace: members that aren't globs or the fixed entries above.
