@@ -8,6 +8,7 @@ tools/dev/cargo nextest run           # tests, each in its own process
 tools/dev/cargo clippy --all-targets
 tools/dev/cargo xtask deps-check      # crate boundaries
 bacon                                 # re-run check, clippy or tests on save (in the dev shell)
+tools/dev/rust-gate check             # what the main gate runs, without the shipping build
 tools/dev/rust-gate                   # exactly what the main gate runs
 ```
 
@@ -88,6 +89,10 @@ RUST_MIN_FREE_GB=20                       # refuse to build on a fuller disk
 8. the release build
 
 `tools/dev/flutter-gate` runs it, so the main gate checks every `main` commit on the builder.
+
+`tools/dev/rust-gate check` stops before the release build. Use it in a task lane before handing work over: the main gate builds what ships for every `main` commit anyway.
+
+The comparison's binaries (`rust-gate conformance` and `conformance-build`) use the `gate` profile: release optimisation without fat LTO and one codegen unit, which only the shipped binary needs. In the main gate the comparison is a lane of its own. It starts as soon as the Kotlin server distribution, these binaries and the reader exist, while Gradle's tests and the shipping build still run.
 
 **Builders without direct internet.** A builder that gets its downloads through `tools/dev/remote`'s relay can't use Nix, because its Nix daemon doesn't see the relay. On these machines, run `tools/dev/remote run <machine> -- python3 tools/dev/builder-setup --rust` once. It installs the same stable toolchain and cargo tools with rustup, in the user's home. The gate there builds the release with `cargo build --release` instead of Nix.
 

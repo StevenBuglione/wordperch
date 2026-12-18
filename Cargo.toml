@@ -64,6 +64,13 @@ debug = "line-tables-only"
 panic = "unwind"
 incremental = false
 
+# The binaries the Kotlin-vs-Rust comparison runs in the gate: release code without the shipping link (fat LTO, one
+# codegen unit), which only the shipped binary needs. `nix build` still builds and checks that one.
+[profile.gate]
+inherits = "release"
+lto = false
+codegen-units = 16
+
 # Quick performance checks without the full release link time.
 [profile.profiling]
 inherits = "release"

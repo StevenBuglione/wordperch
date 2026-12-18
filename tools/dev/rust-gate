@@ -3,8 +3,10 @@
 # Run by tools/dev/flutter-gate on the builder; run it yourself before pushing Rust changes.
 #
 #   tools/dev/rust-gate
+#   tools/dev/rust-gate check         # everything but the shipping build, for task lanes before they hand over
 #   tools/dev/rust-gate conformance   # the conformance suite (after the server package and reader are built)
 #   tools/dev/rust-gate conformance-build   # only build what the conformance suite runs
+#   tools/dev/rust-gate conformance-run     # only run it, on binaries conformance-build made
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # Builders whose Nix daemon can't download use the rustup install from `tools/dev/builder-setup --rust`.
@@ -35,20 +37,24 @@ step() {
   printf '\n== %s\n' "$*"
 }
 trap '[[ -n $last_step ]] && printf "== %s took %ss (rust-gate %ss in all)\n" "$last_step" $((SECONDS - last)) $((SECONDS - started))' EXIT
-if [[ ${1:-} == conformance-build ]]; then
-  # Only the conformance binaries: flutter-gate builds them in the Rust lane while the other lanes run.
-  step conformance-build; cargo build --release --locked --package wordperch-conformance --package wordperch-server \
+# The comparison's binaries use the `gate` profile: optimised like a release, without its slow link.
+gate_build() {
+  step conformance-build; cargo build --profile gate --locked --package wordperch-conformance --package wordperch-server \
     --package wordperch-content-helper
+}
+if [[ ${1:-} == conformance-build ]]; then
+  # Only the conformance binaries: flutter-gate builds them first in the Rust lane so the comparison can start early.
+  gate_build
   exit 0
 fi
-if [[ ${1:-} == conformance ]]; then
+if [[ ${1:-} == conformance || ${1:-} == conformance-run ]]; then
   # The suite and comparison runner, built with the shipping toolchain, against disposable servers: the Kotlin server
   # alone and behind the Rust front door, on copies of one install, must answer and write alike.
   # The content helper sits next to the server, as the server package installs it: PDFs and comics need it.
-  step conformance-build; cargo build --release --locked --package wordperch-conformance --package wordperch-server \
-    --package wordperch-content-helper
+  # `conformance-run` uses binaries `conformance-build` already made (flutter-gate's comparison lane).
+  [[ $1 == conformance-run ]] || gate_build
   step conformance
-  WORDPERCH_CONFORMANCE=$CARGO_TARGET_DIR/release/wordperch-conformance WORDPERCH_RUST_SERVER=$CARGO_TARGET_DIR/release/wordperch \
+  WORDPERCH_CONFORMANCE=$CARGO_TARGET_DIR/gate/wordperch-conformance WORDPERCH_RUST_SERVER=$CARGO_TARGET_DIR/gate/wordperch \
     exec python3 tests/integration/conformance.py --compare kotlin,rust --oidc
 fi
 step format;        cargo fmt --all --check
@@ -60,6 +66,11 @@ step tests;         cargo nextest run --workspace --locked --no-tests=pass
 step doctests;      cargo test --workspace --doc --locked --quiet
 step dependencies;  cargo deny --locked check
 step workspace-hack; cargo hakari verify
+# `tools/dev/rust-gate check` stops here: task lanes leave the shipping build (several minutes) to the main gate.
+if [[ ${1:-} == check ]]; then
+  echo 'WordPerch Rust checks passed (without the shipping build)'
+  exit 0
+fi
 if [[ ${WORDPERCH_RUST:-} == rustup ]]; then
   step release-build; cargo build --release --locked --package wordperch-server
 else

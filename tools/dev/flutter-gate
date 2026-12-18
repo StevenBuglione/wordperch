@@ -3,13 +3,13 @@
 # a reused builder directory may still contain files from an older revision.
 #
 # Independent checks run side by side, each in its own lane with its own log:
-#   kotlin   Gradle `check` and the server distribution
-#   rust     tools/dev/rust-gate, then the release binaries the comparison runs
+#   kotlin   the server distribution first, then Gradle `check`
+#   rust     the binaries the comparison runs first, then tools/dev/rust-gate (which also builds what ships)
 #   flutter  Flutter review checks, then the Android app (both work in apps/flutter)
 #   reader   the web reader (built from its own staged copy of the app)
-# Each lane's log is printed whole once every lane has finished, in that order, so the main gate's log reads
-# as before. The Kotlin-vs-Rust comparison runs last: it needs the server distribution and the reader
-# (its binaries are already built, so cargo finds nothing to do).
+#   compare  the Kotlin-vs-Rust comparison: it starts as soon as the server distribution, the comparison's binaries
+#            and the reader exist, while Gradle's tests and the shipping build are still running
+# Each lane's log is printed whole once every lane has finished, in that order, so the main gate's log reads as before.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 if (( $# > 1 )) || [[ $# == 1 && $1 != -Pkotlin.incremental=false ]]; then
@@ -43,11 +43,25 @@ lane() {
   ) >"$work/$name.log" 2>&1 &
 }
 
-lanes=(kotlin rust flutter reader)
-lane kotlin "tools/dev/gradlew --no-daemon --continue check :services:server:distZip $*"
-lane rust tools/dev/rust-gate "tools/dev/rust-gate conformance-build"
+# A lane marks a stage done with a file the comparison lane waits for.
+mark() { printf 'touch %q' "$work/$1.ready"; }
+lanes=(kotlin rust flutter reader compare)
+lane kotlin "tools/dev/gradlew --no-daemon :services:server:distZip $*" "$(mark distribution)" \
+  "tools/dev/gradlew --no-daemon --continue check :services:server:distZip $*"
+lane rust "tools/dev/rust-gate conformance-build" "$(mark binaries)" tools/dev/rust-gate
 lane flutter "tools/dev/flutter-review check" "tools/dev/flutter-native android"
-lane reader tools/dev/flutter-reader
+lane reader tools/dev/flutter-reader "$(mark reader)"
+# Waits for what the comparison needs; gives up when the lane that would make it has failed.
+await() {
+  local needed=$1 owner=$2
+  until [[ -e $work/$needed.ready ]]; do
+    [[ $(cat "$work/$owner.status" 2>/dev/null) =~ ^[1-9] ]] && { echo "compare: lane $owner failed" >&2; return 1; }
+    sleep 2
+  done
+}
+export work
+export -f await
+lane compare "await distribution kotlin && await binaries rust && await reader reader" "tools/dev/rust-gate conformance-run"
 wait
 
 failed=()
@@ -68,8 +82,4 @@ for file in apps/flutter/build/{reader/main.dart.js,native/android/reader.apk}; 
     exit 1
   fi
 done
-
-start=$SECONDS
-tools/dev/rust-gate conformance
-printf '== flutter-gate: conformance took %ss (gate %ss in all)\n' $((SECONDS - start)) $((SECONDS - started))
 echo 'WordPerch Flutter checks passed'
