@@ -154,17 +154,7 @@ fn conversation(cx: &Context<'_>) -> anyhow::Result<()> {
     cx.client
         .post(cx.reader(), &format!("{THREADS}/{id}/messages"), &message)?
         .expect(200)?;
-    let quiet = cx.client.unrecorded()?;
-    let mut answered = false;
-    for _ in 0..100 {
-        let page = quiet.get(cx.reader(), &format!("{THREADS}/{id}"))?.expect(200)?;
-        if page.json()?["messages"].as_array().is_some_and(|m| m.len() >= 2) {
-            answered = true;
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
-    ensure!(answered, "conversation {id} was never answered");
+    super::ask::answered(cx, cx.reader(), &id, 2)?;
     cx.client.get(cx.reader(), &format!("{THREADS}/{id}"))?.expect(200)?;
     cx.client.delete(cx.reader(), &format!("{THREADS}/{id}"))?.expect(204)?;
     Ok(())

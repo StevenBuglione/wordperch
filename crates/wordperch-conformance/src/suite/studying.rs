@@ -369,7 +369,6 @@ fn tasks_set(cx: &Context<'_>, tasks: &Value, default: &str) -> anyhow::Result<R
 fn with_account(cx: &Context<'_>) -> anyhow::Result<()> {
     let path = format!("/api/v2/books/{}/study", cx.book);
     let base = format!("/api/v2/books/{}/intelligence", cx.book);
-    cx.pace("display-pairing", 2)?;
     owner_change(cx, true)?;
     // Signed out, the account is offered but not ready, and asking it stops there.
     cx.client.get(cx.reader(), SETTINGS)?.expect(200)?;
@@ -422,6 +421,8 @@ fn with_account(cx: &Context<'_>) -> anyhow::Result<()> {
     ensure!(first["destination"] == "openrouter", "{first}");
     let run = ran(cx, cx.reader(), &base, &first)?.expect(200)?;
     ensure!(last(&run)?["mode"] == "error", "{:?}", run.body);
+    // Paced here, at its one request in the bucket: the runs above may take longer than a window's margin.
+    cx.pace("display-pairing", 1)?;
     cx.client
         .get(cx.reader(), &format!("/api/v2/intelligence/operations/{}", seeded(30)))?
         .expect(200)?;

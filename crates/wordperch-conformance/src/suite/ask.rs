@@ -273,12 +273,14 @@ fn on_tv(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Waits, unrecorded, until conversation `id` holds `count` messages: its answers are written in the background.
-fn answered(cx: &Context<'_>, who: As<'_>, id: &str, count: usize) -> anyhow::Result<()> {
+/// Waits, unrecorded, until conversation `id` holds `count` messages and its task has ended: its answers are written
+/// in the background, and the task ends a moment after its answer is saved.
+pub(super) fn answered(cx: &Context<'_>, who: As<'_>, id: &str, count: usize) -> anyhow::Result<()> {
     let quiet = cx.client.unrecorded()?;
-    for _ in 0..100 {
+    for _ in 0..200 {
         let page = quiet.get(who, &format!("{THREADS}/{id}"))?.expect(200)?;
-        if page.json()?["messages"].as_array().is_some_and(|m| m.len() >= count) {
+        let page = page.json()?;
+        if page["messages"].as_array().is_some_and(|m| m.len() >= count) && page["thread"]["liveTask"].is_null() {
             return Ok(());
         }
         std::thread::sleep(std::time::Duration::from_millis(100));

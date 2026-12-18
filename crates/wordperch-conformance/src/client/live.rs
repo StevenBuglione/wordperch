@@ -51,6 +51,7 @@ impl Client {
             .with_context(|| format!("GET {target}"))?;
         let status = response.status().as_u16();
         let headers = response.headers().clone();
+        self.counted("GET", target, status, &headers);
         let deadline = Instant::now() + Duration::from_secs(seconds);
         let mut read = Vec::new();
         let mut reader = BufReader::new(response);
@@ -95,6 +96,7 @@ impl Client {
             .with_context(|| format!("POST {target}"))?;
         let status = response.status().as_u16();
         let headers = response.headers().clone();
+        self.counted("POST", target, status, &headers);
         let streamed = headers
             .get("content-type")
             .is_some_and(|t| t.as_bytes().starts_with(b"application/x-ndjson"));

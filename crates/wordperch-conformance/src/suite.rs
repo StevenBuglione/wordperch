@@ -126,6 +126,8 @@ pub struct Context<'a> {
     pub scenario: &'static str,
     pub reader: &'a str,
     pub book: &'a str,
+    /// How many times this scenario has paced a bucket so far: each pace has a decision of its own.
+    paced: std::cell::Cell<u32>,
 }
 
 impl<'a> Context<'a> {
@@ -146,6 +148,7 @@ impl<'a> Context<'a> {
             scenario,
             reader: &descriptor.reader_cookie,
             book: &descriptor.book,
+            paced: std::cell::Cell::new(0),
         }
     }
 

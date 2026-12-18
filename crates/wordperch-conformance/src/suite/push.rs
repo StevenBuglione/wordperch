@@ -402,10 +402,14 @@ fn now() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
 }
 
-/// The reader's feedback, read by the owner: each makes an `admin` item in the reader's Inbox.
+/// The reader's feedback, read by the owner: each makes an `admin` item in the reader's Inbox. Each is sent in a
+/// second of its own, as Admin lists feedback newest first by the second alone.
 fn answered_feedback(cx: &Context<'_>, count: usize) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     for n in 0..count {
+        if n > 0 {
+            next_second();
+        }
         let body = json!({"kind": "idea", "body": format!("Push idea {n}")});
         let sent = cx
             .client
@@ -480,7 +484,7 @@ fn round(cx: &Context<'_>) -> anyhow::Result<()> {
     preferences(cx, &kept)
 }
 
-/// Four answers at once, then what each push service got: the count's ID, for the relay's wake-up.
+/// Four answers, one a second, then what each push service got: the count's ID, for the relay's wake-up.
 fn first_wave(cx: &Context<'_>, stand: &Stand, key: &str) -> anyhow::Result<String> {
     next_second();
     answered_feedback(cx, 4)?;

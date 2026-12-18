@@ -933,6 +933,9 @@ fn feedback(cx: &Context<'_>) -> anyhow::Result<()> {
         text(reply.json()?, "id")
     };
     let idea = sent(json!({"kind": "idea", "body": "A darker night mode"}))?;
+    // In a second of its own: Admin lists feedback newest first by the second alone, so two in one second on one
+    // server and across two on the other would list in another order.
+    next_second();
     let report = sent(json!({"kind": "book", "body": "Chapter 2 is missing", "bookId": cx.book}))?;
     let owner = cx.owner_cookie();
     let list = "/api/v2/admin/feedback";

@@ -65,11 +65,14 @@ pub fn bucket(method: &str, path: &str) -> Option<&'static str> {
     match (method, path) {
         ("POST", "/api/v2/auth/kavita") => Some("reader-sign-in"),
         ("POST", p) if p == "/api/v2/pairings" || p.starts_with("/api/v2/pairings/") => Some("display-pairing"),
-        // A study ticket's state and cancel share the pairing bucket.
+        // A study ticket's state and cancel share the pairing bucket, the TV's included.
         ("GET" | "POST", p)
-            if p.strip_prefix("/api/v2/display")
-                .unwrap_or(p)
-                .starts_with("/api/v2/intelligence/operations/")
+            if [
+                "/api/v2/intelligence/operations/",
+                "/api/v2/display/intelligence/operations/",
+            ]
+            .iter()
+            .any(|base| p.starts_with(base))
                 && (method == "GET") != p.ends_with("/cancel") =>
         {
             Some("display-pairing")
@@ -219,6 +222,15 @@ impl Client {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(bucket);
+    }
+
+    /// Notes the window a reply describes when `method` `target` counts against a bucket. Every way of sending
+    /// calls this: a request the client doesn't see would start a server's window unnoticed.
+    fn counted(&self, method: &str, target: &str, status: u16, headers: &HeaderMap) {
+        let path = target.split('?').next().unwrap_or(target);
+        if let Some(bucket) = bucket(method, path) {
+            self.track_window(bucket, status, headers);
+        }
     }
 
     fn track_window(&self, bucket: &'static str, status: u16, headers: &HeaderMap) {
@@ -420,10 +432,7 @@ impl Client {
         let headers = response.headers().clone();
         let json = typed(&headers, "application/json");
         let bytes = response.bytes()?;
-        let path = target.split('?').next().unwrap_or(target);
-        if let Some(bucket) = bucket(&name, path) {
-            self.track_window(bucket, status, &headers);
-        }
+        self.counted(&name, target, status, &headers);
         let body = decoded(&headers, &bytes, json && (record || self.record));
         let raw = (body.is_none() && !bytes.is_empty()).then(|| (bytes.len(), fnv(&bytes)));
         let reply = Reply {
@@ -739,4 +748,20 @@ pub fn fnv(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| {
         (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::bucket;
+
+    #[test]
+    fn a_tickets_state_counts_for_the_reader_and_the_tv() {
+        for base in ["/api/v2", "/api/v2/display"] {
+            let ticket = format!("{base}/intelligence/operations/t");
+            assert_eq!(bucket("GET", &ticket), Some("display-pairing"));
+            assert_eq!(bucket("POST", &format!("{ticket}/cancel")), Some("display-pairing"));
+            assert_eq!(bucket("POST", &ticket), None);
+        }
+        assert_eq!(bucket("GET", "/api/v2/display/intelligence"), None);
+    }
 }

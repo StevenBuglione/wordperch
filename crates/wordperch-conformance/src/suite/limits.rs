@@ -48,10 +48,12 @@ impl Context<'_> {
         let mine = left.is_some_and(|(left, remaining)| left.abs() < MARGIN || (left > 0.0 && remaining < needed));
         let live = left.is_some_and(|(left, _)| left > 0.0);
         // The first server waits, or its window has already ended: either way its next request starts a new one. The
-        // second server's window started later, so it may still run then; it waits for it to end too.
+        // second server's window started later, so it may still run then; it waits for it to end too. A scenario
+        // that paces more than once gets a decision for each, in order.
+        let nth = self.paced.replace(self.paced.get() + 1);
         let (wait, new) = self
             .shared
-            .decide(format!("{}/{bucket}", self.scenario), (mine, mine || !live));
+            .decide(format!("{}/{bucket}/{nth}", self.scenario), (mine, mine || !live));
         if wait || (new && live) {
             if let Some(w) = window {
                 // `X-RateLimit-Reset` is the window's end rounded up to a second, so it has surely ended by then.
