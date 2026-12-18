@@ -217,6 +217,15 @@ pub fn normalize(value: &Value, key: Option<&str>, ids: &mut Ids) -> Value {
         return Value::String(mask);
     }
     match value {
+        // An MCP tool answers with its JSON as text (`content[].text`): its times and IDs are masked like a reply's.
+        Value::String(text) if key == Some("text") && text.starts_with(['{', '[']) => {
+            match serde_json::from_str::<Value>(text) {
+                Ok(inner @ (Value::Object(_) | Value::Array(_))) => {
+                    Value::String(normalize(&inner, None, ids).to_string())
+                }
+                _ => Value::String(normalize_text(text, ids)),
+            }
+        }
         Value::String(text) => Value::String(normalize_text(text, ids)),
         Value::Array(items) => Value::Array(items.iter().map(|v| normalize(v, None, ids)).collect()),
         Value::Object(map) => {
@@ -740,6 +749,22 @@ mod tests {
 
     fn norm(value: &Value) -> Value {
         normalize(value, None, &mut ids())
+    }
+
+    #[test]
+    fn json_in_mcp_text_is_masked() {
+        let reply = |at: &str| {
+            let inner = json!({"id": "7d1f0c2a-4b8e-4c1d-9a3e-5f6b7c8d9e01", "updatedAt": at, "text": "a note"});
+            json!({"result": {"content": [{"type": "text", "text": inner.to_string()}]}})
+        };
+        let first = normalize(&reply("2026-12-17T22:00:00.999Z"), None, &mut ids());
+        let second = normalize(&reply("2026-12-17T22:00:01.001Z"), None, &mut ids());
+        assert_eq!(first, second);
+        let text = first["result"]["content"][0]["text"].as_str().unwrap_or_default();
+        assert!(text.contains("<time>") && text.contains("a note"), "{text}");
+        // Text that only looks like JSON stays text.
+        let plain = json!({"text": "[not json"});
+        assert_eq!(normalize(&plain, None, &mut ids())["text"], "[not json");
     }
 
     #[test]
