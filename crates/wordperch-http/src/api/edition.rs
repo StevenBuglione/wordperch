@@ -14,7 +14,7 @@ use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::Response;
 use rusqlite::{Connection, OptionalExtension as _};
 use wordperch_accounts::{Error, now, permissions};
-use wordperch_crypto::tokens::{API_KEY_PREFIX, verifier};
+use wordperch_crypto::tokens::verifier;
 use wordperch_reading::edition::{self as stored, Block, Metadata};
 
 use super::Api;
@@ -114,15 +114,14 @@ const DISPLAY_COOKIE: &str = "wordperch-display";
 
 /// Kotlin's `enforceReaderPermissions`, run before anything else of the route: the reader a session cookie names, else
 /// the one a TV's names, must have the permission `allows` reads (403 `permission_denied`). A request that names nobody
-/// passes, and is refused later. A script's key in the reader cookie is resolved by Kotlin before its check.
+/// passes, and is refused later. A script's key in `Authorization` names its reader (the owner's names nobody); one
+/// in the reader cookie isn't a session, so it names nobody here and the TV's cookie is read instead.
 pub(super) async fn permitted(
     api: &Arc<Api>,
     parts: &Parts,
     allows: fn(&permissions::ReaderPermissions) -> bool,
 ) -> Result<(), Stop> {
-    if cookie(&parts.headers, READER_COOKIE).is_some_and(|t| t.starts_with(API_KEY_PREFIX)) {
-        return Err(Stop::Forward);
-    }
+    let keyed = super::script_keys::of(parts).map(super::script_keys::KeyUse::principal);
     let reader = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
     let display = cookie(&parts.headers, DISPLAY_COOKIE).map(str::to_owned);
     api.db(move |store| {
@@ -131,15 +130,18 @@ pub(super) async fn permitted(
             let found = |sql: &str, token: Option<&str>| -> wordperch_accounts::Result<Option<String>> {
                 principal(db, sql, token, now)
             };
-            let principal = match found(
+            let principal = if let Some(keyed) = keyed {
+                keyed
+            } else if let Some(p) = found(
                 "SELECT reader_id FROM reader_session WHERE verifier=? AND expiry>?",
                 reader.as_deref(),
             )? {
-                Some(p) => Some(p),
-                None => found(
+                Some(p)
+            } else {
+                found(
                     "SELECT principal_id FROM display_device WHERE verifier=? AND expires_at>?",
                     display.as_deref(),
-                )?,
+                )?
             };
             principal.map_or(Ok(true), |p| Ok(allows(&permissions::read(db, &p)?)))
         })

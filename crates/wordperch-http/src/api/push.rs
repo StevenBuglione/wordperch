@@ -104,7 +104,7 @@ async fn save(api: &Arc<Api>, call: &mut Call, device: String) -> Result<Respons
         allow_private: options.allow_private,
     };
     act(api, token, false, true, move |db, grant, now| {
-        devices::save(db, &grant.id, &grant.digest, &device, &input, rules, now)
+        devices::save(db, &grant.id, &grant.session()?, &device, &input, rules, now)
     })
     .await?;
     Ok(no_content())

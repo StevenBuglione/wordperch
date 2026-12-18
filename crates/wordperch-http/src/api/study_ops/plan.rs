@@ -345,7 +345,7 @@ fn original(
     {
         return Err(stale());
     }
-    let session = operations.session(&reader.grant.id, reader.grant.display, &reader.grant.digest);
+    let session = operations.session(&reader.grant.id, reader.grant.display, &reader.grant.session()?);
     let first = operations
         .lookup(&reader.grant.id, &session, anchor, Some(book), None, now())?
         .ok_or_else(stale)?;

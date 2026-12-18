@@ -97,16 +97,10 @@ struct Connection {
     served: bool,
 }
 
-/// The upgrade, once the cases Kotlin answers went to it: an API key in the reader's cookie, a library Kotlin could
-/// not be asked about, and a request that isn't a WebSocket upgrade Rust can make.
+/// The upgrade, once the cases Kotlin answers went to it: a library Kotlin could not be asked about, and a request
+/// that isn't a WebSocket upgrade Rust can make. A reader's script key in the cookie acts as its reader.
 async fn live(api: &Arc<Api>, mut call: Call) -> Result<Response, Request> {
     let token = cookie(&call.parts.headers, READER_COOKIE).map(str::to_owned);
-    if token
-        .as_deref()
-        .is_some_and(|t| t.starts_with(wordperch_crypto::tokens::API_KEY_PREFIX))
-    {
-        return Err(call.back());
-    }
     let Some(served) = api.library_served().await else {
         return Err(call.back());
     };

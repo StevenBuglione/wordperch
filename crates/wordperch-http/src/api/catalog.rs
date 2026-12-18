@@ -140,12 +140,12 @@ pub(super) struct Reader {
     /// A reader found with no session, as background work finds them (`grantForSchedule`): `grant` names them and
     /// holds their key's fence, and nothing else of it is read.
     pub(super) scheduled: bool,
-    /// The libraries an API key was limited to (#149), for a grant Kotlin hands over (`keyLibraries`): only these
-    /// are reached. `None` for every other grant.
+    /// The libraries an API key was limited to (#149), for a key's grant or one Kotlin hands over (`keyLibraries`):
+    /// only these are reached. `None` for every other grant.
     pub(super) key_libraries: Option<Vec<String>>,
 }
 
-/// Kotlin's `grant(token)` (renewing the session) or `displayGrant(token)`.
+/// Kotlin's `grant(token)` (renewing the session, or a reader's script key as its reader) or `displayGrant(token)`.
 pub(super) async fn reader(api: &Arc<Api>, token: Option<String>, display: bool) -> Result<Reader, Stop> {
     Ok(api
         .db(move |store| {
@@ -164,13 +164,15 @@ pub(super) async fn reader(api: &Arc<Api>, token: Option<String>, display: bool)
                 } else {
                     None
                 };
+                // A reader's key reaches only the libraries it was limited to (`keyLibraries`).
+                let key_libraries = grant.key_libraries.clone();
                 Ok(Reader {
                     grant,
                     linked,
                     connection,
                     device,
                     scheduled: false,
-                    key_libraries: None,
+                    key_libraries,
                 })
             })
         })
@@ -192,6 +194,8 @@ pub(super) async fn scheduled(api: &Arc<Api>, principal: &str) -> Result<Reader,
                     fence: linked.fence.clone(),
                     renew: false,
                     display: false,
+                    key: false,
+                    key_libraries: None,
                 };
                 Ok(Reader {
                     grant,

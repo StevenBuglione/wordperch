@@ -66,12 +66,9 @@ pub(super) fn admits(headers: &HeaderMap) -> bool {
 }
 
 /// A request whose `Authorization` goes to Kotlin, counted first as Kotlin counts it: every request here spends
-/// from `agents`, except one Kotlin's API-key check answers before its bucket (a first `Authorization` that is a
-/// `wpk_` key in `ApiKeys.bearer`'s form).
+/// from `agents`. A script's key never gets here: the front door answers it before the bucket, as Kotlin's API-key
+/// check does (`script_keys`).
 pub(super) fn count_for_kotlin(bucket: &limit::Bucket, mut request: Request) -> Result<Response, Request> {
-    if api_key(request.headers()) {
-        return Err(request);
-    }
     match bucket.spend() {
         limit::Spend::Refused(reply) => Ok(reply),
         limit::Spend::Allowed(headers) => {
@@ -79,24 +76,6 @@ pub(super) fn count_for_kotlin(bucket: &limit::Bucket, mut request: Request) -> 
             Err(request)
         }
     }
-}
-
-/// `ApiKeys.bearer` on the first `Authorization`: at most 200 characters, `Bearer ` in any case, then a `wpk_` key
-/// once Kotlin's `trim` is done.
-fn api_key(headers: &HeaderMap) -> bool {
-    let Some(value) = headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()) else {
-        return false;
-    };
-    let Some(scheme) = value.get(..7).filter(|s| s.eq_ignore_ascii_case("bearer ")) else {
-        return false;
-    };
-    let token = value[scheme.len()..].trim_matches(|c: char| c <= ' ');
-    value.len() <= 200
-        && token.len() == 47
-        && token.starts_with("wpk_")
-        && token[4..]
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
 const MCP_PROTOCOL_VERSION: HeaderName = HeaderName::from_static("mcp-protocol-version");
@@ -274,19 +253,6 @@ mod tests {
     }
 
     #[test]
-    fn api_keys_are_kotlins_before_the_bucket() {
-        let key = "C".repeat(43);
-        assert!(api_key(&with(&[&format!("Bearer wpk_{key}")])));
-        assert!(api_key(&with(&[&format!("BEARER  wpk_{key} ")])));
-        assert!(api_key(&with(&[&format!("Bearer wpk_{key}"), "Basic x"])));
-        assert!(!api_key(&with(&["Basic x", &format!("Bearer wpk_{key}")])));
-        assert!(!api_key(&with(&[&format!("Bearer wpk_{}", "C".repeat(42))])));
-        assert!(!api_key(&with(&[&format!("Bearer wpk_{key}{}", " ".repeat(160))])));
-        assert!(!api_key(&with(&[&format!("Bearer wpa_{key}")])));
-        assert!(!api_key(&with(&[])));
-    }
-
-    #[test]
     fn kotlins_requests_are_counted() {
         let bucket = limit::Bucket::new(2, 60);
         let basic = || {
@@ -297,17 +263,6 @@ mod tests {
         };
         let handed = count_for_kotlin(&bucket, basic()).unwrap_err();
         assert!(handed.extensions().get::<limit::Counted>().is_some());
-        let key = Request::builder()
-            .header(header::AUTHORIZATION, format!("Bearer wpk_{}", "C".repeat(43)))
-            .body(Body::empty())
-            .unwrap();
-        assert!(
-            count_for_kotlin(&bucket, key)
-                .unwrap_err()
-                .extensions()
-                .get::<limit::Counted>()
-                .is_none()
-        );
         count_for_kotlin(&bucket, basic()).unwrap_err();
         let refused = count_for_kotlin(&bucket, basic()).unwrap();
         assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);

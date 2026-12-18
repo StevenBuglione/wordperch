@@ -19,16 +19,11 @@ const READER_COOKIE: &str = "wordperch-reader";
 
 type Answer = (Private, Result<Response, Stop>);
 
-/// `principal()`: the library must be served, then the reader's session (`principalOf`). A script's key goes to Kotlin.
+/// `principal()`: the library must be served, then the reader's session (`principalOf`), or a reader's script key in
+/// the cookie as its reader.
 async fn principal(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
     library(api).await?;
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
-    if token
-        .as_deref()
-        .is_some_and(|t| t.starts_with(wordperch_crypto::tokens::API_KEY_PREFIX))
-    {
-        return Err(Stop::Forward);
-    }
     let grant = api
         .db(move |store| accounts::signed_in(store, token.as_deref(), false, now()))
         .await?;

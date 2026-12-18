@@ -1,12 +1,13 @@
 //! The `/api/v2` routes Rust answers, moved from Kotlin one group at a time.
 //!
-//! [`Api::serve`] takes a request only when it matches a route that has moved, by method and path, and carries no
-//! `Authorization` header (an API key is checked and logged by Kotlin on every path). The exceptions are OPDS
-//! under `{base}/opds` ([`opds`]), where a single `Basic` header is a reading-app password, and `{base}/mcp`
-//! ([`mcp`]), where a single `Bearer` agent or chat-turn token is: Kotlin's API-key check never looks at either, and
-//! Rust checks them as Kotlin does. Anything else is returned to
-//! the caller, which passes it to Kotlin unchanged. A handler may also give a request back when it meets a case Rust
-//! doesn't handle yet, such as an API key in a reader cookie.
+//! [`Api::serve`] takes a request only when it matches a route that has moved, by method and path. A script's API
+//! key in `Authorization` is checked, refused and logged first, as Kotlin's `enforceApiKeys` does before any route
+//! ([`script_keys`]); a key the route allows goes on with the request, and any other `Authorization` is left alone.
+//! The exceptions are OPDS under `{base}/opds` ([`opds`]), where only a single `Basic` header (a reading-app
+//! password) is taken, and `{base}/mcp` ([`mcp`]), where only a single `Bearer` agent or chat-turn token is: Rust
+//! checks them as Kotlin does, and gives any other `Authorization` there to Kotlin. Anything else is returned to the
+//! caller, which passes it to Kotlin unchanged. A handler may also give a request back when it meets a case Rust
+//! doesn't handle yet.
 
 // A request given back for Kotlin is moved once, so its size in `Err` costs nothing worth boxing.
 #![allow(clippy::result_large_err)]
@@ -50,6 +51,7 @@ mod push;
 mod reading;
 mod reading_apps;
 mod running;
+mod script_keys;
 mod search;
 mod sessions;
 mod setup;
@@ -67,7 +69,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use axum::extract::Request;
-use axum::http::{Method, header};
+use axum::http::Method;
 use axum::response::Response;
 use wordperch_store::Store;
 
@@ -317,19 +319,14 @@ impl Route {
     }
 }
 
-/// Whether Rust may answer `route` for `request`: one without `Authorization`, or an OPDS one whose only
-/// `Authorization` is `Basic` (the API-key check Kotlin runs on every path reads `Bearer` values alone). A plugin
-/// route takes any: Kotlin serves none while the front door runs plugins, so its routes check keys as Kotlin's
-/// API-key check does (M9 slice 10).
+/// Whether Rust may answer `route` for `request` once its script key, if any, was checked: any `Authorization` but
+/// on OPDS, where only a single `Basic` header is taken (a reading-app password), and on `/mcp`, where only a single
+/// agent or chat-turn token is.
 fn admits(route: &Route, request: &Request) -> bool {
-    if matches!(route, Route::Plugins(_)) {
-        true
-    } else if matches!(route, Route::Opds(_)) {
-        opds::basic_only(request.headers())
-    } else if matches!(route, Route::Mcp(_)) {
-        mcp::admits(request.headers())
-    } else {
-        !request.headers().contains_key(header::AUTHORIZATION)
+    match route {
+        Route::Opds(_) => opds::basic_only(request.headers()),
+        Route::Mcp(_) => mcp::admits(request.headers()),
+        _ => true,
     }
 }
 
@@ -447,12 +444,27 @@ impl Api {
         Some(prepare::internal::router(self.clone(), secret.to_owned()))
     }
 
-    /// Whether `request` names a route Rust has taken over and carries no `Authorization` header (or, for OPDS, a
-    /// `Basic` one only).
-    /// `/mcp` is always looked at, to count it in the `agents` bucket.
+    /// Whether `request` names a route Rust has taken over that it may answer ([`admits`]), or one whose script key
+    /// Rust checks first. `/mcp` is always looked at, to count it in the `agents` bucket.
     pub(crate) fn owns(&self, request: &Request) -> bool {
-        self.route(request.method(), request.uri().path())
-            .is_some_and(|route| matches!(route, Route::Mcp(_)) || admits(&route, request))
+        self.route(request.method(), request.uri().path()).is_some_and(|route| {
+            matches!(route, Route::Mcp(_)) || script_keys::keyed(request.headers()) || admits(&route, request)
+        })
+    }
+
+    /// Kotlin's API-key check on a request Rust answers outside the routes here (health, the release and the web
+    /// reader's files): `ApiRoutes` lists none of them, so a script's key gets its refusal, logged when the key is
+    /// live. Any other request comes back as it was.
+    pub(crate) async fn refuse_key(self: &Arc<Self>, request: Request) -> Result<Request, Response> {
+        if !Self::keyed(&request) {
+            return Ok(request);
+        }
+        script_keys::check(self, request).await.map(|(request, _)| request)
+    }
+
+    /// Whether `request` carries a script's key in form, which is checked before anything answers it.
+    pub(crate) fn keyed(request: &Request) -> bool {
+        script_keys::keyed(request.headers())
     }
 
     /// The rate-limit bucket a route spends from, if any; `signing_in` for a Kavita sign-in Rust answers.
@@ -473,9 +485,13 @@ impl Api {
     }
 
     /// Answers `request` if it names a route Rust has taken over, or gives it back for Kotlin.
-    pub(crate) async fn serve(self: &Arc<Self>, mut request: Request) -> Result<Response, Request> {
+    pub(crate) async fn serve(self: &Arc<Self>, request: Request) -> Result<Response, Request> {
         let Some(route) = self.route(request.method(), request.uri().path()) else {
             return Err(request);
+        };
+        let (mut request, key) = match script_keys::check(self, request).await {
+            Ok(checked) => checked,
+            Err(refusal) => return Ok(refusal),
         };
         if !admits(&route, &request) {
             return match route {
@@ -493,7 +509,7 @@ impl Api {
         };
         let bucket = match self.bucket(&route, ready.is_some()).map(limit::Bucket::spend) {
             Some(limit::Spend::Allowed(headers)) => Some(headers),
-            Some(limit::Spend::Refused(reply)) => return Ok(reply),
+            Some(limit::Spend::Refused(reply)) => return Ok(script_keys::logged(self, key, reply)),
             None => None,
         };
         if let (Route::Mcp(_) | Route::StudyOps(_), Some(headers)) = (&route, &bucket) {
@@ -564,6 +580,7 @@ impl Api {
             Route::Agents(route) => agents::serve(self, request, route).await,
             Route::StudyOps(route) => study_ops::serve(self, request, route).await,
         }?;
+        let reply = script_keys::logged(self, key, reply);
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),
             None => reply,

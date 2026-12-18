@@ -19,7 +19,7 @@ use wordperch_crypto::aad;
 use wordperch_domain::kotlin;
 
 use super::Api;
-use super::sign_in::{OWNER_COOKIE, READER_COOKIE, api_key_cookie};
+use super::sign_in::{OWNER_COOKIE, READER_COOKIE};
 use super::support::{Cookie, cookie, error, failure, private, query};
 
 const BINDING: &str = "wordperch-oidc";
@@ -97,9 +97,6 @@ pub(super) async fn start(api: &Arc<Api>, request: Request) -> Result<Response, 
     }
     // Linking needs a reader signed in here; the reader cookie is SameSite=Strict, so another site can't start it.
     let principal = if link {
-        if api_key_cookie(&request) {
-            return Err(request);
-        }
         let reader = linking_reader(api, request.headers()).await;
         match reader {
             None => return Err(request),

@@ -39,10 +39,35 @@ pub struct Grant {
     pub renew: bool,
     /// A paired TV's grant: `digest` is the TV's verifier, and the grant is never renewed.
     pub display: bool,
+    /// A reader's script key (`wpk_…`) acting as its reader (Kotlin's `keyGrant`): there is no session, `digest`
+    /// is empty, and the grant is never renewed.
+    pub key: bool,
+    /// The libraries a key grant is limited to (`keyLibraries`); `None` for all the reader's, and for any other grant.
+    pub key_libraries: Option<Vec<String>>,
 }
 
-/// The reader for `token` in `connection`. An API key (`wpk_…`) is not handled here: the caller passes it to Kotlin.
+impl Grant {
+    /// Kotlin's `grant.session` (`checkNotNull(sessionVerifier)`): the session's verifier, which a key grant
+    /// doesn't have, so Kotlin answers 500 where a route needs it.
+    ///
+    /// # Errors
+    ///
+    /// A key grant: Kotlin's `IllegalStateException`, answered 500 with its message.
+    pub fn session(&self) -> Result<[u8; 32]> {
+        if self.key {
+            Err(Error::Internal("Required value was null."))
+        } else {
+            Ok(self.digest)
+        }
+    }
+}
+
+/// The reader for `token` in `connection` (Kotlin `grant`): a reader's script key (`wpk_…`) acts as its reader
+/// ([`key_grant`]), anything else must be a live session.
 pub fn grant(db: &Connection, token: Option<&str>, connection: &str, now: i64) -> Result<Grant> {
+    if let Some(key) = token.filter(|t| crate::keys::token_shaped(t)) {
+        return key_grant(db, key, connection, now);
+    }
     let Some(token) = token.filter(|t| token_shaped(t)) else {
         return Err(Error::Failure("sign_in_required"));
     };
@@ -61,7 +86,42 @@ pub fn for_digest(db: &Connection, digest: &[u8], connection: &str, now: i64) ->
          JOIN library_active_source a ON a.connection_id=r.connection_id
          WHERE s.verifier=? AND s.expiry>? AND r.active=1 AND a.connection_id=?",
         params![now + SESSION_SECONDS - 86_400, digest.as_slice(), now, connection],
-        |row| Ok(Grant { id: row.get(0)?, name: row.get(1)?, digest, renew: row.get(2)?, fence: column_bytes(row.get_ref(3)?), display: false }),
+        |row| Ok(Grant { id: row.get(0)?, name: row.get(1)?, digest, renew: row.get(2)?, fence: column_bytes(row.get_ref(3)?), display: false, key: false, key_libraries: None }),
+    )
+    .optional()?
+    .ok_or(Error::Failure("sign_in_required"))
+}
+
+/// Kotlin's `keyGrant`: a live reader's key (checked without touching its last use, and never logged) acts as its
+/// reader the way background work finds them (`grantForSchedule`: active, in `connection`), limited to the key's
+/// libraries. The owner's key, or one that isn't live, signs nobody in.
+fn key_grant(db: &Connection, token: &str, connection: &str, now: i64) -> Result<Grant> {
+    let access = crate::keys::authenticate(db, token, Some(connection), now, false)?;
+    let Some(crate::keys::Access {
+        principal: Some(principal),
+        libraries,
+        ..
+    }) = access
+    else {
+        return Err(Error::Failure("sign_in_required"));
+    };
+    db.query_row(
+        "SELECT r.id, r.name, r.key_ciphertext FROM library_reader r
+         JOIN library_active_source a ON a.connection_id=r.connection_id
+         WHERE r.id=? AND r.active=1 AND a.connection_id=?",
+        params![principal, connection],
+        |row| {
+            Ok(Grant {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                digest: [0; 32],
+                fence: column_bytes(row.get_ref(2)?),
+                renew: false,
+                display: false,
+                key: true,
+                key_libraries: libraries.clone(),
+            })
+        },
     )
     .optional()?
     .ok_or(Error::Failure("sign_in_required"))
@@ -96,6 +156,8 @@ pub fn display_grant(db: &Connection, token: Option<&str>, connection: &str, now
                 fence: column_bytes(row.get_ref(2)?),
                 renew: false,
                 display: true,
+                key: false,
+                key_libraries: None,
             })
         },
     )
@@ -104,29 +166,31 @@ pub fn display_grant(db: &Connection, token: Option<&str>, connection: &str, now
 }
 
 /// Whether the reader of `grant` is still signed in the same way inside a write: still active, in the active
-/// source, with the same key, and the session (or the paired TV) still live (Kotlin's `stillCurrent`).
+/// source, with the same key, and the session (or the paired TV) still live (Kotlin's `stillCurrent`). A key grant
+/// has neither, so only the reader is checked.
 pub fn still_current(db: &Connection, grant: &Grant, connection: &str, now: i64) -> Result<bool> {
-    let live = if grant.display {
-        "EXISTS(SELECT 1 FROM display_device d WHERE d.principal_id=r.id AND d.verifier=? AND d.expires_at>?)"
+    let reader = "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
+                  WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=?";
+    let found = if grant.key {
+        db.query_row(reader, params![grant.id, grant.fence, connection], |_| Ok(()))
     } else {
-        "EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.verifier=? AND s.expiry>?)"
-    };
-    Ok(db
-        .query_row(
-            &format!(
-                "SELECT 1 FROM library_reader r JOIN library_active_source a ON a.connection_id=r.connection_id
-                 WHERE r.id=? AND r.active=1 AND r.key_ciphertext=? AND a.connection_id=? AND {live}"
-            ),
+        let live = if grant.display {
+            "EXISTS(SELECT 1 FROM display_device d WHERE d.principal_id=r.id AND d.verifier=? AND d.expires_at>?)"
+        } else {
+            "EXISTS(SELECT 1 FROM reader_session s WHERE s.reader_id=r.id AND s.verifier=? AND s.expiry>?)"
+        };
+        db.query_row(
+            &format!("{reader} AND {live}"),
             params![grant.id, grant.fence, connection, grant.digest.as_slice(), now],
             |_| Ok(()),
         )
-        .optional()?
-        .is_some())
+    };
+    Ok(found.optional()?.is_some())
 }
 
 /// Who a request acts for: the reader a session cookie signs in, renewing the session when it's due (Kotlin
 /// `grant`, through `grantForDigest`), or with `display`, the reader a paired TV reads for (`displayGrant`, never
-/// renewed). An API key in the reader cookie is not handled here: the caller passes it to Kotlin.
+/// renewed). A reader's script key in the reader cookie acts as its reader ([`grant`]).
 pub fn signed_in(store: &Store, token: Option<&str>, display: bool, now: i64) -> Result<Grant> {
     let grant = store.read(|db| {
         let connection = active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;

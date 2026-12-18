@@ -11,9 +11,9 @@
 //! ([`endpoints`]); views and their actions ([`views`]); metadata suggestions ([`suggestions`]); and the reading
 //! providers plugins add ([`providers`], `GET /providers`). Each answers as Kotlin's does, refusals, private headers
 //! and their order included. Kotlin serves none of them meanwhile, so callers Kotlin alone resolved are resolved here
-//! too: a script's key in `Authorization` is checked as Kotlin's API-key check does ([`key_refusal`]), a reader's
-//! key in the reader cookie acts as its reader ([`key_reader`]), and a borrowed book opens through the lender's
-//! access. When the host can't be built the request goes to Kotlin, which then has no plugin route, as Kotlin has none
+//! too: a script's key in `Authorization` is refused before any route (`script_keys`, as everywhere: no key may call a
+//! plugin route), a reader's key in the reader cookie acts as its reader ([`cookie_reader`]), and a borrowed book
+//! opens through the lender's access. When the host can't be built the request goes to Kotlin, which then has no plugin route, as Kotlin has none
 //! without its own host.
 
 mod admin;
@@ -29,19 +29,18 @@ use std::time::Duration;
 
 use axum::body::{Body, to_bytes};
 use axum::extract::Request;
-use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use serde::de::DeserializeOwned;
-use wordperch_accounts::{Error, keys, owner};
+use wordperch_accounts::{Error, owner};
 use wordperch_plugins::registry::Registries;
 use wordperch_plugins::{Host, Options, Services};
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, trusted, untrusted};
 use super::catalog::Reader;
-use super::support::{cookie, error, failure, internal, is_json};
+use super::support::{cookie, error, internal, is_json};
 
 const READER_COOKIE: &str = "wordperch-reader";
 const DISPLAY_COOKIE: &str = "wordperch-display";
@@ -314,9 +313,6 @@ fn endpoint_route(method: &Method, rest: &str) -> Option<Route> {
 }
 
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
-    if let Some(key) = Key::of(&request) {
-        return Ok(key_refusal(api, key).await);
-    }
     let Some(plugins) = api.running_plugins().await else {
         return Err(request);
     };
@@ -345,50 +341,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     };
     // Kotlin makes a reply private only once it is made; a failure before that (`StatusPages`) isn't.
     finish(call, Private::After, result)
-}
-
-/// A script key in a request's first `Authorization`, with what its use log records of the request.
-struct Key {
-    token: String,
-    method: String,
-    path: String,
-}
-
-impl Key {
-    fn of(request: &Request) -> Option<Self> {
-        let header = request.headers().get(AUTHORIZATION)?.to_str().ok()?;
-        Some(Self {
-            token: keys::bearer(header)?.to_owned(),
-            method: request.method().as_str().to_owned(),
-            path: request.uri().path().to_owned(),
-        })
-    }
-}
-
-/// Kotlin's `enforceApiKeys` on a plugin route, which runs before any route: a request whose first `Authorization`
-/// is a script key in form (`ApiKeys.bearer`) gets 401 `api_key_invalid` when the key isn't live, else 403
-/// `api_key_scope`, since no key may call a plugin route (`ApiRoutes`), and that refusal goes to the key's use log.
-/// Any other `Authorization` is left alone, as Kotlin leaves it, and the route answers as without one.
-async fn key_refusal(api: &Arc<Api>, key: Key) -> Response {
-    let Key { token, method, path } = key;
-    let checked = api
-        .db(move |store| {
-            store.write(|tx| {
-                let now = wordperch_accounts::now();
-                let connection = wordperch_accounts::reader::active_connection(tx)?;
-                let access = keys::authenticate(tx, &token, connection.as_deref(), now, true)?;
-                if let Some(access) = &access {
-                    keys::log_use(tx, access, &method, &path, StatusCode::FORBIDDEN.as_u16(), now)?;
-                }
-                Ok(access.is_some())
-            })
-        })
-        .await;
-    match checked {
-        Ok(false) => error(StatusCode::UNAUTHORIZED, "api_key_invalid"),
-        Ok(true) => error(StatusCode::FORBIDDEN, "api_key_scope"),
-        Err(e) => failure(&e),
-    }
 }
 
 /// Who a plugin request comes from (Kotlin `caller()`).
@@ -461,44 +413,10 @@ async fn reader_token(api: &Arc<Api>, parts: &Parts) -> Result<Option<String>, S
     }
 }
 
-/// Kotlin's `grant(token)` for a reader cookie: the reader's session, or a reader's API key in the cookie. Kotlin
-/// serves no plugin route while the front door runs plugins, so a key is resolved here rather than handed back.
+/// Kotlin's `grant(token)` for a reader cookie: the reader's session, or a reader's script key in the cookie acting
+/// as its reader (`keyGrant`).
 async fn cookie_reader(api: &Arc<Api>, token: Option<String>) -> Result<Reader, Stop> {
-    match token {
-        Some(token) if keys::token_shaped(&token) => key_reader(api, token).await,
-        token => super::catalog::reader(api, token, false).await,
-    }
-}
-
-/// The reader a reader's key in the cookie acts as ([`key_reader`]), for the automation routes while the front door
-/// runs plugins.
-pub(super) async fn key_principal(api: &Arc<Api>, token: String) -> Result<String, Stop> {
-    key_reader(api, token).await.map(|reader| reader.grant.id)
-}
-
-/// Kotlin's `keyGrant`: a live reader's key acts as its reader the way background work finds them
-/// (`grantForSchedule`), limited to the key's libraries; anything else is 401 `sign_in_required`. The key's last use
-/// isn't written (`touch = false`), and a key in a cookie is never logged.
-async fn key_reader(api: &Arc<Api>, token: String) -> Result<Reader, Stop> {
-    let access = api
-        .db(move |store| {
-            store.read(|db| {
-                let connection = wordperch_accounts::reader::active_connection(db)?;
-                keys::authenticate(db, &token, connection.as_deref(), wordperch_accounts::now(), false)
-            })
-        })
-        .await?;
-    let Some(keys::Access {
-        principal: Some(principal),
-        libraries,
-        ..
-    }) = access
-    else {
-        return Err(Stop::Fail(Error::Failure("sign_in_required")));
-    };
-    let mut reader = super::catalog::scheduled(api, &principal).await?;
-    reader.key_libraries = libraries;
-    Ok(reader)
+    super::catalog::reader(api, token, false).await
 }
 
 async fn owner_signed_in(api: &Arc<Api>, parts: &Parts) -> Result<bool, Stop> {
@@ -519,7 +437,7 @@ async fn owner_only(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
 }
 
 /// Kotlin's `sourceOwner` for a browser: a trusted Origin, then the owner cookie. An owner's bearer key never gets
-/// here: no key may call a plugin route ([`key_refusal`]).
+/// here: no key may call a plugin route (`script_keys`).
 async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());

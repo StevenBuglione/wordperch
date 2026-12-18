@@ -93,9 +93,8 @@ fn privately(stop: Stop) -> Stop {
     }
 }
 
-/// The route's `principal()`: a served library (`reader_unavailable`), then the reader the cookie signs in. A reader's
-/// API key in the cookie goes to Kotlin, which resolves it, unless the front door runs plugins: Kotlin then offers no
-/// hook, so the key is resolved here as the plugin routes resolve it.
+/// The route's `principal()`: a served library (`reader_unavailable`), then the reader the cookie signs in, a reader's
+/// script key in it acting as its reader.
 async fn principal(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
     match api.library_served().await {
         None => return Err(Stop::Forward),
@@ -103,15 +102,6 @@ async fn principal(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
         Some(true) => {}
     }
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
-    match token {
-        Some(key) if api.config.runs_plugins() && wordperch_accounts::keys::token_shaped(&key) => {
-            return super::plugins::key_principal(api, key).await;
-        }
-        Some(ref key) if !api.config.runs_plugins() && key.starts_with(wordperch_crypto::tokens::API_KEY_PREFIX) => {
-            return Err(Stop::Forward);
-        }
-        _ => {}
-    }
     api.principal_of(token)
         .await?
         .ok_or(Stop::Fail(Error::Failure("sign_in_required")))

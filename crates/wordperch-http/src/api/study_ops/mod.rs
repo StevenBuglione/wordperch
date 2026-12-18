@@ -192,9 +192,10 @@ async fn signed_in(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Reade
     reader(api, token, display).await
 }
 
-/// `Grant.studySession()`.
-fn session(operations: &Operations, reader: &Reader) -> String {
-    operations.session(&reader.grant.id, reader.grant.display, &reader.grant.digest)
+/// `Grant.studySession()`, which a reader's script key has none of (Kotlin's `requireNotNull` answers 500).
+fn session(operations: &Operations, reader: &Reader) -> Result<String, Stop> {
+    let digest = reader.grant.session()?;
+    Ok(operations.session(&reader.grant.id, reader.grant.display, &digest))
 }
 
 /// `POST …/books/{id}/intelligence/prepare`.
@@ -217,7 +218,7 @@ async fn prepare(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -
     let planned = plan::plan(api, &reader, &book, &input, &operations, true).await?;
     let prepared = operations.prepare(
         &reader.grant.id,
-        &session(&operations, &reader),
+        &session(&operations, &reader)?,
         &book,
         &input,
         &planned.ticket(),
@@ -234,7 +235,7 @@ async fn status(api: &Arc<Api>, parts: &Parts, id: String, display: bool, cancel
     let token = token(api, parts, display).await?;
     let reader = act(api, token, display, false, |_, g, _| Ok(g.clone())).await?;
     let operations = api.study.operations();
-    let mine = operations.session(&reader.id, reader.display, &reader.digest);
+    let mine = operations.session(&reader.id, reader.display, &reader.session()?);
     let ticket = operations.lookup(&reader.id, &mine, &id, None, None, now())?;
     Ok(full(&ticket.ok_or_else(stale)?.status(cancel)))
 }
@@ -254,7 +255,7 @@ async fn ticket(
     let operations = api.study.operations();
     let found = operations.lookup(
         &reader.grant.id,
-        &session(&operations, &reader),
+        &session(&operations, &reader)?,
         &run.operation_id,
         Some(book),
         Some(&run.preparation_id),
@@ -273,7 +274,7 @@ async fn save(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> R
     }
     let reader = signed_in(api, &call.parts, display).await?;
     let operations = api.study.operations();
-    let mine = session(&operations, &reader);
+    let mine = session(&operations, &reader)?;
     let found = operations.lookup(
         &reader.grant.id,
         &mine,

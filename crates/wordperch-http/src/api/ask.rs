@@ -580,7 +580,7 @@ fn offer_for(calls: &Calls, choice: &Choice, clean: &str) -> Result<Offer, Stop>
         .last()
         .ok_or(Error::Internal("a person counted with no passages"))?;
     let grant = &calls.reader.grant;
-    let session = offer::session(&grant.id, grant.display, &grant.digest);
+    let session = offer::session(&grant.id, grant.display, &grant.session()?);
     let bound = Bound {
         session: &session,
         book: &calls.book,

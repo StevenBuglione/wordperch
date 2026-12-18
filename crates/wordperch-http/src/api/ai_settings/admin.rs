@@ -53,8 +53,8 @@ fn conflict(code: &str) -> Stop {
     Stop::Reply(error(StatusCode::CONFLICT, code))
 }
 
-/// The reader session the owner turns ChatGPT through Codex on from (`setup.active?.readerId`), or `None` when there
-/// is none. A script's key goes to Kotlin, which checks keys.
+/// The reader session the owner turns ChatGPT through Codex on from (`setup.active?.readerId` on the reader cookie,
+/// a reader's script key in it acting as its reader), or `None` when there is none.
 async fn operator(api: &Arc<Api>, parts: &Parts) -> Result<Option<String>, Stop> {
     match api.library_served().await {
         None => return Err(Stop::Forward),
@@ -62,12 +62,6 @@ async fn operator(api: &Arc<Api>, parts: &Parts) -> Result<Option<String>, Stop>
         Some(true) => {}
     }
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
-    if token
-        .as_deref()
-        .is_some_and(|t| t.starts_with(wordperch_crypto::tokens::API_KEY_PREFIX))
-    {
-        return Err(Stop::Forward);
-    }
     let grant = api
         .db(move |store| accounts::signed_in(store, token.as_deref(), false, now()))
         .await;

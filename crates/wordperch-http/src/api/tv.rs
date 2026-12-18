@@ -110,8 +110,10 @@ async fn share(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Respo
     }
     let reader = reader(api, token, false).await?;
     let opened = checked_edition(api, &reader, &edition, false).await?;
-    let (session, epoch) = (reader.grant.digest, wordperch_accounts::uuid()?);
+    let (grant, epoch) = (reader.grant.clone(), wordperch_accounts::uuid()?);
     let revision = in_edition(api, &reader, move |db, user, now| {
+        // `grant.session`, which a reader's script key has none of.
+        let session = grant.session()?;
         let place = Share {
             device: &body.device_id,
             href: &body.href,
@@ -136,8 +138,9 @@ async fn move_word(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<R
     }
     let reader = reader(api, token, false).await?;
     checked_edition(api, &reader, &edition, false).await?;
-    let session = reader.grant.digest;
+    let grant = reader.grant.clone();
     let revision = in_edition(api, &reader, move |db, user, now| {
+        let session = grant.session()?;
         let command = Command {
             device: &body.device_id,
             epoch: &body.epoch,

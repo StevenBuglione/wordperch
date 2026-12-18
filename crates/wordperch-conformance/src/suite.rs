@@ -44,6 +44,7 @@ mod principals;
 mod push;
 mod reading;
 mod recovery;
+mod script_keys;
 mod search;
 mod settings;
 mod stored;
@@ -299,6 +300,8 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(automations::scenarios());
     // Late: it counts the reader's reading up to their place.
     all.push(detail::late_scenario());
+    // After `keys`, whose owner keys it makes room among; late, so its note and bookmark come and go unseen.
+    all.extend(script_keys::scenarios());
     // Last: they leave the reading-app, agent and sign-in buckets empty for up to a minute.
     all.push(opds::limit_scenario());
     all.push(mcp::limit_scenario());

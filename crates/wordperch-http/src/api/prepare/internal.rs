@@ -170,6 +170,8 @@ async fn grant(api: &Arc<Api>, ask: &Ask) -> Result<Reader, Stop> {
                     fence: fence.clone(),
                     renew: false,
                     display: is_display,
+                    key: false,
+                    key_libraries: None,
                 };
                 let linked = if scheduled {
                     let mut linked = upstream::scheduled(db, &id, &connection)?;

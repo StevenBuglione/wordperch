@@ -56,14 +56,9 @@ pub(super) async fn owner_session(api: &Arc<Api>, token: Option<String>) -> Resu
     }
 }
 
-/// Kotlin's `reader()` on the key routes: the reader the cookie signs in, or `None` to give the request to Kotlin.
+/// Kotlin's `reader()` on the key routes: the reader the cookie signs in (a reader's key in it acts as its reader),
+/// or `None` to give the request to Kotlin, which couldn't be asked whether it serves a library.
 async fn signed_in_reader(api: &Arc<Api>, token: Option<String>) -> Option<Result<String, Response>> {
-    if token
-        .as_deref()
-        .is_some_and(|t| t.starts_with(wordperch_crypto::tokens::API_KEY_PREFIX))
-    {
-        return None;
-    }
     if !api.library_served().await? {
         return Some(Err(failure(&Error::Failure("reader_unavailable"))));
     }

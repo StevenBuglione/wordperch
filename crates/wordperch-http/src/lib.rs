@@ -4,13 +4,11 @@
 //! streams and WebSockets included, unchanged to the Kotlin server it runs as a child (see
 //! `docs/v2.0/platform/rust-server.md`). The rule for each request is simple and conservative: Rust answers only
 //! what it can answer exactly as Kotlin would, and anything else goes to Kotlin, which then answers as it always
-//! has. So a request with an `Authorization` header goes to Kotlin, whose API-key check runs on every path, unless
-//! it is OPDS under `{base}/opds` with a single `Basic` header, or `{base}/mcp` with a single agent or chat-turn
-//! token (`Bearer wpa_…`, `Bearer wpt_…`): that check reads `wpk_` keys only, and an agent token or a
-//! reading-app password is checked by Rust as Kotlin checks it ([`api`]). A plugin route Rust answers with any
-//! `Authorization`, checking a `wpk_` key there as Kotlin does, since Kotlin serves no plugin route while Rust runs
-//! plugins. A reader file whose type Rust hasn't been
-//! checked against goes to Kotlin too.
+//! has. Kotlin's API-key check, which runs on every path, runs here first on every request Rust answers: a script's
+//! key (`Bearer wpk_…`) is refused or logged as Kotlin does, and any other `Authorization` is left alone, except
+//! under `{base}/opds` and `{base}/mcp`, where Rust takes only a single `Basic` header or a single agent or chat-turn
+//! token (`Bearer wpa_…`, `Bearer wpt_…`) and checks it as Kotlin does ([`api`]). A reader file whose type Rust
+//! hasn't been checked against goes to Kotlin too.
 //!
 //! `/internal/` paths are Kotlin's hooks for this process alone and are never passed on.
 //!
@@ -137,7 +135,24 @@ async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
     if request.uri().path().starts_with("/internal/") {
         return StatusCode::NOT_FOUND.into_response();
     }
-    if request.method() == Method::GET && !request.headers().contains_key(header::AUTHORIZATION) {
+    // Health, the release and the reader's files: a script's key is refused first, as Kotlin's API-key check does
+    // on every path, and any other `Authorization` changes nothing. Without the routes, Kotlin answers either.
+    // A key is checked on the database once Kotlin has migrated it, as an owned route waits.
+    let fixed = request.method() == Method::GET && fixed_path(&state.base, request.uri().path());
+    let authorized = request.headers().contains_key(header::AUTHORIZATION);
+    let request = match &state.api {
+        Some(api) if fixed && crate::api::Api::keyed(&request) => {
+            if !state.upstream.wait_ready().await {
+                return proxy::unavailable();
+            }
+            match api.refuse_key(request).await {
+                Ok(request) => request,
+                Err(refusal) => return refusal,
+            }
+        }
+        _ => request,
+    };
+    if fixed && (state.api.is_some() || !authorized) {
         let path = request.uri().path();
         if path == "/health/live" {
             return json(StatusCode::OK, r#"{"status":"ok"}"#.to_owned());
@@ -186,6 +201,15 @@ async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
         Some((api, book)) => api.keep_forwarded_cover(&book, reply).await,
         None => reply,
     }
+}
+
+/// The paths Rust answers outside the API: live health, and below the base path the release, its notes and the
+/// web reader's files.
+fn fixed_path(base: &str, path: &str) -> bool {
+    path == "/health/live"
+        || path.strip_prefix(base).is_some_and(|local| {
+            local == "/api/v2/release" || local == "/release-notes" || local.starts_with("/reader/")
+        })
 }
 
 /// A JSON reply, written as Kotlin's Ktor writes one.

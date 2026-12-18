@@ -125,9 +125,11 @@ async fn start(api: &Arc<Api>, call: &mut Call, display: bool, edition: String) 
     let tv = token.as_deref().filter(|_| display).map(verifier);
     let reader = reader(api, token, display).await?;
     checked_edition(api, &reader, &edition, false).await?;
-    let session = tv.unwrap_or(reader.grant.digest);
+    let grant = reader.grant.clone();
     let (boot, epoch) = (api.config.boot.clone(), wordperch_accounts::uuid()?);
     let lease = in_edition(api, &reader, move |db, user, _| {
+        // `grant.session`, which a reader's script key has none of.
+        let session = tv.map_or_else(|| grant.session(), Ok)?;
         let base_revision = if display {
             position::checkpoint(db, user, &edition)?.map_or(0, |c| c.revision)
         } else {
@@ -177,7 +179,7 @@ async fn batch(api: &Arc<Api>, call: &mut Call, display: bool, edition: String) 
     let tv = token.as_deref().filter(|_| display).map(verifier);
     let reader = reader(api, token, display).await?;
     checked_edition(api, &reader, &edition, false).await?;
-    let session = tv.unwrap_or(reader.grant.digest);
+    let grant = reader.grant.clone();
     let boot = api.config.boot.clone();
     let batch = ReadingBatch {
         epoch: body.epoch,
@@ -186,6 +188,7 @@ async fn batch(api: &Arc<Api>, call: &mut Call, display: bool, edition: String) 
         operation_id: body.operation_id,
     };
     let ack = in_edition(api, &reader, move |db, user, _| {
+        let session = tv.map_or_else(|| grant.session(), Ok)?;
         evidence::acknowledge(db, user, &session, &edition, &batch, now_millis(), &boot)
     })
     .await?;
@@ -211,7 +214,7 @@ async fn release(
     }
     let tv = token.as_deref().filter(|_| display).map(verifier);
     let reader = reader(api, token, display).await?;
-    let session = tv.unwrap_or(reader.grant.digest);
+    let session = tv.map_or_else(|| reader.grant.session(), Ok)?;
     let user = reader.grant.id.clone();
     api.db(move |store| store.write(|tx| evidence::stop_writer(tx, &user, &session, &edition, &epoch)))
         .await?;

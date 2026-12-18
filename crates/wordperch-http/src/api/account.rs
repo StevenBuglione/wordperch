@@ -200,8 +200,9 @@ impl Call {
     }
 }
 
+/// Kotlin's `trustedMutation`: a trusted `Origin`, or a script's key, which a browser never adds by itself.
 pub(super) fn trusted(api: &Api, parts: &Parts) -> bool {
-    api.trusted(parts.headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()))
+    super::script_keys::carried(parts) || api.trusted(parts.headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()))
 }
 
 /// Why a route stopped before its answer.
@@ -246,7 +247,8 @@ pub(super) fn finish(call: Call, private: Private, result: Result<Response, Stop
 }
 
 /// Kotlin's `active()` then `call.token()`: the library must be served (503 `reader_unavailable`), then a paired TV
-/// needs a well-formed display cookie (401). A reader's cookie holding an API key goes to Kotlin, which checks keys.
+/// needs a well-formed display cookie (401). A reader's is `readerToken()`: the script key the request carries (none
+/// for the owner's key), else the reader cookie, which may hold a reader's key too (`catalog::reader` reads both).
 pub(super) async fn token(api: &Api, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
     match api.library_served().await {
         None => return Err(Stop::Forward),
@@ -260,11 +262,10 @@ pub(super) async fn token(api: &Api, parts: &Parts, display: bool) -> Result<Opt
             .map(|t| Some(t.to_owned()))
             .ok_or(Stop::Fail(Error::Failure("sign_in_required")));
     }
-    let token = cookie(headers, READER_COOKIE);
-    if token.is_some_and(|t| t.starts_with(wordperch_crypto::tokens::API_KEY_PREFIX)) {
-        return Err(Stop::Forward);
+    if let Some(key) = super::script_keys::of(parts) {
+        return Ok(key.reader_token());
     }
-    Ok(token.map(str::to_owned))
+    Ok(cookie(headers, READER_COOKIE).map(str::to_owned))
 }
 
 /// Kotlin's `account(token, display, write) { db, grant -> … }`: the reader (renewing their session), then `block`
@@ -779,8 +780,18 @@ async fn order_shelf_books(api: &Arc<Api>, call: &mut Call, id: String) -> Resul
     Ok(no_content())
 }
 
-/// The owner's session from the `wordperch-owner` cookie, else 403 `owner_required` (Kotlin's `owner(ctx)`).
+/// Kotlin's `owner(ctx)`: the owner's script key, else the owner's session from the `wordperch-owner` cookie, else
+/// 403 `owner_required`.
 pub(super) async fn owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
+    if super::script_keys::owner_key(parts) {
+        return Ok(());
+    }
+    owner_session(api, parts).await
+}
+
+/// The owner's session from the `wordperch-owner` cookie alone (`store.ownerForSession`), else 403
+/// `owner_required`: the routes that read the cookie themselves, which the owner's key doesn't open.
+pub(super) async fn owner_session(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     let token = cookie(&parts.headers, super::keys::OWNER_COOKIE).map(str::to_owned);
     super::keys::owner_session(api, token).await.map_err(Stop::Reply)
 }

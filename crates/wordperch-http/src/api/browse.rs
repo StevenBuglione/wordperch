@@ -268,9 +268,10 @@ struct Cursor {
 }
 
 /// `cursorContext`: the cursor is bound to the library, the reader and their session (or "display"), and the scope.
-/// A reader found without a session browses only as a reading app (`appGrant`), whose cursors are marked "app".
+/// A reader found without a session browses only as a reading app (`appGrant`), whose cursors are marked "app"; a
+/// reader's script key has no session either and isn't an app, so its cursors are marked "display" as a TV's are.
 fn context(reader: &Reader, scope: &str) -> Vec<u8> {
-    let session = if reader.grant.display {
+    let session = if reader.grant.display || reader.grant.key {
         "display".to_owned()
     } else if reader.scheduled {
         "app".to_owned()

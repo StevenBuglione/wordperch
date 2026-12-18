@@ -117,11 +117,6 @@ async fn manage<T: Send + 'static>(
     .await
 }
 
-/// A reader's API key in the cookie: Kotlin resolves it through the key's grant.
-fn keyed(request: &Request) -> bool {
-    cookie(request.headers(), READER_COOKIE).is_some_and(|t| t.starts_with(wordperch_crypto::tokens::API_KEY_PREFIX))
-}
-
 fn reply(result: wordperch_accounts::Result<Response>) -> Response {
     result.unwrap_or_else(|e| failure(&e))
 }
@@ -157,9 +152,6 @@ pub(super) async fn review(api: &Arc<Api>, request: Request) -> Result<Response,
     if let Some(refused) = untrusted(api, &request) {
         return Ok(refused);
     }
-    if keyed(&request) {
-        return Err(request);
-    }
     let token = cookie(request.headers(), READER_COOKIE).map(str::to_owned);
     let request = match require_library(api, request).await? {
         Ok(request) => request,
@@ -180,9 +172,6 @@ pub(super) async fn review(api: &Arc<Api>, request: Request) -> Result<Response,
 pub(super) async fn approve(api: &Arc<Api>, request: Request, id: String) -> Result<Response, Request> {
     if let Some(refused) = untrusted(api, &request) {
         return Ok(refused);
-    }
-    if keyed(&request) {
-        return Err(request);
     }
     let token = cookie(request.headers(), READER_COOKIE).map(str::to_owned);
     let request = match require_library(api, request).await? {
@@ -305,9 +294,6 @@ pub(super) async fn disconnect(api: &Arc<Api>, request: Request) -> Response {
 
 /// `GET /api/v2/devices`: the reader's TVs.
 pub(super) async fn list(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
-    if keyed(&request) {
-        return Err(request);
-    }
     let token = cookie(request.headers(), READER_COOKIE).map(str::to_owned);
     if let Err(refused) = require_library(api, request).await? {
         return Ok(refused);
@@ -320,9 +306,6 @@ pub(super) async fn list(api: &Arc<Api>, request: Request) -> Result<Response, R
 pub(super) async fn revoke(api: &Arc<Api>, request: Request, id: String) -> Result<Response, Request> {
     if let Some(refused) = untrusted(api, &request) {
         return Ok(refused);
-    }
-    if keyed(&request) {
-        return Err(request);
     }
     let token = cookie(request.headers(), READER_COOKIE).map(str::to_owned);
     if let Err(refused) = require_library(api, request).await? {

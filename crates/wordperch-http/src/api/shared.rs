@@ -243,8 +243,10 @@ async fn start(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Respo
     }
     let reader = reader(api, token, false).await?;
     let opened = checked_edition(api, &reader, &edition, false).await?;
-    let (web, boot) = (reader.grant.digest, api.config.boot.clone());
+    let (grant, boot) = (reader.grant.clone(), api.config.boot.clone());
     let snapshot = in_edition(api, &reader, move |db, user, _| {
+        // `grant.session`, which a reader's script key has none of.
+        let web = grant.session()?;
         let request = sessions::Start {
             device: &body.device_id,
             href: &body.href,
@@ -265,9 +267,9 @@ async fn stop(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response
     }
     let token = token(api, parts, false).await?;
     let reader = reader(api, token, false).await?;
-    let (web, boot) = (reader.grant.digest, api.config.boot.clone());
+    let (grant, boot) = (reader.grant.clone(), api.config.boot.clone());
     in_edition(api, &reader, move |db, _, _| {
-        sessions::stop(db, &edition, &web, now_millis(), &boot)
+        sessions::stop(db, &edition, &grant.session()?, now_millis(), &boot)
     })
     .await?;
     Ok(private_no_content())

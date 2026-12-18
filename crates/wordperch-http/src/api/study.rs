@@ -94,12 +94,13 @@ pub(super) async fn serve(
     finish(call, private, result)
 }
 
-/// `GET /admin/intelligence`: the local models, none without one.
+/// `GET /admin/intelligence`: the local models, none without one. Kotlin reads the owner cookie itself here, so the
+/// owner's key, though `ApiRoutes` lets it through, is refused `owner_required`.
 async fn models(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     if api.config.local_model {
         return Err(Stop::Forward);
     }
-    owner(api, parts).await?;
+    super::account::owner_session(api, parts).await?;
     Ok(ok(&[(); 0]))
 }
 

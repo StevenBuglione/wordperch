@@ -11,13 +11,6 @@ use wordperch_store::Store;
 use super::Api;
 use super::support::{Cookie, cookie, error, failure, failure_after_private, private_json, query};
 
-/// The shape of a reader's API key in a cookie; Kotlin resolves those through the key's grant.
-fn api_key_shaped(token: &str) -> bool {
-    token
-        .strip_prefix(wordperch_crypto::tokens::API_KEY_PREFIX)
-        .is_some_and(wordperch_accounts::token_shaped)
-}
-
 enum Me {
     Reader(reader::Profile),
     Owner(String),
@@ -26,14 +19,11 @@ enum Me {
     ReaderFailed(wordperch_accounts::Error),
 }
 
-/// `GET /api/v2/me`: a reader cookie wins over an owner cookie, even an invalid one, while a library is served.
+/// `GET /api/v2/me`: a reader cookie wins over an owner cookie, even an invalid one, while a library is served. A
+/// reader's script key in the cookie signs its reader in.
 pub(super) async fn me(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
     let reader = cookie(request.headers(), "wordperch-reader").map(str::to_owned);
     let owner = cookie(request.headers(), "wordperch-owner").map(str::to_owned);
-    // A reader's API key in the cookie is resolved through the key's grant, which stays in Kotlin.
-    if reader.as_deref().is_some_and(api_key_shaped) {
-        return Err(request);
-    }
     let mut served = false;
     if reader.is_some() {
         let Some(answer) = api.library_served().await else {

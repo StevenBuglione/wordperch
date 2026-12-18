@@ -93,9 +93,8 @@ impl Api {
         self.upstream.invalidate(&json!({ "scopes": ["identity"] })).await;
     }
 
-    /// Kotlin's `principalOf` on the reader cookie: the reader it signs in (renewing the session as a read does),
-    /// `Ok(None)` for nobody. `Err` gives the request back for Kotlin: a reader's API key in the cookie, which
-    /// Kotlin resolves through the key's grant.
+    /// Kotlin's `principalOf` on the reader cookie: the reader it signs in (renewing the session as a read does,
+    /// or a reader's script key as its reader), `Ok(None)` for nobody.
     pub(super) async fn principal_of(
         self: &Arc<Self>,
         token: Option<String>,
@@ -125,11 +124,6 @@ impl Api {
             .await
             .map(|owner| owner.is_some())
     }
-}
-
-/// A reader's API key in the cookie, which Kotlin resolves.
-pub(super) fn api_key_cookie(request: &Request) -> bool {
-    cookie(request.headers(), READER_COOKIE).is_some_and(|t| t.starts_with(wordperch_crypto::tokens::API_KEY_PREFIX))
 }
 
 fn origin(headers: &HeaderMap) -> Option<&str> {
@@ -181,9 +175,6 @@ async fn signed_in_reader(api: &Arc<Api>, headers: &HeaderMap) -> Result<Result<
 
 /// `GET /api/v2/me/sign-in`: how the signed-in reader can sign in.
 pub(super) async fn mine(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
-    if api_key_cookie(&request) {
-        return Err(request);
-    }
     let principal = match signed_in_reader(api, request.headers()).await {
         Err(Unknown) => return Err(request),
         Ok(Err(refused)) => return Ok(refused),
@@ -217,9 +208,6 @@ pub(super) async fn mine(api: &Arc<Api>, request: Request) -> Result<Response, R
 pub(super) async fn unlink(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
     if !api.trusted(origin(request.headers())) {
         return Ok(error(StatusCode::FORBIDDEN, "untrusted_origin"));
-    }
-    if api_key_cookie(&request) {
-        return Err(request);
     }
     let principal = match signed_in_reader(api, request.headers()).await {
         Err(Unknown) => return Err(request),
