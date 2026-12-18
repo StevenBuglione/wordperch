@@ -249,7 +249,8 @@ fn statistics(cx: &Context<'_>) -> anyhow::Result<()> {
     for (who, base) in [(cx.reader(), ME), (As::Cookie(&tv), TV)] {
         let path = format!("{base}/stats");
         signed_out(cx, &Method::GET, &path, None)?;
-        // Fixed offsets in each form `ZoneId.of` reads, then names it doesn't, then regions.
+        // Fixed offsets in each form `ZoneId.of` reads, then names it doesn't, then regions: half-hour and 14-hour
+        // offsets, the JDK's own `SystemV` and linked names, and names the JDK refuses.
         for zone in [
             "",
             "%2B02:00",
@@ -264,6 +265,13 @@ fn statistics(cx: &Context<'_>) -> anyhow::Result<()> {
             "Mars/Olympus",
             "Europe/Paris",
             "America/New_York",
+            "Asia/Kathmandu",
+            "Pacific/Kiritimati",
+            "SystemV/AST4",
+            "EST5EDT",
+            "EST",
+            "europe/paris",
+            "Europe/Paris%20",
             "+02:00",
             "x",
         ] {

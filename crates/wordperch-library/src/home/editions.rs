@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
+use wordperch_domain::{java, kotlin};
 
 use super::books::{self, Labelled};
 use super::calendar::{self, Active, OwnerDate};
@@ -64,11 +64,8 @@ impl Settings {
 }
 
 /// The server's date now, in its own zone as `ZoneId.systemDefault()` reads it (`HomeEditions.today`).
-///
-/// SQLite's `localtime` reads the same zone (`TZ`, else `/etc/localtime`) as the JVM: the seam S5i's time zones
-/// replace.
-pub fn today(db: &Connection, now: i64) -> rusqlite::Result<Date> {
-    Ok(Date::at(now, crate::loans::server_offset(db, now)?))
+pub fn today(now: i64) -> Date {
+    Date::at(now, java::system_offset(now))
 }
 
 pub fn settings(db: &Connection) -> rusqlite::Result<Settings> {

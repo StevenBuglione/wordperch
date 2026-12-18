@@ -1589,6 +1589,7 @@ dependencies = [
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -4237,8 +4238,10 @@ dependencies = [
 name = "wordperch-domain"
 version = "0.0.0"
 dependencies = [
+ "jiff",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "unicode-general-category",
  "workspace-hack",
 ]

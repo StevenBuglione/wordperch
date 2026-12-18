@@ -1,8 +1,8 @@
 //! Metadata routes (Kotlin `metadata/MetadataRoutes.kt`): a reader's metadata batches, jobs and schedules, the
 //! fields readers add to an edition and their bundles, and the owner's view of every job and of who curates.
 //!
-//! Making a batch or a schedule needs the model registry, so those stay in Kotlin, as does a schedule whose zone is a
-//! region's (Rust has no time-zone database) and a bundle only Kotlin's ZIP reader reads as it does. Changes under
+//! Making a batch or a schedule needs the model registry, so those stay in Kotlin, as does a bundle only Kotlin's ZIP
+//! reader reads as it does. A schedule's zone may be a region's, from the system's time-zone database. Changes under
 //! `/metadata` and to an edition's fields need the Metadata permission first, and an import the Upload permission.
 
 use std::sync::Arc;
@@ -204,11 +204,16 @@ async fn reader_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<R
     }
 }
 
-/// A zoned answer, or Kotlin's for a region's zone.
-fn zoned<T: serde::Serialize>(answer: Zoned<T>) -> Result<Response, Stop> {
+/// A schedule's answer, or Kotlin's to the exception a zone `ZoneId.of` refuses throws after the route made its reply
+/// private: 500 with the message.
+fn zoned<T: serde::Serialize>(answer: Zoned<T>) -> Response {
     match answer {
-        Zoned::Done(value) => Ok(ok(&value)),
-        Zoned::Region => Err(Stop::Forward),
+        Zoned::Done(value) => ok(&value),
+        Zoned::Unreadable(message) => {
+            let mut reply = super::support::internal(&message);
+            super::support::private(reply.headers_mut());
+            reply
+        }
     }
 }
 
@@ -219,34 +224,36 @@ async fn schedule_route(
     route: Route,
 ) -> Result<Response, Stop> {
     match route {
-        Route::Schedules => zoned(act(api, token, false, false, |db, g, _| metadata::schedules(db, &g.id)).await?),
+        Route::Schedules => Ok(zoned(
+            act(api, token, false, false, |db, g, _| metadata::schedules(db, &g.id)).await?,
+        )),
         Route::Schedule(id) => {
             checked(&id, "metadata_schedule_not_found")?;
-            zoned(
+            Ok(zoned(
                 act(api, token, false, false, move |db, g, _| {
                     metadata::schedule(db, &g.id, &id)
                 })
                 .await?,
-            )
+            ))
         }
         Route::ChangeSchedule(id) => {
             checked(&id, "metadata_schedule_not_found")?;
             let change: metadata::Update = call.json(2048).await?;
-            zoned(
+            Ok(zoned(
                 act(api, token, false, true, move |db, g, now| {
                     metadata::update(db, &g.id, &id, &change, now)
                 })
                 .await?,
-            )
+            ))
         }
         Route::DeleteSchedule(id) => {
             checked(&id, "metadata_schedule_not_found")?;
-            zoned(
+            Ok(zoned(
                 act(api, token, false, true, move |db, g, _| {
                     metadata::delete(db, &g.id, &id)
                 })
                 .await?,
-            )
+            ))
         }
         _ => Err(Stop::Forward),
     }

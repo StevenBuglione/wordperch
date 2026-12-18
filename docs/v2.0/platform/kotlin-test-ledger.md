@@ -16,10 +16,10 @@ Test counts are the lines holding `@Test` in each file (`grep -c "@Test"`).
 
 | Status | Classes | `@Test` methods |
 | --- | ---: | ---: |
-| ported | 89 | 428 |
+| ported | 90 | 429 |
 | conformance | 16 | 66 |
 | partial | 27 | 155 |
-| to port | 13 | 53 |
+| to port | 12 | 52 |
 | dropped | 17 | 101 |
 | **Total** | **162** | **803** |
 
@@ -80,7 +80,7 @@ Paths are under `services/server/src/test/kotlin/wordperch/server/`.
 | `DisplayCommandTest` | 1 | ported | `crates/wordperch-domain/tests/reading_rules.rs` (`shared_reading_commands_match_kotlin`); `crates/wordperch-conformance/src/suite/leases.rs`. |
 | `DisplayRemoteTest` | 5 | conformance | `crates/wordperch-conformance/src/suite/tv.rs`, `crates/wordperch-conformance/src/suite/owner.rs`; units in `crates/wordperch-reading/src/remote.rs` and `crates/wordperch-reading/tests/position.rs`. |
 | `EbooksTest` | 7 | ported | `crates/wordperch-content/tests/vectors/ebooks.rs` (sniffing, KEPUB, FB2), `crates/wordperch-library/src/catalog/text.rs` (formats); preparing in `crates/wordperch-conformance/src/suite/prepare.rs`. |
-| `EnrichmentWorkflowTest` | 10 | partial | Jobs, schedules, fields and bundles in `crates/wordperch-conformance/src/suite/metadata.rs`, `crates/wordperch-study/src/bundle.rs` and `src/metadata.rs`. Batch and schedule creation without a provider and region time zones are Kotlin's. The worker cases with a local model are retired (#271). |
+| `EnrichmentWorkflowTest` | 10 | partial | Jobs, schedules, fields and bundles in `crates/wordperch-conformance/src/suite/metadata.rs`, `crates/wordperch-study/src/bundle.rs` and `src/metadata.rs`. Region time zones in `crates/wordperch-study/tests/schedule_zones.rs` (S5i). Batch and schedule creation without a provider are Kotlin's. The worker cases with a local model are retired (#271). |
 | `EpubTest` | 2 | ported | `crates/wordperch-content/tests/vectors.rs` (`every_epub_reads_as_kotlin_reads_it`) and `tests/epub_fuzz.rs`. |
 | `ExplainQualityTest` | 8 | partial | Explanations checked through `crates/wordperch-intelligence/tests/study_vectors.rs` and `src/providers/formats.rs`, but not the test's fixed examples. The pinned local-model sample is retired (#271). |
 | `FontFilesTest` | 4 | ported | `crates/wordperch-content/tests/vectors.rs` (`fonts_are_checked_and_normalised_as_kotlin_does`), `src/fonts/woff.rs`, `src/fonts/woff2.rs`. |
@@ -164,7 +164,7 @@ Paths are under `services/server/src/test/kotlin/wordperch/server/`.
 | `ReadingLoadTest` | 1 | dropped | A manual load run (`WORDPERCH_READING_LOAD_SECONDS`) of Kotlin's store with local study workers (#271). |
 | `ReadingPlannerTest` | 3 | ported | `crates/wordperch-intelligence/tests/ask_vectors.rs` (plans) and `crates/wordperch-mcp/tests/vectors.rs` (chapter tools). |
 | `ReadingRuleVectorsTest` | 6 | ported | `crates/wordperch-domain/tests/reading_rules.rs` reads `tests/fixtures/reading-rules/`. |
-| `ReadingStatsTest` | 5 | partial | Batches, goals and zones in `crates/wordperch-reading/tests/account.rs` and `src/stats.rs`; `crates/wordperch-conformance/src/suite/settings.rs`. Region time zones, import and deletion are Kotlin's. |
+| `ReadingStatsTest` | 5 | partial | Batches, goals and zones in `crates/wordperch-reading/tests/account.rs` and `src/stats.rs`; `crates/wordperch-conformance/src/suite/settings.rs`. Region time zones in `crates/wordperch-domain/tests/zone_vectors.rs` and `account.rs` (S5i). Import and deletion are Kotlin's. |
 | `ReadingStudyTest` | 8 | ported | `crates/wordperch-intelligence/tests/study.rs` names it; `tests/study_vectors.rs`. |
 | `RecapTimelineTest` | 7 | ported | Sittings, scopes and chapter titles in `crates/wordperch-domain/tests/assistant_vectors.rs`; recap lines in `crates/wordperch-intelligence/tests/study_vectors.rs`. |
 | `RelayTest` | 2 | ported | `crates/wordperch-server/tests/relay.rs` and `wordperch_notify::apns`'s tests (slice S2c). |
@@ -191,7 +191,7 @@ Paths are under `services/server/src/test/kotlin/wordperch/server/`.
 | `WorkMatchingTest` | 6 | partial | Matching in `crates/wordperch-library/src/matching.rs`; splits in `crates/wordperch-conformance/src/suite/owner.rs`. Reading the second library's copy when the first is hidden is Kotlin's. |
 | `WritesSinceTest` | 3 | ported | `crates/wordperch-store/tests/writes_since.rs` (slice S2b), on the walk in `tests/common/readers.rs`, with the refusals and a refused row added; `tests/integration/writes_since.py` imports each server's export with the other. The rollback restores with `snapshot::restore` (S2a). |
 | `XrayTest` | 4 | ported | `crates/wordperch-domain/tests/assistant_vectors.rs` (index), `crates/wordperch-intelligence/tests/ask_vectors.rs` (person view); `crates/wordperch-conformance/src/suite/assistant.rs`. |
-| `ZoneVectorsTest` | 1 | to port (S5i) | Added in S0: it writes the JDK's time-zone vectors (`tests/fixtures/time/zones.json`). S5i's region zones read them in Rust. |
+| `ZoneVectorsTest` | 1 | ported | Its vectors (`tests/fixtures/time/zones.json`) in `crates/wordperch-domain/tests/zone_vectors.rs` (names, instants, sweeps; `Africa/Casablanca` skipped, its rules changed after tzdb 2026b) and `crates/wordperch-study/tests/schedule_zones.rs` (all 371 schedules), slice S5i. |
 | `install/FlywayHistoryFixtureTest` | 4 | ported | `crates/wordperch-store/tests/kotlin_fixtures.rs` reads `tests/fixtures/store/`: the history rows, Flyway's history table and rows (`flyway-table.json`), the schema after every migration (`schema.json`) and the connection settings. |
 
 ## Gaps by slice
@@ -210,7 +210,7 @@ Each slice must port these classes, or the named part of a **partial** row.
 - **S5d**: `OidcOwnerSetupTest` (partial), `ReaderSignInTest` (partial).
 - **S5e**: `CredentialVaultTest` (partial), `IntelligenceAccessTest` (partial), `NoteDraftTest` (partial), `ReaderAccountTest` (partial), `ReaderArchiveTest`, `ReaderSignInTest` (partial), `ReadingStatsTest` (partial), `ShelvesTest` (partial).
 - **S5g**: `EnrichmentWorkflowTest` (partial).
-- **S5i**: `AssistantNotebookTest` (partial), `EnrichmentWorkflowTest` (partial), `ReadingStatsTest` (partial), `ZoneVectorsTest`.
+- **S5i**: `AssistantNotebookTest` (partial): #272, a follow-up after the cutover.
 - **S6**: `ChatQualityTest` (partial), `ExplainQualityTest` (partial), `StudyQualityReplayTest` (partial).
 
 S1b has no Kotlin test class: the statement-prepare check is new. No Kotlin test class calls `read-to-place`, so S5c needs a new Rust test or an S6 recording for it.

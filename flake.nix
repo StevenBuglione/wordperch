@@ -39,6 +39,10 @@
       # the server's closure.
       pdfiumLibrary = pkgs: "${pkgs.pdfium}/lib/libpdfium.so";
 
+      # The IANA time-zone database the server reads region zones from (jiff, #270 D6): the package sets TZDIR to it so
+      # a release never depends on the host's copy, and the shells use it so tests read the same release.
+      zoneinfo = pkgs: "${pkgs.tzdata}/share/zoneinfo";
+
       commonTools = pkgs: with pkgs; [
         pkg-config
         clang
@@ -244,11 +248,13 @@
           inherit cargoArtifacts;
           # The content helper ships beside `wordperch`, which starts it for each native book-format job.
           cargoExtraArgs = "--locked --package wordperch-server --package wordperch-content-helper";
+          nativeBuildInputs = common.nativeBuildInputs ++ [ pkgs.makeBinaryWrapper ];
           doCheck = false; # The gate runs the tests with cargo-nextest in the ci shell.
           # The agent runtime's helpers beside the server, where it and a Preview build find them without Gradle.
           postInstall = ''
             mkdir -p $out/libexec/wordperch
             ln -s ${agentHelpers pkgs}/libexec/wordperch/agent $out/libexec/wordperch/agent
+            wrapProgram $out/bin/wordperch --set TZDIR ${zoneinfo pkgs}
           '';
           meta.mainProgram = "wordperch";
         });
@@ -270,12 +276,14 @@
             ++ commonTools pkgs;
           WORDPERCH_RUST_SHELL = "dev";
           WORDPERCH_PDFIUM_LIBRARY = pdfiumLibrary pkgs;
+          TZDIR = zoneinfo pkgs;
         };
         # The gate: stable LLVM, exactly what ships.
         ci = pkgs.mkShell {
           packages = [ (shipToolchain pkgs) ] ++ commonTools pkgs;
           WORDPERCH_RUST_SHELL = "ci";
           WORDPERCH_PDFIUM_LIBRARY = pdfiumLibrary pkgs;
+          TZDIR = zoneinfo pkgs;
         };
       });
     };

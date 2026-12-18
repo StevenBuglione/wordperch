@@ -441,7 +441,7 @@ async fn lend(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Response,
     }
     let b = book.clone();
     in_book(api, &lender, true, move |db, g, now| {
-        let offset = loans::server_offset(db, now + loans::SECONDS)?;
+        let offset = wordperch_domain::java::system_offset(now + loans::SECONDS);
         loans::lend(db, &b, &g.id, &borrower, now, offset)
     })
     .await?;

@@ -1,8 +1,8 @@
 //! Reading statistics and goals (Kotlin `reading/ReadingStatsStore.kt`, `wordperch.reader` `ReadingStats.kt`), from
 //! what the reader's devices already send while they read.
 //!
-//! Days are epoch days in the reader's zone. Only zones with a fixed offset are worked out here; the HTTP layer gives
-//! a request naming a region (`Europe/Paris`) to Kotlin, whose time-zone database decides its days.
+//! Days are epoch days in the reader's zone, an offset or a region (`Europe/Paris`) from the system's time-zone
+//! database ([`java::zone`]).
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -162,9 +162,9 @@ fn days(db: &Connection, principal: &str, day_of: impl Fn(i64) -> i64) -> rusqli
     Ok(out)
 }
 
-/// The reader's statistics, with days at `offset` seconds from UTC, named `zone`.
-pub fn stats(db: &Connection, principal: &str, zone: &str, offset: i32, now_millis: i64) -> Result<Stats> {
-    let day_of = |seconds: i64| java::day_of(seconds, offset);
+/// The reader's statistics, with days in `zone`.
+pub fn stats(db: &Connection, principal: &str, zone: &java::Zone, now_millis: i64) -> Result<Stats> {
+    let day_of = |seconds: i64| zone.day_of(seconds);
     let today = day_of(now_millis.div_euclid(1000));
     let (year, _, day_of_month) = java::civil(today);
     let d = days(db, principal, day_of)?;
@@ -219,7 +219,7 @@ pub fn stats(db: &Connection, principal: &str, zone: &str, offset: i32, now_mill
         })
         .collect();
     Ok(Stats {
-        zone: zone.to_owned(),
+        zone: zone.id().to_owned(),
         today,
         counting_since: d.since,
         counting_since_day: d.since.map(day_of),

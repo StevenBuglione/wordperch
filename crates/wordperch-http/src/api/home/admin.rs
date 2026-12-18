@@ -40,7 +40,7 @@ async fn answer<T: Send + 'static>(
             store.write(|tx| {
                 let connection = readers::active_connection(tx)?.ok_or(Error::Failure("reader_unavailable"))?;
                 let now = now();
-                let today = editions::today(tx, now)?;
+                let today = editions::today(now);
                 change(tx, &connection, today, now)?;
                 admin::view(tx, &connection, today, now)
             })

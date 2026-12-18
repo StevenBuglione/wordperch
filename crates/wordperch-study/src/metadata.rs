@@ -2,9 +2,8 @@
 //! a job, changing or removing a schedule, the owner's view of every job, and the sweep that settles abandoned runs.
 //! Making a batch or a schedule needs the model registry, which stays in Kotlin.
 //!
-//! A schedule's next run is written in its zone. Without a time-zone database Rust reads only fixed zones (`Z`,
-//! `+01:00`, `UTC`, `GMT-05:30`); a schedule in a region's zone is [`Zoned::Region`], which the caller leaves to
-//! Kotlin before anything is written.
+//! A schedule's next run is written in its zone, a region's (`Europe/Paris`) from the system's time-zone database
+//! ([`java::zone_of`]). A zone `ZoneId.of` refuses, which a paused schedule can be given, is [`Zoned::Unreadable`].
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};
@@ -298,11 +297,12 @@ pub fn expire(db: &Connection, now: i64) -> Result<()> {
     Ok(())
 }
 
-/// What a schedule's answer needs: done, or a zone only the time-zone database reads.
+/// A schedule's answer, or the message of the exception Kotlin throws writing a next run in a zone `ZoneId.of`
+/// refuses, which it answers with 500 and nothing written.
 #[derive(Debug)]
 pub enum Zoned<T> {
     Done(T),
-    Region,
+    Unreadable(String),
 }
 
 /// `MetadataSelectionItem`.
@@ -352,41 +352,6 @@ pub struct Update {
     pub zone_id: Option<String>,
 }
 
-/// A fixed zone as `ZoneId.of` reads it, `Region` for one only the database reads, or `invalid_metadata_schedule`
-/// where Java throws.
-fn fixed_zone(name: &str) -> Result<Zoned<(String, i32)>> {
-    match java::zone_of_strict(name) {
-        None => Err(Error::Failure("invalid_metadata_schedule")),
-        Some(java::Zone::Region) => Ok(Zoned::Region),
-        Some(java::Zone::Fixed { id, offset }) => Ok(Zoned::Done((id, offset))),
-    }
-}
-
-/// `ZonedDateTime.toString()` of an instant in a fixed zone: `2026-12-18T09:00+01:00`, with `[UTC]` after a zone
-/// that is named rather than an offset.
-fn zoned_text(seconds: i64, id: &str, offset: i32) -> String {
-    let local = seconds + i64::from(offset);
-    let time = local.rem_euclid(86_400);
-    let mut text = format!(
-        "{}T{:02}:{:02}",
-        java::local_date(local.div_euclid(86_400)),
-        time / 3600,
-        time % 3600 / 60
-    );
-    if time % 60 != 0 {
-        use std::fmt::Write as _;
-        let _ = write!(text, ":{:02}", time % 60);
-    }
-    let offset_id = java::offset_id(offset);
-    text.push_str(&offset_id);
-    if id != offset_id {
-        text.push('[');
-        text.push_str(id);
-        text.push(']');
-    }
-    text
-}
-
 /// `getMetadataSchedule`.
 pub fn schedule(db: &Connection, principal: &str, id: &str) -> Result<Zoned<Schedule>> {
     let items = db
@@ -433,10 +398,9 @@ pub fn schedule(db: &Connection, principal: &str, id: &str) -> Result<Zoned<Sche
         .optional()?;
     let mut view = found.ok_or(Error::Failure("metadata_schedule_not_found"))?;
     if let Some(next) = view.next_run_utc {
-        // A zone stored when the schedule was made; one Java can't read fails the request there too.
-        match java::zone_of_strict(&view.zone_id) {
-            Some(java::Zone::Fixed { id, offset }) => view.next_run_local = Some(zoned_text(next, &id, offset)),
-            _ => return Ok(Zoned::Region),
+        match java::zone_of(&view.zone_id) {
+            Ok(zone) => view.next_run_local = Some(zone.date_time(next)),
+            Err(refusal) => return Ok(Zoned::Unreadable(refusal.message().to_owned())),
         }
     }
     Ok(Zoned::Done(view))
@@ -452,16 +416,17 @@ pub fn schedules(db: &Connection, principal: &str) -> Result<Zoned<Vec<Schedule>
     for id in &ids {
         match schedule(db, principal, id)? {
             Zoned::Done(view) => out.push(view),
-            Zoned::Region => return Ok(Zoned::Region),
+            Zoned::Unreadable(message) => return Ok(Zoned::Unreadable(message)),
         }
     }
     Ok(Zoned::Done(out))
 }
 
-/// `nextRecurringInstantUtc` in a fixed zone, which has no gaps or overlaps: the first `localTime` after `after`,
-/// daily or on `day_of_week`.
-fn next_run(rule: &str, local_time: &str, day_of_week: Option<i32>, offset: i32, after: i64) -> Result<i64> {
+/// `nextRecurringInstantUtc`: the first `localTime` in `zone` after `after`, daily or on `day_of_week`. A day whose
+/// `localTime` falls in a gap is skipped; one it falls in twice runs at the earlier.
+pub fn next_run(rule: &str, local_time: &str, day_of_week: Option<i32>, zone: &str, after: i64) -> Result<i64> {
     let invalid = || Error::Failure("invalid_metadata_schedule");
+    let zone = java::zone_of(zone).map_err(|_| invalid())?;
     let bytes = local_time.as_bytes();
     let valid = bytes.len() == 5
         && bytes[2] == b':'
@@ -472,7 +437,7 @@ fn next_run(rule: &str, local_time: &str, day_of_week: Option<i32>, offset: i32,
     }
     let digits = |at: usize| i64::from(bytes[at] - b'0') * 10 + i64::from(bytes[at + 1] - b'0');
     let time = digits(0) * 3600 + digits(3) * 60;
-    let mut date = java::day_of(after, offset);
+    let mut date = zone.day_of(after);
     let step = match rule {
         "daily" => 1,
         "weekly" => {
@@ -483,8 +448,9 @@ fn next_run(rule: &str, local_time: &str, day_of_week: Option<i32>, offset: i32,
         _ => return Err(invalid()),
     };
     for _ in 0..400 {
-        let at = date * 86_400 + time - i64::from(offset);
-        if at > after {
+        if let Some(at) = zone.instant_of(date * 86_400 + time)
+            && at > after
+        {
             return Ok(at);
         }
         date += step;
@@ -496,8 +462,9 @@ fn next_run(rule: &str, local_time: &str, day_of_week: Option<i32>, offset: i32,
 /// `etag`), paused, resumed, or moved to another time or zone. Resuming needs the scheduling grant, and a curator for
 /// a shared schedule. Pausing cancels the work it started.
 pub fn update(db: &Connection, principal: &str, id: &str, change: &Update, now: i64) -> Result<Zoned<Schedule>> {
-    let Zoned::Done(current) = schedule(db, principal, id)? else {
-        return Ok(Zoned::Region);
+    let current = match schedule(db, principal, id)? {
+        Zoned::Done(current) => current,
+        Zoned::Unreadable(message) => return Ok(Zoned::Unreadable(message)),
     };
     if change.paused == Some(false) && !grants::can_use(db, principal, &current.provider_profile, true)? {
         return Err(Error::Failure("study_schedule_grant_required"));
@@ -515,14 +482,13 @@ pub fn update(db: &Connection, principal: &str, id: &str, change: &Update, now: 
     let next = if current.rule == "once" || paused {
         current.next_run_utc
     } else {
-        let Zoned::Done((_, offset)) = fixed_zone(&zone)? else {
-            return Ok(Zoned::Region);
-        };
-        Some(next_run(&current.rule, &time, day, offset, now)?)
+        Some(next_run(&current.rule, &time, day, &zone, now)?)
     };
-    if next.is_some() && !matches!(java::zone_of_strict(&zone), Some(java::Zone::Fixed { .. })) {
-        // The answer writes the next run in the new zone, which only Kotlin reads.
-        return Ok(Zoned::Region);
+    if next.is_some()
+        && let Err(refusal) = java::zone_of(&zone)
+    {
+        // Kotlin writes, then fails to read the schedule back, and rolls the change back.
+        return Ok(Zoned::Unreadable(refusal.message().to_owned()));
     }
     let etag = wordperch_accounts::uuid()?;
     let changed = db.execute(
@@ -567,8 +533,8 @@ pub struct Deleted {
 
 /// `deleteMetadataSchedule`: the schedule goes; the work it started and still runs is listed.
 pub fn delete(db: &Connection, principal: &str, id: &str) -> Result<Zoned<Deleted>> {
-    if let Zoned::Region = schedule(db, principal, id)? {
-        return Ok(Zoned::Region);
+    if let Zoned::Unreadable(message) = schedule(db, principal, id)? {
+        return Ok(Zoned::Unreadable(message));
     }
     let active_jobs = db
         .prepare(
@@ -600,13 +566,20 @@ mod tests {
     fn next_runs_and_their_local_text_read_as_java_writes_them() {
         // 2026-12-17T10:00:00Z is a Thursday (4).
         let after = 1_797_501_600;
-        assert_eq!(next_run("daily", "09:30", None, 3600, after).unwrap(), 1_797_582_600);
-        assert_eq!(next_run("daily", "11:30", None, 3600, after).unwrap(), 1_797_503_400);
-        assert_eq!(next_run("weekly", "09:30", Some(1), 0, after).unwrap(), 1_797_845_400);
-        assert!(next_run("weekly", "09:30", None, 0, after).is_err());
-        assert!(next_run("daily", "24:00", None, 0, after).is_err());
-        assert_eq!(zoned_text(1_797_503_400, "+01:00", 3600), "2026-12-17T11:30+01:00");
-        assert_eq!(zoned_text(1_797_503_400, "UTC", 0), "2026-12-17T10:30Z[UTC]");
-        assert_eq!(zoned_text(1_797_503_401, "Z", 0), "2026-12-17T10:30:01Z");
+        assert_eq!(
+            next_run("daily", "09:30", None, "+01:00", after).unwrap(),
+            1_797_582_600
+        );
+        assert_eq!(
+            next_run("daily", "11:30", None, "+01:00", after).unwrap(),
+            1_797_503_400
+        );
+        assert_eq!(next_run("weekly", "09:30", Some(1), "Z", after).unwrap(), 1_797_845_400);
+        assert!(next_run("weekly", "09:30", None, "Z", after).is_err());
+        assert!(next_run("daily", "24:00", None, "Z", after).is_err());
+        let text = |zone: &str, at: i64| java::zone_of(zone).unwrap().date_time(at);
+        assert_eq!(text("+01:00", 1_797_503_400), "2026-12-17T11:30+01:00");
+        assert_eq!(text("UTC", 1_797_503_400), "2026-12-17T10:30Z[UTC]");
+        assert_eq!(text("Z", 1_797_503_401), "2026-12-17T10:30:01Z");
     }
 }

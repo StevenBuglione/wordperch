@@ -396,23 +396,20 @@ async fn change_preferences(api: &Arc<Api>, call: &mut Call, display: bool) -> R
     Ok(ok(&changed))
 }
 
-/// Statistics in the reader's zone. A zone named by region is left to Kotlin and its time-zone database.
+/// Statistics in the reader's zone, an offset or a region from the system's time-zone database.
 async fn reading_stats(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let zone = super::support::query(&parts.uri, "zone");
     // Ktor decodes a query its own way; one Rust can't decode goes to Kotlin.
     if zone.is_none() && parts.uri.query().is_some_and(|q| q.contains('%')) {
         return Err(Stop::Forward);
     }
-    let (zone, offset) = match wordperch_domain::java::zone(zone.as_deref()) {
-        wordperch_domain::java::Zone::Fixed { id, offset } => (id, offset),
-        wordperch_domain::java::Zone::Region => return Err(Stop::Forward),
-    };
+    let zone = wordperch_domain::java::zone(zone.as_deref());
     let token = token(api, parts, display).await?;
     let now_millis = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
     let stats = act(api, token, display, false, move |db, g, _| {
-        stats::stats(db, &g.id, &zone, offset, now_millis)
+        stats::stats(db, &g.id, &zone, now_millis)
     })
     .await?;
     Ok(ok(&stats))

@@ -228,6 +228,7 @@ These need no hook, but the Rust port must know about them:
 - **Book content.** Chapter markup, PDF layouts and EPUB formats (`library/Library.kt:1524, 1562, 1604`) are keyed by the file's digest, so they never go stale.
 - **Upstream data.** Kavita writers have a 6-hour timer (`library/Library.kt:272`). OpenRouter's model list also has a 6-hour timer (`intelligence/OpenRouterModels.kt:33-34`).
 - **The sign-in wall (N5-1).** `library/Showcase.kt` loaded `index.json` once per library, so two processes adding covers to the same folder could overwrite each other's slots. Resolved in M5 slice 9: `Showcase` reads the files on every call, and with `sign-in-wall` switched off Kotlin never writes them. The front door records every cover either process serves, the ones it passes to Kotlin included.
+- **Time-zone rules.** Kotlin reads zones from the JDK's own tzdb (2026b in JDK 17), Rust from the system's database through `jiff`, which keeps each zone it reads for a short while (`TZDIR`, which the server package sets to Nix's `tzdata`; slice S5i). They agree except where a later tzdb release changed the rules: Morocco from 20 September 2026 and Alberta and Manitoba from November 2026 (tzdb 2026e). Since S5i the front door answers statistics and schedule reads and changes in every zone; Kotlin still writes a new schedule's first run (`POST /api/v2/metadata/schedules`) by its own rules until S5g.
 - **Small per-process values.**
   - Release information (`release/ReleaseRoutes.kt:21-31`);
   - model reviews (`providers/ModelReviews.kt:34`);

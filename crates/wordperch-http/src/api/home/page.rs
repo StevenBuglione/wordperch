@@ -201,10 +201,7 @@ async fn edition(api: &Arc<Api>, reader: &Reader, offset: Option<i64>) -> Result
     let now = now();
     let day = match offset.filter(|o| (-840..=840).contains(o)) {
         Some(minutes) => Date::at(now, i32::try_from(minutes * 60).unwrap_or(0)),
-        None => {
-            api.db(move |store| store.read(|db| Ok(editions::today(db, now)?)))
-                .await?
-        }
+        None => editions::today(now),
     };
     let edition = api
         .db(move |store| store.write(|tx| editions::for_day(tx, &connection, day, now)))
@@ -708,7 +705,7 @@ fn shelves(
         let why = match (borrowed.as_slice(), lenders.as_slice()) {
             ([one], [lender]) => {
                 let due = one.loan.as_ref().map_or(0, |l| l.due_at);
-                let day = Date::at(due, wordperch_library::loans::server_offset(tx, due)?);
+                let day = Date::at(due, wordperch_domain::java::system_offset(due));
                 format!("From {lender} until {}", day.short_month_day())
             }
             (_, [lender]) => format!("From {lender}, each for 21 days"),

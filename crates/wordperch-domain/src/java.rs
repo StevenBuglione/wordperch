@@ -2,137 +2,21 @@
 //!
 //! - [`double_to_string`] is `Double.toString`, which kotlinx.serialization writes for a `Double`, with JDK 17's
 //!   digits ([`float`]), and [`float::float_to_string`] is `Float.toString`.
-//! - [`zone`] is the part of `ZoneId.of` that needs no time-zone database: `Z`, offsets such as `+01:00`, and
-//!   `UTC`, `GMT` or `UT` with or without an offset. A region such as `Europe/Paris` is [`Zone::Region`].
+//! - [`zone_of`] is `ZoneId.of`, with regions such as `Europe/Paris` from the system's time-zone database, [`zone`]
+//!   the zone a reader's statistics follow, and [`system_offset`] the offset of `ZoneId.systemDefault()`.
 //! - [`civil`] and [`epoch_day`] convert epoch days as `LocalDate` does.
 //! - [`string_hash`] and [`hash_set_order`] are `String.hashCode` and the order a `HashSet` of strings iterates in.
 //! - [`name_uuid`] is `UUID.nameUUIDFromBytes`: an MD5 name-based (version 3) UUID.
 
 mod bignum;
 pub mod float;
+mod zone;
+
+pub use zone::{Refusal, Zone, offset, system_offset, zone, zone_of};
 
 /// Java's `Double.toString` as JDK 17 writes it, the JVM both shipped Kotlin servers run on. See [`float`].
 pub fn double_to_string(value: f64) -> String {
     float::double_to_string(value)
-}
-
-/// A time zone as `ZoneId.of` reads a name, where that needs no time-zone database.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Zone {
-    /// A fixed offset from UTC, in seconds, with the ID Java gives it (`Z`, `+01:00`, `UTC`, `GMT-05:30`).
-    Fixed { id: String, offset: i32 },
-    /// A region (`Europe/Paris`) or anything else only the time-zone database can answer.
-    Region,
-}
-
-impl Zone {
-    fn utc() -> Self {
-        Self::Fixed {
-            id: "Z".into(),
-            offset: 0,
-        }
-    }
-}
-
-/// The zone a reader's statistics follow (Kotlin `ReadingStatsStore.zone`): blank, longer than 64 characters or
-/// not a zone at all is UTC (`Z`).
-pub fn zone(name: Option<&str>) -> Zone {
-    let Some(name) = name else { return Zone::utc() };
-    if name.chars().all(crate::kotlin::is_whitespace) || crate::kotlin::utf16_len(name) > 64 {
-        return Zone::utc();
-    }
-    zone_of(name)
-}
-
-/// `ZoneId.of(name)`, with every `DateTimeException` read as UTC.
-fn zone_of(name: &str) -> Zone {
-    zone_of_strict(name).unwrap_or_else(Zone::utc)
-}
-
-/// `ZoneId.of(name)`: `None` where Java throws for a name it reads without the time-zone database (`+25:00`, `A`,
-/// `UTC+x`). A region's name, real or not, is [`Zone::Region`].
-pub fn zone_of_strict(name: &str) -> Option<Zone> {
-    if crate::kotlin::utf16_len(name) <= 1 || name.starts_with('+') || name.starts_with('-') {
-        return offset(name).map(|seconds| Zone::Fixed {
-            id: offset_id(seconds),
-            offset: seconds,
-        });
-    }
-    if name.starts_with("UTC") || name.starts_with("GMT") {
-        return prefixed(name, 3);
-    }
-    if name.starts_with("UT") {
-        return prefixed(name, 2);
-    }
-    Some(Zone::Region)
-}
-
-/// `ZoneId.ofWithPrefix`.
-fn prefixed(name: &str, length: usize) -> Option<Zone> {
-    let (prefix, rest) = name.split_at(length);
-    if rest.is_empty() {
-        return Some(Zone::Fixed {
-            id: prefix.into(),
-            offset: 0,
-        });
-    }
-    if !rest.starts_with('+') && !rest.starts_with('-') {
-        return Some(Zone::Region);
-    }
-    Some(match offset(rest)? {
-        0 => Zone::Fixed {
-            id: prefix.into(),
-            offset: 0,
-        },
-        seconds => Zone::Fixed {
-            id: format!("{prefix}{}", offset_id(seconds)),
-            offset: seconds,
-        },
-    })
-}
-
-/// `ZoneOffset.of(id)`: `Z`, `+h`, `+hh`, `+hhmm`, `+hh:mm`, `+hhmmss` or `+hh:mm:ss`, at most 18 hours. The total in
-/// seconds, or `None` where Java throws.
-pub fn offset(id: &str) -> Option<i32> {
-    if id == "Z" {
-        return Some(0);
-    }
-    if !id.is_ascii() {
-        return None;
-    }
-    let bytes = id.as_bytes();
-    // `+h` is read as `+0h`.
-    let padded;
-    let bytes = if bytes.len() == 2 {
-        padded = [bytes[0], b'0', bytes[1]];
-        &padded[..]
-    } else {
-        bytes
-    };
-    let number = |at: usize, colon: bool| -> Option<i32> {
-        if colon && bytes[at - 1] != b':' {
-            return None;
-        }
-        let (a, b) = (bytes[at], bytes[at + 1]);
-        (a.is_ascii_digit() && b.is_ascii_digit()).then(|| i32::from(a - b'0') * 10 + i32::from(b - b'0'))
-    };
-    let (hours, minutes, seconds) = match bytes.len() {
-        3 => (number(1, false)?, 0, 0),
-        5 => (number(1, false)?, number(3, false)?, 0),
-        6 => (number(1, false)?, number(4, true)?, 0),
-        7 => (number(1, false)?, number(3, false)?, number(5, false)?),
-        9 => (number(1, false)?, number(4, true)?, number(7, true)?),
-        _ => return None,
-    };
-    let sign = match bytes[0] {
-        b'+' => 1,
-        b'-' => -1,
-        _ => return None,
-    };
-    if hours > 18 || minutes > 59 || seconds > 59 || (hours == 18 && (minutes | seconds) != 0) {
-        return None;
-    }
-    Some(sign * (hours * 3600 + minutes * 60 + seconds))
 }
 
 /// `ZoneOffset.getId()`: `Z`, `+01:00`, or `-05:30:15` with seconds.
@@ -481,39 +365,6 @@ mod tests {
             (0.1 + 0.2, "0.30000000000000004"),
         ] {
             assert_eq!(double_to_string(value), text, "{value}");
-        }
-    }
-
-    fn fixed(id: &str, offset: i32) -> Zone {
-        Zone::Fixed { id: id.into(), offset }
-    }
-
-    #[test]
-    fn zones_read_as_zone_id_of() {
-        for (name, zone) in [
-            (None, fixed("Z", 0)),
-            (Some(""), fixed("Z", 0)),
-            (Some(" \u{3000}"), fixed("Z", 0)),
-            (Some("Z"), fixed("Z", 0)),
-            (Some("z"), fixed("Z", 0)),
-            (Some("+01:00"), fixed("+01:00", 3600)),
-            (Some("+1"), fixed("+01:00", 3600)),
-            (Some("-0530"), fixed("-05:30", -19_800)),
-            (Some("+05:30:15"), fixed("+05:30:15", 19_815)),
-            (Some("+00:00"), fixed("Z", 0)),
-            (Some("+18:00"), fixed("+18:00", 64_800)),
-            (Some("+18:01"), fixed("Z", 0)),
-            (Some("+1:00"), fixed("Z", 0)),
-            (Some("UTC"), fixed("UTC", 0)),
-            (Some("GMT+1"), fixed("GMT+01:00", 3600)),
-            (Some("UT-02:00"), fixed("UT-02:00", -7200)),
-            (Some("UTC+0"), fixed("UTC", 0)),
-            (Some("UTC+x"), fixed("Z", 0)),
-            (Some("GMT0"), Zone::Region),
-            (Some("Europe/Paris"), Zone::Region),
-            (Some(&"+".repeat(65)), fixed("Z", 0)),
-        ] {
-            assert_eq!(super::zone(name), zone, "{name:?}");
         }
     }
 

@@ -157,17 +157,6 @@ pub fn lend(db: &Connection, book: &str, lender: &str, borrower: &str, now: i64,
     Ok(loan)
 }
 
-/// The server's own UTC offset at `at`, in seconds, as `ZoneId.systemDefault()` gives it: SQLite's `localtime`
-/// reads the same zone (`TZ`, else `/etc/localtime`) as the JVM does.
-pub fn server_offset(db: &Connection, at: i64) -> rusqlite::Result<i32> {
-    let offset: i64 = db.query_row(
-        "SELECT CAST(strftime('%s', datetime(?1, 'unixepoch', 'localtime')) AS INTEGER) - ?1",
-        [at],
-        |r| r.get(0),
-    )?;
-    Ok(i32::try_from(offset).unwrap_or(0))
-}
-
 /// One renewal: 21 more days from when the loan was due.
 pub fn renew(db: &Connection, loan: &Loan) -> Result<Loan> {
     if loan.renewed {
@@ -330,12 +319,5 @@ mod tests {
         assert_eq!(day(at, 0), "March 7");
         assert_eq!(day(at, 3600), "March 8");
         assert_eq!(day(at, -5 * 3600), "March 7");
-    }
-
-    #[test]
-    fn the_server_offset_is_whole_minutes_within_a_day() {
-        let db = rusqlite::Connection::open_in_memory().expect("database");
-        let offset = server_offset(&db, 1_772_926_200).expect("offset");
-        assert!(offset.abs() <= 18 * 3600 && offset % 60 == 0, "{offset}");
     }
 }

@@ -184,6 +184,17 @@ fn schedules(cx: &Context<'_>) -> anyhow::Result<()> {
         403,
         "curator_grant_required",
     )?;
+    // A paused schedule keeps its next run, written in the new zone: one `ZoneId.of` refuses fails as Kotlin's
+    // exception does, with nothing changed; a region's writes it in that zone.
+    // Kotlin's unhandled exception is a 500 the contract leaves out, so it is compared but not judged.
+    for zone in ["Mars/Olympus", "+25:00", "Europe/Paris "] {
+        let body = json!({"etag": etag, "zoneId": zone});
+        cx.client
+            .thrown(Method::PATCH, cx.reader(), &one, Payload::Json(&body))?
+            .expect(500)?;
+    }
+    let howe = patch(cx, &one, &json!({"etag": etag, "zoneId": "Australia/Lord_Howe"}))?.expect(200)?;
+    etag = text(howe.json()?, "etag")?;
     // A region's zone, then back to an offset from it.
     let region = patch(
         cx,
