@@ -25,7 +25,7 @@ The port is gradual, behind a Rust front door.
 
 ### The front door (M3)
 
-`wordperch` without a command serves; any command (`backup …`, `admin …`, `agents check`, `relay`) replaces the process with the Kotlin server running it, until M10. `WORDPERCH_KOTLIN_SERVER` names the Kotlin distribution's `bin/wordperch`. Rust reads the same `WORDPERCH_*` settings as Kotlin: bind address, port, base path and web folder.
+`wordperch` without a command serves; any command (`backup …`, `admin …`, `relay`) replaces the process with the Kotlin server running it, until M10. `agents check` runs in Rust since M10 ([slice S2d](#agents-check-slice-s2d)). `WORDPERCH_KOTLIN_SERVER` names the Kotlin distribution's `bin/wordperch`. Rust reads the same `WORDPERCH_*` settings as Kotlin: bind address, port, base path and web folder.
 
 - **What Rust answers.** Rust answers a request only when it can answer exactly as Kotlin does; everything else goes to Kotlin unchanged.
   - Rust answers only `GET` requests without an `Authorization` header, because Kotlin's API-key check runs on every path. From M7, a single `Basic` header under `{base}/opds` is the one exception ([OPDS](#opds-for-reading-apps-slice-s3)).
@@ -1523,6 +1523,26 @@ The front door runs plugins by default. `WORDPERCH_RUST_PLUGINS` is on unless it
   | `plugins_frozen.py` | Pass in 18 s: the child runs with `plugins`, `automations` and `automation-sends` off; stopped, the front door installed, approved and listed two plugins, answered an endpoint and a view, tested a hook and delivered a highlight to it |
   | `flutter_plugins.py`, `flutter_automations.py`, `flutter_owner.py`, `flutter_grants.py` with `WORDPERCH_TEST_SERVER=rust` | Pass in Chromium and WebKit; Admin's upload took the WebAssembly host's branch (201) |
   | `tools/dev/rust-gate check` | Pass in 205 s: format, boundaries, contract, Dart client, clippy, 908 tests, doctests, dependencies, guest dependencies, guests, guest packages, plugin kit, workspace-hack |
+
+### Rust alone (M10)
+
+#### `agents check` (slice S2d)
+
+`wordperch agents check` runs in Rust (`wordperch_intelligence::providers::check`, a port of Kotlin's `AgentCheck`). The binary takes exactly `agents check` before it reads any server setting, so the command needs neither `WORDPERCH_KOTLIN_SERVER` nor valid server settings. Every other command line, `agents` with other words included, still goes to Kotlin, which answers with its usage as before.
+
+- **Answer.** One compact JSON line with Kotlin's keys in Kotlin's order: `ready`, `environment` when the host can't run agents, `providers` (each with `ready` and `reason`), then `engine`, `proxy` and each program's `<program>Version`, `<program>Sha256` and `<program>Image`. Progress lines go to standard error. The exit code is 0, unless the check itself can't run (a mistyped `WORDPERCH_AGENT_OPEN_WEB` once an engine is found): then it prints "WordPerch could not start or run the command: …" and exits 1, as Kotlin does.
+- **Reasons.** Kotlin's: `openai` waits (`accounts::OPENAI_WAITING`, now shared with the server's own refusal); a provider this build doesn't offer; OpenRouter's missing settings, then the server's own route check (`RouterRoute::from_env`), then OpenCode's archive; Codex's archive. Only when an agent provider is left does the check look for an engine.
+- **Agents.** It uses the server's own pieces in Kotlin's order: one detection of a rootless engine, `Egress::supervised` with the bundled proxy (a proxy per agent provider, removed at the end), then `Images::manual`, the built-in plans with a temporary ledger, each image built, qualified (`ImageUpdates::check_now`) and verified. Images stay on the engine. `wordperch-agents` gained `Egress::supervised`, `Egress::close`, `Images::manual` and `bundled_egress_image`/`bundled_prepare_image`; the server's host is built from the same functions.
+- **Household.** `household ai` runs the household's own Kotlin binary, so it is unaffected.
+- **Tests.** `crates/wordperch-intelligence/tests/agents_check.rs` uses only the testkit's fake engine (rootless Podman and Docker) and synthetic programs and proxy. No agent program runs, and no real engine is asked anything. The lines without an engine are byte-for-byte those Kotlin's `agents check` printed for the same settings.
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | `agents_check.rs` (8 tests) | Pass: Kotlin's lines without an engine (no engine asked); no engine; refused routes; on rootless Podman and Docker two images built, qualified and verified, one proxy per agent provider and none left; a failed qualification; a program without a recipe; a proxy that can't start; a mistyped open web choice |
+  | `wordperch agents check` against Kotlin's, same settings, no agent left to check | 8 of 8 lines identical, exit 0 (one with UTF-8 provider names run under a UTF-8 locale; the JVM prints `?` without one) |
+  | `wordperch-agents`, `-intelligence`, `-server` tests | 230 passed |
+  | `tools/dev/rust-gate check` | Pass in 415 s: 917 tests |
 
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 

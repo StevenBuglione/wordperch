@@ -143,8 +143,7 @@ fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Listed 
             }
             "openai" => off(
                 id,
-                "WORDPERCH_AI_PROVIDERS can't include openai yet. OpenAI API keys run only once their route \
-                 qualifies (#170).",
+                &format!("WORDPERCH_AI_PROVIDERS can't include openai yet. {OPENAI_WAITING}"),
             ),
             other => off(other, &format!("WORDPERCH_AI_PROVIDERS: unknown provider {other}.")),
         }
@@ -155,6 +154,9 @@ fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Listed 
         open_router,
     }
 }
+
+/// Why the `openai` provider may be listed but can't serve a reader yet (Kotlin `AccountRoutes.waiting`).
+pub const OPENAI_WAITING: &str = "OpenAI API keys run only once their route qualifies (#170).";
 
 fn off(provider: &str, reason: &str) {
     tracing::warn!(provider, reason, "AI stays off for this provider");

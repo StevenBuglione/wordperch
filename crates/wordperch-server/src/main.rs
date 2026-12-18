@@ -43,7 +43,8 @@ enum Command {
         #[command(subcommand)]
         action: Plugins,
     },
-    /// `relay`, `admin claim|recover|init-key`, `agents check` and `backup ...`, run by the Kotlin server.
+    /// `agents check` runs here (M10); `relay`, `admin claim|recover|init-key` and `backup ...` run on the Kotlin
+    /// server, as does any other command line, which Kotlin answers with its usage.
     #[command(external_subcommand)]
     Kotlin(Vec<OsString>),
 }
@@ -241,6 +242,12 @@ fn main() -> anyhow::Result<()> {
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_env("WORDPERCH_LOG").unwrap_or_else(|_| "info".into()))
         .with_writer(std::io::stderr)
         .init();
+    // Before the server's settings, which the check never needs (M10 slice S2d).
+    if let Some(Command::Kotlin(args)) = &cli.command
+        && is_agents_check(args)
+    {
+        return agents_check();
+    }
     let settings = Settings::from_env()?;
     match cli.command {
         Some(Command::Kotlin(args)) => return Err(kotlin::exec_command(&settings.kotlin, &args)),
@@ -253,6 +260,36 @@ fn main() -> anyhow::Result<()> {
         .enable_all()
         .build()?
         .block_on(serve(settings))
+}
+
+/// Exactly `agents check`, as Kotlin matches it: anything else on that command line is Kotlin's to refuse.
+fn is_agents_check(args: &[OsString]) -> bool {
+    args.len() == 2 && args[0] == "agents" && args[1] == "check"
+}
+
+/// `wordperch agents check` (#208): which listed AI providers this host can offer, as one JSON line, with its
+/// progress on standard error. A check that can't run fails as Kotlin's command does: its message and exit code 1.
+#[expect(
+    clippy::print_stdout,
+    clippy::print_stderr,
+    reason = "the command's answer and progress, as Kotlin prints them"
+)]
+fn agents_check() -> anyhow::Result<()> {
+    let check = wordperch_intelligence::providers::check::Check::system();
+    let answer = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(check.run(&|line| eprintln!("{line}")));
+    match answer {
+        Ok(line) => {
+            println!("{line}");
+            Ok(())
+        }
+        Err(problem) => {
+            eprintln!("WordPerch could not start or run the command: {problem}");
+            std::process::exit(1)
+        }
+    }
 }
 
 /// `wordperch plugins install`: the Preview's release command installs the plugins it ships this way, with the
@@ -393,6 +430,23 @@ fn random_hex(bytes: usize) -> anyhow::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Only the exact command line runs in Rust; Kotlin keeps answering every other one with its usage.
+    #[test]
+    fn only_the_exact_agents_check_runs_here() {
+        let line = |args: &[&str]| args.iter().map(OsString::from).collect::<Vec<_>>();
+        assert!(is_agents_check(&line(&["agents", "check"])));
+        for other in [
+            &["agents"][..],
+            &["agents", "check", "now"],
+            &["agents", "Check"],
+            &["admin", "check"],
+        ] {
+            assert!(!is_agents_check(&line(other)), "{other:?}");
+        }
+        let cli = Cli::try_parse_from(["wordperch", "agents", "check"]).unwrap();
+        assert!(matches!(cli.command, Some(Command::Kotlin(ref args)) if is_agents_check(args)));
+    }
 
     /// The ID Rust's routes check reading leases against is the one the Kotlin child is given, and Kotlin's
     /// `BootId` takes it as it is (16 to 128 of `A-Za-z0-9_-`) rather than making its own.

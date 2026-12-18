@@ -4487,6 +4487,7 @@ dependencies = [
  "tracing-subscriber",
  "wordperch-accounts",
  "wordperch-http",
+ "wordperch-intelligence",
  "workspace-hack",
 ]
 

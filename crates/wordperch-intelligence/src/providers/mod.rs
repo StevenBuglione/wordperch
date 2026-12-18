@@ -12,6 +12,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 pub mod accounts;
+pub mod check;
 pub mod claude;
 pub mod codex;
 pub mod formats;

@@ -137,6 +137,12 @@ impl std::fmt::Debug for Images {
 }
 
 impl Images {
+    /// Updated only when asked, with the ledger in `state` and `plans` for the images (Kotlin `AgentImages.system`
+    /// with `WORDPERCH_AGENT_UPDATES=manual`, as `wordperch agents check` makes them).
+    pub fn manual(runtime: AgentRuntime, state: &Path, plans: PlanSource, env: Env, hosting: Hosting) -> Self {
+        managed(runtime, state, plans, env, "manual", hosting, Arc::new(SystemTime::now))
+    }
+
     pub fn schedule(&self) -> &'static str {
         match self {
             Self::None { schedule } | Self::Managed { schedule, .. } => schedule,
@@ -220,6 +226,27 @@ impl std::fmt::Debug for Egress {
 }
 
 impl Egress {
+    /// The proxies for `plans`' providers on `runtime`, from `image`, health-checked every 30 seconds (Kotlin
+    /// `AgentEgress.Supervised`).
+    pub fn supervised(runtime: AgentRuntime, plans: EgressPlans, image: ImageFn, clock: Clock) -> Self {
+        let policy_plans = plans.clone();
+        let supervisor = Arc::new(EgressSupervisor::new(
+            runtime,
+            image,
+            Arc::new(move |provider: &str| policy_plans.policy(provider)),
+            clock,
+        ));
+        supervisor.start(Duration::from_secs(30));
+        Self::Supervised { supervisor, plans }
+    }
+
+    /// Stops the health checks and every proxy.
+    pub async fn close(&self) {
+        if let Self::Supervised { supervisor, .. } = self {
+            supervisor.close().await;
+        }
+    }
+
     /// The proxy address for `provider`'s agents.
     pub async fn url(&self, provider: &str) -> Result<String, Error> {
         match self {
@@ -324,12 +351,14 @@ impl AgentHost {
         // Only smoke-test volumes and the proxy are named with these keys; readers' volumes use the server's own.
         let images_runtime = AgentRuntime::new(status.clone(), &random_key()).map_err(|e| e.0)?;
         let egress_runtime = AgentRuntime::new(status, &random_key()).map_err(|e| e.0)?;
-        let egress = supervised(egress_runtime, EgressPlans::built_in(open_web), Arc::clone(&clock));
-        let helper = runtime.clone();
-        let prepare = lazy_image(move || {
-            let runtime = helper.clone();
-            async move { crate::helpers::bundled_prepare_image(&runtime).await }
-        });
+        let image = bundled_egress_image(&egress_runtime);
+        let egress = Egress::supervised(
+            egress_runtime,
+            EgressPlans::built_in(open_web),
+            image,
+            Arc::clone(&clock),
+        );
+        let prepare = bundled_prepare_image(&runtime);
         let hosting = Hosting {
             prepare: Arc::clone(&prepare),
             proxy: egress.proxy(),
@@ -402,19 +431,20 @@ fn managed(
     }
 }
 
-fn supervised(runtime: AgentRuntime, plans: EgressPlans, clock: Clock) -> Egress {
+/// The proxy image built from the helper that ships with the server, once, when a proxy first needs it.
+pub fn bundled_egress_image(runtime: &AgentRuntime) -> ImageFn {
     let helper = runtime.clone();
-    let image = lazy_image(move || {
+    lazy_image(move || {
         let runtime = helper.clone();
         async move { crate::egress::build_bundled_image(&runtime).await }
-    });
-    let policy_plans = plans.clone();
-    let supervisor = Arc::new(EgressSupervisor::new(
-        runtime,
-        image,
-        Arc::new(move |provider: &str| policy_plans.policy(provider)),
-        clock,
-    ));
-    supervisor.start(Duration::from_secs(30));
-    Egress::Supervised { supervisor, plans }
+    })
+}
+
+/// The volume helper image built from the helper that ships with the server, once, when a program first needs it.
+pub fn bundled_prepare_image(runtime: &AgentRuntime) -> ImageFn {
+    let helper = runtime.clone();
+    lazy_image(move || {
+        let runtime = helper.clone();
+        async move { crate::helpers::bundled_prepare_image(&runtime).await }
+    })
 }

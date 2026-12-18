@@ -179,6 +179,8 @@ The plugin routes (slice 6) follow the host: with the setting on, the front door
 
 The cut-over (slice 10) adds no state in memory. The plugin routes now check a script's key in `Authorization` and resolve a reader's key in the reader cookie themselves, since Kotlin serves none of them: `api_key` rows are read on every request, a key's last use is written at most once a minute and each `Authorization` refusal goes to `api_key_use`, as Kotlin's API-key check writes them. `wordperch plugins install`, which the Preview's release command runs, uses a host of its own only while the server is stopped, so it never runs beside the server's host.
 
+`wordperch agents check` (M10 slice S2d) keeps nothing either. As in Kotlin, it builds a host of its own for one run: its proxies use random keys and are removed at the end, and its image ledger is a temporary folder, deleted afterwards. It never reads or writes the server's `agent-images.json`. Like Kotlin's check, building an image prunes that program's other images on the engine, so it belongs before a release starts its server, as the household update runs it.
+
 The plugin SDK (slice 1) runs inside a plugin or in a plugin's own tests. It keeps nothing in the server, and its test host's state belongs to one test.
 
 The test plugins' WebAssembly twins (slice 4) keep state where their JARs did: storage rows, and view-lab's counts in memory, here in each reader's instance rather than one map, so a count is lost when the host stops that instance as the JAR's were when it unloaded.
