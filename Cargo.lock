@@ -4530,12 +4530,16 @@ dependencies = [
  "anyhow",
  "bollard",
  "futures-util",
+ "regex",
  "ring",
  "rmcp",
  "rustls",
  "serde_json",
  "sha2 0.11.3",
  "tokio",
+ "tracing",
+ "wordperch-domain",
+ "wordperch-intelligence",
  "wordperch-library-protocol",
 ]
 

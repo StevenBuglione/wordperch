@@ -23,9 +23,21 @@ sha2 = "0.11"
 tokio = { version = "1", features = ["rt"] }
 # The library provider contract kit (#269).
 wordperch-library-protocol = { path = "../wordperch-library-protocol" }
+# The AI provider contract kits (#269), only for the crates that run them: `features = ["provider-contract"]`.
+regex = { version = "1", optional = true }
+tracing = { version = "0.1", optional = true }
+wordperch-domain = { path = "../wordperch-domain", optional = true }
+wordperch-intelligence = { path = "../wordperch-intelligence", optional = true }
+
+[features]
+provider-contract = ["dep:regex", "dep:tracing", "dep:wordperch-domain", "dep:wordperch-intelligence", "tokio/macros", "tokio/time"]
 
 [dev-dependencies]
 # The fake engine is checked with the client the agent runtime uses.
 bollard = { version = "0.22", default-features = false, features = ["pipe"] }
 futures-util = { version = "0.3", default-features = false }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[[test]]
+name = "provider_contract"
+required-features = ["provider-contract"]
