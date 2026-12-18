@@ -840,6 +840,68 @@ No route moves in slice 0. It gives the later slices what they compare against a
   | The same with it off, and with `WORDPERCH_RUST_ROUTES=off` | 3,697 exchanges, 0 differences, 0 contract problems each; fresh pairs 0 differences |
   | `tools/dev/rust-gate`, `fixture-parity` | Pass |
 
+#### Readers' AI accounts and their programs, built dark (slice 6)
+
+- **What Rust adds.** `wordperch-intelligence::providers`, a port of Kotlin's `server/providers` account side and `shared/intelligence/{claude,codex,opencode}`, covering only what production builds:
+  - `readers`: `ReaderProviders`, the policy every account shares. Sign-ins last 600 s, one per reader. QR handoffs last 300 s, at most three per reader, keyed by the reference's first eight characters with a SHA-256 verifier. One task per reader, stopped by Stop. Only tasks the inference path qualifies run. Receipts are settled as Kotlin settles them: refused for `signed_out`, `account`, `unsupported`, `credit` and `quota`; otherwise reconciled from the provider's own record, `unknown` or unsent.
+  - `router`: OpenRouter's JSON client (30 s a request, 10 s to connect, no redirects, no proxy, 1 MiB replies) and key sign-in (`GET /key`, which refuses management, provisioning and organisation keys and a key without credit). It also covers the vault's `intelligence/openrouter` slot, generation lookups, the route's checks, and `router::catalogue`, the public list's fetch for `catalog::OpenRouterList`.
+  - `opencode`: readers' keys run through OpenCode with the key relay. The key goes to the relay on its standard input only. ACP runs through a pipe, and the relay's log must show exactly one completion, matching OpenRouter's record.
+  - `claude`: each reader's Claude plan. `auth status --json`, the paste-code `auth login --claudeai` and `auth logout` run in the reader's volume. Explain runs through `/opt/claude/launch run` with the volume read-only. Its nonce-marked credentials report is written back by `launch store <from>` under a per-volume lock: 0 means refreshed, 3 means discarded.
+  - `codex`: the operator's ChatGPT plan through Codex. It covers device-code sign-in, `exec --json`, `models_cache.json`, one step per reader, and `auth.json` written back to the vault's `intelligence/codex` slot by compare-and-swap (`vault::replace_if`, new).
+  - `accounts`: the entries from `WORDPERCH_AI_PROVIDERS`, then the owner's readers' OpenCode. The owner's Claude and Codex switches are read on every request.
+  - `plans`: each program's image plan (layout, Anthropic's published builds for Claude, qualification), which the agent host now builds from in place of `host::waiting_plans`.
+
+  Every program runs in a container through `providers::hosting::Hosting` (the agent host's runtime, verified images, proxies, volume helper and run log). Nothing starts a host process; without an engine every step is refused with the reason. Credentials live only in the vault or the reader's volume and appear in no reply, failure detail, `Debug` output, run-log reason or container settings.
+- **Routes Rust answers, dark** (`crates/wordperch-http/src/api/ai_accounts.rs`):
+  - `GET /me/ai`, for the reader or their paired TV;
+  - `POST /me/ai/{provider}/sign-in`;
+  - `GET`, `POST` and `DELETE …/sign-in/{flow}`;
+  - `POST …/handoff`, which a TV may also make;
+  - `POST …/handoff/redeem`;
+  - `DELETE /me/ai/{provider}`.
+
+  Kotlin's order of checks holds: `Origin`, then the signer (`ai_sign_in_on_tv` for a TV, `sign_in_required`), then the provider (`ai_provider_not_found`), then a flow of 16 to 128 characters, then the body (415, 413, and Kotlin's own 400 for a body that isn't a code). The private headers are the same. They are answered only with `WORDPERCH_RUST_INTELLIGENCE=on` and no `WORDPERCH_LOCAL_OLLAMA_MODEL`. The accounts are made on first use. The owner's readers' OpenCode entry is rebuilt when the owner's choice changes, which ends a sign-in under way, as Kotlin's `refreshAccounts` does.
+- **Not ported**, as the lead decided: the in-process OpenRouter run (the lab's), OpenAI keys, device-code accounts (`DeviceCode.kt`, S25), Antigravity, OpenCode's tools container and the Claude lab's transcript hook. Two parts are left to later slices:
+  - **S7b (model-running features):** `AccountRoute`'s Explain-only wrapping, the model menu's account entries and `run_local` over `ReaderProviders::run`.
+  - **S8:** Codex's voice (`CodexRealtime`, `CodexVoiceSession`).
+- **Shared state.** With the switch on, sign-ins and handoffs (S24) are Rust's alone. Runs stay in Kotlin until S7b, so a reader's Claude volume can have a Rust sign-in or sign-out and a Kotlin Explain at once, each under its own process's lock (S26). Codex's write-back is a compare-and-swap on the vault, so it holds across processes. Never turn the switch on with a household engine before S9.
+- **API for S7b and S8.**
+
+  | Item | What it does |
+  | --- | --- |
+  | `providers::accounts::Accounts::new(env, Wiring { store, aead, hosting, openrouter_api, relay })` | The entries readers may use now (`entries()`, `get(id)`), each with `connections: Arc<ReaderProviders>`, method, slot, `not_for`, harness, cost and data text |
+  | `ReaderProviders::run(reader, TaskRequest, &dyn gate::Receipt) -> TaskResult` | One task with the reader's own account, through `gate`'s receipt; `cancel(reader)`, `busy(reader)`, `usage(reader, reference)` |
+  | `providers::{TaskRequest, Draft, TaskResult, task::check}` | Kotlin's `TaskRequest` (callbacks for reference, text, reasoning and partial study sets) and `Grounding.check` |
+  | `claude::ClaudeProvider::models()`, `codex::CodexProvider::{route_model, choices, models}` | The chat's model menu for each account |
+  | `opencode::OpenCodeProvider` with `accounts::readers_open_code` | Readers' free or zero-retention route per answer (`ReaderRoute`), the free-terms precheck and `openrouter_free_busy` |
+  | `router::catalogue(url)` | The public list's fetch for `catalog::OpenRouterList` (`Addresses::read(..).models`) |
+  | `codex::CodexProvider::step(reader, arguments) -> Step` | S8's seam: the reader's sign-in revealed into a fresh volume, the verified image and the reader's step lock; `Step::process()` gives the App Server's standard input and output, `close(kill)` writes back and cleans up |
+
+- **Tests on stand-ins only.** Nothing here ran a real agent program or container engine, or reached a real account, anthropic.com, openai.com, chatgpt.com or openrouter.ai. Every key is synthetic and built from pieces.
+  - The testkit's `FakeEngine` now plays queued transcripts, one per container (`queue`). It also reads a line of standard input where a transcript says (`input`, kept in `inputs`), serves files from a container's archive (`file`), and reports volumes.
+  - `tests/providers_{claude,codex,opencode}.rs` run each program's flows on scripted transcripts: status, sign-in, Explain, write-back races, sign-out, image plans and qualification, the no-engine refusal, and leak checks over failures, `Debug`, run-log reasons and container settings.
+  - `tests/providers_router.rs` runs against a loopback stand-in shaped like `router.py`. `tests/providers_readers.rs` covers sign-ins, handoffs, one task per reader, Stop and receipt settling.
+  - In all, 56 provider tests and 9 unit tests.
+- **Conformance.** `suite/ai_accounts.rs` runs after the agent runtime's scenarios.
+  - The owner turns on readers' OpenCode, and the reader and a paired TV read `/me/ai`. Claude, Codex and unknown providers are not found.
+  - The sign-in is begun and its progress read. Then come a misshapen key (`openrouter_sign_in_code_format`, flow kept), short and long flows, a 415, a key `router.py` refuses (`openrouter_sign_in_failed`, flow used up), the good key (`connected`, never echoed) and a used flow.
+  - A sign-in is cancelled. The reader signs out, including the untrusted, signed-out and TV refusals.
+  - A TV makes a handoff that the TV can't redeem and the reader redeems once. Then come a bad reference, three waiting handoffs and the fourth `openrouter_sign_in_busy`, and the owner turning it off again.
+  - No mask was added. Over-long bodies (413) aren't compared, because the API contract doesn't declare them for these operations.
+- **Live check (owner-approved, not run).** Each needs a disposable install with a rootless engine, the egress proxy and the agent helpers, `WORDPERCH_RUST_INTELLIGENCE=on`, and disposable accounts.
+  - **Claude:** Anthropic's 2.1.337 binary (`WORDPERCH_CLAUDE_PROGRAM`, `WORDPERCH_CLAUDE_GLIBC`, the bundled `claudelaunch`) and a throwaway Claude plan. It would confirm `auth status --json`, the printed login address and code prompt, the stream-json frames, the launcher's `wordperch-result` report and `store` exit codes, and `--version`.
+  - **Codex:** the 0.177.4 archive (`WORDPERCH_CODEX_ARCHIVE`) and a throwaway ChatGPT account. It would confirm the device-code wording, `auth.json`'s shape and refresh, the `exec --json` events and `models_cache.json`.
+  - **OpenCode:** the 2.5.1 archive with its glibc, the bundled relay and a credit-limited OpenRouter key on a `:free` route.
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | `wordperch-intelligence`, `wordperch-agents`, `wordperch-accounts`, `wordperch-testkit` and the rest of the workspace (`nextest --workspace`) | 469 passed |
+  | Kotlin alone (`--server kotlin --oidc`) | 164 of 164 scenarios, 3,977 exchanges, fresh install 2 of 2, 0 contract problems |
+  | `--compare kotlin,rust --oidc` with `WORDPERCH_RUST_INTELLIGENCE=on` | 3,977 exchanges, 0 differences, 0 contract problems; fresh pair 28 exchanges, 0 differences |
+  | The same with it off | 3,977 exchanges, 0 differences, 0 contract problems; fresh pair 0 differences |
+  | Kotlin child stopped with `SIGSTOP`, switch on | The front door listed `/me/ai`, began a sign-in, made a handoff, refused an unknown provider and signed the reader out, each at once |
+
 #### AI tasks, conversations and the model menu (slice 7a)
 
 - **Built dark.** With `WORDPERCH_RUST_INTELLIGENCE=on` the front door answers these routes; unset or `off` (the default until S9) they go to Kotlin untouched, as does every one of them while `WORDPERCH_LOCAL_OLLAMA_MODEL` is set. Any other value refuses to start.
