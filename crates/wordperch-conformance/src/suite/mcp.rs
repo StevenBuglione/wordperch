@@ -426,10 +426,14 @@ fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         .mcp(Some(&format!("wpt_{}", "B".repeat(43))), &ping, &[])?
         .expect(401)?;
     cx.client.mcp(None, &ping, &[])?.expect(401)?;
-    // Headers the API-key check reads stay with Kotlin.
-    cx.client
-        .mcp(None, &ping, &[("Authorization", "Basic d3A6eA==")])?
-        .expect(401)?;
+    // Any other `Authorization` reaches the route, which refuses it with its realm.
+    for other in ["Basic d3A6eA==", "Bearer nope", "Digest x", "bearer", "Basic"] {
+        let refused = cx.client.mcp(None, &ping, &[("Authorization", other)])?.expect(401)?;
+        ensure!(
+            refused.header_values("www-authenticate") == ["Bearer realm=\"WordPerch agents\""],
+            "{other}: no realm"
+        );
+    }
     let key = format!("Bearer wpk_{}", "C".repeat(43));
     ensure!(
         cx.client.mcp(None, &ping, &[("Authorization", &key)])?.status == 401,

@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use rusqlite::{Connection, params};
 use wordperch_accounts::Error;
 use wordperch_reading::forget;
-use wordperch_reading::restore::{self, Here, Parsed};
+use wordperch_reading::restore::{self, Here};
 use wordperch_store::{DATABASE_FILE, Store, migrations};
 
 fn store() -> (tempfile::TempDir, Store) {
@@ -164,9 +164,7 @@ fn an_archive_puts_back_what_fits_here() {
         "marks":[{"bookId":"lantern","title":"The Lantern","mark":"next","at":7},{"bookId":"gone","title":"Gone","mark":"next","at":7}],
         "goals":{"booksPerYear":12},
         "shelves":[{"kind":"collection","name":"Kept","books":["lantern",""]},{"kind":"collection","name":" kept "}]}"#;
-    let Parsed::Read(archive) = restore::parse(text).unwrap() else {
-        panic!("the archive reads");
-    };
+    let archive = restore::parse(text).expect("the archive reads");
     assert_eq!(archive.books(), ["lantern", "gone"]);
     let visible: HashSet<String> = ["lantern".to_owned()].into();
     let editions: HashMap<String, (String, String)> =

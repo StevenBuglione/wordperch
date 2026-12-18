@@ -9,10 +9,11 @@
 //! reader is still signed in the same way. Nothing else of the reader's is held in memory: their AI tasks,
 //! conversations, voice sessions and plugin instances write through rows Kotlin's deletes took away too, as before.
 //!
-//! An import reads the upload's text, asks the library which of the archive's books the reader may open, prepares
-//! the ones with places that have no reading copy yet, and writes everything in one transaction. A ZIP or JSON only
-//! Kotlin's readers read as they do goes to Kotlin before anything is written. A book another reader lent this one
-//! counts as one they may open, as `withBook` has it.
+//! An import reads the upload's text, asks the library which of the archive's books the reader may open, prepares the
+//! ones with places that have no reading copy yet, and writes everything in one transaction. The upload is read as
+//! Kotlin reads it (`restore::unpack` and `parse`): a ZIP Java's reader throws on gets Kotlin's 500 with the
+//! exception's message, and JSON kotlinx refuses `invalid_archive`, before anything is written. A book another reader
+//! lent this one counts as one they may open, as `withBook` has it.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -20,13 +21,13 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::request::Parts;
-use axum::http::{Method, header};
-use axum::response::Response;
+use axum::http::{Method, StatusCode, header};
+use axum::response::{IntoResponse as _, Response};
 use serde_json::json;
 use wordperch_accounts::Error;
 use wordperch_domain::kotlin;
 use wordperch_reading::forget;
-use wordperch_reading::restore::{self, Here, Incoming, Parsed, Unpacked};
+use wordperch_reading::restore::{self, Here, Incoming, Unpacked};
 
 use super::Api;
 use super::account::{
@@ -158,12 +159,15 @@ async fn import(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     let token = token(api, &call.parts, false).await?;
     let reader = reader(api, token, false).await?;
     let archive = match restore::unpack(&bytes) {
-        Unpacked::Text(text) => match restore::parse(&text)? {
-            Parsed::Read(archive) => archive,
-            Parsed::Kotlin => return Err(Stop::Forward),
-        },
+        Unpacked::Text(text) => restore::parse(&text)?,
         Unpacked::Missing => return Err(Stop::Fail(Error::Failure("invalid_archive"))),
-        Unpacked::Kotlin => return Err(Stop::Forward),
+        Unpacked::Thrown(Some(message)) => return Err(Stop::Fail(Error::Unhandled(message))),
+        Unpacked::Thrown(None) => {
+            // An exception without a message: Ktor's 500 has no body at all.
+            let mut reply = StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            super::support::private(reply.headers_mut());
+            return Err(Stop::Reply(reply));
+        }
     };
     let visible = visible(api, &reader, &archive.books()).await?;
     let editions = editions(api, &reader, &archive, &visible).await?;

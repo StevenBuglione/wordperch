@@ -17,6 +17,8 @@ pub(super) struct Decoder<'a> {
     pub(super) pass: usize,
     /// The most copies of one member seen so far: the passes needed.
     pub(super) passes: usize,
+    /// `ignoreUnknownKeys`: a member the class doesn't have is skipped ([`Lexer::skip_element`]), not refused.
+    pub(super) ignore_unknown: bool,
 }
 
 impl Decoder<'_> {
@@ -208,13 +210,17 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
     fn deserialize_struct<V: Visitor<'de>>(
         self,
         _name: &'static str,
-        _fields: &'static [&'static str],
+        fields: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, Error> {
         self.begin(b'{')?;
-        let keys = member_keys(&self.lexer);
+        let keys = member_keys(&self.lexer, self.ignore_unknown.then_some(fields));
         if let Some(keys) = &keys {
-            let most = keys.iter().map(|k| keys.iter().filter(|o| *o == k).count()).max();
+            let most = keys
+                .iter()
+                .flatten()
+                .map(|k| keys.iter().flatten().filter(|o| *o == k).count())
+                .max();
             self.passes = self.passes.max(most.unwrap_or(1));
         }
         let value = visitor.visit_map(Members {
@@ -241,15 +247,23 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
         self.deserialize_str(visitor)
     }
 
+    /// A member serde has no field for: with `ignoreUnknownKeys`, `skipElement`; otherwise read as any JSON (serde
+    /// refuses the member itself where the type denies unknown fields).
     fn deserialize_ignored_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        tree::read(&mut self.lexer)?;
+        if self.ignore_unknown {
+            self.lexer.skip_element()?;
+        } else {
+            tree::read(&mut self.lexer)?;
+        }
         visitor.visit_unit()
     }
 }
 
-/// The keys of an object's members in order, read from just inside its `{` with each value read as any JSON; `None`
-/// where that reading fails (the read as the type then decides).
-fn member_keys(lexer: &Lexer<'_>) -> Option<Vec<String>> {
+/// The keys of an object's members in order, read from just inside its `{` with each value read as any JSON; with
+/// `ignoreUnknownKeys`, a member not in `known` has its value skipped as `skipElement` skips it, and no key (it is
+/// handed to serde, which skips it, however often it appears). `None` where that reading fails (the read as the type
+/// then decides).
+fn member_keys(lexer: &Lexer<'_>, known: Option<&[&str]>) -> Option<Vec<Option<String>>> {
     let mut scan = lexer.clone();
     let mut keys = Vec::new();
     loop {
@@ -257,9 +271,15 @@ fn member_keys(lexer: &Lexer<'_>) -> Option<Vec<String>> {
         if !scan.can_consume_value() {
             return Some(keys);
         }
-        keys.push(super::text(&scan.string().ok()?));
+        let key = super::text(&scan.string().ok()?);
         scan.expect(b':').ok()?;
-        tree::read(&mut scan).ok()?;
+        if known.is_some_and(|known| !known.contains(&key.as_str())) {
+            scan.skip_element().ok()?;
+            keys.push(None);
+        } else {
+            tree::read(&mut scan).ok()?;
+            keys.push(Some(key));
+        }
     }
 }
 
@@ -325,7 +345,7 @@ impl<'de> de::MapAccess<'de> for Entries<'_, '_> {
 /// this pass reads is handed to serde; the others are read as any JSON.
 struct Members<'a, 'b> {
     de: &'b mut Decoder<'a>,
-    keys: Option<Vec<String>>,
+    keys: Option<Vec<Option<String>>>,
     index: usize,
 }
 
@@ -340,9 +360,13 @@ impl<'de> de::MapAccess<'de> for Members<'_, '_> {
             self.index += 1;
             let pass = self.de.pass;
             let skipped = self.keys.as_ref().is_some_and(|keys| {
-                let copy = keys[..self.index.min(keys.len())].iter().filter(|k| **k == key).count();
-                let copies = keys.iter().filter(|k| **k == key).count();
-                keys.get(self.index - 1) == Some(&key) && copy != pass.min(copies)
+                let copy = keys[..self.index.min(keys.len())]
+                    .iter()
+                    .flatten()
+                    .filter(|k| **k == key)
+                    .count();
+                let copies = keys.iter().flatten().filter(|k| **k == key).count();
+                keys.get(self.index - 1).and_then(Option::as_ref) == Some(&key) && copy != pass.min(copies)
             });
             if !skipped {
                 return seed.deserialize(key.into_deserializer()).map(Some);

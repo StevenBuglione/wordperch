@@ -189,3 +189,27 @@ fn every_contract_operation_is_found() {
         );
     }
 }
+
+/// Ktor routes `/api/v2//me`, `//api/v2/me` and `/api/v2/m%65` as `/api/v2/me` (recorded from Kotlin, M10 slice S8c);
+/// a decoded `/` or `%` stays escaped, so a route's parameter reads back the same.
+#[test]
+fn plain_paths_are_what_routing_reads() {
+    for (path, plain) in [
+        ("/api/v2//me", "/api/v2/me"),
+        ("//api/v2/me", "/api/v2/me"),
+        ("/api/v2/m%65", "/api/v2/me"),
+        ("/%61pi/v2///me", "/api/v2/me"),
+        ("/reader/", "/reader/"),
+        ("/reader//", "/reader/"),
+        ("/", "/"),
+        ("/api/v2/books/a%2Fb%25c", "/api/v2/books/a%2Fb%25c"),
+        ("/api/v2/books/caf%c3%a9", "/api/v2/books/caf%C3%A9"),
+        ("/api/v2/books/%FF", "/api/v2/books/%EF%BF%BD"),
+        // One replacement for a surrogate's three bytes, as the JDK decodes them; runs of escapes decode apart.
+        ("/api/v2/books/%ED%A0%80", "/api/v2/books/%EF%BF%BD"),
+        ("/api/v2/books/%C3x%A9", "/api/v2/books/%EF%BF%BDx%EF%BF%BD"),
+    ] {
+        assert_eq!(super::plain(path), plain, "{path}");
+        assert_eq!(super::plain(plain), plain, "{plain}");
+    }
+}

@@ -48,7 +48,8 @@ pub(super) async fn check(api: &Arc<Api>, mut request: Request) -> Result<(Reque
         return Ok((request, None));
     };
     let method = request.method().as_str().to_owned();
-    let path = request.uri().path().to_owned();
+    // Kotlin reads the path as sent, before routing reads it its own way.
+    let path = super::Respelled::path(&request).to_owned();
     let below = match path.strip_prefix(api.base.as_str()) {
         Some(rest) if !api.base.is_empty() && rest.starts_with('/') => rest,
         _ => path.as_str(),

@@ -114,7 +114,22 @@ const DISPLAY_COOKIE: &str = "wordperch-display";
 /// the one a TV's names, must have the permission `allows` reads (403 `permission_denied`). A request that names nobody
 /// passes, and is refused later. A script's key in `Authorization` names its reader (the owner's names nobody); one
 /// in the reader cookie isn't a session, so it names nobody here and the TV's cookie is read instead.
+///
+/// A request whose path Kotlin's routing reads another way had the check for the path as sent before its route
+/// (`Api::serve`), as Kotlin checks it, and passes here.
 pub(super) async fn permitted(
+    api: &Arc<Api>,
+    parts: &Parts,
+    allows: fn(&permissions::ReaderPermissions) -> bool,
+) -> Result<(), Stop> {
+    if parts.extensions.get::<super::Respelled>().is_some() {
+        return Ok(());
+    }
+    checked(api, parts, allows).await
+}
+
+/// [`permitted`]'s check itself.
+pub(super) async fn checked(
     api: &Arc<Api>,
     parts: &Parts,
     allows: fn(&permissions::ReaderPermissions) -> bool,

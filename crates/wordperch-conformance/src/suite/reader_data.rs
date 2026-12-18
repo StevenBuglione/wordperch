@@ -29,6 +29,10 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             run: import_refusals,
         },
         Scenario {
+            name: "an import reads odd text and ZIPs as Kotlin does",
+            run: import_oddities,
+        },
+        Scenario {
             name: "an import puts an export back",
             run: import,
         },
@@ -112,14 +116,12 @@ fn import_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
             "invalid_archive",
         )?;
     }
-    // Text only Kotlin's reader reads its own way: whatever it answers, both servers answer alike.
-    for odd in [
-        &b"not json"[..],
-        br#"{"version":"1"}"#,
-        b"PK\x03\x04 a broken zip",
-        &[0xff, 0xfe, b'{', b'}'],
-    ] {
-        post(cx, cx.reader(), "application/octet-stream", odd, &[])?;
+    for odd in [&b"not json"[..], b"PK\x03\x04 a broken zip", &[0xff, 0xfe, b'{', b'}']] {
+        refused(
+            &post(cx, cx.reader(), "application/octet-stream", odd, &[])?,
+            422,
+            "invalid_archive",
+        )?;
     }
     let without = zip(&[("WordPerch/notes.md", b"# Notes".as_slice(), false)]);
     refused(
@@ -128,6 +130,129 @@ fn import_refusals(cx: &Context<'_>) -> anyhow::Result<()> {
         "invalid_archive",
     )?;
     Ok(())
+}
+
+/// Text kotlinx reads its own way with `ignoreUnknownKeys`, and ZIPs the JDK's `ZipInputStream` throws on (Kotlin's
+/// 500 carries the exception's message, or nothing). Nothing here writes: each archive read is empty.
+fn import_oddities(cx: &Context<'_>) -> anyhow::Result<()> {
+    let texts: [(&[u8], u16); 11] = [
+        (br#"{"version":"1"}"#, 200),
+        (br#"{"x":{a b c}, "y":[1 2 :]}"#, 200),
+        (br#"{"x":hello}"#, 200),
+        (br#"{"version":01}"#, 200),
+        (br#"{"x":1,"x":{"y"}}"#, 200),
+        (b"\xef\xbb\xbf{}", 422),
+        (br#"{"notes":[],"notes":[1]}"#, 422),
+        (br#"{"version":1,}"#, 422),
+        (br#"{"x":}"#, 422),
+        (br#"{"x":{]}"#, 422),
+        (b"", 422),
+    ];
+    for (body, status) in texts {
+        post(cx, cx.reader(), "application/octet-stream", body, &[])?.expect(status)?;
+    }
+    let json = br#"{"format":"wordperch-reader-archive","version":1}"#;
+    let (stored, deflated) = (Local::stored(json), Local::deflated(json));
+    let zips = [
+        (Local { crc: Some(1), ..stored }.zip(b"wordperch.json"), 500),
+        (
+            [Local::stored(b"hi").zip(b"a\xc3("), stored.zip(b"wordperch.json")].concat(),
+            500,
+        ),
+        (Local { flags: 1, ..stored }.zip(b"wordperch.json"), 500),
+        (Local { flags: 8, ..stored }.zip(b"wordperch.json"), 500),
+        (Local { method: 99, ..stored }.zip(b"wordperch.json"), 500),
+        (
+            Local {
+                size: Some(3),
+                ..deflated
+            }
+            .zip(b"wordperch.json"),
+            500,
+        ),
+        (Local { flags: 8, ..deflated }.zip(b"wordperch.json"), 500),
+        (deflated.zip(b"wordperch.json")[..50].to_vec(), 500),
+        (stored.zip(b"wordperch.json")[..35].to_vec(), 500),
+        (
+            [&b"PK\x03\x04\x14\0\0\0\x08\0"[..], &[0; 16], b"\x01\0\0\0a\xff\xff"].concat(),
+            500,
+        ),
+        (Local::stored(b"").zip(b"wordperch.json"), 422),
+        (
+            [
+                Local {
+                    crc: Some(5),
+                    ..Local::stored(b"")
+                }
+                .zip(b"x"),
+                deflated.zip(b"d/wordperch.json"),
+            ]
+            .concat(),
+            200,
+        ),
+    ];
+    for (zip, status) in zips {
+        post(cx, cx.reader(), "application/zip", &zip, &[])?.expect(status)?;
+    }
+    Ok(())
+}
+
+/// A ZIP's local header and data, written as asked, odd or not: an unsigned data descriptor follows the data when
+/// the flags say so.
+#[derive(Clone, Copy)]
+struct Local<'a> {
+    data: &'a [u8],
+    method: u16,
+    flags: u16,
+    crc: Option<u32>,
+    size: Option<u32>,
+}
+
+impl<'a> Local<'a> {
+    const fn stored(data: &'a [u8]) -> Self {
+        Self {
+            data,
+            method: 0,
+            flags: 0,
+            crc: None,
+            size: None,
+        }
+    }
+
+    const fn deflated(data: &'a [u8]) -> Self {
+        Self {
+            method: 8,
+            ..Self::stored(data)
+        }
+    }
+
+    fn zip(self, name: &[u8]) -> Vec<u8> {
+        let packed = if self.method == 8 {
+            miniz_oxide::deflate::compress_to_vec(self.data, 6)
+        } else {
+            self.data.to_vec()
+        };
+        let crc = self.crc.unwrap_or_else(|| crc32(self.data));
+        let size = self.size.unwrap_or(u32::try_from(self.data.len()).unwrap_or(u32::MAX));
+        let fields = [crc, u32::try_from(packed.len()).unwrap_or(u32::MAX), size];
+        let mut out = b"PK\x03\x04\x14\0".to_vec();
+        out.extend_from_slice(&self.flags.to_le_bytes());
+        out.extend_from_slice(&self.method.to_le_bytes());
+        out.extend_from_slice(&[0; 4]);
+        for value in fields {
+            out.extend_from_slice(&value.to_le_bytes());
+        }
+        out.extend_from_slice(&u16::try_from(name.len()).unwrap_or(u16::MAX).to_le_bytes());
+        out.extend_from_slice(&[0, 0]);
+        out.extend_from_slice(name);
+        out.extend_from_slice(&packed);
+        if self.flags & 8 != 0 {
+            for value in fields {
+                out.extend_from_slice(&value.to_le_bytes());
+            }
+        }
+        out
+    }
 }
 
 fn report(reply: Reply) -> anyhow::Result<Value> {

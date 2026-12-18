@@ -1,14 +1,14 @@
 //! WordPerch's MCP server for readers' own agents (#109, Kotlin `mcp/Mcp.kt`) at `{base}/mcp`, answered as Kotlin
 //! answers it: the protocol is `wordperch_mcp`'s, the library work behind each tool is [`tools`]'.
 //!
-//! **The other `Authorization` header Rust reads.** Kotlin's API-key check runs on every path but acts only on a
-//! `wpk_` key, so a request here with no `Authorization`, or with a single one carrying an agent token (`Bearer
-//! wpa_…`) or a chat turn's token (`Bearer wpt_…`) in Kotlin's form, never meets it and is answered here ([`admits`]).
-//! Any other `Authorization` header still goes to Kotlin, as everywhere else.
+//! **`Authorization`** is read as Kotlin's `request.header` reads it, the first value as ISO-8859-1. Kotlin's API-key
+//! check, before routing, acts only on a `wpk_` key (`script_keys`); any other value, a `Basic` one included, reaches
+//! the route, which opens only for an agent token (`Bearer wpa_…`) or a chat turn's (`Bearer wpt_…`) and answers
+//! anything else with its 401 and realm.
 //!
 //! **The `agents` bucket**, 300 requests a minute for the installation, moves with the route: every request here
-//! spends from Rust's before anything else, one handed to Kotlin included ([`count_for_kotlin`]); Kotlin's reply then
-//! carries Rust's count (`limit::recount`), as Kotlin alone would count it.
+//! spends from Rust's before anything else, one handed to Kotlin included; Kotlin's reply then carries Rust's count
+//! (`limit::recount`), as Kotlin alone would count it.
 //!
 //! **What stays in Kotlin.** A body nested more than 256 deep (`wordperch_mcp::json`), which Rust's reader would
 //! recurse through; and, as for every reader route, a borrowed book, which goes to Kotlin before anything is written
@@ -30,9 +30,9 @@ use wordperch_mcp::json::{Parsed, parse};
 use wordperch_mcp::rpc::{self, Caller, Outcome, Reply};
 use wordperch_mcp::tokens::{AgentAccess, agent_bearer, authenticate, turn_bearer};
 
+use super::Api;
 use super::account::{Call, Private, Stop, finish};
 use super::support::private;
-use super::{Api, limit};
 
 /// `{base}/mcp`.
 #[derive(Debug, Clone)]
@@ -50,31 +50,6 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         Method::POST => Some(Route::Post),
         Method::GET | Method::DELETE => Some(Route::NotAllowed),
         _ => None,
-    }
-}
-
-/// No `Authorization`, or one that is an agent's or a turn's token in Kotlin's form.
-pub(super) fn admits(headers: &HeaderMap) -> bool {
-    let mut values = headers.get_all(header::AUTHORIZATION).iter();
-    match (values.next(), values.next()) {
-        (None, _) => true,
-        (Some(value), None) => value
-            .to_str()
-            .is_ok_and(|v| agent_bearer(v).is_some() || turn_bearer(v).is_some()),
-        _ => false,
-    }
-}
-
-/// A request whose `Authorization` goes to Kotlin, counted first as Kotlin counts it: every request here spends
-/// from `agents`. A script's key never gets here: the front door answers it before the bucket, as Kotlin's API-key
-/// check does (`script_keys`).
-pub(super) fn count_for_kotlin(bucket: &limit::Bucket, mut request: Request) -> Result<Response, Request> {
-    match bucket.spend() {
-        limit::Spend::Refused(reply) => Ok(reply),
-        limit::Spend::Allowed(headers) => {
-            request.extensions_mut().insert(limit::Counted(headers));
-            Err(request)
-        }
     }
 }
 
@@ -222,47 +197,11 @@ fn respond(status: u16, body: Option<String>) -> Response {
 mod tests {
     use super::*;
 
-    fn with(values: &[&str]) -> HeaderMap {
-        let mut headers = HeaderMap::new();
-        for v in values {
-            headers.append(header::AUTHORIZATION, HeaderValue::from_str(v).unwrap());
-        }
-        headers
-    }
-
     #[test]
     fn routes_match_kotlins() {
         assert!(matches!(route(&Method::POST, "/mcp"), Some(Route::Post)));
         assert!(matches!(route(&Method::DELETE, "/mcp"), Some(Route::NotAllowed)));
         assert!(route(&Method::PUT, "/mcp").is_none());
         assert!(route(&Method::POST, "/mcp/").is_none());
-    }
-
-    #[test]
-    fn only_agent_and_turn_tokens_are_answered() {
-        let agent = format!("Bearer wpa_{}", "A".repeat(43));
-        let turn = format!("bearer  wpt_{}", "B".repeat(43));
-        assert!(admits(&with(&[])));
-        assert!(admits(&with(&[&agent])));
-        assert!(admits(&with(&[&turn])));
-        assert!(!admits(&with(&[&agent, &agent])));
-        assert!(!admits(&with(&["Basic d3A6eA=="])));
-        assert!(!admits(&with(&[&format!("Bearer wpk_{}", "C".repeat(43))])));
-    }
-
-    #[test]
-    fn kotlins_requests_are_counted() {
-        let bucket = limit::Bucket::new(2, 60);
-        let basic = || {
-            Request::builder()
-                .header(header::AUTHORIZATION, "Basic x")
-                .body(Body::empty())
-                .unwrap()
-        };
-        let handed = count_for_kotlin(&bucket, basic()).unwrap_err();
-        assert!(handed.extensions().get::<limit::Counted>().is_some());
-        count_for_kotlin(&bucket, basic()).unwrap_err();
-        let refused = count_for_kotlin(&bucket, basic()).unwrap();
-        assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
     }
 }

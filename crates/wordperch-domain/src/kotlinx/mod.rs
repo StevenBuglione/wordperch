@@ -15,6 +15,11 @@
 //! - **Anything** (`JsonElement`, here only through [`Literal`]) is read by the tree reader, where an unquoted run
 //!   (`hello`) is a literal and an array goes on reading after its `]`.
 //!
+//! [`from_str_ignoring_unknown_keys`] reads as a `Json { ignoreUnknownKeys = true }` does: a member no class has is
+//! stepped over as `skipElement` steps over it, which reads an object or array token by token, only checking that
+//! each bracket closes the one it should and that strings are well formed (`{"x":{a b}}`), and any other value as an
+//! unquoted run (`{"x":hello}`).
+//!
 //! What it doesn't repeat: a map's repeated key keeps its last value even where kotlinx merges two lists; and inside
 //! an earlier copy of a repeated member, a member repeated more often than any other is read once.
 
@@ -56,12 +61,23 @@ pub enum Refusal {
 
 /// `Json.decodeFromString<T>(text)`.
 pub fn from_str<T: DeserializeOwned>(text: &str) -> Result<T, Error> {
+    decode(text, false)
+}
+
+/// `Json { ignoreUnknownKeys = true }.decodeFromString<T>(text)`: members `T` doesn't have are skipped as
+/// `skipElement` skips them.
+pub fn from_str_ignoring_unknown_keys<T: DeserializeOwned>(text: &str) -> Result<T, Error> {
+    decode(text, true)
+}
+
+fn decode<T: DeserializeOwned>(text: &str, ignore_unknown: bool) -> Result<T, Error> {
     let (mut pass, mut passes) = (1, 1);
     loop {
         let mut decoder = de::Decoder {
             lexer: lexer::Lexer::new(text),
             pass,
             passes,
+            ignore_unknown,
         };
         let value = T::deserialize(&mut decoder)?;
         decoder.lexer.expect_eof()?;

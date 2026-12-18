@@ -6,6 +6,11 @@
 //!
 //! Kotlin's checks before routing come first, in its order: the script-key check, then the reader's permissions. A
 //! route that is found then refuses a query it can't decode.
+//!
+//! **Paths Ktor reads another way.** Routing reads a path's decoded segments with the empty ones dropped, so
+//! `/api/v2//me`, `//api/v2/me` and `/api/v2/m%65` are Kotlin's `GET /api/v2/me`, while its checks before routing read
+//! the path as sent. [`Api::respell`] gives such a request the plain path, so whatever answers `/api/v2/me` answers
+//! it, and keeps the path as sent ([`Respelled`]) for those checks, the key's use log, and Kotlin.
 
 mod permission;
 mod tree;
@@ -15,21 +20,74 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::request::Parts;
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::http::{HeaderValue, StatusCode, Uri, header};
 use axum::response::{IntoResponse as _, Response};
 use rusqlite::OptionalExtension as _;
 
-pub(crate) use tree::Tree;
 use tree::{Answer, Resolved};
+pub(crate) use tree::{Tree, decoded};
 
 use super::account::Stop;
 use super::support::{self, error};
 use super::{Api, edition, script_keys};
-use crate::reader::Reader;
+
+/// The target a request was sent with, kept when [`Api::respell`] gave it the path Ktor's routing reads.
+#[derive(Debug, Clone)]
+pub(crate) struct Respelled(pub(crate) Uri);
+
+impl Respelled {
+    /// The path as sent, which Kotlin's checks before routing read: `request`'s own unless it was respelled.
+    pub(crate) fn path(request: &Request) -> &str {
+        Self::path_of(request.extensions(), request.uri())
+    }
+
+    pub(crate) fn path_of<'a>(extensions: &'a axum::http::Extensions, uri: &'a Uri) -> &'a str {
+        extensions
+            .get::<Self>()
+            .map_or_else(|| uri.path(), |sent| sent.0.path())
+    }
+
+    /// `request` as it was sent, for Kotlin.
+    pub(crate) fn restore(mut request: Request) -> Request {
+        if let Some(Self(sent)) = request.extensions_mut().remove::<Self>() {
+            *request.uri_mut() = sent;
+        }
+        request
+    }
+}
 
 impl Api {
-    /// Answers `request` if Kotlin would answer it without a route of its own, or gives it back for Kotlin.
-    pub(crate) async fn fallback(self: &Arc<Self>, request: Request, reader: &Reader) -> Result<Response, Request> {
+    /// `request` with the path Ktor's routing reads, when it spells a path Kotlin's tree has a route for another way;
+    /// otherwise as it is.
+    pub(crate) fn respell(&self, mut request: Request) -> Request {
+        let path = request.uri().path();
+        if !(path.contains('%') || path.contains("//")) || support::malformed_escape(path) {
+            return request;
+        }
+        let plain = tree::plain(path);
+        if plain == path
+            || !matches!(
+                self.routes.resolve(request.method(), path, request.headers()),
+                Resolved::Found(_)
+            )
+        {
+            return request;
+        }
+        let target = request
+            .uri()
+            .query()
+            .map_or_else(|| plain.clone(), |query| format!("{plain}?{query}"));
+        let Ok(uri) = target.parse::<Uri>() else {
+            return request;
+        };
+        let sent = std::mem::replace(request.uri_mut(), uri);
+        request.extensions_mut().insert(Respelled(sent));
+        request
+    }
+
+    /// Answers `request` if Kotlin would answer it without a route of its own, or gives it back for Kotlin. The web
+    /// reader's files were looked for first: a path below `/reader/` that is still here has none.
+    pub(crate) async fn fallback(self: &Arc<Self>, request: Request) -> Result<Response, Request> {
         let path = request.uri().path();
         let malformed = support::malformed_escape(path);
         let resolved = if malformed {
@@ -38,10 +96,8 @@ impl Api {
             Some(self.routes.resolve(request.method(), path, request.headers()))
         };
         let query = crate::query::Query::of(request.uri()).is_err();
-        match resolved {
-            Some(Resolved::Found(Answer::Kotlin)) => return Err(request),
-            Some(Resolved::Found(Answer::Static)) if !query && self.kotlin_serves(reader, path) => return Err(request),
-            _ => {}
+        if let Some(Resolved::Found(Answer::Kotlin)) = resolved {
+            return Err(request);
         }
         // The checks read the database, which Kotlin migrates first, as for any route Rust answers.
         if !self.upstream.wait_ready().await {
@@ -66,17 +122,9 @@ impl Api {
         Ok(script_keys::logged(self, key, reply))
     }
 
-    /// Whether Kotlin's `staticFiles` may have a file for `path`, which Rust's reader didn't serve: one that exists,
-    /// or its `.gz`, or a path Kotlin normalizes itself (`.`, `..`). Anything else is its 404.
-    fn kotlin_serves(&self, reader: &Reader, path: &str) -> bool {
-        let below = self.base.split('/').filter(|s| !s.is_empty()).count() + 1;
-        let segments = tree::segments(path);
-        reader.may_have(segments.get(below..).unwrap_or_default())
-    }
-
-    /// Kotlin's `enforceReaderPermissions`: the reader must have the permission the path needs (403).
-    async fn permitted(self: &Arc<Self>, parts: &Parts) -> Result<(), Response> {
-        let path = parts.uri.path();
+    /// Kotlin's `enforceReaderPermissions`: the reader must have the permission the path as sent needs (403).
+    pub(super) async fn permitted(self: &Arc<Self>, parts: &Parts) -> Result<(), Response> {
+        let path = Respelled::path_of(&parts.extensions, &parts.uri);
         let local = match path.strip_prefix(self.base.as_str()) {
             Some(local) if !self.base.is_empty() && local.starts_with('/') => local,
             _ => path,
@@ -84,7 +132,7 @@ impl Api {
         let Some(allows) = permission::required(&parts.method, local) else {
             return Ok(());
         };
-        match edition::permitted(self, parts, allows).await {
+        match edition::checked(self, parts, allows).await {
             Ok(()) => Ok(()),
             Err(Stop::Reply(reply)) => Err(reply),
             Err(Stop::Fail(failure)) => Err(support::failure(&failure)),

@@ -39,6 +39,7 @@ mod jobs;
 mod keys;
 mod library_setup;
 mod limit;
+pub(crate) use fallback::{Respelled, decoded as decoded_segment};
 pub(crate) use limit::{Counted, recount};
 mod lists;
 mod mcp;
@@ -341,12 +342,10 @@ impl Route {
 }
 
 /// Whether Rust may answer `route` for `request` once its script key, if any, was checked: any `Authorization` but
-/// on OPDS, where only a single `Basic` header is taken (a reading-app password), and on `/mcp`, where only a single
-/// agent or chat-turn token is.
+/// on OPDS, where only a single `Basic` header is taken (a reading-app password).
 fn admits(route: &Route, request: &Request) -> bool {
     match route {
         Route::Opds(_) => opds::basic_only(request.headers()),
-        Route::Mcp(_) => mcp::admits(request.headers()),
         // Without its upgrade headers Ktor's routing refuses it (400) before the route runs: see `fallback`.
         Route::Voice(voice::Route::Live) => fallback::upgrading(request.headers()),
         _ => true,
@@ -539,11 +538,16 @@ impl Api {
             Ok(checked) => checked,
             Err(refusal) => return Ok(refusal),
         };
+        if request.extensions().get::<Respelled>().is_some() {
+            // Kotlin checks the path as sent before routing; the route then checks nothing more (`edition::permitted`).
+            let (parts, body) = request.into_parts();
+            if let Err(refusal) = self.permitted(&parts).await {
+                return Ok(script_keys::logged(self, key, refusal));
+            }
+            request = Request::from_parts(parts, body);
+        }
         if !admits(&route, &request) {
-            return match route {
-                Route::Mcp(_) => mcp::count_for_kotlin(&self.agents, request),
-                _ => Err(request),
-            };
+            return Err(request);
         }
         let ready = if matches!(route, Route::KavitaSignIn) {
             Some(admission::prepare(self).await)

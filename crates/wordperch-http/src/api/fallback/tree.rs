@@ -8,7 +8,7 @@
 //! gives the status: a path's 404, a method's 405, a header's 400.
 
 use axum::http::{HeaderMap, Method, StatusCode};
-use percent_encoding::percent_decode_str;
+use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 
 const KOTLIN_ROUTES: &str = include_str!("kotlin-routes.txt");
 
@@ -258,8 +258,57 @@ pub(super) fn segments(path: &str) -> Vec<String> {
     segments
 }
 
-pub(super) fn decoded(segment: &str) -> String {
-    percent_decode_str(segment).decode_utf8_lossy().into_owned()
+/// `decodeURLPart`: each run of escapes decoded as `String(bytes, UTF_8)` decodes it, a bad sequence becoming U+FFFD
+/// as the JDK replaces it; everything else kept. (A `%` without two hex digits after it, which Ktor refuses, is kept.)
+pub(crate) fn decoded(segment: &str) -> String {
+    let bytes = segment.as_bytes();
+    let hex = |at: usize| bytes.get(at).and_then(|&b| char::from(b).to_digit(16));
+    let (mut out, mut at) = (String::with_capacity(segment.len()), 0);
+    while let Some(rest) = segment.get(at..).filter(|r| !r.is_empty()) {
+        let mut run = Vec::new();
+        while let (Some(b'%'), Some(high), Some(low)) = (bytes.get(at), hex(at + 1), hex(at + 2)) {
+            run.push(u8::try_from(high << 4 | low).unwrap_or_default());
+            at += 3;
+        }
+        if run.is_empty() {
+            let c = rest.chars().next().unwrap_or_default();
+            out.push(c);
+            at += c.len_utf8();
+        } else {
+            out.push_str(&wordperch_domain::java::utf8::lossy(&run));
+        }
+    }
+    out
+}
+
+/// What a decoded segment escapes again: anything a path segment can't hold as itself.
+const SEGMENT: &AsciiSet = &CONTROLS
+    .add(b' ')
+    .add(b'"')
+    .add(b'#')
+    .add(b'%')
+    .add(b'/')
+    .add(b'<')
+    .add(b'>')
+    .add(b'?')
+    .add(b'[')
+    .add(b'\\')
+    .add(b']')
+    .add(b'^')
+    .add(b'`')
+    .add(b'{')
+    .add(b'|')
+    .add(b'}');
+
+/// The path as Ktor's routing reads it, written plainly: its [`segments`] escaped again only where a segment must
+/// be, joined with `/` (`/api/v2//me` and `/api/v2/m%65` are `/api/v2/me`; `/reader/` keeps its `/`).
+pub(super) fn plain(path: &str) -> String {
+    let segments = segments(path);
+    let escaped: Vec<String> = segments
+        .iter()
+        .map(|s| utf8_percent_encode(s, SEGMENT).to_string())
+        .collect();
+    format!("/{}", escaped.join("/"))
 }
 
 fn evaluate(selector: &Selector, request: &Request, index: usize) -> Evaluation {

@@ -6,7 +6,9 @@
 //!
 //! Since slice S3b the front door answers these itself, resolving each against Kotlin's routing tree, except the
 //! unhandled exception (S3d). None of them is an operation of the contract, or a reply it declares, so they are
-//! compared but not judged ([`crate::client::Client::unlisted`]).
+//! compared but not judged ([`crate::client::Client::unlisted`]). Since slice S8c a path routing reads another way
+//! (`//`, an escaped letter) is served by the route it reaches, and reader files are found as `staticFiles` finds
+//! them (folders, `.` and `..`, a NUL).
 //!
 //! A `..` segment can't be sent: the client's URL parser removes it, `%2e%2e` included.
 
@@ -124,6 +126,15 @@ fn routing(cx: &Context<'_>) -> anyhow::Result<()> {
         &[
             (Method::GET, "/api/v2/m%65", 200),
             (Method::GET, "/api/v2//me", 200),
+            // Every route Kotlin has, spelled so (M10 slice S8c), the reader's files and health included.
+            (Method::GET, "/%61pi/v2///me", 200),
+            (Method::GET, "/api/v2/books/%FF", 404),
+            (Method::GET, "/api/v2/%62ooks?limit=1", 200),
+            (Method::GET, "//health/live", 200),
+            (Method::GET, "/health//ready", 200),
+            (Method::GET, "/api/v2//release", 200),
+            (Method::GET, "//reader/index.html", 200),
+            (Method::GET, "//reader", 302),
             (Method::GET, "/api/v2%2Fme", 404),
             (Method::GET, "/api/v2/books/", 404),
             (Method::DELETE, "/api/v2/devices/", 404),
@@ -206,16 +217,24 @@ fn reader_files(cx: &Context<'_>) -> anyhow::Result<()> {
         As::Nobody,
         &[
             (Method::GET, "/reader/missing.js", 404),
-            // A folder of the reader, with and without its slash.
+            // A folder of the reader, with and without its slash, and without its `index.html` (M10 slice S8c).
             (Method::GET, "/reader/assets/", 404),
             (Method::GET, "/reader/assets", 404),
+            (Method::GET, "/reader/canvaskit/", 404),
+            (Method::GET, "/reader/assets%2Ffonts", 404),
+            (Method::GET, "/reader/index.html%00", 404),
+            (Method::GET, "/reader//index.html", 200),
             (Method::GET, "/reader/index.html.unknown", 404),
             (Method::HEAD, "/reader/", 404),
             (Method::HEAD, "/reader/index.html", 404),
             (Method::POST, "/reader/", 404),
             (Method::POST, "/reader/index.html", 404),
         ],
-    )
+    )?;
+    // A build's own dotfile is served as any file is; whether the build has one isn't the suite's to say.
+    cx.client
+        .unlisted(Method::GET, As::Nobody, "/reader/.last_build_id", &[])?;
+    Ok(())
 }
 
 fn voice_without_upgrade(cx: &Context<'_>) -> anyhow::Result<()> {

@@ -215,6 +215,42 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// `skipElement(allowLenientStrings = false)`, which `ignoreUnknownKeys` uses for a member no class has: an
+    /// object or array read token by token, strings whole and anything else a character at a time, until its bracket
+    /// closes; a bracket must close the kind that is open. Any other value is `consumeStringLenient`'s.
+    pub(super) fn skip_element(&mut self) -> Result<(), Error> {
+        if !matches!(self.peek(), Class::BeginObject | Class::BeginList) {
+            return self.lenient().map(|_| ());
+        }
+        let mut open = Vec::new();
+        loop {
+            let token = self.peek();
+            match token {
+                Class::String => {
+                    self.string()?;
+                    continue;
+                }
+                Class::BeginObject | Class::BeginList => open.push(token),
+                Class::EndObject | Class::EndList => {
+                    let opener = if token == Class::EndObject {
+                        Class::BeginObject
+                    } else {
+                        Class::BeginList
+                    };
+                    if open.pop() != Some(opener) {
+                        return fail("a bracket closes the wrong kind");
+                    }
+                }
+                Class::Eof => return fail("unexpected end of input during ignoring unknown keys"),
+                _ => {}
+            }
+            self.next_token();
+            if open.is_empty() {
+                return Ok(());
+            }
+        }
+    }
+
     /// `consumeBooleanLenient`: `true` or `false` in any case, quoted or not. Nothing checks what follows.
     pub(super) fn boolean(&mut self) -> Result<bool, Error> {
         let mut at = self.skip_whitespace();

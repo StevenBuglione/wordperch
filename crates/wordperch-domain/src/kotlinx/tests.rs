@@ -105,3 +105,56 @@ fn reads_a_map_and_an_element_as_kotlinx_does() {
     assert!(element("[,1]").is_err());
     assert_eq!(from_slice::<Claim>(b"\xff"), Err(Refusal::NotUtf8));
 }
+
+#[derive(Debug, Deserialize, PartialEq)]
+struct Open {
+    #[serde(default = "one")]
+    version: i32,
+    #[serde(default)]
+    notes: Vec<Claim>,
+}
+
+const fn one() -> i32 {
+    1
+}
+
+/// The archive import's reading (`Json { ignoreUnknownKeys = true }`), as the Kotlin server answered each body
+/// (`m10-s8c` lane): read, or refused.
+#[test]
+fn skips_unknown_members_as_kotlinx_does() {
+    let open = |text: &str| from_str_ignoring_unknown_keys::<Open>(text);
+    for (text, version) in [
+        (r#"{"version":"1"}"#, 1),
+        (r#"{"x":{a b c}}"#, 1),
+        (r#"{"x":hello}"#, 1),
+        (r#"{"version":01}"#, 1),
+        (r#"{"x":[{"y":"]"}, 1, :], "version":2}"#, 2),
+        (r#"{"x":[1 2 3] "version":5}"#, 5),
+        ("{\"x\":{\u{1}},\"version\":6}", 6),
+        (r#"{"x":{"a":[1,2,{}]},"version":3}"#, 3),
+        (r#"{"x":1,"x":{"y"},"version":4}"#, 4),
+    ] {
+        assert_eq!(open(text).map(|o| o.version), Ok(version), "{text}");
+    }
+    for bad in [
+        "{",
+        "not json",
+        "\u{feff}{}",
+        r#"{"x":[}"#,
+        r#"{"x":{]}"#,
+        r#"{"x":}"#,
+        r#"{"x":{"a":1"#,
+        r#"{"x":{"\u00"}}"#,
+        "{\"x\":\u{1}}",
+        r#"{"x":"\q"}"#,
+        r#"{"notes":[],"notes":[1]}"#,
+        r#"{"version":1,}"#,
+        r#"{"version":1} x"#,
+        r#""str""#,
+        "[]",
+        "",
+    ] {
+        assert!(open(bad).is_err(), "{bad}");
+    }
+    assert!(from_str::<Open>(r#"{"x":{a b c}}"#).is_err());
+}

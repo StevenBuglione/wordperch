@@ -6,8 +6,10 @@
 //!   is cached for a day.
 //! - `If-None-Match` and `If-Modified-Since` answer 304; ranges are ignored, as Kotlin has no partial content.
 //!
-//! Anything this can't answer exactly as Kotlin does returns `None`, and the request goes to Kotlin: a missing file,
-//! a directory other than the reader's root, an odd path, or a type not in [`content_type`].
+//! - The path is read as `staticFiles` reads it: its segments decoded, `.` and `..` resolved without leaving the
+//!   folder, and a folder answered with its `index.html`. Any type follows Ktor's table ([`crate::mimes`]).
+//!
+//! `None` means there is no such file: Kotlin's empty 404, which the front door gives (`api::fallback`).
 
 use std::collections::HashMap;
 use std::io::Read as _;
@@ -19,7 +21,6 @@ use std::time::SystemTime;
 use axum::body::Body;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use percent_encoding::percent_decode_str;
 use regex::Regex;
 use sha2::{Digest as _, Sha256};
 use tokio_util::io::ReaderStream;
@@ -106,7 +107,7 @@ struct Found {
     path: PathBuf,
     /// The name the rules use: the file's name without a `.gz` the server chose.
     name: String,
-    content_type: &'static str,
+    content_type: String,
     gzip: bool,
 }
 
@@ -118,7 +119,7 @@ impl Reader {
         }
     }
 
-    /// The reply for `/reader/{relative}`, or `None` to let Kotlin answer.
+    /// The reply for `/reader/{relative}`, `relative` as the request spells it, or `None` when there is no such file.
     pub(crate) async fn serve(&self, relative: &str, request: &HeaderMap) -> Option<Response> {
         let found = self.find(relative, accepts_gzip(request))?;
         let metadata = tokio::fs::metadata(&found.path).await.ok()?;
@@ -147,74 +148,52 @@ impl Reader {
             headers.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
             headers.insert(header::VARY, HeaderValue::from_static("Accept-Encoding"));
         }
-        headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(found.content_type));
+        headers.insert(header::CONTENT_TYPE, HeaderValue::from_str(&found.content_type).ok()?);
         headers.insert(header::CONTENT_LENGTH, HeaderValue::from(metadata.len()));
         let file = tokio::fs::File::open(&found.path).await.ok()?;
         Some((StatusCode::OK, headers, Body::from_stream(ReaderStream::new(file))).into_response())
     }
 
-    /// Whether Kotlin's `staticFiles` may answer these decoded segments below `/reader/` with a file Rust didn't
-    /// serve: a `.` or `..` it normalizes itself, or a name that is there, plain or as its `.gz`. Otherwise it is
-    /// Kotlin's 404, which the front door gives itself.
-    pub(crate) fn may_have(&self, segments: &[String]) -> bool {
-        if segments
-            .iter()
-            .any(|s| s == "." || s == ".." || s.contains(['\\', '\0']))
-        {
-            return true;
-        }
-        let path = segments
-            .iter()
-            .filter(|s| !s.is_empty())
-            .fold(self.root.clone(), |path, s| path.join(s));
-        path.exists() || PathBuf::from(format!("{}.gz", path.display())).exists()
-    }
-
-    /// The file a request names, refusing anything that could leave the reader's folder.
+    /// The file a request names, as `staticFiles` finds it: the decoded segments (a decoded `/` separating too, as
+    /// `java.io.File` reads it) normalized by `combineSafe`, a `..` above the folder dropped; a folder's `index.html`;
+    /// the `.gz` beside it when the client takes gzip, whether or not the plain file is there. A file whose real path
+    /// leaves the folder is refused, where Kotlin would follow the link.
     fn find(&self, relative: &str, gzip: bool) -> Option<Found> {
-        let mut path = self.root.clone();
-        let mut name = None;
-        if relative.is_empty() {
-            path.push("index.html");
-            name = Some("index.html".to_owned());
-        } else {
-            for segment in relative.split('/') {
-                let segment = percent_decode_str(segment).decode_utf8().ok()?;
-                if segment.is_empty()
-                    || segment == "."
-                    || segment == ".."
-                    || segment.contains(['\\', '\0'])
-                    || segment.starts_with('.')
-                {
-                    return None;
+        let mut parts: Vec<String> = Vec::new();
+        for segment in relative.split('/').filter(|s| !s.is_empty()) {
+            for part in crate::api::decoded_segment(segment).split('/') {
+                match part {
+                    "" | "." => {}
+                    ".." => {
+                        parts.pop();
+                    }
+                    _ if part.contains('\0') => return None,
+                    _ => parts.push(part.to_owned()),
                 }
-                path.push(segment.as_ref());
-                name = Some(segment.into_owned());
             }
         }
-        let name = name?;
+        let mut path = parts.iter().fold(self.root.clone(), |path, part| path.join(part));
+        let mut name = parts.last().cloned().unwrap_or_default();
+        if path.is_dir() {
+            path.push("index.html");
+            "index.html".clone_into(&mut name);
+        }
         let root = self.root.canonicalize().ok()?;
-        let real = path.canonicalize().ok()?;
-        if !real.starts_with(&root) || !real.is_file() {
+        let inside = |file: &Path| {
+            file.canonicalize()
+                .is_ok_and(|real| real.starts_with(&root) && real.is_file())
+        };
+        let rule_name = name.strip_suffix(".gz").unwrap_or(&name).to_owned();
+        let compressed = PathBuf::from(format!("{}.gz", path.display()));
+        let gzip = gzip && inside(&compressed);
+        if !gzip && !inside(&path) {
             return None;
         }
-        let rule_name = name.strip_suffix(".gz").unwrap_or(&name).to_owned();
-        if gzip && Path::new(&name).extension().is_none_or(|e| e != "gz") {
-            let compressed = PathBuf::from(format!("{}.gz", real.display()));
-            if compressed.is_file() {
-                return Some(Found {
-                    path: compressed,
-                    content_type: content_type(&name)?,
-                    name: rule_name,
-                    gzip: true,
-                });
-            }
-        }
         Some(Found {
-            path: real,
-            content_type: content_type(&name)?,
+            path: if gzip { compressed } else { path },
+            content_type: content_type(&name),
             name: rule_name,
-            gzip: false,
+            gzip,
         })
     }
 
@@ -320,26 +299,13 @@ fn cache_control(name: &str) -> &'static str {
     }
 }
 
-/// The types Kotlin's Ktor sends for the files the reader build holds. A name outside this list goes to Kotlin.
-fn content_type(name: &str) -> Option<&'static str> {
-    let extension = name.rsplit_once('.').map_or("", |(_, e)| e);
-    Some(match extension {
-        "html" => "text/html; charset=UTF-8",
-        "js" | "mjs" => "text/javascript; charset=UTF-8",
-        "json" => "application/json",
-        "wasm" => "application/wasm",
-        "webmanifest" => "application/manifest+json",
-        "svg" => "image/svg+xml; charset=UTF-8",
-        "txt" => "text/plain; charset=UTF-8",
-        "png" => "image/png",
-        "ttf" => "font/ttf",
-        "otf" => "font/otf",
-        "bin" => "application/macbinary",
-        "gz" => "application/gzip",
-        "symbols" | "frag" | "last_build_id" => "application/octet-stream",
-        _ if !name.contains('.') => "application/octet-stream",
-        _ => return None,
-    })
+/// The type Kotlin's `staticFiles` sends: its own for Wasm and web manifests, else Ktor's for the name.
+fn content_type(name: &str) -> String {
+    match name.rsplit_once('.').map(|(_, e)| e) {
+        Some("wasm") => "application/wasm".to_owned(),
+        Some("webmanifest") => "application/manifest+json".to_owned(),
+        _ => crate::mimes::for_file(name),
+    }
 }
 
 #[cfg(test)]
@@ -355,8 +321,9 @@ mod tests {
             cache_control("6c56c39d16176f79727d.wasm"),
             "max-age=31536000, public, immutable"
         );
-        assert_eq!(content_type("NOTICES"), Some("application/octet-stream"));
-        assert_eq!(content_type("style.css"), None);
+        assert_eq!(content_type("NOTICES"), "application/octet-stream");
+        assert_eq!(content_type("main.dart.wasm"), "application/wasm");
+        assert_eq!(content_type("style.css"), "text/css; charset=UTF-8");
     }
 
     #[test]
@@ -465,18 +432,60 @@ mod tests {
         assert!(require_client(root, false).is_err());
     }
 
-    /// Only a name that is there, plain or gzipped, or a path Kotlin normalizes, is left to Kotlin's files.
-    #[test]
-    fn kotlin_may_have_only_what_is_there() {
+    /// Paths as Kotlin's `staticFiles` read them (recorded from Kotlin, M10 slice S8c): `.` and `..` resolved inside
+    /// the folder, a folder's `index.html` or else nothing, dotfiles and unknown types served, a `.gz` without its
+    /// plain file.
+    #[tokio::test]
+    async fn paths_resolve_as_kotlin_reads_them() {
         let folder = tempfile::tempdir().unwrap();
         let root = folder.path().join("reader");
-        std::fs::create_dir_all(root.join("assets")).unwrap();
-        std::fs::write(root.join("main.dart.js.gz"), "gz").unwrap();
+        std::fs::create_dir_all(root.join("assets/fonts")).unwrap();
+        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::write(root.join("index.html"), "<html>").unwrap();
+        std::fs::write(root.join("docs/index.html.gz"), "gz").unwrap();
+        std::fs::write(root.join("only.js.gz"), "gz").unwrap();
+        std::fs::write(root.join(".last_build_id"), "id").unwrap();
         std::fs::write(root.join("notes.unknown"), "?").unwrap();
         let reader = Reader::new(root);
-        let have = |segments: &[&str]| reader.may_have(&segments.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>());
-        assert!(have(&["assets"]) && have(&["assets", ""]) && have(&["main.dart.js"]) && have(&["notes.unknown"]));
-        assert!(have(&["a", "..", "index.html"]) && have(&["."]));
-        assert!(!have(&["missing.js"]) && !have(&["assets", "missing"]));
+        let (plain, mut gzip) = (HeaderMap::new(), HeaderMap::new());
+        gzip.insert(header::ACCEPT_ENCODING, HeaderValue::from_static("gzip"));
+        let kind = |reply: &Response| reply.headers()[header::CONTENT_TYPE].to_str().unwrap().to_owned();
+        for index in [
+            "./index.html",
+            "assets/../index.html",
+            "../index.html",
+            "%2E%2E/index.html",
+            "",
+            ".",
+        ] {
+            let reply = reader.serve(index, &plain).await.expect(index);
+            assert_eq!(kind(&reply), "text/html; charset=UTF-8", "{index}");
+        }
+        for missing in [
+            "assets",
+            "assets/",
+            "assets%2Ffonts",
+            "docs",
+            "only.js",
+            "index.html%00",
+            "%00",
+        ] {
+            assert!(reader.serve(missing, &plain).await.is_none(), "{missing}");
+        }
+        assert_eq!(
+            reader.serve("docs/", &gzip).await.unwrap().headers()[header::CONTENT_ENCODING],
+            "gzip"
+        );
+        assert_eq!(
+            reader.serve("only.js", &gzip).await.unwrap().headers()[header::CONTENT_ENCODING],
+            "gzip"
+        );
+        let dotfile = reader.serve(".last_build_id", &plain).await.unwrap();
+        assert_eq!(kind(&dotfile), "application/octet-stream");
+        assert_eq!(dotfile.headers()[header::CACHE_CONTROL], "max-age=86400, public");
+        assert_eq!(
+            kind(&reader.serve("notes.unknown", &plain).await.unwrap()),
+            "application/octet-stream"
+        );
     }
 }

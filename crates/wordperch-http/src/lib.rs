@@ -25,6 +25,7 @@
 use workspace_hack as _;
 
 pub mod api;
+mod mimes;
 mod proxy;
 mod query;
 mod reader;
@@ -137,6 +138,11 @@ async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
     if request.uri().path().starts_with("/internal/") {
         return StatusCode::NOT_FOUND.into_response();
     }
+    // A path Ktor's routing reads another way (`/api/v2//me`) is answered as the path it reads (`api::fallback`).
+    let request = match &state.api {
+        Some(api) => api.respell(request),
+        None => request,
+    };
     // Health, the release and the reader's files: a script's key is refused first, as Kotlin's API-key check does
     // on every path, and any other `Authorization` changes nothing. Without the routes, Kotlin answers either.
     // A key is checked on the database once the Kotlin child is ready, as an owned route waits.
@@ -195,7 +201,7 @@ async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
     };
     // What no route takes gets Kotlin's answer from Rust: a 404, 405, redirect, readiness or bad path (S3b).
     let request = match &state.api {
-        Some(api) => match Box::pin(api.fallback(request, &state.reader)).await {
+        Some(api) => match Box::pin(api.fallback(request)).await {
             Ok(response) => return response,
             Err(request) => request,
         },
@@ -207,7 +213,7 @@ async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
         .as_ref()
         .and_then(|api| Some((api, api.forwarded_cover(&request)?)));
     let counted = request.extensions().get::<api::Counted>().cloned();
-    let mut reply = state.upstream.forward(request).await;
+    let mut reply = state.upstream.forward(api::Respelled::restore(request)).await;
     if let Some(counted) = &counted {
         reply = api::recount(reply, counted);
     }

@@ -2,8 +2,10 @@
 //! `wordperch.json`, read as kotlinx reads it with `ignoreUnknownKeys`, and what it holds written back for the books
 //! the reader can open here. Nothing already on the server changes.
 //!
-//! [`parse`] says [`Parsed::Kotlin`] for text Rust's JSON reader refuses: kotlinx reads some of it its own way
-//! (quoted numbers, lone surrogates, repeated keys), so the caller leaves those to Kotlin.
+//! An upload is read as `importArchive` reads it: a ZIP with the JDK's `ZipInputStream` ([`crate::unzip`]), whose
+//! exceptions reach the reader as Kotlin's plain-text 500s ([`Unpacked::Thrown`]); anything else as text, a bad
+//! UTF-8 sequence becoming U+FFFD. The text is read with kotlinx's own reader in `ignoreUnknownKeys` mode
+//! (`wordperch_domain::kotlinx`), and anything it refuses is `invalid_archive`.
 
 use std::collections::{HashMap, HashSet};
 
@@ -181,30 +183,48 @@ pub struct Shelf {
     pub books: Vec<String>,
 }
 
-/// A shelf's rules with `ignoreUnknownKeys`: the keys `ShelfRules` doesn't have are dropped before it is read.
+/// `ShelfRules` as the archive's `Json` reads it: members it doesn't have are skipped, not refused.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ArchiveRules {
+    #[serde(default)]
+    authors: Vec<String>,
+    #[serde(default)]
+    series: Vec<String>,
+    #[serde(default)]
+    genres: Vec<String>,
+    #[serde(default)]
+    formats: Vec<String>,
+    #[serde(default)]
+    states: Vec<String>,
+    #[serde(default)]
+    ratings: Vec<String>,
+    #[serde(default)]
+    added_within_days: Option<i32>,
+    #[serde(default)]
+    min_hours: Option<shelves::JavaDouble>,
+    #[serde(default)]
+    max_hours: Option<shelves::JavaDouble>,
+    #[serde(default)]
+    libraries: Vec<String>,
+}
+
+/// A shelf's rules, read as [`ArchiveRules`].
 fn rules<'de, D: serde::Deserializer<'de>>(deserializer: D) -> std::result::Result<Option<shelves::Rules>, D::Error> {
-    const KNOWN: [&str; 10] = [
-        "authors",
-        "series",
-        "genres",
-        "formats",
-        "states",
-        "ratings",
-        "addedWithinDays",
-        "minHours",
-        "maxHours",
-        "libraries",
-    ];
-    match Option::<serde_json::Value>::deserialize(deserializer)? {
-        None | Some(serde_json::Value::Null) => Ok(None),
-        Some(serde_json::Value::Object(mut fields)) => {
-            fields.retain(|k, _| KNOWN.contains(&k.as_str()));
-            serde_json::from_value(serde_json::Value::Object(fields))
-                .map(Some)
-                .map_err(serde::de::Error::custom)
-        }
-        Some(_) => Err(serde::de::Error::custom("rules must be an object")),
-    }
+    Ok(
+        Option::<ArchiveRules>::deserialize(deserializer)?.map(|r| shelves::Rules {
+            authors: r.authors,
+            series: r.series,
+            genres: r.genres,
+            formats: r.formats,
+            states: r.states,
+            ratings: r.ratings,
+            added_within_days: r.added_within_days,
+            min_hours: r.min_hours,
+            max_hours: r.max_hours,
+            libraries: r.libraries,
+        }),
+    )
 }
 
 /// An upload's archive text (`importArchive`'s first step).
@@ -213,88 +233,29 @@ pub enum Unpacked {
     Text(String),
     /// A ZIP without a `wordperch.json`: `invalid_archive`.
     Missing,
-    /// Bytes Kotlin reads its own way: not UTF-8 (it puts U+FFFD in), or a ZIP `ZipInputStream` reads or refuses
-    /// in ways only Kotlin's reader reproduces.
-    Kotlin,
+    /// A ZIP `ZipInputStream` throws on: Kotlin's 500, with the exception's message as plain text, or with no body
+    /// for one without a message.
+    Thrown(Option<String>),
 }
-
-/// The most an entry may expand to here; Kotlin reads only 32 MiB of the archive's own entry.
-const MAX_ENTRY: usize = 32 << 20;
-const LOCAL: [u8; 4] = *b"PK\x03\x04";
 
 /// The text of an upload: an export's ZIP holding `wordperch.json` (the first entry of that name in any folder), or
-/// `wordperch.json` itself. A ZIP is read from its local headers, as `ZipInputStream` reads it; an entry with a data
-/// descriptor, encryption, another compression method, ZIP64 sizes or sizes and checksums that don't add up is left
-/// to Kotlin.
+/// `wordperch.json` itself, decoded as `decodeToString` decodes it.
 pub fn unpack(upload: &[u8]) -> Unpacked {
     if !(upload.len() > 4 && upload.starts_with(b"PK")) {
-        return std::str::from_utf8(upload).map_or(Unpacked::Kotlin, |t| Unpacked::Text(t.to_owned()));
+        return Unpacked::Text(wordperch_domain::java::utf8::lossy(upload));
     }
-    let le16 = |at: usize| usize::from(u16::from_le_bytes([upload[at], upload[at + 1]]));
-    let le32 = |at: usize| u32::from_le_bytes([upload[at], upload[at + 1], upload[at + 2], upload[at + 3]]);
-    let mut at = 0;
-    while upload.len() >= at + 30 && upload[at..at + 4] == LOCAL {
-        let (flags, method, crc, packed, size) =
-            (le16(at + 6), le16(at + 8), le32(at + 14), le32(at + 18), le32(at + 22));
-        let (name_end, data) = (at + 30 + le16(at + 26), at + 30 + le16(at + 26) + le16(at + 28));
-        let (Ok(packed), Ok(size)) = (usize::try_from(packed), usize::try_from(size)) else {
-            return Unpacked::Kotlin;
-        };
-        if flags & 0x9 != 0
-            || !matches!(method, 0 | 8)
-            || packed == 0xFFFF_FFFF
-            || size == 0xFFFF_FFFF
-            || size > MAX_ENTRY
-        {
-            return Unpacked::Kotlin;
-        }
-        let (Some(name), Some(bytes)) = (upload.get(at + 30..name_end), upload.get(data..data + packed)) else {
-            return Unpacked::Kotlin;
-        };
-        let content = if method == 0 {
-            (packed == size).then(|| bytes.to_vec())
-        } else {
-            inflate(bytes, size)
-        };
-        let (Ok(name), Some(content)) = (std::str::from_utf8(name), content) else {
-            return Unpacked::Kotlin;
-        };
-        if crc32fast::hash(&content) != crc {
-            return Unpacked::Kotlin;
-        }
-        if name.rsplit('/').next() == Some("wordperch.json") {
-            return String::from_utf8(content).map_or(Unpacked::Kotlin, Unpacked::Text);
-        }
-        at = data + packed;
+    match crate::unzip::archive_text(upload) {
+        Ok(Some(text)) => Unpacked::Text(text),
+        Ok(None) => Unpacked::Missing,
+        Err(crate::unzip::Thrown(message)) => Unpacked::Thrown(message),
     }
-    Unpacked::Missing
 }
 
-/// A raw DEFLATE stream that fills exactly `size` bytes and ends exactly where the entry does, as `ZipInputStream`
-/// checks; `None` otherwise.
-fn inflate(packed: &[u8], size: usize) -> Option<Vec<u8>> {
-    use miniz_oxide::inflate::TINFLStatus;
-    use miniz_oxide::inflate::core::{DecompressorOxide, decompress, inflate_flags};
-    let mut out = vec![0; size];
-    let mut state = DecompressorOxide::new();
-    let flags = inflate_flags::TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF;
-    let (status, read, written) = decompress(&mut state, packed, &mut out, 0, flags);
-    (status == TINFLStatus::Done && read == packed.len() && written == size).then_some(out)
-}
-
-/// What [`parse`] made of an archive's text.
-#[derive(Debug)]
-pub enum Parsed {
-    Read(Box<Incoming>),
-    /// Text Rust's JSON reader refuses, which Kotlin's may read its own way.
-    Kotlin,
-}
-
-/// `ReaderArchiveStore.parse`: the archive, once its format, version and size are right; `invalid_archive` if not.
-pub fn parse(text: &str) -> Result<Parsed> {
-    let Ok(archive) = serde_json::from_str::<Incoming>(text) else {
-        return Ok(Parsed::Kotlin);
-    };
+/// `ReaderArchiveStore.parse`: the archive, once kotlinx reads it and its format, version and size are right;
+/// `invalid_archive` if not.
+pub fn parse(text: &str) -> Result<Incoming> {
+    let invalid = || Error::Failure("invalid_archive");
+    let archive: Incoming = wordperch_domain::kotlinx::from_str_ignoring_unknown_keys(text).map_err(|_| invalid())?;
     let count = archive.notes.len()
         + archive.bookmarks.len()
         + archive.places.len()
@@ -302,9 +263,9 @@ pub fn parse(text: &str) -> Result<Parsed> {
         + archive.ratings.len()
         + archive.chapters.len();
     if archive.format != FORMAT || archive.version != 1 || count > MAX_ITEMS {
-        return Err(Error::Failure("invalid_archive"));
+        return Err(invalid());
     }
-    Ok(Parsed::Read(Box::new(archive)))
+    Ok(archive)
 }
 
 impl Incoming {
@@ -818,7 +779,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn unpack_reads_plain_zips_and_leaves_odd_ones_to_kotlin() {
+    fn unpack_reads_zips_and_text_as_kotlin_does() {
         let json = br#"{"format":"wordperch-reader-archive"}"#.to_vec();
         let entries = vec![
             ("notes/a.md".to_owned(), b"# A".to_vec()),
@@ -830,13 +791,13 @@ mod tests {
         assert!(matches!(unpack(&only), Unpacked::Missing));
         let mut broken = zip.clone();
         broken[14] ^= 1;
-        assert!(matches!(unpack(&broken), Unpacked::Kotlin));
+        assert!(matches!(unpack(&broken), Unpacked::Thrown(Some(m)) if m.starts_with("invalid entry CRC")));
         let mut described = zip;
         described[6] |= 8;
-        assert!(matches!(unpack(&described), Unpacked::Kotlin));
+        assert!(matches!(unpack(&described), Unpacked::Thrown(Some(m)) if m.starts_with("invalid entry size")));
         assert!(matches!(unpack(b"{}"), Unpacked::Text(_)));
         assert!(matches!(unpack(b"PK\x05\x06 not entries"), Unpacked::Missing));
-        assert!(matches!(unpack(&[0xff, 0xfe, b'{', b'}']), Unpacked::Kotlin));
+        assert!(matches!(unpack(&[0xff, 0xfe, b'{', b'}']), Unpacked::Text(t) if t == "\u{fffd}\u{fffd}{}"));
     }
 
     #[test]
@@ -861,20 +822,24 @@ mod tests {
     }
 
     #[test]
-    fn parse_refuses_another_format_and_leaves_odd_json_to_kotlin() {
-        assert!(matches!(parse("{}"), Ok(Parsed::Read(_))));
-        assert!(matches!(
-            parse(r#"{"version":2}"#),
-            Err(Error::Failure("invalid_archive"))
-        ));
-        assert!(matches!(
-            parse(r#"{"format":"other"}"#),
-            Err(Error::Failure("invalid_archive"))
-        ));
-        assert!(matches!(parse(r#"{"version":"1"}"#), Ok(Parsed::Kotlin)));
-        assert!(matches!(parse("not json"), Ok(Parsed::Kotlin)));
-        let shelf = r#"{"shelves":[{"kind":"smart","name":"S","rules":{"formats":["epub"],"later":1}}]}"#;
-        let Ok(Parsed::Read(archive)) = parse(shelf) else {
+    fn parse_reads_as_kotlinx_and_refuses_another_format() {
+        assert!(parse("{}").is_ok());
+        for refused in [
+            r#"{"version":2}"#,
+            r#"{"format":"other"}"#,
+            "not json",
+            "{",
+            "",
+            r#"{"version":1,}"#,
+        ] {
+            assert!(
+                matches!(parse(refused), Err(Error::Failure("invalid_archive"))),
+                "{refused}"
+            );
+        }
+        assert!(parse(r#"{"version":"1","x":{a b c}}"#).is_ok());
+        let shelf = r#"{"shelves":[{"kind":"smart","name":"S","rules":{"formats":["epub"],"later":{a}}}]}"#;
+        let Ok(archive) = parse(shelf) else {
             panic!("a shelf with an unknown rule reads");
         };
         assert_eq!(
