@@ -279,8 +279,9 @@ fn markdown(note: &notes::Note) -> Response {
     reply
 }
 
-/// The expiry sweep of study and metadata jobs, as Kotlin runs it beside this one: once Kotlin has the database
-/// ready, then every minute. Each step is idempotent, so the two processes sweeping changes nothing.
+/// The minute sweep (Kotlin's `expireStudyJobs`, `expireMetadataJobs` and `Intelligence.expireReceipts`, in one
+/// transaction), as Kotlin runs it beside this one: once Kotlin has the database ready, then every minute. Each step
+/// is idempotent, so the two processes sweeping changes nothing.
 pub(super) fn spawn_sweep(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {
@@ -288,7 +289,13 @@ pub(super) fn spawn_sweep(api: &Arc<Api>) {
         loop {
             if *ready.borrow_and_update() {
                 let swept = api
-                    .db(|store| store.write(|tx| wordperch_study::sweep(tx, wordperch_accounts::now())))
+                    .db(|store| {
+                        store.write(|tx| {
+                            let now = wordperch_accounts::now();
+                            wordperch_study::sweep(tx, now)?;
+                            wordperch_intelligence::gate::expire_receipts(tx, now)
+                        })
+                    })
                     .await;
                 if let Err(error) = swept {
                     tracing::debug!(%error, "The study and metadata job sweep failed; the next one tries again");

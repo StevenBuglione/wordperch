@@ -367,6 +367,32 @@ pub fn record(db: &Connection, r: &Record<'_>, now: i64) -> Result<Option<i64>> 
     Ok(ceiling)
 }
 
+/// How long a started request may go without its provider's answer before the sweep marks it `unknown`.
+const ABANDONED: i64 = 15 * 60;
+
+/// `Intelligence.expireReceipts`, from the minute sweep: expired voice-bookmark turns go (the lab is retired, but a
+/// database may still hold them), a request still open after 15 minutes ends `unknown` (a charge `unknown` unless it
+/// had none), and ended receipts older than the retention window go.
+///
+/// # Errors
+/// The database's.
+pub fn expire_receipts(db: &Connection, now: i64) -> Result<()> {
+    db.execute("DELETE FROM voice_bookmark_turn WHERE expires_at<=?", [now])?;
+    db.execute(
+        "
+            UPDATE ai_operation SET state='unknown',finished_at=?,charge=CASE WHEN charge='none' THEN 'none' ELSE 'unknown' END
+            WHERE (destination IN ('local','companion-practice','notes-sample','openai') OR provider IS NOT NULL)
+                AND finished_at IS NULL AND started_at<=?
+        ",
+        rusqlite::params![now, now - ABANDONED],
+    )?;
+    db.execute(
+        "DELETE FROM ai_operation WHERE started_at<? AND finished_at IS NOT NULL",
+        [now - RETENTION],
+    )?;
+    Ok(())
+}
+
 /// `Intelligence.reference`.
 pub fn reference(db: &Connection, reader: &str, id: &str, reference: &str) -> Result<()> {
     db.execute(
