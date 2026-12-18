@@ -35,7 +35,7 @@ The kit for JAR plugins is described [at the end](#the-java-plugin-kit-retired).
 | `provider` | Starts and logs that it is installed. | **Installs and starts.** No AI provider registers from a plugin until [#191](https://github.com/StevenBuglione/wordperch/issues/191). The provider is a component of the test-only `provider-plugin` world; `hello-provider-contract` is the one to copy, and the provider contract kit runs it. |
 
 Each guide says this plainly, so an agent doesn't promise more than the server does. A package runs where the
-WebAssembly plugin host does: on the Rust server with `WORDPERCH_RUST_PLUGINS`, on by default from the M9 cut-over.
+WebAssembly plugin host does: on the Rust server.
 
 ## Research questions
 

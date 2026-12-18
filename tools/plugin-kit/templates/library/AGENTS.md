@@ -84,7 +84,7 @@ The server holds every plugin to these, and a plugin that breaks one fails that 
 
 - **For your own server:** in WordPerch, open Admin → Plugins → Install a plugin and upload
   `__folder__/__name__.wasm`. The owner sees the plugin's permissions and approves them, and only then does it start.
-  The server must run the WebAssembly plugin host (`WORDPERCH_RUST_PLUGINS`, on by default from the plugin cut-over).
+  The server must run the WebAssembly plugin host: the Rust server does.
 - **Through a registry** ([#95](https://github.com/StevenBuglione/wordperch/issues/95)), the owner adds a registry's
   index URL and trusts its publisher key. To publish, with `wordperch-plugin` run as
   `tools/dev/cargo run -q --manifest-path plugins/Cargo.toml --bin wordperch-plugin --`:

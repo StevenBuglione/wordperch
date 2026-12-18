@@ -35,7 +35,7 @@ Run `./gradlew :services:server:test :services:server:installDist`. [Server test
 
 ## Behind the Rust front door
 
-From milestone M3 of the [Rust server](../../docs/v2.0/platform/rust-server.md), the Rust front door can run this server as its child on a loopback port, with both sharing one database. These variables are for the front door only. Each is off when unset, so a server started on its own behaves as before. A value that isn't valid stops the server before it starts. See [State the Kotlin server keeps in memory](../../docs/v2.0/platform/rust-server-shared-state.md#recommended-order-and-hooks) for why each exists.
+From milestone M3 to M10 slice S8 of the [Rust server](../../docs/v2.0/platform/rust-server.md), the Rust front door ran this server as its child on a loopback port, with both sharing one database. Since slice S8 the Rust server runs alone and sets none of these. These variables are for the front door only. Each is off when unset, so a server started on its own behaves as before. A value that isn't valid stops the server before it starts. See [State the Kotlin server keeps in memory](../../docs/v2.0/platform/rust-server-shared-state.md#recommended-order-and-hooks) for why each exists.
 
 | Variable | Effect |
 | --- | --- |
