@@ -6,7 +6,7 @@ Decision record for [#129](https://github.com/StevenBuglione/wordperch/issues/12
 
 - **Format.** The catalog is OPDS 1.2: Atom feeds under `/opds/` (below any configured base path). An OPDS 2.0 JSON feed is not part of this slice. The 1.2 feeds come first because e-reader apps support them most widely.
 - **What a reader sees.** A reading app sees exactly what that reader sees in WordPerch, and never another reader's books:
-  - only their Kavita account's libraries, narrowed by the owner's [permissions](../../../services/server/src/main/kotlin/wordperch/server/auth/ReaderPermissions.kt);
+  - only their Kavita account's libraries, narrowed by the owner's [permissions](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/auth/ReaderPermissions.kt);
   - only books within their age limit.
 
   Feeds are built from the library's own views. A reading app gets no second path to a book.
@@ -51,7 +51,7 @@ A proxy that asks for its own sign-in (single sign-on in front of the whole serv
 
 ## Verification
 
-[`OpdsTest`](../../../services/server/src/test/kotlin/wordperch/server/OpdsTest.kt) runs the routes against a stand-in Kavita with synthetic books and two readers. It covers:
+[`OpdsTest`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/test/kotlin/wordperch/server/OpdsTest.kt) runs the routes against a stand-in Kavita with synthetic books and two readers. It covers:
 
 - passwords: shown once, stored hashed, revoked, other readers refused, and main sign-ins refused;
 - library and age narrowing, and downloads turned off;

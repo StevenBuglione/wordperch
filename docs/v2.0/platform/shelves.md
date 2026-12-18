@@ -29,7 +29,7 @@ Within a rule, any of its values matches. A shelf holds the books that match eve
 | Length | At least and at most, in hours | Word count at the device's reading speed (`wpm`, 250 by default). A book whose length isn't known matches no length rule |
 | Library | Any of the reader's libraries | The book's library |
 
-[`Catalog.ruleCondition`](../../../services/server/src/main/kotlin/wordperch/server/library/Catalog.kt) turns the rules into one SQL condition that the catalog's own query adds. Read state becomes the same included and excluded book sets the Reading and Finished filters use. A shelf is therefore paged, sorted and checked by the same query as the rest of the Library. It sees only the reader's libraries, within their age limit.
+[`Catalog.ruleCondition`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/library/Catalog.kt) turns the rules into one SQL condition that the catalog's own query adds. Read state becomes the same included and excluded book sets the Reading and Finished filters use. A shelf is therefore paged, sorted and checked by the same query as the rest of the Library. It sees only the reader's libraries, within their age limit.
 
 ## API
 
@@ -51,7 +51,7 @@ A reader may keep 200 shelves, and a collection may hold 5,000 books. Opening a 
 
 - `reader_shelf` and `reader_shelf_book` (V74) belong to one reader each. A shared collection is read by other active readers of the same library connection, and each of them sees only the books they may open themselves.
 - Shelves go out in `wordperch.json` exports, collections with their books by ID, and come back on import. A shelf the reader already has, by kind and name, is left as it is.
-- Deleting the profile removes them with the reader's other records. The upgrade walk ([`UpgradeContinuityTest`](../../../services/server/src/test/kotlin/wordperch/server/UpgradeContinuityTest.kt)) keeps them across migrations.
+- Deleting the profile removes them with the reader's other records. The upgrade walk ([`UpgradeContinuityTest`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/test/kotlin/wordperch/server/UpgradeContinuityTest.kt)) keeps them across migrations.
 - V74 also raises the catalog's read format, so the next sync reads each series again once to fill in each book's format.
 
 ## Large libraries
@@ -60,7 +60,7 @@ Shelves add no search or paging of their own. They're a condition and an order o
 
 ## Checks
 
-- Server: [`ShelvesTest`](../../../services/server/src/test/kotlin/wordperch/server/ShelvesTest.kt) covers:
+- Server: [`ShelvesTest`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/test/kotlin/wordperch/server/ShelvesTest.kt) covers:
   - each rule;
   - collection order and paging;
   - sharing with a second reader who sees a different library;

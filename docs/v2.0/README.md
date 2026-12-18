@@ -9,7 +9,7 @@ WordPerch brings a household’s Kavita library to the screens people read on. E
 | Area | Current approach | Next verification |
 | --- | --- | --- |
 | [Reading experience](../tv-redesign/ux-lockdown-handoff.md) | One Compose UI across touch, keyboard and remote. Kotlin/Wasm supplies every browser screen. | Check real touch, directional focus, screen readers and reduced motion on target devices. |
-| [Server and library](../../services/server/README.md) | The Kotlin server authenticates each reader, consults Kavita, prepares editions and owns durable reading data. | Exercise disconnection, access changes and recovery with two readers. |
+| [Server and library](../contributing/rust.md#server-map) | The Kotlin server authenticates each reader, consults Kavita, prepares editions and owns durable reading data. | Exercise disconnection, access changes and recovery with two readers. |
 | [Study and Intelligence](11-intelligence.md) | Source-based study is available without a model. Provider and voice previews are isolated. | Follow [account and task qualification](intelligence/qualification.md) before enabling any new provider. |
 | [Plugins and core boundary](platform/core-boundary.md) | Core owns identity, reading state, the spoiler fence, consent, receipts and sandboxes. Library, AI and voice become plugins behind versioned contracts. | Move Ollama behind the AI provider contract, then Kavita behind the library contract. |
 | [Plugin developer kit](platform/plugin-kit.md) | A coding agent scaffolds a library, AI provider or reading assistant plugin as a Rust crate on the `wordperch-plugin` SDK, follows its guide, and builds a WebAssembly package that passes `wordperch-plugin check` (#269). | Load library and AI-provider plugins once #209 and #191 land. |

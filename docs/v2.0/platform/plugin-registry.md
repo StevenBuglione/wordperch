@@ -27,7 +27,7 @@ Third-party plugins still don't ship in 1.0 ([#88](https://github.com/StevenBugl
 - **Approval is exactly what the owner saw.** The install request carries the permission list shown to the owner. The server installs only if it equals the listing's current list (`permissions_changed` otherwise) and grants exactly that. So an update that asks for more needs a new approval of the whole new list, and one that asks for the same installs as an update. Each install records its registry, version, digest, signing key, publisher and permissions.
 - **Each reader turns a plugin on for themselves.** A plugin from a registry is available, not on. It reaches a reader only once they turn it on in Settings → Library and server → Plugins. That covers its home and book views, its endpoints, its metadata suggestions and its AI provider. Turning it off stops it at their next request. Plugins the owner uploads directly keep working for the whole household as before; that's the developer path. Bundled plugins, such as the Kavita library provider, aren't registry plugins and are unaffected.
 - **Uninstalling keeps data.** Removing a plugin keeps what it stored and readers' choices to use it, so reinstalling brings it back as they left it. The owner can choose **Remove and delete data**, which deletes both. Removing a registry forgets it and its keys. Plugins already installed from it keep running.
-- **Children.** A reader's choice is among plugins the owner already approved, and the owner's [permissions](../../../services/server/src/main/kotlin/wordperch/server/auth/ReaderPermissions.kt) for that reader still apply. AI providers need both the owner's grant and the reader's choice. Approving per reader is Later.
+- **Children.** A reader's choice is among plugins the owner already approved, and the owner's [permissions](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/auth/ReaderPermissions.kt) for that reader still apply. AI providers need both the owner's grant and the reader's choice. Approving per reader is Later.
 
 ## Answers to the research questions
 
@@ -46,7 +46,7 @@ Third-party plugins still don't ship in 1.0 ([#88](https://github.com/StevenBugl
 
 ## Dependencies
 
-- Builds on the [plugin host](../../../services/plugin-host) and its permission approval (migration V30).
+- Builds on the [plugin host](https://github.com/StevenBuglione/wordperch/tree/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/plugin-host) and its permission approval (migration V30).
 - Doesn't need #94: the same checks apply when packages become Wasm modules.
 - Third-party plugins stay out of 1.0 (#88).
 
@@ -60,7 +60,7 @@ Migration V63 adds four tables:
 
 ## Verification
 
-[PluginRegistryTest](../../../services/server/src/test/kotlin/wordperch/server/PluginRegistryTest.kt) runs a stand-in registry on loopback with synthetic greeter packages and a key made in the test. It never fetches a real registry. It covers:
+[PluginRegistryTest](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/test/kotlin/wordperch/server/PluginRegistryTest.kt) runs a stand-in registry on loopback with synthetic greeter packages and a key made in the test. It never fetches a real registry. It covers:
 
 - adding and removing a registry, and that only the owner may;
 - listing a signed, an untrusted, an unsigned and an incompatible package;

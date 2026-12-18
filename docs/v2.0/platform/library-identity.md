@@ -1,6 +1,6 @@
 # Several libraries: work, edition and copy
 
-[Provider contract](library-provider.md) · [Core boundary](core-boundary.md) · [Server map](../../../services/server/README.md)
+[Provider contract](library-provider.md) · [Core boundary](core-boundary.md) · [Server map](../../contributing/rust.md#server-map)
 
 **Decision record · December 14, 2026 · [#90](https://github.com/StevenBuglione/wordperch/issues/90), building on [#89](https://github.com/StevenBuglione/wordperch/issues/89) and [#173](https://github.com/StevenBuglione/wordperch/issues/173).** This record covers how WordPerch tells books apart when several libraries are connected and the same book turns up in more than one. It sets the identity model, the matching rules, how notes and reading carry between editions, the database migration, and how the catalog shows duplicates. [#133](https://github.com/StevenBuglione/wordperch/issues/133) (folders without Kavita), [#91](https://github.com/StevenBuglione/wordperch/issues/91) (account links) and [#92](https://github.com/StevenBuglione/wordperch/issues/92) (sync) build on it. The owner delegated the decision to the planning session, which approved this record.
 

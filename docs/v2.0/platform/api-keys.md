@@ -14,7 +14,7 @@ Decision record for [#149](https://github.com/StevenBuglione/wordperch/issues/14
   - A reader's key can also be limited to some of the reader's libraries, up to 50.
   - The secret is `wpk_` plus 43 base64url characters. It is shown once and stored only as a SHA-256 digest with its last four characters.
   - A reader or the owner may have 20 live keys.
-- **Scopes.** Each scope opens a fixed list of routes. A request to any other route gets `403 api_key_scope` before it reaches the route. The list is [`ApiRoutes`](../../../services/server/src/main/kotlin/wordperch/server/keys/ApiKeys.kt).
+- **Scopes.** Each scope opens a fixed list of routes. A request to any other route gets `403 api_key_scope` before it reaches the route. The list is [`ApiRoutes`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/keys/ApiKeys.kt).
 
   | Scope | Who | Opens |
   | --- | --- | --- |
@@ -25,7 +25,7 @@ Decision record for [#149](https://github.com/StevenBuglione/wordperch/issues/14
   | `admin` | Owner | The overview, readers and their permissions, settings, feedback, jobs, libraries, AI usage and Home rows, and starting a backup or steering a job |
 
   Neither kind of key reaches setup, recovery, sign-in, keys, MCP, exports, uploads or book text. A key's changes carry no `Origin`, so the server takes the key's scope as the proof a browser's `Origin` gives.
-- **Acting as the reader.** A reader's key goes through the same grant as the reader's sign-in. That covers their libraries narrowed by the owner's [permissions](../../../services/server/src/main/kotlin/wordperch/server/auth/ReaderPermissions.kt) and their age limit, then narrowed again to the key's own libraries. A deactivated reader's keys stop. So does a key whose reader belongs to a library the server no longer serves.
+- **Acting as the reader.** A reader's key goes through the same grant as the reader's sign-in. That covers their libraries narrowed by the owner's [permissions](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/auth/ReaderPermissions.kt) and their age limit, then narrowed again to the key's own libraries. A deactivated reader's keys stop. So does a key whose reader belongs to a library the server no longer serves.
 - **Ending a key.** An expired or revoked key gets `401 api_key_invalid`, as does an unknown one. Revoked and expired keys stay listed with their log. Removing a reader's profile removes their keys and logs.
 - **The log.** Every request a key makes is written to `api_key_use` after the response, with its method, path and status. Refused requests are included. Settings and Admin show each key's last three requests and its count. Uses older than 90 days are pruned as new ones are written.
 

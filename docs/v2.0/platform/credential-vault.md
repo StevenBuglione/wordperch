@@ -1,6 +1,6 @@
 # Per-reader credential vault
 
-[Core boundary](core-boundary.md) · [Library provider contract](library-provider.md) · [Server map](../../../services/server/README.md)
+[Core boundary](core-boundary.md) · [Library provider contract](library-provider.md) · [Server map](../../contributing/rust.md#server-map)
 
 **Decision record · December 14, 2026 · [#91](https://github.com/StevenBuglione/wordperch/issues/91), under [#87](https://github.com/StevenBuglione/wordperch/issues/87), building on [#89](https://github.com/StevenBuglione/wordperch/issues/89) and [#138](https://github.com/StevenBuglione/wordperch/issues/138).** Each reader keeps their library accounts and AI keys in one vault on the server. The parent session decided the design under the owner's delegation. The vault unblocks [#172](https://github.com/StevenBuglione/wordperch/issues/172) (OpenRouter on the server), [#101](https://github.com/StevenBuglione/wordperch/issues/101) (AI sign-in from any device) and [#109](https://github.com/StevenBuglione/wordperch/issues/109).
 

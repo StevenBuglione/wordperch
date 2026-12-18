@@ -9,10 +9,10 @@ The server builds the rows as data. Clients draw them with the design system's e
 
 | Part | Code |
 | --- | --- |
-| A reader's rows, and how an edition's rows narrow to them | [`HomeShelves`](../../../services/server/src/main/kotlin/wordperch/server/library/HomeShelves.kt) |
-| Holidays, seasons and theme words | [`HomeCalendar`](../../../services/server/src/main/kotlin/wordperch/server/library/HomeCalendar.kt) |
-| Editions, rotation, tagging and the model | [`HomeEditions`](../../../services/server/src/main/kotlin/wordperch/server/library/HomeEditions.kt) |
-| The owner's controls | [`HomeRoutes`](../../../services/server/src/main/kotlin/wordperch/server/library/HomeRoutes.kt) |
+| A reader's rows, and how an edition's rows narrow to them | [`HomeShelves`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/library/HomeShelves.kt) |
+| Holidays, seasons and theme words | [`HomeCalendar`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/library/HomeCalendar.kt) |
+| Editions, rotation, tagging and the model | [`HomeEditions`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/library/HomeEditions.kt) |
+| The owner's controls | [`HomeRoutes`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/library/HomeRoutes.kt) |
 
 `GET /api/v2/home` and `/api/v2/display/home` return the rows as `shelves`.
 

@@ -94,7 +94,7 @@ RUST_MIN_FREE_GB=20                       # refuse to build on a fuller disk
 
 `tools/dev/rust-gate check` stops before the release build. Use it in a task lane before handing work over: the main gate builds what ships for every `main` commit anyway.
 
-The comparison's binaries (`rust-gate conformance` and `conformance-build`) use the `gate` profile: release optimisation without fat LTO and one codegen unit, which only the shipped binary needs. In the main gate the comparison is a lane of its own. It starts as soon as the Kotlin server distribution, these binaries and the reader exist, while Gradle's tests and the shipping build still run.
+The comparison's binaries (`rust-gate conformance` and `conformance-build`) use the `gate` profile: release optimisation without fat LTO and one codegen unit, which only the shipped binary needs. In the main gate the comparison (two Rust servers, `--compare rust,rust`) is a lane of its own. It starts as soon as these binaries and the reader exist, while the Rust checks and the shipping build still run. `tools/dev/rust-gate compare-kotlin` compares Rust with the archived Kotlin server on demand.
 
 **Builders without direct internet.** A builder that gets its downloads through `tools/dev/remote`'s relay can't use Nix, because its Nix daemon doesn't see the relay. On these machines, run `tools/dev/remote run <machine> -- python3 tools/dev/builder-setup --rust` once. It installs the same stable toolchain and cargo tools with rustup, in the user's home. The gate there builds the release with `cargo build --release` instead of Nix.
 
@@ -213,7 +213,37 @@ The Kotlin server needs a JDK (`nix shell nixpkgs#jdk17 -c ...` on the workstati
   ```
 
   `-Pwordperch.test.writeStoreFixtures=true` does the same as the variable.
+
+  That command needs the Kotlin server, retired in M10: run it in the archived commit (`tests/integration/kotlin_server_archive.py`). The fixtures are Flyway's own records up to V84 and stay frozen. No writer exists for a migration added after the retirement, which only Rust ever applies: in the commit that adds the migration, extend `flyway-history.json`, `flyway-table.json` and `schema.json` by hand with the row the Rust runner writes (its checksum is `wordperch_store::migrations()`'s) and the schema it migrates to. A writer for this is a follow-up.
 - **Backups.** `wordperch_store::snapshot` writes and verifies the backup folder Kotlin's `backup create-with-originals` writes. `tests/fixtures/store/backup-manifest-*.json` are manifests as Kotlin writes them, byte for byte. `BackupRecoveryTest` checks that Kotlin writes each one so, and the crate's tests check that Rust does.
+
+## Server map
+
+[`wordperch-server`](../../crates/wordperch-server/src/main.rs) is the entry point for the server, its `admin`, `backup`, `plugins` and `agents` commands, and the notification relay. It serves the Flutter web reader at `/reader/` and the [v2 API](../../contracts/v2/setup.openapi.json) under `/api/v2/`, both beneath a configured base path. [`wordperch-http`](../../crates/wordperch-http/src/api) holds the routes, one module per area with the table in `api/mod.rs`; the crates below hold the rules and the storage behind them. `cargo xtask deps-check` keeps their boundaries. The retired Kotlin server's map is in its [archived README](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/README.md).
+
+| Concern | Source |
+| --- | --- |
+| Installation, owner, first-run setup and HTTP behaviour | [main.rs](../../crates/wordperch-server/src/main.rs), [setup](../../crates/wordperch-http/src/api/setup.rs), [owner](../../crates/wordperch-http/src/api/owner.rs), [household](../../crates/wordperch-accounts/src/household.rs), [fallback](../../crates/wordperch-http/src/api/fallback), [decision record](../v2.0/platform/household-setup.md) |
+| OpenID Connect sign-in and per-reader permissions | [oidc](../../crates/wordperch-accounts/src/oidc), [permissions](../../crates/wordperch-accounts/src/permissions.rs), [readers](../../crates/wordperch-http/src/api/readers.rs) |
+| Reader sessions, Kavita access, catalogue sync, and EPUB, [PDF](../v2.0/platform/pdf-reading.md), [comic](../v2.0/platform/comic-reading.md), [KEPUB and FB2](../v2.0/platform/ebook-formats.md) import | [reader](../../crates/wordperch-accounts/src/reader.rs), [wordperch-kavita](../../crates/wordperch-kavita), [catalog](../../crates/wordperch-library/src/catalog), [wordperch-content](../../crates/wordperch-content), [wordperch-content-helper](../../crates/wordperch-content-helper) |
+| Positions, notes, highlights, study and paired TV sessions | [wordperch-reading](../../crates/wordperch-reading), [notes](../../crates/wordperch-library/src/notes.rs), [wordperch-study](../../crates/wordperch-study), [reading rules](../../crates/wordperch-domain/src/reading), [tv](../../crates/wordperch-http/src/api/tv.rs) |
+| Ask, Intelligence, provider calls and agent sandboxes | [wordperch-intelligence](../../crates/wordperch-intelligence), [wordperch-agents](../../crates/wordperch-agents), [wordperch-openui](../../crates/wordperch-openui) |
+| Library providers | [contract](../v2.0/platform/library-provider.md), [Kavita provider](../../crates/wordperch-kavita), [native protocol](../v2.0/platform/library-protocol.md) and its [client](../../crates/wordperch-library-protocol) |
+| Other reading apps over OPDS, with per-reader app passwords | [wordperch-opds](../../crates/wordperch-opds), [passwords](../../crates/wordperch-accounts/src/reading_apps.rs), [decision record](../v2.0/platform/opds.md) |
+| Readers' own AI agents over MCP, with per-reader agent tokens | [wordperch-mcp](../../crates/wordperch-mcp), [tokens](../../crates/wordperch-intelligence/src/agent_tokens.rs), [decision record](../v2.0/platform/mcp.md), [connecting an app](../v2.0/platform/mcp-clients.md) |
+| Scripts' API keys: scopes, library limits, expiry and the request log | [keys](../../crates/wordperch-accounts/src/keys.rs), [script_keys](../../crates/wordperch-http/src/api/script_keys.rs), [decision record](../v2.0/platform/api-keys.md) |
+| Readers' automations and push | [wordperch-notify](../../crates/wordperch-notify), [decision record](../v2.0/platform/automations.md) |
+| Home's curated rows and the household edition | [home](../../crates/wordperch-library/src/home), [decision record](../v2.0/platform/home-rows.md) |
+| Plugins: the WebAssembly host, views and signed registries | [wordperch-plugins](../../crates/wordperch-plugins), [routes](../../crates/wordperch-http/src/api/plugins), [views](../v2.0/platform/plugin-ui.md), [registries](../v2.0/platform/plugin-registry.md), [publisher guide](../v2.0/platform/plugin-publishing.md) |
+| Lending, offline reading, fonts and shelves | [loans](../../crates/wordperch-library/src/loans.rs), [offline](../../crates/wordperch-library/src/offline.rs), [fonts](../../crates/wordperch-library/src/fonts.rs), [shelves](../../crates/wordperch-library/src/shelves.rs); [lending](../v2.0/platform/lending.md), [offline](../v2.0/platform/offline.md), [fonts](../v2.0/platform/reader-fonts.md), [shelves](../v2.0/platform/shelves.md) |
+| Reading statistics, series volumes and large libraries | [stats](../../crates/wordperch-reading/src/stats.rs), [browse](../../crates/wordperch-http/src/api/browse.rs), [search](../../crates/wordperch-library/src/catalog/search.rs); [statistics](../v2.0/platform/reading-stats.md), [volumes](../v2.0/platform/series-volumes.md), [large libraries](../v2.0/platform/large-libraries.md) |
+| Readers' secrets: library accounts and AI keys | [vault](../../crates/wordperch-accounts/src/vault.rs), [wordperch-crypto](../../crates/wordperch-crypto), [decision record](../v2.0/platform/credential-vault.md) |
+| Jobs, database backup and restore | [wordperch-jobs](../../crates/wordperch-jobs), [snapshot](../../crates/wordperch-store/src/snapshot.rs), [writes](../../crates/wordperch-store/src/writes.rs), [commands](../../crates/wordperch-server/src/commands.rs) |
+| Storage and migrations | [wordperch-store](../../crates/wordperch-store), [migrations](../../crates/wordperch-store/migrations) |
+
+Preserve reader and edition scope across routes and storage. `wordperch-domain` defines the reading anchors and study rules both sides of the API use. For a persistent change, add a migration to [`crates/wordperch-store/migrations`](../../crates/wordperch-store/migrations) numbered above every one on `main` (the pre-push hook refuses a lower one), and never change an applied one: installed databases carry its Flyway checksum. Older libraries can contain imported vault notes and receipts. The notebook still reads those notes, and account deletion must clean up their records.
+
+Build with `tools/dev/cargo build --release -p wordperch-server -p wordperch-content-helper`; the command is `target/release/wordperch`. Use the [sample stack](README.md#run-a-sample-library) for a local browser and Kavita, or [Compose](../../deploy/README.md) for an isolated installation.
 
 ## WordPerch Preview
 

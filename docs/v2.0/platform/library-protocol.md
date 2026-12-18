@@ -2,7 +2,7 @@
 
 [Provider contract](library-provider.md) · [Core boundary](core-boundary.md) · [OpenAPI document](../../../contracts/library/v1.openapi.json)
 
-A library server that speaks this protocol connects to WordPerch with no adapter. It is the HTTP form of [`LibraryProvider`](../../../plugins/api/src/main/kotlin/wordperch/plugin/api/library/LibraryProvider.kt): one operation per method, the same capabilities and the same failure codes. [`contracts/library/v1.openapi.json`](../../../contracts/library/v1.openapi.json) is the normative description. `LibraryProtocolTest` fails when it and the Kotlin contract disagree.
+A library server that speaks this protocol connects to WordPerch with no adapter. It is the HTTP form of [`LibraryProvider`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/plugins/api/src/main/kotlin/wordperch/plugin/api/library/LibraryProvider.kt): one operation per method, the same capabilities and the same failure codes. [`contracts/library/v1.openapi.json`](../../../contracts/library/v1.openapi.json) is the normative description. `LibraryProtocolTest` fails when it and the Kotlin contract disagree.
 
 This page explains the rules the schema cannot express. Where they differ, the OpenAPI document wins for shapes and this page wins for behaviour.
 
@@ -82,11 +82,11 @@ This page explains the rules the schema cannot express. Where they differ, the O
 
 ## Conformance
 
-`LibraryProviderContract` in [`plugins/testing/library-contract`](../../../plugins/testing/library-contract) is the conformance suite. It runs one synthetic library (`ContractLibrary`) through a provider and checks every rule above that a provider can break. It runs against:
+`LibraryProviderContract` in [`plugins/testing/library-contract`](https://github.com/StevenBuglione/wordperch/tree/337dcb69a751f28594397e3bdcaa7b81f43d4de7/plugins/testing/library-contract) is the conformance suite. It runs one synthetic library (`ContractLibrary`) through a provider and checks every rule above that a provider can break. It runs against:
 
 - the in-memory reference provider;
 - the Kavita provider, through a fake Kavita;
-- the protocol client, `ProtocolLibraryProvider` in [`plugins/library-protocol`](../../../plugins/library-protocol), over HTTP against `LibraryProtocolServer`, the reference server.
+- the protocol client, `ProtocolLibraryProvider` in [`plugins/library-protocol`](https://github.com/StevenBuglione/wordperch/tree/337dcb69a751f28594397e3bdcaa7b81f43d4de7/plugins/library-protocol), over HTTP against `LibraryProtocolServer`, the reference server.
 
 The reference server serves the contract library through the in-memory provider. It checks every request and response against the OpenAPI document with `LibraryProtocolSchema`, and answers 500 to any exchange that breaks it. `ProtocolFaultsTest` covers what the contract library never does wrong: a mismatched digest, a short body, a length past the limit, another major version and unlisted operations.
 

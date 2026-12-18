@@ -31,7 +31,7 @@ For WordPerch Intelligence, read the [current implementation and verification re
 
 Automated tests never use a real account. Every Gradle `Test` task and every Python test runs in a sealed temporary home. Keys, keyring access and real lab profiles are removed. Labs refuse to start inside a test. Keep this isolation, and import `sealed_tests` first in every new `test_*.py`. Live labs are manual and need the owner's approval for each run. They run outside the test tasks. See [Tests never use a real account](docs/v2.0/intelligence/provider-lab.md#tests-never-use-a-real-account).
 
-For reader changes, start with the [Flutter code map](docs/contributing/README.md#find-the-code) and [Kotlin behavior reference](docs/tv-redesign/ux-lockdown-handoff.md). For APIs, storage and recovery, see the [server map](services/server/README.md). Use the [verification record](docs/v2.0/IMPLEMENTATION_STATUS.md) and current code to check claims from older plans. Report the build, transport and hardware when handing off a user-facing change.
+For reader changes, start with the [Flutter code map](docs/contributing/README.md#find-the-code) and [Kotlin behavior reference](docs/tv-redesign/ux-lockdown-handoff.md). For APIs, storage and recovery, see the [server map](docs/contributing/rust.md#server-map). Use the [verification record](docs/v2.0/IMPLEMENTATION_STATUS.md) and current code to check claims from older plans. Report the build, transport and hardware when handing off a user-facing change.
 
 ## The Rust server
 

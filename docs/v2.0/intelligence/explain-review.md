@@ -4,7 +4,7 @@ December 12, 2026 · Linux x86_64 · WordPerch 2.0 on `codex/premium-reader` · 
 
 **Decision. Keep local Explain in preview.** The [qualification criteria](qualification.md#proposed-promotion-criteria) require at least 90% useful and supported responses on answerable selections. A source quote is useful for reading but cannot establish that the model produced an explanation.
 
-The [24-case test](../../../services/server/src/test/kotlin/wordperch/server/ExplainQualityTest.kt) uses fictional selections. The model was Qwen 2.5 3B on loopback HTTP, pinned to `357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b`. This was a developer review of the visible text and questions. The test was used for tuning, so it is not an independent evaluation. No personal plan, provider identity or private book took part. See the [separate account check](provider-lab.md) for that boundary.
+The [24-case test](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/test/kotlin/wordperch/server/ExplainQualityTest.kt) uses fictional selections. The model was Qwen 2.5 3B on loopback HTTP, pinned to `357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b`. This was a developer review of the visible text and questions. The test was used for tuning, so it is not an independent evaluation. No personal plan, provider identity or private book took part. See the [separate account check](provider-lab.md) for that boundary.
 
 ## What changed
 
