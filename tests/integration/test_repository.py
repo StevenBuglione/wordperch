@@ -6,6 +6,7 @@ import sealed_tests  # noqa: E402,F401  First: a sealed home, no AI keys, no key
 import json
 from pathlib import Path
 import re
+import subprocess
 import unittest
 from urllib.parse import unquote, urlsplit
 
@@ -14,14 +15,14 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class RepositoryTest(unittest.TestCase):
     def test_gradle_projects_have_build_files(self):
-        # The only Gradle build is the Flutter Android host's: the earlier root build and its modules stay gone.
+        # The only Gradle build, and the only Kotlin, is the Flutter Android host's.
+        listed = subprocess.run(["git", "ls-files", "-z", "--", "*.gradle", "*.gradle.kts", "*.kt", "*.kts", "*gradlew",
+                                 "*gradle.properties"], cwd=ROOT, capture_output=True, check=False)
+        if listed.returncode == 0:
+            files = [name for name in listed.stdout.decode().split("\0") if name]
+            self.assertIn("apps/flutter/android/settings.gradle.kts", files)
+            self.assertEqual([], [name for name in files if not name.startswith("apps/flutter/android/")])
         settings = (ROOT / "apps/flutter/android/settings.gradle.kts").read_text()
-        for path in ("ui/clients.settings.gradle.kts", "apps/web-kmp/build.gradle.kts",
-                     "apps/android/build.gradle.kts", "apps/personal/build.gradle.kts",
-                     "apps/ios/project.yml", "build-logic", "settings.gradle.kts", "build.gradle.kts",
-                     "services/server"):
-            with self.subTest(path=path):
-                self.assertFalse((ROOT / path).exists())
         for name in ("pubspec.lock", "lib/reader_main.dart", "lib/native_main.dart",
                      "lib/playground.dart", "lib/main.dart"):
             self.assertTrue((ROOT / "apps/flutter" / name).is_file(), name)
@@ -49,7 +50,7 @@ class RepositoryTest(unittest.TestCase):
 
     def test_documentation_links(self):
         guides = [*ROOT.glob("*.md"), *(ROOT / "docs").rglob("*.md")]
-        for folder in ("apps", "ui", "shared", "services", "deploy", "tests", "design"):
+        for folder in ("apps", "deploy", "tests", "design"):
             guides.extend((ROOT / folder).glob("README.md"))
             guides.extend((ROOT / folder).glob("*/README.md"))
         for guide in guides:

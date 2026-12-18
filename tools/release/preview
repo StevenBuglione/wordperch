@@ -13,22 +13,20 @@ Flutter reader (web PWA) and the WordPerch Preview app on the paired BRAVIA TV.
   1. stages the source with the Preview identity (package com.wordperch.app.preview, "WordPerch Preview");
   2. builds the web reader and the signed ARMv7 TV app with build number N (default: the next number);
      a part not requested is copied unchanged from the current build;
-  3. reuses the current server unchanged (--server keep), or builds the Rust server with `nix build` (--server
-     rust): releases/N/rust is the Nix output and releases/N/server/bin/wordperch the script that starts it (M10
-     slice S8: the Rust server alone, with no Kotlin server beside it; earlier releases keep theirs for a
-     rollback). With --server rust it also copies the committed WebAssembly plugins the Preview runs (Open
-     Library) from the commit into releases/N/plugins;
+  3. reuses the current build's server unchanged (--server keep), or builds the server with `nix build` (--server
+     rust): releases/N/rust is the Nix output and releases/N/server/bin/wordperch the script that starts it. With
+     --server rust it also copies the committed WebAssembly plugins the Preview runs (Open Library) from the commit
+     into releases/N/plugins;
   4. records the artifact hashes and source trees in baseline-N;
   5. stops the Preview, backs up its database with the current server, verifies the backup, rehearses the new
      server on a private copy restored from it (D11: restored and migrated by the new server, started without
      network, Kavita, key or plugins until /health/ready, stopped, deleted; a failure switches nothing), switches
-     `current` to releases/N, installs and approves those plugins with the new server's `plugins install` (an old
-     JAR in the plugins folder stays there for a rollback), and
+     `current` to releases/N, installs and approves those plugins with the new server's `plugins install`, and
      starts it again, rolling back automatically if it does not come up;
   6. verifies the artifacts and the services, checks the PWA in Chromium and WebKit, and updates the TV
      app in place (holding the `bravia` device lock) and checks it.
-Earlier releases stay on disk for rollback. The Preview's database, key, sessions, signing key and TV
-pairing are never reset. Nothing here touches the household install or the regular TV app.
+Earlier releases stay on disk for rollback, which selects only a build with its server in releases/N/rust. The
+Preview's database, key, sessions, signing key and TV pairing are never reset. Nothing here touches the household install or the regular TV app.
 
 The Preview lives in WORDPERCH_PREVIEW_ROOT (default ~/.local/state/wordperch-flutter-preview). Its
 private/ folder (keys, origin, signing material) is read in place and never copied into the repository.
@@ -63,8 +61,8 @@ SERVICE = UNITS[0]
 # Source trees whose exact hashes each baseline records, so a review names what it approved.
 TREES = ("apps/flutter", "contracts", "design/brand", "crates")
 BUILD_TOOLS = "apps/flutter/build/android-sdk/libexec/android-sdk/build-tools/36.0.0"
-# The WebAssembly plugins a Preview with the Rust server runs (M9): each committed package with exactly the
-# permissions it requests, which the owner approved for its JAR before the cut-over.
+# The WebAssembly plugins the Preview runs (M9): each committed package with exactly the permissions it requests,
+# which the owner approved.
 PLUGINS = (("plugins/open-library/openlibrary.wasm", ("library:read", "network:openlibrary.org", "storage")),)
 
 
@@ -173,7 +171,7 @@ def package_web(src, dest, env):
 
 
 def java_env():
-    """apksigner is a Java program: give it the JDK 17 that tools/dev/gradlew uses, unless JAVA_HOME is set."""
+    """The Android SDK's apksigner needs a Java runtime: JDK 17 from nixpkgs, unless JAVA_HOME is set."""
     home = os.environ.get("JAVA_HOME")
     if not home:
         home = run("nix", "build", "--no-link", "--print-out-paths", "nixpkgs#jdk17", capture=True).splitlines()[-1]
@@ -205,7 +203,7 @@ def check_badging(info, number):
         fail("the TV app is not the ARMv7 build")
 
 
-# The release's `server/bin/wordperch`, which the Preview's bin/run starts, when the Rust server serves.
+# The release's `server/bin/wordperch`, which the Preview's bin/run starts: the server the release carries.
 FRONT_DOOR = """#!/bin/sh
 # The Rust server. Written by tools/release/preview.
 release="$(cd "$(dirname "$0")/../.." && pwd -P)"
@@ -218,19 +216,16 @@ def keep_store_path(link, target):
     run("nix-store", "--add-root", link, "--realise", target, capture=True)
 
 
+def has_server(release):
+    """Whether a release carries its server as this tool lays it out: a Nix store path linked as `rust`."""
+    return (release / "rust").is_symlink()
+
+
 def package_server(dest, mode, previous):
-    rust = previous / "rust"
-    if mode == "keep" and not rust.is_symlink():
-        shutil.copytree(previous / "server", dest / "server", symlinks=True)
-        return "reused from build " + previous.name
-    if mode == "keep" and (previous / "kotlin").is_dir():
-        # A release from before M10 slice S8: its front door, its Kotlin child and the script that joins them, as is.
-        keep_store_path(dest / "rust", os.readlink(rust))
-        shutil.copytree(previous / "kotlin", dest / "kotlin", symlinks=True)
-        shutil.copytree(previous / "server", dest / "server", symlinks=True)
-        return "reused from build " + previous.name + " (the Rust front door with its Kotlin child)"
     if mode == "keep":
-        keep_store_path(dest / "rust", os.readlink(rust))
+        if not has_server(previous):
+            fail(f"build {previous.name} has no server in releases/{previous.name}/rust to keep; pass --server rust")
+        keep_store_path(dest / "rust", os.readlink(previous / "rust"))
     else:
         # A Nix build output, kept alive by the out-link inside the release (an indirect GC root).
         flake = run(REPO / "tools/dev/rust-flake", "source", capture=True)
@@ -604,6 +599,9 @@ def rollback(_):
     earlier = [b for b in builds if b < number]
     if not earlier:
         fail("there is no earlier build")
+    if not has_server(ROOT / "releases" / str(earlier[-1])):
+        fail(f"build {earlier[-1]} has no server in releases/{earlier[-1]}/rust, so it can't be selected; "
+             f"build {number} stays live")
     systemctl("stop", SERVICE)
     point_current(earlier[-1])
     systemctl("start", SERVICE)

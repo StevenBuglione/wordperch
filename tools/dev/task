@@ -6,7 +6,7 @@
     tools/dev/task finish 73                          # remove it once its commits are on origin/main
 
 Worktrees go to WORDPERCH_TASKS, default ../wordperch-tasks next to this repository. Each one gets
-the Android SDK link tools/dev/gradlew expects. --claim moves the issue to In progress on the
+the Android SDK link (.android-sdk) the release and device tools expect. --claim moves the issue to In progress on the
 WordPerch project so other agents skip it. See docs/contributing/parallel-work.md.
 """
 import argparse
@@ -71,7 +71,8 @@ def start(arg):
     TASKS.mkdir(parents=True, exist_ok=True)
     run("git", "fetch", "--quiet", "origin", "main")
     run("git", "worktree", "add", "--quiet", "-b", branch, str(path), "origin/main")
-    # tools/dev/gradlew expects the pinned SDK at .android-sdk. The Nix store already holds it after the first build.
+    # The release and device tools expect the pinned SDK at .android-sdk. The Nix store already holds it after the
+    # first build.
     if (path / "tools/android/sdk.nix").is_file() and shutil.which("nix-build"):
         subprocess.run(["nix-build", "tools/android/sdk.nix", "-o", ".android-sdk"], cwd=path, check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

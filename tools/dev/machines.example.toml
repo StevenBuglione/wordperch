@@ -8,7 +8,7 @@
 #   no-dev    never run development work here (the household server)
 # slots: how many jobs at once; 1 means tools/dev/remote takes a lock per job.
 # dir:   working directory on the machine, relative to its home.
-# env:   variables set for every command, such as JAVA_HOME.
+# env:   variables set for every command, such as ANDROID_HOME.
 # min_free_gb: tools/dev/remote refuses work when the home volume has less free space (default 25).
 #        A WordPerch build keeps about 17 GB of Gradle caches.
 # relay: true when the machine has no internet; its HTTPS downloads go through this computer per job.
@@ -25,7 +25,6 @@ ssh = "you@mac.local"
 roles = ["ios"]
 slots = 1
 dir = "wordperch-remote"
-env = { JAVA_HOME = "/Library/Java/JavaVirtualMachines/temurin-17.jdk/Contents/Home" }
 
 [machines.server]
 ssh = "you@server.local"

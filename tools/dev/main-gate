@@ -6,7 +6,7 @@
 #   tools/dev/main-gate --once [machine]   # check the current main commit, then stop
 #
 # One line per checked commit goes to ~/.cache/wordperch/main-gate.log:
-#   PASS|FAIL <commit> <time> <minutes>m <subject> | <failed tasks>
+#   PASS|FAIL <commit> <time> <minutes>m <subject> | <failed lanes>
 # and the full output to main-gate-<commit>.out beside it. The gate's checkout is ~/.cache/wordperch/main-gate.
 set -uo pipefail
 usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; }
@@ -53,7 +53,7 @@ while :; do
     else
       result=FAIL
     fi
-    failed=$(grep -oE "Execution failed for task '[^']+'" "$out" | sed -E "s/.*'(.*)'/\1/" | sort -u | tr '\n' ' ')
+    failed=$(sed -n 's/^flutter-gate: failed lanes: //p' "$out" | tail -n 1)
     printf '%s %s %s %dm %s | %s\n' "$result" "$head" "$(date +%FT%T)" $(((SECONDS - start) / 60)) \
       "$(git -C "$gate" log -1 --format=%s "$head" | cut -c1-80)" "$failed" >>"$log"
   fi

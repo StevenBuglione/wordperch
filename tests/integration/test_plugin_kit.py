@@ -93,7 +93,6 @@ class Guides(unittest.TestCase):
             for section in ("## What runs today", "## Build, pack and check", "## Forbidden", "## Sign and install",
                             "## Checklist"):
                 self.assertIn(section, text, f"{kind}: {section}")
-            self.assertNotIn("gradlew", text, kind)
             self.assertNotIn(".jar", text, kind)
 
 

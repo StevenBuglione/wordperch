@@ -84,7 +84,7 @@ fi
     def test_each_commit_runs_the_flutter_gate(self):
         self.verify()
         # A builder might retain files from an older checkout; only tracked source selects the checks.
-        stale = self.gate / "apps/web-kmp/build.gradle.kts"
+        stale = self.gate / "apps/retired-client/build.gradle.kts"
         stale.parent.mkdir(parents=True, exist_ok=True)
         stale.write_text("old checkout")
         self.verify()
@@ -104,11 +104,14 @@ fi
         self.assertFalse((self.home / "main-gate.log").exists())
         self.assertFalse((self.home / "commands").exists())
 
-    def test_failed_or_missing_client_checks_cannot_reuse_gradle_success(self):
+    def test_failed_or_missing_client_checks_fail_the_commit(self):
         for failure in ("truncated", "rust-check", "rust-conformance-run", "review", "reader", "native",
                         "missing-reader", "missing-native"):
             with self.subTest(failure=failure):
                 self.verify(failure, "FAIL")
+        # The log names the lane that failed.
+        self.verify("review", "FAIL")
+        self.assertTrue((self.home / "main-gate.log").read_text().splitlines()[-1].endswith("| flutter"))
 
     def test_a_previous_build_cannot_supply_the_artifacts(self):
         self.verify()
