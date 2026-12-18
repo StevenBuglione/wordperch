@@ -393,6 +393,8 @@ fn ebooks(cx: &Context<'_>) -> anyhow::Result<()> {
 /// Each repository comic: prepared as `wp-comic-1` in its own layout, its pages drawn and tagged, no words or
 /// marks, no pictures as an EPUB's, and the original downloaded as the archive it is.
 fn comics(cx: &Context<'_>) -> anyhow::Result<()> {
+    pair_tv(cx, cx.reader(), "comic-tv", "comic-tv-id")?;
+    let tv = cx.state.get("comic-tv").context("no TV")?;
     for (mode, digest, pages, media) in [
         (
             "cbz",
@@ -427,7 +429,6 @@ fn comics(cx: &Context<'_>) -> anyhow::Result<()> {
         cx.client
             .get(cx.reader(), &format!("/api/v2/books/{}/next-issue", cx.book))?
             .expect(200)?;
-        let tv = cx.state.get("prepare-tv").context("no TV")?;
         cx.client
             .post(
                 As::Cookie(&tv),
