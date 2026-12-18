@@ -41,3 +41,7 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 [[test]]
 name = "provider_contract"
 required-features = ["provider-contract"]
+
+[[test]]
+name = "modality_contract"
+required-features = ["provider-contract"]

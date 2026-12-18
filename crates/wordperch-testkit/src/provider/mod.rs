@@ -1,7 +1,8 @@
 //! The AI provider contract kit (#96, #71, #269): what every provider passes, ported from Kotlin
 //! `plugins/testing/provider-contract`. [`contract`] is `ProviderContract` (20 checks), run with
 //! [`crate::provider_contract!`] on a [`Subject`]: a provider with its stand-in upstream, never a real account, key or
-//! program. [`fake::FakeProvider`] is the complete stand-in provider the kit checks itself with.
+//! program. [`fake::FakeProvider`] is the complete stand-in provider the kit checks itself with. [`modality`] is
+//! `ModalityContracts` (13 checks) and [`voice`] is `VoiceContracts` (8), run on the stand-ins of [`standin`].
 //!
 //! A provider here is the [`Provider`] trait, Kotlin's `IntelligenceProvider`: its whole [`Declaration`], each reader's
 //! [`Accounts`], its models, one task and the provider's own record of a request. The server's providers
@@ -12,6 +13,9 @@ pub mod adapter;
 pub mod contract;
 pub mod declaration;
 pub mod fake;
+pub mod modality;
+pub mod standin;
+pub mod voice;
 pub mod watch;
 
 pub use declaration::{
