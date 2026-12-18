@@ -14,6 +14,7 @@
 mod account;
 mod admission;
 mod ai;
+mod ai_settings;
 mod annotations;
 mod assistant;
 mod automations;
@@ -100,6 +101,8 @@ pub struct ApiConfig {
     pub push_round: std::time::Duration,
     /// What the owner decides about readers' automations (`WORDPERCH_AUTOMATION_*`).
     pub automation: wordperch_notify::automations::Options,
+    /// The AI providers the environment lists and OpenRouter's API (`WORDPERCH_AI_PROVIDERS`, M8 slice 2).
+    pub ai: wordperch_intelligence::settings::AiOptions,
     /// Whether Rust answers Intelligence's model routes, and what it leaves to Kotlin.
     pub intelligence: Intelligence,
 }
@@ -209,6 +212,7 @@ enum Route {
     Automations(automations::Route),
     Assistant(assistant::Route),
     Ai(ai::Route),
+    AiSettings(ai_settings::Route),
 }
 
 impl Route {
@@ -363,20 +367,7 @@ impl Api {
         } else {
             None
         };
-        let bucket = if route.paired() {
-            Some(&self.pairing)
-        } else if route.oidc() {
-            Some(&self.oidc_limit)
-        } else if ready.is_some() {
-            Some(&self.sign_in)
-        } else if matches!(route, Route::Opds(_)) {
-            Some(&self.reading_apps)
-        } else if matches!(route, Route::Mcp(_)) {
-            Some(&self.agents)
-        } else {
-            None
-        };
-        let bucket = match bucket.map(limit::Bucket::spend) {
+        let bucket = match self.bucket(&route, ready.is_some()).map(limit::Bucket::spend) {
             Some(limit::Spend::Allowed(headers)) => Some(headers),
             Some(limit::Spend::Refused(reply)) => return Ok(reply),
             None => None,
@@ -440,11 +431,29 @@ impl Api {
             Route::Automations(route) => automations::serve(self, request, route).await,
             Route::Assistant(route) => assistant::serve(self, request, route).await,
             Route::Ai(route) => ai::serve(self, request, route).await,
+            Route::AiSettings(route) => ai_settings::serve(self, request, route).await,
         }?;
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),
             None => reply,
         })
+    }
+
+    /// The rate-limit bucket `route` spends from, if any; `sign_in` when it is a Kavita sign-in Rust takes.
+    fn bucket(&self, route: &Route, sign_in: bool) -> Option<&limit::Bucket> {
+        if route.paired() {
+            Some(&self.pairing)
+        } else if route.oidc() {
+            Some(&self.oidc_limit)
+        } else if sign_in {
+            Some(&self.sign_in)
+        } else if matches!(route, Route::Opds(_)) {
+            Some(&self.reading_apps)
+        } else if matches!(route, Route::Mcp(_)) {
+            Some(&self.agents)
+        } else {
+            None
+        }
     }
 
     fn route(&self, method: &Method, path: &str) -> Option<Route> {
@@ -522,6 +531,9 @@ impl Api {
             }
             (method, local) if assistant::route(method, local).is_some() => {
                 Route::Assistant(assistant::route(method, local)?)
+            }
+            (method, local) if ai_settings::route(method, local).is_some() => {
+                Route::AiSettings(ai_settings::route(method, local)?)
             }
             (method, local) if metadata::route(method, local).is_some() => {
                 Route::Metadata(metadata::route(method, local)?)

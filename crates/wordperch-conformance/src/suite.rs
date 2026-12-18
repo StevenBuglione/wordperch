@@ -9,6 +9,8 @@
 //! [`Context::pace`] for room in the bucket's window, and the rate-limit scenario runs last.
 
 mod admission;
+mod agent_tokens;
+mod ai_settings;
 mod ai_tasks;
 mod annotations;
 mod assistant;
@@ -39,6 +41,7 @@ mod settings;
 mod stored;
 mod study;
 mod tv;
+mod vault;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
@@ -240,6 +243,9 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(jobs::scenarios());
     all.extend(study::scenarios());
     all.extend(intelligence::scenarios());
+    all.extend(vault::scenarios());
+    all.extend(ai_settings::scenarios());
+    all.extend(agent_tokens::scenarios());
     all.extend(ai_tasks::scenarios());
     all.extend(metadata::scenarios());
     all.extend(opds::scenarios());

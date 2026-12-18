@@ -142,6 +142,7 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
             },
             ai_providers: var("WORDPERCH_AI_PROVIDERS").is_some_and(|v| v.split(',').any(|p| !p.trim().is_empty())),
         },
+        ai: wordperch_http::AiOptions::read(&raw),
     })
 }
 
@@ -317,6 +318,7 @@ mod tests {
             push_round: std::time::Duration::from_secs(60),
             automation: wordperch_http::AutomationOptions::read(&|_| None),
             intelligence: wordperch_http::api::Intelligence::default(),
+            ai: wordperch_http::AiOptions::default(),
         });
         let boot = share_boot(&mut api).unwrap();
         assert_eq!(api.unwrap().boot, boot);

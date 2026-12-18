@@ -556,6 +556,7 @@
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ModelReceipt"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
@@ -572,8 +573,10 @@
             "description": "The receipt",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ModelReceipt"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
+          "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
@@ -1912,8 +1915,11 @@
             "description": "The new token and its secret",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentTokenCreated"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "429": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
@@ -1934,6 +1940,7 @@
             "description": "The token as it is now",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentToken"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
@@ -6895,8 +6902,10 @@
             "description": "The saved settings",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ServerSettings"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
+          "409": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"}
         }
       }

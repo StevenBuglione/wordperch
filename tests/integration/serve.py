@@ -401,6 +401,49 @@ def ai_task_rows(state: Path, book: str):
                                                              ms - 2000 + n, seq, ctx))
 
 
+SETTINGS = "5eed8000-0000-4000-8000-0000000000{:02d}".format
+
+
+def settings_rows(state: Path, book: str):
+    """What Settings → AI and the owner's usage read (#268, M8 slice 2), beside the AI rows, under ids `5eed8000-…`:
+    the reader's receipts (three OpenRouter requests whose charge is unknown, each naming the record the scenarios
+    answer for it, one with a record name OpenRouter never gives, one with no record and one it confirmed), a consent
+    for OpenAI's API, an OpenAI key linked to the vault that has expired (its sealed value is never opened, so it is
+    synthetic bytes), and nine agent tokens, one short of the most a reader may hold, the first of which made a
+    change and quoted a passage. No server is set up to run models."""
+    now = int(time.time())
+    with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
+        (reader,) = db.execute("SELECT id FROM library_reader").fetchone()
+        receipts = ((1, "unknown", "openrouter", "gen-5eed8000billed", None),
+                    (2, "unknown", "openrouter", "gen-5eed8000absent", None),
+                    (3, "unknown", "openrouter", "gen-5eed8000refused", None),
+                    (4, "unknown", "openrouter", "not-a-generation", None),
+                    (5, "unknown", "openai", None, None),
+                    (6, "confirmed", "openrouter", "gen-5eed8000settled", (812, 96, 1234)))
+        for n, charge, provider, reference, used in receipts:
+            inputs, outputs, cost = used or (None, None, None)
+            db.execute("INSERT INTO ai_operation(principal_id, id, book_id, task, model, destination, state, started_at,"
+                       " finished_at, provider, charge, input_units, output_units, cost, currency, reference)"
+                       " VALUES(?, ?, ?, 'ask', 'synthetic/lantern-small:free', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                       (reader, SETTINGS(n), book, "OpenRouter" if provider == "openrouter" else "openai",
+                        "completed" if used else "unknown", now - 700 + n, now - 690 + n, provider, charge, inputs,
+                        outputs, cost, "USD" if used else None, reference))
+        db.execute("INSERT INTO reader_spend_consent(principal_id, provider, per_task, daily, currency, accepted_at,"
+                   " revision) VALUES(?, 'openai', NULL, NULL, 'USD', ?, 1)", (reader, now - 650))
+        db.execute("INSERT INTO reader_credential(handle, principal_id, kind, provider, method, label, ciphertext, state,"
+                   " expires_at, created_at, updated_at, last_used_at) VALUES(?, ?, 'intelligence', 'openai', 'api_key',"
+                   " 'Seeded key', ?, 'linked', ?, ?, ?, NULL)",
+                   (SETTINGS(21), reader, bytes.fromhex("5eed" * 24), now - 60, now - 640, now - 640))
+        for n in range(1, 10):
+            db.execute("INSERT INTO api_key(id, principal_id, kind, label, hint, verifier, allow_changes, created_at,"
+                       " last_used_at) VALUES(?, ?, 'agent', ?, ?, ?, ?, ?, ?)",
+                       (SETTINGS(30 + n), reader, f"Seeded helper {n}", f"wpa_…hlp{n}", bytes.fromhex(f"5eed80{n:02d}" * 8),
+                        1 if n == 1 else 0, now - 640 + n, now - 120 if n == 1 else None))
+        for n, tool, summary, chars in ((1, "add_note", "Added a note", 0), (2, "quote_passage", "Quoted a passage", 40)):
+            db.execute("INSERT INTO agent_activity(principal_id, token_id, tool, book_id, summary, chars, at)"
+                       " VALUES(?, ?, ?, ?, ?, ?, ?)", (reader, SETTINGS(31), tool, book, summary, chars, now - 200 + n))
+
+
 METADATA = "5eed5000-0000-4000-8000-0000000000{:02d}".format
 
 
@@ -558,6 +601,7 @@ def main():
         assistant_rows(tmp)
         ai_rows(tmp, book)
         ai_task_rows(tmp, book)
+        settings_rows(tmp, book)
         receivers = Receivers().start()
         env.update(receivers.env())
         fresh, fresh_env, fresh_owner = fresh_install(wp.server, env, tmp)
