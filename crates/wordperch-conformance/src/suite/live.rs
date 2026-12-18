@@ -6,6 +6,7 @@
 //! collections, and a reading app's feeds.
 
 use anyhow::{Context as _, ensure};
+use reqwest::Method;
 use serde_json::{Value, json};
 
 use super::annotations::pair_tv;
@@ -207,10 +208,25 @@ fn home(cx: &Context<'_>) -> anyhow::Result<()> {
 
 /// Home's searches: Kavita's matches in the reader's libraries, with nothing but the books, the places and the notes.
 fn searches(cx: &Context<'_>, who: As<'_>, path: &str) -> anyhow::Result<()> {
-    for (query, found) in [("harbour", 3), ("+lantern+", 2), ("nothing+like+it", 0), ("+", 40)] {
+    for (query, found) in [
+        ("harbour", 3),
+        ("+lantern+", 2),
+        ("nothing+like+it", 0),
+        ("+", 40),
+        // Escapes, a byte that isn't UTF-8, whitespace escaped and digits of another script, as Netty decodes them.
+        ("harb%6Fur", 3),
+        ("%09lantern%20&wpm=%D9%A2%D9%A5%D9%A0", 2),
+        ("%C3%96lberg", 1),
+        ("%e9", 0),
+        ("%20%0A", 40),
+    ] {
         let home = cx.client.get(who, &format!("{path}?query={query}"))?.expect(200)?;
         ensure!(books(home.json()?) == found, "{query}: {}", home.json()?);
     }
+    let reply = cx
+        .client
+        .unlisted(Method::GET, who, &format!("{path}?query=%ZZ"), &[])?;
+    ensure!(reply.status == 400, "an undecodable search: {}", reply.status);
     Ok(())
 }
 
