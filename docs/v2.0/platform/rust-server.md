@@ -1681,6 +1681,30 @@ Rust decides for itself whether the library is served, lists a reader's library 
   | Kotlin child stopped (`SIGSTOP`) | Rust answered a Kavita sign-in, a live shelf with a `live.` cursor, a loan, the borrowed book's cover and notes, the loan's end and the owner's job list |
   | `tools/dev/rust-gate check` | Pass: 945 tests |
 
+#### Home (slice S5a)
+
+The front door answers Home (#99) for readers and TVs, the owner's Home controls and dates, and builds the household edition every hour (`api/home`, `wordperch_library::home`, ports of `Library.home`, `offlineHome`, `HomeRoutes`, `HomeEditions`, `HomeCalendar`, `HomeShelves` and `SeriesVolumes`).
+
+- **Routes.** `GET /home` and `GET /display/home` once the reader's catalogue is ready and no search is asked, with the reader's `wpm` and `utcOffset`; with Kavita down, the books the reader can still read here (`libraryOffline`). `GET` and `PUT /admin/home`, `POST /admin/home/dates` and `DELETE /admin/home/dates/{id}`, each answered with the owner's view.
+- **Still Kotlin's.** A search (`query`), which asks Kavita, and its refusal past 100 characters; a catalogue that isn't ready, which Kotlin lists live from Kavita (marked format-checked as the shelf's hand-back was, until Home uses S4's live listing); a TV with a presentation waiting, which Home acknowledges (S5f); the owner's controls while a local model is set (S5h); a body Kotlin's JSON reader refuses; a query Ktor decodes its own way; digits of another script; a date whose window passes `LocalDate.MAX`.
+- **No model (D4, #271).** An edition is always the rules' one. The owner's view says `aiAvailable: false`, `ai: true` is refused with `invalid_home_change`, and the builder asks no model.
+- **The hourly build.** 30 seconds after start, then every hour while a library is served, the front door builds today's edition when it is missing and tomorrow's. A change to the libraries (`library` hook) starts it over 30 seconds later, as Kotlin's reopened `Library` starts its own builder. Whenever the front door answers its own routes, the Kotlin child gets `home-editions` in `WORDPERCH_KOTLIN_OFF`, so it builds none.
+- **Caches.** Kotlin's `everyBook` snapshot, `homeBookSets` and `curatedRows` are kept per catalogue version, which the front door raises at each catalogue write it makes (a sync's write, the works split, a library change), beside the `catalog` and `library` hooks. They are kept only while the front door runs the catalogue syncs. A reader's rows are built again when the catalogue, their libraries, age limit, day, hour, speed, history (compared as sets, as Kotlin's), themes or missing-volume notes change.
+- **Days.** A reader's day comes from their clock's offset when it is a real one (UTC-14 to UTC+14); otherwise, and for the owner's view and the build, it is the server's date in its own zone, read through SQLite's `localtime` as for loans. Time zones (S5i) replace that seam.
+- **Conformance.** Three scenarios: Home for the catalogue reader and a TV paired for them at several speeds and offsets; the owner's controls (refusals, turning themes off and on, pinning, freezing), each read back on the reader's Home; and the owner's dates (refusals, adding, pinning, turning off, removing). The comparison masks the owner's random date IDs (`date-` and 8 hex digits). Home orders its daily picks by a hash of each book's ID, and each install gives the synthetic catalogue IDs of its own, and the rows after a full one take what it leaves, so even two Kotlin servers differ there. In these scenarios Next in your series is compared in title order, the picked rows' books are masked (each row's ID, title and reason are still compared), and a preview row's `sample` is compared by its length (`compare::daily_picks`). The reader's Home isn't read while an owner's date shows, since the rows after a themed one take what it leaves. The contract now declares the 400, 413 and 415 that both servers answer to `PUT /admin/home` and `POST /admin/home/dates`. `HomeShelves.key` is checked against Java's reading of SHA-256 (`keys_are_javas`).
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | `--compare kotlin,rust --oidc`, on S3a, S4, S5b and S5c | 4,885 exchanges, 0 differences, 0 contract problems; fresh pair 28, 0, 0 |
+  | The same with `WORDPERCH_RUST_ROUTES=off` | 4,885 exchanges, 0 differences, 0 contract problems; fresh pair 28, 0, 0 |
+  | Before S4 | 4,782 exchanges on and off, 0 differences. Of three runs off, under a load average of 42, the first differed in pairings' `X-RateLimit-Remaining` from `ai_accounts` on, and the second in the order of two `admin/feedback` items sent in the same second, which S3a's script-key scenario reads |
+  | Before S3a, S5b and S5c, on and off | 4,509 exchanges each, 0 differences, 0 contract problems |
+  | `--server kotlin --oidc`, before S3a, S5b and S5c | 190 of 190 scenarios, 4,509 exchanges, 0 contract problems |
+  | Kotlin child stopped (SIGSTOP), `home-editions` in its `WORDPERCH_KOTLIN_OFF` | Two reader Homes, the owner's view, a pin, a date added and removed, and the pin cleared: 7 requests answered in 0.07 s |
+  | `wordperch-library`, `-http`, `-conformance`, `-server` tests | Pass, among them the calendar, dates, passages, curated-input sets and `keys_are_javas` |
+  | `tools/dev/rust-gate check` | Pass in 169 s: 957 tests |
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |

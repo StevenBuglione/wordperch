@@ -189,6 +189,8 @@ Scripts' API keys on every route (M10 slice S3a) add no state in memory. The fro
 
 A book's page, its next issue, a TV's open and read-to-place (M10 slice S5c) keep nothing in memory. They read the catalogue, the reader's checkpoint, saved ranges, notes and loans from their rows, ask Kavita for the series' books and live progress, and write only what Kotlin's routes write: the prepared edition (through Rust's own prepare, no longer `/internal/prepare`) and the saved ranges of a count up to the reader's place, in one short transaction each.
 
+Home (M10 slice S5a) moves S6's Home caches and S17's builder. The front door keeps Kotlin's three Home caches for one catalogue version: every catalogue book (`everyBook`), each set of libraries and age limit's books (`homeBookSets`, cleared past 32) and each reader's curated rows with what they were worked out from (`curatedRows`). Rust counts the version itself, at every catalogue write it makes (a sync's write, the works split, library changes), where Kotlin raised `Catalog.version` and Rust already sends hook `catalog` or `library`. It keeps the caches only while it runs the catalogue syncs; with `WORDPERCH_RUST_ROUTES=off` nothing is kept. The hourly edition build runs in the front door, starting over 30 seconds after a `library` change as Kotlin's reopened libraries do, and Kotlin gets `home-editions` off, so one process builds editions (S17). Without a model nothing is built twice in one process either: an edition is the rules' one, made inside a write transaction, so two Homes on the same day save the same rows. Kotlin's `building` lock is not needed. Kotlin's `Catalog.version` still covers the Home routes Rust passes to it (a search, a catalogue not ready, a TV with a presentation waiting).
+
 The plugin SDK (slice 1) runs inside a plugin or in a plugin's own tests. It keeps nothing in the server, and its test host's state belongs to one test.
 
 The test plugins' WebAssembly twins (slice 4) keep state where their JARs did: storage rows, and view-lab's counts in memory, here in each reader's instance rather than one map, so a count is lost when the host stops that instance as the JAR's were when it unloaded.
@@ -236,7 +238,7 @@ These need no hook, but the Rust port must know about them:
      - `jobs`: the job queue's `recover()` at start, its pruning and its runs (S14). Set by the front door since M10 slice 4, which runs the whole queue;
      - `push`: the push round (S15);
      - `automations`: the automation delivery round (S16);
-     - `home-editions`: the hourly Home edition build, and the build after the owner turns the model on. Home still saves the rules' edition for a day it lacks (S17);
+     - `home-editions`: the hourly Home edition build, and the build after the owner turns the model on. Home still saves the rules' edition for a day it lacks (S17). The front door runs the build and sets the switch whenever it answers its own routes (M10 slice S5a);
      - `ai-sweep`: the sweep that fails every queued or running AI task when Kotlin first opens them (S20);
      - `intelligence-runs`: every model and agent run, the agent runtime and the AI task sweep (S20, S21, S26, S28);
      - `device-code`: the one-minute device-code refresh sweep. A request Kotlin serves still refreshes a token that is due (S25);
