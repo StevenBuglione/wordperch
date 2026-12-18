@@ -61,6 +61,7 @@ fn plumbing(cx: &Context<'_>) -> anyhow::Result<()> {
         .stream(As::Nobody, "/api/v2/me/ai/tasks/events", 1, 10, |_| true)?;
 
     // An agent's endpoint: no token, a revoked one and a GET are refused before anything runs.
+    cx.pace("agents", 4)?;
     cx.client.mcp(None, PING, &[])?.expect(401)?;
     cx.client
         .mcp(Some(&format!("wpa_{}", "A".repeat(43))), PING, &[])?

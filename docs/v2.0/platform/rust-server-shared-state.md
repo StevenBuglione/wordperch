@@ -146,6 +146,8 @@ The reader's no-model Intelligence (slice 1: X-Ray's index, debriefs, recap scop
 
 Kotlin's `intelligence-runs` switch (slice 0, #268) covers S20, S21, S26 and S28 once the front door sets it: Kotlin then starts no model or agent run, builds no agent runtime and doesn't sweep AI tasks.
 
+`/mcp` (slice 3) moved with the `agents` bucket (S4): the front door spends it for every request to the route, a request it hands to Kotlin included (`get_book`, `get_reading_position`, a body kotlinx reads its own way, another `Authorization`), and puts its own count on Kotlin's reply. Such a request also spends from Kotlin's bucket, which sees only those, so Kotlin never refuses before the front door would, except in a burst of more than 300 handed-on requests across two of its windows. Agent tokens, their last use and the passage allowance are rows (`api_key`, `agent_activity`), read and written in one transaction per call. Turn tokens (S27) have no other user: nothing in either server mints one (`TurnTokens.mint` has no caller), so the front door keeps its own empty store and refuses every `wpt_` token, as Kotlin does today. When chat turns arrive (#215), `/mcp` and the chat engine must mint and check in the same process.
+
 The OpenUI parser (`wordperch-openui`, slice 4) keeps nothing: `ReadingUi`'s catalogue and forms are constants in both servers, and each program is read on its own. It needs no hook.
 
 ### Plugins (M9)

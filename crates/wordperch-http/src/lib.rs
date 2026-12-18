@@ -5,7 +5,8 @@
 //! `docs/v2.0/platform/rust-server.md`). The rule for each request is simple and conservative: Rust answers only
 //! what it can answer exactly as Kotlin would, and anything else goes to Kotlin, which then answers as it always
 //! has. So a request with an `Authorization` header goes to Kotlin, whose API-key check runs on every path, unless
-//! it is OPDS under `{base}/opds` with a single `Basic` header: that check reads `Bearer` values only, and a
+//! it is OPDS under `{base}/opds` with a single `Basic` header, or `{base}/mcp` with a single agent or chat-turn
+//! token (`Bearer wpa_…`, `Bearer wpt_…`): that check reads `wpk_` keys only, and an agent token or a
 //! reading-app password is checked by Rust as Kotlin checks it ([`api`]). A reader file whose type Rust hasn't been
 //! checked against goes to Kotlin too.
 //!
@@ -147,7 +148,11 @@ async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
         .api
         .as_ref()
         .and_then(|api| Some((api, api.forwarded_cover(&request)?)));
-    let reply = state.upstream.forward(request).await;
+    let counted = request.extensions().get::<api::Counted>().cloned();
+    let mut reply = state.upstream.forward(request).await;
+    if let Some(counted) = &counted {
+        reply = api::recount(reply, counted);
+    }
     match wall {
         Some((api, book)) => api.keep_forwarded_cover(&book, reply).await,
         None => reply,

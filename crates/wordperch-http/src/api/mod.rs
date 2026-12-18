@@ -1,9 +1,10 @@
 //! The `/api/v2` routes Rust answers, moved from Kotlin one group at a time.
 //!
 //! [`Api::serve`] takes a request only when it matches a route that has moved, by method and path, and carries no
-//! `Authorization` header (an API key is checked and logged by Kotlin on every path). The one exception is OPDS
-//! under `{base}/opds` ([`opds`]): a single `Basic` header there is a reading-app password, which Kotlin's API-key
-//! check never looks at, and Rust checks it as Kotlin does. Anything else is returned to
+//! `Authorization` header (an API key is checked and logged by Kotlin on every path). The exceptions are OPDS
+//! under `{base}/opds` ([`opds`]), where a single `Basic` header is a reading-app password, and `{base}/mcp`
+//! ([`mcp`]), where a single `Bearer` agent or chat-turn token is: Kotlin's API-key check never looks at either, and
+//! Rust checks them as Kotlin does. Anything else is returned to
 //! the caller, which passes it to Kotlin unchanged. A handler may also give a request back when it meets a case Rust
 //! doesn't handle yet, such as an API key in a reader cookie.
 
@@ -29,7 +30,9 @@ mod jobs;
 mod keys;
 mod library_setup;
 mod limit;
+pub(crate) use limit::{Counted, recount};
 mod lists;
+mod mcp;
 mod metadata;
 mod oidc;
 mod opds;
@@ -113,6 +116,10 @@ pub struct Api {
     oidc_limit: limit::Bucket,
     /// `reading-apps`: 600 OPDS requests a minute for the whole installation.
     reading_apps: limit::Bucket,
+    /// `agents`: 300 MCP requests a minute for the whole installation.
+    agents: limit::Bucket,
+    /// Chat turns' tokens for `/mcp` (`TurnTokens`): none is minted yet.
+    turns: wordperch_mcp::turn::TurnTokens,
     identity: sign_in::Identity,
     /// Whether the running Kotlin child has served a library. Kotlin never stops serving one once it does (its
     /// `LibrarySetup.active` is only ever replaced), so a yes holds until the child restarts.
@@ -180,6 +187,7 @@ enum Route {
     Metadata(metadata::Route),
     ReadingApps(reading_apps::Route),
     Opds(opds::Route),
+    Mcp(mcp::Route),
     Push(push::Route),
     Automations(automations::Route),
     Assistant(assistant::Route),
@@ -209,6 +217,8 @@ impl Route {
 fn admits(route: &Route, request: &Request) -> bool {
     if matches!(route, Route::Opds(_)) {
         opds::basic_only(request.headers())
+    } else if matches!(route, Route::Mcp(_)) {
+        mcp::admits(request.headers())
     } else {
         !request.headers().contains_key(header::AUTHORIZATION)
     }
@@ -255,6 +265,8 @@ impl Api {
             kavita: std::sync::Mutex::new(None),
             oidc_limit: limit::Bucket::new(60, 60),
             reading_apps: limit::Bucket::new(600, 60),
+            agents: limit::Bucket::new(300, 60),
+            turns: wordperch_mcp::turn::TurnTokens::default(),
             identity: sign_in::Identity::default(),
             exports: export::Tickets::default(),
             library_setup: tokio::sync::Mutex::new(()),
@@ -307,19 +319,23 @@ impl Api {
 
     /// Whether `request` names a route Rust has taken over and carries no `Authorization` header (or, for OPDS, a
     /// `Basic` one only).
+    /// `/mcp` is always looked at, to count it in the `agents` bucket.
     pub(crate) fn owns(&self, request: &Request) -> bool {
         self.route(request.method(), request.uri().path())
-            .is_some_and(|route| admits(&route, request))
+            .is_some_and(|route| matches!(route, Route::Mcp(_)) || admits(&route, request))
     }
 
     /// Answers `request` if it names a route Rust has taken over, or gives it back for Kotlin.
-    pub(crate) async fn serve(self: &Arc<Self>, request: Request) -> Result<Response, Request> {
-        let Some(route) = self
-            .route(request.method(), request.uri().path())
-            .filter(|route| admits(route, &request))
-        else {
+    pub(crate) async fn serve(self: &Arc<Self>, mut request: Request) -> Result<Response, Request> {
+        let Some(route) = self.route(request.method(), request.uri().path()) else {
             return Err(request);
         };
+        if !admits(&route, &request) {
+            return match route {
+                Route::Mcp(_) => mcp::count_for_kotlin(&self.agents, request),
+                _ => Err(request),
+            };
+        }
         let ready = if matches!(route, Route::KavitaSignIn) {
             match admission::prepare(self).await {
                 Some(ready) => Some(ready),
@@ -336,6 +352,8 @@ impl Api {
             Some(&self.sign_in)
         } else if matches!(route, Route::Opds(_)) {
             Some(&self.reading_apps)
+        } else if matches!(route, Route::Mcp(_)) {
+            Some(&self.agents)
         } else {
             None
         };
@@ -344,6 +362,10 @@ impl Api {
             Some(limit::Spend::Refused(reply)) => return Ok(reply),
             None => None,
         };
+        if let (Route::Mcp(_), Some(headers)) = (&route, &bucket) {
+            // Kept for a request handed on to Kotlin (`recount`).
+            request.extensions_mut().insert(limit::Counted(headers.clone()));
+        }
         let reply = match route {
             Route::SetupStatus => setup::status(self).await,
             Route::SetupClaim => Ok(setup::claim(self, request).await),
@@ -394,6 +416,7 @@ impl Api {
             Route::Metadata(route) => metadata::serve(self, request, route).await,
             Route::ReadingApps(route) => reading_apps::serve(self, request, route).await,
             Route::Opds(route) => opds::serve(self, request, route).await,
+            Route::Mcp(route) => mcp::serve(self, request, route).await,
             Route::Push(route) => push::serve(self, request, route).await,
             Route::Automations(route) => automations::serve(self, request, route).await,
             Route::Assistant(route) => assistant::serve(self, request, route).await,
@@ -408,6 +431,9 @@ impl Api {
         let local = path.strip_prefix(self.base.as_str())?;
         if local.starts_with("/opds") {
             return opds::route(method, local).map(Route::Opds);
+        }
+        if let Some(route) = mcp::route(method, local) {
+            return Some(Route::Mcp(route));
         }
         let local = local.strip_prefix("/api/v2/")?;
         Some(match (method, local) {

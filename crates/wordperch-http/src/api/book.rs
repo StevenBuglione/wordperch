@@ -139,12 +139,19 @@ pub(super) async fn in_edition<T: Send + 'static>(
 /// Kotlin's `withBook` with no action, for a reader who holds no loan of `book`: a borrowed book's access is the
 /// lender's, and goes to Kotlin before anything is written for it.
 pub(super) async fn with_book(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(), Stop> {
+    with_book_titled(api, reader, book).await.map(|_| ())
+}
+
+/// [`with_book`], with the book's title as its action reads it (`row.name`).
+pub(super) async fn with_book_titled(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<String, Stop> {
     let (p, b) = (reader.grant.id.clone(), book.to_owned());
     if api.db(move |store| store.read(|db| lent(db, &p, &b))).await? {
         return Err(Stop::Forward);
     }
     open_loan(api, reader, book).await?;
-    own_book(api, reader, book, Access::Open).await.map(|_| ())
+    own_book(api, reader, book, Access::Open)
+        .await
+        .map(|opened| opened.title)
 }
 
 /// `opensOwn`: whether the reader opens `book` through their own access, not a loan (`ownBook`, with no loans

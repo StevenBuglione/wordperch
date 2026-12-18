@@ -67,6 +67,7 @@ pub fn bucket(method: &str, path: &str) -> Option<&'static str> {
         ("GET", "/api/v2/auth/oidc/start" | "/api/v2/auth/oidc/callback")
         | ("POST", "/api/v2/auth/oidc/backchannel-logout") => Some("oidc-sign-in"),
         ("GET", p) if p == "/opds" || p.starts_with("/opds/") => Some("reading-apps"),
+        ("POST" | "GET" | "DELETE", "/mcp") => Some("agents"),
         _ => None,
     }
 }

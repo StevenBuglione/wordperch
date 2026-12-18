@@ -24,6 +24,7 @@ mod keys;
 mod leases;
 mod library;
 mod limits;
+mod mcp;
 mod metadata;
 mod opds;
 mod owner;
@@ -241,12 +242,14 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(metadata::scenarios());
     all.extend(opds::scenarios());
     all.extend(assistant::scenarios());
+    all.extend(mcp::scenarios());
     // Late: they leave the book with an edition of each format (see `prepare`).
     all.extend(prepare::scenarios());
     all.extend(push::scenarios());
     all.extend(automations::scenarios());
-    // Last: they leave the reading-app and sign-in buckets empty for up to a minute.
+    // Last: they leave the reading-app, agent and sign-in buckets empty for up to a minute.
     all.push(opds::limit_scenario());
+    all.push(mcp::limit_scenario());
     all.extend(limits::scenarios());
     all
 }

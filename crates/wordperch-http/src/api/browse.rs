@@ -171,7 +171,42 @@ pub(super) struct ShelfBook {
     pub(super) status: &'static str,
 }
 
+/// A book as an agent's `search_library` lists it (`Mcp.book`): what isn't known is left out.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AgentBook<'a> {
+    id: &'a str,
+    title: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    author: Option<&'a str>,
+    library: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    series: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    number: Option<JavaDouble>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    year: Option<i32>,
+    status: &'a str,
+    progress_percent: i32,
+}
+
 impl ShelfBook {
+    /// The book as an agent's `search_library` lists it, as JSON.
+    pub(super) fn agent(&self) -> String {
+        let book = AgentBook {
+            id: &self.id,
+            title: &self.title,
+            author: self.author.as_deref(),
+            library: &self.library,
+            series: self.series.as_deref(),
+            number: self.number,
+            year: self.year,
+            status: self.status,
+            progress_percent: self.progress_percent,
+        };
+        serde_json::to_string(&book).unwrap_or_default()
+    }
+
     /// The book as a reading app's feed shows it.
     pub(super) fn opds(&self) -> wordperch_opds::Book {
         wordperch_opds::Book {
@@ -362,7 +397,7 @@ pub(super) async fn require_ready(api: &Arc<Api>, reader: &Reader) -> Result<(),
 }
 
 /// Hands the request to Kotlin, whose `refresh` checks the catalogue's format for this reader as it reaches Kavita.
-fn forward(api: &Api, reader: &Reader) -> Stop {
+pub(super) fn forward(api: &Api, reader: &Reader) -> Stop {
     if api.config.catalog_syncs {
         super::catalog::format_checked(api, &reader.connection, &reader.grant.id);
     }
