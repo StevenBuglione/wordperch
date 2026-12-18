@@ -1,6 +1,7 @@
 //! Registry signing (#95, unchanged by #269): ed25519 over `wordperch-plugin-package-v1:` and the package's SHA-256 in
-//! lowercase hex. Key files are those `tools/plugins/SignPluginPackage.java` reads and writes, so either tool signs with
-//! a key the other made: `private <base64 PKCS#8>` and `public <base64 raw key>` lines.
+//! lowercase hex. Key files keep the format of the retired JDK tool, `SignPluginPackage.java`, so keys it made still
+//! sign: `private <base64 PKCS#8>` and `public <base64 raw key>` lines. The tool is archived at
+//! <https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/tools/plugins/SignPluginPackage.java>.
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -92,7 +93,7 @@ pub struct Signed {
 }
 
 impl Signed {
-    /// The `package` and `signature` lines for a registry's index, as `SignPluginPackage.java` prints them.
+    /// The `package` and `signature` lines for a registry's index, as the retired JDK tool printed them.
     pub fn index_lines(&self, url: &str) -> String {
         format!(
             "\"package\": {{\"url\": \"{url}\", \"sha256\": \"{}\", \"size\": {}}},\n\"signature\": {{\"key\": \"{}\", \"ed25519\": \"{}\"}}",

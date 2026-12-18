@@ -71,7 +71,7 @@ Migration V63 adds four tables:
 - uninstalling that keeps data, and uninstalling with deletion;
 - an AI provider needing both the owner's grant and the reader's choice.
 
-The upgrade walk checks the new tables. [The signing tool](../../../tools/plugins/SignPluginPackage.java) was checked against the server's verification on a synthetic package.
+The upgrade walk checks the new tables. [The signing tool](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/tools/plugins/SignPluginPackage.java) was checked against the server's verification on a synthetic package.
 
 Since #269 the Rust host's registries (`wordperch_plugins::registry`) cover these cases against the loopback stand-in `wordperch_testkit::registry` in `crates/wordperch-plugins/tests/registry.rs` and `tests/registry_host.rs`. `wordperch-plugin sign` and `SignPluginPackage.java` print identical lines for the same key and package, and `tests/fixtures/crypto/plugin-signatures.json` records where the Rust host is stricter ([Publishing a plugin](plugin-publishing.md#what-wordperch-checks-in-a-signature)).
 

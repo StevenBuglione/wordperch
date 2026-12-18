@@ -17,7 +17,7 @@ It writes `publisher.key`, readable only by you, and never over an existing file
 - your **public key**, 32 bytes in base64, which owners paste into Admin;
 - its **key id**, the first 16 hex characters of the SHA-256 of those 32 bytes.
 
-Keep `publisher.key` offline and backed up. Anyone who has it can sign packages as you. If you lose it, owners have to add a new key, and a revocation list is still to come. `java tools/plugins/SignPluginPackage.java keygen publisher.key` makes the same kind of key file with only a JDK 17, and either tool signs with a key the other made.
+Keep `publisher.key` offline and backed up. Anyone who has it can sign packages as you. If you lose it, owners have to add a new key, and a revocation list is still to come. Key files made by the retired JDK tool, [`SignPluginPackage.java`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/tools/plugins/SignPluginPackage.java), still work.
 
 ## 2. Build the package
 
@@ -66,7 +66,7 @@ An update that asks for anything new needs the owner's approval again before it 
 wordperch-plugin sign publisher.key word-lookup-2.0.0.wasm
 ```
 
-It checks the package as `check` does, refuses to sign one the server would refuse (`--any-file` signs any file), and prints the `package` and `signature` parts of the index entry. `java tools/plugins/SignPluginPackage.java sign publisher.key word-lookup-2.0.0.wasm` prints the same two lines without the check. The signed message is the UTF-8 text `wordperch-plugin-package-v1:` followed by the package's SHA-256 in lowercase hex. You can sign with any ed25519 tool that signs that exact message. Sign the final bytes you upload: any change after signing, even rewriting the manifest section, makes WordPerch refuse the package.
+It checks the package as `check` does, refuses to sign one the server would refuse (`--any-file` signs any file), and prints the `package` and `signature` parts of the index entry. The signed message is the UTF-8 text `wordperch-plugin-package-v1:` followed by the package's SHA-256 in lowercase hex. You can sign with any ed25519 tool that signs that exact message. Sign the final bytes you upload: any change after signing, even rewriting the manifest section, makes WordPerch refuse the package.
 
 ### What WordPerch checks in a signature
 

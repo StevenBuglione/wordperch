@@ -7,7 +7,7 @@
 //!   wordperch-plugin check [--fixture] <plugin.json, plugin folder or package.wasm>...
 //!       Checks manifests and packages with the server's rules and the kit's advice.
 //!   wordperch-plugin keygen <private-key-file>
-//!       Makes an ed25519 key pair for a registry, as `tools/plugins/SignPluginPackage.java keygen` does.
+//!       Makes an ed25519 key pair for a registry, in the retired `SignPluginPackage.java`'s key format.
 //!   wordperch-plugin sign [--any-file] <private-key-file> <package.wasm>
 //!       Prints the package's `package` and `signature` index entry fields. Checks the package first.
 //!

@@ -24,7 +24,7 @@ The kit for JAR plugins is described [at the end](#the-java-plugin-kit-retired).
 | Schema | `tools/plugin-kit/plugin.schema.json` | JSON Schema (2020-12) for `plugin.json`, plugin API 2: `api` is 2, `apiMinor` is optional (today's is 0), and `main` is gone. `crates/wordperch-plugins/tests/kit_schema.rs` keeps its patterns, permissions, event kinds, setting types, required fields and API version equal to the host's manifest rules; `plugins/sdk/cli/tests/schema.rs` keeps its fields equal to the SDK's. |
 | View schema | `tools/plugin-kit/view.schema.json` | JSON Schema for a plugin view's tree ([Plugin UI as data](plugin-ui.md)), unchanged by #269. `ViewSchemaTest` keeps its parts, fields and limits equal to `ViewNode`'s, and the SDK writes and checks trees as the server does. |
 | Samples | `plugins/samples-rs/hello-{library,provider,assistant}` | The JAR samples rewritten on the SDK (M9 slice 5), with the test-only contract components `hello-library-contract` and `hello-provider-contract`. |
-| Signing | `wordperch-plugin keygen` and `sign` | Make a registry key and sign a package, after checking it. `tools/plugins/SignPluginPackage.java` does the same with a JDK and stays as the cross-check. See [Publishing a plugin](plugin-publishing.md). |
+| Signing | `wordperch-plugin keygen` and `sign` | Make a registry key and sign a package, after checking it. The retired JDK cross-check, [`SignPluginPackage.java`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/tools/plugins/SignPluginPackage.java), used the same key files. See [Publishing a plugin](plugin-publishing.md). |
 
 ## Kinds and where they run today
 
