@@ -22,7 +22,6 @@ use tokio::io::AsyncWriteExt as _;
 use wordperch_accounts::{Error, now};
 use wordperch_domain::intelligence::study::{StudyPage, StudyRequest};
 use wordperch_domain::reading::shared::is_uuid;
-use wordperch_intelligence::assistant::KOTLIN_ANSWERS;
 use wordperch_intelligence::study::cache::Cache;
 use wordperch_intelligence::study::operations::{Operations, Run, STALE, Save, Ticket};
 use wordperch_intelligence::study::store as kept;
@@ -124,7 +123,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -141,16 +140,11 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Settings { display } => settings::show(api, &call.parts, display).await,
         Route::Change => settings::change(api, &mut call).await,
     };
-    let result = result.map_err(|stop| match stop {
-        Stop::Fail(Error::Failure(KOTLIN_ANSWERS)) => Stop::Unanswered,
-        stop => stop,
-    });
-    finish(call, private, result).map(|reply| {
-        if json_refused {
-            super::ai::refused_json(reply)
-        } else {
-            reply
-        }
+    let reply = finish(private, result);
+    Ok(if json_refused {
+        super::ai::refused_json(reply)
+    } else {
+        reply
     })
 }
 
@@ -416,7 +410,7 @@ fn stream(first: StudyPage, rest: Option<Work>) -> Response {
         }
         let last = match ended {
             Ok(page) => page,
-            Err(Stop::Fail(Error::Failure(code))) if code != KOTLIN_ANSWERS => StudyPage {
+            Err(Stop::Fail(Error::Failure(code))) => StudyPage {
                 message: Some(plan::account_problem(code).to_owned()),
                 ..StudyPage::of("error")
             },

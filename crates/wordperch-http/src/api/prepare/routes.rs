@@ -95,7 +95,7 @@ pub(in crate::api) fn edition_route(method: &Method, display: bool, edition: &st
     })
 }
 
-/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a route.
 pub(in crate::api) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
@@ -110,7 +110,7 @@ pub(in crate::api) async fn serve(api: &Arc<Api>, request: Request, route: Route
         Route::ContentLink(edition) => (Private::After, content_link(api, p, edition).await),
         Route::Content(edition) => (Private::After, content(api, p, edition).await),
     };
-    finish(call, private, result)
+    Ok(finish(private, result))
 }
 
 fn unread(stop: Unread) -> Stop {

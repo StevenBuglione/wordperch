@@ -2,8 +2,8 @@
 //! fields readers add to an edition and their bundles, and the owner's view of every job and of who curates.
 //!
 //! Making a batch or a schedule needs a reading provider. No plugin is one, so the registry's refusal is the answer,
-//! as Kotlin's empty registry gave it. A bundle is read as Kotlin's ZIP reader reads it; only a stored receipt kotlinx
-//! can't read is left unanswered (Ktor's bare 500 from `Api::fallback`). A schedule's zone may be a region's, from the
+//! as Kotlin's empty registry gave it. A bundle is read as Kotlin's ZIP reader reads it, and a stored receipt kotlinx
+//! can't read is Kotlin's exception: a 500 with its message. A schedule's zone may be a region's, from the
 //! system's time-zone database.
 //! Changes under `/metadata` and to an edition's fields need the Metadata permission first, and an import the Upload
 //! permission.
@@ -101,7 +101,8 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 }
 
 /// `editions/{edition}/enrichments`, and `PATCH …/enrichments/{field...}` with the field's key in one or more
-/// segments.
+/// segments. A trailing slash is one more, empty segment, as Ktor reads it: `…/enrichments/` is the key `""` and
+/// `…/enrichments/a/` is `a/`.
 fn field_route(method: &Method, local: &str) -> Option<Route> {
     let (edition, action) = local.strip_prefix("editions/")?.split_once('/')?;
     let edition = super::segment(edition)?;
@@ -115,7 +116,13 @@ fn field_route(method: &Method, local: &str) -> Option<Route> {
             let key = rest
                 .strip_prefix("enrichments/")?
                 .split('/')
-                .map(super::segment)
+                .map(|s| {
+                    if s.is_empty() {
+                        Some(String::new())
+                    } else {
+                        super::segment(s)
+                    }
+                })
                 .collect::<Option<Vec<_>>>()?;
             Some(Route::EditField {
                 edition,
@@ -126,14 +133,14 @@ fn field_route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a metadata route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a metadata route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let result = match route {
         Route::Export => {
             let result = export(api, &mut call).await;
-            return finish(call, Private::After, result);
+            return Ok(finish(Private::After, result));
         }
         Route::Curators | Route::SetCurator(_) | Route::AdminJobs | Route::AdminJob { .. } => {
             owner_route(api, &mut call, route).await
@@ -141,7 +148,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Fields(_) | Route::EditField { .. } | Route::Import => fields_route(api, &mut call, route).await,
         route => reader_route(api, &mut call, route).await,
     };
-    finish(call, Private::Before, result)
+    Ok(finish(Private::Before, result))
 }
 
 fn refused(code: &'static str) -> Stop {
@@ -284,7 +291,7 @@ async fn schedule_route(
                 .await?,
             ))
         }
-        _ => Err(Stop::Unanswered),
+        _ => Err(super::account::misrouted()),
     }
 }
 
@@ -325,7 +332,7 @@ async fn owner_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<Re
             let change: grants::CuratorChange = call.json(2048, "invalid_enrichment_edit").await?;
             Ok(ok(&curators(api, cookie, Some((id, change.curator))).await?.pop()))
         }
-        _ => Err(Stop::Unanswered),
+        _ => Err(super::account::misrouted()),
     }
 }
 
@@ -442,8 +449,5 @@ async fn import(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
         enrichments::import(db, &g.id, &bundle, &audience, dry_run, operation.as_deref(), now)
     })
     .await?;
-    match imported {
-        enrichments::Imported::Done(summary) => Ok(ok(&summary)),
-        enrichments::Imported::Forward => Err(Stop::Unanswered),
-    }
+    Ok(ok(&imported))
 }

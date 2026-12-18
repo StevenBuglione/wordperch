@@ -104,7 +104,7 @@ fn with_id(method: &Method, local: &str) -> Option<Route> {
     segment(id).map(|id| Route::DeleteBookmark { display, id })
 }
 
-/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -127,7 +127,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::RenewLoan(id) => (Private::Before, renew_loan(api, &call.parts, id).await),
         Route::EndLoan(id) => (Private::After, end_loan(api, &call.parts, id).await),
     };
-    finish(call, private, result)
+    Ok(finish(private, result))
 }
 
 /// Kotlin's `trustedMutation`, then `active()`: both refuse before a reply is private.

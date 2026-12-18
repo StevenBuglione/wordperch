@@ -72,7 +72,7 @@ fn cover_of(local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
@@ -82,7 +82,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::ShowcaseCover(slot) => showcase_cover(api, &slot).await,
     };
     // A cover is made private only once Kavita answered, so each refusal carries the private headers once.
-    finish(call, Private::After, result)
+    Ok(finish(Private::After, result))
 }
 
 /// `GET /books/{id}/cover` and the TV's twin: the library and the cookie, the reader (a session renewed), the book's
@@ -153,10 +153,8 @@ fn setting(db: &Connection, name: &str) -> wordperch_accounts::Result<Option<Str
 
 /// The wall of the library the server serves, when the owner leaves it on: `None` while it serves none.
 async fn wall(api: &Arc<Api>) -> Result<Option<Showcase>, Stop> {
-    match api.library_served().await {
-        None => return Err(Stop::Unanswered),
-        Some(false) => return Ok(None),
-        Some(true) => {}
+    if !api.serves_library().await {
+        return Ok(None);
     }
     let assets = api.config.assets.clone();
     Ok(api
@@ -175,9 +173,11 @@ async fn wall(api: &Arc<Api>) -> Result<Option<Showcase>, Stop> {
 /// server's name. Never private, never cached.
 async fn showcase(api: &Arc<Api>) -> Result<Response, Stop> {
     let slots = match wall(api).await? {
-        Some(wall) => tokio::task::spawn_blocking(move || wall.slots())
-            .await
-            .map_err(|_| Stop::Unanswered)?,
+        Some(wall) => tokio::task::spawn_blocking(move || wall.slots()).await.map_err(|_| {
+            Stop::Fail(wordperch_accounts::Error::Internal(
+                "the sign-in wall could not be read",
+            ))
+        })?,
         None => Vec::new(),
     };
     let name = api
@@ -214,7 +214,7 @@ async fn showcase_cover(api: &Arc<Api>, slot: &str) -> Result<Response, Stop> {
     // Kotlin sets the cache headers before `ContentType.parse`, so its 500 for a malformed type carries them too.
     let (status, body, kind) = match content_type(&kind) {
         Ok(Some(kind)) => (StatusCode::OK, Body::from(image), kind),
-        Ok(None) => return Err(Stop::Unanswered),
+        Ok(None) => return Ok(internal("the cover's type can't be written")),
         Err(message) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Body::from(message),
@@ -231,7 +231,8 @@ async fn showcase_cover(api: &Arc<Api>, slot: &str) -> Result<Response, Stop> {
 
 /// A type file's text as Ktor's `ContentType.parse` reads it and writes it back: blank is `*/*`, a `type/subtype`
 /// is trimmed, and a malformed one fails with its message. `Ok(None)` for one with parameters, a list or quotes,
-/// which no server writes and Rust doesn't parse, or with a character Netty can't write as it is.
+/// which no server writes and Rust doesn't parse, or with a character Netty can't write as it is: only a hand-edited
+/// file holds one, and it is answered as a failure of the server's own.
 fn content_type(text: &str) -> Result<Option<HeaderValue>, String> {
     if let Some(known) = COVER_TYPES.into_iter().find(|t| *t == text) {
         return Ok(Some(HeaderValue::from_static(known)));

@@ -60,8 +60,7 @@ fn failure(code: &'static str) -> Fail {
     Fail::Stop(Stop::Fail(Error::Failure(code)))
 }
 
-/// One tool call of a reader's agent: its result, or the `Stop` that ends the request (`Unanswered` for a tool with
-/// no work here).
+/// One tool call of a reader's agent: its result, or the reply that stops it.
 pub(super) async fn agent(api: &Arc<Api>, access: &AgentAccess, call: &Call) -> Result<String, Stop> {
     match run(api, access, call).await {
         Ok(result) => Ok(result),
@@ -85,7 +84,7 @@ async fn run(api: &Arc<Api>, access: &AgentAccess, call: &Call) -> Result<String
         "add_bookmark" => bookmark(api, access, &args).await?,
         "get_book" => to_json(&agent_book(api, access, &args).await?)?,
         "get_reading_position" => to_json(&agent_book(api, access, &args).await?.position())?,
-        _ => return Err(Fail::Stop(Stop::Unanswered)),
+        _ => return Err(Fail::Stop(super::super::account::misrouted())),
     };
     Ok(rpc::result(&structured))
 }

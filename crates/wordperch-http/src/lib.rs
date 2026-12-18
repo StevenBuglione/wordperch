@@ -3,13 +3,13 @@
 //! One handler answers every request: live health, the release and its notes, the web reader's files, then the
 //! routes in [`api`], then what Kotlin's routing answered without a route of its own (`api::fallback`: a 404, a 405,
 //! a redirect, readiness). Kotlin's API-key check, which ran on every path, runs here first: a script's key
-//! (`Bearer wpk_…`) is refused or logged as Kotlin did, and any other `Authorization` is left alone, except under
-//! `{base}/opds` and `{base}/mcp`, where only a single `Basic` header or a single agent or chat-turn token
-//! (`Bearer wpa_…`, `Bearer wpt_…`) is taken ([`api`]).
+//! (`Bearer wpk_…`) is refused or logged as Kotlin did, and any other `Authorization` is left to the route: OPDS
+//! under `{base}/opds` reads a reading-app password from a `Basic` one, `{base}/mcp` an agent or chat-turn token
+//! (`Bearer wpa_…`, `Bearer wpt_…`) ([`api`]).
 //!
 //! The routes were moved from Kotlin one group at a time and checked against it, reply for reply
-//! (`docs/v2.0/platform/rust-server.md`). A case no route here answers gets Ktor's bare 500, as an exception no
-//! handler of Kotlin's takes did, and a warning names it.
+//! (`docs/v2.0/platform/rust-server.md`). Every route Kotlin had has a handler here; one that didn't would get Ktor's
+//! bare 500, as an exception no handler of Kotlin's takes did, and a warning naming it.
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;

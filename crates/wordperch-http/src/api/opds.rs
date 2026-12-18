@@ -1,13 +1,13 @@
 //! OPDS for other reading apps (Kotlin `opds/Opds.kt`, #129): Atom feeds of one reader's library under
 //! `{base}/opds/`, signed in with a reading-app password from Settings, and each book's cover and EPUB.
 //!
-//! **The one `Authorization` header these routes read.** Kotlin's API-key check, which runs on every path, acts only
-//! on a `Bearer` value, so a request under `/opds` whose single `Authorization` header is `Basic …` (or that has none)
-//! never meets it and is answered here ([`basic_only`]). The password is checked as `ReadingApps.authenticate` checks
-//! it: the login of an unrevoked password whose reader is active in this library, the secret's SHA-256 compared in
-//! constant time (an unknown login spends the same work), and its last use noted at most once a minute. Any other
-//! `Authorization` header, a `Bearer` one included, isn't taken here: the request is left unanswered (Ktor's bare 500
-//! from `Api::fallback`).
+//! **The `Authorization` header.** Only the first one is read, as Ktor's `headers[…]` reads it: a reading-app
+//! password in a `Basic` value. Anything else (none, another scheme, a `Bearer` value that isn't a script's key, a
+//! value that isn't ASCII) gets the 401 that asks for one, as Kotlin's `app()` answered it. A script's key was refused
+//! before (the API-key check runs on every path, and no key's scope lists OPDS). The password is checked as
+//! `ReadingApps.authenticate` checks it: the login of an unrevoked password whose reader is active in this library,
+//! the secret's SHA-256 compared in constant time (an unknown login spends the same work), and its last use noted at
+//! most once a minute.
 //!
 //! **The `reading-apps` bucket**, 600 requests a minute for the installation: every route here spends from it,
 //! refused sign-ins and the redirect included, before anything else.
@@ -24,7 +24,7 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::request::Parts;
-use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
+use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_accounts::{Error, now, reader};
@@ -94,20 +94,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Whether Rust may answer an OPDS request: no `Authorization` header, or one only, a `Basic` one, which Kotlin's
-/// API-key check passes by. Anything else is left unanswered.
-pub(super) fn basic_only(headers: &HeaderMap) -> bool {
-    let mut values = headers.get_all(header::AUTHORIZATION).iter();
-    match (values.next(), values.next()) {
-        (None, _) => true,
-        (Some(value), None) => value
-            .to_str()
-            .is_ok_and(|v| v.get(..6).is_some_and(|p| p.eq_ignore_ascii_case("Basic "))),
-        _ => false,
-    }
-}
-
-/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
@@ -116,7 +103,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     }
     let result = answer(api, &call.parts, route).await;
     // `app()` makes the reply private first, so a failure after it carries the private headers twice.
-    finish(call, Private::Before, result)
+    Ok(finish(Private::Before, result))
 }
 
 /// `respondRedirectToRoot`: an empty 301, before any sign-in.
@@ -534,26 +521,6 @@ mod tests {
             assert!(get(kotlins).is_none(), "{kotlins}");
         }
         assert!(route(&Method::HEAD, "/opds/").is_none());
-    }
-
-    #[test]
-    fn only_basic_or_no_authorization_is_answered() {
-        let with = |values: &[&str]| {
-            let mut headers = HeaderMap::new();
-            for v in values {
-                headers.append(header::AUTHORIZATION, HeaderValue::from_str(v).unwrap());
-            }
-            basic_only(&headers)
-        };
-        assert!(with(&[]));
-        assert!(with(&["Basic abc"]));
-        assert!(with(&["bAsIc abc"]));
-        assert!(!with(&["Bearer wpk_abc"]));
-        assert!(!with(&["Basic"]));
-        assert!(!with(&["Basic a", "Basic b"]));
-        let mut latin = HeaderMap::new();
-        latin.insert(header::AUTHORIZATION, HeaderValue::from_bytes(b"Basic \xe9").unwrap());
-        assert!(!basic_only(&latin));
     }
 
     /// The download's `Content-Disposition`, as Kotlin wrote it for each title in the OPDS vectors.

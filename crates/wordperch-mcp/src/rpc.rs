@@ -72,51 +72,11 @@ pub enum Outcome {
     Call(Call),
 }
 
-/// `Origin`'s host, as `java.net.URI(origin).host` reads it, against `Host`'s before any `:`, both lower-cased:
-/// whether the request may go on. `None` when Rust can't be sure how Java reads the `Origin`.
-pub fn same_site(origin: &str, host: Option<&str>) -> Option<bool> {
-    let host = host.map(|h| h.split(':').next().unwrap_or_default().to_ascii_lowercase());
-    // A character `java.net.URI` never accepts makes the parse fail, and without `//` there is no authority: either
-    // way the host is null.
-    if origin
-        .chars()
-        .any(|c| c.is_ascii_control() || " \"<>\\^`{|}".contains(c))
-        || !origin.contains("//")
-    {
-        return Some(false);
-    }
-    // A header Ktor reads as ISO-8859-1: `java.net.URI` refuses a C1 control or a no-break space anywhere, and a
-    // host outside ASCII is a registry authority without a host. The host is null either way.
-    let authority = origin
-        .split_once("//")
-        .map_or("", |(_, rest)| rest.split(['/', '?', '#']).next().unwrap_or(""));
-    if origin.chars().any(|c| ('\u{80}'..='\u{a0}').contains(&c)) || !authority.is_ascii() {
-        return Some(false);
-    }
-    let (scheme, rest) = origin.split_once("://")?;
-    let mut scheme_chars = scheme.chars();
-    if !scheme_chars.next().is_some_and(|c| c.is_ascii_alphabetic())
-        || !scheme_chars.all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
-    {
-        return None;
-    }
-    let (name, port) = rest.split_once(':').unwrap_or((rest, ""));
-    if !port.bytes().all(|b| b.is_ascii_digit()) || (rest.contains(':') && port.is_empty()) || port.len() > 5 {
-        return None;
-    }
-    let labels: Vec<&str> = name.split('.').collect();
-    let label = |l: &str| {
-        !l.is_empty()
-            && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-            && !l.starts_with('-')
-            && !l.ends_with('-')
-    };
-    // Java's server-based authority: a host name whose last label starts with a letter. Anything else (an address,
-    // a trailing dot, user information, a path) is Kotlin's to read.
-    if !labels.iter().all(|l| label(l)) || !labels.last()?.starts_with(|c: char| c.is_ascii_alphabetic()) {
-        return None;
-    }
-    Some(host.as_deref() == Some(name.to_ascii_lowercase().as_str()))
+/// `Origin`'s host, as `java.net.URI(origin).host` reads it ([`crate::origin`]), against `Host`'s before any `:`, both
+/// lower-cased, a missing one as null: whether the request may go on.
+pub fn same_site(origin: &str, host: Option<&str>) -> bool {
+    let host = host.map(|h| h.split(':').next().unwrap_or_default().to_lowercase());
+    crate::origin::host(origin).map(|h| h.to_lowercase()) == host
 }
 
 /// `failure(id, code, message)`.
@@ -174,7 +134,7 @@ pub fn library_unavailable() -> String {
 }
 
 /// Everything after the token check: the protocol version header, the body's size and form, then the method. A
-/// `Parsed::Unsure` body (nested too deeply) never reaches here: the HTTP layer leaves it unanswered.
+/// `Parsed::Unsure` body (nested too deeply) is answered as one that isn't JSON.
 pub fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Caller) -> Outcome {
     if let Some(version) = version.filter(|v| !VERSIONS.contains(v)) {
         let message = format!("Unsupported MCP protocol version {version}.");

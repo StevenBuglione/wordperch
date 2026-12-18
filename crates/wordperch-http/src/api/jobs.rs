@@ -51,8 +51,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a job route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500). Every
-/// refusal comes before the reply is private.
+/// Answers a job route. Every refusal comes before the reply is private.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
@@ -62,7 +61,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Control { id, action } => control(api, &call.parts, id, action).await,
         Route::Reader { display } => mine(api, &call.parts, display).await,
     };
-    finish(call, Private::After, result)
+    Ok(finish(Private::After, result))
 }
 
 /// The kinds the queue has now (Kotlin's `Jobs.kinds`): `pdf_pages` and `catalog_sync` exist once a library is served.

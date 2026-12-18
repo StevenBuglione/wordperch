@@ -96,7 +96,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a catalogue route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a catalogue route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -126,7 +126,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::NoteSuggestions => (Private::Before, note_suggestions(api, &call.parts).await),
         Route::Inbox { display } => (Private::Before, inbox(api, &call.parts, display).await),
     };
-    finish(call, private, result)
+    Ok(finish(private, result))
 }
 
 /// The reader a request signs in, as reaching their library needs them.
@@ -495,10 +495,8 @@ async fn my_keys(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
                 libraries.sort_by_cached_key(|l| l.name.to_lowercase());
                 libraries
             }
-            Err(Stop::Unanswered) => return Err(Stop::Unanswered),
             Err(_) => Vec::new(),
         },
-        Err(Stop::Unanswered) => return Err(Stop::Unanswered),
         Err(_) => Vec::new(),
     };
     let mut list = api

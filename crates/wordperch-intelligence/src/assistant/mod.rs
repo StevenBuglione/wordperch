@@ -23,9 +23,6 @@ pub use turns::{TurnRequest, TurnResponse, run_turn};
 use wordperch_accounts::Error;
 use wordperch_domain::thrown::{self, Start};
 
-/// The failure that leaves a request unanswered: a book the book gate gives back while a run reads it.
-pub const KOTLIN_ANSWERS: &str = "kotlin_answers";
-
 /// Stored JSON Kotlin's `Json` can't decode as the serializer starting with `start`: its exception, as Ktor answers it.
 pub fn unreadable(stored: &str, start: Start) -> Error {
     Error::Unhandled(thrown::unreadable_json(stored, start))

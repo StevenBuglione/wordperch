@@ -2,8 +2,8 @@
 //! (no `Allow`), an empty 400 for the voice session without its upgrade headers, `Url decode failed for …` for a path
 //! with a malformed escape, the 302 from `{base}` and `{base}/reader` to `{base}/reader/`, `/health/ready`, and a
 //! web-reader file that isn't there. [`tree`] resolves the request against Kotlin's routing tree, frozen at M10, so a
-//! route Kotlin had is never answered as a miss: one no handler here answered gets Ktor's bare 500. Only what Kotlin
-//! answered without a route of its own is answered here.
+//! route Kotlin had is never answered as a miss: every one has a handler here ([`tests`]), and one that didn't would
+//! get Ktor's bare 500. Only what Kotlin answered without a route of its own is answered here.
 //!
 //! Kotlin's checks before routing come first, in its order: the script-key check, then the reader's permissions. A
 //! route that is found then refuses a query it can't decode.
@@ -15,6 +15,9 @@
 
 mod permission;
 mod tree;
+
+#[cfg(test)]
+mod tests;
 
 use std::sync::Arc;
 
@@ -79,8 +82,9 @@ impl Api {
     }
 
     /// Answers `request` as Kotlin's routing did without a route of its own. The web reader's files were looked for
-    /// first: a path below `/reader/` that is still here has none. A request for a route Kotlin had that no handler
-    /// here answered gets Ktor's bare 500, as an exception no handler of Kotlin's took, and a warning names it.
+    /// first: a path below `/reader/` that is still here has none. Every route Kotlin had has a handler here
+    /// ([`tests`]); one that didn't would get Ktor's bare 500, as an exception no handler of Kotlin's took, and a
+    /// warning naming it.
     pub(crate) async fn fallback(self: &Arc<Self>, request: Request) -> Response {
         let path = request.uri().path();
         let malformed = support::malformed_escape(path);
@@ -128,7 +132,6 @@ impl Api {
             Err(Stop::Reply(reply)) => Err(reply),
             Err(Stop::Fail(failure)) => Err(support::failure(&failure)),
             Err(Stop::Library(code)) => Err(support::library_failure(code)),
-            Err(Stop::Unanswered) => Err(StatusCode::INTERNAL_SERVER_ERROR.into_response()),
         }
     }
 

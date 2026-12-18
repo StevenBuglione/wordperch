@@ -43,7 +43,7 @@ pub(super) fn route(local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a library setup route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a library setup route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -52,7 +52,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Preview => preview(api, &mut call).await,
         Route::Activate => activate(api, &mut call).await,
     };
-    finish(call, Private::Before, result)
+    Ok(finish(Private::Before, result))
 }
 
 /// `LibraryConfiguration`, read strictly.

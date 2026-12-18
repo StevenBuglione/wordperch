@@ -2,11 +2,11 @@
 //!
 //! [`Api::serve`] takes a request when it matches a route by method and path. A script's API key in
 //! `Authorization` is checked, refused and logged first, as Kotlin's `enforceApiKeys` does before any route
-//! ([`script_keys`]); a key the route allows goes on with the request, and any other `Authorization` is left alone.
-//! The exceptions are OPDS under `{base}/opds` ([`opds`]), where only a single `Basic` header (a reading-app
-//! password) is taken, and `{base}/mcp` ([`mcp`]), where only a single `Bearer` agent or chat-turn token is. A
-//! request no route takes goes to [`Api::fallback`], which answers as Kotlin's routing did without a route, and a
-//! case a handler leaves unanswered gets Ktor's bare 500 there.
+//! ([`script_keys`]); a key the route allows goes on with the request, and any other `Authorization` is left alone
+//! for the route: OPDS under `{base}/opds` ([`opds`]) reads a reading-app password from a `Basic` one, and
+//! `{base}/mcp` ([`mcp`]) an agent or chat-turn token from a `Bearer` one. A request no route takes goes to
+//! [`Api::fallback`], which answers as Kotlin's routing did without a route. Every route of Kotlin's has a handler
+//! here, and a handler answers every request it takes (`fallback::tests`).
 
 // A request given back unanswered is moved once, so its size in `Err` costs nothing worth boxing.
 #![allow(clippy::result_large_err)]
@@ -311,15 +311,10 @@ impl Route {
     }
 }
 
-/// Whether Rust may answer `route` for `request` once its script key, if any, was checked: any `Authorization` but
-/// on OPDS, where only a single `Basic` header is taken (a reading-app password).
+/// Whether a route here takes `request`: the voice session only with its upgrade headers, without which Ktor's
+/// routing refuses it (400) before the route runs (see `fallback`).
 fn admits(route: &Route, request: &Request) -> bool {
-    match route {
-        Route::Opds(_) => opds::basic_only(request.headers()),
-        // Without its upgrade headers Ktor's routing refuses it (400) before the route runs: see `fallback`.
-        Route::Voice(voice::Route::Live) => fallback::upgrading(request.headers()),
-        _ => true,
-    }
+    !matches!(route, Route::Voice(voice::Route::Live)) || fallback::upgrading(request.headers())
 }
 
 /// Home's routes and a book's own pages.
@@ -477,7 +472,8 @@ impl Api {
         Ok((request, key))
     }
 
-    /// Answers `request` if it names a route here, or gives it back unanswered for [`Api::fallback`].
+    /// Answers `request` if it names a route here, or gives it back for [`Api::fallback`]: one that names none, or the
+    /// voice session's without its upgrade headers.
     #[allow(clippy::too_many_lines, reason = "the route table: one arm per route")]
     pub(crate) async fn serve(self: &Arc<Self>, request: Request) -> Result<Response, Request> {
         let Some(route) = self.route(request.method(), request.uri().path()) else {
@@ -511,41 +507,45 @@ impl Api {
         let reply = match route {
             Route::SetupStatus => setup::status(self).await,
             Route::SetupClaim => Ok(setup::claim(self, request).await),
-            Route::Me => sessions::me(self, request).await,
-            Route::Logout => sessions::logout(self, request).await,
-            Route::Capabilities => sessions::capabilities(self, request).await,
-            Route::PairingCreate => display::create(self, request).await,
-            Route::PairingReview => display::review(self, request).await,
-            Route::PairingApprove(id) => display::approve(self, request, id).await,
-            Route::PairingCancel(id) => display::cancel(self, request, id).await,
-            Route::PairingExchange(id) => display::exchange(self, request, id).await,
+            Route::Me => Ok(sessions::me(self, request).await),
+            Route::Logout => Ok(sessions::logout(self, request).await),
+            Route::Capabilities => Ok(sessions::capabilities(self, request).await),
+            Route::PairingCreate => Ok(display::create(self, request).await),
+            Route::PairingReview => Ok(display::review(self, request).await),
+            Route::PairingApprove(id) => Ok(display::approve(self, request, id).await),
+            Route::PairingCancel(id) => Ok(display::cancel(self, request, id).await),
+            Route::PairingExchange(id) => Ok(display::exchange(self, request, id).await),
             Route::DisplayCurrent => Ok(display::current(self, request).await),
             Route::DisplayDisconnect => Ok(display::disconnect(self, request).await),
-            Route::DevicesList => display::list(self, request).await,
-            Route::DeviceRevoke(id) => display::revoke(self, request, id).await,
+            Route::DevicesList => Ok(display::list(self, request).await),
+            Route::DeviceRevoke(id) => Ok(display::revoke(self, request, id).await),
             Route::AdminKeys => Ok(keys::admin_list(self, request).await),
-            Route::KavitaSignIn => match ready {
-                Some(ready) => Ok(admission::sign_in(self, request, ready).await),
-                None => Err(request),
-            },
+            Route::KavitaSignIn => {
+                // Prepared above for this route: the second preparation is never made.
+                let ready = match ready {
+                    Some(ready) => ready,
+                    None => admission::prepare(self).await,
+                };
+                Ok(admission::sign_in(self, request, ready).await)
+            }
             Route::Invite => admission::invite(self, request).await,
             Route::SetupProgress => Ok(admission::setup_progress(self, request).await),
             Route::SetupChange => Ok(admission::setup_change(self, request).await),
             Route::AdminKeyCreate => Ok(keys::admin_create(self, request).await),
             Route::AdminKeyRevoke(id) => Ok(keys::admin_revoke(self, request, id).await),
-            Route::ReaderKeyCreate => keys::reader_create(self, request).await,
-            Route::ReaderKeyRevoke(id) => keys::reader_revoke(self, request, id).await,
-            Route::OidcStart => oidc::start(self, request).await,
-            Route::OidcCallback => oidc::callback(self, request).await,
-            Route::OidcLogout => oidc::back_channel(self, request).await,
-            Route::MySignIn => sign_in::mine(self, request).await,
-            Route::MyOidcUnlink => sign_in::unlink(self, request).await,
-            Route::AdminSignIn => sign_in::admin(self, request).await,
-            Route::AdminSignInSave => sign_in::save(self, request).await,
-            Route::AdminSignInRemove => sign_in::remove(self, request).await,
-            Route::AdminPasswordSignIn => sign_in::password(self, request).await,
-            Route::AdminGroups => sign_in::groups(self, request).await,
-            Route::SignInMethods => sign_in::methods(self, request).await,
+            Route::ReaderKeyCreate => Ok(keys::reader_create(self, request).await),
+            Route::ReaderKeyRevoke(id) => Ok(keys::reader_revoke(self, request, id).await),
+            Route::OidcStart => Ok(oidc::start(self, request).await),
+            Route::OidcCallback => Ok(oidc::callback(self, request).await),
+            Route::OidcLogout => Ok(oidc::back_channel(self, request).await),
+            Route::MySignIn => Ok(sign_in::mine(self, request).await),
+            Route::MyOidcUnlink => Ok(sign_in::unlink(self, request).await),
+            Route::AdminSignIn => Ok(sign_in::admin(self, request).await),
+            Route::AdminSignInSave => Ok(sign_in::save(self, request).await),
+            Route::AdminSignInRemove => Ok(sign_in::remove(self, request).await),
+            Route::AdminPasswordSignIn => Ok(sign_in::password(self, request).await),
+            Route::AdminGroups => Ok(sign_in::groups(self, request).await),
+            Route::SignInMethods => Ok(sign_in::methods(self).await),
             Route::Readers(route) => readers::serve(self, request, route).await,
             Route::Account(route) => account::serve(self, request, route).await,
             Route::Catalog(route) => catalog::serve(self, request, route).await,
@@ -754,11 +754,5 @@ impl Api {
                 "the request's database work failed",
             ))
         })
-    }
-
-    /// Whether this server serves the library readers sign in to ([`served`]). Always `Some`: the `None` once meant
-    /// the Kotlin child couldn't be asked (gone in M10 slice S8); new code calls [`Api::serves_library`].
-    async fn library_served(&self) -> Option<bool> {
-        Some(self.serves_library().await)
     }
 }

@@ -21,9 +21,9 @@ use wordperch_domain::intelligence::scope::Scope;
 use wordperch_domain::intelligence::words::{Dictionary, Lookup, WordInput, WordLocation, WordLookup};
 use wordperch_domain::intelligence::xray;
 use wordperch_domain::{kotlin, thrown};
+use wordperch_intelligence::assistant as intelligence;
 use wordperch_intelligence::assistant::models::{self, Choice};
 use wordperch_intelligence::assistant::offer::{self, Bound, Offer};
-use wordperch_intelligence::assistant::{self as intelligence, KOTLIN_ANSWERS};
 use wordperch_intelligence::gate;
 use wordperch_intelligence::tasks::store::{Link, Start, Tasks};
 
@@ -61,7 +61,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -71,11 +71,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Person { book, display } => person_route(api, &call.parts, book, display).await,
         Route::Describe { book, display } => describe_route(api, &mut call, book, display).await,
     };
-    let result = result.map_err(|stop| match stop {
-        Stop::Fail(Error::Failure(KOTLIN_ANSWERS)) => Stop::Unanswered,
-        stop => stop,
-    });
-    finish(call, Private::Before, result)
+    Ok(finish(Private::Before, result))
 }
 
 /// `AskRequest`.

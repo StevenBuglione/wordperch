@@ -319,7 +319,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Providers => providers::serve(api, &plugins, &call.parts).await,
     };
     // Kotlin makes a reply private only once it is made; a failure before that (`StatusPages`) isn't.
-    finish(call, Private::After, result)
+    Ok(finish(Private::After, result))
 }
 
 /// Who a plugin request comes from (Kotlin `caller()`).
@@ -367,10 +367,8 @@ pub(super) async fn caller(api: &Arc<Api>, parts: &Parts) -> Result<Who, Stop> {
     if token.is_none() && tv.is_none() {
         return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
     }
-    match api.library_served().await {
-        None => return Err(Stop::Unanswered),
-        Some(false) => return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required"))),
-        Some(true) => {}
+    if !api.serves_library().await {
+        return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
     }
     // A reader's own session (or key) comes first; a TV acts for its reader (D4).
     let reader = match token {
@@ -385,10 +383,10 @@ pub(super) async fn caller(api: &Arc<Api>, parts: &Parts) -> Result<Who, Stop> {
 /// Kotlin's `active()` then the reader cookie, for the routes that take a reader's own cookie only: the library must
 /// be served (503 `reader_unavailable`).
 async fn reader_token(api: &Arc<Api>, parts: &Parts) -> Result<Option<String>, Stop> {
-    match api.library_served().await {
-        None => Err(Stop::Unanswered),
-        Some(false) => Err(Stop::Fail(Error::Failure("reader_unavailable"))),
-        Some(true) => Ok(cookie(&parts.headers, READER_COOKIE).map(str::to_owned)),
+    if api.serves_library().await {
+        Ok(cookie(&parts.headers, READER_COOKIE).map(str::to_owned))
+    } else {
+        Err(Stop::Fail(Error::Failure("reader_unavailable")))
     }
 }
 

@@ -53,7 +53,7 @@ pub(super) fn route(method: &Method, display: bool, edition: &str, action: &str)
     })
 }
 
-/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
@@ -64,7 +64,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::PublicationExport(edition) => (Private::After, publication(api, &call.parts, edition, true).await),
         Route::Section(edition) => (Private::Before, section(api, &call.parts, edition).await),
     };
-    finish(call, private, result)
+    Ok(finish(private, result))
 }
 
 /// `GET /editions/{edition}/manifest`: the edition's blocks. Private before the reader is read.

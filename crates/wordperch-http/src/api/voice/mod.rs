@@ -4,8 +4,7 @@
 //!
 //! Every session is answered here (S9): a lent book opens through the lender's access, and a case Kotlin's handler
 //! threw on (an `offset` that is an object or a list, the library failing, a passage outside its text) drops the
-//! connection without a close, as Kotlin's did. A request that isn't a WebSocket upgrade this server can make is left
-//! unanswered (`Api::fallback`).
+//! connection without a close, as Kotlin's did.
 
 mod socket;
 
@@ -17,7 +16,7 @@ use axum::extract::Request;
 use axum::extract::ws::WebSocketUpgrade;
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
-use axum::response::Response;
+use axum::response::{IntoResponse as _, Response};
 use serde_json::json;
 use wordperch_accounts::{Error, now, reader as accounts};
 use wordperch_intelligence::providers::AccountProvider as _;
@@ -47,16 +46,16 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a voice route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a voice route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
     match route {
         Route::Availability => {
             let result = availability(api, &call.parts).await;
-            finish(call, Private::After, result)
+            Ok(finish(Private::After, result))
         }
-        Route::Live => live(api, call).await,
+        Route::Live => Ok(live(api, call).await),
     }
 }
 
@@ -93,15 +92,15 @@ struct Connection {
     served: bool,
 }
 
-/// The upgrade, or the request given back unanswered when it isn't a WebSocket upgrade Rust can make. A reader's
-/// script key in the cookie acts as its reader.
-async fn live(api: &Arc<Api>, mut call: Call) -> Result<Response, Request> {
+/// The upgrade. A reader's script key in the cookie acts as its reader. Routing let only a request with Ktor's upgrade
+/// headers here; one without the rest of a WebSocket handshake (`Sec-WebSocket-Key`, version 13), which no client
+/// leaves out, gets axum's refusal where Ktor would have upgraded anyway.
+async fn live(api: &Arc<Api>, mut call: Call) -> Response {
     let token = cookie(&call.parts.headers, READER_COOKIE).map(str::to_owned);
-    let Some(served) = api.library_served().await else {
-        return Err(call.back());
-    };
-    let Ok(upgrade) = WebSocketUpgrade::from_request_parts(&mut call.parts, &()).await else {
-        return Err(call.back());
+    let served = api.serves_library().await;
+    let upgrade = match WebSocketUpgrade::from_request_parts(&mut call.parts, &()).await {
+        Ok(upgrade) => upgrade,
+        Err(refused) => return refused.into_response(),
     };
     let connection = Connection {
         trusted: trusted(api, &call.parts),
@@ -109,11 +108,11 @@ async fn live(api: &Arc<Api>, mut call: Call) -> Result<Response, Request> {
         served,
     };
     let api = Arc::clone(api);
-    Ok(socket::limited(upgrade).on_upgrade(move |ws| {
+    socket::limited(upgrade).on_upgrade(move |ws| {
         socket::run(ws, socket::Timing::default(), move |mut socket| async move {
             session(&api, connection, &mut socket).await;
         })
-    }))
+    })
 }
 
 /// The session, from its checks to its end (`webSocket("/api/v2/me/voice/live")`).
@@ -221,9 +220,7 @@ enum Fence {
 /// `voicePassage`: the book's title and the passage, from the server's own copy, within what the reader has read.
 async fn fence(api: &Arc<Api>, token: String, open: &voice::Open) -> Result<(String, String), Fence> {
     let thrown = |stop: Stop| match stop {
-        Stop::Fail(Error::Failure(code)) if code != wordperch_intelligence::assistant::KOTLIN_ANSWERS => {
-            Fence::Denied(code)
-        }
+        Stop::Fail(Error::Failure(code)) => Fence::Denied(code),
         _ => Fence::Thrown,
     };
     let reader = super::catalog::reader(api, Some(token), false).await.map_err(thrown)?;

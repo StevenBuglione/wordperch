@@ -68,7 +68,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers an owner route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers an owner route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -83,7 +83,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::ChangeLibrary(id) => (Private::Before, change_library(api, &mut call, id).await),
         Route::RemoveLibrary(id) => (Private::Before, remove_library(api, &call.parts, id).await),
     };
-    finish(call, private, result)
+    Ok(finish(private, result))
 }
 
 /// Kotlin's `sourceOwner` for a browser: a trusted origin, then the owner's session.

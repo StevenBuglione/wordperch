@@ -82,12 +82,12 @@ fn pairing_code(code: &str) -> Result<(), Error> {
     }
 }
 
-/// Whether a library is served: the request, else 503 `reader_unavailable` (`Api::library_served` is always `Some`).
-async fn require_library(api: &Api, request: Request) -> Result<Result<Request, Response>, Request> {
-    match api.library_served().await {
-        None => Err(request),
-        Some(false) => Ok(Err(failure(&Error::Failure("reader_unavailable")))),
-        Some(true) => Ok(Ok(request)),
+/// Kotlin's `setup?.active ?: throw ReaderFailure("reader_unavailable")`.
+async fn require_library(api: &Api) -> Result<(), Response> {
+    if api.serves_library().await {
+        Ok(())
+    } else {
+        Err(failure(&Error::Failure("reader_unavailable")))
     }
 }
 
@@ -122,68 +122,65 @@ fn reply(result: wordperch_accounts::Result<Response>) -> Response {
 }
 
 /// `POST /api/v2/pairings`: a TV asks for a code.
-pub(super) async fn create(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
+pub(super) async fn create(api: &Arc<Api>, request: Request) -> Response {
     if let Some(refused) = untrusted(api, &request) {
-        return Ok(refused);
+        return refused;
     }
-    let request = match require_library(api, request).await? {
-        Ok(request) => request,
-        Err(refused) => return Ok(refused),
-    };
+    if let Err(refused) = require_library(api).await {
+        return refused;
+    }
     let input: DisplayRequest = match input(request).await {
         Ok(input) => input,
-        Err(refused) => return Ok(refused),
+        Err(refused) => return refused,
     };
     if input.api_major.is_some_and(|major| major != 2) {
-        return Ok(failure(&Error::Failure("display_client_incompatible")));
+        return failure(&Error::Failure("display_client_incompatible"));
     }
     let name = kotlin::trim(&input.name).to_owned();
     if !(1..=64).contains(&kotlin::utf16_len(&name)) || name.chars().any(kotlin::is_iso_control) {
-        return Ok(failure(&Error::Failure("invalid_display_request")));
+        return failure(&Error::Failure("invalid_display_request"));
     }
     let code = api
         .db(move |store| store.write(|tx| display::create(tx, &name, wordperch_accounts::now())))
         .await;
-    Ok(reply(code.map(|code| private_json(StatusCode::CREATED, &code))))
+    reply(code.map(|code| private_json(StatusCode::CREATED, &code)))
 }
 
 /// `POST /api/v2/pairings/review`: the reader's phone looks up the code the TV shows.
-pub(super) async fn review(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
+pub(super) async fn review(api: &Arc<Api>, request: Request) -> Response {
     if let Some(refused) = untrusted(api, &request) {
-        return Ok(refused);
+        return refused;
     }
     let token = cookie(request.headers(), READER_COOKIE).map(str::to_owned);
-    let request = match require_library(api, request).await? {
-        Ok(request) => request,
-        Err(refused) => return Ok(refused),
-    };
+    if let Err(refused) = require_library(api).await {
+        return refused;
+    }
     let approval: Approval = match input(request).await {
         Ok(approval) => approval,
-        Err(refused) => return Ok(refused),
+        Err(refused) => return refused,
     };
     if let Err(e) = pairing_code(&approval.code) {
-        return Ok(failure(&e));
+        return failure(&e);
     }
     let found = manage(api, token, move |tx, _, now| display::inspect(tx, &approval.code, now)).await;
-    Ok(reply(found.map(|candidate| private_json(StatusCode::OK, &candidate))))
+    reply(found.map(|candidate| private_json(StatusCode::OK, &candidate)))
 }
 
 /// `POST /api/v2/pairings/{id}/approve`.
-pub(super) async fn approve(api: &Arc<Api>, request: Request, id: String) -> Result<Response, Request> {
+pub(super) async fn approve(api: &Arc<Api>, request: Request, id: String) -> Response {
     if let Some(refused) = untrusted(api, &request) {
-        return Ok(refused);
+        return refused;
     }
     let token = cookie(request.headers(), READER_COOKIE).map(str::to_owned);
-    let request = match require_library(api, request).await? {
-        Ok(request) => request,
-        Err(refused) => return Ok(refused),
-    };
+    if let Err(refused) = require_library(api).await {
+        return refused;
+    }
     let approval: Approval = match input(request).await {
         Ok(approval) => approval,
-        Err(refused) => return Ok(refused),
+        Err(refused) => return refused,
     };
     if let Err(e) = pairing_code(&approval.code).and_then(|()| display_id(&id).map(drop)) {
-        return Ok(failure(&e));
+        return failure(&e);
     }
     let reader_token = token.clone();
     let done = manage(api, token, move |tx, user, now| {
@@ -194,44 +191,44 @@ pub(super) async fn approve(api: &Arc<Api>, request: Request, id: String) -> Res
         Ok(())
     })
     .await;
-    Ok(reply(done.map(|()| no_content())))
+    reply(done.map(|()| no_content()))
 }
 
 /// `POST /api/v2/pairings/{id}/cancel`: the TV drops its code. Needs no library.
-pub(super) async fn cancel(api: &Arc<Api>, request: Request, id: String) -> Result<Response, Request> {
+pub(super) async fn cancel(api: &Arc<Api>, request: Request, id: String) -> Response {
     if let Some(refused) = untrusted(api, &request) {
-        return Ok(refused);
+        return refused;
     }
     let exchange: Exchange = match input(request).await {
         Ok(exchange) => exchange,
-        Err(refused) => return Ok(refused),
+        Err(refused) => return refused,
     };
     if !token_shaped(&exchange.proof) || display_id(&id).is_err() {
-        return Ok(failure(&Error::Failure("invalid_display_request")));
+        return failure(&Error::Failure("invalid_display_request"));
     }
     let done = api
         .db(move |store| store.write(|tx| display::cancel(tx, &id, &exchange.proof)))
         .await;
-    Ok(reply(done.map(|()| no_content())))
+    reply(done.map(|()| no_content()))
 }
 
 /// `POST /api/v2/pairings/{id}/exchange`: the approved TV takes its session.
-pub(super) async fn exchange(api: &Arc<Api>, request: Request, id: String) -> Result<Response, Request> {
+pub(super) async fn exchange(api: &Arc<Api>, request: Request, id: String) -> Response {
     if let Some(refused) = untrusted(api, &request) {
-        return Ok(refused);
+        return refused;
     }
     let secure = origin(&request).is_some_and(|o| o.starts_with("https:"));
     let exchange: Exchange = match input(request).await {
         Ok(exchange) => exchange,
-        Err(refused) => return Ok(refused),
+        Err(refused) => return refused,
     };
     if !token_shaped(&exchange.proof) || display_id(&id).is_err() {
-        return Ok(failure(&Error::Failure("invalid_display_request")));
+        return failure(&Error::Failure("invalid_display_request"));
     }
     let redeemed = api
         .db(move |store| store.write(|tx| display::redeem(tx, &id, &exchange.proof, wordperch_accounts::now())))
         .await;
-    Ok(reply(redeemed.map(|(device, token)| {
+    reply(redeemed.map(|(device, token)| {
         let mut reply = private_json(StatusCode::OK, &device);
         let cookie = Cookie {
             name: DISPLAY_COOKIE,
@@ -244,7 +241,7 @@ pub(super) async fn exchange(api: &Arc<Api>, request: Request, id: String) -> Re
         };
         reply.headers_mut().insert(header::SET_COOKIE, cookie.header());
         reply
-    })))
+    }))
 }
 
 /// `GET /api/v2/display`: the TV's view of itself.
@@ -293,29 +290,29 @@ pub(super) async fn disconnect(api: &Arc<Api>, request: Request) -> Response {
 }
 
 /// `GET /api/v2/devices`: the reader's TVs.
-pub(super) async fn list(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
+pub(super) async fn list(api: &Arc<Api>, request: Request) -> Response {
     let token = cookie(request.headers(), READER_COOKIE).map(str::to_owned);
-    if let Err(refused) = require_library(api, request).await? {
-        return Ok(refused);
+    if let Err(refused) = require_library(api).await {
+        return refused;
     }
     let devices = manage(api, token, |tx, user, now| display::list(tx, user, now)).await;
-    Ok(reply(devices.map(|devices| private_json(StatusCode::OK, &devices))))
+    reply(devices.map(|devices| private_json(StatusCode::OK, &devices)))
 }
 
 /// `DELETE /api/v2/devices/{id}`: the reader removes a TV.
-pub(super) async fn revoke(api: &Arc<Api>, request: Request, id: String) -> Result<Response, Request> {
+pub(super) async fn revoke(api: &Arc<Api>, request: Request, id: String) -> Response {
     if let Some(refused) = untrusted(api, &request) {
-        return Ok(refused);
+        return refused;
     }
     let token = cookie(request.headers(), READER_COOKIE).map(str::to_owned);
-    if let Err(refused) = require_library(api, request).await? {
-        return Ok(refused);
+    if let Err(refused) = require_library(api).await {
+        return refused;
     }
     if let Err(e) = display_id(&id) {
-        return Ok(failure(&e));
+        return failure(&e);
     }
     let done = manage(api, token, move |tx, user, _| display::revoke(tx, user, &id)).await;
-    Ok(reply(done.map(|()| no_content())))
+    reply(done.map(|()| no_content()))
 }
 
 fn no_content() -> Response {

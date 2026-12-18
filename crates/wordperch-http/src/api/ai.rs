@@ -20,7 +20,6 @@ use rusqlite::OptionalExtension as _;
 use tokio::io::AsyncWriteExt as _;
 use wordperch_accounts::Error;
 use wordperch_domain::kotlin;
-use wordperch_intelligence::assistant::KOTLIN_ANSWERS;
 use wordperch_intelligence::assistant::answers;
 use wordperch_intelligence::catalog::{self, Favorites};
 use wordperch_intelligence::openrouter;
@@ -119,7 +118,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -140,15 +139,12 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Send { id, display } => send_route(api, &mut call, id, display).await,
         Route::Admin => {
             let listed = admin_route(api, &call.parts).await;
-            return finish(call, Private::After, listed);
+            return Ok(finish(Private::After, listed));
         }
         Route::AdminCancel { id } => admin_cancel_route(api, &call.parts, id).await,
     };
-    let result = result.map_err(|stop| match stop {
-        Stop::Fail(Error::Failure(KOTLIN_ANSWERS)) => Stop::Unanswered,
-        stop => stop,
-    });
-    finish(call, Private::Before, result).map(|reply| if ndjson_only { refused_json(reply) } else { reply })
+    let reply = finish(Private::Before, result);
+    Ok(if ndjson_only { refused_json(reply) } else { reply })
 }
 
 /// Whether a reader may have AI accounts of their own: the operator lists a provider, or the owner turned on readers'
@@ -174,7 +170,7 @@ pub(super) async fn accounts_possible(api: &Arc<Api>) -> bool {
         Ok(value) => value.as_deref() == Some("true"),
         Err(error) => {
             // A setting that can't be read counts as on: the accounts are read next, and their own failure answers.
-            tracing::warn!(%error, "readers' OpenCode setting couldn't be read; Kotlin answers");
+            tracing::warn!(%error, "readers' OpenCode setting couldn't be read");
             true
         }
     }
@@ -560,9 +556,9 @@ fn answers(api: Arc<Api>, token: Option<String>, display: bool) -> Answerer {
 /// answered as the server's error.
 fn failed(stop: Stop) -> Error {
     match stop {
-        Stop::Fail(error) if !matches!(error, Error::Failure(KOTLIN_ANSWERS)) => error,
+        Stop::Fail(error) => error,
         Stop::Library(code) => Error::Failure(code),
-        _ => Error::Failure("server_error"),
+        Stop::Reply(_) => Error::Failure("server_error"),
     }
 }
 

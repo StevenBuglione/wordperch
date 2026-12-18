@@ -78,7 +78,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a study route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a study route.
 pub(super) async fn serve(
     api: &Arc<Api>,
     request: axum::extract::Request,
@@ -92,7 +92,7 @@ pub(super) async fn serve(
         Route::ChangeGrant => (Private::After, change_grant(api, &call.parts).await),
         route => (Private::After, edition_route(api, &mut call, route).await),
     };
-    finish(call, private, result)
+    Ok(finish(private, result))
 }
 
 /// `GET /admin/intelligence`: the local models, always none (#271). Kotlin reads the owner cookie itself here, so the
@@ -248,7 +248,7 @@ async fn jobs_route(api: &Arc<Api>, parts: &Parts, token: Option<String>, route:
             .await?;
             Ok(ok(&job))
         }
-        _ => Err(Stop::Unanswered),
+        _ => Err(super::account::misrouted()),
     }
 }
 

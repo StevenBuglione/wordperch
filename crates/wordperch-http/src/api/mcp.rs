@@ -6,15 +6,16 @@
 //! the route, which opens only for an agent token (`Bearer wpa_…`) or a chat turn's (`Bearer wpt_…`) and answers
 //! anything else with its 401 and realm.
 //!
-//! **The `agents` bucket**, 300 requests a minute for the installation: every request here spends from it before
-//! anything else, one left unanswered included.
+//! **`Origin`**, when sent, must name the request's own host as `java.net.URI` reads it (`wordperch_mcp::origin`),
+//! else 403.
 //!
-//! **What is left unanswered.** A body nested more than 256 deep (`wordperch_mcp::json`), which Rust's reader would
-//! recurse through, gets Ktor's bare 500 from `Api::fallback`. As for every reader route, a borrowed book is read
-//! through the lender's access. A catalogue not ready yet is searched and listed live from Kavita, and a book the
-//! catalogue doesn't list is checked with the library. Bodies, numbers and headers are otherwise read as kotlinx and
-//! Ktor read them. Chat turns' tokens are held here, but nothing mints one yet, so a `wpt_` token is refused as
-//! Kotlin refuses it.
+//! **The `agents` bucket**, 300 requests a minute for the installation: every request here spends from it before
+//! anything else.
+//!
+//! **Bodies** are read as kotlinx reads them, but one nested more than 256 deep (`wordperch_mcp::json`), which Rust's
+//! reader would recurse through and no client sends, is answered as a body that isn't JSON. A catalogue not ready yet
+//! is searched and listed live from Kavita, and a book the catalogue doesn't list is checked with the library. Chat
+//! turns' tokens are held here, but nothing mints one yet, so a `wpt_` token is refused as Kotlin refuses it.
 
 mod tools;
 
@@ -30,7 +31,7 @@ use wordperch_mcp::rpc::{self, Caller, Outcome, Reply};
 use wordperch_mcp::tokens::{AgentAccess, agent_bearer, authenticate, turn_bearer};
 
 use super::Api;
-use super::account::{Call, Private, Stop, finish};
+use super::account::{Private, Stop, finish};
 use super::support::private;
 
 /// `{base}/mcp`.
@@ -54,7 +55,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 
 const MCP_PROTOCOL_VERSION: HeaderName = HeaderName::from_static("mcp-protocol-version");
 
-/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     if matches!(route, Route::NotAllowed) {
         let mut reply = respond(405, Some(rpc::POST_ONLY.to_owned()));
@@ -65,31 +66,20 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     }
     let (parts, body) = request.into_parts();
     let headers = Headers::read(&parts.headers);
-    if let Some(origin) = &headers.origin {
-        match rpc::same_site(origin, headers.host.as_deref()) {
-            None => return Err(Request::from_parts(parts, body)),
-            Some(false) => return Ok(respond(403, Some(rpc::CROSS_SITE.to_owned()))),
-            Some(true) => {}
-        }
+    if let Some(origin) = &headers.origin
+        && !rpc::same_site(origin, headers.host.as_deref())
+    {
+        return Ok(respond(403, Some(rpc::CROSS_SITE.to_owned())));
     }
-    let Some(served) = api.library_served().await else {
-        return Err(Request::from_parts(parts, body));
-    };
+    let served = api.serves_library().await;
     let bytes = to_bytes(body, rpc::MAX_BODY + 1).await.ok();
     let too_large = bytes.as_ref().is_none_or(|b| b.len() > rpc::MAX_BODY);
     let parsed = match &bytes {
         Some(b) if !too_large => parse(b),
         _ => Parsed::NotJson,
     };
-    let call = Call {
-        parts,
-        body: Body::from(bytes.clone().unwrap_or_default()),
-    };
-    if parsed == Parsed::Unsure {
-        return Err(call.back());
-    }
     let result = answer(api, served, &headers, too_large, &parsed).await;
-    finish(call, Private::Before, result)
+    Ok(finish(Private::Before, result))
 }
 
 /// The headers Kotlin reads.

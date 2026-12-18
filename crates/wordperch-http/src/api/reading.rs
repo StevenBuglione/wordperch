@@ -118,7 +118,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let route = match route {
         Route::Stored(route) => return super::edition::serve(api, request, route).await,
@@ -153,9 +153,11 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
             (private, super::writer::serve(api, &mut call, route).await)
         }
         // Served above.
-        Route::Stored(_) | Route::Tv(_) | Route::Shared(_) | Route::Files(_) => return Err(call.back()),
+        Route::Stored(_) | Route::Tv(_) | Route::Shared(_) | Route::Files(_) => {
+            (Private::After, Err(super::account::misrouted()))
+        }
     };
-    finish(call, private, result)
+    Ok(finish(private, result))
 }
 
 /// A place as the API writes it (`Checkpoint`).

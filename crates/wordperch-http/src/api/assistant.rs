@@ -60,7 +60,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -72,7 +72,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Turn => (Private::Before, turn_route(api, &mut call).await),
         Route::ClearHistory => (Private::After, clear_route(api, &call.parts).await),
     };
-    finish(call, private, result)
+    Ok(finish(private, result))
 }
 
 fn refused(code: &'static str) -> Stop {

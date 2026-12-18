@@ -70,9 +70,6 @@ pub(super) fn route(method: &axum::http::Method, display: bool, edition: &str, a
 
 /// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<Response, Stop> {
-    if api.config.boot.is_empty() {
-        return Err(Stop::Unanswered);
-    }
     match route {
         Route::Start { display, edition } => start(api, call, display, edition).await,
         Route::Batch { display, edition } => batch(api, call, display, edition).await,

@@ -55,6 +55,17 @@ impl Date {
         self.0.checked_add(days).and_then(Self::of_epoch_day)
     }
 
+    /// `plusDays` as Java answers it for more than a month's days: the date, or the message of the
+    /// `DateTimeException` `LocalDate.ofEpochDay` throws past the range.
+    pub fn plus_or_thrown(self, days: i64) -> Result<Self, String> {
+        self.plus(days).ok_or_else(|| {
+            format!(
+                "Invalid value for EpochDay (valid values {MIN} - {MAX}): {}",
+                self.0.saturating_add(days)
+            )
+        })
+    }
+
     /// `plusDays` within the calendar's years, which never leave the range.
     #[must_use]
     pub fn after(self, days: i64) -> Self {

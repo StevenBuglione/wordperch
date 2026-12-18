@@ -56,7 +56,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Remove(device) => (Private::After, remove(api, &call.parts, device).await),
         Route::Test(device) => (Private::Before, test(api, &call.parts, device).await),
     };
-    finish(call, private, result)
+    Ok(finish(private, result))
 }
 
 /// The server's VAPID key, made in one transaction the first time it's needed.
@@ -270,7 +270,7 @@ async fn reach(api: &Arc<Api>, principal: &str) -> Result<Reach, Stop> {
     let upstream = match with_upstream(api, &reader).await {
         Ok(upstream) => upstream,
         Err(Stop::Fail(Error::Failure("sign_in_required"))) => return Ok(Reach::Gone),
-        Err(Stop::Fail(Error::Failure(_)) | Stop::Library(_) | Stop::Unanswered) => return Ok(Reach::Skip),
+        Err(Stop::Fail(Error::Failure(_)) | Stop::Library(_)) => return Ok(Reach::Skip),
         Err(other) => return Err(other),
     };
     let view = upstream.view(&reader.connection);

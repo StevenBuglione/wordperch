@@ -78,7 +78,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Test(id) => test(api, &call.parts, id).await,
         Route::Retry(id) => retry(api, &call.parts, id).await,
     };
-    finish(call, Private::After, result)
+    Ok(finish(Private::After, result))
 }
 
 /// A failure once the reply was made private (`privateResponse`).

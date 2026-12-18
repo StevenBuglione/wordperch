@@ -57,23 +57,19 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     // No route here makes its reply private before it knows its answer.
-    let result = if api.config.boot.is_empty() {
-        Err(Stop::Unanswered)
-    } else {
-        match route {
-            Route::Read(edition) => read(api, &call.parts, edition).await,
-            Route::Text(edition) => text(api, &call.parts, edition).await,
-            Route::Command(edition) => command(api, &mut call, edition).await,
-            Route::Start(edition) => start(api, &mut call, edition).await,
-            Route::Stop(edition) => stop(api, &call.parts, edition).await,
-        }
+    let result = match route {
+        Route::Read(edition) => read(api, &call.parts, edition).await,
+        Route::Text(edition) => text(api, &call.parts, edition).await,
+        Route::Command(edition) => command(api, &mut call, edition).await,
+        Route::Start(edition) => start(api, &mut call, edition).await,
+        Route::Stop(edition) => stop(api, &call.parts, edition).await,
     };
-    finish(call, Private::After, result)
+    Ok(finish(Private::After, result))
 }
 
 /// Whose session a request reads: the browser's for `edition`, else the TV's its cookie names.

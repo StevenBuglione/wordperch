@@ -56,7 +56,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -65,7 +65,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::ForgetBook(book) => (Private::After, forget_book(api, &call.parts, book).await),
         Route::Import => (Private::Before, import(api, &mut call).await),
     };
-    finish(call, private, result)
+    Ok(finish(private, result))
 }
 
 /// Ends the reader's study work in memory, about `book` or all of it: the tickets and drafts, whose unfinished
@@ -183,17 +183,12 @@ async fn import(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(ok(&report))
 }
 
-/// The archive's books the reader may open here (`withBook`, any refusal leaving the book out). A book the check
-/// leaves unanswered (`Stop::Unanswered`) leaves the whole import unanswered.
+/// The archive's books the reader may open here (`withBook`, any refusal leaving the book out).
 async fn visible(api: &Arc<Api>, reader: &Reader, books: &[String]) -> Result<HashSet<String>, Stop> {
     let mut visible = HashSet::new();
     for book in books {
-        match with_book(api, reader, book).await {
-            Ok(()) => {
-                visible.insert(book.clone());
-            }
-            Err(Stop::Unanswered) => return Err(Stop::Unanswered),
-            Err(_) => {}
+        if with_book(api, reader, book).await.is_ok() {
+            visible.insert(book.clone());
         }
     }
     Ok(visible)
@@ -229,7 +224,6 @@ async fn editions(
             Some(found) => Some(found),
             None => match super::prepare::prepare(api, reader, &book, true).await {
                 Ok(copy) => Some((copy.edition_id, copy.source_sha256)),
-                Err(Stop::Unanswered) => return Err(Stop::Unanswered),
                 Err(_) => None,
             },
         };

@@ -33,28 +33,22 @@ pub(crate) struct Identity {
     generation: AtomicU64,
 }
 
-/// Whether a library is served couldn't be known. Never made now: the Kotlin child that couldn't always be asked is
-/// gone (M10), and `Api::library_served` is always `Some`.
-pub(super) struct Unknown;
-
 impl Api {
-    /// The installation key when the server serves a library (Kotlin's `setup.active`, which seals and opens
-    /// secrets), `Ok(None)` when it serves none or the key file can't be read; never `Err` now (`Unknown`).
-    pub(super) async fn installation_key(&self) -> Result<Option<Arc<Aead>>, Unknown> {
-        if !self.library_served().await.ok_or(Unknown)? {
-            return Ok(None);
+    /// The installation key while a library is served (Kotlin's `setup.active`, which seals and opens secrets),
+    /// `None` while none is or the key file can't be read.
+    pub(super) async fn installation_key(&self) -> Option<Arc<Aead>> {
+        if !self.serves_library().await {
+            return None;
         }
         if let Some(key) = self.identity.key.get() {
-            return Ok(Some(key.clone()));
+            return Some(key.clone());
         }
-        let Some(path) = &self.config.key_file else {
-            return Ok(None);
-        };
+        let path = self.config.key_file.as_ref()?;
         match wordperch_crypto::tink::read_key(path) {
-            Ok(key) => Ok(Some(self.identity.key.get_or_init(|| Arc::new(key)).clone())),
+            Ok(key) => Some(self.identity.key.get_or_init(|| Arc::new(key)).clone()),
             Err(e) => {
                 tracing::warn!(error = %e, "the installation key could not be read");
-                Ok(None)
+                None
             }
         }
     }
@@ -161,24 +155,21 @@ async fn setup(api: &Arc<Api>, key: Option<Arc<Aead>>) -> Response {
 }
 
 /// The reader the cookie signs in for the `/me/sign-in` routes, or the reply Kotlin would give.
-async fn signed_in_reader(api: &Arc<Api>, headers: &HeaderMap) -> Result<Result<String, Response>, Unknown> {
-    let served = api.library_served().await.ok_or(Unknown)?;
-    if !served {
-        return Ok(Err(failure(&Error::Failure("reader_unavailable"))));
+async fn signed_in_reader(api: &Arc<Api>, headers: &HeaderMap) -> Result<String, Response> {
+    if !api.serves_library().await {
+        return Err(failure(&Error::Failure("reader_unavailable")));
     }
     let token = cookie(headers, READER_COOKIE).map(str::to_owned);
-    Ok(match api.principal_of(token).await {
+    match api.principal_of(token).await {
         Ok(Some(principal)) => Ok(principal),
         Ok(None) => Err(failure(&Error::Failure("sign_in_required"))),
         Err(e) => Err(failure(&e)),
-    })
+    }
 }
 
 /// `GET /api/v2/auth/methods`: the ways the sign-in screen offers, private before they are read.
-pub(super) async fn methods(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
-    let Ok(key) = api.installation_key().await else {
-        return Err(request);
-    };
+pub(super) async fn methods(api: &Arc<Api>) -> Response {
+    let key = api.installation_key().await;
     let reader = api.clone();
     let answer = api
         .db(move |store| {
@@ -190,22 +181,19 @@ pub(super) async fn methods(api: &Arc<Api>, request: Request) -> Result<Response
             })
         })
         .await;
-    Ok(answer.map_or_else(
+    answer.map_or_else(
         |e| failure_after_private(&e),
         |body| private_json(StatusCode::OK, &body),
-    ))
+    )
 }
 
 /// `GET /api/v2/me/sign-in`: how the signed-in reader can sign in.
-pub(super) async fn mine(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
+pub(super) async fn mine(api: &Arc<Api>, request: Request) -> Response {
     let principal = match signed_in_reader(api, request.headers()).await {
-        Err(Unknown) => return Err(request),
-        Ok(Err(refused)) => return Ok(refused),
-        Ok(Ok(principal)) => principal,
+        Err(refused) => return refused,
+        Ok(principal) => principal,
     };
-    let Ok(key) = api.installation_key().await else {
-        return Err(request);
-    };
+    let key = api.installation_key().await;
     let reader = api.clone();
     let answer = api
         .db(move |store| {
@@ -224,41 +212,38 @@ pub(super) async fn mine(api: &Arc<Api>, request: Request) -> Result<Response, R
             })
         })
         .await;
-    Ok(answer.map_or_else(|e| failure(&e), |body| private_json(StatusCode::OK, &body)))
+    answer.map_or_else(|e| failure(&e), |body| private_json(StatusCode::OK, &body))
 }
 
 /// `DELETE /api/v2/me/sign-in/oidc`: the reader unlinks their provider account.
-pub(super) async fn unlink(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
+pub(super) async fn unlink(api: &Arc<Api>, request: Request) -> Response {
     if !api.trusted(origin(request.headers())) {
-        return Ok(error(StatusCode::FORBIDDEN, "untrusted_origin"));
+        return error(StatusCode::FORBIDDEN, "untrusted_origin");
     }
     let principal = match signed_in_reader(api, request.headers()).await {
-        Err(Unknown) => return Err(request),
-        Ok(Err(refused)) => return Ok(refused),
-        Ok(Ok(principal)) => principal,
+        Err(refused) => return refused,
+        Ok(principal) => principal,
     };
     let done = api
         .db(move |store| store.write(|tx| oidc_sign_in::unlink(tx, &principal)))
         .await;
-    Ok(match done {
+    match done {
         Ok(()) => {
             let mut reply = StatusCode::NO_CONTENT.into_response();
             private(reply.headers_mut());
             reply
         }
         Err(e) => failure(&e),
-    })
+    }
 }
 
 /// `GET /api/v2/admin/sign-in`.
-pub(super) async fn admin(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
+pub(super) async fn admin(api: &Arc<Api>, request: Request) -> Response {
     if let Err(refused) = owner(api, request.headers()).await {
-        return Ok(refused);
+        return refused;
     }
-    let Ok(key) = api.installation_key().await else {
-        return Err(request);
-    };
-    Ok(setup(api, key).await)
+    let key = api.installation_key().await;
+    setup(api, key).await
 }
 
 /// A request body Kotlin's `sourceRequest` reads into `T`, or its refusal.
@@ -268,16 +253,14 @@ async fn input<T: serde::de::DeserializeOwned>(request: Request, maximum: usize,
 }
 
 /// `PUT /api/v2/admin/sign-in`: the owner's provider, checked with the provider before it is kept.
-pub(super) async fn save(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
+pub(super) async fn save(api: &Arc<Api>, request: Request) -> Response {
     if let Err(refused) = source_owner(api, request.headers()).await {
-        return Ok(refused);
+        return refused;
     }
-    let Ok(key) = api.installation_key().await else {
-        return Err(request);
-    };
+    let key = api.installation_key().await;
     let change: identity::Change = match input(request, 16_384, "oidc_misconfigured").await {
         Ok(change) => change,
-        Err(refused) => return Ok(refused),
+        Err(refused) => return refused,
     };
     let reader = api.clone();
     let opened = key.clone();
@@ -292,22 +275,22 @@ pub(super) async fn save(api: &Arc<Api>, request: Request) -> Result<Response, R
             } else {
                 StatusCode::UNPROCESSABLE_ENTITY
             };
-            return Ok(error(status, reason));
+            return error(status, reason);
         }
-        Err(e) => return Ok(failure(&e)),
+        Err(e) => return failure(&e),
     };
     // The provider must answer for this issuer before anyone relies on it.
     if let Err(refused) = Client::new(checked.settings.clone()).check().await {
-        return Ok(error(StatusCode::UNPROCESSABLE_ENTITY, refused.0));
+        return error(StatusCode::UNPROCESSABLE_ENTITY, refused.0);
     }
     let sealed = match (&checked.secret, &checked.settings.client_secret) {
         (identity::SecretChange::Set, Some(secret)) => {
             let Some(key) = &key else {
-                return Ok(error(StatusCode::UNPROCESSABLE_ENTITY, "oidc_secret_unavailable"));
+                return error(StatusCode::UNPROCESSABLE_ENTITY, "oidc_secret_unavailable");
             };
             match key.encrypt(secret.as_bytes(), aad::OIDC_CLIENT_SECRET) {
                 Ok(sealed) => Some(sealed),
-                Err(e) => return Ok(super::support::internal(&e.to_string())),
+                Err(e) => return super::support::internal(&e.to_string()),
             }
         }
         _ => None,
@@ -316,44 +299,40 @@ pub(super) async fn save(api: &Arc<Api>, request: Request) -> Result<Response, R
         .db(move |store| store.write(|tx| identity::save(tx, &checked, sealed.as_deref(), wordperch_accounts::now())))
         .await;
     if let Err(e) = saved {
-        return Ok(failure(&e));
+        return failure(&e);
     }
     api.identity_changed();
-    Ok(setup(api, key).await)
+    setup(api, key).await
 }
 
 /// `DELETE /api/v2/admin/sign-in`.
-pub(super) async fn remove(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
+pub(super) async fn remove(api: &Arc<Api>, request: Request) -> Response {
     if let Err(refused) = source_owner(api, request.headers()).await {
-        return Ok(refused);
+        return refused;
     }
-    let Ok(key) = api.installation_key().await else {
-        return Err(request);
-    };
+    let key = api.installation_key().await;
     let reader = api.clone();
     let removed = api
         .db(move |store| store.write(|tx| identity::remove(tx, &reader.config.identity)))
         .await;
     match removed {
         Ok(Ok(())) => {}
-        Ok(Err(reason)) => return Ok(error(StatusCode::CONFLICT, reason)),
-        Err(e) => return Ok(failure(&e)),
+        Ok(Err(reason)) => return error(StatusCode::CONFLICT, reason),
+        Err(e) => return failure(&e),
     }
     api.identity_changed();
-    Ok(setup(api, key).await)
+    setup(api, key).await
 }
 
 /// `PUT /api/v2/admin/sign-in/password`.
-pub(super) async fn password(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
+pub(super) async fn password(api: &Arc<Api>, request: Request) -> Response {
     if let Err(refused) = source_owner(api, request.headers()).await {
-        return Ok(refused);
+        return refused;
     }
-    let Ok(key) = api.installation_key().await else {
-        return Err(request);
-    };
+    let key = api.installation_key().await;
     let change: identity::PasswordChange = match input(request, 256, "invalid_request").await {
         Ok(change) => change,
-        Err(refused) => return Ok(refused),
+        Err(refused) => return refused,
     };
     let reader = api.clone();
     let opened = key.clone();
@@ -364,35 +343,33 @@ pub(super) async fn password(api: &Arc<Api>, request: Request) -> Result<Respons
         .await;
     match set {
         Ok(Ok(())) => {}
-        Ok(Err(reason)) => return Ok(error(StatusCode::CONFLICT, reason)),
-        Err(e) => return Ok(failure(&e)),
+        Ok(Err(reason)) => return error(StatusCode::CONFLICT, reason),
+        Err(e) => return failure(&e),
     }
     api.identity_changed();
-    Ok(setup(api, key).await)
+    setup(api, key).await
 }
 
 /// `PUT /api/v2/admin/sign-in/groups`.
-pub(super) async fn groups(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
+pub(super) async fn groups(api: &Arc<Api>, request: Request) -> Response {
     if let Err(refused) = source_owner(api, request.headers()).await {
-        return Ok(refused);
+        return refused;
     }
-    let Ok(key) = api.installation_key().await else {
-        return Err(request);
-    };
+    let key = api.installation_key().await;
     let groups: Vec<identity::GroupPermissionInput> = match input(request, 65_536, "invalid_permissions").await {
         Ok(groups) => groups,
-        Err(refused) => return Ok(refused),
+        Err(refused) => return refused,
     };
     let groups: Vec<identity::GroupPermission> = groups.into_iter().map(Into::into).collect();
     if !identity::groups_valid(&groups) {
-        return Ok(error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_permissions"));
+        return error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_permissions");
     }
     let replaced = api
         .db(move |store| store.write(|tx| identity::replace_groups(tx, &groups, wordperch_accounts::now())))
         .await;
     if let Err(e) = replaced {
-        return Ok(failure(&e));
+        return failure(&e);
     }
     api.identity_changed();
-    Ok(setup(api, key).await)
+    setup(api, key).await
 }

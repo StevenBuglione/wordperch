@@ -51,39 +51,34 @@ fn failure_with(e: &Error, cookies: &[HeaderValue]) -> Response {
     reply
 }
 
-/// The reader the cookie signs in, who is linking an account, or their refusal as Kotlin answers it. Always `Some`:
-/// the `None` once gave the request to the Kotlin child, which couldn't be asked whether it served a library.
-async fn linking_reader(api: &Arc<Api>, headers: &HeaderMap) -> Option<Result<String, Response>> {
-    if !api.library_served().await? {
-        return Some(Err(finish(api, "sign_in_required", &[])));
+/// The reader the cookie signs in, who is linking an account, or their refusal as Kotlin answers it.
+async fn linking_reader(api: &Arc<Api>, headers: &HeaderMap) -> Result<String, Response> {
+    if !api.serves_library().await {
+        return Err(finish(api, "sign_in_required", &[]));
     }
-    Some(
-        match api
-            .principal_of(cookie(headers, READER_COOKIE).map(str::to_owned))
-            .await
-        {
-            Ok(Some(principal)) => Ok(principal),
-            Ok(None) => Err(finish(api, "sign_in_required", &[])),
-            Err(e) => Err(failure(&e)),
-        },
-    )
+    match api
+        .principal_of(cookie(headers, READER_COOKIE).map(str::to_owned))
+        .await
+    {
+        Ok(Some(principal)) => Ok(principal),
+        Ok(None) => Err(finish(api, "sign_in_required", &[])),
+        Err(e) => Err(failure(&e)),
+    }
 }
 
 /// `GET /api/v2/auth/oidc/start`: sends the browser to the provider, bound to this browser by a cookie.
-pub(super) async fn start(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
-    let Ok(key) = api.installation_key().await else {
-        return Err(request);
-    };
+pub(super) async fn start(api: &Arc<Api>, request: Request) -> Response {
+    let key = api.installation_key().await;
     let client = match api.provider(key).await {
         Ok(Some(client)) => client,
-        Ok(None) => return Ok(error(StatusCode::NOT_FOUND, "oidc_not_configured")),
-        Err(e) => return Ok(failure(&e)),
+        Ok(None) => return error(StatusCode::NOT_FOUND, "oidc_not_configured"),
+        Err(e) => return failure(&e),
     };
     let intent = query(request.uri(), "intent").unwrap_or_else(|| "sign-in".to_owned());
     let link = match intent.as_str() {
         "sign-in" => false,
         "link" => true,
-        _ => return Ok(error(StatusCode::BAD_REQUEST, "invalid_oidc_intent")),
+        _ => return error(StatusCode::BAD_REQUEST, "invalid_oidc_intent"),
     };
     let claimed = api
         .db(|store| store.read(owner::name))
@@ -91,27 +86,25 @@ pub(super) async fn start(api: &Arc<Api>, request: Request) -> Result<Response, 
         .map(|owner| owner.is_some());
     match claimed {
         Ok(true) => {}
-        Ok(false) => return Ok(finish(api, "reader_unavailable", &[])),
-        Err(e) => return Ok(failure(&e)),
+        Ok(false) => return finish(api, "reader_unavailable", &[]),
+        Err(e) => return failure(&e),
     }
     // Linking needs a reader signed in here; the reader cookie is SameSite=Strict, so another site can't start it.
     let principal = if link {
-        let reader = linking_reader(api, request.headers()).await;
-        match reader {
-            None => return Err(request),
-            Some(Ok(principal)) => Some(principal),
-            Some(Err(reply)) => return Ok(reply),
+        match linking_reader(api, request.headers()).await {
+            Ok(principal) => Some(principal),
+            Err(reply) => return reply,
         }
     } else {
         None
     };
     let authorization = match client.authorization().await {
         Ok(authorization) => authorization,
-        Err(refused) => return Ok(finish(api, refused.0, &[])),
+        Err(refused) => return finish(api, refused.0, &[]),
     };
     let binding = match wordperch_crypto::tokens::secret_token() {
         Ok(binding) => binding,
-        Err(e) => return Ok(super::support::internal(&e.to_string())),
+        Err(e) => return super::support::internal(&e.to_string()),
     };
     let kept = {
         let (state, binding, verifier, nonce) = (
@@ -136,7 +129,7 @@ pub(super) async fn start(api: &Arc<Api>, request: Request) -> Result<Response, 
         .await
     };
     if let Err(e) = kept {
-        return Ok(failure(&e));
+        return failure(&e);
     }
     // Lax, because the provider sends the browser back with a cross-site navigation.
     let path = binding_path(api);
@@ -156,22 +149,20 @@ pub(super) async fn start(api: &Arc<Api>, request: Request) -> Result<Response, 
     match HeaderValue::from_str(&authorization.url) {
         Ok(location) => {
             headers.insert(header::LOCATION, location);
-            Ok(reply)
+            reply
         }
-        Err(_) => Ok(super::support::internal("the provider's address can't be sent")),
+        Err(_) => super::support::internal("the provider's address can't be sent"),
     }
 }
 
 /// `GET /api/v2/auth/oidc/callback`: where the provider returns the browser.
 #[expect(clippy::too_many_lines, reason = "Kotlin's callback, step for step")]
-pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
-    let Ok(key) = api.installation_key().await else {
-        return Err(request);
-    };
+pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Response {
+    let key = api.installation_key().await;
     let client = match api.provider(key.clone()).await {
         Ok(Some(client)) => client,
-        Ok(None) => return Ok(error(StatusCode::NOT_FOUND, "oidc_not_configured")),
-        Err(e) => return Ok(failure(&e)),
+        Ok(None) => return error(StatusCode::NOT_FOUND, "oidc_not_configured"),
+        Err(e) => return failure(&e),
     };
     let secure = client.settings.redirect_uri.starts_with("https:");
     let binding = cookie(request.headers(), BINDING).map(str::to_owned);
@@ -189,7 +180,7 @@ pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Result<Respons
     let mut cookies = vec![clear];
     let uri = request.uri();
     let Some(state) = query(uri, "state").filter(|s| token_shaped(s)) else {
-        return Ok(finish(api, "oidc_state_invalid", &cookies));
+        return finish(api, "oidc_state_invalid", &cookies);
     };
     let pending = api
         .db(move |store| {
@@ -198,8 +189,8 @@ pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Result<Respons
         .await;
     let pending = match pending {
         Ok(Some(pending)) => pending,
-        Ok(None) => return Ok(finish(api, "oidc_state_invalid", &cookies)),
-        Err(e) => return Ok(failure_with(&e, &cookies)),
+        Ok(None) => return finish(api, "oidc_state_invalid", &cookies),
+        Err(e) => return failure_with(&e, &cookies),
     };
     if let Some(refusal) = query(uri, "error") {
         let result = if refusal == "access_denied" {
@@ -207,20 +198,20 @@ pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Result<Respons
         } else {
             "oidc_failed"
         };
-        return Ok(finish(api, result, &cookies));
+        return finish(api, result, &cookies);
     }
     let Some(code) = query(uri, "code").filter(|c| !c.is_empty() && kotlin::utf16_len(c) <= 2048) else {
-        return Ok(finish(api, "oidc_failed", &cookies));
+        return finish(api, "oidc_failed", &cookies);
     };
     let identity = match client
         .complete(&code, &pending.code_verifier, &pending.nonce, wordperch_accounts::now)
         .await
     {
         Ok(identity) => identity,
-        Err(refused) => return Ok(finish(api, refused.0, &cookies)),
+        Err(refused) => return finish(api, refused.0, &cookies),
     };
     let Some(role) = identity.role else {
-        return Ok(finish(api, "oidc_role_denied", &cookies));
+        return finish(api, "oidc_role_denied", &cookies);
     };
     let now = wordperch_accounts::now();
 
@@ -229,11 +220,11 @@ pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Result<Respons
         let linked = api
             .db(move |store| store.write(|tx| oidc_sign_in::link(tx, &principal, &who, role, now)))
             .await;
-        return Ok(match linked {
+        return match linked {
             Ok(true) => finish(api, "oidc_linked", &cookies),
             Ok(false) => finish(api, "oidc_identity_in_use", &cookies),
             Err(e) => failure_with(&e, &cookies),
-        });
+        };
     }
 
     let who = identity.clone();
@@ -242,20 +233,20 @@ pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Result<Respons
         .await;
     let principal = match principal {
         Ok(principal) => principal,
-        Err(e) => return Ok(failure_with(&e, &cookies)),
+        Err(e) => return failure_with(&e, &cookies),
     };
     let reader_token = match principal.clone() {
         Some(reader) => {
             if !api.serves_library().await {
-                return Ok(finish(api, "reader_unavailable", &cookies));
+                return finish(api, "reader_unavailable", &cookies);
             }
             let session = api
                 .db(move |store| store.write(|tx| oidc_sign_in::reader_session(tx, &reader, wordperch_accounts::now())))
                 .await;
             match session {
                 Ok(token) => Some(token),
-                Err(Error::Failure(reason)) => return Ok(finish(api, reason, &cookies)),
-                Err(e) => return Ok(failure_with(&e, &cookies)),
+                Err(Error::Failure(reason)) => return finish(api, reason, &cookies),
+                Err(e) => return failure_with(&e, &cookies),
             }
         }
         None => None,
@@ -266,23 +257,23 @@ pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Result<Respons
             .await
         {
             Ok(token) => token,
-            Err(e) => return Ok(failure_with(&e, &cookies)),
+            Err(e) => return failure_with(&e, &cookies),
         }
     } else {
         None
     };
     if reader_token.is_none() && owner_token.is_none() {
-        return Ok(finish(api, "oidc_not_linked", &cookies));
+        return finish(api, "oidc_not_linked", &cookies);
     }
     // Recorded before the browser gets anything, so every session from this sign-in ends when the provider ends it.
     let id = match wordperch_accounts::uuid() {
         Ok(id) => id,
-        Err(e) => return Ok(failure_with(&e, &cookies)),
+        Err(e) => return failure_with(&e, &cookies),
     };
     let sealed = match (&identity.refresh_token, &key) {
         (Some(token), Some(key)) => match key.encrypt(token.as_bytes(), &aad::oidc_refresh_token(&id)) {
             Ok(sealed) => Some(sealed),
-            Err(e) => return Ok(super::support::internal(&e.to_string())),
+            Err(e) => return super::support::internal(&e.to_string()),
         },
         _ => None,
     };
@@ -309,7 +300,7 @@ pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Result<Respons
         .await
     };
     if let Err(e) = recorded {
-        return Ok(failure_with(&e, &cookies));
+        return failure_with(&e, &cookies);
     }
     let path = api.cookie_path();
     if let Some(token) = &reader_token {
@@ -345,7 +336,7 @@ pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Result<Respons
     } else {
         "owner_signed_in"
     };
-    Ok(finish(api, result, &cookies))
+    finish(api, result, &cookies)
 }
 
 /// Ktor's `contentType().match(FormUrlEncoded)`: the type and subtype, parameters ignored.
@@ -401,38 +392,36 @@ fn logout_error(status: StatusCode, code: &str) -> Response {
 }
 
 /// `POST /api/v2/auth/oidc/backchannel-logout`: the provider ends sign-ins from its own server.
-pub(super) async fn back_channel(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
-    let Ok(key) = api.installation_key().await else {
-        return Err(request);
-    };
+pub(super) async fn back_channel(api: &Arc<Api>, request: Request) -> Response {
+    let key = api.installation_key().await;
     let client = match api.provider(key).await {
         Ok(Some(client)) => client,
-        Ok(None) => return Ok(logout_error(StatusCode::NOT_FOUND, "oidc_not_configured")),
-        Err(e) => return Ok(with_no_store(failure(&e))),
+        Ok(None) => return logout_error(StatusCode::NOT_FOUND, "oidc_not_configured"),
+        Err(e) => return with_no_store(failure(&e)),
     };
     if !is_form(&request) {
-        return Ok(logout_error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "expected_form"));
+        return logout_error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "expected_form");
     }
     let body = match to_bytes(request.into_body(), LOGOUT_BODY_BYTES + 1).await {
         Ok(bytes) if bytes.len() <= LOGOUT_BODY_BYTES => bytes,
-        _ => return Ok(logout_error(StatusCode::PAYLOAD_TOO_LARGE, "request_too_large")),
+        _ => return logout_error(StatusCode::PAYLOAD_TOO_LARGE, "request_too_large"),
     };
     let Some(token) = logout_token(&body) else {
-        return Ok(logout_error(StatusCode::BAD_REQUEST, "invalid_request"));
+        return logout_error(StatusCode::BAD_REQUEST, "invalid_request");
     };
     let logout = match client.verify_logout(&token, wordperch_accounts::now).await {
         Ok(logout) => logout,
         // The provider can retry an unreachable key set; anything else about the token is final.
         Err(refused) if refused.0 == "oidc_unavailable" => {
-            return Ok(logout_error(StatusCode::SERVICE_UNAVAILABLE, "oidc_unavailable"));
+            return logout_error(StatusCode::SERVICE_UNAVAILABLE, "oidc_unavailable");
         }
-        Err(_) => return Ok(logout_error(StatusCode::BAD_REQUEST, "invalid_request")),
+        Err(_) => return logout_error(StatusCode::BAD_REQUEST, "invalid_request"),
     };
     let ended = api
         .db(move |store| store.write(|tx| provider_sessions::logout(tx, &logout, wordperch_accounts::now())))
         .await;
     if let Err(e) = ended {
-        return Ok(with_no_store(failure(&e)));
+        return with_no_store(failure(&e));
     }
     let mut reply = (StatusCode::OK, Body::empty()).into_response();
     let headers = reply.headers_mut();
@@ -441,7 +430,7 @@ pub(super) async fn back_channel(api: &Arc<Api>, request: Request) -> Result<Res
         header::CONTENT_TYPE,
         HeaderValue::from_static("text/plain; charset=UTF-8"),
     );
-    Ok(reply)
+    reply
 }
 
 fn with_no_store(mut reply: Response) -> Response {
@@ -468,9 +457,7 @@ pub(crate) fn spawn_rounds(api: &Arc<Api>) {
 /// One round (Kotlin's `ProviderSessions.round`): ends sign-ins the provider hasn't confirmed in time, then asks the
 /// provider about up to 50 that are due a check.
 async fn round(api: &Arc<Api>) -> wordperch_accounts::Result<()> {
-    let Ok(key) = api.installation_key().await else {
-        return Ok(());
-    };
+    let key = api.installation_key().await;
     let Some(client) = api.provider(key).await? else {
         return Ok(());
     };
@@ -485,10 +472,7 @@ async fn round(api: &Arc<Api>) -> wordperch_accounts::Result<()> {
 }
 
 async fn check_one(api: &Arc<Api>, client: &Client, sign: provider_sessions::Due) -> wordperch_accounts::Result<()> {
-    let Ok(key) = api.installation_key().await else {
-        // Whether the key is loaded couldn't be known (never now, see `Unknown`): leave it for the next round.
-        return Ok(());
-    };
+    let key = api.installation_key().await;
     let context = aad::oidc_refresh_token(&sign.id);
     let token = key
         .as_ref()

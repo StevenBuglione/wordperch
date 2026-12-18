@@ -96,7 +96,7 @@ fn mine(method: &Method, rest: &str, display: bool) -> Option<Route> {
     })
 }
 
-/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -117,7 +117,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::AddToList(book) => (Private::Before, add_to_list(api, c, book).await),
         Route::RemoveFromList { book, list } => (Private::Before, remove_from_list(api, &c.parts, book, list).await),
     };
-    finish(call, private, result)
+    Ok(finish(private, result))
 }
 
 /// The reader (or TV) a book route signs in: the library must be served and a TV's cookie well formed before the

@@ -65,7 +65,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::AddDate => (Private::After, admin::add_date(api, &mut call).await),
         Route::RemoveDate(id) => (Private::After, admin::remove_date(api, &call.parts, id).await),
     };
-    finish(call, private, result)
+    Ok(finish(private, result))
 }
 
 /// The books a reader may see, as Home's rules read them (`homeBooks`), with their catalogue rows by ID.

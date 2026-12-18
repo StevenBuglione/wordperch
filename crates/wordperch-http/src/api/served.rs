@@ -77,7 +77,7 @@ impl Api {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     #![allow(clippy::unwrap_used, reason = "a failed step fails the test")]
 
     use std::path::Path;
@@ -103,7 +103,7 @@ mod tests {
         db
     }
 
-    fn api(state: &Path, key: bool, kavita_url: Option<&str>) -> Api {
+    pub(in crate::api) fn api(state: &Path, key: bool, kavita_url: Option<&str>) -> Api {
         let key_file = state.join("key");
         if key && !key_file.exists() {
             wordperch_crypto::tink::Keyset::generate()

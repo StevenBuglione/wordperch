@@ -102,11 +102,11 @@ impl gate::Library for Calls {
     }
 }
 
-/// A route's stop as a call's failure.
+/// A route's stop as a call's failure. The book checks behind it never make a reply of their own.
 pub(super) fn error(stop: Stop) -> Error {
     match stop {
         Stop::Fail(error) => error,
         Stop::Library(code) => Error::Failure(code),
-        _ => Error::Failure(assistant::KOTLIN_ANSWERS),
+        Stop::Reply(_) => Error::Internal("a book check answered for itself"),
     }
 }

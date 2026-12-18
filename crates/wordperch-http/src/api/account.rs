@@ -178,7 +178,7 @@ fn with_id(method: &Method, rest: &str, display: bool) -> Option<Route> {
     }
 }
 
-/// A request taken apart, so it can still be given back whole, unanswered, after Rust read its body.
+/// A request taken apart, its body still to be read.
 pub(super) struct Call {
     pub(super) parts: Parts,
     pub(super) body: Body,
@@ -213,9 +213,6 @@ pub(super) fn trusted(api: &Api, parts: &Parts) -> bool {
 
 /// Why a route stopped before its answer.
 pub(super) enum Stop {
-    /// A case no handler here answers: Ktor's bare 500, from [`super::Api::fallback`], as an exception no handler of
-    /// Kotlin's took.
-    Unanswered,
     /// A failure, answered as Kotlin's `StatusPages` would at this point of the route.
     Fail(Error),
     /// A reply already made.
@@ -237,19 +234,18 @@ pub(super) enum Private {
     After,
 }
 
-pub(super) fn finish(call: Call, private: Private, result: Result<Response, Stop>) -> Result<Response, Request> {
+pub(super) fn finish(private: Private, result: Result<Response, Stop>) -> Response {
     match result {
-        Ok(reply) | Err(Stop::Reply(reply)) => Ok(reply),
-        Err(Stop::Fail(e)) if private == Private::Before => Ok(failure_after_private(&e)),
-        Err(Stop::Fail(e)) => Ok(failure(&e)),
+        Ok(reply) | Err(Stop::Reply(reply)) => reply,
+        Err(Stop::Fail(e)) if private == Private::Before => failure_after_private(&e),
+        Err(Stop::Fail(e)) => failure(&e),
         Err(Stop::Library(code)) => {
             let mut reply = library_failure(code);
             if private == Private::Before {
                 super::support::private(reply.headers_mut());
             }
-            Ok(reply)
+            reply
         }
-        Err(Stop::Unanswered) => Err(call.back()),
     }
 }
 
@@ -316,11 +312,17 @@ pub(super) fn no_content() -> Response {
     StatusCode::NO_CONTENT.into_response()
 }
 
+/// A route the dispatch before it never sends to this handler: answered as Kotlin answered an exception it didn't
+/// expect.
+pub(super) fn misrouted() -> Stop {
+    Stop::Fail(Error::Internal("the request reached a handler that doesn't take it"))
+}
+
 pub(super) fn untrusted() -> Stop {
     Stop::Reply(error(StatusCode::FORBIDDEN, "untrusted_origin"))
 }
 
-/// Answers an account route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers an account route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -369,7 +371,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::LinkLibrary => (Private::After, link_library(api, &mut call).await),
         Route::UnlinkLibrary(key) => (Private::After, unlink_library(api, &call.parts, key).await),
     };
-    finish(call, private, result)
+    Ok(finish(private, result))
 }
 
 /// A route that makes its reply private, then reads one thing for the reader.
@@ -450,9 +452,7 @@ async fn font_file(api: &Arc<Api>, parts: &Parts, display: bool, id: String) -> 
 /// a client still sending it gets the answer, as Ktor lets it.
 async fn add_font(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     let result = add_checked_font(api, call).await;
-    if !matches!(result, Err(Stop::Unanswered)) {
-        drain(std::mem::take(&mut call.body), DRAIN).await;
-    }
+    drain(std::mem::take(&mut call.body), DRAIN).await;
     result
 }
 

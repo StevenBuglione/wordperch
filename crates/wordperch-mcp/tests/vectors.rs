@@ -69,7 +69,7 @@ fn served(name: &str, request: &Value) -> (u16, String) {
         return (405, rpc::POST_ONLY.into());
     }
     if let Some(origin) = header(request, "Origin")
-        && !rpc::same_site(origin, header(request, "Host")).expect("an Origin Rust reads")
+        && !rpc::same_site(origin, header(request, "Host"))
     {
         return (403, rpc::CROSS_SITE.into());
     }

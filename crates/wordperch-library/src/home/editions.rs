@@ -123,11 +123,17 @@ fn checked(title: &str, starts: Date, ends: Date, words: &[String]) -> Result<(S
         }
     }
     let control = |t: &str| t.chars().any(kotlin::is_iso_control);
-    let too_long = starts.plus(62).is_none_or(|last| last < ends);
+    // Kotlin's `||` reaches `starts.plusDays(62)` only past the checks before it, and Java throws past the range.
+    let too_long = || {
+        starts
+            .plus_or_thrown(62)
+            .map(|last| last < ends)
+            .map_err(Error::Unhandled)
+    };
     if !(2..=TITLE_MAX).contains(&kotlin::utf16_len(&name))
         || control(&name)
         || ends < starts
-        || too_long
+        || too_long()?
         || cleaned.is_empty()
         || cleaned.len() > 8
         || cleaned.iter().any(|w| kotlin::utf16_len(w) > 40 || control(w))

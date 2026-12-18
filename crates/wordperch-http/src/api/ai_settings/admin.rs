@@ -53,10 +53,8 @@ fn conflict(code: &str) -> Stop {
 /// The reader session the owner turns ChatGPT through Codex on from (`setup.active?.readerId` on the reader cookie,
 /// a reader's script key in it acting as its reader), or `None` when there is none.
 async fn operator(api: &Arc<Api>, parts: &Parts) -> Result<Option<String>, Stop> {
-    match api.library_served().await {
-        None => return Err(Stop::Unanswered),
-        Some(false) => return Ok(None),
-        Some(true) => {}
+    if !api.serves_library().await {
+        return Ok(None);
     }
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
     let grant = api

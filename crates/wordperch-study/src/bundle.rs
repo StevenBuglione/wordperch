@@ -6,8 +6,8 @@
 //! The walk is the JDK's `ZipInputStream`: a stored entry is its local header's uncompressed size in bytes, a
 //! deflated one runs to the end of its stream, followed by a data descriptor where its flag says so, and anything
 //! that reader refuses (encryption, another method, a bad checksum or size, a name that isn't UTF-8, bytes missing)
-//! is `invalid_enrichment_import`, as is a manifest kotlinx refuses. Only a stored receipt Kotlin can't read is
-//! [`Imported::Forward`].
+//! is `invalid_enrichment_import`, as is a manifest kotlinx refuses. A stored receipt kotlinx can't read is the
+//! exception Kotlin let reach Ktor ([`wordperch_domain::thrown`]).
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
@@ -43,14 +43,6 @@ fn stored(summary: &Summary) -> Result<String> {
         map.remove("unboundId");
     }
     Ok(value.to_string())
-}
-
-/// What an import came to.
-#[derive(Debug)]
-pub enum Imported {
-    Done(Summary),
-    /// A stored receipt Kotlin's reader refuses: the route leaves the request unanswered (Ktor's bare 500).
-    Forward,
 }
 
 const MAX_ENTRIES: usize = 64;
@@ -235,7 +227,7 @@ pub fn import(
     dry_run: bool,
     operation: Option<&str>,
     now: i64,
-) -> Result<Imported> {
+) -> Result<Summary> {
     if !matches!(audience, "private" | "shared") {
         return Err(invalid());
     }
@@ -256,7 +248,12 @@ pub fn import(
             if bundle != sha {
                 return Err(Error::Failure("operation_reused"));
             }
-            return Ok(wordperch_domain::kotlinx::from_str(&result).map_or(Imported::Forward, Imported::Done));
+            return wordperch_domain::kotlinx::from_str(&result).map_err(|_| {
+                Error::Unhandled(wordperch_domain::thrown::unreadable_json(
+                    &result,
+                    wordperch_domain::thrown::Start::Object,
+                ))
+            });
         }
     }
     let manifest = manifest(zip)?;
@@ -281,7 +278,7 @@ pub fn import(
             params![principal, op, summary.bundle_sha256, stored(&summary)?, now],
         )?;
     }
-    Ok(Imported::Done(summary))
+    Ok(summary)
 }
 
 /// A bundle for an edition this server hasn't prepared: kept (unless a dry run) for when it is.

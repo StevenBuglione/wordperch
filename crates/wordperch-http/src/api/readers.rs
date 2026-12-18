@@ -68,7 +68,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers an owner's readers route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers an owner's readers route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -81,7 +81,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::SignInEmail(id) => sign_in_email(api, &mut call, id).await,
         Route::Unlink(id) => unlink(api, &call.parts, id).await,
     };
-    finish(call, Private::After, result)
+    Ok(finish(Private::After, result))
 }
 
 /// What Admin's overview says (Kotlin `AdminOverview`, every field written).
@@ -103,7 +103,7 @@ struct Overview {
 /// `GET /admin/overview`.
 async fn overview(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
-    let served = api.library_served().await.ok_or(Stop::Unanswered)?;
+    let served = api.serves_library().await;
     let counts = api
         .db(|store| store.read(|db| owner_readers::counts(db, now())))
         .await?;
@@ -425,10 +425,10 @@ async fn page(api: &Arc<Api>, id: String) -> Result<Response, Stop> {
 /// unreachable, or another account behind the key). Production builds no library beside the first, so no other
 /// library's sections are added.
 async fn kavita_libraries(api: &Arc<Api>, id: &str) -> Result<Option<Vec<Library>>, Stop> {
-    if !api.library_served().await.ok_or(Stop::Unanswered)? {
+    if !api.serves_library().await {
         return Ok(None);
     }
-    let aead = api.aead().ok_or(Stop::Unanswered)?;
+    let Some(aead) = api.aead() else { return Ok(None) };
     let p = id.to_owned();
     let found = api
         .db(move |store| {
@@ -451,7 +451,9 @@ async fn kavita_libraries(api: &Arc<Api>, id: &str) -> Result<Option<Vec<Library
     let Some((connection, linked, base)) = found else {
         return Ok(None);
     };
-    let kavita = base.and_then(|b| api.kavita(&b)).ok_or(Stop::Unanswered)?;
+    let Some(kavita) = base.and_then(|b| api.kavita(&b)) else {
+        return Ok(None);
+    };
     let upstream_id = linked.upstream_id.clone();
     let key = api
         .db(move |store| Ok(upstream::key(store, &aead, &linked, &connection, now())))

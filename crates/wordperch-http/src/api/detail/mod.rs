@@ -65,7 +65,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers a route.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
@@ -77,7 +77,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Open(book) => open_book(api, p, book).await,
         Route::ReadToPlace { display, book } => read_to_place(api, p, display, book).await,
     };
-    finish(call, Private::Before, result)
+    Ok(finish(Private::Before, result))
 }
 
 /// The library must be served and a TV's cookie well formed before the reply is private, then `grant(token)` or

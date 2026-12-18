@@ -180,10 +180,8 @@ async fn people_named(
     started.truncate(STARTED);
     let mut hits = Vec::new();
     for book in &started {
-        match people_in(api, reader, view, book, q).await {
-            Ok(found) => hits.extend(found),
-            Err(Stop::Unanswered) => return Err(Stop::Unanswered),
-            Err(_) => {}
+        if let Ok(found) = people_in(api, reader, view, book, q).await {
+            hits.extend(found);
         }
     }
     hits.sort_by_key(|h| Reverse(h.mentions));

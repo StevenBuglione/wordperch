@@ -99,7 +99,7 @@ pub(super) async fn accounts(api: &Arc<Api>) -> Result<Arc<Accounts>, Stop> {
     Ok(Arc::clone(held))
 }
 
-/// Answers an account route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers an account route.
 pub(super) async fn serve(
     api: &Arc<Api>,
     request: axum::extract::Request,
@@ -117,7 +117,7 @@ pub(super) async fn serve(
         Route::Redeem(provider) => redeem(api, &mut call, &provider).await,
         Route::Disconnect(provider) => disconnect(api, &call.parts, &provider).await,
     };
-    finish(call, Private::After, result)
+    Ok(finish(Private::After, result))
 }
 
 fn surface(parts: &Parts) -> Surface {

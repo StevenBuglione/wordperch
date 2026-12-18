@@ -56,11 +56,10 @@ pub(super) async fn owner_session(api: &Arc<Api>, token: Option<String>) -> Resu
     }
 }
 
-/// Kotlin's `reader()` on the key routes: the reader the cookie signs in (a reader's key in it acts as its reader),
-/// or `None` when whether a library is served couldn't be learned (never now: `Api::library_served` is always `Some`).
-async fn signed_in_reader(api: &Arc<Api>, token: Option<String>) -> Option<Result<String, Response>> {
-    if !api.library_served().await? {
-        return Some(Err(failure(&Error::Failure("reader_unavailable"))));
+/// Kotlin's `reader()` on the key routes: the reader the cookie signs in (a reader's key in it acts as its reader).
+async fn signed_in_reader(api: &Arc<Api>, token: Option<String>) -> Result<String, Response> {
+    if !api.serves_library().await {
+        return Err(failure(&Error::Failure("reader_unavailable")));
     }
     let principal = api
         .db(move |store| {
@@ -81,7 +80,7 @@ async fn signed_in_reader(api: &Arc<Api>, token: Option<String>) -> Option<Resul
             Ok(grant.id)
         })
         .await;
-    Some(principal.map_err(|e| failure(&e)))
+    principal.map_err(|e| failure(&e))
 }
 
 async fn input(request: Request) -> Result<keys::Input, Response> {
@@ -142,33 +141,31 @@ pub(super) async fn admin_revoke(api: &Arc<Api>, request: Request, id: String) -
 }
 
 /// `POST /api/v2/me/keys`.
-pub(super) async fn reader_create(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
+pub(super) async fn reader_create(api: &Arc<Api>, request: Request) -> Response {
     if !api.trusted(origin(&request)) {
-        return Ok(error(StatusCode::FORBIDDEN, "untrusted_origin"));
+        return error(StatusCode::FORBIDDEN, "untrusted_origin");
     }
     let principal = match signed_in_reader(api, reader_token(&request)).await {
-        None => return Err(request),
-        Some(Err(refused)) => return Ok(refused),
-        Some(Ok(principal)) => principal,
+        Err(refused) => return refused,
+        Ok(principal) => principal,
     };
-    Ok(match input(request).await {
+    match input(request).await {
         Ok(input) => create(api, Some(principal), input).await,
         Err(refused) => refused,
-    })
+    }
 }
 
 /// `DELETE /api/v2/me/keys/{id}`.
-pub(super) async fn reader_revoke(api: &Arc<Api>, request: Request, id: String) -> Result<Response, Request> {
+pub(super) async fn reader_revoke(api: &Arc<Api>, request: Request, id: String) -> Response {
     if !api.trusted(origin(&request)) {
-        return Ok(error(StatusCode::FORBIDDEN, "untrusted_origin"));
+        return error(StatusCode::FORBIDDEN, "untrusted_origin");
     }
     let principal = match signed_in_reader(api, reader_token(&request)).await {
-        None => return Err(request),
-        Some(Err(refused)) => return Ok(refused),
-        Some(Ok(principal)) => principal,
+        Err(refused) => return refused,
+        Ok(principal) => principal,
     };
     if let Err(refused) = key_id(&id) {
-        return Ok(refused);
+        return refused;
     }
-    Ok(revoke(api, Some(principal), id).await)
+    revoke(api, Some(principal), id).await
 }

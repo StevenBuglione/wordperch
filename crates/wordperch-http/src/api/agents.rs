@@ -98,7 +98,7 @@ pub(super) fn start(api: &Arc<Api>) {
     });
 }
 
-/// Answers an agent runtime route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
+/// Answers an agent runtime route.
 pub(super) async fn serve(
     api: &Arc<Api>,
     request: axum::extract::Request,
@@ -119,7 +119,7 @@ pub(super) async fn serve(
         })
     }
     .await;
-    finish(call, Private::After, result)
+    Ok(finish(Private::After, result))
 }
 
 /// The host Kotlin reported when it ran no agents, for a server whose own host's settings are refused. A mistyped

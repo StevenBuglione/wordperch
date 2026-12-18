@@ -538,4 +538,4 @@ pub(crate) fn publish_imported(
     publish(db, scope, editor, &new, now)
 }
 
-pub use crate::bundle::{Imported, Summary, import};
+pub use crate::bundle::{Summary, import};
