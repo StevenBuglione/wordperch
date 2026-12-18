@@ -258,11 +258,51 @@
           '';
           meta.mainProgram = "wordperch";
         });
+
+      # The server's container image (#270, M10 decision D10): the package above as the service user 10001 with its
+      # state, assets and secrets folders, the CA bundle, the time zones and a small shell for operators' commands,
+      # laid out as deploy/Dockerfile's image was. The web reader goes in /opt/wordperch/web from
+      # `tools/dev/flutter-reader`, which Nix doesn't build. `kotlinChild` adds the JDK the Kotlin server needs as the
+      # Rust server's child until slice S8 removes it; tests/integration/server_image.py adds that server and the
+      # reader to it for the restore and container checks.
+      image = pkgs: { kotlinChild ? false }: pkgs.dockerTools.buildLayeredImage {
+        name = if kotlinChild then "wordperch-kotlin-child" else "wordperch";
+        contents = [ (server pkgs) pkgs.busybox pkgs.cacert ]
+          ++ pkgs.lib.optionals kotlinChild [ pkgs.jdk17_headless ];
+        fakeRootCommands = ''
+          mkdir -p etc tmp var/lib/wordperch/state var/lib/wordperch/assets var/lib/wordperch/secrets opt/wordperch
+          echo 'root:x:0:0:root:/root:/bin/sh' > etc/passwd
+          echo 'wordperch:x:10001:10001:WordPerch:/var/lib/wordperch:/bin/sh' >> etc/passwd
+          printf 'root:x:0:\nwordperch:x:10001:\n' > etc/group
+          chmod 1777 tmp
+          chown 10001:10001 var/lib/wordperch/state var/lib/wordperch/assets var/lib/wordperch/secrets
+          chmod 0700 var/lib/wordperch/state var/lib/wordperch/assets var/lib/wordperch/secrets
+        '';
+        enableFakechroot = false;
+        config = {
+          User = "10001:10001";
+          Cmd = [ "wordperch" ];
+          ExposedPorts."8785/tcp" = { };
+          Env = [
+            "PATH=/bin"
+            "SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt"
+            "TZDIR=${pkgs.tzdata}/share/zoneinfo"
+            "WORDPERCH_STATE_DIR=/var/lib/wordperch/state"
+            "WORDPERCH_ASSETS_DIR=/var/lib/wordperch/assets"
+            "WORDPERCH_WEB_DIR=/opt/wordperch/web"
+            "WORDPERCH_BIND_ADDRESS=0.0.0.0"
+            "WORDPERCH_PORT=8785"
+          ] ++ pkgs.lib.optionals kotlinChild [ "JAVA_HOME=${pkgs.jdk17_headless}/lib/openjdk" ];
+        };
+      };
     in
     {
       packages = forAllSystems (pkgs: rec {
         wordperch-server = server pkgs;
         wordperch-agent-helpers = agentHelpers pkgs;
+        wordperch-image = image pkgs { };
+        # Only for tests until M10 slice S8: the image above with a JDK for the Kotlin child.
+        wordperch-image-kotlin-child = image pkgs { kotlinChild = true; };
         # Plain nixpkgs, without this flake's overlays: its rustc and LLD are the ones the fixtures were always built with.
         plugin-fixtures = pluginFixtures nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
         plugin-kit-templates = pluginKitTemplates nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};

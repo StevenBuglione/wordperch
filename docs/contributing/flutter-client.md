@@ -29,6 +29,8 @@ docker build -f deploy/Dockerfile --iidfile "$image_id" .
 python3 tests/integration/flutter_container.py "$(cat "$image_id")"
 ```
 
+`python3 -I tests/integration/server_image.py` builds the same layout offline from the Nix image (`nix build .#wordperch-image-kotlin-child`), the checkout's Kotlin build and the Flutter reader, and prints a local tag to pass instead. It runs the Rust server unless `--kind kotlin` or `WORDPERCH_TEST_SERVER=kotlin` says otherwise.
+
 The check verifies the files in the image, opens the owner setup page under `/private/reader/`, tests offline install assets and restarts the container with a synthetic owner. It removes its container and volumes and leaves the local image for inspection. The existing `tools/verify install` scenarios also check the Flutter loader and CanvasKit renderer. The [development install](../../deploy/README.md) remains separate from the household rollout.
 
 ## Disposable stock library

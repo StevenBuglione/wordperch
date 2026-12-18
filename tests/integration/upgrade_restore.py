@@ -1,4 +1,12 @@
-"""Exercise an installed SQLite migration and isolated rollback using two supplied images."""
+"""Exercise an installed SQLite migration and isolated rollback using two supplied images.
+
+    python3 tests/integration/upgrade_restore.py <previous-image> <candidate-image>
+    python3 tests/integration/upgrade_restore.py --build
+
+--build makes both with tests/integration/server_image.py and removes them afterwards (#270, M10 slice S7): the
+previous image is the Kotlin server alone, built from the commit before the newest migration, and the candidate is
+this checkout's server WORDPERCH_TEST_SERVER names (Rust by default), which must migrate the older database itself.
+"""
 import json
 from pathlib import Path
 import socket
@@ -103,7 +111,27 @@ def docker(*args):
     return subprocess.check_output(['docker', *args], text=True, timeout=90).strip()
 
 
+def built():
+    """Builds the previous and candidate images, runs the check on them and removes them."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import server_image  # noqa: E402
+    migrations = server_image.ROOT / 'services/server/src/main/resources/db/migration'
+    newest = subprocess.check_output(['git', 'log', '-1', '--format=%H', '--', migrations], cwd=server_image.ROOT,
+                                     text=True).strip()
+    images = []
+    try:
+        images.append(server_image.build('kotlin', revision=newest + '^'))
+        images.append(server_image.build())
+        main(*images)
+    finally:
+        for image in images:
+            docker('image', 'rm', image)
+
+
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
-        raise SystemExit('Usage: upgrade_restore.py <previous-image> <candidate-image>')
-    main(*sys.argv[1:])
+    if sys.argv[1:] == ['--build']:
+        built()
+    elif len(sys.argv) != 3:
+        raise SystemExit('Usage: upgrade_restore.py <previous-image> <candidate-image> | --build')
+    else:
+        main(*sys.argv[1:])
