@@ -353,6 +353,11 @@ def tv(options):
         shell("input", "keyevent", "WAKEUP")
         time.sleep(4)
     standby = False
+    if focused(APP + "/") and "mWakefulness=Asleep" in shell("dumpsys", "power"):
+        # The TV went to sleep with the Preview still in front, so nothing is drawn until it wakes.
+        assert no_playback(shell)
+        shell("input", "keyevent", "WAKEUP")
+        time.sleep(4)
     if not focused(APP + "/"):
         standby = idle_launcher(shell, True)
         if standby:
