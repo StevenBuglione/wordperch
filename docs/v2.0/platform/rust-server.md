@@ -1196,6 +1196,22 @@ No route moves in slice 0. It settles the toolchain (R3, R4) and gives the later
   | `./tools/verify fixture-parity` | Pass |
   | `tools/dev/rust-gate check` | Pass: format, boundaries, contract, Dart client, clippy, 530 tests, doctests, dependencies, guest dependencies, workspace-hack |
 
+#### The upload contract (slice 7a)
+
+The contract now describes the one planned wire change: `adminInstallPlugin` (`POST /api/v2/admin/plugins`) takes a WebAssembly package. No route moves, and Kotlin still serves the upload until the cut-over.
+
+- **Request media types:** `application/wasm` and `application/octet-stream`. `application/java-archive` is no longer declared (D5): `ContractCoverageTest` compares only routes and response schemas, and the conformance judge checks only replies, so neither needs it for Kotlin's window.
+- **Refusals in the description:** a JAR sent by an older client (the frozen Kotlin client or an old Flutter build) gets 422 `invalid_plugin` with a reason (R9), and any other media type gets 415 `expected_plugin_package`. The 422 reply's text names both cases. The 64 MiB limit and its 413 are unchanged.
+- **Kotlin's window:** Kotlin keeps accepting only `application/java-archive` and `application/octet-stream` and answers 415 `expected_plugin_jar` otherwise. Until the cut-over, a client sending `application/wasm` to Kotlin is refused with 415 (Preview only). The Flutter admin screen still sends JARs; slice 7b changes it.
+- **Generated code:** the Dart client is unchanged. The generator writes neither request media types nor descriptions, and the hand-written transport in `api.dart` sets the upload's content type.
+
+  | Check | Result |
+  | --- | --- |
+  | `cargo xtask contract --check`, `cargo xtask dart --check` | Pass |
+  | `ContractCoverageTest` | 3 tests pass |
+  | `tools/dev/flutter-review check` | Pass: format, analysis, 1,790 tests |
+  | `tools/dev/rust-gate check` | Pass: format, boundaries, contract, Dart client, clippy, 530 tests, doctests, dependencies, guest dependencies, workspace-hack |
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |

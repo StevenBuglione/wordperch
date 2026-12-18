@@ -1883,14 +1883,16 @@ pub(super) const PATHS: &[PathItem] = &[
                 method: Method::Post,
                 id: "adminInstallPlugin",
                 summary: None,
-                description: Some("Installs a plugin JAR, which waits for the owner to approve its permissions."),
+                description: Some(
+                    "Installs a signed or unsigned WebAssembly plugin package (one component file, 64 MiB at most), which waits for the owner to approve its permissions. Java plugins no longer run: a JAR, as an older client sends it, is refused with 422 `invalid_plugin`, and any other media type with 415 `expected_plugin_package` (#269).",
+                ),
                 public: false,
                 parameters: &[],
                 body: Some(Body {
                     required: true,
                     content: &[
                         Media {
-                            media_type: "application/java-archive",
+                            media_type: "application/wasm",
                             schema: Schema::Json(r#"{"type": "string", "format": "binary"}"#),
                         },
                         Media {
@@ -1910,7 +1912,7 @@ pub(super) const PATHS: &[PathItem] = &[
                     ),
                     reply(
                         "422",
-                        "Not a valid plugin",
+                        "Not a valid plugin package, or a Java plugin (`invalid_plugin`)",
                         &[Media {
                             media_type: "application/json",
                             schema: Schema::of::<t::PluginProblem>(),
