@@ -22,15 +22,8 @@ android {
         versionName = flutter.versionName
     }
 
-    // Only the debug preview contains the existing platform account runtime.
-    val repo = providers.gradleProperty("wordperchRoot").orNull?.let(::file)
-        ?: rootDir.resolve("../../..")
-    sourceSets.named("debug") {
-        for (source in listOf("accounts/src/main", "accounts/src/android",
-            "intelligence/src/binding", "core/src/commonMain")) {
-            java.srcDir(repo.resolve("shared/$source/kotlin"))
-        }
-    }
+    // Only the debug preview contains the platform account runtime (src/debug/kotlin).
+    // Release and profile builds get the empty stand-in instead.
     sourceSets.matching { it.name == "release" || it.name == "profile" }.configureEach {
         java.srcDir("src/noPreview/java")
     }

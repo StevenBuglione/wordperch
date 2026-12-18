@@ -11,7 +11,7 @@ enum Priority {
 
 typedef Advice = ({ReadingModel model, int useful, int cold, int warm});
 
-/// Same reviewed Explain pack as shared/core/study/ModelReview.kt. Comparing
+/// Same reviewed Explain pack as the Android host's study/ModelReview.kt. Comparing
 /// unlike cohorts, stale models or ambiguous scores would mislead the reader.
 Map<Priority, Advice> suggestions(ModelSettings state) {
   final rows = state.reviews.where((r) => r.task == 'explain').toList();

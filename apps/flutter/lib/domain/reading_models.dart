@@ -13,7 +13,7 @@ final freeModelId = RegExp(
   r'^[a-zA-Z0-9][a-zA-Z0-9_.-]*/[a-zA-Z0-9][a-zA-Z0-9_.-]*:free$',
 );
 
-/// Mirrors shared/core study/providers/Capabilities.kt. A familiar label or
+/// Mirrors the Android host's study/providers/Capabilities.kt. A familiar label or
 /// task alone never makes a personal account eligible for Automatic.
 class ReadingModel {
   ReadingModel(wire.ModelOption v)

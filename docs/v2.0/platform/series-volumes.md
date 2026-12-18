@@ -14,7 +14,7 @@
 
 ## Where missing volumes come from
 
-[`SeriesVolumes`](../../../shared/core/src/commonMain/kotlin/wordperch/reader/SeriesVolumes.kt) in `shared/core` decides, so the server and every client agree. It reads only what the library already has:
+[`SeriesVolumes`](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/shared/core/src/commonMain/kotlin/wordperch/reader/SeriesVolumes.kt) in `shared/core` decides, so the server and every client agree. It reads only what the library already has:
 
 1. **The series' own numbering.** Every whole number from 1 up to the highest volume owned that no owned book carries. A fractional volume (2.5) counts as owned but never implies another fraction is missing. Volume 0, a prologue, is never asked for.
 2. **The series' expected count.** Library providers may now report `SeriesMetadata.totalCount`. Kavita fills it from ComicInfo's `Count` ([library contract](../../../contracts/library/v1.openapi.json)). Volumes after the last one owned, up to that count, are missing too. The server reads it when a reader opens the series, with the reader's own key, and waits at most 2.5 seconds. It keeps the count on `catalog_series` (V76) and reads it again once the series changes or a week has passed. A slow or failed read keeps the last count known, and the page still opens. Only this server's own library is asked, so a series from another connected library uses its numbering alone.
