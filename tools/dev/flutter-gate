@@ -3,16 +3,19 @@
 # a reused builder directory may still contain files from an older revision.
 #
 # Independent checks run side by side, each in its own lane with its own log:
-#   kotlin   the server distribution first, then Gradle `check` (test classes over 8 JVMs)
 #   rust     the binaries the comparison runs first, then tools/dev/rust-gate's checks
 #   ship     the Rust server that ships (stable LLVM, fat LTO), the slowest single build
 #   flutter  Flutter review checks, then the Android app (both work in apps/flutter)
 #   reader   the web reader (built from its own staged copy of the app)
-#   compare  the Kotlin-vs-Rust comparison: it starts as soon as the server distribution, the comparison's binaries
-#            and the reader exist, while Gradle's tests and the shipping build are still running
+#   compare  the conformance suite on two Rust servers, compared (tools/dev/rust-gate conformance-run): it starts as
+#            soon as the comparison's binaries and the reader exist, while the Rust checks and the shipping build run
+# The Kotlin server and its lane were retired in M10 (#270); tools/dev/rust-gate compare-kotlin compares Rust with the
+# archived build on demand.
 # Each lane's log is printed whole once every lane has finished, in that order, so the main gate's log reads as before.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+# main-gate retries with -Pkotlin.incremental=false after an incremental Kotlin failure. Only Gradle read it, and no
+# lane runs the root Gradle build any more, so it is accepted and has no effect.
 if (( $# > 1 )) || [[ $# == 1 && $1 != -Pkotlin.incremental=false ]]; then
   echo "usage: tools/dev/flutter-gate [-Pkotlin.incremental=false]" >&2
   exit 2
@@ -46,9 +49,7 @@ lane() {
 
 # A lane marks a stage done with a file the comparison lane waits for.
 mark() { printf 'touch %q' "$work/$1.ready"; }
-lanes=(kotlin rust ship flutter reader compare)
-lane kotlin "tools/dev/gradlew --no-daemon :services:server:distZip $*" "$(mark distribution)" \
-  "tools/dev/gradlew --no-daemon --continue check :services:server:distZip -Pwordperch.test.forks=8 $*"
+lanes=(rust ship flutter reader compare)
 lane rust "tools/dev/rust-gate conformance-build" "$(mark binaries)" "tools/dev/rust-gate check"
 lane ship "tools/dev/rust-gate ship"
 lane flutter "tools/dev/flutter-review check" "tools/dev/flutter-native android"
@@ -63,7 +64,7 @@ await() {
 }
 export work
 export -f await
-lane compare "await distribution kotlin && await binaries rust && await reader reader" "tools/dev/rust-gate conformance-run"
+lane compare "await binaries rust && await reader reader" "tools/dev/rust-gate conformance-run"
 wait
 
 failed=()
@@ -71,7 +72,6 @@ for name in "${lanes[@]}"; do
   cat "$work/$name.log"
   [[ $(cat "$work/$name.status" 2>/dev/null) == 0 ]] || failed+=("$name")
 done
-grep -q '^BUILD SUCCESSFUL' "$work/kotlin.log" || [[ " ${failed[*]} " == *" kotlin "* ]] || failed+=(kotlin)
 printf '== flutter-gate: parallel lanes took %ss\n' $((SECONDS - started))
 if (( ${#failed[@]} )); then
   echo "flutter-gate: failed lanes: ${failed[*]}" >&2

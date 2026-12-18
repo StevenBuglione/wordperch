@@ -5,9 +5,10 @@
 #   tools/dev/rust-gate
 #   tools/dev/rust-gate check         # everything but the shipping build, for task lanes before they hand over
 #   tools/dev/rust-gate ship          # only the shipping build
-#   tools/dev/rust-gate conformance   # the conformance suite (after the server package and reader are built)
+#   tools/dev/rust-gate conformance   # the conformance suite on two Rust servers, compared (after the reader is built)
 #   tools/dev/rust-gate conformance-build   # only build what the conformance suite runs
 #   tools/dev/rust-gate conformance-run     # only run it, on binaries conformance-build made
+#   tools/dev/rust-gate compare-kotlin      # on demand: Rust against the archived Kotlin server (not in the gate)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 # Builders whose Nix daemon can't download use the rustup install from `tools/dev/builder-setup --rust`.
@@ -61,14 +62,26 @@ if [[ ${1:-} == conformance-build ]]; then
   exit 0
 fi
 if [[ ${1:-} == conformance || ${1:-} == conformance-run ]]; then
-  # The suite and comparison runner, built with the shipping toolchain, against disposable servers: the Kotlin server
-  # alone and behind the Rust front door, on copies of one install, must answer and write alike.
+  # The suite and comparison runner, built with the shipping toolchain, against disposable servers: two Rust servers on
+  # copies of one install (and two on a fresh one) must answer and write alike, which catches nondeterminism. Every
+  # reply is also judged against the contract.
   # The content helper sits next to the server, as the server package installs it: PDFs and comics need it.
   # `conformance-run` uses binaries `conformance-build` already made (flutter-gate's comparison lane).
   [[ $1 == conformance-run ]] || gate_build
   step conformance
   WORDPERCH_CONFORMANCE=$CARGO_TARGET_DIR/gate/wordperch-conformance WORDPERCH_RUST_SERVER=$CARGO_TARGET_DIR/gate/wordperch \
-    exec python3 tests/integration/conformance.py --compare kotlin,rust --oidc
+    exec python3 tests/integration/conformance.py --compare rust,rust --oidc
+fi
+if [[ ${1:-} == compare-kotlin ]]; then
+  # The Kotlin-vs-Rust comparison the gate ran until the Kotlin server was retired (#270, M10 S9), against the archived
+  # Kotlin server (tests/integration/kotlin_server_archive.py builds it once), for later behaviour questions. The
+  # archived server needs a JDK 17.
+  gate_build
+  step compare-kotlin
+  java=()
+  command -v java >/dev/null || java=(nix shell nixpkgs#jdk17 -c)
+  WORDPERCH_CONFORMANCE=$CARGO_TARGET_DIR/gate/wordperch-conformance WORDPERCH_RUST_SERVER=$CARGO_TARGET_DIR/gate/wordperch \
+    exec "${java[@]}" python3 tests/integration/conformance.py --compare kotlin,rust --oidc
 fi
 step format;        cargo fmt --all --check
 step boundaries;    cargo xtask deps-check

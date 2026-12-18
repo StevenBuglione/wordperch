@@ -108,7 +108,7 @@ fi
         self.assertEqual([sorted(steps[:len(run)]), sorted(steps[len(run):])], [run, run])
 
     def test_failed_or_missing_client_checks_cannot_reuse_gradle_success(self):
-        for failure in ("truncated", "gradle-empty", "review", "reader", "native",
+        for failure in ("truncated", "rust-check", "rust-conformance-run", "review", "reader", "native",
                         "missing-reader", "missing-native"):
             with self.subTest(failure=failure):
                 self.verify(failure, "FAIL")

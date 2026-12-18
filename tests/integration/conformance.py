@@ -1,8 +1,8 @@
 """Run WordPerch's language-neutral conformance suite against disposable servers (#262).
 
     python3 tests/integration/conformance.py                         # the suite against Rust
-    python3 tests/integration/conformance.py --server kotlin         # ... against Kotlin, until M10 slice S9
-    python3 tests/integration/conformance.py --compare kotlin,rust   # both, compared reply by reply and row by row
+    python3 tests/integration/conformance.py --compare rust,rust     # two Rust servers, reply by reply and row by row
+    python3 tests/integration/conformance.py --compare kotlin,rust   # the archived Kotlin server against Rust
     python3 tests/integration/conformance.py --oidc                  # also sign in through an OpenID Connect stand-in
     python3 tests/integration/conformance.py --load 30 --workers 8   # performance numbers, as JSON
 
@@ -10,8 +10,10 @@ The servers run with reader admission closed, as a household does (--reader-admi
 
 It starts the servers with tests/integration/serve.py (synthetic library, Kavita stand-in, no real account), runs
 crates/wordperch-conformance against them and stops them. The suite only speaks HTTP; the comparison also reads
-the two copies' databases. The main gate runs `--compare kotlin,kotlin` through `tools/dev/rust-gate conformance`,
-which proves the suite and the comparison are stable before the Rust server is compared with Kotlin.
+the two copies' databases. The main gate runs `--compare rust,rust --oidc` through `tools/dev/rust-gate conformance`,
+with a fresh pair beside it, which proves the suite and the comparison are stable and the server deterministic. `kotlin`
+is the archived Kotlin server (kotlin_server_archive.py builds it once; it needs a JDK 17); `tools/dev/rust-gate
+compare-kotlin` runs `--compare kotlin,rust --oidc` against it on demand, for behaviour questions.
 
 WORDPERCH_CONFORMANCE names a built conformance binary; otherwise it is built with tools/dev/cargo.
 """
@@ -38,7 +40,7 @@ def conformance():
 def main():
     parser = ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--server", choices=KINDS, default=os.environ.get("WORDPERCH_TEST_SERVER") or "rust")
-    parser.add_argument("--compare", help="two kinds to compare, for example kotlin,rust")
+    parser.add_argument("--compare", help="two kinds to compare, for example rust,rust or kotlin,rust")
     parser.add_argument("--load", type=int, metavar="SECONDS", help="measure the server under load instead")
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--oidc", action="store_true", help="add the OpenID Connect stand-in and its scenarios")
