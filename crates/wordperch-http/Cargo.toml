@@ -46,6 +46,8 @@ wordperch-library-protocol = { path = "../wordperch-library-protocol" }
 wordperch-mcp = { path = "../wordperch-mcp" }
 wordperch-notify = { path = "../wordperch-notify" }
 wordperch-opds = { path = "../wordperch-opds" }
+# The WebAssembly plugin host, built only while the front door runs plugins (M9, #269).
+wordperch-plugins = { path = "../wordperch-plugins" }
 wordperch-reading = { path = "../wordperch-reading" }
 wordperch-store = { path = "../wordperch-store" }
 wordperch-study = { path = "../wordperch-study" }

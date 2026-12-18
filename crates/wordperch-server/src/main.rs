@@ -109,6 +109,7 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
     let identity = wordperch_accounts::identity::Environment::read(&raw, &origins, public, &base, local)
         .map_err(anyhow::Error::msg)
         .context("the identity provider's settings")?;
+    let plugins = plugins_folder(var("WORDPERCH_PLUGINS_DIR"), &state);
     let backups = match var("WORDPERCH_BACKUP_DIR") {
         Some(dir) => std::path::absolute(dir)?,
         None => state.join("backups"),
@@ -145,16 +146,45 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
             comparisons: var("WORDPERCH_MODEL_COMPARISON").as_deref() == Some("true"),
         },
         ai: wordperch_http::AiOptions::read(&raw),
+        plugins: wordperch_http::api::Plugins {
+            // Off until the plugin cut-over (M9 slice 10).
+            rust: match var("WORDPERCH_RUST_PLUGINS").as_deref() {
+                Some("on") => true,
+                None | Some("off") => false,
+                Some(_) => bail!("WORDPERCH_RUST_PLUGINS must be on or off"),
+            },
+            folder: plugins,
+        },
     })
+}
+
+/// Kotlin's `Path(WORDPERCH_PLUGINS_DIR ?: <state>/plugins).toAbsolutePath().normalize()`.
+fn plugins_folder(set: Option<String>, state: &std::path::Path) -> PathBuf {
+    use std::path::Component;
+    let folder = set.map_or_else(|| state.join("plugins"), PathBuf::from);
+    let folder = std::path::absolute(&folder).unwrap_or(folder);
+    let mut out = PathBuf::new();
+    for part in folder.components() {
+        match part {
+            Component::ParentDir => {
+                out.pop();
+            }
+            Component::CurDir => {}
+            other => out.push(other),
+        }
+    }
+    out
 }
 
 /// `WORDPERCH_KOTLIN_OFF` for the Kotlin child: what the environment already switches off, plus the runners Rust runs
 /// instead while it answers its routes: providers' sessions, the active library's catalogue syncs, recording the
 /// covers readers open on the sign-in wall (N5-1: the front door records every cover either server serves), preparing
 /// books and drawing their pages, backup jobs, the push round, and automations' sends to webhooks, Readwise and
-/// Markdown folders (plugin hooks stay Kotlin's). While Rust runs Intelligence (`intelligence`), every model and agent
-/// run, the start-up AI task sweep and device-code refreshes are Rust's too.
-fn kotlin_off(set: &str, rust_routes: bool, intelligence: bool) -> Option<String> {
+/// Markdown folders (Kotlin's round then sends only to plugin hooks). While Rust runs Intelligence (`intelligence`), every model and agent
+/// run, the start-up AI task sweep and device-code refreshes are Rust's too. While it runs plugins (`plugins`), the
+/// plugin host and the whole automation round are (`plugins`, `automations`): only one host may run a plugin, and only
+/// one round may send to its hooks.
+fn kotlin_off(set: &str, rust_routes: bool, intelligence: bool, plugins: bool) -> Option<String> {
     let mut names: Vec<&str> = set.split(',').map(str::trim).filter(|n| !n.is_empty()).collect();
     for runner in [
         "provider-sessions",
@@ -172,6 +202,11 @@ fn kotlin_off(set: &str, rust_routes: bool, intelligence: bool) -> Option<String
     }
     for runner in ["ai-sweep", "device-code", "intelligence-runs"] {
         if intelligence && !names.contains(&runner) {
+            names.push(runner);
+        }
+    }
+    for runner in ["automations", "plugins"] {
+        if rust_routes && plugins && !names.contains(&runner) {
             names.push(runner);
         }
     }
@@ -213,6 +248,7 @@ async fn serve(mut settings: Settings) -> anyhow::Result<()> {
     // Running Intelligence, the front door sweeps the AI tasks and containers the last start left, and starts its
     // agent host, before Kotlin starts, which then runs no model or agent (`intelligence-runs`, #268).
     let intelligence = settings.api.as_ref().is_some_and(ApiConfig::runs_intelligence);
+    let plugins = settings.api.as_ref().is_some_and(ApiConfig::runs_plugins);
     let startup = match &settings.api {
         Some(api) => wordperch_http::api::Startup::before_kotlin(api).await,
         None => wordperch_http::api::Startup::default(),
@@ -240,6 +276,7 @@ async fn serve(mut settings: Settings) -> anyhow::Result<()> {
             &std::env::var("WORDPERCH_KOTLIN_OFF").unwrap_or_default(),
             settings.api.is_some(),
             intelligence,
+            plugins,
         ),
     };
     let (ready_tx, ready) = watch::channel(false);
@@ -328,6 +365,7 @@ mod tests {
             automation: wordperch_http::AutomationOptions::read(&|_| None),
             intelligence: wordperch_http::api::Intelligence::default(),
             ai: wordperch_http::AiOptions::default(),
+            plugins: wordperch_http::api::Plugins::default(),
         });
         let boot = share_boot(&mut api).unwrap();
         assert_eq!(api.unwrap().boot, boot);
@@ -345,16 +383,43 @@ mod tests {
     fn kotlin_runs_no_intelligence_while_rust_does() {
         let routes = "provider-sessions,catalog-sync-runs,sign-in-wall,originals,pdf-pages-runs,backup-runs,push,\
                       automation-sends";
-        assert_eq!(kotlin_off("", true, false).as_deref(), Some(routes));
+        assert_eq!(kotlin_off("", true, false, false).as_deref(), Some(routes));
         assert_eq!(
-            kotlin_off("", true, true),
+            kotlin_off("", true, true, false),
             Some(format!("{routes},ai-sweep,device-code,intelligence-runs"))
         );
         assert_eq!(
-            kotlin_off("jobs, intelligence-runs", true, true),
+            kotlin_off("jobs, intelligence-runs", true, true, false),
             Some(format!("jobs,intelligence-runs,{routes},ai-sweep,device-code"))
         );
-        assert_eq!(kotlin_off("", false, false), None);
-        assert_eq!(kotlin_off("jobs", false, false).as_deref(), Some("jobs"));
+        assert_eq!(kotlin_off("", false, false, false), None);
+        assert_eq!(kotlin_off("jobs", false, false, false).as_deref(), Some("jobs"));
+    }
+
+    /// Running plugins, the Kotlin child builds no plugin host and runs no automation round (D6: `automation-sends`
+    /// stays beside `automations`); with every route Kotlin's, it keeps both.
+    #[test]
+    fn kotlin_runs_no_plugin_while_rust_does() {
+        let routes = "provider-sessions,catalog-sync-runs,sign-in-wall,originals,pdf-pages-runs,backup-runs,push,\
+                      automation-sends";
+        assert_eq!(
+            kotlin_off("", true, false, true),
+            Some(format!("{routes},automations,plugins"))
+        );
+        assert_eq!(
+            kotlin_off("automations", true, false, true),
+            Some(format!("automations,{routes},plugins"))
+        );
+        assert_eq!(kotlin_off("", false, false, true), None);
+    }
+
+    #[test]
+    fn the_plugins_folder_is_read_as_kotlin_reads_it() {
+        let state = std::path::absolute("state").unwrap();
+        assert_eq!(plugins_folder(None, &state), state.join("plugins"));
+        assert_eq!(
+            plugins_folder(Some("/srv/wordperch/./x/../plugins".into()), &state),
+            PathBuf::from("/srv/wordperch/plugins")
+        );
     }
 }

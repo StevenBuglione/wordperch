@@ -42,6 +42,7 @@ mod metadata;
 mod oidc;
 mod opds;
 mod owner;
+mod plugins;
 mod prepare;
 mod push;
 mod reading;
@@ -109,6 +110,8 @@ pub struct ApiConfig {
     pub ai: wordperch_intelligence::settings::AiOptions,
     /// Whether Rust answers Intelligence's model routes, and what it leaves to Kotlin.
     pub intelligence: Intelligence,
+    /// Whether the front door runs plugins, and where they are (M9).
+    pub plugins: Plugins,
 }
 
 impl ApiConfig {
@@ -117,6 +120,22 @@ impl ApiConfig {
     pub fn runs_intelligence(&self) -> bool {
         self.intelligence.rust && !self.local_model
     }
+
+    /// Whether the front door runs the WebAssembly plugin host and delivers readers' automations to its hooks
+    /// (`WORDPERCH_RUST_PLUGINS`). The Kotlin child then runs no plugin and no automation round.
+    pub fn runs_plugins(&self) -> bool {
+        self.plugins.rust
+    }
+}
+
+/// The plugin host's switch and folder (M9).
+#[derive(Debug, Clone, Default)]
+pub struct Plugins {
+    /// `WORDPERCH_RUST_PLUGINS=on`: the front door builds the WebAssembly plugin host and sends readers' automations
+    /// to its hooks; off (the default until the cut-over) leaves plugins and their hooks to Kotlin.
+    pub rust: bool,
+    /// `WORDPERCH_PLUGINS_DIR`, else `plugins` in the state folder, as Kotlin reads it.
+    pub folder: PathBuf,
 }
 
 /// Intelligence's switches (M8).
@@ -204,6 +223,8 @@ pub struct Api {
     open_router: ai::OpenRouterModels,
     /// Study's prepared tickets and drafts in this process (M8 slice 7b).
     study: study_ops::State,
+    /// The WebAssembly plugin host, while the front door runs plugins (M9).
+    plugins: plugins::Held,
 }
 
 /// Which of Rust's routes a request names, with its path parameter.
@@ -369,6 +390,7 @@ impl Api {
             ai_accounts: ai_accounts::Held::default(),
             open_router: ai::OpenRouterModels::default(),
             study: study_ops::State::default(),
+            plugins: plugins::Held::default(),
         }
     }
 
@@ -406,6 +428,7 @@ impl Api {
         push::spawn(self);
         automations::spawn(self);
         agents::start(self);
+        plugins::start(self);
     }
 
     /// The loopback router for Kotlin's calls to the front door (`/internal/prepare`), with the secret they carry.
@@ -599,7 +622,7 @@ impl Api {
             }
             (method, local) if local.starts_with("me/push/") => Route::Push(push::route(method, local)?),
             (method, local) if local.starts_with("me/automations") => {
-                Route::Automations(automations::route(method, local)?)
+                Route::Automations(automations::route(method, local, self.config.runs_plugins())?)
             }
             (method, local) if local.starts_with("admin/jobs") || local == "jobs" || local == "display/jobs" => {
                 Route::Jobs(jobs::route(method, local)?)

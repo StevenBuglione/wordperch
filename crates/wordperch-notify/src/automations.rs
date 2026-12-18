@@ -13,7 +13,7 @@ use wordperch_domain::kotlin;
 pub const MARKDOWN: &str = "markdown";
 pub const WEBHOOK: &str = "webhook";
 pub const READWISE: &str = "readwise";
-/// A plugin's hook: delivered by Kotlin's plugin host until M9.
+/// A plugin's hook: Kotlin's plugin host delivers to it until the front door runs plugins (M9, [`crate::hooks`]).
 pub const HOOK: &str = "hook";
 
 /// Every event a reader can automate, in the order Settings lists them (`ReaderEvents.KINDS`).
@@ -160,6 +160,26 @@ pub struct Deliveries {
 pub struct TestResult {
     pub state: String,
     pub detail: Option<String>,
+}
+
+/// `AutomationTarget`: something a reader can automate on this server, whether it is available here and why not.
+/// Every field is written, as Ktor's JSON writes defaults and nulls.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Target {
+    pub target: String,
+    pub label: String,
+    pub events: Vec<String>,
+    pub available: bool,
+    pub reason: Option<String>,
+    pub plugin: Option<String>,
+    pub hook: Option<String>,
+}
+
+/// `AutomationList`: a reader's automations and what they can add.
+#[derive(Debug, Clone, Serialize)]
+pub struct List {
+    pub automations: Vec<View>,
+    pub targets: Vec<Target>,
 }
 
 /// `AutomationRecord`: an automation as delivery reads it.
@@ -346,6 +366,40 @@ pub fn built_in_events(target: &str) -> Option<&'static [&'static str]> {
     }
 }
 
+/// The targets built into the server, as `AutomationService.offered` lists them before plugin hooks: Markdown when the
+/// owner set an export folder, the others once the installation key is ready (`vault_ready`).
+pub fn built_in_targets(options: &Options, vault_ready: bool) -> Vec<Target> {
+    let target = |target: &str, label: &str, events: &[&str], available: bool, reason: Option<&str>| Target {
+        target: target.to_owned(),
+        label: label.to_owned(),
+        events: events.iter().map(|&kind| kind.to_owned()).collect(),
+        available,
+        reason: reason.filter(|_| !available).map(str::to_owned),
+        plugin: None,
+        hook: None,
+    };
+    let exports = options.export_root.is_some();
+    let vault = "The server's key store isn't ready.";
+    vec![
+        target(
+            MARKDOWN,
+            "Markdown folder",
+            &KINDS,
+            exports,
+            Some("The owner hasn't set a folder for exports on this server."),
+        ),
+        target(WEBHOOK, "Signed webhook", &KINDS, vault_ready, Some(vault)),
+        target(READWISE, "Readwise", &TEXT_EVENTS, vault_ready, Some(vault)),
+    ]
+}
+
+/// The hook target among `hooks` (the reader's offered hooks) that names `plugin` and `hook`.
+fn offered_hook<'a>(hooks: &'a [Target], plugin: Option<&str>, hook: Option<&str>) -> Option<&'a Target> {
+    hooks
+        .iter()
+        .find(|t| t.target == HOOK && t.plugin.as_deref() == plugin && t.hook.as_deref() == hook)
+}
+
 fn label(text: &str) -> Result<String> {
     let trimmed = kotlin::trim(text);
     let length = kotlin::utf16_len(trimmed);
@@ -398,9 +452,17 @@ pub fn webhook_form(url: &str, allow_private: bool) -> Result<wordperch_accounts
     Ok(uri)
 }
 
-/// `Automations.create` for a target built into the server: checks `input` and writes the automation. The caller
-/// seals a Readwise token or a webhook's new secret in the same transaction. Plugin hooks are Kotlin's.
-pub fn create(db: &Connection, principal: &str, input: &Input, options: &Options, now: i64) -> Result<Record> {
+/// `Automations.create`: checks `input` against what the server offers and writes the automation. `hooks` are the
+/// hook targets offered to the reader ([`crate::hooks::targets`]); none while Kotlin runs plugins, which then answers
+/// for hooks. The caller seals a Readwise token or a webhook's new secret in the same transaction.
+pub fn create(
+    db: &Connection,
+    principal: &str,
+    input: &Input,
+    options: &Options,
+    hooks: &[Target],
+    now: i64,
+) -> Result<Record> {
     let count: i64 = db.query_row(
         "SELECT COUNT(*) FROM automation WHERE principal_id=?",
         [principal],
@@ -409,16 +471,29 @@ pub fn create(db: &Connection, principal: &str, input: &Input, options: &Options
     if count >= MAX_PER_READER {
         return Err(Error::Failure("automation_limit"));
     }
-    let allowed = built_in_events(&input.target)
-        .filter(|_| input.plugin.is_none() && input.hook.is_none())
-        .ok_or(Error::Failure("invalid_automation"))?;
+    let offer = (input.target == HOOK)
+        .then(|| offered_hook(hooks, input.plugin.as_deref(), input.hook.as_deref()))
+        .flatten();
+    let allowed: Vec<&str> = match offer {
+        Some(offer) => offer.events.iter().map(String::as_str).collect(),
+        None => built_in_events(&input.target)
+            .filter(|_| input.plugin.is_none() && input.hook.is_none())
+            .ok_or(Error::Failure("invalid_automation"))?
+            .to_vec(),
+    };
     if input.target == MARKDOWN && options.export_root.is_none() {
         return Err(Error::Failure("automation_target_unavailable"));
     }
     let name = label(&input.label)?;
-    let kinds = chosen(&input.events, allowed)?;
+    let kinds = chosen(&input.events, &allowed)?;
     let mut settings = Map::new();
     match input.target.as_str() {
+        HOOK => {
+            // The offer's own names, in Kotlin's order: plugin, then hook.
+            let offer = offer.ok_or(Error::Failure("invalid_automation"))?;
+            settings.insert("plugin".into(), Value::String(offer.plugin.clone().unwrap_or_default()));
+            settings.insert("hook".into(), Value::String(offer.hook.clone().unwrap_or_default()));
+        }
         WEBHOOK => {
             let url = input.url.as_deref().ok_or(Error::Failure("invalid_automation"))?;
             webhook_form(url, options.allow_private)?;
@@ -484,18 +559,25 @@ pub fn readwise_token(token: Option<&str>) -> Result<String> {
     Ok(token.to_owned())
 }
 
-/// `Automations.change` for a target built into the server.
-pub fn change(db: &Connection, record: &Record, change: &Change, now: i64) -> Result<()> {
+/// `Automations.change`. A hook's events are checked against what its hook takes now when it is offered (`hooks`),
+/// else against those the automation already has.
+pub fn change(db: &Connection, record: &Record, change: &Change, hooks: &[Target], now: i64) -> Result<()> {
     let name = change
         .label
         .as_deref()
         .map_or_else(|| Ok(record.label.clone()), label)?;
     let kinds = match &change.events {
         Some(requested) => {
-            let allowed = built_in_events(&record.target).map_or_else(
-                || record.events.iter().map(String::as_str).collect::<Vec<_>>(),
-                <[&str]>::to_vec,
-            );
+            let plugin = record.config("plugin");
+            let hook = record.config("hook");
+            let offer = (record.target == HOOK)
+                .then(|| offered_hook(hooks, plugin.as_deref(), hook.as_deref()))
+                .flatten();
+            let allowed: Vec<&str> = match (offer, built_in_events(&record.target)) {
+                (Some(offer), _) => offer.events.iter().map(String::as_str).collect(),
+                (None, Some(events)) => events.to_vec(),
+                (None, None) => record.events.iter().map(String::as_str).collect(),
+            };
             chosen(requested, &allowed)?
         }
         None => record.events.clone(),
@@ -603,15 +685,16 @@ pub struct Due {
     pub attempts: i64,
 }
 
-/// The next waiting event of each automation that is due, oldest first (`AutomationService.round`), leaving plugin
-/// hooks to Kotlin.
-pub fn due(db: &Connection, now: i64, limit: i64) -> Result<Vec<Due>> {
-    let mut statement = db.prepare(
+/// The next waiting event of each automation that is due, oldest first (`AutomationService.round`). Plugin hooks are
+/// included only with `hooks` (the front door runs plugins); otherwise Kotlin's round sends those.
+pub fn due(db: &Connection, now: i64, limit: i64, hooks: bool) -> Result<Vec<Due>> {
+    let others = if hooks { "" } else { "AND a.target<>'hook'" };
+    let mut statement = db.prepare(&format!(
         "SELECT d.seq, d.automation_id, d.event_id, d.attempts FROM automation_delivery d JOIN automation a ON a.id=d.automation_id
-         WHERE d.state='pending' AND a.paused=0 AND d.next_at<=? AND a.target<>'hook'
+         WHERE d.state='pending' AND a.paused=0 AND d.next_at<=? {others}
            AND d.seq=(SELECT MIN(seq) FROM automation_delivery h WHERE h.automation_id=d.automation_id AND h.state='pending')
-         ORDER BY d.next_at, d.seq LIMIT ?",
-    )?;
+         ORDER BY d.next_at, d.seq LIMIT ?"
+    ))?;
     let rows = statement.query_map(params![now, limit], |r| {
         Ok(Due {
             seq: r.get(0)?,
@@ -734,6 +817,32 @@ mod tests {
         assert_eq!(backoff(1, Some(600), 0.0), 600);
         assert_eq!(backoff(1, Some(999_999), 0.0), 86_400);
         assert!((0.0..0.25).contains(&jitter()));
+    }
+
+    #[test]
+    fn built_in_targets_are_written_as_kotlins_list_writes_them() {
+        let none = Options::read(&|_| None);
+        let targets = serde_json::to_value(built_in_targets(&none, false)).unwrap();
+        assert_eq!(
+            targets,
+            serde_json::json!([
+                {"target": "markdown", "label": "Markdown folder", "events": KINDS, "available": false,
+                 "reason": "The owner hasn't set a folder for exports on this server.", "plugin": null, "hook": null},
+                {"target": "webhook", "label": "Signed webhook", "events": KINDS, "available": false,
+                 "reason": "The server's key store isn't ready.", "plugin": null, "hook": null},
+                {"target": "readwise", "label": "Readwise", "events": TEXT_EVENTS, "available": false,
+                 "reason": "The server's key store isn't ready.", "plugin": null, "hook": null},
+            ])
+        );
+        let exports = Options {
+            export_root: Some(PathBuf::from("/exports")),
+            ..none
+        };
+        assert!(
+            built_in_targets(&exports, true)
+                .iter()
+                .all(|t| t.available && t.reason.is_none())
+        );
     }
 
     #[test]

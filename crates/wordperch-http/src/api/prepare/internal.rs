@@ -260,6 +260,7 @@ mod tests {
             automation: crate::AutomationOptions::read(&|_| None),
             intelligence: crate::api::Intelligence::default(),
             ai: crate::AiOptions::default(),
+            plugins: crate::api::Plugins::default(),
         }
     }
 

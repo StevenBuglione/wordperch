@@ -4,8 +4,9 @@
 //! [`Host`] keeps the plugins folder and the running set in line with the owner's decisions; each running plugin has an
 //! instance per caller under fuel, deadline and memory limits ([`running`]); the imports each plugin reaches check its
 //! grants ([`imports`], [`http`]). Plugin state lives in the tables Kotlin's host writes ([`state`]), so either server
-//! reads the other's rows. Package [`signing`] and the owner's [`registry`]s (slice 3) install through the host. No
-//! route uses any of it yet (M9, #269): it is built dark.
+//! reads the other's rows. Package [`signing`] and the owner's [`registry`]s (slice 3) install through the host. The
+//! host is also the [`hooks`] seam readers' automations deliver through (slice 7c). It is built dark (M9, #269): the
+//! front door builds it only with `WORDPERCH_RUST_PLUGINS=on`, and no plugin route uses it yet.
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
@@ -13,6 +14,7 @@ use workspace_hack as _;
 pub mod bindings;
 pub mod contributions;
 pub mod engine;
+pub mod hooks;
 pub mod host;
 pub mod http;
 pub mod imports;

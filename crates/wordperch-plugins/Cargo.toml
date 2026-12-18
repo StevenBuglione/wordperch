@@ -33,6 +33,8 @@ webpki-roots.workspace = true
 wordperch-api = { path = "../wordperch-api" }
 wordperch-crypto = { path = "../wordperch-crypto" }
 wordperch-domain = { path = "../wordperch-domain" }
+# Readers' automations reach plugin hooks through its `Hooks` seam (slice 7c).
+wordperch-notify = { path = "../wordperch-notify" }
 wordperch-store = { path = "../wordperch-store" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
