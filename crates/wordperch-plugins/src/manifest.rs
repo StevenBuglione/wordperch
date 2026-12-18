@@ -1,0 +1,233 @@
+//! A plugin's manifest, `plugin.json` in the package's `wordperch-plugin` section, and the rules it must meet.
+//!
+//! Kotlin's `PluginManifest` (`plugins/api/.../Manifest.kt`) for plugin API 2.0: the same patterns, limits and problem
+//! texts, except that the API is 2.0 and a WebAssembly plugin names no `main` class. Lengths count UTF-16 units, as
+//! Kotlin's `String.length` does. Unknown keys are ignored, as Kotlin's reader ignores them.
+
+use std::sync::LazyLock;
+
+use regex::Regex;
+use serde::Deserialize;
+
+/// The plugin API this host provides: `wordperch:plugin@2.0.0`.
+pub const API_MAJOR: i32 = 2;
+/// The minor version of [`API_MAJOR`] this host provides.
+pub const API_MINOR: i32 = 0;
+
+/// The patterns, as text, so the plugin kit's schema can be checked against them. Rust's regex `\d` is Unicode, so
+/// digits are spelled `[0-9]`, which is what Java's `\d` means.
+pub const ID_PATTERN: &str = r"[a-z][a-z0-9-]{1,39}(\.[a-z][a-z0-9-]{0,39}){0,4}";
+pub const VERSION_PATTERN: &str = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?";
+pub const HOST_PATTERN: &str = r"(\*\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+";
+pub const SETTING_KEY_PATTERN: &str = "[a-z][a-zA-Z0-9_]{0,39}";
+
+/// The permissions besides `network:<host>` and `events:<kind>`.
+pub const STORAGE: &str = "storage";
+pub const LIBRARY_READ: &str = "library:read";
+pub const TEXT_READ: &str = "text:read";
+pub const NETWORK_PREFIX: &str = "network:";
+pub const EVENTS_PREFIX: &str = "events:";
+pub const KNOWN: &[&str] = &[STORAGE, LIBRARY_READ, TEXT_READ];
+
+/// The kinds of reader event a hook can take (Kotlin's `ReaderEvents.KINDS`), each needing `events:<kind>`.
+pub const EVENT_KINDS: &[&str] = &[
+    "book.finished",
+    "chapter.completed",
+    "highlight.created",
+    "note.created",
+    "quiz.completed",
+    "book.added",
+];
+
+fn whole(pattern: &str) -> Regex {
+    Regex::new(&format!("^(?:{pattern})$")).unwrap_or_else(|_| unreachable!("the patterns are valid"))
+}
+
+static ID: LazyLock<Regex> = LazyLock::new(|| whole(ID_PATTERN));
+static VERSION: LazyLock<Regex> = LazyLock::new(|| whole(VERSION_PATTERN));
+static HOST: LazyLock<Regex> = LazyLock::new(|| whole(HOST_PATTERN));
+static SETTING_KEY: LazyLock<Regex> = LazyLock::new(|| whole(SETTING_KEY_PATTERN));
+
+/// Kotlin's `String.length`: UTF-16 units.
+pub(crate) fn length(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+
+/// The manifest as a package carries it.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Manifest {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub api: i32,
+    #[serde(default)]
+    pub api_minor: i32,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub permissions: Vec<String>,
+    #[serde(default)]
+    pub settings: Vec<SettingSpec>,
+    /// A JVM plugin's class. A WebAssembly plugin has none; one that names it was made for plugin API 1.
+    #[serde(default)]
+    pub main: Option<serde_json::Value>,
+}
+
+/// One setting the owner fills in.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct SettingSpec {
+    pub key: String,
+    pub label: String,
+    #[serde(default, rename = "type")]
+    pub kind: SettingType,
+    #[serde(default)]
+    pub required: bool,
+    #[serde(default)]
+    pub help: String,
+}
+
+/// How a setting is entered and shown. A secret's value is never shown back.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+pub enum SettingType {
+    #[default]
+    #[serde(rename = "TEXT")]
+    Text,
+    #[serde(rename = "SECRET")]
+    Secret,
+    #[serde(rename = "BOOLEAN")]
+    Boolean,
+}
+
+/// Whether `permission` is one a manifest may ask for.
+pub fn known_permission(permission: &str) -> bool {
+    if KNOWN.contains(&permission) {
+        return true;
+    }
+    if let Some(kind) = permission.strip_prefix(EVENTS_PREFIX) {
+        return EVENT_KINDS.contains(&kind);
+    }
+    permission
+        .strip_prefix(NETWORK_PREFIX)
+        .is_some_and(|host| HOST.is_match(host))
+}
+
+impl Manifest {
+    /// The reasons this manifest cannot be loaded; empty when it is valid.
+    pub fn problems(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if !ID.is_match(&self.id) {
+            out.push("id must be lowercase words separated by dots or dashes".to_owned());
+        }
+        if self.name.trim().is_empty() || length(&self.name) > 60 {
+            out.push("name must be 1 to 60 characters".to_owned());
+        }
+        if !VERSION.is_match(&self.version) {
+            out.push("version must be semantic, such as 1.2.0".to_owned());
+        }
+        if self.api != API_MAJOR {
+            out.push(format!(
+                "built for plugin API {}; this server provides {API_MAJOR}",
+                self.api
+            ));
+        } else if !(0..=API_MINOR).contains(&self.api_minor) {
+            out.push(format!(
+                "built for plugin API {}.{}; this server provides {API_MAJOR}.{API_MINOR}",
+                self.api, self.api_minor
+            ));
+        }
+        if self.main.is_some() {
+            out.push("main names a Java class; a WebAssembly plugin has none".to_owned());
+        }
+        if length(&self.description) > 400 {
+            out.push("description is limited to 400 characters".to_owned());
+        }
+        for permission in &self.permissions {
+            if !known_permission(permission) {
+                out.push(format!("unknown permission '{permission}'"));
+            }
+        }
+        if !distinct(self.permissions.iter()) {
+            out.push("permissions repeat".to_owned());
+        }
+        for setting in &self.settings {
+            if !SETTING_KEY.is_match(&setting.key) {
+                out.push(format!("setting key '{}' is invalid", setting.key));
+            }
+            if setting.label.trim().is_empty() || length(&setting.label) > 60 {
+                out.push(format!("setting '{}' needs a label of 1 to 60 characters", setting.key));
+            }
+        }
+        if !distinct(self.settings.iter().map(|setting| &setting.key)) {
+            out.push("setting keys repeat".to_owned());
+        }
+        out
+    }
+
+    /// The setting declared with `key`.
+    pub fn setting(&self, key: &str) -> Option<&SettingSpec> {
+        self.settings.iter().find(|setting| setting.key == key)
+    }
+}
+
+fn distinct<'a>(items: impl Iterator<Item = &'a String>) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    items.into_iter().all(|item| seen.insert(item))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn manifest(json: &str) -> Manifest {
+        serde_json::from_str(json).unwrap_or_else(|error| panic!("{error}"))
+    }
+
+    #[test]
+    fn a_valid_manifest_has_no_problems() {
+        let valid = manifest(
+            r#"{"id":"fixture.greeter","name":"Greeter","version":"1.0.0-beta.1","api":2,"unknown":1,
+                "permissions":["storage","network:*.example.org","events:book.finished"],
+                "settings":[{"key":"token","label":"Token","type":"SECRET","required":true}]}"#,
+        );
+        assert_eq!(valid.problems(), Vec::<String>::new());
+        assert_eq!(valid.settings[0].kind, SettingType::Secret);
+    }
+
+    #[test]
+    fn problems_read_as_kotlins() {
+        let bad = manifest(
+            r#"{"id":"X","name":" ","version":"01.0.0","api":1,"main":"a.B","description":"",
+                "permissions":["network:-bad","events:book.burned","storage","storage"],
+                "settings":[{"key":"Bad","label":""},{"key":"Bad","label":"ok"}]}"#,
+        );
+        assert_eq!(
+            bad.problems(),
+            [
+                "id must be lowercase words separated by dots or dashes",
+                "name must be 1 to 60 characters",
+                "version must be semantic, such as 1.2.0",
+                "built for plugin API 1; this server provides 2",
+                "main names a Java class; a WebAssembly plugin has none",
+                "unknown permission 'network:-bad'",
+                "unknown permission 'events:book.burned'",
+                "permissions repeat",
+                "setting key 'Bad' is invalid",
+                "setting 'Bad' needs a label of 1 to 60 characters",
+                "setting key 'Bad' is invalid",
+                "setting keys repeat",
+            ]
+        );
+        let minor = manifest(r#"{"id":"ab","name":"n","version":"1.0.0","api":2,"apiMinor":1}"#);
+        assert_eq!(minor.problems(), ["built for plugin API 2.1; this server provides 2.0"]);
+    }
+
+    #[test]
+    fn digits_are_ascii_and_matches_are_whole() {
+        assert!(!VERSION.is_match("1.0.٣"));
+        assert!(!ID.is_match("ab\n"));
+        assert!(HOST.is_match("*.example.org") && !HOST.is_match("example"));
+    }
+}

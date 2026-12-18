@@ -1,0 +1,16 @@
+[package]
+name = "wordperch-fixture-host-lab"
+description = "The plugin host's own test plugin: one endpoint per host import and limit, a hook and a schedule."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wit-bindgen.workspace = true
+
+[lints]
+workspace = true

@@ -317,6 +317,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordperch-fixture-host-foreign"
+version = "0.0.0"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
+name = "wordperch-fixture-host-lab"
+version = "0.0.0"
+dependencies = [
+ "wit-bindgen",
+]
+
+[[package]]
 name = "wordperch-fixture-probe"
 version = "0.0.0"
 dependencies = [

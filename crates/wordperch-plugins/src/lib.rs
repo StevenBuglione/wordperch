@@ -1,13 +1,29 @@
 //! The WebAssembly plugin host: wasmtime components, WIT contracts, registries, signatures, views and hooks.
 //!
-//! Slice 0 of M9 (#269) holds the generated bindings of the plugin API, `plugins/wit` (`wordperch:plugin@2.0.0`), and
-//! the engine settings every later part shares. Slice 3 adds package [`signing`] and the owner's [`registry`]s, built
-//! dark: no route reaches them yet. Nothing here loads a plugin from the plugins folder yet.
+//! Plugins are WebAssembly components of the `wordperch:plugin@2.0.0` world (`plugins/wit`, the source of truth). The
+//! [`Host`] keeps the plugins folder and the running set in line with the owner's decisions; each running plugin has an
+//! instance per caller under fuel, deadline and memory limits ([`running`]); the imports each plugin reaches check its
+//! grants ([`imports`], [`http`]). Plugin state lives in the tables Kotlin's host writes ([`state`]), so either server
+//! reads the other's rows. Package [`signing`] and the owner's [`registry`]s (slice 3) install through the host. No
+//! route uses any of it yet (M9, #269): it is built dark.
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
 
 pub mod bindings;
+pub mod contributions;
 pub mod engine;
+pub mod host;
+pub mod http;
+pub mod imports;
+pub mod manifest;
+pub mod package;
 pub mod registry;
+pub mod running;
 pub mod signing;
+pub mod state;
+
+pub use host::{Host, HostError, Options};
+pub use imports::{BookFacts, Caller, Library, NoLibrary, Services};
+pub use package::{InvalidPlugin, Package};
+pub use running::{CALL_TIMEOUT, CallError, LOOKUP_TIMEOUT, Limits, RENDER_TIMEOUT, Running};

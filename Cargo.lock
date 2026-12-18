@@ -4423,8 +4423,10 @@ name = "wordperch-plugins"
 version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
+ "regex",
  "reqwest",
  "ring",
+ "rusqlite",
  "rustls",
  "serde",
  "serde_json",
@@ -4432,8 +4434,10 @@ dependencies = [
  "tempfile",
  "thiserror",
  "tokio",
+ "tracing",
  "wasmtime",
  "webpki-roots",
+ "wordperch-api",
  "wordperch-crypto",
  "wordperch-domain",
  "wordperch-store",
