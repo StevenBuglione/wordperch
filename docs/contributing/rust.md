@@ -198,7 +198,7 @@ The Kotlin server needs a JDK (`nix shell nixpkgs#jdk17 -c ...` on the workstati
 `crates/wordperch-store` opens the SQLite database the Rust and Kotlin servers share.
 
 - **Connections.** Each connection gets the settings the Kotlin store sets: foreign keys on, a 5-second busy timeout and the WAL journal. Reads use a small pool of `query_only` connections. Writes use one connection, one `BEGIN IMMEDIATE` transaction at a time. Keep writes short: a Kotlin write that waits longer than the busy timeout fails with `storage_unavailable`.
-- **Migrations.** `build.rs` embeds the Kotlin server's Flyway migrations from `services/server/src/main/resources/db/migration`, so both servers run the same files. Until M10 Rust never migrates. `Store::verify` checks `flyway_schema_history` against the embedded files, using Flyway's checksums, and refuses a database from a newer build. A new migration needs no Rust change.
+- **Migrations.** `build.rs` embeds the Flyway migrations from `crates/wordperch-store/migrations` (moved from the Kotlin server in M10 with their bytes, so their checksums stay the ones Flyway recorded). Until M10 Rust never migrates. `Store::verify` checks `flyway_schema_history` against the embedded files, using Flyway's checksums, and refuses a database from a newer build. A new migration needs no Rust change.
 - **Proof against Kotlin.** `FlywayHistoryFixtureTest` in `services/server` migrates a temporary database with the real Kotlin `Store`. It checks these fixtures against what Flyway wrote and what a Kotlin connection reports:
   - `tests/fixtures/store/flyway-history.json`, every history row with its checksum;
   - `tests/fixtures/store/connection-pragmas.json`, the connection settings;

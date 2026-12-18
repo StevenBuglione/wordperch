@@ -35,7 +35,7 @@ Core is everything whose failure would leak a reader's data, spoil a book, spend
 | Responsibility | Why core | Code that stays |
 | --- | --- | --- |
 | **Identity, sessions and roles** | Every other check starts from who is asking. One WordPerch account per reader (#87). | `install/`, `library/SessionRoutes.kt`, `ReaderAccount.kt`, `ReaderInvitation.kt`, `admin/`. Kavita sign-in becomes account *linking* (#91), not identity. |
-| **Durable state and recovery** | Existing libraries must upgrade; backups must be complete. | SQLite schema in `src/main/resources/db/migration`, `ops/DatabaseBackup.kt`. Plugins get only their own `plugin_storage` rows, never SQL. |
+| **Durable state and recovery** | Existing libraries must upgrade; backups must be complete. | SQLite schema in `crates/wordperch-store/migrations`, `ops/DatabaseBackup.kt`. Plugins get only their own `plugin_storage` rows, never SQL. |
 | **Reading state and the spoiler fence** | The fence is the product's central promise. | `shared/core` `reader/Coverage.kt` (`confirmedPrefixEnd`, `mergeReadRanges`), `reading/ReadingEvidence.kt` (`confirmedReach`, `confirmedPrefix`, `confirmedEvidence`), `reading/Checkpoint*.kt`, `SharedReading.kt`. |
 | **Edition content and anchors** | Positions, notes and coverage depend on one parse of the book (`./tools/verify fixture-parity`). | `content/Epub.kt`, `content/ReadingBlocks.kt`. A library plugin supplies bytes and a content hash; core parses. |
 | **Notes, highlights, bookmarks and study saves** | Readers' own writing. Plugins may *propose* changes; the reader approves. | `library/ReaderNotes.kt`, `NoteSuggestions.kt`, `NoteCarryOver.kt`, `ReaderBookmarks.kt`, `StudySaves.kt`, `CardReviews.kt`, `study/`. |

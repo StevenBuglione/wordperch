@@ -40,7 +40,7 @@ import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
-MIGRATIONS = ROOT / "services/server/src/main/resources/db/migration"
+MIGRATIONS = ROOT / "crates/wordperch-store/migrations"
 FLYWAY = json.loads((ROOT / "tests/fixtures/store/flyway-table.json").read_text())
 NEWEST = len(FLYWAY["rows"])
 REFUSAL = "WordPerch could not start or run the command: "

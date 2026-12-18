@@ -7,7 +7,7 @@ import re
 import subprocess
 import sys
 
-MIGRATIONS = "services/server/src/main/resources/db/migration"
+MIGRATIONS = "crates/wordperch-store/migrations"
 VERSION = re.compile(r"V(\d+)__[^/]*\.sql")
 
 

@@ -191,7 +191,7 @@ The authenticated client keeps the grant out of the audio channel. It requests a
 
 ## Storage and migration
 
-Use the next unused Flyway versions after [the existing migrations](../../../services/server/src/main/resources/db/migration). V48 introduced reading study, V49 added Intelligence preferences and V50 added card schedules. V51 binds temporary voice bookmark permissions to a reader session and references the saved bookmark without copying speech or book text. Keep applied migrations immutable. Add constraints and indexes for principal, source generation, connection revision, active state and due work. All new identifiers are opaque. Use the existing reader identity and cascade policy for deletion.
+Use the next unused Flyway versions after [the existing migrations](../../../crates/wordperch-store/migrations). V48 introduced reading study, V49 added Intelligence preferences and V50 added card schedules. V51 binds temporary voice bookmark permissions to a reader session and references the saved bookmark without copying speech or book text. Keep applied migrations immutable. Add constraints and indexes for principal, source generation, connection revision, active state and due work. All new identifiers are opaque. Use the existing reader identity and cascade policy for deletion.
 
 | Proposed record | Key data and invariant |
 | --- | --- |

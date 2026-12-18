@@ -1,8 +1,8 @@
-//! Embeds the Kotlin server's Flyway migrations, the one copy both servers run.
+//! Embeds the server's migrations: Flyway's files, kept byte for byte as the retired Kotlin server ran them, so
+//! their checksums and history rows stay the ones Flyway wrote (#270, M10).
 //!
-//! It writes `$OUT_DIR/migrations.rs`, a table of every `V<version>__<description>.sql` file in
-//! `services/server/src/main/resources/db/migration` with its parsed version, Flyway's description and whether
-//! its `.sql.conf` turns the transaction off. The SQL itself is embedded with `include_str!`, so a changed file
+//! It writes `$OUT_DIR/migrations.rs`, a table of every `V<version>__<description>.sql` file in `migrations/` with its
+//! parsed version, Flyway's description and whether its `.sql.conf` turns the transaction off. The SQL itself is embedded with `include_str!`, so a changed file
 //! rebuilds the crate. Anything Flyway would read differently, or that this crate does not support, fails the
 //! build instead of being skipped.
 #![allow(
@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::{env, fs};
 
 /// The migrations, from this crate's directory.
-const MIGRATIONS: &str = "../../services/server/src/main/resources/db/migration";
+const MIGRATIONS: &str = "migrations";
 
 struct File {
     path: PathBuf,

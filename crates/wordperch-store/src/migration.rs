@@ -77,7 +77,7 @@ impl fmt::Display for SchemaVersion {
     }
 }
 
-/// A versioned SQL migration this build carries, from `services/server/src/main/resources/db/migration`.
+/// A versioned SQL migration this build carries, from `crates/wordperch-store/migrations`.
 #[derive(Debug)]
 pub struct Migration {
     /// Its version, from the file name.
