@@ -4,6 +4,7 @@
 #
 #   tools/dev/rust-gate
 #   tools/dev/rust-gate check         # everything but the shipping build, for task lanes before they hand over
+#   tools/dev/rust-gate ship          # only the shipping build
 #   tools/dev/rust-gate conformance   # the conformance suite (after the server package and reader are built)
 #   tools/dev/rust-gate conformance-build   # only build what the conformance suite runs
 #   tools/dev/rust-gate conformance-run     # only run it, on binaries conformance-build made
@@ -37,6 +38,18 @@ step() {
   printf '\n== %s\n' "$*"
 }
 trap '[[ -n $last_step ]] && printf "== %s took %ss (rust-gate %ss in all)\n" "$last_step" $((SECONDS - last)) $((SECONDS - started))' EXIT
+# The binary that ships: stable LLVM, fat LTO, one codegen unit.
+ship() {
+  if [[ ${WORDPERCH_RUST:-} == rustup ]]; then
+    step release-build; cargo build --release --locked --package wordperch-server
+  else
+    step release-build; nix build --no-link --print-out-paths "$(tools/dev/rust-flake source)#wordperch-server"
+  fi
+}
+if [[ ${1:-} == ship ]]; then
+  ship
+  exit 0
+fi
 # The comparison's binaries use the `gate` profile: optimised like a release, without its slow link.
 gate_build() {
   step conformance-build; cargo build --profile gate --locked --package wordperch-conformance --package wordperch-server \
@@ -66,14 +79,11 @@ step tests;         cargo nextest run --workspace --locked --no-tests=pass
 step doctests;      cargo test --workspace --doc --locked --quiet
 step dependencies;  cargo deny --locked check
 step workspace-hack; cargo hakari verify
-# `tools/dev/rust-gate check` stops here: task lanes leave the shipping build (several minutes) to the main gate.
+# `tools/dev/rust-gate check` stops here: task lanes leave the shipping build (several minutes) to the main gate,
+# which runs it beside these checks as `tools/dev/rust-gate ship`.
 if [[ ${1:-} == check ]]; then
   echo 'WordPerch Rust checks passed (without the shipping build)'
   exit 0
 fi
-if [[ ${WORDPERCH_RUST:-} == rustup ]]; then
-  step release-build; cargo build --release --locked --package wordperch-server
-else
-  step release-build; nix build --no-link --print-out-paths "$(tools/dev/rust-flake source)#wordperch-server"
-fi
+ship
 echo 'WordPerch Rust checks passed'

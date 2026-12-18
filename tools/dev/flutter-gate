@@ -3,8 +3,9 @@
 # a reused builder directory may still contain files from an older revision.
 #
 # Independent checks run side by side, each in its own lane with its own log:
-#   kotlin   the server distribution first, then Gradle `check`
-#   rust     the binaries the comparison runs first, then tools/dev/rust-gate (which also builds what ships)
+#   kotlin   the server distribution first, then Gradle `check` (test classes over 8 JVMs)
+#   rust     the binaries the comparison runs first, then tools/dev/rust-gate's checks
+#   ship     the Rust server that ships (stable LLVM, fat LTO), the slowest single build
 #   flutter  Flutter review checks, then the Android app (both work in apps/flutter)
 #   reader   the web reader (built from its own staged copy of the app)
 #   compare  the Kotlin-vs-Rust comparison: it starts as soon as the server distribution, the comparison's binaries
@@ -45,10 +46,11 @@ lane() {
 
 # A lane marks a stage done with a file the comparison lane waits for.
 mark() { printf 'touch %q' "$work/$1.ready"; }
-lanes=(kotlin rust flutter reader compare)
+lanes=(kotlin rust ship flutter reader compare)
 lane kotlin "tools/dev/gradlew --no-daemon :services:server:distZip $*" "$(mark distribution)" \
-  "tools/dev/gradlew --no-daemon --continue check :services:server:distZip $*"
-lane rust "tools/dev/rust-gate conformance-build" "$(mark binaries)" tools/dev/rust-gate
+  "tools/dev/gradlew --no-daemon --continue check :services:server:distZip -Pwordperch.test.forks=8 $*"
+lane rust "tools/dev/rust-gate conformance-build" "$(mark binaries)" "tools/dev/rust-gate check"
+lane ship "tools/dev/rust-gate ship"
 lane flutter "tools/dev/flutter-review check" "tools/dev/flutter-native android"
 lane reader tools/dev/flutter-reader "$(mark reader)"
 # Waits for what the comparison needs; gives up when the lane that would make it has failed.

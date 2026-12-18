@@ -16,6 +16,9 @@ tasks.withType<Test>().configureEach {
         "DBUS_SESSION_BUS_ADDRESS",
     )
     val suffixes = listOf("_API_KEY", "_AUTH_TOKEN", "_OAUTH_TOKEN", "_ACCESS_TOKEN")
+    // Test classes spread over several JVMs (`-Pwordperch.test.forks=N`; one by default). Each JVM shares the task's
+    // sealed home and temporary folder, so tests must name their files uniquely, as JUnit's temporary folders do.
+    maxParallelForks = (project.findProperty("wordperch.test.forks") as String?)?.toInt() ?: 1
     doFirst {
         home.deleteRecursively()
         val folders = mapOf(
