@@ -232,6 +232,8 @@ def utf16(text):
 
 def java_version():
     java = Path(os.environ["JAVA_HOME"]) / "bin/java" if os.environ.get("JAVA_HOME") else shutil.which("java")
+    if java is None:
+        return "none (the Rust server needs no Java)"
     out = subprocess.run([str(java), "-version"], capture_output=True, text=True)
     return out.stderr.splitlines()[0] if out.stderr else "unknown"
 
