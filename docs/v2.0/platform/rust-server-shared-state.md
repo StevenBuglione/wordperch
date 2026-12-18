@@ -42,7 +42,7 @@ The groups are those of the milestones: **accounts** and sign-in (M4), **library
 | S16 | `Main.kt:374-386`, `automation/AutomationService.kt:158-187`, delivery round | Nothing: the round claims nothing | `automation`, `automation_delivery`, `automation_event` | Runs every 2 seconds | If both processes run it, webhooks and exports are delivered twice. | **breaks** (duplicates) | Background | Exactly one process runs it. Stop Kotlin's loop when Rust starts its own. |
 | S17 | `library/HomeEditions.kt:97, 445-470`, `building` | The lock that keeps Home edition builds apart | `home_edition`, `home_featured`, `home_book_tags` | Runs 30 seconds after start, then every hour | Both processes call the model for the same edition. Saving overwrites, so the result stays consistent, but the work is done twice. | stale-ok | Background, library | Run it in one process. |
 | S18 | `library/Library.kt:4189-4214`, `vapid` | The server's Web Push key pair | `server_setting` (`push.vapid.*`) | Read once, then kept. Made if missing, with two separate inserts. | The key never changes once stored. Two processes making it at the same moment could store one process's private key with the other's public key. | stale-ok | Background | Rust reads the key and never makes it until push moves. Make it in one transaction then. |
-| S19 | `library/LibrarySetup.kt:59-77`, `Main.kt:308-313`, `admin/AdminRoutes.kt:251-265`, `providers/AccountRoutes.kt:287-300`, `LibrarySetup.accounts` | Readers' AI routes. Whether readers' OpenCode (OpenRouter) is offered is fixed when they are built. | `server_setting` (`ai.reader_opencode`) | Built at start. Rebuilt only after Kotlin's own `PUT /api/v2/admin/settings`. | If Rust turns readers' OpenCode off, Kotlin keeps offering and running it until it restarts. The Claude and Codex switches are read on every request and aren't affected. | **breaks** (owner's AI switch) | Intelligence | Keep `PUT /api/v2/admin/settings` in Kotlin until M8, or hook `accounts`. |
+| S19 | `library/LibrarySetup.kt:59-77`, `Main.kt:308-313`, `admin/AdminRoutes.kt:251-265`, `providers/AccountRoutes.kt:287-300`, `LibrarySetup.accounts` | Readers' AI routes. Whether readers' OpenCode (OpenRouter) is offered is fixed when they are built. | `server_setting` (`ai.reader_opencode`) | Built at start. Rebuilt only after Kotlin's own `PUT /api/v2/admin/settings`. | If Rust turns readers' OpenCode off, Kotlin keeps offering and running it until it restarts. The Claude and Codex switches are read on every request and aren't affected. | **breaks** (owner's AI switch) | Intelligence | Hook `accounts`: since M8 slice 2 the front door answers `PUT /api/v2/admin/settings` and calls it after every change that names `readerOpenCode`. |
 | S20 | `intelligence/AiTaskStore.kt:63-69`, `install/Installation.kt:71-73` | Nothing kept: on first use, every `queued` or `running` task is marked failed with `server_restarted` | `ai_task` | Runs once, lazily, the first time a request or job uses AI tasks | Kotlin's first AI use fails every task Rust is running, and Rust's start would fail Kotlin's. Home editions use AI tasks too, so this can happen before M8. | **breaks** (tasks reported failed) | Intelligence, background | Limit the sweep to tasks this process started (a boot ID column), or move it to the front door's start, before Kotlin starts. |
 | S21 | `intelligence/AiTaskStore.kt:60-91, 118-231, 447`, `live`, `events`, `trails` | Each running task's work, for Stop; the event flow behind `GET /api/v2/me/ai/tasks/events`; reasoning and tool calls not yet taken by a thread | `ai_task` (written through) | In memory. Each update writes the whole row from the in-memory copy. | Never persisted. The stream only carries tasks this process runs. If the other process writes the same task row, the next update here overwrites it. | memory-only | Intelligence | Move every task producer and the stream in one build. |
 | S22 | `intelligence/AiThreadStore.kt:96, 245`, `writing` | The answer being written in each thread, for Stop and for one answer at a time | `ai_thread`, `ai_message` | In memory | Never persisted. If both processes answer in one thread, it gets two answers at once. | memory-only | Intelligence | Move thread routes with the tasks. |
@@ -70,7 +70,7 @@ The groups are those of the milestones: **accounts** and sign-in (M4), **library
 - `identity` (S1), only if any admin sign-in route stays in Kotlin;
 - `study` (S23), if `DELETE /api/v2/me` moves before M8.
 
-Keep `PUT /api/v2/admin/settings` in Kotlin, or hook `accounts` (S19).
+Since M8 slice 2 the front door answers `PUT /api/v2/admin/settings` and calls hook `accounts` after a change that names `readerOpenCode` (S19).
 
 Sessions, owner sessions, TVs, API keys, agent tokens, app passwords and permissions are read from the database on every request. They need nothing.
 
@@ -135,8 +135,7 @@ Every `/opds` route moved in slice 3 (#267), so the front door spends the `readi
 - readers' AI sign-ins and routes (S19, S24, S25);
 - agent providers and the agent runtime (S26, S28);
 - `/mcp` with the `agents` bucket (S27);
-- study operation polling with its bucket (S4);
-- `PUT /api/v2/admin/settings`.
+- study operation polling with its bucket (S4).
 
 The AI tasks that Home editions record (S20, S21) must follow whichever process runs them.
 
@@ -145,6 +144,8 @@ AI usage limits (`ai_operation`) are checked and recorded in one transaction. Th
 The reader's no-model Intelligence (slice 1: X-Ray's index, debriefs, recap scopes, the notes search, the assistant's rule-based turns and clearing the ask history) reads and writes rows only: pending choices and kept replies are `assistant_turn` rows, the search index is `note_search_fts`. Only `DELETE /api/v2/me/ask-history` touches Kotlin's memory, so the front door calls hook `study` with the reader before it deletes (S23). Kotlin's own clearing also deletes the unfinished `ai_operation` rows of the tickets it drops; the front door can't know them, so a run Kotlin has in flight keeps its row until it settles.
 
 Kotlin's `intelligence-runs` switch (slice 0, #268) covers S20, S21, S26 and S28 once the front door sets it: Kotlin then starts no model or agent run, builds no agent runtime and doesn't sweep AI tasks.
+
+Settings and accounts without runs (slice 2: the owner's settings and usage, receipts with OpenRouter's lookup, a book's privacy, consents, agent tokens and the vault's AI slots) read and write rows only, but Kotlin builds readers' AI routes from `ai.reader_opencode` when it starts and after its own settings change (S19). After a Rust `PUT /api/v2/admin/settings` whose body names `readerOpenCode`, the front door calls hook `accounts` (three tries, ten seconds each), and Rust reads `ai.*` on every request. If Kotlin can't be reached, the settings are saved and answered anyway, and Kotlin keeps its old routes until the next change that names `readerOpenCode` reaches it, or it restarts: with the Kotlin child stopped (`SIGSTOP`), that request waits out the hook (about 30 seconds) and every other slice 2 route answers at once. Consents, receipts, the vault and agent tokens are read from the database on every request by both processes; a key's last use is a row.
 
 `/mcp` (slice 3) moved with the `agents` bucket (S4): the front door spends it for every request to the route, a request it hands to Kotlin included (`get_book`, `get_reading_position`, a body kotlinx reads its own way, another `Authorization`), and puts its own count on Kotlin's reply. Such a request also spends from Kotlin's bucket, which sees only those, so Kotlin never refuses before the front door would, except in a burst of more than 300 handed-on requests across two of its windows. Agent tokens, their last use and the passage allowance are rows (`api_key`, `agent_activity`), read and written in one transaction per call. Turn tokens (S27) have no other user: nothing in either server mints one (`TurnTokens.mint` has no caller), so the front door keeps its own empty store and refuses every `wpt_` token, as Kotlin does today. When chat turns arrive (#215), `/mcp` and the chat engine must mint and check in the same process.
 
@@ -210,7 +211,7 @@ These need no hook, but the Rust port must know about them:
 3. **M4 has the highest security weight:** S1, S3 and the sign-in buckets. Move sign-in, provider sessions and the owner's sign-in settings in one build.
 4. **M5 depends on S5, S6, S7 and S10.** Call hook `library` after every change. Move catalogue syncs and Home together, and use the shared boot ID.
 5. **M7 starts with the job queue's claim record (S14),** then moves each loop.
-6. **M8 moves Intelligence as one piece.** Until then, `PUT /api/v2/admin/settings` stays in Kotlin (S19), and the three deletes call hook `study` (S23).
+6. **M8 moves Intelligence as one piece.** Until then, the three deletes call hook `study` (S23). `PUT /api/v2/admin/settings` moved in slice 2 with hook `accounts` (S19).
 7. **M9 moves the plugin host whole (S29).**
 
 **The top risks:**
