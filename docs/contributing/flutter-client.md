@@ -56,7 +56,7 @@ For a manual sample run, leave `WORDPERCH_DEV_KAVITA` unset and use `python3 -I 
 
 Settings → Personalize → Language applies the device default, English or Spanish immediately. The reader stores `ui.language` on the device and uses the existing account preference when restoring a session. A delayed response cannot replace a more recent choice. Debug builds also expose the pseudo-locale. Book content, titles, user writing and provider responses keep their original language.
 
-Run `python3 tools/i18n/flutter_catalog.py` after changing the [shared interface catalogs](../../shared/i18n) or the Flutter-specific labels in `apps/flutter/l10n/reader.json`. The review check detects stale generated Dart. Some dynamic messages and status labels still need translation.
+Run `python3 tools/i18n/flutter_catalog.py` after changing the [interface catalogs](../../apps/flutter/i18n) or the Flutter-specific labels in `apps/flutter/l10n/reader.json`. The review check detects stale generated Dart. Some dynamic messages and status labels still need translation.
 
 `tests/integration/flutter_language.py` exercises the release reader in Chromium and WebKit with a disposable server. The Android and Apple simulator checks also exercise native preference restoration.
 

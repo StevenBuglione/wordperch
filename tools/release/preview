@@ -61,7 +61,7 @@ PORT = 18798
 UNITS = ("wordperch-flutter-preview.service", "wordperch-flutter-proxy.service", "wordperch-flutter-tv.timer")
 SERVICE = UNITS[0]
 # Source trees whose exact hashes each baseline records, so a review names what it approved.
-TREES = ("apps/flutter", "contracts", "design/brand", "shared/i18n", "crates")
+TREES = ("apps/flutter", "contracts", "design/brand", "crates")
 BUILD_TOOLS = "apps/flutter/build/android-sdk/libexec/android-sdk/build-tools/36.0.0"
 # The WebAssembly plugins a Preview with the Rust server runs (M9): each committed package with exactly the
 # permissions it requests, which the owner approved for its JAR before the cut-over.

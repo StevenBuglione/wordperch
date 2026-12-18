@@ -8,7 +8,7 @@ WordPerch's interface text lives in XML catalogs that the web, Android, iPhone, 
 | Spanish | `values-es` | **Machine-drafted. Needs review by a native speaker.** |
 | Pseudo-locale | `values-en-rXA` | Generated, for testing. Every letter is accented, the text is about 30% longer and it's wrapped in ⟦ ⟧ so clipping at either end shows. |
 
-The catalogs are in `shared/i18n/screens` and, for the kit's few words, `shared/i18n/kit`. Each area of the app has its own file, such as `strings_settings.xml` or `strings_reader.xml`. Every language uses the same file names and keys.
+The catalogs are in [apps/flutter/i18n/screens](../../apps/flutter/i18n/screens) and, for the kit's few words, [apps/flutter/i18n/kit](../../apps/flutter/i18n/kit). Each area of the app has its own file, such as `strings_settings.xml` or `strings_reader.xml`. Every language uses the same file names and keys.
 
 Run `python3 tools/i18n/flutter_catalog.py` after editing the catalogs. Commit the generated Dart messages with the XML.
 

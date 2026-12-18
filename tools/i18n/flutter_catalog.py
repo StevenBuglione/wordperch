@@ -22,7 +22,7 @@ def name(key):
 def strings():
     entries = defaultdict(dict)
     for module in ("kit", "screens"):
-        root = ROOT / "shared/i18n" / module
+        root = ROOT / "apps/flutter/i18n" / module
         for lang in LANGUAGES:
             for path in sorted((root / lang).glob("*.xml")):
                 for node in xml.parse(path).getroot():
