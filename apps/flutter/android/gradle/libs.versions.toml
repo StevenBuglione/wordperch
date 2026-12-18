@@ -1,5 +1,5 @@
-# The version catalog of the one Gradle build left, the Flutter Android host (apps/flutter/android, catalog `wp`).
-# Its debug account preview compiles shared/accounts, shared/core/src/commonMain and shared/intelligence/src/binding.
+# The Flutter Android host's version catalog (`wp`), the only Gradle build in the repository.
+# The dependencies are for the debug account preview, whose sources are in app/src/debug/kotlin.
 [versions]
 kotlin = "2.4.21"
 serialization = "1.11.0"

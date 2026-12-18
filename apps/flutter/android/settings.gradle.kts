@@ -28,9 +28,7 @@ include(":app")
 dependencyResolutionManagement {
     versionCatalogs {
         create("wp") {
-            val root = providers.gradleProperty("wordperchRoot").orNull?.let(::file)
-                ?: settingsDir.resolve("../../..")
-            from(files(root.resolve("gradle/libs.versions.toml")))
+            from(files("gradle/libs.versions.toml"))
         }
     }
 }

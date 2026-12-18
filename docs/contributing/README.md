@@ -26,11 +26,11 @@ Follow a book from [Home](../../apps/flutter/lib/reader/home_hero.dart) to the [
 | AI or optional personal accounts | [Implementation and safety checks](../v2.0/intelligence/implementation.md), [the server's Intelligence](../../crates/wordperch-intelligence) and device account adapters for [Android](../../apps/flutter/android/app/src/debug/kotlin/wordperch/connector) and [Apple](../../shared/accounts/src/ios/swift) |
 | Launcher artwork | [App icon masters and exports](../../design/brand) |
 | Fixtures, install or recovery checks | [Synthetic fixtures](../../tests/fixtures), [integration tests](../../tests/integration), [verification commands](../../tools/verify) and [deployment](../../deploy) |
-| Build conventions and dependency versions | [Cargo workspace](../../Cargo.toml), [Nix flake](../../flake.nix) and the Android host's [version catalog](../../gradle/libs.versions.toml) |
+| Build conventions and dependency versions | [Cargo workspace](../../Cargo.toml), [Nix flake](../../flake.nix) and the Android host's [version catalog](../../apps/flutter/android/gradle/libs.versions.toml) |
 
 ### Repository root
 
-Keep the root for project documentation, tool configuration and commands that run from a fresh checkout. Cargo owns `Cargo.toml`, `Cargo.lock` and `.cargo/`; Nix owns `flake.nix`. The Gradle wrapper and `gradle/` stay for the Flutter Android host. Docker Compose starts from [compose.yaml](../../compose.yaml). Put optional overrides in [deploy/](../../deploy), developer commands in [tools/](../../tools) and longer guides in [docs/](..).
+Keep the root for project documentation, tool configuration and commands that run from a fresh checkout. Cargo owns `Cargo.toml`, `Cargo.lock` and `.cargo/`; Nix owns `flake.nix`. The Flutter Android host keeps its own Gradle wrapper and version catalog in [apps/flutter/android](../../apps/flutter/android); the root `gradle/` holds only the release version file, `wordperch-version.txt`. Docker Compose starts from [compose.yaml](../../compose.yaml). Put optional overrides in [deploy/](../../deploy), developer commands in [tools/](../../tools) and longer guides in [docs/](..).
 
 Local `.dev-stack*` directories hold sample or private Playground state. The default `books/` mount and the server’s `data/` directory can contain personal reading data. Leave these out of Git and preserve them when cleaning build output.
 

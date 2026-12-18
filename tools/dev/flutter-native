@@ -53,9 +53,6 @@ if [[ $platform == android ]]; then
   # A concurrent detached job can own the Gradle process and stop it when
   # its unit finishes. Each temporary host must finish its own build.
   args+=(--no-android-gradle-daemon)
-  export ORG_GRADLE_PROJECT_wordperchRoot="$root"
-  cp "$root/gradlew" android/
-  cp "$root/gradle/wrapper/gradle-wrapper.jar" android/gradle/wrapper/
   unset ORG_GRADLE_PROJECT_readerUpgradeTest ORG_GRADLE_PROJECT_wordperchAbi
   if [[ $target == tv-household ]]; then
     # Apply the existing loopback-only network rule to this staged release only.

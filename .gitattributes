@@ -1,4 +1,2 @@
 *.pdf binary
 *.patch whitespace=-blank-at-eol
-
-gradlew.bat text eol=crlf
