@@ -373,7 +373,7 @@ async fn ready(api: &Arc<Api>, reader: &Reader) -> Result<bool, Stop> {
 }
 
 /// `readerView`: Kavita reached, then whether the catalogue is ready, read again as Kotlin reads it.
-async fn view(api: &Arc<Api>, reader: &Reader) -> Result<(Upstream, View, bool), Stop> {
+pub(super) async fn view(api: &Arc<Api>, reader: &Reader) -> Result<(Upstream, View, bool), Stop> {
     let upstream = with_upstream(api, reader).await?;
     let view = upstream.view(&reader.connection);
     let is_ready = ready(api, reader).await?;
@@ -822,17 +822,19 @@ pub(super) struct SeriesGroup {
     status: &'static str,
 }
 
-/// `catalogSeriesOf`: each series with where the reader is in it.
-fn series_groups(
+/// `catalogSeriesOf`: each series with where the reader is in it; with `matched`, only the series a full-text query
+/// matches.
+pub(super) fn series_groups(
     db: &Connection,
     connection: &str,
     view: &View,
     states: &HashMap<String, BookState>,
+    matched: Option<&str>,
 ) -> rusqlite::Result<Vec<SeriesGroup>> {
     let ids: Vec<String> = states.keys().cloned().collect();
     let of = query::series_of(db, connection, &ids)?;
     Ok(view
-        .series(db, None)?
+        .series(db, matched)?
         .into_iter()
         .map(|s| {
             let mine: Vec<(&String, &BookState)> = of
@@ -885,7 +887,7 @@ pub(super) async fn series_list(api: &Arc<Api>, reader: &Reader) -> Result<Vec<S
         .db(move |store| {
             store.read(|db| {
                 let states = states::reading_states(db, &p, &c)?;
-                Ok(series_groups(db, &c, &view, &states)?)
+                Ok(series_groups(db, &c, &view, &states, None)?)
             })
         })
         .await?;
@@ -900,8 +902,8 @@ pub(super) struct AuthorRow {
     pub(super) books: Option<i64>,
     pub(super) series: Option<i64>,
     pub(super) cover: Option<String>,
-    read: i64,
-    status: &'static str,
+    pub(super) read: i64,
+    pub(super) status: &'static str,
 }
 
 /// `GET /api/v2/authors` and its TV twin, once the reader's catalogue is ready.
@@ -1236,34 +1238,7 @@ async fn author_of(
 /// Before then Kotlin searches the library live.
 pub(super) async fn app_search(api: &Arc<Api>, reader: &Reader, text: String) -> Result<Vec<ShelfBook>, Stop> {
     require_ready(api, reader).await?;
-    let (upstream, view, is_ready) = view(api, reader).await?;
-    if !is_ready {
-        return Err(forward(api, reader));
-    }
-    let (p, c, libraries) = (
-        reader.grant.id.clone(),
-        reader.connection.clone(),
-        upstream.libraries.clone(),
-    );
-    Ok(api
-        .db(move |store| {
-            store.read(|db| {
-                let states = states::reading_states(db, &p, &c)?;
-                let query = Query {
-                    text: Some(text),
-                    sort: "title".into(),
-                    limit: 30,
-                    ..Query::default()
-                };
-                Ok(view
-                    .books(db, &query)?
-                    .rows
-                    .iter()
-                    .map(|b| shelf_book(b, &libraries, states.get(&b.id)))
-                    .collect())
-            })
-        })
-        .await?)
+    Ok(super::search::search_for(api, reader, text).await?.books)
 }
 
 /// `POST /api/v2/me/shelves/preview`: how many books a smart shelf's rules hold now, with the first few.

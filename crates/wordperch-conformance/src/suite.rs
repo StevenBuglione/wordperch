@@ -43,6 +43,7 @@ mod principals;
 mod push;
 mod reading;
 mod recovery;
+mod search;
 mod settings;
 mod stored;
 mod study;
@@ -285,6 +286,8 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(metadata::scenarios());
     all.extend(opds::scenarios());
     all.extend(assistant::scenarios());
+    // After `assistant`: the first reader has read The Lantern's chapter, so its people are met.
+    all.extend(search::scenarios());
     all.extend(mcp::scenarios());
     // Late: they leave the book with an edition of each format (see `prepare`).
     all.extend(prepare::scenarios());

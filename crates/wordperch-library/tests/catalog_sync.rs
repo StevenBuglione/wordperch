@@ -151,3 +151,93 @@ fn a_sync_stores_series_books_and_its_end() {
         })
         .unwrap();
 }
+
+fn written(id: &str, number: Option<f64>, writers: &[(&str, &str)]) -> BookListing {
+    BookListing {
+        writers: writers
+            .iter()
+            .map(|(id, name)| Person {
+                id: (*id).into(),
+                name: Some((*name).into()),
+            })
+            .collect(),
+        ..book(id, number, "")
+    }
+}
+
+#[test]
+fn a_search_finds_writers_by_their_own_names_and_offers_a_spelling() {
+    use wordperch_library::catalog::query::View;
+    use wordperch_library::catalog::search::nearest_spelling;
+
+    let (_dir, store) = store();
+    let listed = vec![
+        series("1", "Harbour Lights", "2024-03-01"),
+        series("2", "Quiet Water", "2024-03-02"),
+    ];
+    store
+        .write(|tx| -> wordperch_accounts::Result<()> {
+            sync::begin(tx, "ann", "c1", 100)?;
+            sync::store_listed(tx, "ann", "c1", &listed, 1_000)?;
+            let harbour = [
+                written("10", Some(1.0), &[("7", "Élodie Marchand")]),
+                written("11", Some(2.0), &[("8", "Ana Ruiz"), ("7", "Élodie Marchand")]),
+            ];
+            sync::store_books(tx, "ann", "c1", &listed[0], &harbour, 101)?;
+            sync::store_books(
+                tx,
+                "ann",
+                "c1",
+                &listed[1],
+                &[written("20", None, &[("9", "chen wei")])],
+                101,
+            )?;
+            sync::done(tx, "ann", "c1", 2)?;
+            sync::finish(tx, "ann", "c1", 1_000, false, &[], 102)?;
+            Ok(())
+        })
+        .unwrap();
+    let view = View {
+        connection: "c1".into(),
+        sections: vec!["1".into()],
+        age: None,
+    };
+    store
+        .read(|db| -> wordperch_accounts::Result<()> {
+            let names = |text: &str| -> Vec<(String, i64)> {
+                view.authors_matching(db, text)
+                    .unwrap()
+                    .into_iter()
+                    .map(|a| (a.name, a.books))
+                    .collect()
+            };
+            let elodie = vec![("Élodie Marchand".to_owned(), 2)];
+            assert_eq!(names("elodie"), elodie);
+            assert_eq!(names("march ÉLO"), elodie);
+            assert_eq!(names("ana"), [("Ana Ruiz".to_owned(), 1)]);
+            // Every word must start a word of the writer's own name, not of another writer of the book.
+            assert_eq!(names("ana marchand"), []);
+            assert_eq!(names("wei chen"), [("chen wei".to_owned(), 1)]);
+            assert_eq!(names("&&"), []);
+            let all = view.names(db)?;
+            assert_eq!(
+                all,
+                [
+                    "Ana Ruiz",
+                    "Harbour Lights",
+                    "Harbour Lights 1",
+                    "Harbour Lights 2",
+                    "Quiet Water",
+                    "chen wei",
+                    "Élodie Marchand"
+                ]
+            );
+            assert_eq!(nearest_spelling("harbor", &all).as_deref(), Some("Harbour"));
+            assert_eq!(
+                nearest_spelling("Harbur Lights 2", &all).as_deref(),
+                Some("Harbour Lights 2")
+            );
+            Ok(())
+        })
+        .unwrap();
+}

@@ -189,6 +189,8 @@ The test plugins' WebAssembly twins (slice 4) keep state where their JARs did: s
 
 Open Library and the samples (slice 5) keep state only in `plugin_storage`, in Kotlin's rows. Open Library's cache is `search:<SHA-256 of the address>` → `{"at":…,"body":…}`, so the JAR and the component read each other's rows, and one plugin id means only one of them runs. The one difference is that a 200 answer that isn't JSON is no longer stored, and a stored one that doesn't parse is fetched again. Hello Assistant's rows are `reader/<id or owner>/…`, the keys Kotlin's sample wrote. Nothing is kept in memory between calls.
 
+The catalogue search (M10 slice S5b) reads the catalogue's rows, the reader's states and their editions on every request and keeps nothing in memory, so it moved without a hook. A started book it reads through the library is prepared by the same `prepare` as every other route (M6).
+
 ## Checked, with no state to share
 
 These read the database on every use: reader sessions, owner sessions, paired TVs and pairing codes, API keys, agent tokens, reading-app passwords, reader permissions, group permissions, sign-in emails, the owner claim's attempt count, pending provider sign-ins, server settings, plugin storage, AI usage limits, and the study and metadata job claims.

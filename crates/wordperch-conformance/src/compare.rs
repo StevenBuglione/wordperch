@@ -274,15 +274,17 @@ fn is_token(text: &str) -> bool {
 }
 
 /// A reply with the values a server picks by the order of random IDs masked: a writer's cover in the list of writers
-/// is the book with the lowest ID (`min(book_id)`), and each server gives the books it syncs IDs of its own.
+/// and in a search's writers is the book with the lowest ID (`min(book_id)`), and each server gives the books it
+/// syncs IDs of its own.
 fn chosen_by_id<'a>(target: &str, body: &'a Value) -> std::borrow::Cow<'a, Value> {
     let path = target.split('?').next().unwrap_or(target);
-    if !path.ends_with("/authors") {
+    let listed = path.ends_with("/authors");
+    if !listed && !path.ends_with("/search") {
         return std::borrow::Cow::Borrowed(body);
     }
     let mut body = body.clone();
     // A reading app's list of writers links each one's cover the same way.
-    if let Some(lines) = body.get_mut("xml").and_then(Value::as_array_mut) {
+    if let Some(lines) = body.get_mut("xml").and_then(Value::as_array_mut).filter(|_| listed) {
         for line in lines {
             if let Some(text) = line
                 .as_str()
@@ -811,6 +813,22 @@ mod tests {
 
     fn norm(value: &Value) -> Value {
         normalize(value, None, &mut ids())
+    }
+
+    #[test]
+    fn a_writers_cover_is_one_of_their_books() {
+        let found = json!({"books": [{"id": "b"}], "authors": [{"id": 1, "cover": "x"}], "xml": ["<link rel=\"http://opds-spec.org/image\" href=\"/opds/books/x/cover\"/>"]});
+        let masked = chosen_by_id("/api/v2/search?query=a", &found);
+        assert_eq!(masked["authors"][0]["cover"], "<one of their books>");
+        // A search's own books, and a reading app's search feed, keep theirs.
+        assert_eq!((&masked["books"], &masked["xml"]), (&found["books"], &found["xml"]));
+        let listed = chosen_by_id("/opds/authors", &found);
+        assert!(
+            listed["xml"][0]
+                .as_str()
+                .is_some_and(|l| l.contains("<one of their books>"))
+        );
+        assert_eq!(*chosen_by_id("/api/v2/books", &found), found);
     }
 
     #[test]

@@ -97,7 +97,7 @@ impl View {
     }
 }
 
-const JOINED: &str =
+pub(super) const JOINED: &str =
     "FROM catalog_book b JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series";
 
 const BOOK_COLUMNS: &str = "
@@ -666,6 +666,24 @@ impl View {
 
     /// Writers of books the reader may see, by surname, with how many of their books there are (`Catalog.authors`).
     pub fn authors(&self, db: &Connection) -> rusqlite::Result<Vec<Author>> {
+        self.authors_of(db, None)
+    }
+
+    /// [`Self::authors`]; with `only`, just those writers, by library and the library's person ID.
+    pub(super) fn authors_of(
+        &self,
+        db: &Connection,
+        only: Option<&[(String, String)]>,
+    ) -> rusqlite::Result<Vec<Author>> {
+        if only.is_some_and(<[_]>::is_empty) {
+            return Ok(Vec::new());
+        }
+        let filter = only.map_or_else(String::new, |only| {
+            format!(
+                "AND (w.connection_id, w.person_id) IN (VALUES {})",
+                vec!["(?,?)"; only.len()].join(",")
+            )
+        });
         let sql = format!(
             "SELECT w.person_id, w.name, count(DISTINCT b.book_id), count(DISTINCT CASE WHEN s.book_count > 1 THEN s.upstream_id END), min(b.book_id),
                     w.connection_id
@@ -673,12 +691,17 @@ impl View {
                 JOIN catalog_book b ON b.connection_id=w.connection_id AND b.upstream_series=w.upstream_series AND b.upstream_chapter=w.upstream_chapter
                 JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
                 WHERE {}
+                {filter}
                 GROUP BY w.connection_id, w.person_id",
             self.visible()
         );
+        let args = only
+            .unwrap_or_default()
+            .iter()
+            .flat_map(|(from, person)| [from, person]);
         let mut authors: Vec<Author> = db
             .prepare(&sql)?
-            .query_map([], |r| {
+            .query_map(rusqlite::params_from_iter(args), |r| {
                 Ok(Author {
                     id: qualify(&r.get::<_, String>(0)?),
                     name: r.get(1)?,

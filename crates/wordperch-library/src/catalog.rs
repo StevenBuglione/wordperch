@@ -1,6 +1,7 @@
 //! What the catalogue says about a book, for the stores that name one (Kotlin `ReaderAccountStore.title`).
 
 pub mod query;
+pub mod search;
 pub mod states;
 pub mod sync;
 pub mod text;

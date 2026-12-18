@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
+use wordperch_domain::java;
 
 /// A reader's place in one book (`BookState`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -142,6 +143,29 @@ pub fn reading_states(
     principal: &str,
     connection: &str,
 ) -> rusqlite::Result<HashMap<String, BookState>> {
+    reading_states_ordered(db, principal, connection).map(|(states, _)| states)
+}
+
+/// The books of `states` the reader has started, most recent first, the rest in `order`
+/// (`states.filterValues { it.status != "unread" }.entries.sortedByDescending { it.value.recency }`).
+pub fn started<S: std::hash::BuildHasher>(states: &HashMap<String, BookState, S>, order: &[String]) -> Vec<String> {
+    let mut started: Vec<(&String, i64)> = order
+        .iter()
+        .filter_map(|id| Some((id, states.get(id).filter(|s| s.status != "unread")?.recency)))
+        .collect();
+    started.sort_by_key(|(_, recency)| std::cmp::Reverse(*recency));
+    started.into_iter().map(|(id, _)| id.clone()).collect()
+}
+
+/// [`reading_states`], with the books in the order Kotlin's `HashMap` of them iterates: by bucket, and within one
+/// where each book was first put, Kavita's progress first, then the reader's editions, then the books they marked
+/// finished.
+pub fn reading_states_ordered(
+    db: &Connection,
+    principal: &str,
+    connection: &str,
+) -> rusqlite::Result<(HashMap<String, BookState>, Vec<String>)> {
+    let mut put: Vec<String> = Vec::new();
     let started: Vec<String> = db
         .prepare(
             "
@@ -154,13 +178,20 @@ pub fn reading_states(
     let mut states = HashMap::new();
     // A map keeps the last row for a book listed twice, as Kotlin's `buildMap` does.
     let mut progress: HashMap<String, (i64, i64)> = HashMap::new();
+    let mut listed: Vec<String> = Vec::new();
     for (id, read, pages) in kavita_progress(db, principal, connection)? {
-        progress.insert(id, (read, pages));
+        if progress.insert(id.clone(), (read, pages)).is_none() {
+            listed.push(id);
+        }
     }
-    for (id, (read, pages)) in progress {
+    for id in listed {
+        let Some(&(read, pages)) = progress.get(&id) else {
+            continue;
+        };
         if pages <= 0 {
             continue;
         }
+        put.push(id.clone());
         let percent = i32::try_from((read.wrapping_mul(100) / pages).clamp(0, 100)).unwrap_or(0);
         let label = if read >= pages { "finished" } else { "reading" };
         states.insert(
@@ -172,10 +203,11 @@ pub fn reading_states(
             },
         );
     }
-    for (id, summary) in summaries {
-        if !summary.checkpoint {
+    for id in started {
+        let Some(summary) = summaries.get(&id).filter(|s| s.checkpoint) else {
             continue;
-        }
+        };
+        put.push(id.clone());
         let label = if summary.percent >= 99 { "finished" } else { "reading" };
         states.insert(
             id,
@@ -191,6 +223,7 @@ pub fn reading_states(
         .query_map(params![principal, "finished"], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     for id in finished {
+        put.push(id.clone());
         let recency = states.get(&id).map_or(0, |s| s.recency);
         states.insert(
             id,
@@ -201,5 +234,5 @@ pub fn reading_states(
             },
         );
     }
-    Ok(states)
+    Ok((states, java::hash_set_order(put)))
 }

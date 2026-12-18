@@ -142,6 +142,40 @@ pub fn xray_index(
     })
 }
 
+/// `PersonResult`: a person or place in one of the reader's books, with mentions up to where they are.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PersonResult {
+    pub name: String,
+    pub kind: &'static str,
+    pub book_id: String,
+    pub book_title: String,
+    pub mentions: i32,
+    pub first_chapter: i32,
+}
+
+/// `peopleMatching`: the people and places met so far in one book (its `scope` ends at the reader's place) whose
+/// names hold `q`, case aside as Kotlin's `contains(q, ignoreCase = true)` sets it aside.
+pub fn people_matching(scope: &Scope, q: &str, book: &str, title: &str) -> Vec<PersonResult> {
+    let wanted: Vec<u16> = q.encode_utf16().collect();
+    xray_index(scope, "book", None, None, None)
+        .map_or_default(|index| index.entries)
+        .into_iter()
+        .filter(|e| {
+            let name: Vec<u16> = e.name.encode_utf16().collect();
+            super::pattern::contains_ignoring_case(&name, &wanted)
+        })
+        .map(|e| PersonResult {
+            name: e.name,
+            kind: e.kind,
+            book_id: book.to_owned(),
+            book_title: title.to_owned(),
+            mentions: e.total,
+            first_chapter: e.first_chapter,
+        })
+        .collect()
+}
+
 /// `XrayLink`: someone named in the same paragraphs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct XrayLink {
@@ -271,4 +305,103 @@ pub fn xray_person(scope: &Scope, name: &str) -> XrayPerson {
     person.chapters = chapters;
     person.connections = links;
     person
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn passage(chapter: i32, href: &str, start: i32, end: i32, text: &str) -> Passage {
+        Passage {
+            chapter,
+            href: href.to_owned(),
+            start,
+            end,
+            text: text.encode_utf16().collect(),
+        }
+    }
+
+    /// `XrayTest`'s reading: up to Chapter 3. "Morrow" is first met in Chapter 4, which isn't here.
+    fn passages() -> Vec<Passage> {
+        vec![
+            passage(
+                1,
+                "c1.xhtml",
+                0,
+                120,
+                "Wren Hale kept the lantern at Saltmere. Every night Wren climbed the stair while the harbour slept.",
+            ),
+            passage(
+                1,
+                "c1.xhtml",
+                121,
+                220,
+                "Old Tobias Finch watched her from the quay. Tobias had kept the light before her.",
+            ),
+            passage(
+                2,
+                "c2.xhtml",
+                0,
+                100,
+                "A storm came in from Greyhaven. Wren and Tobias carried oil up the stair together.",
+            ),
+            passage(
+                2,
+                "c2.xhtml",
+                101,
+                200,
+                "In Saltmere the boats stayed in. The night was long, and the lantern held.",
+            ),
+            passage(
+                3,
+                "c3.xhtml",
+                0,
+                110,
+                "Tobias Finch told Wren about the ships lost off Greyhaven. Wren listened, and said nothing.",
+            ),
+            passage(
+                3,
+                "c3.xhtml",
+                111,
+                190,
+                "By morning Wren Hale had made up her mind to stay in Saltmere.",
+            ),
+        ]
+    }
+
+    #[test]
+    fn search_finds_only_people_met_so_far() {
+        let scope = Scope {
+            up_to: Some(3),
+            passages: passages(),
+            notes: Vec::new(),
+        };
+        let wren = people_matching(&scope, "wren", "b1", "The Lantern");
+        assert_eq!(wren.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Wren Hale"]);
+        assert_eq!((wren[0].mentions, wren[0].first_chapter), (6, 1));
+        assert_eq!(
+            (wren[0].book_id.as_str(), wren[0].book_title.as_str()),
+            ("b1", "The Lantern")
+        );
+        // Morrow is first met in Chapter 4, past the reader's place: not found, and not counted.
+        assert_eq!(people_matching(&scope, "Morrow", "b1", "The Lantern"), []);
+        // Once the reader has read Chapter 4, Morrow is there.
+        let mut further = scope.passages.clone();
+        further.push(passage(
+            4,
+            "c4.xhtml",
+            0,
+            120,
+            "Captain Morrow came ashore at Saltmere. Morrow asked for Wren, and Wren told Morrow to wait.",
+        ));
+        let further = Scope {
+            up_to: Some(4),
+            passages: further,
+            notes: Vec::new(),
+        };
+        let morrow = people_matching(&further, "morrow", "b1", "The Lantern");
+        assert!(!morrow.is_empty() && morrow.iter().all(|p| p.name.ends_with("Morrow")));
+        // No scope, no one.
+        assert_eq!(people_matching(&Scope::default(), "wren", "b1", "The Lantern"), []);
+    }
 }

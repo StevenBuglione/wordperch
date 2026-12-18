@@ -49,6 +49,7 @@ mod push;
 mod reading;
 mod reading_apps;
 mod running;
+mod search;
 mod sessions;
 mod setup;
 mod shared;
