@@ -271,7 +271,7 @@ fn main() -> anyhow::Result<()> {
         Some(Command::Plugins {
             action: Plugins::Install { file, grant },
         }) => return install_plugin(settings, &file, &grant),
-        None => {}
+        None => migrate_store(),
     }
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -309,6 +309,35 @@ fn agents_check() -> anyhow::Result<()> {
     }
 }
 
+/// The database's start-up, Kotlin's `Store` in Rust (M10 slice S1): `wordperch_store::migrate` creates or upgrades
+/// the database, writing Flyway's history as Flyway would, and makes the installation row. Kotlin's Flyway in the
+/// child then finds nothing to apply and validates that history. A database it must refuse ends the command as Kotlin
+/// ended it: the reason and exit code 1, before anything listens or the child starts.
+#[expect(clippy::print_stderr, reason = "a refusal is printed as Kotlin's main prints it")]
+fn migrate_store() {
+    let migrated = wordperch_store::Folders::from_env()
+        .map_err(|error| error.to_string())
+        .and_then(|folders| {
+            wordperch_store::migrate(&folders.state, &folders.assets).map_err(|error| error.to_string())
+        });
+    match migrated {
+        Ok(migrated) => {
+            let version = migrated
+                .version
+                .as_ref()
+                .map_or("none", wordperch_store::SchemaVersion::as_str);
+            if migrated.restored {
+                tracing::warn!("put back the database from before an interrupted upgrade");
+            }
+            tracing::info!(version, applied = migrated.applied, "the database is at its schema");
+        }
+        Err(problem) => {
+            eprintln!("WordPerch could not start or run the command: {problem}");
+            std::process::exit(1)
+        }
+    }
+}
+
 /// `wordperch plugins install`: the Preview's release command installs the plugins it ships this way, with the
 /// server stopped. Nothing is installed where the front door doesn't run plugins.
 #[expect(
@@ -321,6 +350,7 @@ fn install_plugin(settings: Settings, file: &std::path::Path, grants: &[String])
         println!("WORDPERCH_RUST_ROUTES=off leaves plugins to Kotlin: nothing installed");
         return Ok(());
     };
+    migrate_store();
     let installed = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?

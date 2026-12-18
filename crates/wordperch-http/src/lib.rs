@@ -137,7 +137,7 @@ async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
     }
     // Health, the release and the reader's files: a script's key is refused first, as Kotlin's API-key check does
     // on every path, and any other `Authorization` changes nothing. Without the routes, Kotlin answers either.
-    // A key is checked on the database once Kotlin has migrated it, as an owned route waits.
+    // A key is checked on the database once the Kotlin child is ready, as an owned route waits.
     let fixed = request.method() == Method::GET && fixed_path(&state.base, request.uri().path());
     let authorized = request.headers().contains_key(header::AUTHORIZATION);
     let request = match &state.api {

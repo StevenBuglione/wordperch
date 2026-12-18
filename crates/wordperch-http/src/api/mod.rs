@@ -749,8 +749,9 @@ impl Api {
         origin.is_some_and(|origin| self.config.origins.iter().any(|o| o == origin))
     }
 
-    /// The shared database, opened on first use. Kotlin has migrated it by then: requests reach here only after
-    /// the Kotlin child answered its first health check.
+    /// The shared database, opened on first use. The `wordperch` binary migrated it before it started serving
+    /// (`wordperch_store::migrate`, M10 slice S1), and requests reach here only after the Kotlin child, whose Flyway
+    /// validated it, answered its first health check.
     fn store(&self) -> Result<Arc<Store>, wordperch_accounts::Error> {
         if let Some(store) = self.store.get() {
             return Ok(store.clone());

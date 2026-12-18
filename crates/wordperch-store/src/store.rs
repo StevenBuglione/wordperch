@@ -53,7 +53,7 @@ impl Default for StoreOptions {
 ///
 /// The API is synchronous. The HTTP layer calls it through `tokio::task::spawn_blocking`.
 ///
-/// Until the switchover (M10) the Kotlin server alone migrates the schema. This store only checks it, with
+/// [`crate::migrate`] creates and migrates the database first; this store only checks the schema, with
 /// [`Store::verify`], and never creates a database: [`Store::open`] refuses a file that doesn't exist.
 ///
 /// The pool is a `Mutex` and a `Condvar` from the standard library rather than a pool crate: it only has to hand
@@ -84,7 +84,7 @@ impl Store {
     /// missing or unreadable database fails here; read connections are opened when first needed.
     pub fn open_with(path: impl AsRef<Path>, options: StoreOptions) -> Result<Self, StoreError> {
         let path = path.as_ref().to_owned();
-        let writer = connect(&path, &options, false)?;
+        let writer = connect(&path, &options, Role::Writer)?;
         Ok(Self {
             path,
             options: StoreOptions {
@@ -153,7 +153,7 @@ impl Store {
 
     /// Checks the database's Flyway history against the migrations this build carries, and reports its schema
     /// version. It writes nothing. See [`SchemaReport`] for what passes.
-    pub fn verify(&self) -> Result<SchemaReport, StoreError> {
+    pub fn verify(&self) -> Result<SchemaReport<'static>, StoreError> {
         self.read(history::verify)
     }
 
@@ -198,7 +198,7 @@ impl Store {
             if readers.open < self.options.readers {
                 readers.open += 1;
                 drop(readers);
-                return match connect(&self.path, &self.options, true) {
+                return match connect(&self.path, &self.options, Role::Reader) {
                     Ok(connection) => Ok(Lease {
                         store: self,
                         connection: Some(connection),
@@ -268,13 +268,27 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Opens a connection with the Kotlin store's settings. Never creates the database.
-fn connect(path: &Path, options: &StoreOptions, read_only: bool) -> Result<Connection, StoreError> {
+/// What a connection is for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Role {
+    /// A read connection of the pool: `query_only`.
+    Reader,
+    /// The writer.
+    Writer,
+    /// The migration's connection, the only one that creates the database if it is missing.
+    Migrator,
+}
+
+/// Opens a connection with the Kotlin store's settings. Only [`Role::Migrator`] creates the database.
+pub(crate) fn connect(path: &Path, options: &StoreOptions, role: Role) -> Result<Connection, StoreError> {
     let open = |source| StoreError::Open {
         path: path.to_owned(),
         source,
     };
-    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX | OpenFlags::SQLITE_OPEN_URI;
+    let mut flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX | OpenFlags::SQLITE_OPEN_URI;
+    if role == Role::Migrator {
+        flags |= OpenFlags::SQLITE_OPEN_CREATE;
+    }
     let connection = Connection::open_with_flags(path, flags).map_err(open)?;
     // What Kotlin's SQLiteConfig sets: enforceForeignKeys(true), setBusyTimeout(5_000), setJournalMode(WAL).
     // setTransactionMode(IMMEDIATE) is the writer's BEGIN IMMEDIATE.
@@ -289,7 +303,7 @@ fn connect(path: &Path, options: &StoreOptions, read_only: bool) -> Result<Conne
             Some(format!("the database stayed in journal mode {journal}, not WAL")),
         )));
     }
-    if read_only {
+    if role == Role::Reader {
         connection.pragma_update(None, "query_only", true).map_err(open)?;
     }
     Ok(connection)

@@ -14,7 +14,10 @@ workspace = true
 
 [dependencies]
 crc32fast = "1.5.0"
+getrandom = "0.4"
 rusqlite.workspace = true
+# The schema lock: a POSIX record lock (`fcntl`), the kind the Kotlin server's `FileChannel.lock()` takes.
+rustix = { version = "1", features = ["fs"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.11"
@@ -22,4 +25,6 @@ thiserror.workspace = true
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# Tests stop a migration partway with a SQL function, as the Kotlin test did.
+rusqlite = { workspace = true, features = ["functions"] }
 tempfile = "3.27.0"

@@ -1,4 +1,4 @@
-//! Checks `flyway_schema_history` against the embedded migrations. Reads only.
+//! Reads `flyway_schema_history` and checks it against a build's migrations, as Flyway validates before it migrates.
 
 use rusqlite::{Connection, OptionalExtension};
 
@@ -7,30 +7,82 @@ use crate::migration::{Migration, SchemaVersion, migrations};
 
 /// What [`crate::Store::verify`] found: a history this build can serve.
 #[derive(Debug)]
-pub struct SchemaReport {
+pub struct SchemaReport<'m> {
     /// The newest applied version, or `None` for a database Flyway never migrated.
     pub version: Option<SchemaVersion>,
     /// How many migrations the history records.
     pub applied: usize,
-    /// The migrations this build carries that the database doesn't have yet, oldest first. The Kotlin server applies
-    /// them at its next start; until M10 Rust never does.
-    pub pending: Vec<&'static Migration>,
+    /// The migrations this build carries that the database doesn't have yet, oldest first. [`crate::migrate`]
+    /// applies them.
+    pub pending: Vec<&'m Migration>,
 }
 
-impl SchemaReport {
+impl SchemaReport<'_> {
     /// Whether the database has every migration this build carries.
     pub fn is_current(&self) -> bool {
         self.pending.is_empty()
     }
 }
 
-struct Row {
+/// One row of the history, as Flyway wrote it.
+pub(crate) struct Row {
     version: Option<String>,
     description: String,
     kind: String,
     script: String,
     checksum: Option<i32>,
     success: bool,
+}
+
+/// [`check`] on the database's history and the embedded migrations. A database without a history has every
+/// migration pending. Reads only.
+pub(crate) fn verify(db: &Connection) -> Result<SchemaReport<'static>, StoreError> {
+    check(&history(db)?.unwrap_or_default(), migrations())
+}
+
+/// The Kotlin server's `requireKnownSchema`: refuses a history with a version newer than every migration of
+/// `embedded` that this build doesn't carry ([`SchemaError::Newer`]), and nothing else.
+pub(crate) fn newer(rows: &[Row], embedded: &[Migration]) -> Result<(), StoreError> {
+    let versions = versions(rows)?;
+    let known = embedded.iter().map(|m| &m.version).max();
+    let carried = |version: &SchemaVersion| embedded.iter().any(|m| &m.version == version);
+    if let Some(found) = versions
+        .iter()
+        .flatten()
+        .filter(|version| !carried(version) && known.is_none_or(|known| *version > known))
+        .max()
+    {
+        return Err(SchemaError::Newer {
+            found: found.clone(),
+            known: known.cloned(),
+        }
+        .into());
+    }
+    Ok(())
+}
+
+/// What Flyway's `info().pending()` lists before it validates: the migrations of `embedded` newer than every
+/// version in the history, up to `target`.
+pub(crate) fn pending<'m>(
+    rows: &[Row],
+    embedded: &'m [Migration],
+    target: Option<&SchemaVersion>,
+) -> Result<Vec<&'m Migration>, StoreError> {
+    let versions = versions(rows)?;
+    let latest = versions.iter().flatten().max();
+    Ok(embedded
+        .iter()
+        .filter(|m| latest.is_none_or(|latest| m.version > *latest))
+        .filter(|m| target.is_none_or(|target| m.version <= *target))
+        .collect())
+}
+
+fn versions(rows: &[Row]) -> Result<Vec<Option<SchemaVersion>>, StoreError> {
+    let mut versions = Vec::with_capacity(rows.len());
+    for row in rows {
+        versions.push(row.version.as_deref().map(SchemaVersion::parse).transpose()?);
+    }
+    Ok(versions)
 }
 
 /// Passes when every applied row matches a migration this build carries: same version, description, type and
@@ -42,29 +94,12 @@ struct Row {
 ///    or checksum differs;
 /// 3. an embedded migration older than the newest applied one that was never applied.
 ///
-/// Flyway's own validation refuses the same histories before it migrates, so neither server serves them.
-pub(crate) fn verify(db: &Connection) -> Result<SchemaReport, StoreError> {
-    let embedded = migrations();
-    let rows = history(db)?;
-    let known = embedded.iter().map(|m| &m.version).max();
+/// Flyway's own validation refuses the same histories before it migrates, so neither server serves them. Flyway
+/// would also accept rows of other types, such as a baseline, which no WordPerch build writes.
+pub(crate) fn check<'m>(rows: &[Row], embedded: &'m [Migration]) -> Result<SchemaReport<'m>, StoreError> {
+    newer(rows, embedded)?;
+    let versions = versions(rows)?;
     let find = |version: &SchemaVersion| embedded.iter().find(|m| &m.version == version);
-
-    let mut versions = Vec::with_capacity(rows.len());
-    for row in &rows {
-        versions.push(row.version.as_deref().map(SchemaVersion::parse).transpose()?);
-    }
-    if let Some(found) = versions
-        .iter()
-        .flatten()
-        .filter(|version| find(version).is_none() && known.is_none_or(|known| *version > known))
-        .max()
-    {
-        return Err(SchemaError::Newer {
-            found: found.clone(),
-            known: known.cloned(),
-        }
-        .into());
-    }
 
     let mut current: Option<&SchemaVersion> = None;
     for (row, version) in rows.iter().zip(&versions) {
@@ -131,8 +166,8 @@ pub(crate) fn verify(db: &Connection) -> Result<SchemaReport, StoreError> {
     })
 }
 
-/// The history's rows in the order Flyway applied them, or none if Flyway never ran on this database.
-fn history(db: &Connection) -> Result<Vec<Row>, StoreError> {
+/// The history's rows in the order Flyway applied them, or `None` if the database has no history table.
+pub(crate) fn history(db: &Connection) -> Result<Option<Vec<Row>>, StoreError> {
     let exists = db
         .query_row(
             "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='flyway_schema_history'",
@@ -142,7 +177,7 @@ fn history(db: &Connection) -> Result<Vec<Row>, StoreError> {
         .optional()?
         .is_some();
     if !exists {
-        return Ok(Vec::new());
+        return Ok(None);
     }
     let mut query = db.prepare(
         "SELECT version, description, type, script, checksum, success FROM flyway_schema_history ORDER BY installed_rank",
@@ -159,5 +194,5 @@ fn history(db: &Connection) -> Result<Vec<Row>, StoreError> {
             })
         })?
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(rows)
+    Ok(Some(rows))
 }
