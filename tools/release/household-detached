@@ -71,7 +71,7 @@ def main():
         script = f"{script}; u=$?; tools/release/household push-tv; t=$?; [ $u -eq 0 ] && [ $t -eq 0 ]"
 
     unit = f"wordperch-release-{time.strftime('%Y%m%d-%H%M%S')}"
-    keep = {k: os.environ[k] for k in ("PATH", "JAVA_HOME", "ANDROID_HOME", "LANG") if k in os.environ}
+    keep = {k: os.environ[k] for k in ("PATH", "ANDROID_HOME", "LANG") if k in os.environ}
     command = ["systemd-run", "--user", "--quiet", "--collect", f"--unit={unit}", f"--working-directory={clone}",
                *(f"--setenv={k}={v}" for k, v in keep.items()), "/bin/sh", "-c", script]
     subprocess.run(command, check=True)

@@ -18,7 +18,8 @@ from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# A stand-in for the built server (#193). `backup …` does nothing. Started plainly, it does what the test's
+# A stand-in for the built server (#193). `backup …` does nothing. `plugins install` and `agents check` record what
+# they saw beside the releases folder and answer as the server does. Started plainly, it does what the test's
 # startup.json, beside the releases folder, asks: rewrite the database as it starts, never become ready or ignore
 # SIGTERM. It records what it saw in startup-seen.json, then answers /health/ready on its port until stopped.
 STUB_SERVER = r"""#!/usr/bin/env python3
@@ -29,16 +30,35 @@ if sys.argv[1:2] == ["backup"]:
     sys.exit(0)
 home = Path(__file__).resolve().parents[4]
 plan = json.loads((home / "startup.json").read_text()) if (home / "startup.json").exists() else {}
+def outside():
+    with socket.socket() as probe:
+        probe.settimeout(2)
+        return probe.connect_ex(("192.0.2.1", 80))
+if sys.argv[1:3] == ["plugins", "install"]:
+    if plan.get("plugins_fail"):
+        sys.exit(1)
+    with (home / "plugins-seen.jsonl").open("a") as seen:
+        seen.write(json.dumps(dict(package=Path(sys.argv[3]).name, rest=sys.argv[4:],
+                                   state=os.environ["WORDPERCH_STATE_DIR"])) + "\n")
+    print("plugin openlibrary 2.0.0 is awaiting_approval")
+    sys.exit(0)
+if sys.argv[1:3] == ["agents", "check"]:
+    listed = [p for p in os.environ.get("WORDPERCH_AI_PROVIDERS", "").split(",") if p]
+    (home / "agents-seen.json").write_text(json.dumps(dict(listed=listed, outside=outside(),
+                                                           runtime=os.environ.get("XDG_RUNTIME_DIR"))))
+    if plan.get("agents_fail"):
+        sys.exit(1)
+    offered = plan.get("offered", listed)
+    print(json.dumps({"ready": False, "providers": {p: {"ready": False, "reason": "Waiting" if p in offered else
+                      "This build of WordPerch doesn't offer " + p} for p in listed}}))
+    sys.exit(0)
 state = Path(os.environ["WORDPERCH_STATE_DIR"])
 if plan.get("sql"):
     with sqlite3.connect(state / "wordperch.sqlite3") as db:
         db.executescript(plan["sql"])
-with socket.socket() as probe:
-    probe.settimeout(2)
-    outside = probe.connect_ex(("192.0.2.1", 80))
 (home / "startup-seen.json").write_text(json.dumps(dict(
     port=int(os.environ["WORDPERCH_PORT"]), bind=os.environ["WORDPERCH_BIND_ADDRESS"], state=str(state),
-    key=os.environ["WORDPERCH_KEY_FILE"], web=os.environ["WORDPERCH_WEB_DIR"], outside=outside)))
+    key=os.environ["WORDPERCH_KEY_FILE"], web=os.environ["WORDPERCH_WEB_DIR"], outside=outside())))
 if plan.get("stubborn"):
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
 if plan.get("hang"):
@@ -53,6 +73,11 @@ class Ready(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 HTTPServer(("127.0.0.1", int(os.environ["WORDPERCH_PORT"])), Ready).serve_forever()
+"""
+
+# The launcher a release from before the generic one ran with: it serves and ignores arguments.
+LEGACY_LAUNCHER = """#!/bin/sh
+echo "legacy launcher [$*]"
 """
 
 NAMESPACES = sys.platform.startswith("linux") and subprocess.run(
@@ -86,41 +111,83 @@ class HouseholdTest(unittest.TestCase):
                 create table reader_note(id, body);
                 insert into reader_note values(1, 'original');
             """)
-        for number in [200, 201]:
-            self.h["stage"](number, "fixture", self.root / "server", self.root / "web", self.root / "app.apk")
+        # Build 200 is a release from before the generic launcher (as the household's Kotlin-era ones are), running
+        # with the launcher installed for it; 201 and later carry their server in the Nix store and the generic one.
+        (self.root / "legacy-start").write_text(LEGACY_LAUNCHER)
+        (self.root / "legacy-start").chmod(0o700)
+        self.h["stage"](200, "fixture", self.root / "server", self.root / "web", self.root / "app.apk",
+                        self.root / "legacy-start")
+        __import__("shutil").copy2(self.root / "legacy-start", self.root / "start")
+        (self.root / "server.env").write_text("")
+        (self.root / "server.env").chmod(0o600)
+        self.rust_release(201)
         self.h["select"](self.h["release"](200))
         # Where user namespaces aren't allowed, the other rehearsal checks still run, without the server start.
         self.trial_start = self.h["trial_start"]
         if not NAMESPACES:
             self.h["rehearse"].__globals__["trial_start"] = lambda *_: None
+            self.h["rehearse"].__globals__["trial_agents_check"] = lambda *_: None
+
+    def rust_release(self, number, commit="fixture", web=None, program=STUB_SERVER):
+        """Stages [number] as the updater does: a server in a stand-in Nix store kept by its root, the front door to
+        it, the generic launcher and a plugin package."""
+        store = self.root / "nix/store" / f"{number:032d}-wordperch-server"
+        (store / "bin").mkdir(parents=True)
+        (store / "bin/wordperch").write_text(program)
+        (store / "bin/wordperch").chmod(0o755)
+        self.h["ROOTS"].mkdir(exist_ok=True)
+        self.h["server_root"](number).symlink_to(store)
+        plugin = self.root / "openlibrary.wasm"
+        plugin.write_bytes(b"\0asm synthetic plugin")
+        with tempfile.TemporaryDirectory(dir=self.root) as src:
+            self.h["stage"](number, commit, self.h["front_door"](Path(src)), web or self.root / "web",
+                            self.root / "app.apk", ROOT / "deploy/household/start", store=store, plugins=[plugin])
+        return self.h["release"](number)
 
     def edit(self):
         with closing(sqlite3.connect(self.db)) as conn:
             conn.executescript("update reader_note set body='later'")
 
-    @unittest.skipUnless(os.name == "posix", "The household builder uses bash and Nix")
-    def test_gradle_sdk_outlives_a_temporary_release_checkout(self):
-        sdk = self.root / "pinned/libexec/android-sdk"
-        sdk.mkdir(parents=True)
-        # Intercept the wrapper at the point where it hands control to Gradle.
-        nix = self.root / "nix"
-        nix.write_text("""#!/bin/sh
-case "$1" in
-    build) echo /test ;;
-    shell) echo "$ANDROID_HOME"; echo "$ANDROID_SDK_ROOT" ;;
-    *) exit 1 ;;
-esac
+    def test_the_server_is_built_by_nix_with_its_build_number_and_kept_from_collection(self):
+        src = self.root / "src"
+        (src / "tools/dev").mkdir(parents=True)
+        staged = self.root / "flake-stage"
+        staged.mkdir()
+        flake = src / "tools/dev/rust-flake"
+        flake.write_text(f'#!/bin/sh\n[ "$1" = source ] && echo "path:{staged}"\n')
+        flake.chmod(0o755)
+        store = self.root / "nix/store/0123-wordperch-server-0.1.0"
+        (store / "bin").mkdir(parents=True)
+        (store / "bin/wordperch").write_text("server")
+        tools = self.root / "tools"
+        tools.mkdir()
+        seen = self.root / "nix-seen.json"
+        # A stand-in for nix: it records what it was asked and links the out-link to the store path.
+        (tools / "nix").write_text(f"""#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+json.dump(dict(args=args, flake=os.environ.get("WORDPERCH_FLAKE"), build=os.environ.get("WORDPERCH_BUILD")),
+          open({str(seen)!r}, "w"))
+os.symlink({str(store)!r}, args[args.index("--out-link") + 1])
+print({str(store)!r})
 """)
-        nix.chmod(0o700)
-        with tempfile.TemporaryDirectory(dir=self.root) as checkout:
-            wrapper = Path(checkout) / "tools/dev/gradlew"
-            wrapper.parent.mkdir(parents=True)
-            wrapper.write_bytes((ROOT / "tools/dev/gradlew").read_bytes())
-            (Path(checkout) / ".android-sdk").symlink_to(self.root / "pinned")
-            paths = subprocess.check_output(["bash", wrapper], text=True,
-                env=dict(os.environ, PATH=str(self.root) + os.pathsep + os.environ["PATH"])).splitlines()
-        self.assertEqual(paths, [str(sdk.resolve())] * 2)
-        self.assertTrue(all(Path(path).is_dir() for path in paths))
+        (tools / "nix").chmod(0o755)
+        with patch.dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"]):
+            self.assertEqual(store, self.h["build_server"](src, 228))
+        call = json.loads(seen.read_text())
+        self.assertEqual((f"path:{staged}", "228"), (call["flake"], call["build"]))
+        self.assertEqual(["build", "--impure", "--print-out-paths", "--out-link", str(self.h["server_root"](228)),
+                          "--expr", self.h["SERVER_EXPRESSION"]], call["args"])
+        # The expression takes the flake and the number from the environment, never as text put into it.
+        self.assertIn(".wordperch-server.overrideAttrs", self.h["SERVER_EXPRESSION"])
+        self.assertNotIn("228", self.h["SERVER_EXPRESSION"])
+        self.assertEqual(str(store), os.readlink(self.h["server_root"](228)))
+        self.assertFalse(staged.exists(), "the flake's staged sources are removed once built")
+        # A build that doesn't produce the server is refused.
+        (store / "bin/wordperch").unlink()
+        with patch.dict(os.environ, PATH=str(tools) + os.pathsep + os.environ["PATH"]), \
+                self.assertRaisesRegex(RuntimeError, "didn't produce the server"):
+            self.h["build_server"](src, 229)
 
     def test_corrupt_snapshot_and_artifact_are_rejected(self):
         snap = self.h["backup"]("manual")
@@ -132,29 +199,15 @@ esac
             self.h["promote"](201)
         self.assertEqual("200", (self.root / "current").resolve().name)
 
-    def test_previews_are_rejected_before_staging_a_release_or_browser_patch(self):
-        web = self.browser_candidate()
-        revision = "a" * 40
-        for marker in ("wpVoice", "wpReview"):
-            with self.subTest(marker=marker):
-                (web / "wordperch.js").write_text("window." + marker + " = {}")
-                with self.assertRaisesRegex(RuntimeError, "Private preview"):
-                    self.h["stage"](202, revision, self.root / "server", web, self.root / "app.apk")
-                with self.assertRaisesRegex(RuntimeError, "Private preview"):
-                    self.h["stage_web"](200, revision, web)
-                self.assertFalse((self.root / "releases/202").exists())
-                self.assertFalse((self.root / "web-patches" / revision / "200").exists())
-                self.assertEqual(200, self.h["active_build"]())
-
-    def test_retry_rejects_a_checksummed_preview_from_an_older_updater(self):
+    def test_a_retry_rechecks_the_reader_even_when_its_checksums_were_rewritten(self):
         candidate = self.h["release"](201)
-        (candidate / "web/wordperch.js").write_bytes(b"window.wpVoice={}")
+        (candidate / "web/reader.wasm").unlink()
         manifest = candidate / "release.json"
         info = json.loads(manifest.read_text())
-        info["files"]["web/wordperch.js"] = self.h["sha"](candidate / "web/wordperch.js")
+        del info["files"]["web/reader.wasm"]
         manifest.write_text(json.dumps(info))
         with patch.dict(self.h["promote"].__globals__, service=Mock(), backup=Mock()) as scope:
-            with self.assertRaisesRegex(RuntimeError, "Private preview"):
+            with self.assertRaisesRegex(RuntimeError, "Incomplete browser"):
                 self.h["promote"](201)
             scope["service"].assert_not_called()
             scope["backup"].assert_not_called()
@@ -384,7 +437,7 @@ esac
         with closing(sqlite3.connect(self.db)) as conn:
             self.assertEqual("later", conn.execute("select body from reader_note").fetchone()[0])
 
-    def test_failed_readiness_after_the_switch_keeps_the_frozen_copy_for_a_restore(self):
+    def test_a_build_not_ready_after_the_switch_is_switched_back_with_the_data_it_left(self):
         calls = []
 
         def service(action):
@@ -394,15 +447,21 @@ esac
 
         def ready():
             calls.append("ready")
-            if calls.count("ready") > 1:
-                raise self.h["HouseholdError"]("Readiness failed. Check the service before allowing more writes.")
+            if calls.count("ready") == 2:
+                raise self.h["HouseholdError"]("Readiness failed.")
 
-        with patch.dict(self.h["promote"].__globals__, service=service, ready=ready, rehearse=lambda *_: None):
-            with self.assertRaisesRegex(RuntimeError, "Readiness failed"):
+        with patch.dict(self.h["promote"].__globals__, service=service, ready=ready, rehearse=lambda *_: None), \
+                patch("builtins.print"):
+            with self.assertRaisesRegex(RuntimeError, "back on build 200 with the same data"):
                 self.h["promote"](201)
-        self.assertEqual(["ready", "stop", "start", "ready"], calls)
-        # Nothing reverts on its own once the candidate could take writes.
-        self.assertEqual("201", (self.root / "current").resolve().name)
+        self.assertEqual(["ready", "stop", "start", "ready", "stop", "start", "ready"], calls)
+        self.assertEqual("200", (self.root / "current").resolve().name)
+        # Only the code went back: the write the candidate took stays.
+        with closing(sqlite3.connect(self.db)) as conn:
+            self.assertEqual("later", conn.execute("select body from reader_note").fetchone()[0])
+        # Build 200 starts with the launcher it was made for, kept with it when the generic one was installed.
+        self.assertEqual(LEGACY_LAUNCHER, (self.h["release"](200) / "start").read_text())
+        self.assertTrue(self.h["generic"](self.root / "start"))
         frozen = next((self.root / "backups").glob("before-201-*"))
         self.assertEqual("200", self.h["verify"](frozen))
         with closing(sqlite3.connect(frozen / "data" / self.h["DB"])) as conn:
@@ -413,6 +472,93 @@ esac
         for file, value in [(self.db, "original"), (next(self.root.glob("retained-*/state/*.sqlite3")), "later")]:
             with closing(sqlite3.connect(file)) as conn:
                 self.assertEqual(value, conn.execute("select body from reader_note").fetchone()[0])
+
+    def test_when_neither_build_comes_up_the_update_names_the_snapshot_to_restore(self):
+        down = self.h["HouseholdError"]("down")
+        ready = Mock(side_effect=[None, down, down])
+        with patch.dict(self.h["promote"].__globals__, service=Mock(), ready=ready, rehearse=lambda *_: None), \
+                patch("builtins.print"):
+            with self.assertRaisesRegex(RuntimeError, r"neither did build 200.*restore before-201-"):
+                self.h["promote"](201)
+        self.assertEqual("200", (self.root / "current").resolve().name)
+
+    def test_the_switch_installs_the_builds_plugins_with_its_own_server_awaiting_approval(self):
+        with patch.dict(self.h["promote"].__globals__, service=lambda _: None, ready=lambda: None,
+                        rehearse=lambda *_: None), patch("builtins.print") as said:
+            self.h["promote"](201)
+        seen = [json.loads(line) for line in (self.root / "plugins-seen.jsonl").read_text().splitlines()]
+        # Through the launcher, on the live data, with no permissions granted: the owner approves them.
+        self.assertEqual([dict(package="openlibrary.wasm", rest=[], state=str(self.root / "data/state"))], seen)
+        self.assertIn("awaiting_approval", " ".join(str(c.args) for c in said.call_args_list))
+        self.assertEqual(0o600, (self.root / "plugins-201.log").stat().st_mode & 0o777)
+        # A package the live folder already holds is left alone: installing it again could take back an approval.
+        (self.root / "data/plugins/openlibrary.wasm").write_bytes((self.h["release"](201) / "plugins/openlibrary.wasm").read_bytes())
+        self.assertEqual([], self.h["install_plugins"](self.h["release"](201)))
+        self.assertEqual(1, len((self.root / "plugins-seen.jsonl").read_text().splitlines()))
+
+    def test_a_plugin_the_new_server_wont_install_is_named_but_does_not_stop_the_update(self):
+        (self.root / "startup.json").write_text(json.dumps({"plugins_fail": True}))
+        with patch.dict(self.h["promote"].__globals__, service=lambda _: None, ready=lambda: None,
+                        trial_agents_check=lambda *_: None, trial_start=lambda *_: None), \
+                patch("builtins.print") as said:
+            self.h["promote"](201)
+        self.assertEqual("201", (self.root / "current").resolve().name)
+        text = " ".join(str(c.args) for c in said.call_args_list)
+        self.assertIn("wouldn't install plugin openlibrary.wasm on the trial copy", text)
+        self.assertIn("Plugin openlibrary.wasm wasn't installed", text)
+
+    @unittest.skipUnless(NAMESPACES, "The rehearsal's AI check runs in a user and network namespace")
+    def test_the_rehearsal_asks_the_new_server_about_every_provider_without_network_or_engine(self):
+        with patch.dict(self.h["promote"].__globals__, service=lambda _: None, ready=lambda: None,
+                        trial_start=lambda *_: None, ai_environment=lambda *_: None), patch("builtins.print"):
+            self.h["promote"](201)
+        seen = json.loads((self.root / "agents-seen.json").read_text())
+        self.assertEqual(["claude", "codex", "openrouter"], seen["listed"])
+        self.assertNotEqual(0, seen["outside"])
+        self.assertNotEqual(os.environ.get("XDG_RUNTIME_DIR"), seen["runtime"])
+        self.assertFalse(Path(seen["runtime"]).exists(), "its runtime folder was the rehearsal's own")
+        self.h["select"](self.h["release"](200))
+        self.rust_release(202)
+        for plan, expected in (({"agents_fail": True}, "AI check didn't answer"),
+                               ({"offered": ["claude"]}, "doesn't offer codex, openrouter")):
+            with self.subTest(plan=plan):
+                (self.root / "startup.json").write_text(json.dumps(plan))
+                service = Mock()
+                with patch.dict(self.h["promote"].__globals__, service=service, ready=lambda: None,
+                                trial_start=lambda *_: None), patch("builtins.print"), \
+                        self.assertRaisesRegex(RuntimeError, expected + ".*Nothing was switched"):
+                    self.h["promote"](202)
+                service.assert_not_called()
+                self.assertEqual("200", (self.root / "current").resolve().name)
+
+    def test_rollback_selects_the_build_the_active_one_replaced_and_keeps_the_data(self):
+        with patch.dict(self.h["promote"].__globals__, service=lambda _: None, ready=lambda: None,
+                        rehearse=lambda *_: None), patch("builtins.print"):
+            self.h["promote"](201)
+        self.edit()
+        rollback = self.h["rollback"]
+        calls = []
+        scope = dict(service=calls.append, ready=lambda: calls.append("ready"),
+                     verify_private_reader=lambda: calls.append("https"))
+        # A server that doesn't run the build selected is switched back.
+        with patch.dict(rollback.__globals__, served_build=lambda: 201, **scope), patch("builtins.print"), \
+                self.assertRaisesRegex(RuntimeError, "Build 200 did not become ready.*build 201 is selected again"):
+            rollback()
+        self.assertEqual(["stop", "start", "ready", "stop", "start", "ready"], calls)
+        self.assertEqual("201", (self.root / "current").resolve().name)
+        calls.clear()
+        with patch.dict(rollback.__globals__, served_build=lambda: 200, **scope), patch("builtins.print") as said:
+            rollback()
+        self.assertEqual(["stop", "start", "ready", "https"], calls)
+        self.assertEqual("200", (self.root / "current").resolve().name)
+        self.assertIn("restore before-201-", " ".join(str(c.args) for c in said.call_args_list))
+        with closing(sqlite3.connect(self.db)) as conn:
+            self.assertEqual("later", conn.execute("select body from reader_note").fetchone()[0])
+        saved = sorted((self.root / "backups").glob("before-rollback-*"))
+        self.assertEqual(["201", "201"], [self.h["verify"](snapshot) for snapshot in saved])
+        # Nothing records what build 200 replaced.
+        with self.assertRaisesRegex(RuntimeError, "No snapshot records"):
+            rollback()
 
     def test_a_full_disk_never_switches_builds_or_publishes_a_partial_snapshot(self):
         calls = []
@@ -490,7 +636,7 @@ esac
         (web / "reader.wasm").write_text("wasm")
         return web
 
-    def browser_job(self, revision, ready, changes="apps/web-kmp/src/browser.kt"):
+    def browser_job(self, revision, ready, changes="apps/flutter/lib/reader/view.dart"):
         def git(*args):
             return {"status": "", "rev-parse": revision, "diff": changes}[args[1]]
 
@@ -498,63 +644,84 @@ esac
                           service=Mock(side_effect=AssertionError("unexpected restart")),
                           iphone=Mock(side_effect=AssertionError("unexpected device access")))
 
+    def flutter_build(self, number=202):
+        """Stages [number] as a Rust release with a Flutter reader and selects it, as after a switch."""
+        build = self.rust_release(number, web=self.flutter_candidate(name=f"flutter-{number}"))
+        self.h["select"](build)
+        return build
+
+    def flutter_source(self, web):
+        """The checkout a browser patch builds: its reader build is [web]."""
+        (self.root / "apps/flutter/build").mkdir(parents=True)
+        (self.root / "apps/flutter/pubspec.lock").touch()
+        (self.root / "apps/flutter/build/reader").symlink_to(web)
+        return self.root / "apps/flutter/build/reader"
+
     def test_web_patch_keeps_verified_packages_and_original_data_and_can_revert(self):
         revision = "b" * 40
-        original = self.h["release"](200)
-        web = self.browser_candidate()
-        source = self.root / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
-        source.parent.mkdir(parents=True)
-        source.symlink_to(web)
+        original = self.flutter_build()
+        self.flutter_source(self.flutter_candidate(name="patched"))
         check = Mock()
         job = self.h["patch_web"]
         with self.browser_job(revision, lambda: None), patch.dict(
                 job.__globals__, release_source=lambda _: nullcontext(self.root), verify_browser_startup=check):
             job(False, lambda _: None)
             job(False, lambda _: None)
-            check.assert_called_once_with(self.root)
-            self.assertEqual(200, self.h["active_build"]())
-            self.assertEqual("patched", (self.root / "current/web/index.html").read_text())
-            self.assertEqual("fixture", (original / "web/index.html").read_text())
+            # The browser checks run the server the release carries.
+            check.assert_called_once_with(self.root, number=202, server=original / "rust")
+            patched = self.root / "web-patches" / revision / "202"
+            self.assertEqual(patched, (self.root / "current").resolve())
+            self.assertEqual(202, self.h["active_build"]())
+            self.assertEqual(os.readlink(original / "rust"), os.readlink(patched / "rust"))
+            for name in ("server/bin/wordperch", "household/start", "plugins/openlibrary.wasm", "wordperch.apk"):
+                self.assertEqual((original / name).read_bytes(), (patched / name).read_bytes())
             saved = self.h["backup"]("manual")
             info = json.loads((saved / "manifest.json").read_text())
-            self.assertEqual(self.h["snapshot_release"](info), (self.root / "current").resolve())
+            self.assertEqual(self.h["snapshot_release"](info), patched)
             self.edit()
             job(True, lambda _: None)
             self.assertEqual(original, (self.root / "current").resolve())
             with closing(sqlite3.connect(self.db)) as db:
                 self.assertEqual("later", db.execute("select body from reader_note").fetchone()[0])
 
-    def test_browser_patch_preserves_the_release_launcher(self):
-        starter = self.root / "starter"
-        starter.write_text("fixture launcher")
-        starter.chmod(0o700)
-        self.h["stage"](202, "fixture", self.root / "server", self.root / "web",
-                        self.root / "app.apk", start=starter)
+    def test_browser_patch_preserves_the_release_launcher_server_and_plugins(self):
+        base = self.rust_release(202)
         candidate = self.h["stage_web"](202, "b" * 40, self.browser_candidate())
-        retained = candidate / "household/start"
-        self.assertEqual(starter.read_bytes(), retained.read_bytes())
-        self.assertEqual(starter.stat().st_mode, retained.stat().st_mode)
+        for name in ("household/start", "plugins/openlibrary.wasm", "server/bin/wordperch"):
+            self.assertEqual((base / name).read_bytes(), (candidate / name).read_bytes())
+            self.assertEqual((base / name).stat().st_mode, (candidate / name).stat().st_mode)
+        self.assertEqual(os.readlink(base / "rust"), os.readlink(candidate / "rust"))
+        self.assertEqual(json.loads((base / "release.json").read_text())["server"],
+                         json.loads((candidate / "release.json").read_text())["server"])
+        # A release from before the generic launcher keeps the launcher it starts with.
+        with patch("builtins.print"):
+            self.h["preserve_launcher"]()
+        older = self.h["stage_web"](200, "c" * 40, self.browser_candidate())
+        self.assertEqual(LEGACY_LAUNCHER, (older / "start").read_text())
+        self.assertFalse((older / "rust").exists())
         self.assertEqual(200, self.h["active_build"]())
 
     def test_web_patch_rejects_changed_server_even_with_rebuilt_manifest(self):
         revision = "c" * 40
-        patch_dir = self.h["stage_web"](200, revision, self.browser_candidate())
+        self.flutter_build()
+        patch_dir = self.h["stage_web"](202, revision, self.flutter_candidate(name="patch"))
         (patch_dir / "server/bin/wordperch").write_text("unexpected")
         manifest = patch_dir / "release.json"
         info = json.loads(manifest.read_text())
         manifest.unlink()
-        info["files"] = self.h["files"](patch_dir)
+        info["files"] = self.h["files"](patch_dir, skip=self.h["OUTSIDE_INVENTORY"])
         manifest.write_text(json.dumps(info))
         with self.browser_job(revision, lambda: None), self.assertRaisesRegex(RuntimeError, "preserve"):
             self.h["patch_web"](False, lambda _: None)
-        self.assertEqual(self.h["release"](200), (self.root / "current").resolve())
+        self.assertEqual(self.h["release"](202), (self.root / "current").resolve())
 
     def test_failed_web_delivery_reselects_the_previous_verified_patch(self):
-        web = self.browser_candidate()
-        previous = self.h["stage_web"](200, "a" * 40, web)
+        self.flutter_build()
+        web = self.flutter_candidate(name="patch")
+        previous = self.h["stage_web"](202, "a" * 40, web)
         self.h["select"](previous)
         revision = "d" * 40
-        self.h["stage_web"](200, revision, web)
+        self.h["stage_web"](202, revision, web)
         ready = Mock(side_effect=[None, RuntimeError("stale bytes"), None])
         with self.browser_job(revision, ready), self.assertRaisesRegex(RuntimeError, "stale bytes"):
             self.h["patch_web"](False, lambda _: None)
@@ -567,8 +734,9 @@ esac
         self.assertEqual(previous, (self.root / "current").resolve())
 
     def test_web_patch_requires_ui_changes_and_refuses_server_or_shared_contract_edits(self):
-        for changes in ["docs/readme.md", "ui/screens/src/a.kt\nservices/server/src/api.kt",
-                        "apps/web-kmp/src/index.html\nshared/core/src/protocol.kt"]:
+        self.flutter_build()
+        for changes in ["docs/readme.md", "apps/flutter/lib/a.dart\ncrates/wordperch-server/src/main.rs",
+                        "apps/flutter/web_reader/index.html\nshared/accounts/README.md"]:
             with self.browser_job("e" * 40, lambda: None, changes), self.assertRaisesRegex(RuntimeError, "full update"):
                 self.h["patch_web"](False, lambda _: None)
 
@@ -620,35 +788,7 @@ esac
         with self.h["maintenance"]("status") as progress:
             self.assertIsNone(progress)
 
-    def test_browser_gate_uses_private_webkit_and_propagates_failure(self):
-        sources = self.root / "src"
-        browsers = self.root / "playwright-browsers"
-        browsers.mkdir()
-        calls = []
-
-        def run(*args, cwd, env):
-            self.assertEqual(sources, cwd)
-            calls.append((args, env.get("PLAYWRIGHT_BROWSERS_PATH")))
-            if "--chromium" not in args:
-                raise subprocess.CalledProcessError(1, args)
-
-        with patch.dict(self.h["verify_browser_startup"].__globals__, run=run), \
-                patch.dict(os.environ, PLAYWRIGHT_BROWSERS_PATH="/unused"):
-            with self.assertRaises(subprocess.CalledProcessError):
-                self.h["verify_browser_startup"](sources)
-        self.assertIn("--chromium", calls[0][0])
-        self.assertEqual(("tests/integration/browser_startup.py", str(browsers)),
-                         (calls[1][0][-1], calls[1][1]))
-
-    def test_browser_gate_checks_visible_actions_and_skip_when_webkit_is_configured(self):
-        (self.root / "playwright-browsers").mkdir()
-        run = Mock(side_effect=[None, None, subprocess.CalledProcessError(1, ["notes"])])
-        with patch.dict(self.h["verify_browser_startup"].__globals__, run=run):
-            with self.assertRaises(subprocess.CalledProcessError):
-                self.h["verify_browser_startup"](self.root)
-        self.assertEqual("tests/integration/note_suggestions.py", run.call_args.args[-1])
-
-    def test_flutter_rehearsal_requires_both_browsers_and_stops_at_first_failure(self):
+    def test_browser_checks_run_the_build_and_its_server_in_both_browsers_and_stop_at_the_first_failure(self):
         ordered = [
             ("browser_startup", "--flutter", "--chromium"),
             ("browser_startup", "--flutter"),
@@ -659,12 +799,15 @@ esac
             ("flutter_version",),
         ]
         verify = self.h["verify_browser_startup"]
+        server = self.root / "nix/store/0007-wordperch-server"
         for failure in range(len(ordered)):
             calls = []
 
             def check(*args, cwd, env):
                 self.assertEqual(self.root, cwd)
                 self.assertEqual(("python3", "-I"), args[:2])
+                self.assertEqual(("7", str(server / "bin/wordperch")),
+                                 (env["WORDPERCH_BUILD_NUMBER"], env["WORDPERCH_RUST_SERVER"]))
                 calls.append((Path(args[2]).stem, *args[3:]))
                 if len(calls) == failure + 1:
                     raise subprocess.CalledProcessError(1, args)
@@ -672,49 +815,19 @@ esac
             with self.subTest(failure=failure), patch.dict(verify.__globals__, run=check), \
                     patch.dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=""):
                 with self.assertRaises(subprocess.CalledProcessError):
-                    verify(self.root, flutter=True)
+                    verify(self.root, number=7, server=server)
                 self.assertEqual(ordered[:failure + 1], calls)
         (self.root / "playwright-browsers").mkdir()
         with patch.dict(verify.__globals__, run=Mock()) as namespace:
             execute = namespace["run"]
-            verify(self.root, flutter=True)
+            verify(self.root, number=7, server=server)
             self.assertEqual(len(ordered), execute.call_count)
             for call in execute.call_args_list[1:]:
                 self.assertEqual(str(self.root / "playwright-browsers"), call.kwargs["env"]["PLAYWRIGHT_BROWSERS_PATH"])
-
-    def test_citation_failure_blocks_staging_in_either_engine(self):
-        (self.root / "playwright-browsers").mkdir()
-        order = [(script, flag, webkit)
-                 for script, flag in (("study_home", "--citation-only"), ("study_narration", "--evidence"))
-                 for webkit in (False, True)]
-        for index, failure in enumerate(order):
-            calls = []
-
-            def check(*args, cwd, env):
-                if "--citation-only" in args or "--evidence" in args:
-                    self.assertEqual(self.root, cwd)
-                    self.assertEqual(str(self.root / "playwright-browsers"), env["PLAYWRIGHT_BROWSERS_PATH"])
-                    calls.append((Path(args[2]).stem, args[3], "--webkit" in args))
-                    if calls[-1] == failure:
-                        raise subprocess.CalledProcessError(1, args)
-
-            with self.subTest(failure=failure), patch.dict(self.h["verify_browser_startup"].__globals__, run=check):
-                with self.assertRaises(subprocess.CalledProcessError):
-                    self.h["verify_browser_startup"](self.root)
-                self.assertEqual(order[:index + 1], calls)
-
-    def test_browser_gate_reports_unconfigured_webkit_and_rejects_broken_pin(self):
-        calls = []
-        with patch.dict(self.h["verify_browser_startup"].__globals__, run=lambda *a, **kw: calls.append(a)), \
-                patch.dict(os.environ, PLAYWRIGHT_BROWSERS_PATH=""), patch("builtins.print") as notice:
-            self.h["verify_browser_startup"](self.root)
-            self.assertEqual(3, len(calls))
-            self.assertEqual(["--citation-only", "--evidence"], [call[-1] for call in calls[1:]])
-            self.assertTrue(all("--webkit" not in call for call in calls))
-            self.assertIn("WebKit startup check skipped", notice.call_args.args[0])
-            (self.root / "playwright-browsers").symlink_to(self.root / "missing")
-            with self.assertRaisesRegex(RuntimeError, "configured Playwright"):
-                self.h["verify_browser_startup"](self.root)
+        (self.root / "playwright-browsers").rmdir()
+        (self.root / "playwright-browsers").symlink_to(self.root / "missing")
+        with patch.dict(verify.__globals__, run=Mock()), self.assertRaisesRegex(RuntimeError, "configured Playwright"):
+            verify(self.root, number=7, server=server)
 
     def test_busy_status_handles_a_legacy_lock_without_editing_it(self):
         import fcntl
@@ -865,56 +978,54 @@ esac
         self.assertFalse(self.h["gate_passed"](failed))
         self.assertFalse(self.h["gate_passed"](retried), "the latest verdict counts")
         self.assertFalse(self.h["gate_passed"](passed[:12]), "only the exact commit counts")
-        fast, full = self.h["build_tasks"](7, True), self.h["build_tasks"](7, False)
-        self.assertNotIn("check", fast)
-        self.assertNotIn(":apps:android:lintHousehold", fast)
-        for task in (":services:server:distZip", ":apps:web-kmp:verifyWebDistribution", ":apps:android:assembleHousehold"):
-            self.assertIn(task, fast)
-        self.assertIn("check", full)
-        self.assertIn(":apps:android:lintHousehold", full)
+        self.assertEqual([], self.h["full_checks"](True))
+        self.assertEqual([("tools/dev/rust-gate", "check"), ("tools/dev/flutter-review", "check")],
+                         self.h["full_checks"](False))
 
-    def test_release_uses_the_client_from_the_archived_revision_only(self):
+    def test_a_release_builds_its_server_reader_and_tv_package_from_the_archived_revision_only(self):
         build = self.h["build_candidate"]
         with self.assertRaisesRegex(RuntimeError, "Missing client"):
             build(self.root, 202, "fixture", False)
-        for name in ("apps/web-kmp/build.gradle.kts", "apps/flutter/pubspec.lock",
-                     "apps/flutter/build/reader/flutter_bootstrap.js"):
+        for name in ("apps/flutter/pubspec.lock", "apps/flutter/build/reader/flutter_bootstrap.js"):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.touch()
+        store = self.root / "nix/store/0203-wordperch-server"
+        checks = [("tools/dev/rust-gate", "check"), ("tools/dev/flutter-review", "check")]
         with patch.dict(build.__globals__, run=Mock(), stage=Mock(), sign_tv_package=Mock(),
-                        verify_browser_startup=Mock()) as namespace:
-            build(self.root, 202, "fixture", False)
-            run, verify, sign = (namespace[k] for k in ("run", "verify_browser_startup", "sign_tv_package"))
-            self.assertIn(":apps:android:assembleHousehold", run.call_args_list[0].args)
-            self.assertEqual(("tools/verify", "household"), run.call_args.args)
-            sign.assert_not_called()
-            verify.assert_called_once_with(self.root, flutter=False, number=202)
-            (self.root / "apps/web-kmp/build.gradle.kts").unlink()
+                        build_server=Mock(return_value=store), verify_browser_startup=Mock()) as ns:
             for passed in (True, False):
-                for command in (run, sign, verify):
-                    command.reset_mock()
+                for name in ("run", "stage", "sign_tv_package", "build_server", "verify_browser_startup"):
+                    ns[name].reset_mock()
                 build(self.root, 203, "fixture", passed)
+                run = ns["run"]
                 args = [call.args for call in run.call_args_list]
-                self.assertEqual(not passed, "check" in args[0])
-                self.assertIn("-Pwordperch.serverOnly=true", args[0])
-                self.assertFalse(any(":apps:" in task for task in args[0]))
-                self.assertEqual(not passed, ("tools/dev/flutter-review", "check") in args)
-                self.assertEqual(("tools/dev/flutter-reader",), args[-4])
-                self.assertEqual(("tools/dev/flutter-native", "tv-household"), args[-3])
+                self.assertEqual([] if passed else checks, args[:-4])
+                ns["build_server"].assert_called_once_with(self.root, 203)
+                self.assertEqual([("tools/dev/flutter-reader",), ("tools/dev/flutter-native", "tv-household"),
+                                  ("python3", "-I", "tests/integration/database_backup.py"),
+                                  ("tools/verify", "household", "--flutter")], args[-4:])
                 for call in run.call_args_list[-4:-2]:
                     self.assertEqual("203", call.kwargs["env"]["WORDPERCH_BUILD_NUMBER"])
-                self.assertEqual(("tools/verify", "household", "--flutter"), args[-1])
-                sign.assert_called_once_with(self.root, 203)
-                verify.assert_called_once_with(self.root, flutter=True, number=203)
-                self.assertEqual(self.root / "apps/flutter/build/reader", namespace["stage"].call_args.args[3])
-                self.assertEqual(sign.return_value, namespace["stage"].call_args.args[4])
+                # The packaged checks run this build's server.
+                for call in run.call_args_list[-2:]:
+                    self.assertEqual(str(store / "bin/wordperch"), call.kwargs["env"]["WORDPERCH_RUST_SERVER"])
+                ns["sign_tv_package"].assert_called_once_with(self.root, 203)
+                ns["verify_browser_startup"].assert_called_once_with(self.root, number=203, server=store)
+                staged = ns["stage"].call_args
+                self.assertEqual((203, "fixture"), staged.args[:2])
+                self.assertEqual(self.h["FRONT_DOOR"], (staged.args[2] / "bin/wordperch").read_text())
+                self.assertEqual(self.root / "apps/flutter/build/reader", staged.args[3])
+                self.assertEqual(ns["sign_tv_package"].return_value, staged.args[4])
+                self.assertEqual(self.root / "deploy/household/start", staged.args[5])
+                self.assertEqual(store, staged.kwargs["store"])
+                self.assertEqual([self.root / "plugins/open-library/openlibrary.wasm"], staged.kwargs["plugins"])
 
     def test_package_refuses_missing_key_mismatched_signer_and_wrong_build(self):
         sign = self.h["sign_tv_package"]
         key = self.root / ".android/debug.keystore"
         with patch.object(Path, "home", return_value=self.root), patch.dict(
-                sign.__globals__, run=Mock(), output=Mock()) as ns:
+                sign.__globals__, run=Mock(), output=Mock(), signer_env=dict) as ns:
             with self.assertRaisesRegex(RuntimeError, "Missing original"):
                 sign(self.root, 202)
             key.parent.mkdir()
@@ -939,27 +1050,25 @@ esac
     def test_flutter_browser_patch_stays_on_the_same_client_and_build(self):
         job = self.h["patch_web"]
         revision = "b" * 40
-        for change in ("apps/flutter/lib/view.dart", "apps/flutter/web_reader/startup.js"):
-            with self.browser_job(revision, lambda: None, change), self.assertRaisesRegex(RuntimeError, "full update"):
-                job(False, lambda _: None)
-        with patch.dict(job.__globals__, is_flutter_web=lambda _: True, release_source=lambda _: nullcontext(self.root),
-                        verify_browser_startup=Mock(), stage_web=Mock(return_value=self.h["release"](200)),
+        # A build from before the Rust server and the Flutter reader takes no browser patch.
+        with self.browser_job(revision, lambda: None), self.assertRaisesRegex(RuntimeError, "can't be patched"):
+            job(False, lambda _: None)
+        base = self.flutter_build()
+        with patch.dict(job.__globals__, release_source=lambda _: nullcontext(self.root),
+                        verify_browser_startup=Mock(), stage_web=Mock(return_value=base),
                         verify_production_web=Mock()) as ns:
             for change in ("apps/flutter/android/build.gradle.kts", "apps/flutter/ios/App.swift",
-                           "apps/flutter/lib/a.dart\nshared/core/src/protocol.kt", "apps/web-kmp/src/index.html"):
+                           "apps/flutter/lib/a.dart\ncrates/wordperch-http/src/reader.rs", "deploy/household/start"):
                 with self.browser_job(revision, lambda: None, change), self.assertRaisesRegex(RuntimeError, "full update"):
                     job(False, lambda _: None)
-            lock = self.root / "apps/flutter/pubspec.lock"
-            lock.parent.mkdir(parents=True)
-            lock.touch()
+            reader = self.flutter_source(self.root / "flutter-202")
             with self.browser_job(revision, lambda: None, "apps/flutter/lib/reader.dart"):
                 job(False, lambda _: None)
-                ns["verify_browser_startup"].assert_called_once_with(self.root, flutter=True, number=200)
-                ns["stage_web"].assert_called_once_with(200, revision, self.root / "apps/flutter/build/reader")
+                ns["verify_browser_startup"].assert_called_once_with(self.root, number=202, server=base / "rust")
+                ns["stage_web"].assert_called_once_with(202, revision, reader)
                 commands = [call for call in ns["run"].call_args_list if call.args[0] != "git"]
-                self.assertEqual(["tools/dev/gradlew", "tools/dev/flutter-reader"], [c.args[0] for c in commands])
-                self.assertIn("-Pwordperch.serverOnly=true", commands[0].args)
-                self.assertEqual("200", commands[1].kwargs["env"]["WORDPERCH_BUILD_NUMBER"])
+                self.assertEqual([("tools/dev/flutter-reader",)], [c.args for c in commands])
+                self.assertEqual("202", commands[0].kwargs["env"]["WORDPERCH_BUILD_NUMBER"])
 
     def test_dry_run_selects_new_staged_and_active_builds_without_distribution(self):
         def unexpected(*args, **kwargs):
@@ -1016,11 +1125,9 @@ esac
 
     def test_ai_preview_names_the_program_it_would_copy_and_changes_nothing(self):
         program = self.ai_choice(("claude", "codex", "openrouter"))
-        source = self.root / "source/shared/intelligence/src/main/kotlin/wordperch/intelligence/claude"
-        source.mkdir(parents=True)
+        source = self.root / "source"
         digest = self.h["sha"](program)
-        (source / "Claude.kt").write_text(
-            'object AnthropicBuilds {\n    val linuxX64 = mapOf(\n        "9.9.9" to "%s",\n    )\n}\n' % digest)
+        self.pin_claude(source, {"9.9.9": digest})
         archive = self.root / "vendor/codex.tar.gz"
         self.pin_codex(self.root / "source", self.h["sha"](archive))
         opencode = self.root / "vendor/opencode.tar.gz"
@@ -1034,7 +1141,7 @@ esac
             self.assertIn("Would copy OpenCode 7.7.7 (sha256 " + self.h["sha"](opencode)[:12], text)
             self.assertIn("before listing openrouter.", text)
             self.assertIn("AI would stay off: no rootless Docker or Podman socket", text)
-            (source / "Claude.kt").write_text("object AnthropicBuilds {\n}\n")
+            self.pin_claude(source, {})
             plan.clear()
             self.h["ai_preview"](self.root / "source", plan.append)
             self.assertIn("Would leave claude off: The Claude program is not one of Anthropic's published builds",
@@ -1058,19 +1165,30 @@ esac
         self.h["ai_preview"](self.root / "source", plan.append)
         self.assertEqual(["AI providers stay off: there is no ai.json."], plan)
 
+    def pin_claude(self, source, builds):
+        """A source tree whose anthropic_builds() accepts exactly [builds], version to digest."""
+        image = source / self.h["CLAUDE_BUILDS"]
+        image.parent.mkdir(parents=True, exist_ok=True)
+        entries = "".join(f'        ("{version}".to_owned(), "{digest}".to_owned()),\n' for version, digest in builds.items())
+        image.write_text("pub(crate) fn anthropic_builds() -> BTreeMap<String, String> {\n    BTreeMap::from([\n"
+                         + entries + "    ])\n}\n")
+
+    def pin_recipe(self, source, program, version, digest):
+        """A source tree whose recipes.rs pins [program]'s release [version] at [digest], keeping its other recipes."""
+        recipes = source / self.h["RECIPES"]
+        recipes.parent.mkdir(parents=True, exist_ok=True)
+        lines = [line for line in (recipes.read_text().splitlines() if recipes.exists() else [])
+                 if f'recipe("{program}"' not in line]
+        lines.append(f'        recipe("{program}", "{version}", "https://example.invalid/{program}.tar.gz", "{digest}"),')
+        recipes.write_text("\n".join(lines) + "\n")
+
     def pin_codex(self, source, digest):
-        """A source tree whose CodexRelease pins [digest] as synthetic version 8.8.8."""
-        codex = source / "shared/intelligence/src/main/kotlin/wordperch/intelligence/codex"
-        codex.mkdir(parents=True, exist_ok=True)
-        (codex / "Codex.kt").write_text('object CodexRelease {\n    const val VERSION = "8.8.8"\n'
-                                        '    const val SHA256 = "%s"\n}\n' % digest)
+        """A source tree that pins [digest] as synthetic Codex 8.8.8."""
+        self.pin_recipe(source, "codex", "8.8.8", digest)
 
     def pin_opencode(self, source, digest):
-        """A source tree whose OpenCodeRelease pins [digest] as synthetic version 7.7.7."""
-        opencode = source / "shared/intelligence/src/main/kotlin/wordperch/intelligence/opencode"
-        opencode.mkdir(parents=True, exist_ok=True)
-        (opencode / "OpenCode.kt").write_text('object OpenCodeRelease {\n    const val VERSION = "7.7.7"\n'
-                                              '    const val SHA256 = "%s"\n}\n' % digest)
+        """A source tree that pins [digest] as synthetic OpenCode 7.7.7."""
+        self.pin_recipe(source, "opencode", "7.7.7", digest)
 
     def test_openrouter_runs_only_through_the_opencode_archive_copied_in_by_checksum(self):
         self.ai_choice(("openrouter",))
@@ -1220,7 +1338,7 @@ esac
             self.assertEqual(0o600, (self.root / "agents/201.env").stat().st_mode & 0o777)
             self.assertIn("AI providers listed: claude, openrouter (Claude 9.9.9).", "\n".join(map(str, said)))
             # The next build, on a host whose engine is gone: everything stays off, and the update says why.
-            self.h["stage"](202, "fixture", self.root / "server", self.root / "web", self.root / "app.apk")
+            self.rust_release(202)
             self.h["promote"](202)
         agents = (self.root / "agents/202.env").read_text()
         self.assertIn("export WORDPERCH_AI_PROVIDERS=''\n", agents)
@@ -1238,38 +1356,60 @@ esac
         def check(build, env, providers):
             calls.append(("check", providers))
             return {"ready": True, "providers": {p: {"ready": True} for p in providers}}
+        said = []
         with patch.dict(self.h["refresh_ai"].__globals__, check_ai=check, service=calls.append, ready=lambda: None):
+            # A build from before the Rust server keeps the providers it started with.
+            self.h["refresh_ai"](200, said.append)
+            self.assertEqual([], calls)
+            self.assertFalse((self.root / "agents/200.env").exists())
+            self.assertIn("apply from the next build", said[0])
+            self.h["select"](self.h["release"](201))
             for _ in range(2):
-                self.h["refresh_ai"](200, lambda _: None)
+                self.h["refresh_ai"](201, lambda _: None)
             self.assertEqual([("check", ["openrouter"]), "restart"], calls)
             (self.root / "ai.json").unlink()
             for _ in range(2):
-                self.h["refresh_ai"](200, lambda _: None)
+                self.h["refresh_ai"](201, lambda _: None)
         self.assertEqual([("check", ["openrouter"]), "restart", "restart"], calls)
-        self.assertIn("WORDPERCH_AI_PROVIDERS=''", (self.root / "agents/200.env").read_text())
+        self.assertIn("WORDPERCH_AI_PROVIDERS=''", (self.root / "agents/201.env").read_text())
 
     @unittest.skipUnless(os.name == "posix", "The household launcher is a bash script")
-    def test_start_reads_only_the_active_builds_ai_settings(self):
-        home = self.root / "home"
-        home.mkdir()
-        (home / "wordperch-stable").symlink_to(self.root)
-        probe = self.root / "probe/bin/wordperch"
-        probe.parent.mkdir(parents=True)
-        probe.write_text('#!/bin/sh\necho "[$WORDPERCH_AI_PROVIDERS]"\n')
-        probe.chmod(0o755)
-        (self.root / "server.env").write_text("")
+    def test_the_launcher_starts_each_release_the_way_it_was_made_to_start(self):
+        probe = '#!/bin/sh\necho "[$WORDPERCH_AI_PROVIDERS] [$*] $WORDPERCH_WEB_DIR"\n'
         for number in (202, 203):
-            self.h["stage"](number, "fixture", self.root / "probe", self.root / "web", self.root / "app.apk",
-                            start=ROOT / "deploy/household/start")
+            self.rust_release(number, program=probe)
         self.h["write_agents_env"](202, "export WORDPERCH_AI_PROVIDERS=claude\n")
-        self.h["install_start"](self.h["release"](202))
-        self.assertEqual((ROOT / "deploy/household/start").read_bytes(), (self.root / "start").read_bytes())
-        def launch(number):
+        with patch("builtins.print"):
+            self.h["install_start"](self.h["release"](202))
+        launcher = (ROOT / "deploy/household/start").read_bytes()
+        self.assertEqual(launcher, (self.root / "start").read_bytes())
+        # The launcher it replaced stays with each release made for it, and only there.
+        self.assertEqual(LEGACY_LAUNCHER, (self.h["release"](200) / "start").read_text())
+        for number in (201, 202, 203):
+            self.assertFalse((self.h["release"](number) / "start").exists())
+            self.h["release"](number)
+
+        def launch(number, *args):
             self.h["select"](self.h["release"](number))
-            return subprocess.run(["bash", str(self.root / "start")], env=dict(PATH=os.environ["PATH"], HOME=str(home)),
-                                  capture_output=True, text=True, check=True).stdout.strip()
-        self.assertEqual("[claude]", launch(202))
-        self.assertEqual("[]", launch(203))
+            return subprocess.run(["bash", str(self.root / "start"), *args], env=dict(PATH=os.environ["PATH"]),
+                                  capture_output=True, text=True, cwd="/")
+
+        for number, args, providers in ((202, (), "claude"), (203, ("plugins", "install", "x"), "")):
+            started = launch(number, *args)
+            self.assertEqual(0, started.returncode, started.stderr)
+            said = started.stdout.strip()
+            self.assertTrue(said.startswith(f"[{providers}] [{' '.join(args)}] "), said)
+            self.assertTrue(said.endswith("/current/web"), said)
+        # A release from before it starts with its own launcher, which runs no commands.
+        self.assertEqual("legacy launcher []", launch(200).stdout.strip())
+        self.assertEqual(2, launch(200, "plugins", "install", "x").returncode)
+        # Installing it again changes nothing, and an older launcher never replaces it.
+        self.h["install_start"](self.h["release"](203))
+        self.h["install_start"](self.h["release"](200))
+        self.assertEqual(launcher, (self.root / "start").read_bytes())
+        # Without the database the launcher refuses to start rather than begin a new library.
+        self.db.rename(self.db.with_name("moved"))
+        self.assertNotEqual(0, launch(202).returncode)
 
     def test_dry_run_rejects_a_corrupt_staged_package_and_unhealthy_active_build(self):
         def git(*args):
@@ -1502,8 +1642,8 @@ esac
             with self.assertRaisesRegex(RuntimeError, "Served bytes differ"):
                 self.h["ready"]()
 
-    def flutter_candidate(self, *, mixed=False):
-        web = self.root / "flutter"
+    def flutter_candidate(self, *, mixed=False, name="flutter"):
+        web = self.root / name
         web.mkdir()
         tool = runpy.run_path(str(ROOT / "apps/flutter/tool/offline_shell.py"))
         for name in tool["REQUIRED"] | {"sw.js", "assets/fonts/inter.ttf", "canvaskit/chromium/canvaskit.wasm"}:

@@ -1,16 +1,31 @@
 #!/usr/bin/env bash
+# The household's launcher (household-launcher: generic), installed as ~/wordperch-stable/start by
+# tools/release/household and run by wordperch-stable.service.
+#
+# A release that carries its own launcher (`start` in its folder) starts with it: a release from before this
+# launcher keeps the one it ran with, which tools/release/household copies there when it installs this one. So
+# `current` alone selects how the server starts, and switching it back is a whole rollback.
+# Any other release's server/bin/wordperch runs here with the install's settings, serving, or running the command
+# given (such as `plugins install`).
 set -eu
-cd "$HOME/wordperch-stable"
+cd "$(dirname "$0")"
+build=$(basename "$(readlink current)")
+if [ -f current/start ] && ! grep -q 'household-launcher: generic' current/start; then
+    # That launcher only serves.
+    if [ "$#" -ne 0 ]; then
+        echo "start: build $build runs no commands" >&2
+        exit 2
+    fi
+    exec ./current/start
+fi
 # shellcheck source=/dev/null
 . ./server.env
 # The AI providers this build may list, written by tools/release/household from ai.json (#208). Each build has its
 # own file, so a restored older build never sees a provider it doesn't know.
-build=$(basename "$(readlink current)")
 if [ -f "agents/$build.env" ]; then
     # shellcheck source=/dev/null
     . "./agents/$build.env"
 fi
-export JAVA_HOME="$PWD/jdk/lib/openjdk"
 export WORDPERCH_STATE_DIR="$PWD/data/state" WORDPERCH_ASSETS_DIR="$PWD/data/assets"
 export WORDPERCH_KEY_FILE="$PWD/data/key.tink" WORDPERCH_PLUGINS_DIR="$PWD/data/plugins"
 export WORDPERCH_WEB_DIR="$PWD/current/web"
@@ -18,4 +33,4 @@ export WORDPERCH_BIND_ADDRESS=127.0.0.1 WORDPERCH_PORT=18790 WORDPERCH_LOCAL_POR
 # Never silently initialize a new library when storage is unavailable.
 test -s "$WORDPERCH_STATE_DIR/wordperch.sqlite3"
 test -s "$WORDPERCH_KEY_FILE"
-exec "$PWD/current/server/bin/wordperch"
+exec "$PWD/current/server/bin/wordperch" "$@"

@@ -90,8 +90,8 @@ def run(*args, **kw):
     return subprocess.run(args, check=True, **kw)
 
 
-def output(*args):
-    return subprocess.check_output(args, text=True).strip()
+def output(*args, env=None):
+    return subprocess.check_output(args, text=True, env=env).strip()
 
 
 def sha(path):
@@ -116,30 +116,35 @@ def ai_config():
     return config
 
 
+# Where the server pins the programs it accepts: Anthropic's qualified Claude builds, and each agent image's recipe
+# with the release archive's SHA-256.
+CLAUDE_BUILDS = "crates/wordperch-intelligence/src/providers/claude/image.rs"
+RECIPES = "crates/wordperch-agents/src/recipes.rs"
+
+
 def published_claude(source):
-    """Anthropic's published Linux builds that this source accepts, by version (AnthropicBuilds)."""
-    path = source / "shared/intelligence/src/main/kotlin/wordperch/intelligence/claude/Claude.kt"
-    block = re.search(r"object AnthropicBuilds \{(.*?)\n\}", path.read_text(), re.S) if path.is_file() else None
-    return dict(re.findall(r'"(\d+\.\d+\.\d+)" to "([0-9a-f]{64})"', block.group(1))) if block else {}
+    """Anthropic's published Linux builds that this source accepts, by version (anthropic_builds)."""
+    path = source / CLAUDE_BUILDS
+    block = re.search(r"fn anthropic_builds\(\)[^{]*\{(.*?)\n\}", path.read_text(), re.S) if path.is_file() else None
+    return dict(re.findall(r'"(\d+\.\d+\.\d+)"\.to_owned\(\),\s*"([0-9a-f]{64})"', block.group(1))) if block else {}
 
 
-def published_release(source, path, name):
-    """The release object [name] in [path] pins: its version and the archive's SHA-256, or None."""
-    path = source / path
-    block = re.search(r"object " + name + r" \{(.*?)\n\}", path.read_text(), re.S) if path.is_file() else None
-    found = dict(re.findall(r'const val (VERSION|SHA256) = "([^"]+)"', block.group(1))) if block else {}
-    return (found["VERSION"], found["SHA256"]) if {"VERSION", "SHA256"} <= found.keys() else None
+def published_release(source, program):
+    """The release of [program] this source's image recipe pins: its version and the archive's SHA-256, or None."""
+    path = source / RECIPES
+    found = re.search(r'\brecipe\(\s*"' + re.escape(program) + r'",\s*"([^"]+)",\s*"[^"]*",\s*"([0-9a-f]{64})"',
+                      path.read_text()) if path.is_file() else None
+    return (found[1], found[2]) if found else None
 
 
 def published_codex(source):
-    """The Codex release this source pins (CodexRelease): its version and the archive's SHA-256, or None."""
-    return published_release(source, "shared/intelligence/src/main/kotlin/wordperch/intelligence/codex/Codex.kt", "CodexRelease")
+    """The Codex release this source pins: its version and the archive's SHA-256, or None."""
+    return published_release(source, "codex")
 
 
 def published_opencode(source):
-    """The OpenCode release this source pins (OpenCodeRelease): its version and the archive's SHA-256, or None."""
-    return published_release(source, "shared/intelligence/src/main/kotlin/wordperch/intelligence/opencode/OpenCode.kt",
-                             "OpenCodeRelease")
+    """The OpenCode release this source pins: its version and the archive's SHA-256, or None."""
+    return published_release(source, "opencode")
 
 
 def glibc_source(config):
@@ -270,7 +275,7 @@ def check_ai(build, env, providers):
     """Asks the candidate server which listed providers this host can run. It signs in nowhere and uses no account."""
     command = build / "server/bin/wordperch"
     base = {k: os.environ[k] for k in ("PATH", "HOME", "XDG_RUNTIME_DIR") if k in os.environ}
-    base.update(JAVA_HOME=str(HOME / "jdk/lib/openjdk"), WORDPERCH_AI_PROVIDERS=",".join(providers), **env)
+    base.update(WORDPERCH_AI_PROVIDERS=",".join(providers), **env)
     try:
         with tempfile.TemporaryDirectory(dir=HOME) as scratch:
             result = subprocess.run([str(command), "agents", "check"], env=base, cwd=scratch, text=True,
@@ -332,15 +337,74 @@ def write_agents_env(number, text):
     os.replace(temp.name, target)
 
 
-def install_start(build):
-    """The launcher that reads a build's AI settings ships with the release; install it if it changed."""
-    shipped = build / "household/start"
-    if not shipped.is_file() or ((HOME / "start").is_file() and sha(HOME / "start") == sha(shipped)):
+# deploy/household/start is generic: a release that carries its own launcher (`start` in its folder) starts with that,
+# and any other release's server/bin/wordperch starts with the install's settings. This line marks it.
+GENERIC_LAUNCHER = b"household-launcher: generic"
+
+
+def generic(launcher):
+    return launcher.is_file() and GENERIC_LAUNCHER in launcher.read_bytes()
+
+
+def release_folders():
+    """Every release folder on this host: the numbered releases and the browser patches of each."""
+    folders = [path for path in BUILDS.iterdir() if path.name.isdecimal()] if BUILDS.is_dir() else []
+    patches = HOME / "web-patches"
+    if patches.is_dir():
+        folders += [path for parent in patches.iterdir() if parent.is_dir() and not parent.is_symlink()
+                    for path in parent.iterdir() if path.name.isdecimal()]
+    return sorted(path for path in folders if path.is_dir() and not path.is_symlink())
+
+
+def made_for_the_generic_launcher(build):
+    """Whether [build] runs under the generic launcher: it records the server it carries in release.json."""
+    try:
+        return "server" in json.loads((build / "release.json").read_text())
+    except (OSError, ValueError):
+        return False
+
+
+def preserve_launcher():
+    """Before the generic launcher replaces one written for the releases it ran, each of those releases keeps a copy
+    as its own `start`, so `current` alone can select it again with the launcher it ran with. Never the generic one:
+    it would start itself."""
+    installed = HOME / "start"
+    if not installed.is_file() or generic(installed):
         return
+    digest = sha(installed)
+    for folder in release_folders():
+        own = folder / "start"
+        if own.exists() or own.is_symlink() or made_for_the_generic_launcher(folder):
+            continue
+        temp = folder / ".start.next"
+        shutil.copyfile(installed, temp)
+        temp.chmod(0o700)
+        require(sha(temp) == digest, "The launcher changed while it was kept")
+        temp.replace(own)
+        print(f"Kept the installed launcher with build {folder.name}", flush=True)
+
+
+def install_start(build):
+    """The launcher ships with the release; install it if it changed, keeping the one it replaces with the releases
+    that ran with it. A generic launcher is never replaced by an older one written for particular releases."""
+    shipped, installed = build / "household/start", HOME / "start"
+    if not shipped.is_file() or (installed.is_file() and sha(installed) == sha(shipped)):
+        return
+    if generic(installed) and not generic(shipped):
+        return
+    preserve_launcher()
     temp = HOME / ".start.next"
     shutil.copyfile(shipped, temp)
     temp.chmod(0o700)
-    temp.replace(HOME / "start")
+    temp.replace(installed)
+
+
+def require_launcher(build):
+    """A release can start: with its own launcher, under the generic one when made for it, or under an installed
+    launcher that isn't generic (one written for the releases from before it)."""
+    require(not generic(HOME / "start") or (build / "start").is_file() or made_for_the_generic_launcher(build),
+            f"Build {build.name} has no launcher of its own and wasn't made for the installed one, so it can't be "
+            "started. Choose a later build or snapshot.")
 
 
 def write_ai_config(providers, claude_program=None, claude_glibc=None, openrouter=None, codex_archive=None, source=None,
@@ -410,9 +474,12 @@ def ai_preview(source, report):
         report("AI would stay off: no rootless Docker or Podman socket on this host.")
 
 
-def files(tree):
+def files(tree, skip=()):
+    """Every file under [tree] by its SHA-256, refusing links. [skip] names top-level entries left out."""
     inventory = {}
     for path in sorted(tree.rglob("*")):
+        if path.relative_to(tree).parts[0] in skip:
+            continue
         require(not path.is_symlink(), "Unexpected link in " + str(tree))
         if path.is_file():
             inventory[str(path.relative_to(tree))] = sha(path)
@@ -552,16 +619,13 @@ def verify_compressed_reader(stream, asset):
 
 
 def verify_production_web(web):
-    """Check the actual bundle even on a retry, when Gradle no longer runs."""
+    """Check the actual bundle even on a retry, when nothing is rebuilt."""
     if not is_flutter_web(web):
-        loader = web / "wordperch.js"
-        require((web / "index.html").is_file() and loader.is_file() and loader.stat().st_size
+        # A reader from before the Flutter one, in an earlier release kept for a rollback: its page, script and Wasm.
+        require((web / "index.html").is_file()
+                and any(p.is_file() and p.stat().st_size for p in web.glob("*.js"))
                 and any(p.is_file() and p.stat().st_size for p in web.glob("*.wasm")),
                 "Incomplete browser distribution")
-        bundle = loader.read_bytes()
-        # Keep these markers aligned with :apps:web-kmp:verifyWebDistribution.
-        require(b"wpVoice" not in bundle and b"wpReview" not in bundle,
-                "Private preview detected. Build the regular web reader before updating.")
     for asset in browser_files(web).values():
         compressed = asset.with_name(asset.name + ".gz")
         if compressed.is_file():
@@ -569,13 +633,34 @@ def verify_production_web(web):
                 verify_compressed_reader(stream, asset)
 
 
+# What a release's checksums leave out: its manifest, the launcher an earlier release keeps (preserve_launcher), and
+# the link to the server it carries in the Nix store, which is checked on its own.
+OUTSIDE_INVENTORY = ("release.json", "start", "rust")
+# Each release's server stays in the Nix store while gcroots/server-<number> points at it.
+ROOTS = HOME / "gcroots"
+
+
+def server_root(number):
+    return ROOTS / f"server-{number}"
+
+
 def verify_release(number, build):
     require(build.is_dir() and not build.is_symlink(), "No such build")
     info = json.loads((build / "release.json").read_text())
     expected = info["files"]
-    actual = files(build)
-    actual.pop("release.json")
+    actual = files(build, skip=OUTSIDE_INVENTORY)
     require(actual == expected and info["build"] == number, "Release verification failed")
+    link = build / "rust"
+    if "server" in info:
+        # The server is a Nix store path, which never changes once built: the link must name exactly that path.
+        require(link.is_symlink() and os.readlink(link) == info["server"] and (link / "bin/wordperch").is_file(),
+                f"Release verification failed: build {number}'s server isn't the one it was built with")
+        root = server_root(number)
+        require(root.is_symlink() and os.readlink(root) == info["server"],
+                f"Build {number}'s server isn't kept from Nix garbage collection. Keep it again with nix-store "
+                f"--add-root {root} --realise {info['server']}")
+    else:
+        require(not link.exists() and not link.is_symlink(), "Release verification failed")
     verify_production_web(build / "web")
     return build
 
@@ -667,18 +752,72 @@ def trial_start(build, env, work):
     log.unlink(missing_ok=True)
 
 
+def trial_agents_check(build, env, work):
+    """The part of `wordperch agents check` that needs no engine, without network: the new server answers for every
+    provider ai.json may list, and knows each one. The check on this host, with its engine, comes before the switch
+    (check_ai)."""
+    unshare = shutil.which("unshare")
+    require(unshare, "The rehearsal runs the new server without network, which needs unshare (util-linux). "
+                     "Install it, then rerun the update. Nothing was switched.")
+    # XDG_RUNTIME_DIR is the empty working folder: no rootless engine is found, so nothing is built or started.
+    command = [unshare, "--user", "--map-root-user", "--net", "--", str(build / "server/bin/wordperch"), "agents", "check"]
+    try:
+        done = subprocess.run(command, env=dict(env, WORDPERCH_AI_PROVIDERS=",".join(AI_PROVIDERS), XDG_RUNTIME_DIR=work),
+                              cwd=work, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+        answer = json.loads([line for line in done.stdout.splitlines() if line.startswith("{")][-1])
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        done, answer = None, None
+    require(done is not None and done.returncode == 0 and isinstance(answer, dict),
+            "The new server's AI check didn't answer during the rehearsal. Nothing was switched.")
+    providers = answer.get("providers") or {}
+    unknown = [p for p in AI_PROVIDERS if not isinstance(providers.get(p), dict)
+               or "doesn't offer" in str(providers[p].get("reason", ""))]
+    require(not unknown, "The new server doesn't offer " + ", ".join(unknown) + ". Nothing was switched.")
+
+
+def plugin_packages(build):
+    return sorted((build / "plugins").glob("*.wasm")) if (build / "plugins").is_dir() else []
+
+
+def placed(package, folder):
+    """Whether [folder] already holds exactly [package]: the server keeps a plugin as <id>.wasm, and each package a
+    release carries is named after its plugin's id. Installing it again without grants would ask the server to take
+    back an approval the owner gave, which it refuses, so it is left alone."""
+    held = folder / package.name
+    return held.is_file() and not held.is_symlink() and sha(held) == sha(package)
+
+
+def trial_plugins(build, env, work):
+    """Installs the build's plugins on the trial copy as the switch will on the live data (install_plugins). A plugin
+    the new server won't install doesn't stop the update: the switch reports it for the owner to install from Admin →
+    Plugins, as it would an upgrade of a plugin the owner approved, which needs their approval again."""
+    for package in plugin_packages(build):
+        if placed(package, Path(env["WORDPERCH_PLUGINS_DIR"])):
+            continue
+        done = subprocess.run([str(build / "server/bin/wordperch"), "plugins", "install", str(package)], env=env,
+                              cwd=work, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
+        if done.returncode != 0:
+            print(f"The new server wouldn't install plugin {package.name} on the trial copy; the update will name it "
+                  "for Admin → Plugins.", flush=True)
+
+
 def rehearse(build, snapshot):
     verify(snapshot)
     with tempfile.TemporaryDirectory(dir=HOME) as tmp:
         data = Path(tmp) / "trial"
         shutil.copytree(snapshot / "data", data)
-        env = dict(PATH=os.environ["PATH"], HOME=str(Path.home()), JAVA_HOME=str(HOME / "jdk/lib/openjdk"),
+        # Only the trial copy and the build: no host settings, library, origin or engine.
+        env = dict(PATH=os.environ["PATH"], HOME=tmp, LANG="C.UTF-8", XDG_RUNTIME_DIR=tmp,
                    WORDPERCH_STATE_DIR=str(data / "state"), WORDPERCH_ASSETS_DIR=str(data / "assets"),
                    WORDPERCH_KEY_FILE=str(data / "key.tink"), WORDPERCH_PLUGINS_DIR=str(data / "plugins"),
                    WORDPERCH_WEB_DIR=str(build / "web"))
         cli = build / "server/bin/wordperch"
+        # The new server opens and migrates the copy as it would the live data, then backs it up and checks that.
         for action in ("create-with-originals", "verify"):
             run(cli, "backup", action, Path(tmp) / "copy", env=env, stdout=subprocess.DEVNULL, timeout=600)
+        if made_for_the_generic_launcher(build):
+            trial_plugins(build, env, tmp)
+            trial_agents_check(build, env, tmp)
         # Start-up rewrites, such as #91's move of Kavita keys into the vault, meet the upgrade guard here too.
         trial_start(build, env, tmp)
         print("Started and stopped the new server on the trial copy, without network", flush=True)
@@ -707,8 +846,9 @@ def browser_files(web=CURRENT / "web"):
             raise HouseholdError(f"Invalid Flutter distribution: {error}") from error
         return {"reader/" + ("" if name == "index.html" else name): web / name
                 for name in [*assets, "sw.js"]}
-    paths = {"reader/": web / "index.html", "reader/wordperch.js": web / "wordperch.js"}
-    for asset in [*web.glob("*.wasm"), web / "sw.js", web / "manifest.webmanifest"]:
+    # A reader from before the Flutter one: its page, then its scripts, Wasm modules and web app manifest.
+    paths = {"reader/": web / "index.html"}
+    for asset in [*sorted(web.glob("*.js")), *sorted(web.glob("*.wasm")), web / "manifest.webmanifest"]:
         if asset.is_file():
             paths["reader/" + asset.name] = asset
     return paths
@@ -774,9 +914,64 @@ def ready():
     raise HouseholdError("Readiness failed. Check the service before allowing more writes.")
 
 
+# The committed WebAssembly plugins each build carries and installs with its own server, as tools/release/preview
+# does. This install never approved their permissions, so each is installed without grants: it waits for the owner's
+# approval in Admin → Plugins and runs nothing until then.
+PLUGINS = ("plugins/open-library/openlibrary.wasm",)
+
+
+def install_plugins(build):
+    """Installs [build]'s plugins on the live data with its own server, with the service stopped and `current` on
+    [build]: through the launcher, so the server reads the install's own settings. A plugin left in the folder by an
+    earlier server stays there for a rollback; the new server lists one it can't run as failed and never opens it.
+    Returns the packages that failed; the server's own words go to the private plugins-<build>.log."""
+    packages = [package for package in plugin_packages(build) if not placed(package, LIVE / "plugins")]
+    if packages and not generic(HOME / "start"):
+        # Only the generic launcher runs a command; another would start the server instead.
+        return [package.name for package in packages]
+    failed = []
+    for package in packages:
+        try:
+            done = subprocess.run([str(HOME / "start"), "plugins", "install", str(package)], cwd=HOME,
+                                  stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
+            said, ok = done.stdout + done.stderr, done.returncode == 0 and bool(done.stdout.strip())
+        except (OSError, subprocess.SubprocessError) as error:
+            said, ok = str(error), False
+        with (HOME / f"plugins-{build.name}.log").open("a") as log:
+            os.chmod(log.name, 0o600)
+            log.write(f"$ plugins install {package.name}\n{said}")
+        if ok:
+            print(done.stdout.strip().splitlines()[-1], flush=True)
+        else:
+            failed.append(package.name)
+    return failed
+
+
+def fall_back(prior, number, frozen):
+    """[number] didn't become ready after the switch: select [prior] again, with the data as it is now."""
+    print(f"Build {number} did not become ready. Switching back to build {prior.name}; the data stays as it is.",
+          flush=True)
+    service("stop")
+    try:
+        select(prior)
+    finally:
+        service("start")
+    try:
+        ready()
+    except HouseholdError:
+        raise HouseholdError(f"Build {number} did not become ready, and neither did build {prior.name} after switching "
+                             "back. Check journalctl --user -u wordperch-stable, then restore the snapshot taken "
+                             f"before the switch: tools/release/household restore {frozen.name}") from None
+    raise HouseholdError(f"Build {number} did not become ready, so the household is back on build {prior.name} with "
+                         f"the same data. Check journalctl --user -u wordperch-stable. Build {number} stays staged; "
+                         f"the snapshot from before the switch is {frozen.name}.")
+
+
 def promote(number):
     build = release(number)
-    require(number > int(CURRENT.resolve(strict=True).name), "Use a higher build number")
+    prior = CURRENT.resolve(strict=True)
+    require(number > int(prior.name), "Use a higher build number")
+    require_launcher(build)
     ready()
     # A trial snapshot, the rehearsal's working copy and the snapshot taken while the service is stopped.
     require_space(3)
@@ -784,17 +979,62 @@ def promote(number):
     # The candidate checks the listed AI providers on this host before it can serve them (#208).
     if (agents := ai_environment(build, lambda message: print(message, flush=True))) is not None:
         write_agents_env(number, agents)
+    failed = []
     service("stop")
     try:
         frozen = backup("before-" + str(number))
         install_start(build)
         select(build)
+        failed = install_plugins(build)
     finally:
         service("start")
-    # Once a build can take writes, never silently revert to an earlier database.
-    ready()
+    try:
+        ready()
+    except HouseholdError:
+        # Only the code goes back: a build that started could already have taken writes, and they stay.
+        fall_back(prior, number, frozen)
     inspect(LIVE, frozen / "data")
+    for name in failed:
+        print(f"Plugin {name} wasn't installed. See plugins-{number}.log; install it from Admin → Plugins.", flush=True)
     print(f"Web and server ready on build {number}")
+
+
+def rollback():
+    """Selects the build the active one replaced, as the snapshot taken just before the switch records it, and checks
+    it the way an update does. The data stays as it is; restore returns it to that snapshot as well."""
+    active = CURRENT.resolve(strict=True)
+    number = int(active.name)
+    before = sorted(SNAPS.glob(f"before-{number}-*"))
+    require(before, f"No snapshot records the build that build {number} replaced. Use restore with a snapshot.")
+    snapshot = before[-1]
+    target = snapshot_release(json.loads((snapshot / "manifest.json").read_text()))
+    require(target != active, f"Build {number} replaced itself; nothing to roll back to")
+    require_launcher(target)
+    previous = int(target.name)
+    require_space(1)
+    service("stop")
+    try:
+        saved = backup("before-rollback")
+        select(target)
+    finally:
+        service("start")
+    try:
+        ready()
+        served = served_build()
+        require(served == previous, f"The server runs build {served}, but build {previous} is selected")
+    except HouseholdError as failure:
+        service("stop")
+        try:
+            select(active)
+        finally:
+            service("start")
+        ready()
+        raise HouseholdError(f"Build {previous} did not become ready ({failure}), so build {number} is selected again. "
+                             "Check journalctl --user -u wordperch-stable.") from None
+    verify_private_reader()
+    print(f"Rolled back to build {previous}. The data is as build {number} left it (snapshot {saved.name}); to return "
+          f"it to before build {number} as well, run tools/release/household restore {snapshot.name}. The paired TV "
+          "and iPhone keep their newer apps.", flush=True)
 
 
 def restore(name, damaged=False):
@@ -803,6 +1043,7 @@ def restore(name, damaged=False):
             "Select a local snapshot by name")
     verify(snapshot)
     build = snapshot_release(json.loads((snapshot / "manifest.json").read_text()))
+    require_launcher(build)
     # The restored copy, and a snapshot of the newer data unless it is too damaged to take one.
     require_space(1 if damaged else 2)
     with tempfile.TemporaryDirectory(dir=HOME) as work:
@@ -833,7 +1074,17 @@ def restore(name, damaged=False):
     print("Restored. Later changes remain in", retained)
 
 
-def stage(number, source, server, web, apk, start=None):
+# A Rust release's server/bin/wordperch: it runs the server the release carries in the Nix store (as Preview releases).
+FRONT_DOOR = """#!/bin/sh
+# The server this release carries. Written by tools/release/household.
+release="$(cd "$(dirname "$0")/../.." && pwd -P)"
+exec "$release/rust/bin/wordperch" "$@"
+"""
+
+
+def stage(number, source, server, web, apk, start=None, *, store=None, plugins=()):
+    """Stages build [number]: [server] is its server folder, run by server/bin/wordperch; [store] the Nix store path
+    of the server that folder runs, linked as `rust`; [plugins] the WebAssembly packages it installs."""
     dest = BUILDS / str(number)
     require(not dest.exists(), "Build number already used")
     with tempfile.TemporaryDirectory(dir=BUILDS) as temp:
@@ -844,45 +1095,41 @@ def stage(number, source, server, web, apk, start=None):
         if start is not None:
             (path / "household").mkdir()
             shutil.copy2(start, path / "household/start")
+        if plugins:
+            (path / "plugins").mkdir()
+            for package in plugins:
+                shutil.copy2(package, path / "plugins" / Path(package).name)
+        info = dict(build=number, commit=source)
+        if store is not None:
+            (path / "rust").symlink_to(store)
+            info["server"] = str(store)
         require((path / "server/bin/wordperch").is_file(), "Incomplete build")
-        (path / "release.json").write_text(json.dumps(dict(build=number, commit=source, files=files(path)),
-                                                     sort_keys=True))
+        info["files"] = files(path, skip=OUTSIDE_INVENTORY)
+        (path / "release.json").write_text(json.dumps(info, sort_keys=True))
         verify_production_web(path / "web")
         path.rename(dest)
     release(number)
 
 
-def verify_browser_startup(src, *, flutter=False, number=0):
-    """Smoke-test the built files on synthetic origins before staging a release."""
+def verify_browser_startup(src, *, number, server):
+    """Smoke-test the built files on synthetic origins before staging a release, with [server]'s bin/wordperch."""
     env = os.environ.copy()
     env.setdefault("CHROME_BIN", shutil.which("chromium") or "chromium")
-    if flutter:
-        env["WORDPERCH_BUILD_NUMBER"] = str(number)
-    flags = ("--flutter",) if flutter else ()
-    command = ("python3", "-I", "tests/integration/browser_startup.py", *flags)
+    env.update(WORDPERCH_BUILD_NUMBER=str(number), WORDPERCH_RUST_SERVER=str(Path(server) / "bin/wordperch"))
+    command = ("python3", "-I", "tests/integration/browser_startup.py", "--flutter")
     run(*command, "--chromium", cwd=src, env=env)
     browsers = HOME / "playwright-browsers"
     if browsers.exists() or browsers.is_symlink():
         require(browsers.is_dir(), "Repair the configured Playwright browsers directory")
         env["PLAYWRIGHT_BROWSERS_PATH"] = str(browsers)
-    # The replacement must pass both engines. With no private pin, use the
+    # The reader must pass both engines. With no private pin, use the
     # normal Playwright installation and fail if it lacks either browser.
-    if flutter or env.get("PLAYWRIGHT_BROWSERS_PATH"):
-        run(*command, cwd=src, env=env)
-        run("python3", "-I", "tests/integration/note_suggestions.py", *flags, cwd=src, env=env)
-    else:
-        print("WebKit startup check skipped. Configure playwright-browsers on this host.", flush=True)
+    run(*command, cwd=src, env=env)
+    run("python3", "-I", "tests/integration/note_suggestions.py", "--flutter", cwd=src, env=env)
     # A healthy first paint does not prove that opening a citation preserves
     # progress. Exercise the packaged server on a throwaway book before staging.
-    if flutter:
-        for script in ("flutter_suggestion_retry", "flutter_citation", "flutter_evidence", "flutter_version"):
-            run("python3", "-I", f"tests/integration/{script}.py", cwd=src, env=env)
-        return
-    for script, mode in (("study_home", "--citation-only"), ("study_narration", "--evidence")):
-        check = ("python3", "-I", f"tests/integration/{script}.py", mode)
-        run(*check, cwd=src, env=env)
-        if env.get("PLAYWRIGHT_BROWSERS_PATH"):
-            run(*check, "--webkit", cwd=src, env=env)
+    for script in ("flutter_suggestion_retry", "flutter_citation", "flutter_evidence", "flutter_version"):
+        run("python3", "-I", f"tests/integration/{script}.py", cwd=src, env=env)
 
 
 @contextmanager
@@ -915,23 +1162,61 @@ def gate_passed(commit):
     return bool(verdicts) and verdicts[-1] == "PASS"
 
 
-def build_tasks(number, tested, *, flutter=False):
-    """Always rebuild the release packages. Skip repeated tests only for the exact verified revision."""
-    tasks = [":services:server:installDist", ":services:server:distZip"]
-    if flutter:
-        tasks.insert(0, "-Pwordperch.serverOnly=true")
-    else:
-        tasks.extend([":apps:web-kmp:verifyWebDistribution", ":apps:android:assembleHousehold"])
-        if not tested:
-            tasks.append(":apps:android:lintHousehold")
-    if not tested:
-        tasks.insert(0, "check")
-    return ["tools/dev/gradlew", "--no-daemon", "--console=plain", f"-PwordperchBuild={number}",
-            "-Pwordperch.egress=required", *tasks]
+def full_checks(tested):
+    """The checks a build runs first, unless the main gate passed exactly this commit: the gate already ran them."""
+    return [] if tested else [("tools/dev/rust-gate", "check"), ("tools/dev/flutter-review", "check")]
+
+
+# Builds the flake's wordperch-server (stable LLVM, what ships) with the release's build number, which the server
+# reports at /api/v2/release. Both come from the environment, never from text put into the expression.
+SERVER_EXPRESSION = ('let flake = builtins.getFlake (builtins.getEnv "WORDPERCH_FLAKE"); in '
+                     'flake.packages.${builtins.currentSystem}.wordperch-server.overrideAttrs '
+                     '(_: { WORDPERCH_BUILD = builtins.getEnv "WORDPERCH_BUILD"; })')
+
+
+def build_server(src, number):
+    """`nix build .#wordperch-server` for this commit with build [number]. Returns its Nix store path, which
+    gcroots/server-<number> keeps from garbage collection from the moment it is built."""
+    flake = subprocess.check_output([str(src / "tools/dev/rust-flake"), "source"], cwd=src, text=True).strip()
+    require(flake.startswith("path:/"), "Unexpected flake reference for the server")
+    ROOTS.mkdir(mode=0o700, exist_ok=True)
+    root = server_root(number)
+    try:
+        built = subprocess.check_output(
+            ["nix", "build", "--impure", "--print-out-paths", "--out-link", str(root), "--expr", SERVER_EXPRESSION],
+            cwd=src, text=True, env=dict(os.environ, WORDPERCH_FLAKE=flake, WORDPERCH_BUILD=str(number)))
+    finally:
+        # The flake's staged sources, now in the Nix store.
+        shutil.rmtree(flake.removeprefix("path:"), ignore_errors=True)
+    store = Path(built.strip().splitlines()[-1])
+    require(root.is_symlink() and os.readlink(root) == str(store) and (store / "bin/wordperch").is_file(),
+            "The server build didn't produce the server")
+    return store
+
+
+def front_door(src):
+    """The release's server folder: server/bin/wordperch runs the server the release carries."""
+    door = src / "build/household-server"
+    (door / "bin").mkdir(parents=True, exist_ok=True)
+    (door / "bin/wordperch").write_text(FRONT_DOOR)
+    (door / "bin/wordperch").chmod(0o755)
+    return door
+
+
+def signer_env(found={}):
+    """apksigner is a Java program: the host's java, or the runtime the Android host build uses
+    (tools/dev/flutter-native), found once."""
+    if "env" not in found:
+        if shutil.which("java"):
+            found["env"] = dict(os.environ)
+        else:
+            runtime = output("nix", "build", "--no-link", "--print-out-paths", "nixpkgs#jdk17").splitlines()[-1]
+            found["env"] = dict(os.environ, PATH=runtime + "/bin" + os.pathsep + os.environ.get("PATH", ""))
+    return found["env"]
 
 
 def tv_signer(tools, apk):
-    output_text = output(tools / "apksigner", "verify", "--print-certs", apk)
+    output_text = output(tools / "apksigner", "verify", "--print-certs", apk, env=signer_env())
     fingerprints = re.findall(r"certificate SHA-256 digest: ([0-9a-f]{64})", output_text)
     require(len(fingerprints) == 1, "Expected exactly one TV signing certificate")
     return fingerprints[0]
@@ -957,7 +1242,7 @@ def sign_tv_package(src, number):
     require(not signed.exists() and not signed.is_symlink(), "Unexpected household package")
     run(tools / "apksigner", "sign", "--ks", key, "--ks-key-alias", "androiddebugkey",
         "--ks-pass", "env:ANDROID_DEBUG_PASSWORD", "--key-pass", "env:ANDROID_DEBUG_PASSWORD",
-        "--out", signed, unsigned, env=dict(os.environ, ANDROID_DEBUG_PASSWORD="android"),
+        "--out", signed, unsigned, env=dict(signer_env(), ANDROID_DEBUG_PASSWORD="android"),
         stdin=subprocess.DEVNULL)
     require(tv_signer(tools, signed) == expected, "TV signer changed. Preserve the original signing key.")
     verify_tv_package(tools, signed, number)
@@ -965,10 +1250,7 @@ def sign_tv_package(src, number):
 
 
 def flutter_source(src):
-    if (src / "apps/web-kmp/build.gradle.kts").is_file():
-        return False
     require((src / "apps/flutter/pubspec.lock").is_file(), "Missing client build inputs")
-    return True
 
 
 def build_flutter_web(src, number):
@@ -980,24 +1262,21 @@ def build_flutter_web(src, number):
 
 def build_candidate(src, number, commit, tested):
     # Select from the clean source archive, never from the operator's checkout.
-    flutter = flutter_source(src)
-    run(*build_tasks(number, tested, flutter=flutter), cwd=src)
-    if flutter:
-        if not tested:
-            run("tools/dev/flutter-review", "check", cwd=src)
-        web = build_flutter_web(src, number)
-        run("tools/dev/flutter-native", "tv-household", cwd=src,
-            env=dict(os.environ, WORDPERCH_BUILD_NUMBER=str(number)))
-        apk = sign_tv_package(src, number)
-    else:
-        web = src / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
-        apk = src / "apps/android/build/outputs/apk/household/android-household.apk"
-    run("python3", "-I", "tests/integration/database_backup.py", cwd=src)
-    flags = ("--flutter",) if flutter else ()
-    run("tools/verify", "household", *flags, cwd=src)
-    verify_browser_startup(src, flutter=flutter, number=number)
-    stage(number, commit, src / "services/server/build/install/wordperch", web, apk,
-          src / "deploy/household/start")
+    flutter_source(src)
+    for check in full_checks(tested):
+        run(*check, cwd=src)
+    server = build_server(src, number)
+    web = build_flutter_web(src, number)
+    run("tools/dev/flutter-native", "tv-household", cwd=src,
+        env=dict(os.environ, WORDPERCH_BUILD_NUMBER=str(number)))
+    apk = sign_tv_package(src, number)
+    # The packaged checks run this build's server.
+    packaged = dict(os.environ, WORDPERCH_RUST_SERVER=str(server / "bin/wordperch"))
+    run("python3", "-I", "tests/integration/database_backup.py", cwd=src, env=packaged)
+    run("tools/verify", "household", "--flutter", cwd=src, env=packaged)
+    verify_browser_startup(src, number=number, server=server)
+    stage(number, commit, front_door(src), web, apk, src / "deploy/household/start", store=server,
+          plugins=[src / path for path in PLUGINS])
 
 
 def build(number):
@@ -1092,6 +1371,7 @@ def verify_web_patch(number, source):
         return {k: v for k, v in manifest["files"].items() if not k.startswith("web/")}
 
     require(info.get("webPatch") == source and info["commit"] == original["commit"]
+            and info.get("server") == original.get("server")
             and non_web(info) == non_web(original), "The patch must preserve the server and device packages")
     return patched
 
@@ -1118,11 +1398,17 @@ def stage_web(number, source, web):
         # Preserve the exact verified non-web tree, including the launcher on
         # releases that carry one. Older packages only have a server and APK.
         for item in base.iterdir():
-            if item.name not in {"web", "release.json"}:
-                copy = shutil.copytree if item.is_dir() else shutil.copy2
-                copy(item, path / item.name)
+            if item.name in {"web", "release.json"}:
+                continue
+            if item.is_symlink():
+                # The server in the Nix store, which build N's root keeps.
+                (path / item.name).symlink_to(os.readlink(item))
+            elif item.is_dir():
+                shutil.copytree(item, path / item.name, symlinks=True)
+            else:
+                shutil.copy2(item, path / item.name)
         shutil.copytree(web, path / "web", symlinks=True)
-        info.update(webPatch=source, files=files(path))
+        info.update(webPatch=source, files=files(path, skip=OUTSIDE_INVENTORY))
         (path / "release.json").write_text(json.dumps(info, sort_keys=True))
         verify_production_web(path / "web")
         path.rename(parent / str(number))
@@ -1146,10 +1432,11 @@ def patch_web(rollback, report):
         original = json.loads((base / "release.json").read_text())["commit"]
         paths = output("git", "diff", "--name-only", "--no-renames", original, source, "--").splitlines()
         # A change of client requires a complete build, even when all other
-        # edits are UI-only. A patch keeps the original server and APK.
-        flutter = is_flutter_web(base / "web")
-        ui = (("apps/flutter/lib/", "apps/flutter/web_reader/") if flutter else
-              ("apps/web-kmp/src/", "ui/screens/src/", "ui/tokens/src/", "ui/kit/src/"))
+        # edits are UI-only. A patch keeps the original server and APK, and
+        # its browser checks run that server.
+        require(is_flutter_web(base / "web") and made_for_the_generic_launcher(base),
+                "This build's browser can't be patched. Changing clients requires a full update")
+        ui = ("apps/flutter/lib/", "apps/flutter/web_reader/")
         allowed = ui + ("tests/", "docs/")
         require(any(p.startswith(ui) for p in paths) and
                 all(p.startswith(allowed) or p in {"tools/release/household", "deploy/household/README.md"}
@@ -1159,17 +1446,9 @@ def patch_web(rollback, report):
             target = verify_web_patch(number, source)
         else:
             with release_source(source) as src:
-                if flutter:
-                    require(flutter_source(src), "Changing clients requires a full update")
-                    run(*build_tasks(number, tested=True, flutter=True), cwd=src)
-                    web = build_flutter_web(src, number)
-                    verify_browser_startup(src, flutter=True, number=number)
-                else:
-                    run("tools/dev/gradlew", "--no-daemon", "--console=plain", f"-PwordperchBuild={number}",
-                        "-Pwordperch.egress=required", ":services:server:distZip",
-                        ":apps:web-kmp:verifyWebDistribution", cwd=src)
-                    verify_browser_startup(src)
-                    web = src / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
+                flutter_source(src)
+                web = build_flutter_web(src, number)
+                verify_browser_startup(src, number=number, server=base / "rust")
                 target = stage_web(number, source, web)
         run("git", "fetch", "origin", "main")
         require(output("git", "rev-parse", "origin/main") == source, "Main advanced. Rerun patch-web.")
@@ -1336,7 +1615,8 @@ def update(server_only=False, progress=None, *, dry_run=False):
         if number > current:
             if not server_only:
                 report("Would verify a signed iPhone archive before switching the server.")
-            report(f"Would rehearse on a copy, back up and promote the server and browser to {number}.")
+            report(f"Would rehearse on a copy, back up and promote the server and browser to {number}, "
+                   "switching back automatically if it doesn't become ready.")
         if not server_only:
             report(f"Would check the paired iPhone and install build {number} only if required.")
         ai_preview(Path.cwd(), report)
@@ -1387,6 +1667,10 @@ def update(server_only=False, progress=None, *, dry_run=False):
 def refresh_ai(number, report):
     """Applies a changed ai.json to the active build: checked first, then one restart (#208)."""
     build = release(number)
+    if not made_for_the_generic_launcher(build):
+        # Its server can't be asked here; its settings stay as they are until the next build.
+        report(f"AI settings apply from the next build: build {number} keeps the providers it started with.")
+        return
     current = AGENTS / f"{number}.env"
     before = current.read_text() if current.is_file() else None
     agents = ai_environment(build, report, unless=before)
@@ -1403,7 +1687,7 @@ def refresh_ai(number, report):
 
 
 def served_build():
-    """The build number the running server reports (/api/v2/release), from its own release.properties."""
+    """The build number the running server reports (/api/v2/release), set when it was built."""
     opener = build_opener(ProxyHandler({}))
     try:
         with opener.open("http://127.0.0.1:18790/api/v2/release", timeout=5) as resp:
@@ -1510,6 +1794,7 @@ def main():
     web = cmd.add_parser("patch-web", help="Switch only the verified browser files on the current server")
     web.add_argument("--rollback", action="store_true", help="Use the original browser files for this build")
     cmd.add_parser("push-iphone", help="Resume only the paired iPhone update from the active server build")
+    cmd.add_parser("rollback", help="Select the build the active one replaced, keeping the data, and verify it")
     for name in ("backup", "daily", "push-tv"):
         cmd.add_parser(name)
     ai = cmd.add_parser("ai", help="Choose the AI providers readers may connect; the next update applies it")
@@ -1544,11 +1829,6 @@ def main():
         # Only the worker acquires the maintenance lock.
         background_update(arg.server_only, arg.dry_run, wait=arg.wait)
         return
-    if arg.action in ("ship", "build", "push-tv", "update") or (arg.action == "patch-web" and not arg.rollback):
-        java = HOME / "jdk/lib/openjdk"
-        require((java / "bin/java").is_file(), "Missing pinned Java runtime")
-        os.environ["JAVA_HOME"] = str(java)
-        os.environ["PATH"] = str(java / "bin") + os.pathsep + os.environ["PATH"]
     for folder in (SNAPS, BUILDS):
         folder.mkdir(exist_ok=True)
     with maintenance(arg.action) as progress:
@@ -1574,6 +1854,8 @@ def main():
             push_tv()
         elif arg.action == "restore":
             restore(arg.snapshot, arg.damaged)
+        elif arg.action == "rollback":
+            rollback()
         elif arg.action == "daily":
             backup("daily")
             for old in sorted(SNAPS.glob("daily-????????T????????????Z"))[:-14]:
