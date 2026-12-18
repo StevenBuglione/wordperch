@@ -264,9 +264,20 @@ fn reading(cx: &Context<'_>) -> anyhow::Result<()> {
         &call(cx, &reader, "search_library", &json!({"shelf": 1}))?,
         "Unknown argument: shelf",
     )?;
-    // A book's page and the reader's place are Kotlin's still; the front door hands them over.
-    call(cx, &reader, "get_book", &json!({"book_id": book}))?;
-    call(cx, &reader, "get_reading_position", &json!({"book_id": book}))?;
+    let page = result(&call(cx, &reader, "get_book", &json!({"book_id": book}))?)?;
+    ensure!(
+        page["sections"].as_array().is_some_and(|s| !s.is_empty()),
+        "the book's sections: {page}"
+    );
+    result(&call(cx, &reader, "get_reading_position", &json!({"book_id": book}))?)?;
+    for tool in ["get_book", "get_reading_position"] {
+        failed(&call(cx, &reader, tool, &json!({"book_id": "nope"}))?, "book_not_found")?;
+        wrong(&call(cx, &reader, tool, &json!({}))?, "book_id is required.")?;
+        wrong(
+            &call(cx, &reader, tool, &json!({"book_id": 7}))?,
+            "book_id must be a string.",
+        )?;
+    }
     result(&call(cx, &reader, "list_notes", &json!({}))?)?;
     let highlights = result(&call(
         cx,

@@ -10,11 +10,13 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use rusqlite::{Connection, params};
+use serde::Serialize;
 use serde_json::{Map, Value, json};
 use wordperch_accounts::{Error, now};
 use wordperch_domain::kotlin;
-use wordperch_library::catalog::{query, sync};
+use wordperch_library::catalog::{query, states, sync};
 use wordperch_library::events::private_book;
+use wordperch_library::shelves::JavaDouble;
 use wordperch_library::{bookmarks, notes};
 use wordperch_mcp::json::Json;
 use wordperch_mcp::rpc::{self, Arguments, Bad, Call};
@@ -28,6 +30,7 @@ use super::super::account::Stop;
 use super::super::book::{in_edition, with_book, with_book_titled};
 use super::super::browse;
 use super::super::catalog::{Reader, scheduled, with_upstream};
+use super::super::detail::book_detail;
 
 /// Why a tool stopped.
 enum Fail {
@@ -80,10 +83,156 @@ async fn run(api: &Arc<Api>, access: &AgentAccess, call: &Call) -> Result<String
         "get_study_cards" => cards(api, access, &args).await?,
         "create_note" => create_note(api, access, &args).await?,
         "add_bookmark" => bookmark(api, access, &args).await?,
-        // `get_book` and `get_reading_position` read Kotlin's book page, which Rust hasn't yet.
+        "get_book" => to_json(&agent_book(api, access, &args).await?)?,
+        "get_reading_position" => to_json(&agent_book(api, access, &args).await?.position())?,
         _ => return Err(Fail::Stop(Stop::Forward)),
     };
     Ok(rpc::result(&structured))
+}
+
+fn to_json<T: Serialize>(value: &T) -> Result<String, Fail> {
+    serde_json::to_string(value).map_err(|_| Fail::Stop(Stop::Fail(Error::Internal("an answer that won't serialize"))))
+}
+
+/// A section of a book for an agent (`AgentSection`): its characters, and how many from the start the reader read.
+#[derive(Serialize)]
+struct AgentSection {
+    section: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chapter: Option<i32>,
+    characters: i32,
+    read: i32,
+}
+
+/// A book as an agent sees it (`AgentBook`): what the reader's book page shows, with how far each section was read.
+/// What isn't known is left out (`Mcp.json`).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AgentBook {
+    id: String,
+    title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    author: Option<String>,
+    library: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    series: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    number: Option<JavaDouble>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    description: Option<String>,
+    genres: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    year: Option<i32>,
+    status: &'static str,
+    progress_percent: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chapter: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chapters: Option<i32>,
+    private_from_ai: bool,
+    sections: Vec<AgentSection>,
+}
+
+/// Where the reader is in a book, and how far their confirmed reading reaches (`AgentPosition`).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AgentPosition<'a> {
+    book_id: &'a str,
+    title: &'a str,
+    status: &'static str,
+    progress_percent: i32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chapter: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chapters: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    read_through_section: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    read_through_chapter: Option<i32>,
+    read_all: bool,
+}
+
+impl AgentBook {
+    /// `agentPosition`: the last section the reader's confirmed reading reaches into is what an agent may quote up to.
+    fn position(&self) -> AgentPosition<'_> {
+        let reached = self.sections.iter().rev().find(|s| s.read > 0);
+        AgentPosition {
+            book_id: &self.id,
+            title: &self.title,
+            status: self.status,
+            progress_percent: self.progress_percent,
+            chapter: self.chapter,
+            chapters: self.chapters,
+            read_through_section: reached.map(|s| s.section),
+            read_through_chapter: reached.and_then(|s| s.chapter),
+            read_all: !self.sections.is_empty() && self.sections.iter().all(|s| s.read >= s.characters),
+        }
+    }
+}
+
+/// `get_book` (`agentBook`): the reader's book page, then how far they read each section, numbered as
+/// `get_passage` reads them. Nothing is read for a book the reader keeps private from AI.
+async fn agent_book(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Result<AgentBook, Fail> {
+    let id = args.required("book_id", 200)?;
+    let reader = scheduled(api, &access.principal).await?;
+    let detail = book_detail(api, &reader, &id, false).await?;
+    let (p, c, b, edition) = (
+        access.principal.clone(),
+        reader.connection.clone(),
+        id.clone(),
+        detail.book.edition_id.clone(),
+    );
+    let (reach, hrefs, state, hidden) = api
+        .db(move |store| {
+            store.read(|db| {
+                let reach = edition
+                    .as_deref()
+                    .map(|e| evidence::confirmed_reach(db, &p, e))
+                    .transpose()?;
+                let hrefs = match edition.as_deref() {
+                    Some(e) => position::section_hrefs(db, e)?,
+                    None => Vec::new(),
+                };
+                let state = states::reading_states(db, &p, &c)?.remove(&b);
+                Ok((reach, hrefs, state, private_book(db, &p, &b)?))
+            })
+        })
+        .await?;
+    let sections = detail
+        .sections
+        .iter()
+        .map(|s| AgentSection {
+            section: hrefs
+                .iter()
+                .position(|h| *h == s.href)
+                .map_or(s.index, |i| i32::try_from(i).unwrap_or(i32::MAX)),
+            chapter: s.chapter,
+            characters: s.length,
+            read: if hidden {
+                0
+            } else {
+                reach.as_ref().map_or(0, |r| r.prefix(&s.href))
+            },
+        })
+        .collect();
+    let (about, series, book) = (detail.about, detail.series, detail.book);
+    Ok(AgentBook {
+        id,
+        author: book.author,
+        library: book.library,
+        series: series.as_ref().map(|s| s.name.clone()),
+        number: series.and_then(|s| s.number),
+        description: about.as_ref().and_then(|a| a.summary.clone()),
+        genres: about.as_ref().map_or_else(Vec::new, |a| a.genres.clone()),
+        year: about.and_then(|a| a.year),
+        status: state.as_ref().map_or("unread", |s| s.status),
+        progress_percent: state.map_or(book.progress_percent, |s| s.percent),
+        chapter: book.chapter,
+        chapters: book.chapters,
+        private_from_ai: hidden,
+        sections,
+        title: book.title,
+    })
 }
 
 /// `search_library`: books matching a query, or the shelf by date added; at most 30.
