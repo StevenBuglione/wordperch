@@ -755,7 +755,7 @@ No route moves in slice 0. It gives the later slices what they compare against a
   | Kotlin child stopped with `SIGSTOP` | The front door answers every slice 2 route at once (receipts, resolving, the book's privacy, consents, the vault, agent tokens, the owner's usage and settings). A settings change that names `readerOpenCode` waits out hook `accounts` (30 seconds, three tries) and answers 200; the hook's requests reach Kotlin when it resumes, and `GET /me/ai` then offers OpenRouter |
   | `wordperch-intelligence`, `wordperch-accounts` and `wordperch-http` unit tests; `nextest --workspace` | 383 passed |
   | `CredentialVaultTest`, `AiConsentRoutesTest`, `ReaderOpenCodeTest`, `AccountRoutingTest`, `IntelligenceAccessTest`, `PaidComparisonTest`, `ContractCoverageTest`, `AgentMcpTest`, `ApiKeysTest`, `FrontDoorTest` on venus | Pass (no Kotlin change) |
-  | `tools/dev/rust-gate`, `fixture-parity` | GATE |
+  | `tools/dev/rust-gate`, `fixture-parity` | Pass, and the main gate passed on venus |
 
 #### MCP for a reader's agents (slice 3)
 
