@@ -279,6 +279,7 @@ enum Route {
     Mcp(mcp::Route),
     Push(push::Route),
     Automations(automations::Route),
+    Plugins(plugins::Route),
     Assistant(assistant::Route),
     Ai(ai::Route),
     Ask(ask::Route),
@@ -543,6 +544,7 @@ impl Api {
             Route::Mcp(route) => mcp::serve(self, request, route).await,
             Route::Push(route) => push::serve(self, request, route).await,
             Route::Automations(route) => automations::serve(self, request, route).await,
+            Route::Plugins(route) => plugins::serve(self, request, route).await,
             Route::Assistant(route) => assistant::serve(self, request, route).await,
             Route::Ai(route) => ai::serve(self, request, route).await,
             Route::Ask(route) => ask::serve(self, request, route).await,
@@ -558,6 +560,14 @@ impl Api {
         })
     }
 
+    /// A plugin route, while the front door runs plugins (M9 slice 6).
+    fn plugin_route(&self, method: &Method, local: &str) -> Option<Route> {
+        if !self.config.runs_plugins() {
+            return None;
+        }
+        plugins::route(method, local, self.config.local_model).map(Route::Plugins)
+    }
+
     fn route(&self, method: &Method, path: &str) -> Option<Route> {
         let local = path.strip_prefix(self.base.as_str())?;
         if local.starts_with("/opds") {
@@ -568,6 +578,7 @@ impl Api {
         }
         let local = local.strip_prefix("/api/v2/")?;
         Some(match (method, local) {
+            (method, local) if self.plugin_route(method, local).is_some() => self.plugin_route(method, local)?,
             (&Method::GET, "setup/status") => Route::SetupStatus,
             (&Method::POST, "setup/claim") => Route::SetupClaim,
             (&Method::GET, "me") => Route::Me,

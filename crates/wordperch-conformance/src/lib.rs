@@ -132,6 +132,19 @@ pub struct Server {
     /// The folder this server writes readers' Markdown automations under (`WORDPERCH_AUTOMATION_EXPORT_DIR`).
     #[serde(default)]
     pub exports: Option<PathBuf>,
+    /// Which plugin package this server installs (#269): `wasm` where the front door runs plugins
+    /// (`WORDPERCH_RUST_PLUGINS=on`), `jar` where Kotlin does. Unset, it follows [`Server::kind`].
+    #[serde(default)]
+    pub plugins: Option<String>,
+}
+
+impl Server {
+    /// Whether this server runs WebAssembly plugins: the front door with its plugin host.
+    pub fn runs_wasm(&self) -> bool {
+        self.plugins
+            .as_deref()
+            .map_or(self.kind != "kotlin", |build| build == "wasm")
+    }
 }
 
 impl Descriptor {

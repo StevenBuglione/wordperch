@@ -63,6 +63,24 @@ pub struct FrontDoor {
 
 /// The front door as an axum router: one handler that answers or passes on every request.
 pub fn router(front: FrontDoor) -> Router {
+    serving(front).0
+}
+
+/// What the front door runs beside its routes, to stop when the server stops.
+#[derive(Debug)]
+pub struct Closer(Option<Arc<api::Api>>);
+
+impl Closer {
+    /// Stops the plugin host, if the front door runs one (Kotlin's `host.close()` on shutdown), within ten seconds.
+    pub async fn close(self) {
+        if let Some(api) = self.0 {
+            api.close_plugins().await;
+        }
+    }
+}
+
+/// [`router`], with the [`Closer`] the server calls once it has stopped taking requests.
+pub fn serving(front: FrontDoor) -> (Router, Closer) {
     let state = Arc::new(Shared {
         reader: reader::Reader::new(front.web),
         api: front.api.map(|config| {
@@ -82,7 +100,8 @@ pub fn router(front: FrontDoor) -> Router {
         release: front.release,
         upstream: front.upstream,
     });
-    Router::new().fallback(serve).with_state(state)
+    let closer = Closer(state.api.clone());
+    (Router::new().fallback(serve).with_state(state), closer)
 }
 
 #[derive(Debug)]

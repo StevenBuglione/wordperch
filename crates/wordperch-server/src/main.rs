@@ -289,7 +289,7 @@ async fn serve(mut settings: Settings) -> anyhow::Result<()> {
         build: release::BUILD,
         changelog: release::CHANGELOG.map(str::to_owned),
     };
-    let app = wordperch_http::router(FrontDoor {
+    let (app, closer) = wordperch_http::serving(FrontDoor {
         base: settings.base,
         web: settings.web,
         release,
@@ -309,6 +309,8 @@ async fn serve(mut settings: Settings) -> anyhow::Result<()> {
     let _ = closing.wait_for(|closing| *closing).await;
     tracing::info!("stopping");
     let _ = tokio::time::timeout(Duration::from_secs(10), server).await;
+    // Plugins stop before Kotlin, which they may still be reading the database beside.
+    closer.close().await;
     stop_tx.send_replace(true);
     supervisor.await?;
     Ok(())

@@ -21,7 +21,9 @@
 //! - a plugin's package ([`plugin_package`], #269): Kotlin installs a fixture's JAR and the front door its WebAssembly
 //!   twin, so a plugin's `file` and `sha256`, the plugin API version (`api`, `pluginApi` and the "this server has 1.13."
 //!   of a refusal) and Kotlin's class-loader leak list (`retainedAfterUnload`) are masked, only in the plugin scenarios
-//!   (`suite::plugins::PLUGIN`). Everything else, statuses, codes, texts and rows included, is compared.
+//!   (`suite::plugins::PLUGIN`), and so are an upload's two by-design refusals: the 415 code (`expected_plugin_jar`,
+//!   `expected_plugin_package`) and an `invalid_plugin` reason, which comes from each package format's reader.
+//!   Everything else, statuses, codes, texts and rows included, is compared.
 //! - a backup that may still wait or already run ([`open_backup`]): the list an owner's request replies with is read
 //!   while the runner wakes, in either process. Only a `queued` or `running` backup's state, progress, estimate and
 //!   actions are masked, and only in the backup scenarios (`suite::jobs::BACKUP`); once it ends, all is compared.
@@ -648,6 +650,17 @@ pub fn plugin_package(exchange: &Exchange) -> Exchange {
 fn mask_plugin(value: &mut Value) {
     match value {
         Value::Object(map) => {
+            // An upload's refusals name the package each server takes (decision 7): 415 `expected_plugin_jar` on
+            // Kotlin, `expected_plugin_package` on Rust, and a non-plugin's reason from a JAR's or a component's reader.
+            match map.get("code").and_then(Value::as_str) {
+                Some("expected_plugin_jar" | "expected_plugin_package") => {
+                    map.insert("code".into(), Value::String("<expected_plugin_package>".into()));
+                }
+                Some("invalid_plugin") if map.contains_key("detail") => {
+                    map.insert("detail".into(), Value::String("<detail>".into()));
+                }
+                _ => {}
+            }
             // A plugin as Admin lists it (`PluginInfo`): its package's file name and digest.
             let info = ["id", "status", "file"].iter().all(|k| map.contains_key(*k));
             for (key, item) in map.iter_mut() {

@@ -32,7 +32,8 @@ The descriptor (JSON):
      "plugin_fixtures": {"greeter-v1": {"jar", "wasm"}, ...}}
 `plugin_fixtures` names each plugin fixture's builds that exist (#269), null where one doesn't: the JAR Kotlin loads
 (plugins/testing/<name>, built by Gradle's `:plugins:testing:<name>:jar`) and its WebAssembly twin the front door loads
-(plugins/fixtures/<name>, committed). A scenario installs the one its server runs.
+(plugins/fixtures/<name>, committed). A scenario installs the one its server runs: each server's `plugins` is `wasm`
+when the front door runs plugins (`WORDPERCH_RUST_PLUGINS=on`), else `jar`.
 startup_ms runs from starting the process to its first ready health check. `reader` is the prepared reader's Kavita
 account; `other` is a second account that is not a reader yet. Kavita's login trades either's username and
 password for its key.
@@ -104,7 +105,17 @@ def server_for(kind, kotlin, env):
     # `off` gives Intelligence back to Kotlin (#268); unset, the front door runs it, as it does by default since S9.
     if intelligence := os.environ.get("WORDPERCH_RUST_INTELLIGENCE"):
         env["WORDPERCH_RUST_INTELLIGENCE"] = intelligence
+    # `on` has the front door run the WebAssembly plugins and their routes (#269); off, the default until the cut-over,
+    # leaves them, and the JARs, to Kotlin.
+    if plugins := os.environ.get("WORDPERCH_RUST_PLUGINS"):
+        env["WORDPERCH_RUST_PLUGINS"] = plugins
     return rust, env
+
+
+def plugin_build(kind):
+    """Which plugin package a server of [kind] installs: `wasm` where the front door runs plugins, else `jar`."""
+    runs = os.environ.get("WORDPERCH_RUST_PLUGINS") == "on" and os.environ.get("WORDPERCH_RUST_ROUTES") != "off"
+    return "wasm" if kind == "rust" and runs else "jar"
 
 
 def ready(wp, process, seconds=120):
@@ -647,7 +658,8 @@ def plugin_fixtures():
 
 
 def describe(kind, origin, state, index, label=""):
-    return {"name": f"{label}{kind}-{index + 1}", "kind": kind, "origin": origin, "database": str(state / "db/wordperch.sqlite3")}
+    return {"name": f"{label}{kind}-{index + 1}", "kind": kind, "origin": origin, "database": str(state / "db/wordperch.sqlite3"),
+            "plugins": plugin_build(kind)}
 
 
 if __name__ == "__main__":

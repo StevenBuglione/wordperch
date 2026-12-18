@@ -3475,8 +3475,11 @@ pub(super) const PATHS: &[PathItem] = &[
                         schema: Schema::of::<t::ReaderPlugin>(),
                     }],
                 ),
+                error("400"),
                 error("401"),
                 error("403"),
+                error("413"),
+                error("415"),
                 reply(
                     "404",
                     "Refused, with a reason the owner can act on",

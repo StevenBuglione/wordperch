@@ -21,7 +21,19 @@ impl Operation {
         if !self.method.eq_ignore_ascii_case(method) {
             return false;
         }
-        let parts: Vec<&str> = path.split('/').collect();
+        let mut parts: Vec<&str> = path.split('/').collect();
+        // A trailing `{path}` is the rest of the path, one or more segments (a plugin's endpoints, Ktor's
+        // `{path...}`), which OpenAPI can't say.
+        if self.segments.last().is_some_and(|s| s == "{path}") && parts.len() > self.segments.len() {
+            let rest = parts.split_off(self.segments.len() - 1).join("/");
+            if rest.split('/').any(str::is_empty) {
+                return false;
+            }
+            return self.segments[..self.segments.len() - 1]
+                .iter()
+                .zip(&parts)
+                .all(|(t, p)| if t.starts_with('{') { !p.is_empty() } else { t == p });
+        }
         parts.len() == self.segments.len()
             && self
                 .segments
@@ -136,5 +148,35 @@ impl Contract {
     fn resolve(&self, reference: &str) -> Option<&Value> {
         let pointer = reference.strip_prefix("#/components")?;
         self.components.pointer(pointer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn operation(template: &str) -> Operation {
+        Operation {
+            id: "op".into(),
+            method: "GET".into(),
+            segments: template.split('/').map(str::to_owned).collect(),
+            responses: Value::Null,
+        }
+    }
+
+    #[test]
+    fn a_trailing_path_parameter_takes_the_rest_of_the_path() {
+        let endpoint = operation("/api/v2/plugins/{id}/api/{path}");
+        for path in ["/api/v2/plugins/p/api/hello", "/api/v2/plugins/p/api/hello/Ada/again"] {
+            assert!(endpoint.matches("GET", path), "{path}");
+        }
+        for path in [
+            "/api/v2/plugins/p/api",
+            "/api/v2/plugins/p/api/a//b",
+            "/api/v2/plugins/p/apix/a/b",
+        ] {
+            assert!(!endpoint.matches("GET", path), "{path}");
+        }
+        assert!(!operation("/api/v2/books/{id}").matches("GET", "/api/v2/books/a/b"));
     }
 }

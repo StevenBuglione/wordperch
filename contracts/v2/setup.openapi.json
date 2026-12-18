@@ -2071,8 +2071,11 @@
             "description": "The plugin as it is now for this reader",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderPlugin"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "404": {
             "description": "Refused, with a reason the owner can act on",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginProblem"}}}
@@ -7205,6 +7208,7 @@
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginList"}}}
           },
           "401": {"$ref": "#/components/responses/Error"},
+          "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
@@ -7284,7 +7288,10 @@
             "description": "Added",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginRegistry"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "409": {
             "description": "Refused, with a reason the owner can act on",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginProblem"}}}
@@ -7350,7 +7357,10 @@
             "description": "Installed and approved",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginInfo"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "404": {
             "description": "Refused, with a reason the owner can act on",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginProblem"}}}
@@ -7388,9 +7398,12 @@
             "description": "Refused",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginProblem"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -7458,6 +7471,8 @@
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       }
@@ -8296,9 +8311,12 @@
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PluginViewOut"}}}
           },
           "204": {"description": "The view shows nothing now"},
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"},
           "502": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"},
@@ -8345,9 +8363,12 @@
         "requestBody": {"required": false, "content": {"application/json": {"schema": {}}}},
         "responses": {
           "200": {"description": "The plugin's answer", "content": {"application/json": {"schema": {}}}},
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         },
         "x-wordperch-display": "same"
@@ -8368,9 +8389,12 @@
         "requestBody": {"required": false, "content": {"application/json": {"schema": {}}}},
         "responses": {
           "200": {"description": "The plugin's answer", "content": {"application/json": {"schema": {}}}},
+          "400": {"$ref": "#/components/responses/Error"},
           "401": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "503": {"$ref": "#/components/responses/Error"}
         }
       },
@@ -11858,7 +11882,7 @@
         "required": ["id", "kind", "destination", "model", "profile", "ready", "tasks"],
         "properties": {
           "id": {"type": "string"},
-          "kind": {"enum": ["local_ollama", "official_codex_cli", "synthetic_fake"]},
+          "kind": {"enum": ["local_ollama", "official_codex_cli", "synthetic_fake", "plugin"]},
           "destination": {"enum": ["local", "remote"]},
           "model": {"type": "string"},
           "profile": {"type": "string"},

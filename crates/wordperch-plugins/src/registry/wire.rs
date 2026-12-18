@@ -86,7 +86,7 @@ pub struct RegistryList {
 
 /// What the owner sends to add a registry (`RegistryInput`).
 #[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct RegistryInput {
     pub label: String,
     pub url: String,
@@ -121,6 +121,7 @@ pub struct Listing {
 
 /// The version the owner chose to install, and the permissions they saw (`InstallRequest`).
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct InstallRequest {
     pub plugin: String,
     pub version: String,
@@ -147,6 +148,7 @@ pub struct ReaderPlugins {
 
 /// A reader turning a plugin on or off (`ReaderPluginChange`).
 #[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ReaderPluginChange {
     pub on: bool,
 }

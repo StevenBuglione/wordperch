@@ -5,8 +5,9 @@
 //! instance per caller under fuel, deadline and memory limits ([`running`]); the imports each plugin reaches check its
 //! grants ([`imports`], [`http`]). Plugin state lives in the tables Kotlin's host writes ([`state`]), so either server
 //! reads the other's rows. Package [`signing`] and the owner's [`registry`]s (slice 3) install through the host. The
-//! host is also the [`hooks`] seam readers' automations deliver through (slice 7c). It is built dark (M9, #269): the
-//! front door builds it only with `WORDPERCH_RUST_PLUGINS=on`, and no plugin route uses it yet.
+//! host is also the [`hooks`] seam readers' automations deliver through (slice 7c), and [`view`] checks the trees its
+//! views answer with. It is built dark (M9, #269): the front door builds it, and serves the plugin routes over it
+//! (slice 6), only with `WORDPERCH_RUST_PLUGINS=on`.
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
@@ -24,6 +25,7 @@ pub mod registry;
 pub mod running;
 pub mod signing;
 pub mod state;
+pub mod view;
 
 pub use host::{Host, HostError, Options};
 pub use imports::{BookFacts, Caller, Library, NoLibrary, Services};

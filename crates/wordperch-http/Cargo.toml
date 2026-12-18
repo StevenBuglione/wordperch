@@ -35,6 +35,8 @@ tokio-util = { version = "0.7", features = ["io"] }
 tracing = "0.1"
 wordperch-accounts = { path = "../wordperch-accounts" }
 wordperch-agents = { path = "../wordperch-agents" }
+# The plugin routes' reply types (M9 slice 6).
+wordperch-api = { path = "../wordperch-api" }
 wordperch-content = { path = "../wordperch-content" }
 wordperch-crypto = { path = "../wordperch-crypto" }
 wordperch-intelligence = { path = "../wordperch-intelligence" }
