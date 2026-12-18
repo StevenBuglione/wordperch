@@ -3592,12 +3592,20 @@ dependencies = [
 name = "wordperch-intelligence"
 version = "0.0.0"
 dependencies = [
+ "base64 0.23.1",
+ "futures-util",
+ "getrandom 0.4.4",
+ "regex",
+ "reqwest",
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "tokio",
+ "tracing",
  "wordperch-accounts",
+ "wordperch-agents",
  "wordperch-content",
  "wordperch-crypto",
  "wordperch-domain",
@@ -3605,6 +3613,7 @@ dependencies = [
  "wordperch-reading",
  "wordperch-store",
  "wordperch-study",
+ "wordperch-testkit",
  "workspace-hack",
 ]
 

@@ -60,6 +60,9 @@ pub struct Transcript {
     /// Keeps the attach stream open after the frames until the container is killed or removed, as a long-running
     /// program such as the egress proxy does.
     pub held: bool,
+    /// Where the program reads a line of its standard input: before the frame at each index (the length of
+    /// `frames` for after the last). What it reads is kept ([`FakeEngine::inputs`]).
+    pub reads: Vec<usize>,
 }
 
 impl Transcript {
@@ -68,7 +71,15 @@ impl Transcript {
             frames: Vec::new(),
             exit,
             held: false,
+            reads: Vec::new(),
         }
+    }
+
+    /// Reads one line of standard input here (up to a newline or its end), before the frames that follow.
+    #[must_use]
+    pub fn input(mut self) -> Self {
+        self.reads.push(self.frames.len());
+        self
     }
 
     /// Runs until killed: the attach stream stays open after the frames.
@@ -113,8 +124,13 @@ impl Transcript {
 
     /// The attach stream's bytes: each frame as the engine multiplexes it (stream, three zeros, big-endian size).
     pub fn multiplexed(&self) -> Vec<u8> {
+        self.multiplexed_range(0, self.frames.len())
+    }
+
+    /// The frames from `from` up to `to`, multiplexed.
+    pub fn multiplexed_range(&self, from: usize, to: usize) -> Vec<u8> {
         let mut out = Vec::new();
-        for (stream, payload) in &self.frames {
+        for (stream, payload) in self.frames.get(from..to).unwrap_or_default() {
             out.extend_from_slice(&[*stream, 0, 0, 0]);
             let size = u32::try_from(payload.len()).unwrap_or(u32::MAX);
             out.extend_from_slice(&size.to_be_bytes());
@@ -135,6 +151,22 @@ struct State {
     images: BTreeMap<String, Value>,
     killed: Vec<String>,
     next: u32,
+    /// Transcripts each played once, in order, by the next containers of an image; then its script.
+    queues: BTreeMap<String, std::collections::VecDeque<Transcript>>,
+    /// The transcript each container was given when it was created.
+    assigned: BTreeMap<String, Transcript>,
+    inputs: Vec<Input>,
+    /// Files a container's archive answers with, by their path inside it.
+    files: BTreeMap<String, Vec<u8>>,
+}
+
+/// A line a container read from its standard input.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Input {
+    pub image: String,
+    /// The container's command, its arguments.
+    pub command: Vec<String>,
+    pub bytes: Vec<u8>,
 }
 
 /// The fake engine. It stops listening, and removes its socket, when dropped.
@@ -204,6 +236,45 @@ impl FakeEngine {
     pub fn script(&self, image: &str, transcript: Transcript) {
         lock(&self.state).scripts.insert(image.to_owned(), transcript);
     }
+
+    /// What the next container from `image` plays, once; containers after the queued ones play its script.
+    pub fn queue(&self, image: &str, transcript: Transcript) {
+        lock(&self.state)
+            .queues
+            .entry(image.to_owned())
+            .or_default()
+            .push_back(transcript);
+    }
+
+    /// Every line containers read from their standard input, oldest first.
+    pub fn inputs(&self) -> Vec<Input> {
+        lock(&self.state).inputs.clone()
+    }
+
+    /// A file every container's archive holds at `path` (absolute, such as `/profile/auth.json`).
+    pub fn file(&self, path: &str, contents: &[u8]) {
+        lock(&self.state).files.insert(path.to_owned(), contents.to_vec());
+    }
+
+    /// Removes a file [`FakeEngine::file`] added.
+    pub fn forget(&self, path: &str) {
+        lock(&self.state).files.remove(path);
+    }
+
+    /// Whether a volume of that name exists.
+    pub fn has_volume(&self, name: &str) -> bool {
+        lock(&self.state).volumes.contains_key(name)
+    }
+
+    /// The names of the volumes that exist.
+    pub fn volumes(&self) -> Vec<String> {
+        lock(&self.state).volumes.keys().cloned().collect()
+    }
+
+    /// The containers that exist now.
+    pub fn containers(&self) -> usize {
+        lock(&self.state).containers.len()
+    }
 }
 
 impl Drop for FakeEngine {
@@ -222,9 +293,26 @@ fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
 struct Reply {
     status: u16,
     body: Option<Value>,
-    attach: Option<Vec<u8>>,
+    attach: Option<Attach>,
     /// The container whose attach stream stays open until it is killed or removed.
     hold: Option<String>,
+    /// A body that isn't JSON, such as an archive.
+    raw: Option<Vec<u8>>,
+}
+
+impl Reply {
+    fn with_raw(mut self, bytes: Vec<u8>) -> Self {
+        self.raw = Some(bytes);
+        self
+    }
+}
+
+/// An attach stream to play: the container, its transcript, and what it was started as.
+struct Attach {
+    container: String,
+    transcript: Transcript,
+    image: String,
+    command: Vec<String>,
 }
 
 fn reply(status: u16, body: Value) -> Reply {
@@ -233,6 +321,7 @@ fn reply(status: u16, body: Value) -> Reply {
         body: Some(body),
         attach: None,
         hold: None,
+        raw: None,
     }
 }
 
@@ -242,6 +331,7 @@ fn empty(status: u16) -> Reply {
         body: None,
         attach: None,
         hold: None,
+        raw: None,
     }
 }
 
@@ -252,12 +342,12 @@ fn serve(kind: Kind, stream: UnixStream, state: &Mutex<State>) -> std::io::Resul
     while let Some(request) = read_request(&mut reader)? {
         let answer = route(kind, &request, state);
         lock(state).requests.push(request);
-        if let Some(bytes) = answer.attach {
+        if let Some(attach) = answer.attach {
             writer.write_all(
                 b"HTTP/1.1 101 UPGRADED\r\nContent-Type: application/vnd.docker.multiplexed-stream\r\n\
                   Connection: Upgrade\r\nUpgrade: tcp\r\n\r\n",
             )?;
-            writer.write_all(&bytes)?;
+            play(&attach, &mut reader, &mut writer, state)?;
             if let Some(container) = answer.hold {
                 while {
                     let state = lock(state);
@@ -268,7 +358,9 @@ fn serve(kind: Kind, stream: UnixStream, state: &Mutex<State>) -> std::io::Resul
             }
             return writer.shutdown(std::net::Shutdown::Both);
         }
-        let body = answer.body.map_or_else(Vec::new, |b| b.to_string().into_bytes());
+        let body = answer
+            .raw
+            .unwrap_or_else(|| answer.body.map_or_else(Vec::new, |b| b.to_string().into_bytes()));
         let head = format!(
             "HTTP/1.1 {} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nApi-Version: 1.41\r\n\r\n",
             answer.status,
@@ -278,6 +370,38 @@ fn serve(kind: Kind, stream: UnixStream, state: &Mutex<State>) -> std::io::Resul
         writer.write_all(&body)?;
     }
     Ok(())
+}
+
+/// Plays a transcript onto an attach stream, reading a line of standard input wherever it says.
+fn play(
+    attach: &Attach,
+    reader: &mut impl BufRead,
+    writer: &mut impl Write,
+    state: &Mutex<State>,
+) -> std::io::Result<()> {
+    let transcript = &attach.transcript;
+    let mut at = 0;
+    for &read in &transcript.reads {
+        let read = read.min(transcript.frames.len());
+        writer.write_all(&transcript.multiplexed_range(at, read))?;
+        writer.flush()?;
+        at = read;
+        let mut line = Vec::new();
+        reader.read_until(b'\n', &mut line)?;
+        let gone = {
+            let mut state = lock(state);
+            state.inputs.push(Input {
+                image: attach.image.clone(),
+                command: attach.command.clone(),
+                bytes: line,
+            });
+            !state.containers.contains_key(&attach.container) || state.killed.contains(&attach.container)
+        };
+        if gone {
+            return Ok(());
+        }
+    }
+    writer.write_all(&transcript.multiplexed_range(at, transcript.frames.len()))
 }
 
 /// Reads one HTTP/1.1 request, with a `Content-Length` or chunked body; `None` once the client has closed.
@@ -420,9 +544,15 @@ fn containers(kind: Kind, request: &Request, segments: &[&str], state: &mut Stat
         ("POST", ["containers", "create"]) => {
             state.next += 1;
             let id = format!("c{}", state.next);
-            state
-                .containers
-                .insert(id.clone(), request.json().unwrap_or(Value::Null));
+            let spec = request.json().unwrap_or(Value::Null);
+            let image = spec["Image"].as_str().unwrap_or_default().to_owned();
+            let queued = state
+                .queues
+                .get_mut(&image)
+                .and_then(std::collections::VecDeque::pop_front);
+            let assigned = queued.unwrap_or_else(|| state.scripts.get(&image).cloned().unwrap_or_default());
+            state.assigned.insert(id.clone(), assigned);
+            state.containers.insert(id.clone(), spec);
             reply(201, json!({"Id": id, "Warnings": []}))
         }
         ("GET", ["containers", "json"]) => reply(
@@ -444,18 +574,31 @@ fn containers(kind: Kind, request: &Request, segments: &[&str], state: &mut Stat
         }
         ("POST", ["containers", id, "attach"]) => match state.containers.get(*id) {
             Some(spec) => {
-                let script = transcript(state, spec);
+                let script = transcript(state, id, spec);
+                let command = spec["Cmd"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect();
                 Reply {
                     status: 101,
                     body: None,
-                    attach: Some(script.multiplexed()),
+                    raw: None,
                     hold: script.held.then(|| (*id).to_owned()),
+                    attach: Some(Attach {
+                        container: (*id).to_owned(),
+                        image: spec["Image"].as_str().unwrap_or_default().to_owned(),
+                        command,
+                        transcript: script,
+                    }),
                 }
             }
             None => reply(404, json!({"message": "no such container"})),
         },
         ("POST", ["containers", id, "wait"]) => match state.containers.get(*id) {
-            Some(spec) => reply(200, json!({"StatusCode": transcript(state, spec).exit})),
+            Some(spec) => reply(200, json!({"StatusCode": transcript(state, id, spec).exit})),
             None => reply(404, json!({"message": "no such container"})),
         },
         ("POST", ["containers", id, "kill"]) if state.containers.contains_key(*id) => {
@@ -469,6 +612,7 @@ fn containers(kind: Kind, request: &Request, segments: &[&str], state: &mut Stat
             reply(400, json!({"message": "container rootfs is marked read-only"}))
         }
         ("PUT", ["containers", id, "archive"]) => empty(if state.containers.contains_key(*id) { 200 } else { 404 }),
+        ("GET", ["containers", id, "archive"]) if state.containers.contains_key(*id) => archive(state, request),
         ("DELETE", ["containers", id]) => empty(if state.containers.remove(*id).is_some() {
             204
         } else {
@@ -516,12 +660,70 @@ fn build(state: &mut State, request: &Request) -> Reply {
     reply(200, json!({"stream": format!("Successfully built {}", &id[7..19])}))
 }
 
-fn transcript(state: &State, spec: &Value) -> Transcript {
-    spec["Image"]
-        .as_str()
-        .and_then(|image| state.scripts.get(image))
-        .cloned()
-        .unwrap_or_default()
+fn transcript(state: &State, id: &str, spec: &Value) -> Transcript {
+    state.assigned.get(id).cloned().unwrap_or_else(|| {
+        spec["Image"]
+            .as_str()
+            .and_then(|image| state.scripts.get(image))
+            .cloned()
+            .unwrap_or_default()
+    })
+}
+
+/// `GET /containers/{id}/archive?path=`: the file kept at that path as a one-entry tar, or 404.
+fn archive(state: &State, request: &Request) -> Reply {
+    let query = request.target.split_once('?').map_or("", |(_, q)| q);
+    let path = query
+        .split('&')
+        .find_map(|p| p.strip_prefix("path="))
+        .map(decode)
+        .unwrap_or_default();
+    let Some(contents) = state.files.get(&path) else {
+        return reply(404, json!({"message": "no such file"}));
+    };
+    let name = path.rsplit('/').next().unwrap_or(&path);
+    empty(200).with_raw(tar(name, contents))
+}
+
+fn decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = bytes.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok());
+        match (bytes[i], hex.and_then(|h| u8::from_str_radix(h, 16).ok())) {
+            (b'%', Some(byte)) => {
+                out.push(byte);
+                i += 3;
+            }
+            (byte, _) => {
+                out.push(byte);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// A one-file ustar archive.
+fn tar(name: &str, contents: &[u8]) -> Vec<u8> {
+    let mut header = [0u8; 512];
+    let field = |header: &mut [u8; 512], at: usize, value: &[u8]| header[at..at + value.len()].copy_from_slice(value);
+    field(&mut header, 0, name.as_bytes());
+    field(&mut header, 100, b"0000644\0");
+    field(&mut header, 108, b"0001750\0");
+    field(&mut header, 116, b"0001750\0");
+    field(&mut header, 124, format!("{:011o}\0", contents.len()).as_bytes());
+    field(&mut header, 136, b"00000000000\0");
+    field(&mut header, 148, b"        ");
+    header[156] = b'0';
+    field(&mut header, 257, b"ustar\x0000");
+    let sum: u32 = header.iter().map(|b| u32::from(*b)).sum();
+    field(&mut header, 148, format!("{sum:06o}\0 ").as_bytes());
+    let mut out = header.to_vec();
+    out.extend_from_slice(contents);
+    out.resize(out.len().div_ceil(512) * 512 + 1024, 0);
+    out
 }
 
 fn connect(state: &mut State, network: &str, request: &Request) -> Reply {

@@ -37,8 +37,34 @@ pub const VENDOR_WAITING: &str = "Automatic downloads of this program aren't tur
 pub const NOT_PORTED: &str = "This server can't build this program's image yet";
 
 pub type Env = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
+/// A provider's egress proxy address, started when first asked for.
+pub type ProxyFn = Arc<dyn Fn(String) -> crate::supervisor::BoxFuture<Result<String, Error>> + Send + Sync>;
 /// The plans for one runtime: each program's recipe, source, layout and smoke test.
-pub type PlanSource = Arc<dyn Fn(&AgentRuntime, &Env) -> Vec<HarnessPlan> + Send + Sync>;
+pub type PlanSource = Arc<dyn Fn(&AgentRuntime, &Env, &Hosting) -> Vec<HarnessPlan> + Send + Sync>;
+
+/// What a program's smoke test may use besides the runtime (Kotlin's `prepare` and `proxy` closures in
+/// `AgentImages.builtInPlans`): the volume helper image and each provider's egress proxy.
+#[derive(Clone)]
+pub struct Hosting {
+    pub prepare: ImageFn,
+    pub proxy: ProxyFn,
+}
+
+impl std::fmt::Debug for Hosting {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Hosting")
+    }
+}
+
+impl Hosting {
+    /// Nothing available: every step is refused with [`NO_ENGINE`].
+    pub fn none() -> Self {
+        Self {
+            prepare: Arc::new(|| Box::pin(async { Err(Error::refused(NO_ENGINE)) })),
+            proxy: Arc::new(|_| Box::pin(async { Err(Error::refused(NO_ENGINE)) })),
+        }
+    }
+}
 
 /// The update schedule the operator chose, `WORDPERCH_AGENT_UPDATES=daily|manual`. Anything else is refused.
 pub fn schedule(value: Option<&str>) -> Result<&'static str, String> {
@@ -50,7 +76,7 @@ pub fn schedule(value: Option<&str>) -> Result<&'static str, String> {
 }
 
 /// The built-in plans as they stand without the providers' layouts: each waits with its reason.
-pub fn waiting_plans(env: &Env) -> Vec<HarnessPlan> {
+pub fn waiting_plans(env: &Env, _hosting: &Hosting) -> Vec<HarnessPlan> {
     let set = |name: &str| env(name).is_some_and(|v| !v.trim().is_empty());
     let mut plans = Vec::new();
     for (declaration, variable, unset) in [
@@ -202,6 +228,20 @@ impl Egress {
         }
     }
 
+    /// The proxy addresses as a function, for programs' smoke tests.
+    pub fn proxy(&self) -> ProxyFn {
+        match self {
+            Self::None => Arc::new(|_| Box::pin(async { Err(Error::refused(discovery::NONE)) })),
+            Self::Supervised { supervisor, .. } => {
+                let supervisor = Arc::clone(supervisor);
+                Arc::new(move |provider: String| {
+                    let supervisor = Arc::clone(&supervisor);
+                    Box::pin(async move { supervisor.url(&provider).await })
+                })
+            }
+        }
+    }
+
     /// Each provider's proxy, with its label, for the owner.
     pub async fn states(&self) -> Vec<(String, EgressState)> {
         match self {
@@ -266,13 +306,17 @@ impl AgentHost {
         // Only smoke-test volumes and the proxy are named with these keys; readers' volumes use the server's own.
         let images_runtime = AgentRuntime::new(status.clone(), &random_key()).map_err(|e| e.0)?;
         let egress_runtime = AgentRuntime::new(status, &random_key()).map_err(|e| e.0)?;
-        let images = managed(images_runtime, state, plans, env, schedule, Arc::clone(&clock));
-        let egress = supervised(egress_runtime, EgressPlans::built_in(open_web), clock);
+        let egress = supervised(egress_runtime, EgressPlans::built_in(open_web), Arc::clone(&clock));
         let helper = runtime.clone();
         let prepare = lazy_image(move || {
             let runtime = helper.clone();
             async move { crate::helpers::bundled_prepare_image(&runtime).await }
         });
+        let hosting = Hosting {
+            prepare: Arc::clone(&prepare),
+            proxy: egress.proxy(),
+        };
+        let images = managed(images_runtime, state, plans, env, schedule, hosting, clock);
         Ok(Self {
             runtime: Some(runtime),
             images,
@@ -308,12 +352,13 @@ fn managed(
     plans: PlanSource,
     env: Env,
     schedule: &'static str,
+    hosting: Hosting,
     clock: Clock,
 ) -> Images {
     let ledger = Arc::new(FileLedger::new(&state.join("agent-images.json")));
     let images = Arc::new(RecipeImages::new(runtime.clone(), ledger, BTreeSet::new()));
     let plans_runtime = runtime.clone();
-    let plans: PlansFn = Arc::new(move || plans(&plans_runtime, &env));
+    let plans: PlansFn = Arc::new(move || plans(&plans_runtime, &env, &hosting));
     let busy_runtime = runtime;
     let busy: crate::updates::BusyFn = Arc::new(move |program: String| {
         let runtime = busy_runtime.clone();

@@ -56,7 +56,7 @@ impl Agents {
             .get_or_try_init(|| async {
                 let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
                 // The providers (S6) supply each program's layout and qualification; until then every plan waits.
-                let plans: PlanSource = Arc::new(|_, env| waiting_plans(env));
+                let plans: PlanSource = Arc::new(|_, env, hosting| waiting_plans(env, hosting));
                 AgentHost::system(env, &api.config.state, plans).await.map(Arc::new)
             })
             .await;

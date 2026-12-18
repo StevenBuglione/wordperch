@@ -334,7 +334,8 @@ async fn the_host_on_a_rootless_engine_reports_it_and_queues_the_owners_update()
         // Only this folder's rootless places come before the fixed rootful ones, so nothing else is contacted.
         (name == "XDG_RUNTIME_DIR").then(|| run.display().to_string())
     });
-    let plans: wordperch_agents::host::PlanSource = Arc::new(|_, env| wordperch_agents::host::waiting_plans(env));
+    let plans: wordperch_agents::host::PlanSource =
+        Arc::new(|_, env, hosting| wordperch_agents::host::waiting_plans(env, hosting));
     let state = tempfile::tempdir().unwrap();
     let host = wordperch_agents::host::AgentHost::system(env, state.path(), plans)
         .await
