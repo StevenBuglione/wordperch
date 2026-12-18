@@ -22,7 +22,7 @@ use wordperch_library::catalog::{search, states};
 
 use super::Api;
 use super::account::{Stop, early, ok, token};
-use super::book::{lent, with_book, with_book_titled};
+use super::book::{with_book, with_book_titled};
 use super::browse::{AuthorRow, SeriesGroup, ShelfBook, live_search, series_groups, shelf_book, view};
 use super::catalog::{Reader, reader};
 use super::support::{error, failure, query as param};
@@ -165,8 +165,8 @@ fn catalog_results(
 }
 
 /// `peopleNamed`: people and places whose names hold `q`, from the first six books the reader has started, each
-/// counted only up to where they are in that book; the most mentioned eight. A book lent to the reader is
-/// Kotlin's to read, so the whole search goes to Kotlin before any book is read.
+/// counted only up to where they are in that book; the most mentioned eight. A book lent to the reader is read
+/// through the lender's access, as `withBook` reads it.
 async fn people_named(
     api: &Arc<Api>,
     reader: &Reader,
@@ -178,22 +178,6 @@ async fn people_named(
         return Ok(Vec::new());
     }
     started.truncate(STARTED);
-    let (p, books) = (reader.grant.id.clone(), started.clone());
-    let borrowed = api
-        .db(move |store| {
-            store.read(|db| {
-                for book in &books {
-                    if lent(db, &p, book)? {
-                        return Ok(true);
-                    }
-                }
-                Ok(false)
-            })
-        })
-        .await?;
-    if borrowed {
-        return Err(Stop::Forward);
-    }
     let mut hits = Vec::new();
     for book in &started {
         match people_in(api, reader, view, book, q).await {

@@ -3,8 +3,8 @@
 //! after it, a TV opening it, and counting everything before the reader's place as read.
 //!
 //! A book is prepared here when its page or a TV needs it ([`prepare::prepare`]), not through Kotlin's
-//! `/internal/prepare`. A book another reader lent this one goes to Kotlin before anything is written for it: its
-//! access is the lender's (S4). Every route refuses in Kotlin's order, with the private headers as Kotlin sends them.
+//! `/internal/prepare`. A book another reader lent this one is read through the lender's access (`withLoan`, S4, S8b).
+//! Every route refuses in Kotlin's order, with the private headers as Kotlin sends them.
 
 mod next;
 mod open;
@@ -24,8 +24,8 @@ use wordperch_reading::evidence;
 
 use super::Api;
 use super::account::{Call, Private, Stop, early, finish, ok, token, trusted, untrusted};
-use super::book::{lent, own_open, with_book};
-use super::catalog::{Reader, current, reader};
+use super::book::{any_copy, with_book};
+use super::catalog::{Reader, reader};
 use super::edition::permitted;
 use super::prepare;
 
@@ -106,8 +106,7 @@ struct Shelf {
 /// `GET /books/{id}` (`detail`): the book's title in its library, its author and where the reader is in it.
 async fn shelf(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false).await?;
-    let own = own_open(api, &reader, &book).await?;
-    current(api, &reader).await?;
+    let own = any_copy(api, &reader, &book).await?;
     let (p, c, b) = (reader.grant.id.clone(), reader.connection.clone(), book.clone());
     let (author, state) = api
         .db(move |store| {
@@ -149,10 +148,6 @@ async fn open_book(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Respon
         return Err(untrusted());
     }
     let reader = signed_in(api, parts, true).await?;
-    let (p, b) = (reader.grant.id.clone(), book.clone());
-    if api.db(move |store| store.read(|db| lent(db, &p, &b))).await? {
-        return Err(Stop::Forward);
-    }
     Ok(ok(&open::open(api, &reader, &book).await?))
 }
 

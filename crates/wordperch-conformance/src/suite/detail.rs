@@ -1,7 +1,8 @@
 //! A book's own routes (M10 S5c): the book as a shelf lists it, its page for the reader and their TV, the issue
 //! after it in its series with the missing ones skipped, a TV opening it, and counting everything before the
 //! reader's place as read. The second reader browses the stand-in's Archive, whose series 2 has volumes 1, 2, 4 and
-//! 5; the first reader's book is the prepared one. Each refusal is asked in the order the server checks.
+//! 5; the first reader's book is the prepared one. Each refusal is asked in the order the server checks. Late, the
+//! first reader lends their book to the second, who reads it through the lender's access (M10 S8b).
 
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
@@ -9,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::annotations::pair_tv;
 use super::settings::send;
-use super::{Context, Scenario, refused, text};
+use super::{Context, Scenario, mcp, refused, text};
 use crate::client::{As, NO_ORIGIN, Reply};
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
@@ -41,6 +42,14 @@ pub(super) fn late_scenario() -> Scenario {
     Scenario {
         name: "everything before the reader's place counts as read",
         run: read_to_place,
+    }
+}
+
+/// Late: the second reader has started the borrowed book (`inbox`), and holds an agent token only here.
+pub(super) fn lent_scenario() -> Scenario {
+    Scenario {
+        name: "a borrowed book is read through the lender's access until the lender loses it",
+        run: borrowed,
     }
 }
 
@@ -332,4 +341,84 @@ fn read_to_place(cx: &Context<'_>) -> anyhow::Result<()> {
         );
     }
     Ok(())
+}
+
+/// The first reader lends their book: the borrower's shelf entry, page, next issue, search, TV and agent read it
+/// through the lender's access. Once the owner hides every library from the lender, the next look ends the loan, and
+/// nothing reads the book any more.
+fn borrowed(cx: &Context<'_>) -> anyhow::Result<()> {
+    let book = cx.book;
+    let other = browser(cx)?;
+    let them = As::Cookie(&other);
+    let borrower = text(cx.client.get(them, "/api/v2/me")?.expect(200)?.json()?, "id")?;
+    let lent = cx.client.post(
+        cx.reader(),
+        &format!("/api/v2/books/{book}/loans"),
+        &json!({"borrower": borrower}),
+    )?;
+    if lent.status != 201 {
+        return refused(&lent, 409, "borrower_has_book");
+    }
+    let loan = text(&lent.json()?["lent"][0], "id")?;
+    for (cookie, base) in both(cx)? {
+        let who = As::Cookie(&cookie);
+        let page = cx
+            .client
+            .get(who, &format!("{base}/books/{book}/detail"))?
+            .expect(200)?;
+        ensure!(page.json()?["book"]["loan"]["id"] == loan.as_str(), "{}", page.json()?);
+        cx.client
+            .get(who, &format!("{base}/books/{book}/next-issue"))?
+            .expect(200)?;
+        cx.client.get(who, &format!("{base}/search?query=mara"))?.expect(200)?;
+    }
+    cx.client.get(them, &format!("/api/v2/books/{book}"))?.expect(200)?;
+    let tv = cx.state.get("detail-tv").context("no TV paired")?;
+    open(cx, &tv, book, &[])?.expect(200)?;
+    cx.pace("agents", 8)?;
+    let made = cx
+        .client
+        .post(them, "/api/v2/me/agents", &json!({"label": "Conformance borrower"}))?
+        .expect(201)?;
+    let secret = text(made.json()?, "secret")?;
+    let token = text(&made.json()?["token"], "id")?;
+    for tool in ["get_book", "get_reading_position"] {
+        mcp::result(&mcp::call(cx, &secret, tool, &json!({"book_id": book}))?)?;
+    }
+    lender_loses(cx, &other, book)?;
+    for (cookie, base) in both(cx)? {
+        let who = As::Cookie(&cookie);
+        refused(
+            &cx.client.get(who, &format!("{base}/books/{book}/detail"))?,
+            404,
+            "book_not_found",
+        )?;
+    }
+    refused(
+        &cx.client.get(them, &format!("/api/v2/books/{book}"))?,
+        404,
+        "book_not_found",
+    )?;
+    refused(&open(cx, &tv, book, &[])?, 404, "book_not_found")?;
+    mcp::failed(
+        &mcp::call(cx, &secret, "get_book", &json!({"book_id": book}))?,
+        "book_not_found",
+    )?;
+    cx.client
+        .delete(them, &format!("/api/v2/me/agents/{token}"))?
+        .expect(204)?;
+    Ok(())
+}
+
+/// The owner hides every library from the lender: the borrower's next look at the book ends the loan.
+fn lender_loses(cx: &Context<'_>, borrower: &str, book: &str) -> anyhow::Result<()> {
+    let lender = text(cx.client.get(cx.reader(), "/api/v2/me")?.expect(200)?.json()?, "id")?;
+    let page = format!("/api/v2/admin/readers/{lender}/permissions");
+    let owner = cx.owner_cookie();
+    let none = json!({"libraries": ["999"], "download": true, "upload": true, "metadata": true, "intelligence": true,
+        "dailyRequests": null, "monthlyRequests": null});
+    cx.client.put(As::Cookie(&owner), &page, &none)?.expect(200)?;
+    let lost = cx.client.get(As::Cookie(borrower), &format!("/api/v2/books/{book}"));
+    cx.client.delete(As::Cookie(&owner), &page)?.expect(200)?;
+    refused(&lost?, 404, "book_not_found")
 }

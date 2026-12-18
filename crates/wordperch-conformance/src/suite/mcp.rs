@@ -94,20 +94,20 @@ fn rpc(id: u32, method: &str, params: &Value) -> String {
 }
 
 /// `tools/call` with these arguments.
-fn call(cx: &Context<'_>, token: &str, name: &str, arguments: &Value) -> anyhow::Result<Reply> {
+pub(super) fn call(cx: &Context<'_>, token: &str, name: &str, arguments: &Value) -> anyhow::Result<Reply> {
     let message = rpc(7, "tools/call", &json!({"name": name, "arguments": arguments}));
     cx.client.mcp(Some(token), &message, &[])?.expect(200)
 }
 
 /// A tool's structured result, once it succeeded.
-fn result(reply: &Reply) -> anyhow::Result<Value> {
+pub(super) fn result(reply: &Reply) -> anyhow::Result<Value> {
     let result = &reply.json()?["result"];
     ensure!(result["isError"] == false, "the tool failed: {result}");
     Ok(result["structuredContent"].clone())
 }
 
 /// A tool's refusal, with its reason.
-fn failed(reply: &Reply, reason: &str) -> anyhow::Result<()> {
+pub(super) fn failed(reply: &Reply, reason: &str) -> anyhow::Result<()> {
     let result = &reply.json()?["result"];
     ensure!(
         result["isError"] == true && result["structuredContent"]["error"] == reason,

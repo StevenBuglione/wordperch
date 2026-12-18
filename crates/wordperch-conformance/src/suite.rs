@@ -317,8 +317,9 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(plugins::scenarios());
     all.extend(plugin_access::scenarios());
     all.extend(automations::scenarios());
-    // Late: it counts the reader's reading up to their place.
-    all.push(detail::late_scenario());
+    // Late: a book lent to the second reader, who started it in `inbox`; then the first reader's reading counted up
+    // to their place.
+    all.extend([detail::lent_scenario(), detail::late_scenario()]);
     // After `keys`, whose owner keys it makes room among; late, so its note and bookmark come and go unseen.
     all.extend(script_keys::scenarios());
     // Late: the second reader signs in again, and readers' OpenRouter is briefly one Kotlin can't build.

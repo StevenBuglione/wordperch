@@ -16,7 +16,7 @@ use wordperch_reading::position;
 
 use super::super::Api;
 use super::super::account::Stop;
-use super::super::book::own_open;
+use super::super::book::{book_copy, closed};
 use super::super::catalog::{Reader, current, library_failed};
 use super::super::prepare;
 use super::page::SectionInfo;
@@ -38,7 +38,8 @@ pub(super) struct BookOpen {
 }
 
 /// `kavitaLive`: Kavita's own reader's place in the book, read from Kavita now; `None` when it has none, the book
-/// is its series' only one, or anything fails. Kavita refusing the reader's key still signs them out.
+/// is its series' only one, or anything fails. Kavita refusing the reader's key still signs them out. A borrowed book
+/// has no place of the reader's in Kavita: only `withLoan`'s checks run, which may end the loan.
 async fn live(api: &Arc<Api>, reader: &Reader, book: &str) -> Option<ProgressLocator> {
     let (c, b) = (reader.connection.clone(), book.to_owned());
     let chapter = api
@@ -57,7 +58,11 @@ async fn live(api: &Arc<Api>, reader: &Reader, book: &str) -> Option<ProgressLoc
         .await
         .ok()
         .flatten()?;
-    let own = own_open(api, reader, book).await.ok()?;
+    let (own, loan) = book_copy(api, reader, book).await.ok()?;
+    if loan.is_some() {
+        let _ = closed(api, reader, loan.as_ref(), Ok(())).await;
+        return None;
+    }
     let found = match own.upstream.kavita.progress(&own.upstream.key, &chapter).await {
         Ok(found) => found,
         Err(Failure(code)) => {

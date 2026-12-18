@@ -22,9 +22,9 @@ use wordperch_reading::{evidence, position};
 use super::super::Api;
 use super::super::account::Stop;
 use super::super::annotations::Borrowed;
-use super::super::book::{lent, own_open};
+use super::super::book::{book_copy, closed};
 use super::super::browse::{ShelfBook, provider_json, shelf_book};
-use super::super::catalog::{Reader, current, with_upstream};
+use super::super::catalog::{Reader, with_upstream};
 use super::super::prepare;
 
 /// A book as the home and detail screens show it (`DisplayCinemaBook`, every field written).
@@ -262,9 +262,10 @@ struct Opened {
 }
 
 /// `withBook` with the page's action: a book the catalogue hasn't read yet is described by its series' metadata,
-/// asked of Kavita, as a nicety.
+/// asked of Kavita, as a nicety. A borrowed book is asked with the lender's account, which also says whether it may
+/// be read.
 async fn opened(api: &Arc<Api>, reader: &Reader, id: &str, facts: Option<&Facts>) -> Result<Opened, Stop> {
-    let own = own_open(api, reader, id).await?;
+    let (own, loan) = book_copy(api, reader, id).await?;
     let meta = match facts {
         Some(_) => None,
         None => own
@@ -274,7 +275,7 @@ async fn opened(api: &Arc<Api>, reader: &Reader, id: &str, facts: Option<&Facts>
             .await
             .ok(),
     };
-    current(api, reader).await?;
+    let own = closed(api, reader, loan.as_ref(), Ok(own)).await?;
     Ok(Opened {
         label: own.label(),
         can_read: own.upstream.can_download,
@@ -292,10 +293,6 @@ pub(in crate::api) async fn book_detail(
     id: &str,
     display: bool,
 ) -> Result<BookDetail, Stop> {
-    let (p, b) = (reader.grant.id.clone(), id.to_owned());
-    if api.db(move |store| store.read(|db| lent(db, &p, &b))).await? {
-        return Err(Stop::Forward);
-    }
     let facts = facts(api, reader, id).await?;
     let opened = opened(api, reader, id, facts.as_ref()).await?;
     let (p, b) = (reader.grant.id.clone(), id.to_owned());

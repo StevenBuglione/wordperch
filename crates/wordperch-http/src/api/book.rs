@@ -16,9 +16,10 @@
 //! Every path reads a book another reader lent this one through the lender's access (`withLoan`, #100, M10 slice 4):
 //! the borrower's age limit applies, then the lender's own access to the book; a lender who can no longer open or
 //! download it ends the loan, and the closing checks are the lender's, then the borrower's ([`book_copy`],
-//! [`closed`]). The book page's routes (slice S5c) still hand a borrowed book to Kotlin ([`own_open`], [`lent`]). [`opens_own`] is `opensOwn`, which lending asks of both readers. Kotlin's `ownBook` also tries the
-//! copies in other libraries (#187), but its build opens none (`LibraryWiring.shared` is `NONE`), so only the active
-//! library's copy is read here.
+//! [`closed`]); routes whose action asks Kavita more take [`book_copy`] and close with [`closed`] themselves (M10 S8b).
+//! [`opens_own`] is `opensOwn`, which lending asks of both readers. Kotlin's `ownBook` also tries the copies in other
+//! libraries (#187), but its build opens none (`LibraryWiring.shared` is `NONE`), so only the active library's copy is
+//! read here.
 
 use std::sync::Arc;
 
@@ -126,17 +127,18 @@ pub(super) async fn series_name(api: &Arc<Api>, reader: &Reader, book: &str) -> 
 }
 
 /// Kotlin's `withBook` up to an action that asks nothing more of the library, with its closing checks.
-async fn any_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Own, Stop> {
+pub(super) async fn any_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Own, Stop> {
     let (own, loan) = book_copy(api, reader, book).await?;
     closed(api, reader, loan.as_ref(), Ok(own)).await
 }
 
 /// A loan the reader opens a book through, and the lender whose access it is.
-type Lent = Option<(Loan, Reader)>;
+pub(super) type Lent = Option<(Loan, Reader)>;
 
 /// `withBook` up to its action: past-due loans end first, any reader's; then a book another reader lent this one
-/// opens through the lender's access (`withLoan`), any other through the reader's own (`ownBook`).
-async fn book_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(Own, Lent), Stop> {
+/// opens through the lender's access (`withLoan`), any other through the reader's own (`ownBook`). The action asks
+/// Kavita with the returned `Own`'s account, the lender's for a loan.
+pub(super) async fn book_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(Own, Lent), Stop> {
     let (p, b) = (reader.grant.id.clone(), book.to_owned());
     let loan = api
         .db(move |store| store.write(|tx| loans::open(tx, &p, &b, now())))
@@ -153,7 +155,7 @@ async fn book_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(Own, 
 /// After the action: for a loan, a refusal that means the lender can no longer open or download the book ends it, and
 /// `ownCopy`'s closing `stillCurrent` is the lender's (inside `withLoan`'s catch), then the borrower's; otherwise the
 /// reader's own.
-async fn closed<T>(
+pub(super) async fn closed<T>(
     api: &Arc<Api>,
     reader: &Reader,
     loan: Option<&(Loan, Reader)>,
@@ -174,34 +176,6 @@ async fn closed<T>(
     };
     current(api, reader).await?;
     Ok(value)
-}
-
-/// Whether the reader holds a loan of this book. The book page's routes (`detail`) still hand a borrowed book to
-/// Kotlin.
-pub(super) fn lent(db: &Connection, principal: &str, book: &str) -> wordperch_accounts::Result<bool> {
-    use rusqlite::OptionalExtension as _;
-    Ok(db
-        .query_row(
-            "SELECT 1 FROM book_loan WHERE borrower_id=? AND book_id=? AND ended_at IS NULL",
-            [principal, book],
-            |_| Ok(()),
-        )
-        .optional()?
-        .is_some())
-}
-
-/// Kotlin's `withBook` up to its action, for a reader who holds no loan of `book`: the action then asks Kavita what
-/// it needs with the reader's account, and the caller closes with [`current`]. A borrowed book, or one lent since
-/// the caller looked, goes to Kotlin.
-pub(super) async fn own_open(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Own, Stop> {
-    let (p, b) = (reader.grant.id.clone(), book.to_owned());
-    let loan = api
-        .db(move |store| store.write(|tx| loans::open(tx, &p, &b, now())))
-        .await?;
-    if loan.is_some() {
-        return Err(Stop::Forward);
-    }
-    own_copy(api, reader, book, false).await.map(|(own, _)| own)
 }
 
 /// `opensOwn`: whether the reader opens `book` through their own access, not a loan (`ownBook`, with no loans
