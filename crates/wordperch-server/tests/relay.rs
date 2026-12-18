@@ -221,11 +221,11 @@ fn replies_are_pinned_byte_for_byte() {
     ] {
         assert_eq!(post(port, Some(&bearer), body), empty("400 Bad Request"), "{body}");
     }
-    for (body, class) in [
-        (r#"{"token":{}}"#, "JsonObject"),
-        (r#"{"token":"x","collapse":[]}"#, "JsonArray"),
+    for (body, kind) in [
+        (r#"{"token":{}}"#, "object"),
+        (r#"{"token":"x","collapse":[]}"#, "array"),
     ] {
-        let text = format!("Element class kotlinx.serialization.json.{class} is not a JsonPrimitive");
+        let text = format!("Expected a JSON primitive, found an {kind}");
         assert_eq!(
             post(port, Some(&bearer), body),
             format!(

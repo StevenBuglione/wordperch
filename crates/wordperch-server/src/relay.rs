@@ -242,8 +242,8 @@ async fn wake(relay: &Relay, request: Request<Incoming>) -> (StatusCode, Option<
     .ok();
     let field = |name: &str| primitive(body.as_ref().and_then(|b| b.get(name)).map(|v| v.get()));
     let (device, collapse) = match (field("token"), field("collapse")) {
-        (Err(class), _) | (Ok(_), Err(class)) => {
-            return (StatusCode::INTERNAL_SERVER_ERROR, Some(not_primitive(class)));
+        (Err(kind), _) | (Ok(_), Err(kind)) => {
+            return (StatusCode::INTERNAL_SERVER_ERROR, Some(not_primitive(kind)));
         }
         (Ok(device), Ok(collapse)) => (device, collapse),
     };
@@ -261,22 +261,22 @@ async fn wake(relay: &Relay, request: Request<Incoming>) -> (StatusCode, Option<
 }
 
 /// A member's primitive content: a string's text, a literal as written (`null` included), or, for an object or
-/// array, the name of its JSON class, which the reply's error names.
+/// array, what it is, which the reply's error names.
 fn primitive(raw: Option<&str>) -> Result<Option<String>, &'static str> {
     let Some(raw) = raw.map(str::trim) else {
         return Ok(None);
     };
     match raw.as_bytes().first() {
-        Some(b'{') => Err("JsonObject"),
-        Some(b'[') => Err("JsonArray"),
+        Some(b'{') => Err("object"),
+        Some(b'[') => Err("array"),
         Some(b'"') => Ok(serde_json::from_str::<String>(raw).ok()),
         _ => Ok(Some(raw.to_owned())),
     }
 }
 
-/// The 500's body when a member isn't a primitive, as plain text (the wire text names the JSON element class).
-fn not_primitive(class: &str) -> String {
-    format!("Element class kotlinx.serialization.json.{class} is not a JsonPrimitive")
+/// The 500's body when a member isn't a primitive, as plain text: what was found instead (`object` or `array`).
+fn not_primitive(kind: &str) -> String {
+    format!("Expected a JSON primitive, found an {kind}")
 }
 
 #[cfg(test)]
@@ -313,8 +313,8 @@ mod tests {
         assert_eq!(primitive(Some(r#""a\"b""#)), Ok(Some("a\"b".into())));
         assert_eq!(primitive(Some("null")), Ok(Some("null".into())));
         assert_eq!(primitive(Some("1.0E5")), Ok(Some("1.0E5".into())));
-        assert_eq!(primitive(Some("{}")), Err("JsonObject"));
-        assert_eq!(primitive(Some("[1]")), Err("JsonArray"));
+        assert_eq!(primitive(Some("{}")), Err("object"));
+        assert_eq!(primitive(Some("[1]")), Err("array"));
     }
 
     #[test]
