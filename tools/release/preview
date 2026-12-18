@@ -3,7 +3,7 @@
 Flutter reader (web PWA) and the WordPerch Preview app on the paired BRAVIA TV.
 
     tools/release/preview status
-    tools/release/preview update --web --tv [--server keep|rust] [--kotlin keep|build] [--build N]
+    tools/release/preview update --web --tv [--server keep|rust] [--build N]
     tools/release/preview verify [--checkout]
     tools/release/preview check web [chromium] [webkit]
     tools/release/preview check tv [pair] [approve] [restart] [navigate]
@@ -13,17 +13,15 @@ Flutter reader (web PWA) and the WordPerch Preview app on the paired BRAVIA TV.
   1. stages the source with the Preview identity (package com.wordperch.app.preview, "WordPerch Preview");
   2. builds the web reader and the signed ARMv7 TV app with build number N (default: the next number);
      a part not requested is copied unchanged from the current build;
-  3. reuses the current server unchanged (--server keep), or puts the Rust front door from `nix build` in front of
-     the current Kotlin server (--server rust): releases/N/rust is the Nix output, releases/N/kotlin the Kotlin
-     server it runs as its child, and releases/N/server/bin/wordperch the script that starts them;
-     `--kotlin build` builds that Kotlin child from the same commit instead (the front door relies on hooks the
-     Kotlin server gains along with each ported milestone), with the agent programs built by Go from Nix;
-     With --server rust it also copies the committed WebAssembly plugins the Preview runs (Open Library) from the
-     commit into releases/N/plugins;
+  3. reuses the current server unchanged (--server keep), or builds the Rust server with `nix build` (--server
+     rust): releases/N/rust is the Nix output and releases/N/server/bin/wordperch the script that starts it (M10
+     slice S8: the Rust server alone, with no Kotlin server beside it; earlier releases keep theirs for a
+     rollback). With --server rust it also copies the committed WebAssembly plugins the Preview runs (Open
+     Library) from the commit into releases/N/plugins;
   4. records the artifact hashes and source trees in baseline-N;
   5. stops the Preview, backs up its database with the current server, verifies the backup, switches
-     `current` to releases/N, installs and approves those plugins with the new server's `plugins install` (it does
-     nothing where WORDPERCH_RUST_PLUGINS=off; an old JAR in the plugins folder stays there for a rollback), and
+     `current` to releases/N, installs and approves those plugins with the new server's `plugins install` (an old
+     JAR in the plugins folder stays there for a rollback), and
      starts it again, rolling back automatically if it does not come up;
   6. verifies the artifacts and the services, checks the PWA in Chromium and WebKit, and updates the TV
      app in place (holding the `bravia` device lock) and checks it.
@@ -63,7 +61,7 @@ SERVICE = UNITS[0]
 # Source trees whose exact hashes each baseline records, so a review names what it approved.
 TREES = ("apps/flutter", "contracts", "design/brand", "shared/i18n", "crates")
 BUILD_TOOLS = "apps/flutter/build/android-sdk/libexec/android-sdk/build-tools/36.0.0"
-# The WebAssembly plugins a Preview with the Rust front door runs (M9): each committed package with exactly the
+# The WebAssembly plugins a Preview with the Rust server runs (M9): each committed package with exactly the
 # permissions it requests, which the owner approved for its JAR before the cut-over.
 PLUGINS = (("plugins/open-library/openlibrary.wasm", ("library:read", "network:openlibrary.org", "storage")),)
 
@@ -205,12 +203,10 @@ def check_badging(info, number):
         fail("the TV app is not the ARMv7 build")
 
 
-# The release's `server/bin/wordperch`, which the Preview's bin/run starts, when the Rust front door serves: it runs
-# the Kotlin server kept beside it as its child until every route has moved (docs/v2.0/platform/rust-server.md).
+# The release's `server/bin/wordperch`, which the Preview's bin/run starts, when the Rust server serves.
 FRONT_DOOR = """#!/bin/sh
-# The Rust front door, running the Kotlin server in ../kotlin as its child. Written by tools/release/preview.
+# The Rust server. Written by tools/release/preview.
 release="$(cd "$(dirname "$0")/../.." && pwd -P)"
-export WORDPERCH_KOTLIN_SERVER="$release/kotlin/bin/wordperch"
 exec "$release/rust/bin/wordperch" "$@"
 """
 
@@ -220,31 +216,11 @@ def keep_store_path(link, target):
     run("nix-store", "--add-root", link, "--realise", target, capture=True)
 
 
-def build_kotlin(src, number):
-    """The Kotlin server's distribution from the staged source, with its agent programs, as a household release
-    builds it. Go and the JDK come from Nix; nothing else is downloaded for the agent programs (GOPROXY=off)."""
-    go = run("nix", "build", "--no-link", "--print-out-paths", "nixpkgs#go", capture=True).splitlines()[-1]
-    env = {**java_env(), "WORDPERCH_GO": f"{go}/bin/go"}
-    run("tools/dev/gradlew", "--no-daemon", "--console=plain", f"-PwordperchBuild={number}",
-        "-Pwordperch.serverOnly=true", "-Pwordperch.egress=required", ":services:server:installDist", cwd=src, env=env)
-    installs = sorted((src / "services/server/build/install").iterdir())
-    if len(installs) != 1 or not (installs[0] / "bin/wordperch").is_file():
-        fail("the Kotlin server's installDist output is not where it was expected")
-    return installs[0]
-
-
-def package_server(dest, mode, previous, kotlin_build=None):
+def package_server(dest, mode, previous):
     rust = previous / "rust"
-    # The Kotlin server: one built from this commit, the previous release's child, or the server it ran on its own.
-    kotlin = previous / "kotlin" if (previous / "kotlin").is_dir() else previous / "server"
-    if kotlin_build is not None:
-        if mode == "keep" and not rust.is_symlink():
-            fail("--kotlin build runs the new Kotlin server as the front door's child: pass --server rust as well")
-        kotlin = kotlin_build
     if mode == "keep" and not rust.is_symlink():
         shutil.copytree(previous / "server", dest / "server", symlinks=True)
         return "reused from build " + previous.name
-    shutil.copytree(kotlin, dest / "kotlin", symlinks=True)
     if mode == "keep":
         keep_store_path(dest / "rust", os.readlink(rust))
     else:
@@ -256,8 +232,7 @@ def package_server(dest, mode, previous, kotlin_build=None):
     script.write_text(FRONT_DOOR)
     script.chmod(0o700)
     origin = "reused from build " + previous.name if mode == "keep" else "built"
-    child = "built from this commit" if kotlin_build is not None else "from build " + previous.name
-    return f"Rust front door {os.readlink(dest / 'rust')} ({origin}) with the Kotlin server {child}"
+    return f"Rust server {os.readlink(dest / 'rust')} ({origin})"
 
 
 def package_plugins(commit, dest):
@@ -440,8 +415,8 @@ def update_tv(number, previous):
 def update(arg):
     if arg.tv:
         tv_quiet_hours()
-    if not (arg.web or arg.tv or arg.server != "keep" or arg.kotlin != "keep"):
-        fail("nothing to update: pass --web, --tv, --server rust and/or --kotlin build")
+    if not (arg.web or arg.tv or arg.server != "keep"):
+        fail("nothing to update: pass --web, --tv and/or --server rust")
     commit = source_commit(arg.allow_unpublished)
     existing = releases()
     number = arg.build or existing[-1] + 1
@@ -453,7 +428,7 @@ def update(arg):
     say(f"building {number} from {commit[:12]}")
     env = os.environ.copy()
     env["WORDPERCH_BUILD_NUMBER"] = str(number)
-    src = stage(commit, number) if (arg.web or arg.tv or arg.kotlin == "build") else None
+    src = stage(commit, number) if (arg.web or arg.tv) else None
     dest.mkdir(parents=True)
     try:
         if arg.web:
@@ -465,8 +440,7 @@ def update(arg):
         else:
             for name in ("preview.apk", "preview-info"):
                 shutil.copy2(previous / name, dest / name)
-        kotlin = build_kotlin(src, number) if arg.kotlin == "build" else None
-        server = package_server(dest, arg.server, previous, kotlin)
+        server = package_server(dest, arg.server, previous)
         if arg.server == "rust":
             package_plugins(commit, dest)
     except BaseException:
@@ -554,7 +528,6 @@ def main():
     u.add_argument("--web", action="store_true")
     u.add_argument("--tv", action="store_true")
     u.add_argument("--server", choices=("keep", "rust"), default="keep")
-    u.add_argument("--kotlin", choices=("keep", "build"), default="keep")
     u.add_argument("--build", type=int)
     u.add_argument("--no-checks", action="store_true")
     u.add_argument("--allow-unpublished", action="store_true")
