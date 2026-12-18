@@ -34,25 +34,20 @@ __pycache__/
 /.dev-stack/
 /.dev-stack-*/
 
-# Default Compose library and state from running the Kotlin server directly.
+# The default Docker Compose library (compose.yaml) and local server state.
 /books/
 /data/
-
-/apps/ios/WordPerch.xcodeproj/
-/apps/ios/WordPerch/Info.plist
 *.hprof
 
-# Sign-in wall covers for personal builds (see the README there).
-/ui/kit/src/commonMain/composeResources/files/wall/*
-!/ui/kit/src/commonMain/composeResources/files/wall/README.md
+# Folders the retired Kotlin and 1.x clients leave behind in older checkouts. They can hold personal sign-in
+# covers and builds, so they stay ignored.
+/ui/
+/apps/ios/
+/ios/
 
-# Local design sources and previous builds that may survive a switch from 1.x.
+# Local design sources.
 /docs/tv-redesign/pen/
 /design-refs/
-/ios/App/App/capacitor.config.json
-/ios/App/App/config.xml
-/ios/App/App/public/
-/ios/capacitor-cordova-ios-plugins/
 
 # Rust build output (tools/dev/cargo keeps intermediate files outside the repository).
 /target/
