@@ -172,6 +172,8 @@ pub struct Client {
     log: Mutex<Vec<Exchange>>,
     scenario: Mutex<String>,
     windows: Mutex<std::collections::HashMap<&'static str, Window>>,
+    /// When a TV last exchanged its pairing proof here: its pairing row stays for a replay window after.
+    exchanged: Mutex<Option<std::time::Instant>>,
     /// Off for load: no recording and no judging, so the client costs as little as possible.
     record: bool,
 }
@@ -189,6 +191,7 @@ impl Client {
             log: Mutex::default(),
             scenario: Mutex::default(),
             windows: Mutex::default(),
+            exchanged: Mutex::default(),
             record: true,
         })
     }
@@ -216,6 +219,14 @@ impl Client {
             .copied()
     }
 
+    /// How long ago a TV last exchanged its pairing proof on this server, if one has.
+    pub fn since_exchange(&self) -> Option<Duration> {
+        self.exchanged
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .map(|at| at.elapsed())
+    }
+
     /// Forgets a bucket's window, once it is known to have ended.
     pub fn forget_window(&self, bucket: &str) {
         self.windows
@@ -230,6 +241,9 @@ impl Client {
         let path = target.split('?').next().unwrap_or(target);
         if let Some(bucket) = bucket(method, path) {
             self.track_window(bucket, status, headers);
+        }
+        if method == "POST" && status == 200 && path.starts_with("/api/v2/pairings/") && path.ends_with("/exchange") {
+            *self.exchanged.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(std::time::Instant::now());
         }
     }
 

@@ -20,6 +20,34 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     }]
 }
 
+/// Run last. A paired TV's pairing row stays for Kotlin's two-minute replay window and goes when the next TV asks to
+/// pair after it; whether a late one has gone by the end would depend on each server's pace. Once the window of the
+/// last pairing has passed, a TV asks and gives up, so both servers clear every pairing that has ended.
+pub(super) fn cleared_scenario() -> Scenario {
+    Scenario {
+        name: "pairings past their replay window are cleared",
+        run: cleared,
+    }
+}
+
+fn cleared(cx: &Context<'_>) -> anyhow::Result<()> {
+    // The window ends 120 whole seconds after the exchange's second.
+    let window = std::time::Duration::from_secs(122);
+    if let Some(wait) = cx.client.since_exchange().and_then(|d| window.checked_sub(d)) {
+        std::thread::sleep(wait);
+    }
+    cx.pace("display-pairing", 2)?;
+    let tv = request(cx, "Last TV")?;
+    cx.client
+        .post(
+            As::Nobody,
+            &format!("{PAIRINGS}/{}/cancel", tv.id),
+            &json!({"proof": tv.proof}),
+        )?
+        .expect(204)?;
+    Ok(())
+}
+
 /// What a TV is given when it asks to pair.
 struct Pending {
     id: String,
