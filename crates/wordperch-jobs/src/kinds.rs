@@ -1,10 +1,10 @@
 //! The job kinds, with what Kotlin's `JobKind`s say about them: how many run at once, whether a running one can
 //! pause, and the advice for each failure (S14, risk R3).
 //!
-//! Kotlin keeps its kinds in memory and registers some only while it serves a library, which changes what Admin →
-//! Jobs shows for their rows: an unregistered kind's running job offers no pause and its failures get the shared
-//! advice. [`Registered`] says which kinds Kotlin's queue has, so the front door lists and controls jobs exactly as
-//! Kotlin would.
+//! Kotlin registered some kinds only while it served a library, which changes what Admin → Jobs shows for their
+//! rows: an unregistered kind's running job offers no pause and its failures get the shared advice. [`Registered`]
+//! says which kinds the queue has (those only once the server serves a library), so the server lists and controls
+//! jobs exactly as Kotlin did.
 
 /// One kind of job (Kotlin's `JobKind`).
 #[derive(Debug)]

@@ -1,10 +1,10 @@
 //! A fake container engine on a Unix socket (#268): it answers the Engine API calls WordPerch's agent runtime makes
 //! and executes nothing.
 //!
-//! It plays a rootless Podman (or Docker) the way `shared/intelligence/…/sandbox/FakeEngine.kt` plays one for the
-//! Kotlin tests: it keeps volumes, networks and containers, echoes a created container's settings back on inspection
-//! (Podman calls a user network "bridge" and lists its default capabilities, as the real one does), and replays a
-//! recorded [`Transcript`] as the attach stream of each container started from an image. No program runs and no
+//! It plays a rootless Podman (or Docker) the way [`FakeEngine.kt`] played one for the retired Kotlin tests: it keeps
+//! volumes, networks and containers, echoes a created container's settings back on inspection (Podman calls a user
+//! network "bridge" and lists its default capabilities, as the real one does), and replays a recorded [`Transcript`]
+//! as the attach stream of each container started from an image. No program runs and no
 //! image is pulled: an unknown image's container prints nothing and exits 0. An image build records the tag and the
 //! Containerfile's labels, so the built image can be inspected, listed and removed. A test that can't script each
 //! container ahead gives an image a [`Program`], which picks each container's transcript and reacts to what it reads.
@@ -16,6 +16,8 @@
 //! // point the code under test at engine.socket(), then:
 //! let asked: Vec<String> = engine.requests().iter().map(|r| r.line()).collect();
 //! ```
+//!
+//! [`FakeEngine.kt`]: https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/shared/intelligence/src/testFixtures/kotlin/wordperch/intelligence/sandbox/FakeEngine.kt
 
 use serde_json::{Value, json};
 use std::collections::BTreeMap;

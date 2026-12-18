@@ -2,9 +2,8 @@
 //! (`GET /api/v2/auth/oidc/start` and `/callback`), the provider's back-channel logout, and the one-minute round
 //! that asks the provider whether each sign-in still stands (Kotlin `ProviderSessions.round`).
 //!
-//! The round runs here only, never in Kotlin as well: a rotated refresh token spent twice reads as the provider
-//! refusing it, which would sign people out. The supervisor starts Kotlin with `WORDPERCH_KOTLIN_OFF=provider-sessions`
-//! whenever these routes are Rust's.
+//! The round runs in this process only: a rotated refresh token spent twice reads as the provider refusing it, which
+//! would sign people out.
 
 use std::sync::{Arc, Weak};
 use std::time::Duration;
@@ -52,8 +51,8 @@ fn failure_with(e: &Error, cookies: &[HeaderValue]) -> Response {
     reply
 }
 
-/// The reader the cookie signs in, who is linking an account; their refusal as Kotlin answers it; or `None` to give
-/// the request to Kotlin, which couldn't be asked whether it serves a library.
+/// The reader the cookie signs in, who is linking an account, or their refusal as Kotlin answers it. Always `Some`:
+/// the `None` once gave the request to the Kotlin child, which couldn't be asked whether it served a library.
 async fn linking_reader(api: &Arc<Api>, headers: &HeaderMap) -> Option<Result<String, Response>> {
     if !api.library_served().await? {
         return Some(Err(finish(api, "sign_in_required", &[])));
@@ -487,7 +486,7 @@ async fn round(api: &Arc<Api>) -> wordperch_accounts::Result<()> {
 
 async fn check_one(api: &Arc<Api>, client: &Client, sign: provider_sessions::Due) -> wordperch_accounts::Result<()> {
     let Ok(key) = api.installation_key().await else {
-        // Kotlin couldn't be asked whether its key is loaded: leave this sign-in for the next round.
+        // Whether the key is loaded couldn't be known (never now, see `Unknown`): leave it for the next round.
         return Ok(());
     };
     let context = aad::oidc_refresh_token(&sign.id);

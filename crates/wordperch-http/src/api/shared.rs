@@ -3,10 +3,9 @@
 //! text and send it numbered commands.
 //!
 //! Every piece of a session lives in rows ([`wordperch_reading::shared`]). Its lease holds only under the boot it was
-//! written in, and the front door gives Kotlin and Rust the same boot ID, so a session either server wrote is the
-//! other's too. The session's book is checked as Kotlin's `withEdition` checks it, the TV's through the session of the
-//! phone that owns it; a borrowed book goes to Kotlin ([`super::book::checked_edition`]). Every refusal is answered
-//! before the reply is made private.
+//! written in (this start's boot ID), so none survives a restart. The session's book is checked as Kotlin's
+//! `withEdition` checks it, the TV's through the session of the phone that owns it; a borrowed book through the
+//! lender's access ([`super::book::checked_edition`]). Every refusal is answered before the reply is made private.
 
 use std::sync::Arc;
 
@@ -58,7 +57,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route, or gives the request back for Kotlin.
+/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };

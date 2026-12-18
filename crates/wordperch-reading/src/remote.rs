@@ -3,7 +3,7 @@
 //! book to open), which the TV takes with its next report.
 //!
 //! The TV's report and the waiting requests are rows (`display_now`, `display_remote_command`); whether a TV is live
-//! and whether a request has lapsed are read from their times. Neither server keeps any of it in memory.
+//! and whether a request has lapsed are read from their times. The server keeps none of it in memory.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;

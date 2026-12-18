@@ -159,7 +159,7 @@ fn a_base_path_moves_the_routes_below_it() {
     );
 }
 
-/// Every operation in the contract is a route Kotlin has, so none is ever answered as a miss.
+/// Every operation in the contract is a route in Kotlin's tree, so none is ever answered as a miss.
 #[test]
 fn every_contract_operation_is_found() {
     let tree = Tree::new("");

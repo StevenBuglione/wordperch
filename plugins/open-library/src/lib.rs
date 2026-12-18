@@ -1,6 +1,6 @@
 //! Open Library (#269): book details from openlibrary.org, as a WebAssembly component on the `wordperch-plugin` SDK.
-//! It replaces the Kotlin plugin in `src/main/kotlin` (`OpenLibraryPlugin.kt`), which still builds as a JAR for Kotlin's
-//! plugin host until M10, and it behaves as that one does:
+//! It replaced the Kotlin plugin ([`OpenLibraryPlugin.kt`]), a JAR for Kotlin's plugin host until M10 retired both, and
+//! it behaves as that one did:
 //!
 //! - a metadata source, `openlibrary` ("Open Library"), whose candidates feed a book's suggestions;
 //! - a view, `book-facts`, on a book's Details: the first candidate's year, pages, subjects and link.
@@ -11,6 +11,8 @@
 //! cache's 30 days. This plugin caches only an answer it could read, and fetches again in place of a cached one it
 //! can't. `tests/fixtures/plugins/openlibrary/cases.json` holds Kotlin's answers for ten queries; `rust.json` beside it
 //! records the one case that differs.
+//!
+//! [`OpenLibraryPlugin.kt`]: https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/plugins/open-library/src/main/kotlin/wordperch/plugins/openlibrary/OpenLibraryPlugin.kt
 
 mod search;
 #[cfg(test)]

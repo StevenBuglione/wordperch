@@ -72,7 +72,7 @@ fn cover_of(local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route, or gives the request back for Kotlin.
+/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
@@ -151,7 +151,7 @@ fn setting(db: &Connection, name: &str) -> wordperch_accounts::Result<Option<Str
         .optional()?)
 }
 
-/// The wall of the library Kotlin serves, when the owner leaves it on: `None` while Kotlin serves none.
+/// The wall of the library the server serves, when the owner leaves it on: `None` while it serves none.
 async fn wall(api: &Arc<Api>) -> Result<Option<Showcase>, Stop> {
     match api.library_served().await {
         None => return Err(Stop::Unanswered),

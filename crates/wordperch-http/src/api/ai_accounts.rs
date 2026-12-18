@@ -3,10 +3,8 @@
 //! provider), the QR handoff a TV shows and the same reader's phone redeems, and sign-out. A paired TV only sees
 //! whether each is connected and makes the QR code; it never starts a sign-in.
 //!
-//! Rust takes these while it runs Intelligence (`WORDPERCH_RUST_INTELLIGENCE`, on by default since S9, and no local
-//! model). Sign-ins and
-//! handoffs live in this process's memory (S24), as in Kotlin's: a restart ends them. No answer carries a token, a
-//! code or a key.
+//! Sign-ins and handoffs live in this process's memory (S24), as in Kotlin's: a restart ends them. No answer carries
+//! a token, a code or a key.
 
 use std::sync::{Arc, Weak};
 
@@ -101,7 +99,7 @@ pub(super) async fn accounts(api: &Arc<Api>) -> Result<Arc<Accounts>, Stop> {
     Ok(Arc::clone(held))
 }
 
-/// Answers an account route, or gives the request back for Kotlin.
+/// Answers an account route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(
     api: &Arc<Api>,
     request: axum::extract::Request,

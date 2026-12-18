@@ -14,8 +14,8 @@ use crate::history::{self, SchemaReport};
 /// The database file's name in the server's state directory, as the Kotlin server names it.
 pub const DATABASE_FILE: &str = "wordperch.sqlite3";
 
-/// The copy the Kotlin server keeps of the database while it upgrades it. If it exists, an upgrade stopped partway
-/// and the next Kotlin start puts it back: nothing should serve from the database until then.
+/// The copy of the database kept while it is upgraded, named as the Kotlin server named it. If it exists, an upgrade
+/// stopped partway and the next start puts it back: nothing should serve from the database until then.
 pub const UPGRADE_COPY: &str = "wordperch.before-upgrade.sqlite3";
 
 /// The busy timeout the Kotlin server sets: how long a write waits for another connection's write lock.
@@ -39,7 +39,7 @@ impl Default for StoreOptions {
     }
 }
 
-/// The SQLite database the Rust and Kotlin servers share.
+/// The server's SQLite database, kept as the Kotlin server kept it so the archived server can still open it.
 ///
 /// Every connection gets the settings the Kotlin store gives its own (`install/Installation.kt`): foreign keys on,
 /// a busy timeout of 5 seconds and the WAL journal. The other settings keep SQLite's defaults, which the test
@@ -47,9 +47,9 @@ impl Default for StoreOptions {
 ///
 /// - **Reads** run on a small pool of connections that are also `query_only`, so a read can never write.
 /// - **Writes** run on one writer connection, one transaction at a time, each started with `BEGIN IMMEDIATE`. That
-///   takes SQLite's write lock at the start, the way Kotlin's transactions do, so a Rust and a Kotlin write never
-///   deadlock: one waits up to the busy timeout for the other. Keep each write short: a Kotlin request waiting
-///   longer than 5 seconds fails with `storage_unavailable`.
+///   takes SQLite's write lock at the start, the way Kotlin's transactions did, so two connections' writes never
+///   deadlock: one waits up to the busy timeout for the other. Keep each write short: a write waiting longer than
+///   5 seconds fails with `storage_unavailable`.
 ///
 /// The API is synchronous. The HTTP layer calls it through `tokio::task::spawn_blocking`.
 ///
@@ -117,8 +117,8 @@ impl Store {
     /// Runs `write` in a transaction on the writer connection, started with `BEGIN IMMEDIATE`. It commits if
     /// `write` returns `Ok` and rolls back if it returns `Err` or panics.
     ///
-    /// Writes from this process run one at a time. Against the Kotlin server's writes, SQLite's lock and the busy
-    /// timeout decide: if Kotlin holds the lock past the timeout, this returns [`StoreError::Busy`].
+    /// Writes from this process run one at a time. Against another process's writes (a command line's), SQLite's
+    /// lock and the busy timeout decide: if it holds the lock past the timeout, this returns [`StoreError::Busy`].
     ///
     /// Unlike Kotlin's `Store.transaction`, this is not reentrant: calling `write` again from inside `write` blocks
     /// forever. Use the transaction you were given.
@@ -140,8 +140,8 @@ impl Store {
     }
 
     /// Whether the database answers and has its installation row, as Kotlin's `Store.healthy()` checks for
-    /// `/health/ready`. `Ok(false)` means the row is missing; `Err` means SQLite failed. Kotlin answers both with
-    /// `503 storage_unavailable`.
+    /// `/health/ready`. `Ok(false)` means the row is missing; `Err` means SQLite failed. The server answers both with
+    /// `503 storage_unavailable`, as Kotlin did.
     pub fn healthy(&self) -> Result<bool, StoreError> {
         self.read(|db| {
             Ok(db
@@ -158,7 +158,7 @@ impl Store {
     }
 
     /// Copies the database to `destination`, a new file readable only by its owner, with SQLite's online backup.
-    /// The copy is one consistent snapshot. In WAL mode it doesn't hold up writers, the Kotlin server's included.
+    /// The copy is one consistent snapshot. In WAL mode it doesn't hold up writers.
     pub fn backup(&self, destination: impl AsRef<Path>) -> Result<(), StoreError> {
         let destination = destination.as_ref();
         create_private(destination).map_err(|source| StoreError::Backup {

@@ -3,11 +3,10 @@
 //! `GET /display/intelligence`, with `Library.prepareStudy`, `studyOperation`, `saveParagraph`, `restoreStudy`,
 //! `runStudy`, `study`, `planStudy` and `intelligence`).
 //!
-//! Built dark with the rest of Intelligence (see [`super::Intelligence`]): Rust answers these only while no model can
-//! (no reader can have an AI account; local models are retired, #271). A recap, quiz or Explain is then built from the passages
-//! alone, a comparison has nothing to compare, and Settings offers only the passages and the server's choice. The
-//! prepared tickets and the study drafts live in this process, as Kotlin's do in its own: a ticket Kotlin made is
-//! unknown here, and the other way round, which only matters while the switch changes.
+//! The server runs no model of its own (local models are retired, #271): a recap, quiz or Explain is built from the
+//! passages unless the reader chose one of their AI accounts, which readers have only when [`super::Intelligence`]
+//! names a provider. The prepared tickets and the study drafts live in this process's memory, as Kotlin's did in its
+//! own: a restart ends them.
 
 mod plan;
 mod settings;
@@ -125,7 +124,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route, or gives the request back for Kotlin.
+/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };

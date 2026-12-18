@@ -3,7 +3,7 @@
 //! and its Kavita reading lists (`content/CatalogRoutes.kt`, `display/DisplayRoutes.kt`, `library/AccountRoutes.kt`).
 //! Making a note, a TV's draft or a bookmark is here too; a book with no edition yet is prepared first (M6).
 //!
-//! A book another reader lent this one goes to Kotlin as it does for the reading routes ([`with_book`]),
+//! A book another reader lent this one opens through the lender's access, as for the reading routes ([`with_book`]),
 //! except for its loans, which are read from the database alone. Every route refuses in Kotlin's order, with the
 //! private headers once or twice as Kotlin sends them (see [`Private`]).
 
@@ -96,7 +96,7 @@ fn mine(method: &Method, rest: &str, display: bool) -> Option<Route> {
     })
 }
 
-/// Answers a route, or gives the request back for Kotlin.
+/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };

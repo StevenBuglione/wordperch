@@ -1,10 +1,11 @@
-//! The reading rules the Kotlin server keeps in `shared/core` (`wordperch.reader`) and `reading/`, as pure functions over
-//! the rows the caller reads: anchors and coverage, carrying things between editions, the reader's confirmed reach and
-//! its spoiler fence, the evidence writer, checkpoint saves, Kavita's place and chapter completion.
+//! The reading rules the Kotlin server kept in `shared/core` (`wordperch.reader`) and `reading/`, as pure functions
+//! over the rows the caller reads: anchors and coverage, carrying things between editions, the reader's confirmed reach
+//! and its spoiler fence, the evidence writer, checkpoint saves, Kavita's place and chapter completion.
 //!
 //! Offsets are Kotlin `Int`s counting UTF-16 code units, so a function that takes text takes `&str` and measures it
 //! as Kotlin does. Golden vectors recorded from Kotlin pin every rule: `tests/fixtures/reading.json` (anchors, coverage
-//! and the edition map) and `tests/fixtures/reading-rules/*.json` (made by the server's `ReadingRuleVectorsTest`).
+//! and the edition map) and `tests/fixtures/reading-rules/*.json` (made by the Kotlin server's
+//! `ReadingRuleVectorsTest`).
 
 pub mod anchor;
 pub mod chapters;

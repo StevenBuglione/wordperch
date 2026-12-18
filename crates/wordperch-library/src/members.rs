@@ -86,7 +86,7 @@ fn books(db: &Connection, connection: &str) -> rusqlite::Result<Option<i32>> {
     )
 }
 
-/// Every library in the owner's order. `served` is whether Kotlin serves the first one now.
+/// Every library in the owner's order. `served` is whether the server serves the first one now.
 pub fn libraries(db: &Connection, served: bool) -> rusqlite::Result<AdminLibraries> {
     let mut libraries = Vec::new();
     if let Some((id, origin)) = active_source(db)? {

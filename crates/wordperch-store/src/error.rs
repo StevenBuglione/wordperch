@@ -9,8 +9,8 @@ use crate::migration::SchemaVersion;
 /// Why a store call failed.
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
-    /// Another connection, usually the Kotlin server's, held the write lock past the busy timeout. The HTTP layer
-    /// answers `storage_unavailable`, as Kotlin does for any SQL failure.
+    /// Another connection held the write lock past the busy timeout. The HTTP layer answers `storage_unavailable`, as
+    /// Kotlin did for any SQL failure.
     #[error("the database is busy: another writer held it past the busy timeout")]
     Busy(#[source] rusqlite::Error),
     /// The database could not be opened.

@@ -1,7 +1,6 @@
 //! Alerts while WordPerch is closed (Kotlin `AccountRoutes.kt` push routes, `Library.push*`): each device registers
 //! itself with its own keys, and once a minute the push round tells every device what is new in its reader's Inbox.
-//! The round runs here, and Kotlin's is off (`WORDPERCH_KOTLIN_OFF=push`) whenever these routes are served, so no
-//! message is ever sent twice. Readers only: a TV has no push.
+//! The round runs in this process only, so no message is ever sent twice. Readers only: a TV has no push.
 
 use std::collections::HashSet;
 use std::sync::Arc;

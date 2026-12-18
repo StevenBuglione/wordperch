@@ -178,7 +178,7 @@ fn with_id(method: &Method, rest: &str, display: bool) -> Option<Route> {
     }
 }
 
-/// A request taken apart, so it can still go to Kotlin whole after Rust read its body.
+/// A request taken apart, so it can still be given back whole, unanswered, after Rust read its body.
 pub(super) struct Call {
     pub(super) parts: Parts,
     pub(super) body: Body,
@@ -320,7 +320,7 @@ pub(super) fn untrusted() -> Stop {
     Stop::Reply(error(StatusCode::FORBIDDEN, "untrusted_origin"))
 }
 
-/// Answers an account route, or gives the request back for Kotlin.
+/// Answers an account route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };

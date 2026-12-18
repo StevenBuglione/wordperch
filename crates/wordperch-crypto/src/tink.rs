@@ -1,9 +1,11 @@
 //! The installation key: a cleartext Tink keyset of AES-GCM keys, and the Tink AEAD it makes.
 //!
-//! The Kotlin server writes the key with `initializeKey` (`services/server/.../library/Library.kt`):
+//! The Kotlin server wrote the key with `initializeKey` ([`Library.kt`]), and [`initialize_key`] writes it alike:
 //! `TinkProtoKeysetFormat.serializeKeyset` of `KeysetHandle.generateNew(PredefinedAeadParameters.AES256_GCM)`, so the
 //! file is Tink's binary `Keyset` proto, unencrypted, with one AES-256-GCM key whose output prefix is `TINK`.
 //! `readKey` parses it with `TinkProtoKeysetFormat.parseKeyset` and uses `getPrimitive(Aead)`.
+//!
+//! [`Library.kt`]: https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/library/Library.kt
 //!
 //! A Tink AES-GCM ciphertext is `prefix || nonce (12) || ciphertext || tag (16)`. The prefix is `0x01` and the key ID
 //! (big-endian) for `TINK`, `0x00` and the key ID for `CRUNCHY` and `LEGACY` (Tink reads a `LEGACY` AES-GCM key as

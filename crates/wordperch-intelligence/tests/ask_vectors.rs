@@ -1,7 +1,7 @@
-//! Ask, Word and X-Ray's person view against what Kotlin answers (`tests/fixtures/assistant/ask.json`, written by the
-//! server's `AskVectorsTest`): the scope's questions with no model, with a model's drafts and in prose; built views;
-//! a note explained; words looked up with and without a model; one person's mentions. Answers Kotlin keeps only as a
-//! digest are checked by digesting Rust's the same way: SHA-256 of the compact JSON.
+//! Ask, Word and X-Ray's person view against what Kotlin answered (`tests/fixtures/assistant/ask.json`, written by
+//! the Kotlin server's `AskVectorsTest`): the scope's questions with no model, with a model's drafts and in prose;
+//! built views; a note explained; words looked up with and without a model; one person's mentions. Answers Kotlin kept
+//! only as a digest are checked by digesting Rust's the same way: SHA-256 of the compact JSON.
 
 #![allow(clippy::unwrap_used, reason = "a vector that doesn't parse fails the test")]
 

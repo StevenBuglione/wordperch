@@ -1,8 +1,8 @@
 //! The owner's server-wide choices (Kotlin `admin/ServerSettings.kt`) and which AI providers the environment lists
 //! (`AccountRoutes.fromEnvironment`, `openRouterRoute`), read the way `GET`/`PUT /admin/settings` read them.
 //!
-//! Kotlin keeps readers' AI routes in memory (S19, `LibrarySetup.accounts`) and rebuilds them after a change; Rust reads
-//! the `ai.*` settings on every request instead, and the caller asks Kotlin to rebuild its own (hook `accounts`).
+//! Kotlin kept readers' AI routes in memory (S19, `LibrarySetup.accounts`) and rebuilt them after a change; Rust reads
+//! the `ai.*` settings on every request instead.
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde::{Deserialize, Serialize};
@@ -344,9 +344,9 @@ impl AiOptions {
         }
     }
 
-    /// Why Kotlin fails to build readers' OpenRouter route through OpenCode from the owner's `open_code` while it is
+    /// Why Kotlin failed to build readers' OpenRouter route through OpenCode from the owner's `open_code` while it is
     /// on (`AccountRoutes.fromSettings`): the free model it starts with isn't a route's (`RouterRoute`'s `model`),
-    /// or OpenRouter's address is refused. Kotlin's exception then answers the change that turned it on.
+    /// or OpenRouter's address is refused. The change that turned it on is answered with that exception, as in Kotlin.
     pub fn open_code_refusal(&self, open_code: &ReaderOpenCode) -> Option<&'static str> {
         if !open_code.on {
             return None;

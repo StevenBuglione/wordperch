@@ -1,4 +1,4 @@
-//! Number and time rules of the JVM the Kotlin server runs on, so both servers write the same text.
+//! Number and time rules of the JVM the Kotlin server ran on, so both servers write the same text.
 //!
 //! - [`double_to_string`] is `Double.toString`, which kotlinx.serialization writes for a `Double`, with JDK 17's
 //!   digits ([`float`]), and [`float::float_to_string`] is `Float.toString`.
@@ -18,7 +18,7 @@ mod zone;
 
 pub use zone::{Refusal, Zone, offset, system_offset, zone, zone_of};
 
-/// Java's `Double.toString` as JDK 17 writes it, the JVM both shipped Kotlin servers run on. See [`float`].
+/// Java's `Double.toString` as JDK 17 writes it, the JVM both shipped Kotlin servers ran on. See [`float`].
 pub fn double_to_string(value: f64) -> String {
     float::double_to_string(value)
 }

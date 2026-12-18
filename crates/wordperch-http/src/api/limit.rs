@@ -1,8 +1,8 @@
 //! Installation-wide request limits, as Ktor's `RateLimit` plugin with `rateLimiter(limit, refillPeriod)` applies
 //! them: one bucket per name for every caller, filled whole at the first request after its window ends.
 //!
-//! Each server keeps its own buckets. While a group of routes moves, the routes left in Kotlin keep Kotlin's bucket
-//! of the same name, so together they allow up to twice the limit; the limits guard against floods, not a count.
+//! The buckets live in this process's memory, so a restart fills them again; the limits guard against floods, not a
+//! count.
 
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};

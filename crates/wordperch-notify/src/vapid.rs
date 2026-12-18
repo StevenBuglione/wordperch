@@ -2,7 +2,7 @@
 //! unpadded base64url, `push.vapid.private` the raw scalar sealed with the installation key (associated data
 //! `wordperch.push.vapid`) in padded base64.
 //!
-//! Kotlin makes the key with two separate inserts, so two processes making it at once could pair one's public half
+//! Kotlin made the key with two separate inserts, so two processes making it at once could pair one's public half
 //! with the other's private half (S18). Here both halves are read and, when missing, written in one transaction, and
 //! a pair Kotlin already stored is used unchanged, so the subscriptions made with it keep working. A lone half, which
 //! only an interrupted Kotlin could leave and which signs nothing a push service accepts, is replaced with a new pair.

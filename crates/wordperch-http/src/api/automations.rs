@@ -1,7 +1,6 @@
 //! Readers' automations (Kotlin `automation/AutomationRoutes.kt` and `AutomationService.kt`): adding, changing,
 //! testing and retrying them, their receipts, and the delivery round, every two seconds, to webhooks, Readwise and
-//! Markdown folders. Kotlin's `automation-sends` switch, set whenever these routes are served, leaves those sends to
-//! the front door, so none goes twice.
+//! Markdown folders.
 //!
 //! Plugin hooks follow the plugin host (M9 slice 7c): the list offers each running plugin's hooks, and the round
 //! sends to hooks too (`wordperch_notify::hooks`).

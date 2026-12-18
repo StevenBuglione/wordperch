@@ -3,7 +3,7 @@
 //! - The queue's statements: a runner claims a queued job ([`claim`]), reports its progress ([`report`]), finishes
 //!   it ([`finish`]) or puts back one it stopped ([`release`]), narrowed to the jobs the runner takes ([`Share`]: one
 //!   kind, with subjects that start with a prefix); at start the queue puts back what a dead process left running, of
-//!   every kind ([`recover`]). Each is Kotlin's own statement. Since M10 slice 4 only the front door runs the queue.
+//!   every kind ([`recover`]). Each is Kotlin's own statement. The server alone runs the queue (M10 slice 4).
 //! - Queuing: [`submit`], [`submit_unless_finished`], [`wants`], [`open_state`].
 //! - What the owner and readers see and do: [`view`] (the lists, actions, advice and estimates) and [`control`]
 //!   (pause, resume, cancel, reorder, and [`control::prune`]), against the table of [`kinds`] the queue registers.

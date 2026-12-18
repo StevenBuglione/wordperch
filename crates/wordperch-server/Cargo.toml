@@ -1,6 +1,6 @@
 [package]
 name = "wordperch-server"
-description = "The `wordperch` binary: command line, configuration from the `WORDPERCH_*` environment, wiring and, until the switchover, the supervised Kotlin child."
+description = "The `wordperch` binary: command line, configuration from the `WORDPERCH_*` environment and wiring."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

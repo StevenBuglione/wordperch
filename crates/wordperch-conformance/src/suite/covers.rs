@@ -7,10 +7,9 @@
 //! serves as SVG, oversized or empty, or fails on (500); every other cover is a small synthetic PNG named after its
 //! book. A cover's bytes are compared whole (length and hash) between the servers, and so are the wall's.
 //!
-//! **Both servers see one wall.** A request with an `Authorization` header that isn't an API key goes to Kotlin, which
-//! ignores the header: Kotlin then answers the wall, and serves a cover that the front door puts on the wall. So does
-//! a borrowed book's cover. Admin's count of the wall's covers is Kotlin's alone, and must match what the wall lists
-//! at once.
+//! **One wall.** A request with an `Authorization` header that isn't an API key (once handed to Kotlin) is answered
+//! like any other: the server ignores the header and puts the cover on the wall. So does a borrowed book's cover.
+//! Admin's count of the wall's covers must match what the wall lists at once.
 
 use std::collections::BTreeMap;
 
@@ -25,7 +24,7 @@ use crate::client::{As, Reply};
 
 const MISSING: &str = "00000000-0000-4000-8000-000000000000";
 const WALL: &str = "/api/v2/showcase";
-/// What makes the front door pass a request to Kotlin, which ignores it: an `Authorization` that is no API key.
+/// An `Authorization` that is no API key, which the server ignores (it once sent such a request to Kotlin).
 const KOTLIN: (&str, &str) = ("Authorization", "Bearer for-kotlin");
 
 /// The Archive's books the scenarios open, by title, with what the stand-in serves for each.
@@ -129,9 +128,9 @@ fn wall_is(cx: &Context<'_>, expected: usize) -> anyhow::Result<Vec<String>> {
     Ok(covers)
 }
 
-/// Admin's count of the wall's covers, which only Kotlin answers, asked once, unrecorded (the overview's uptime
-/// differs between servers): Kotlin reads the wall's files on every request, whoever wrote them. It counts the slots
-/// filled, also while the owner has the wall turned off.
+/// Admin's count of the wall's covers, asked once, unrecorded (the overview's uptime differs between servers): the
+/// server reads the wall's files on every request. It counts the slots filled, also while the owner has the wall
+/// turned off.
 fn counted(cx: &Context<'_>, expected: usize) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     cx.client
@@ -260,7 +259,7 @@ fn wall(cx: &Context<'_>) -> anyhow::Result<()> {
 fn forwarded(cx: &Context<'_>) -> anyhow::Result<()> {
     let other = browser(cx)?;
     let books = shelf(cx, As::Cookie(&other))?;
-    // Kotlin serves this cover; the front door keeps it on the wall.
+    // The server ignores the header, serves this cover and keeps it on the wall.
     let path = cover_path("/api/v2", book(&books, "Harbour Lights 2")?);
     let served = cx
         .client

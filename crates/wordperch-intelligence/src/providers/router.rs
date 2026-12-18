@@ -1,6 +1,6 @@
 //! Readers' own OpenRouter keys (Kotlin `OpenRouterProvider`, `VaultKeys`, `RouterRoute`, #17, #68, #172): the key
 //! sign-in, the checks made before anything is sent, and OpenRouter's own record of what a request cost. Readers'
-//! tasks run only through OpenCode ([`super::opencode`], #157); the in-process run Kotlin keeps for its lab is never
+//! tasks run only through OpenCode ([`super::opencode`], #157); the in-process run Kotlin kept for its lab is never
 //! constructed for a reader and is not ported.
 //!
 //! The key comes from the reader's vault through [`ReaderKeys`] and goes only into that reader's requests to

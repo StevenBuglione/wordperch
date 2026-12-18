@@ -1,5 +1,5 @@
 //! The owner's Home controls (Kotlin `library/HomeRoutes.kt`): `GET` and `PUT /api/v2/admin/home`, and the owner's
-//! dates. Kotlin's while it has a local model (S5h): its view says the model is there, and turning it on runs it.
+//! dates.
 
 use std::sync::Arc;
 

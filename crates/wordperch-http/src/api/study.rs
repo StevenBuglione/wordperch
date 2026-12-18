@@ -78,7 +78,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a study route, or gives the request back for Kotlin.
+/// Answers a study route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(
     api: &Arc<Api>,
     request: axum::extract::Request,

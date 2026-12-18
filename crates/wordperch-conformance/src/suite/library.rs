@@ -3,8 +3,8 @@
 //! On the prepared install, which already has its library, every refusal is asked in the order the server checks,
 //! a reconnect records the installation, and a replacement is reviewed but never activated, so later scenarios keep
 //! their readers. The fresh install (`serve.py` starts one per server, with no library) connects the stand-in,
-//! replaces it with the same Kavita under another address, and shows that the reads Kotlin still answers follow:
-//! they need the library Kotlin builds in memory, so they work only once hook `library` has rebuilt it.
+//! replaces it with the same Kavita under another address, and shows that the reads that need the served library
+//! (the reader's shelf, their Home) follow it to the new source.
 
 use std::time::{Duration, Instant};
 
@@ -179,7 +179,7 @@ fn sign_in(cx: &Context<'_>) -> anyhow::Result<String> {
     cookie(&signed, "wordperch-reader")
 }
 
-/// Reads Kotlin answers with the library it serves: once the reader's shelf is indexed, their Home.
+/// Reads that need the library the server serves (once Kotlin's alone): once the reader's shelf is indexed, their Home.
 fn kotlin_reads(cx: &Context<'_>, reader: &str) -> anyhow::Result<()> {
     let deadline = Instant::now() + Duration::from_secs(30);
     cx.client.wait_for(As::Cookie(reader), "/api/v2/books", 30, |reply| {
@@ -270,7 +270,7 @@ fn replace(cx: &Context<'_>) -> anyhow::Result<()> {
         "{}",
         libraries.json()?
     );
-    // The reader comes back through the new source, and Kotlin serves it.
+    // The reader comes back through the new source, and the server serves it.
     let reader = sign_in(cx)?;
     kotlin_reads(cx, &reader)?;
     empty_wall(cx)?;

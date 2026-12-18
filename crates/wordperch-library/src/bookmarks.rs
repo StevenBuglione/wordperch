@@ -1,5 +1,5 @@
 //! A reader's bookmarks (Kotlin `ReaderBookmarkStore`): listing them in one book, marking a place, and removing one.
-//! Marking a place needs the book's edition, which Kotlin may prepare first (M6); the caller finds it.
+//! Marking a place needs the book's edition, which the server may prepare first (M6); the caller finds it.
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};

@@ -39,7 +39,7 @@ pub(super) struct Ask {
     pub(super) edition: Option<Edition>,
     pub(super) day: Date,
     pub(super) wpm: Option<i64>,
-    /// Whether Home may keep what it built for the next request: not while Kotlin writes the catalogue.
+    /// Whether Home may keep what it built for the next request: always, as every catalogue write here is counted.
     pub(super) keeps: bool,
     /// Where the rows came from, which decides what else Home shows.
     source: Source,

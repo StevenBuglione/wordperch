@@ -1,8 +1,9 @@
-//! The front door's answer to a request no route takes (#270, M10 slice S3b), as Ktor gives it: an empty 404 or 405
+//! The server's answer to a request no route takes (#270, M10 slice S3b), as Ktor gives it: an empty 404 or 405
 //! (no `Allow`), an empty 400 for the voice session without its upgrade headers, `Url decode failed for …` for a path
 //! with a malformed escape, the 302 from `{base}` and `{base}/reader` to `{base}/reader/`, `/health/ready`, and a
-//! web-reader file that isn't there. [`tree`] resolves the request against Kotlin's own routing tree, so a route
-//! Kotlin still has always reaches it; only what Kotlin answers without a route of its own is answered here.
+//! web-reader file that isn't there. [`tree`] resolves the request against Kotlin's routing tree, frozen at M10, so a
+//! route Kotlin had is never answered as a miss: one no handler here answered gets Ktor's bare 500. Only what Kotlin
+//! answered without a route of its own is answered here.
 //!
 //! Kotlin's checks before routing come first, in its order: the script-key check, then the reader's permissions. A
 //! route that is found then refuses a query it can't decode.
@@ -10,7 +11,7 @@
 //! **Paths Ktor reads another way.** Routing reads a path's decoded segments with the empty ones dropped, so
 //! `/api/v2//me`, `//api/v2/me` and `/api/v2/m%65` are Kotlin's `GET /api/v2/me`, while its checks before routing read
 //! the path as sent. [`Api::respell`] gives such a request the plain path, so whatever answers `/api/v2/me` answers
-//! it, and keeps the path as sent ([`Respelled`]) for those checks, the key's use log, and Kotlin.
+//! it, and keeps the path as sent ([`Respelled`]) for those checks and the key's use log.
 
 mod permission;
 mod tree;

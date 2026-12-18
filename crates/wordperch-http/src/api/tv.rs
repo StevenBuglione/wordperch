@@ -2,9 +2,9 @@
 //! moves, the TV reading it, the TV's reports of what it shows, and the phone's requests as the TV's remote.
 //!
 //! Every piece of this lives in rows (`display_reader_session`, `display_command_receipt`, `display_now`,
-//! `display_remote_command`) whose leases and lapses are read from their times on the next request. Neither server
-//! keeps any of it in memory, and none of it is tied to a boot, so either may answer any of these routes. A book the
-//! TV names, or the phone asks it to open, is checked as Kotlin's `withBook` checks it ([`super::book::with_book`]).
+//! `display_remote_command`) whose leases and lapses are read from their times on the next request. None of it is
+//! kept in memory or tied to a boot, so a restart loses none of it. A book the TV names, or the phone asks it to open,
+//! is checked as Kotlin's `withBook` checks it ([`super::book::with_book`]).
 
 use std::sync::Arc;
 
@@ -54,7 +54,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a route, or gives the request back for Kotlin.
+/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };

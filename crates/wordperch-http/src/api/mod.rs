@@ -397,7 +397,7 @@ impl Api {
     }
 
     /// A client for the Kavita at `base`, kept while the active library stays there; `None` when the CA bundle is
-    /// unusable (Kotlin then serves no library either).
+    /// unusable (the server then serves no library either, as Kotlin served none).
     fn kavita(&self, base: &str) -> Option<wordperch_kavita::Kavita> {
         let mut cached = self.kavita.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some((at, client)) = cached.as_ref()

@@ -315,16 +315,14 @@ impl AgentHost {
     }
 
     /// As [`AgentHost::system`], but first removes every container an earlier start left on the engine
-    /// ([`AgentRuntime::sweep`]), before any update or proxy starts. Only for the front door's start, before the Kotlin
-    /// child starts and only when that child runs no agents (`intelligence-runs`, S9). With no rootless engine it does
-    /// nothing; a sweep that fails is logged and the host starts anyway.
+    /// ([`AgentRuntime::sweep`]), before any update or proxy starts. Only for the server's own start (S9). With no
+    /// rootless engine it does nothing; a sweep that fails is logged and the host starts anyway.
     pub async fn system_swept(env: Env, state: &Path, plans: PlanSource) -> Result<Self, String> {
         Self::open(env, state, plans, true).await
     }
 
-    /// The host with no runtime, images or proxies, reporting `schedule`: what Kotlin has while it runs no agents
-    /// (`intelligence-runs`), so what the owner sees when the server's own host can't be built. The owner's probe
-    /// still looks for an engine.
+    /// The host with no runtime, images or proxies, reporting `schedule` (as Kotlin's did while it ran no agents):
+    /// what the owner sees when the server's own host can't be built. The owner's probe still looks for an engine.
     pub fn unavailable(env: Env, schedule: &'static str) -> Self {
         Self {
             runtime: None,

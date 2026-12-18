@@ -3,12 +3,10 @@
 //!
 //! The provider comes from the server's environment when `WORDPERCH_OIDC_ISSUER` is set, and otherwise from the
 //! owner's choice in Admin, kept in `server_setting` (`oidc.*`) with its client secret sealed by the installation key
-//! in `server_secret`. Nothing here is cached: every call reads the rows again, so a change made by either server
-//! applies at once. Kotlin caches what it built, so Rust asks it to drop that after every change (`identity` scope of
-//! `POST /internal/invalidate`).
+//! in `server_secret`. Nothing here is cached: every call reads the rows again, so a change applies at once.
 //!
-//! The installation key is passed as `key`: the key when Kotlin serves a library (its `setup.active`, which is what
-//! seals and opens secrets there), `None` otherwise. A kept client secret can't be opened without it, and then no
+//! The installation key is passed as `key`: the key when the server serves a library (Kotlin's `setup.active`, which
+//! sealed and opened secrets there), `None` otherwise. A kept client secret can't be opened without it, and then no
 //! owner-set provider is in use, as in Kotlin.
 
 use std::cmp::Ordering;
@@ -514,7 +512,7 @@ pub fn provider(db: &Connection, env: &Environment, key: Option<&Aead>) -> Resul
 /// Whether readers may sign in with their Kavita password or key (Kotlin's `IdentityProvider.passwordSignIn()`):
 /// always while the environment forces it or no provider is in use, otherwise unless the owner turned it off.
 ///
-/// `key` is the installation key when Kotlin serves a library, else `None` (see the module notes): an owner-set
+/// `key` is the installation key when the server serves a library, else `None` (see the module notes): an owner-set
 /// provider with a kept secret is only in use while that secret opens.
 pub fn password_sign_in(db: &Connection, env: &Environment, key: Option<&Aead>) -> Result<bool> {
     Ok(env.password_forced || provider(db, env, key)?.is_none() || text(db, PASSWORD)?.as_deref() != Some("false"))

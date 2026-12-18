@@ -8,8 +8,8 @@
 //! acts as its reader (`readerToken()`), the owner's as the owner in Admin (`ownerKey()`), and either passes the
 //! `Origin` check a browser's change needs (`trustedMutation`). Any other `Authorization` is left alone.
 //!
-//! A request a route then gives back to Kotlin isn't logged here: Kotlin checks the key again (its last use is fresh,
-//! so nothing more is touched) and logs it itself.
+//! A request a route then gives back unanswered isn't logged: `Api::fallback` answers it Ktor's bare 500 before any
+//! key check.
 
 use std::sync::Arc;
 

@@ -2,9 +2,9 @@
 //! `display/DisplayRoutes.kt`): a device takes the reader's one writer lease on an edition, reports its reading in
 //! numbered batches, and lets the lease go.
 //!
-//! A lease is a row (`reading_evidence_writer`) that holds only under the boot it was written in; both servers use the
-//! front door's boot ID, so a lease taken through either one keeps the other's writers out. The browser's lease is its
-//! session's; a TV's is its own pairing's, starting from the place's current revision.
+//! A lease is a row (`reading_evidence_writer`) that holds only under the boot it was written in (this start's boot
+//! ID), so none survives a restart. The browser's lease is its session's; a TV's is its own pairing's, starting from
+//! the place's current revision.
 
 use std::sync::Arc;
 

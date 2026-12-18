@@ -38,13 +38,13 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// The WebAssembly plugins the front door runs (M9).
+    /// The WebAssembly plugins the server runs (M9).
     Plugins {
         #[command(subcommand)]
         action: Plugins,
     },
-    /// The Kotlin server's command lines (`commands.rs`): `admin ...`, `backup ...`, `agents check` and `relay`, and
-    /// any other command line answered with Kotlin's usage.
+    /// The command lines ported from the Kotlin server (`commands.rs`): `admin ...`, `backup ...`, `agents check` and
+    /// `relay`, and any other command line answered with Kotlin's usage.
     #[command(external_subcommand)]
     Line(Vec<OsString>),
 }

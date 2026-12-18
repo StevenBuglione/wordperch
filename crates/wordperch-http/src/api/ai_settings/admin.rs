@@ -1,9 +1,7 @@
 //! The owner's totals per reader (`GET /admin/intelligence/usage`) and server-wide choices (`GET`/`PUT
 //! /admin/settings`, Kotlin `admin/AdminRoutes.kt` and `ServerSettings.kt`).
 //!
-//! A change to readers' OpenCode asks Kotlin to rebuild the AI routes it holds in memory (S19, hook `accounts`). If
-//! Kotlin can't be reached the change stands, the owner gets their answer, and Kotlin offers the old routes until it
-//! restarts or the next change reaches it; Rust's own routes read the settings again on every request.
+//! A change to readers' OpenCode applies at once: readers' AI routes (S19) read the settings again on every request.
 
 use std::sync::Arc;
 
@@ -105,9 +103,9 @@ async fn change_settings(api: &Arc<Api>, call: &mut Call) -> Result<Response, St
         return Err(Stop::Reply(error(StatusCode::BAD_REQUEST, "invalid_settings")));
     }
     if names_open_code {
-        // Kotlin rebuilds readers' routes from what was just written, and its exception answers a route it can't
-        // build (OpenRouter's own router named as the free model, a refused address), before the reply is private;
-        // the change stays written.
+        // As when Kotlin rebuilt readers' routes from what was just written, a route that can't be built (OpenRouter's
+        // own router named as the free model, a refused address) answers Kotlin's exception before the reply is
+        // private; the change stays written.
         let after = api.db(|store| store.read(settings::reader_open_code)).await?;
         if let Some(refused) = api.config.ai.open_code_refusal(&after) {
             return Err(Stop::Reply(failure(&Error::Unhandled(refused.to_owned()))));

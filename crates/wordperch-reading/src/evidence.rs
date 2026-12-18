@@ -2,8 +2,7 @@
 //! far their gap-free reading reaches, their ranges in a section, the chapters they completed, and the writer leases
 //! that report the reading. The rules are `wordperch_domain::reading`'s; this reads and writes the rows.
 //!
-//! A lease is live only for the boot ID it was written under (S10). Behind the front door both servers use the one
-//! the front door made for this start (`WORDPERCH_BOOT_ID`), so a lease either server took is live to the other.
+//! A lease is live only for the boot ID it was written under (S10): the server makes a new one at every start.
 
 use std::collections::HashMap;
 

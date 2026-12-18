@@ -1,6 +1,6 @@
-//! The reading rules against the vectors Kotlin answers: `tests/fixtures/reading.json` (anchors, coverage and the
-//! edition map, shared with `shared/core`) and `tests/fixtures/reading-rules/*.json` (made by the server's
-//! `ReadingRuleVectorsTest`). Every case must come out exactly as Kotlin's.
+//! The reading rules against the vectors Kotlin answered: `tests/fixtures/reading.json` (anchors, coverage and the
+//! edition map, which Kotlin's `shared/core` tests read too) and `tests/fixtures/reading-rules/*.json` (made by the
+//! Kotlin server's `ReadingRuleVectorsTest`). Every case must come out exactly as Kotlin's.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 

@@ -3,10 +3,9 @@
 //! sent a message; the chat's model menu and its favourites; the owner's background tasks. A paired TV has the
 //! reader's routes under `/api/v2/display`.
 //!
-//! Rust takes these while it runs Intelligence (`WORDPERCH_RUST_INTELLIGENCE`, on by default since S9; see
-//! [`super::Intelligence`]). The menu lists the reader's own AI accounts (slice 6's
-//! [`super::ai_accounts`]) with OpenRouter's public list, and a message is answered with the account it names, each
-//! model call one task through the gate ([`super::ask`], [`super::running`]).
+//! The menu lists the reader's own AI accounts (slice 6's [`super::ai_accounts`]) with OpenRouter's public list, and a
+//! message is answered with the account it names, each model call one task through the gate ([`super::ask`],
+//! [`super::running`]).
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -120,7 +119,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route, or gives the request back for Kotlin.
+/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -174,7 +173,7 @@ pub(super) async fn accounts_possible(api: &Arc<Api>) -> bool {
     match setting {
         Ok(value) => value.as_deref() == Some("true"),
         Err(error) => {
-            // A setting that can't be read is Kotlin's to judge.
+            // A setting that can't be read counts as on: the accounts are read next, and their own failure answers.
             tracing::warn!(%error, "readers' OpenCode setting couldn't be read; Kotlin answers");
             true
         }

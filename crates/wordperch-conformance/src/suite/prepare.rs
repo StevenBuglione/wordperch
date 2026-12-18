@@ -1,14 +1,13 @@
 //! Preparing a book and reading its file (M6, #266): Kavita's refusals and limits, a PDF read in its own layout
-//! (prepared first by a TV's open, which stays in Kotlin and goes through the front door's `/internal/prepare`), its
-//! pages, words and drawing job, the original by one-time link and by session with ranges, KEPUB and FB2 read
-//! through the EPUB made from them, comics of every archive read page by page, reusing a prepared EPUB, and the copy
-//! kept for reading while the library is down.
+//! (prepared first by a TV's open), its pages, words and drawing job, the original by one-time link and by session
+//! with ranges, KEPUB and FB2 read through the EPUB made from them, comics of every archive read page by page, reusing
+//! a prepared EPUB, and the copy kept for reading while the library is down.
 //!
 //! The stand-in's `POST /stand-in/download` chooses what downloading the book gives; each scenario puts the EPUB
 //! back however it ends. They run late, as they leave the book with more editions than the other scenarios expect.
 //! A server reuses the file it verified for an hour and checks it behind the reader's back, so after each switch
-//! [`settle`] opens the book, unrecorded, until the server has noticed the new file. Where the front door reads a
-//! PDF as `wp-pdf-text-2` and Kotlin as `wp-pdf-text-1`, the comparison masks only what that changes
+//! [`settle`] opens the book, unrecorded, until the server has noticed the new file. Where the Rust server reads a
+//! PDF as `wp-pdf-text-2` and the archived Kotlin one as `wp-pdf-text-1`, the comparison masks only what that changes
 //! (`compare::pdf_text`), in the scenarios named [`PDF`]. A comic's drawn pages differ only in their JPEG bytes
 //! (`compare::comic_page`), in the scenarios named [`COMIC`].
 
@@ -179,8 +178,7 @@ fn pdf(cx: &Context<'_>) -> anyhow::Result<()> {
     let tv = cx.state.get("prepare-tv").context("no TV")?;
     let _download = Download::set(&cx.descriptor.kavita, "pdf")?;
     settle(cx, "pdf")?;
-    // A PDF is read again on every open that fetches it: behind the front door the TV's edition is the front door's
-    // `-2`, as the reader's is.
+    // A PDF is read again on every open that fetches it: the TV's edition is the server's `-2`, as the reader's is.
     let opened = cx
         .client
         .post(

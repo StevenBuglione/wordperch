@@ -1,4 +1,4 @@
-//! The task stream and the model catalogue against the vectors Kotlin writes (#268):
+//! The task stream and the model catalogue against the vectors Kotlin wrote (#268):
 //! `tests/fixtures/intelligence/stream.json` (`TaskStreamVectorsTest`) and `catalog.json` (`CatalogVectorsTest`).
 
 #![allow(

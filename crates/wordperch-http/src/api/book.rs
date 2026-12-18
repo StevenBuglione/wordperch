@@ -362,7 +362,7 @@ async fn live_place(api: &Arc<Api>, upstream: &Upstream, connection: &str, book:
 }
 
 /// `rememberAccess`: the library confirmed the reader may read `work`; written at most every ten minutes per reader
-/// and book by this process, as Kotlin's own memory does (S9: either server writing it is as good).
+/// and book by this process, as Kotlin's own memory did (S9).
 pub(super) async fn remember(api: &Arc<Api>, principal: &str, work: &str, title: &str) -> Result<(), Stop> {
     let now = now();
     let key = format!("{principal}\n{work}");

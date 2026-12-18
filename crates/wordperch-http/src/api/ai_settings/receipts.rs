@@ -117,10 +117,9 @@ async fn check_receipt(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Resp
     Ok(ok(&receipt))
 }
 
-/// The model of the readers' OpenRouter route Kotlin holds now (S19), read from the settings as Kotlin built it: the
-/// environment's, else the owner's free model while readers' OpenCode is on. `None` when there is no such route,
-/// including one Kotlin can't build: it doesn't start with one, and the change that names one fails before its
-/// accounts change (see `admin::put`).
+/// The model of the readers' OpenRouter route (S19), read from the settings as Kotlin built it: the environment's,
+/// else the owner's free model while readers' OpenCode is on. `None` when there is no such route, including one that
+/// can't be built: the change that names one fails (see `admin::change`).
 async fn route_model(api: &Arc<Api>) -> Result<Option<String>, Stop> {
     if let Some(model) = &api.config.ai.providers.openrouter {
         return Ok(Some(model.clone()));

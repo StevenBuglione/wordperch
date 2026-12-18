@@ -165,8 +165,8 @@ impl<'a> Context<'a> {
     }
 
     /// The package of plugin fixture `name` this server installs, with its upload media type: the WebAssembly
-    /// component where the front door runs plugins, else the JAR Kotlin loads (#269, [`Server::runs_wasm`]). Fails
-    /// when that build of the fixture isn't there.
+    /// component for the Rust server, else the JAR the archived Kotlin server loads (#269, [`Server::runs_wasm`]).
+    /// Fails when that build of the fixture isn't there.
     pub fn plugin_package(&self, name: &str) -> anyhow::Result<(Vec<u8>, &'static str)> {
         let fixture = self.descriptor.plugin_fixtures.get(name);
         let (path, media, build) = if self.server.runs_wasm() {
@@ -259,7 +259,7 @@ pub fn scenarios() -> Vec<Scenario> {
             run: sessions,
         },
     ];
-    // Ktor's own replies, which the front door hands to Kotlin (#270); they change nothing.
+    // Ktor's own replies, which the server answers as Kotlin's routing did (#270); they change nothing.
     all.extend(fallback::scenarios());
     all.extend(recovery::scenarios());
     all.extend(principals::scenarios());

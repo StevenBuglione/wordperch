@@ -96,7 +96,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a catalogue route, or gives the request back for Kotlin.
+/// Answers a catalogue route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -140,8 +140,8 @@ pub(super) struct Reader {
     /// A reader found with no session, as background work finds them (`grantForSchedule`): `grant` names them and
     /// holds their key's fence, and nothing else of it is read.
     pub(super) scheduled: bool,
-    /// The libraries an API key was limited to (#149), for a key's grant or one Kotlin hands over (`keyLibraries`):
-    /// only these are reached. `None` for every other grant.
+    /// The libraries an API key was limited to (#149), for a key's grant (Kotlin's `keyLibraries`): only these are
+    /// reached. `None` for every other grant.
     pub(super) key_libraries: Option<Vec<String>>,
 }
 
@@ -294,9 +294,8 @@ where
     }
 }
 
-/// Notes that the reader's catalogue format was checked once since Kotlin started: whether this is the first time.
-/// Kotlin keeps this set per process, so a request Rust hands to Kotlin's own `refresh` marks it here too; otherwise
-/// the first read Rust answers would check again and queue a second sync after an upgrade.
+/// Notes that the reader's catalogue format was checked once since this process started: whether this is the first
+/// time. The set is kept per process, as Kotlin kept it, so after an upgrade the first read checks and queues one sync.
 pub(super) fn format_checked(api: &Api, connection: &str, principal: &str) -> bool {
     api.format_checked
         .lock()

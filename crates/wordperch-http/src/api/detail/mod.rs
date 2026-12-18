@@ -2,8 +2,8 @@
 //! `display/DisplayRoutes.kt`, `assistant/AssistantRoutes.kt`): the book as a shelf lists it, its page, the issue
 //! after it, a TV opening it, and counting everything before the reader's place as read.
 //!
-//! A book is prepared here when its page or a TV needs it ([`prepare::prepare`]), not through Kotlin's
-//! `/internal/prepare`. A book another reader lent this one is read through the lender's access (`withLoan`, S4, S8b).
+//! A book is prepared here when its page or a TV needs it ([`prepare::prepare`]). A book another reader lent this one
+//! is read through the lender's access (`withLoan`, S4, S8b).
 //! Every route refuses in Kotlin's order, with the private headers as Kotlin sends them.
 
 mod next;
@@ -65,7 +65,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route, or gives the request back for Kotlin.
+/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };

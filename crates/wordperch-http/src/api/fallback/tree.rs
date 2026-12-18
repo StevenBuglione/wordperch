@@ -1,5 +1,6 @@
 //! Ktor 3's route resolution over Kotlin's routing tree (`kotlin-routes.txt`, written and checked by Kotlin's
-//! `RouteTreeVectorsTest`): which route a request reaches, and for a miss the status Ktor answers it with.
+//! `RouteTreeVectorsTest` and frozen at M10): which route a request reaches, and for a miss the status Ktor answers it
+//! with.
 //!
 //! This follows `RoutingResolveContext`: each node's selector is evaluated at the segment it stands on; a route is
 //! found when a node with a handler ends on the last segment. A failing selector at the last segment is remembered
@@ -15,7 +16,7 @@ const KOTLIN_ROUTES: &str = include_str!("kotlin-routes.txt");
 /// What a found route does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Answer {
-    /// Kotlin's own route.
+    /// A route Kotlin had: a handler here answers it, else the fallback answers Ktor's bare 500.
     Kotlin,
     /// `GET {base}` (and `{base}/`), `GET {base}/reader`: the redirect to `{base}/reader/`.
     Redirect,
@@ -175,7 +176,7 @@ impl Tree {
             depth: 0,
         };
         self.handle(0, 0, &request, &mut Vec::new(), MIN, &mut search);
-        // A request two routes take is Kotlin's whenever one is: Kotlin then answers it as it chooses.
+        // A request two routes take is a Kotlin route whenever one is: a handler here answers it, as Kotlin's did.
         match search.found.first() {
             Some(_) if search.found.contains(&Answer::Kotlin) => Resolved::Found(Answer::Kotlin),
             Some(&answer) => Resolved::Found(answer),

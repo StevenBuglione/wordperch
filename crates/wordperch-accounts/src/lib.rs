@@ -1,5 +1,5 @@
 //! Accounts: the installation's owner, readers' sessions, OpenID Connect sign-in, display pairing, API keys and
-//! permissions, read and written in the shared SQLite database exactly as the Kotlin server does.
+//! permissions, read and written in the server's SQLite database exactly as the Kotlin server did.
 //!
 //! Every function here is synchronous and runs inside one [`wordperch_store::Store`] read or write; the HTTP layer
 //! calls them from blocking tasks. Failures a reader sees are [`Error::Failure`] codes, which the HTTP layer maps to

@@ -235,7 +235,7 @@ fn schedules(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Making a batch or a schedule with no reading provider (the plugins in the front door): the registry
+/// Making a batch or a schedule with no reading provider (no plugin is one): the registry
 /// refuses once the body and the reader are read, whatever the books, rule or zone, and nothing is written.
 fn creating(cx: &Context<'_>) -> anyhow::Result<()> {
     let (batches, schedules) = ("/api/v2/metadata/batches", "/api/v2/metadata/schedules");

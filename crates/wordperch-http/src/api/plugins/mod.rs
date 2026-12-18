@@ -7,11 +7,10 @@
 //! The routes: Admin's plugins ([`admin`]) and registries, and readers' choices ([`registries`]); plugins' endpoints
 //! ([`endpoints`]); views and their actions ([`views`]); metadata suggestions ([`suggestions`]); and the reading
 //! providers plugins add ([`providers`], `GET /providers`). Each answers as Kotlin's does, refusals, private headers
-//! and their order included. Kotlin serves none of them meanwhile, so callers Kotlin alone resolved are resolved here
-//! too: a script's key in `Authorization` is refused before any route (`script_keys`, as everywhere: no key may call a
-//! plugin route), a reader's key in the reader cookie acts as its reader ([`cookie_reader`]), and a borrowed book
-//! opens through the lender's access. When the host can't be built the request goes to Kotlin, which then has no plugin route, as Kotlin has none
-//! without its own host.
+//! and their order included, and resolves its callers as Kotlin did: a script's key in `Authorization` is refused
+//! before any route (`script_keys`, as everywhere: no key may call a plugin route), a reader's key in the reader cookie
+//! acts as its reader ([`cookie_reader`]), and a borrowed book opens through the lender's access. When the host can't
+//! be built every plugin route answers an empty 404, as Kotlin had none without its own host.
 
 mod admin;
 mod endpoints;
@@ -430,9 +429,9 @@ fn trusted_mutation(api: &Api, parts: &Parts) -> Result<(), Stop> {
     if trusted(api, parts) { Ok(()) } else { Err(untrusted()) }
 }
 
-/// Kotlin's `sourceRequest<T>(code, maximum)` in full, since Kotlin serves no plugin route to hand a request back to:
-/// JSON only (415 `expected_json`), at most `maximum` bytes (413), UTF-8 (else Java's 500), then read as strictly as
-/// Kotlin's `Json` (no unknown keys, nothing missing), else 400 with `code`.
+/// Kotlin's `sourceRequest<T>(code, maximum)` in full: JSON only (415 `expected_json`), at most `maximum` bytes
+/// (413), UTF-8 (else Java's 500), then read as strictly as Kotlin's `Json` (no unknown keys, nothing missing), else
+/// 400 with `code`.
 async fn source_request<T: DeserializeOwned>(call: &mut Call, code: &str, maximum: usize) -> Result<T, Stop> {
     let text = source_text(call, maximum).await?;
     serde_json::from_str(&text).map_err(|_| Stop::Reply(error(StatusCode::BAD_REQUEST, code)))

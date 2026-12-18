@@ -389,8 +389,8 @@ fn waiting() -> wordperch_agents::host::PlanSource {
     Arc::new(|_, env, hosting| wordperch_agents::host::waiting_plans(env, hosting))
 }
 
-/// The front door's start (S9): before its Kotlin child starts, the containers an earlier start left are removed,
-/// then the host starts as `system` does. With no rootless engine found, nothing is asked of any engine.
+/// The server's start (S9): first the containers an earlier start left are removed, then the host starts as `system`
+/// does. With no rootless engine found, nothing is asked of any engine.
 #[tokio::test]
 async fn the_front_doors_start_removes_what_the_last_start_left() {
     for (kind, _) in kinds() {

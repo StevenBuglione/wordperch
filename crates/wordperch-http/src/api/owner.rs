@@ -2,9 +2,9 @@
 //! beside the first, and the same book in several libraries: likely pairs, automatic links, splitting one and the
 //! owner's decisions.
 //!
-//! Kotlin keeps what these change in memory: the libraries it serves (S5) and its catalogue snapshot (S6). A change to
-//! the libraries is followed by hook `library`, which rebuilds them as Kotlin's own change does; a split by hook
-//! `catalog`. Both are awaited before the reply, as Kotlin answers after its rebuild.
+//! A change to the libraries marks what Home built from them stale (`libraries_changed`), as Kotlin's own change
+//! rebuilt its libraries; a split marks Home's catalogue stale (`catalog_changed`). Both happen before the reply, as
+//! Kotlin answered after its rebuild.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -68,7 +68,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers an owner route, or gives the request back for Kotlin.
+/// Answers an owner route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };

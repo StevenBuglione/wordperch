@@ -47,7 +47,7 @@ fn created(reply: &Reply) -> anyhow::Result<(String, String)> {
     Ok((id, secret))
 }
 
-/// Waits, without recording, until the server has logged the newest key's `uses`. Kotlin logs each use beside its
+/// Waits, without recording, until the server has logged the newest key's `uses`. The server logs each use beside its
 /// reply, so two uses in a row can land in either order; waiting for each keeps the log in the order they were made.
 fn logged(cx: &Context<'_>, who: As<'_>, list: &str, uses: u64) -> anyhow::Result<()> {
     cx.client.wait_for(who, list, 10, |r| {

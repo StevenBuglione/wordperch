@@ -1,6 +1,6 @@
 //! Admin → Jobs and a reader's own jobs (#267): who may see and change them, the owner's controls on the jobs
 //! `serve.py` seeded (`Seeded: …`, of a kind no server runs, so nothing moves them but the owner), and a backup the
-//! owner starts, run by whichever process runs backups (the front door, once Kotlin's `backup-runs` is off).
+//! owner starts, run by the server's backup runner.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 

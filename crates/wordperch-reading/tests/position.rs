@@ -144,8 +144,7 @@ fn offline_access_lasts_thirty_days_from_the_last_confirmation() {
         .unwrap();
 }
 
-/// A writer lease is live only under the boot ID it was written in. Behind the front door both servers are given
-/// the same one, so a lease Kotlin wrote is live to Rust and the other way round, until the front door restarts.
+/// A writer lease is live only under the boot ID it was written in, so a lease from an earlier start is not live.
 #[test]
 fn a_writer_lease_is_live_only_under_its_boot() {
     let (_dir, store) = store();

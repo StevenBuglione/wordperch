@@ -48,7 +48,7 @@ pub struct Grant {
 
 impl Grant {
     /// Kotlin's `grant.session` (`checkNotNull(sessionVerifier)`): the session's verifier, which a key grant
-    /// doesn't have, so Kotlin answers 500 where a route needs it.
+    /// doesn't have, so a route that needs it answers 500, as Kotlin's did.
     ///
     /// # Errors
     ///

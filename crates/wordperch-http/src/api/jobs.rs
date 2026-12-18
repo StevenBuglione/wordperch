@@ -1,7 +1,6 @@
 //! The server's job queue (Kotlin `jobs/JobRoutes.kt` and `Jobs`, M7, M10 slice 4): the owner's list in Admin → Jobs,
 //! starting a backup, pausing, resuming, cancelling and reordering jobs, and a reader's own jobs on their devices; the
-//! queue's start, which puts back every kind's interrupted runs ([`Queue`]); and the `backup` runner. Kotlin runs no
-//! part of the queue: the front door switches it off with `jobs` and `catalog-sync`.
+//! queue's start, which puts back every kind's interrupted runs ([`Queue`]); and the `backup` runner.
 //!
 //! What a job offers and advises depends on the kinds the queue has registered (S14, [`Registered`]): its catalogue
 //! and pages kinds exist once the server serves a library, by Rust's own rule ([`Api::serves_library`], M10 slice 4).
@@ -52,7 +51,8 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a job route, or gives the request back for Kotlin. Every refusal comes before the reply is private.
+/// Answers a job route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500). Every
+/// refusal comes before the reply is private.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
@@ -148,9 +148,8 @@ async fn mine(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, 
     Ok(ok(&ServerJobs { jobs }))
 }
 
-/// The queue's start in this process (Kotlin `Jobs.start`, which the front door switches off with `jobs`): once the
-/// database is there, every run a dead process left goes back in the queue, of every kind, before any runner here
-/// claims a job.
+/// The queue's start in this process (Kotlin `Jobs.start`): once the database is there, every run a dead process left
+/// goes back in the queue, of every kind, before any runner here claims a job.
 #[derive(Debug)]
 pub(super) struct Queue {
     started: tokio::sync::watch::Sender<bool>,

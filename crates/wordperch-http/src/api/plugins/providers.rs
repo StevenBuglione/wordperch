@@ -1,5 +1,5 @@
-//! `GET /api/v2/providers` while the front door runs plugins (Kotlin `providerDescriptors`): the reading providers
-//! plugins' assistants add, each as the reader may use it (R11, `canUseProvider`).
+//! `GET /api/v2/providers` (Kotlin `providerDescriptors`): the reading providers plugins' assistants add, each as the
+//! reader may use it (R11, `canUseProvider`).
 //!
 //! A provider the reader holds the owner's grant for (and, for a registry plugin, turned on) is probed: ready when
 //! the plugin says so within `RENDER_TIMEOUT`, with the two tasks plugins run. Any other is listed unready with

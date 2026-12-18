@@ -4,9 +4,9 @@
 //! and the original itself, by the reader's session or a one-time link.
 //!
 //! Each refuses in Kotlin's order, with the private headers once or twice as Kotlin sends them. An edition whose
-//! pages only Kotlin reads (`wp-pdf-text-1`) answers `edition_requires_prepare`, as Kotlin answers for the front
-//! door's `wp-pdf-text-2`, so the reader prepares the book again and opens this server's own edition. A comic's
-//! `wp-comic-1` edition is read alike by both servers, and served here.
+//! pages only the Kotlin server read (`wp-pdf-text-1`) answers `edition_requires_prepare`, as Kotlin answered for
+//! this server's `wp-pdf-text-2`, so the reader prepares the book again and opens this server's own edition. A
+//! comic's `wp-comic-1` edition was read alike by both servers, and is served here.
 
 use std::sync::Arc;
 
@@ -95,7 +95,7 @@ pub(in crate::api) fn edition_route(method: &Method, display: bool, edition: &st
     })
 }
 
-/// Answers a route, or gives the request back for Kotlin.
+/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(in crate::api) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };

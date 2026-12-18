@@ -82,7 +82,7 @@ fn pairing_code(code: &str) -> Result<(), Error> {
     }
 }
 
-/// Whether a library is served, or the request back for Kotlin when that couldn't be learned.
+/// Whether a library is served: the request, else 503 `reader_unavailable` (`Api::library_served` is always `Some`).
 async fn require_library(api: &Api, request: Request) -> Result<Result<Request, Response>, Request> {
     match api.library_served().await {
         None => Err(request),

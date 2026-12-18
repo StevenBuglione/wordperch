@@ -3,9 +3,9 @@
 //! book, and putting a book on reading lists and taking it off. Each route is asked as the reader and, where it has
 //! one, as a paired TV; each refusal is asked in the order the server checks.
 //!
-//! A note or bookmark on a book with no edition yet goes to Kotlin, which prepares the book first: the stand-in's
-//! Archive books have none here. A TV is paired once for these scenarios and removed by the last of them. What they
-//! make is taken away again, except feedback and finish history, which a reader can't remove.
+//! A note or bookmark on a book with no edition yet needs the book prepared first: the stand-in's Archive books have
+//! none here. A TV is paired once for these scenarios and removed by the last of them. What they make is taken away
+//! again, except feedback and finish history, which a reader can't remove.
 
 use anyhow::{Context as _, ensure};
 use reqwest::Method;

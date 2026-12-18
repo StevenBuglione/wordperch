@@ -5,7 +5,7 @@
 //! Between them the exchanges cover the protocol's checks in order, every tool with good and bad arguments, the
 //! spoiler fence on book text (what the reader read, the per-call and daily allowance, private books), the changes
 //! an allowed token makes and their log, revoked and unknown tokens, a reader the owner turned AI off for, and the
-//! `Authorization` headers that stay Kotlin's. Nothing here runs a model or an agent program.
+//! `Authorization` headers the route refuses. Nothing here runs a model or an agent program.
 //!
 //! [`Client::mcp`]: crate::client::Client::mcp
 
@@ -196,7 +196,7 @@ fn protocol(cx: &Context<'_>) -> anyhow::Result<()> {
     ] {
         cx.client.mcp(Some(&reader), &message, &[])?.expect(200)?;
     }
-    // Bodies refused, and bodies kotlinx reads in its own way (Kotlin answers those through the front door).
+    // Bodies refused, and bodies kotlinx reads in its own way (the server answers those as Kotlin did).
     for message in [
         "{nope",
         "[]",

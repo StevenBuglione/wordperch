@@ -65,8 +65,9 @@ debug = "line-tables-only"
 panic = "unwind"
 incremental = false
 
-# The binaries the Kotlin-vs-Rust comparison runs in the gate: release code without the shipping link (fat LTO, one
-# codegen unit), which only the shipped binary needs. `nix build` still builds and checks that one.
+# The binaries the gate's conformance comparison runs (`tools/dev/rust-gate conformance`, and `compare-kotlin` against
+# the archived Kotlin server): release code without the shipping link (fat LTO, one codegen unit), which only the
+# shipped binary needs. `nix build` still builds and checks that one.
 [profile.gate]
 inherits = "release"
 lto = false

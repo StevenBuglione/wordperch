@@ -13,7 +13,7 @@ use wordperch_domain::kotlin;
 pub const MARKDOWN: &str = "markdown";
 pub const WEBHOOK: &str = "webhook";
 pub const READWISE: &str = "readwise";
-/// A plugin's hook: Kotlin's plugin host delivers to it until the front door runs plugins (M9, [`crate::hooks`]).
+/// A plugin's hook, delivered by the server's own plugin host (M9, [`crate::hooks`]).
 pub const HOOK: &str = "hook";
 
 /// Every event a reader can automate, in the order Settings lists them (`ReaderEvents.KINDS`).
@@ -453,8 +453,8 @@ pub fn webhook_form(url: &str, allow_private: bool) -> Result<wordperch_accounts
 }
 
 /// `Automations.create`: checks `input` against what the server offers and writes the automation. `hooks` are the
-/// hook targets offered to the reader ([`crate::hooks::targets`]); none while Kotlin runs plugins, which then answers
-/// for hooks. The caller seals a Readwise token or a webhook's new secret in the same transaction.
+/// hook targets offered to the reader ([`crate::hooks::targets`]). The caller seals a Readwise token or a webhook's
+/// new secret in the same transaction.
 pub fn create(
     db: &Connection,
     principal: &str,
@@ -686,7 +686,7 @@ pub struct Due {
 }
 
 /// The next waiting event of each automation that is due, oldest first (`AutomationService.round`). Plugin hooks are
-/// included only with `hooks` (the front door runs plugins); otherwise Kotlin's round sends those.
+/// included only with `hooks`, which the server's round always passes.
 pub fn due(db: &Connection, now: i64, limit: i64, hooks: bool) -> Result<Vec<Due>> {
     let others = if hooks { "" } else { "AND a.target<>'hook'" };
     let mut statement = db.prepare(&format!(

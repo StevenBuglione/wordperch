@@ -1,9 +1,10 @@
 //! Metadata routes (Kotlin `metadata/MetadataRoutes.kt`): a reader's metadata batches, jobs and schedules, the
 //! fields readers add to an edition and their bundles, and the owner's view of every job and of who curates.
 //!
-//! Making a batch or a schedule needs a reading provider. Kotlin's registry has none while the front door runs
-//! plugins, so Rust answers its refusal; with Kotlin's plugins the request stays in Kotlin, as does a bundle only
-//! Kotlin's ZIP reader reads as it does. A schedule's zone may be a region's, from the system's time-zone database.
+//! Making a batch or a schedule needs a reading provider. No plugin is one, so the registry's refusal is the answer,
+//! as Kotlin's empty registry gave it. A bundle is read as Kotlin's ZIP reader reads it; only a stored receipt kotlinx
+//! can't read is left unanswered (Ktor's bare 500 from `Api::fallback`). A schedule's zone may be a region's, from the
+//! system's time-zone database.
 //! Changes under `/metadata` and to an edition's fields need the Metadata permission first, and an import the Upload
 //! permission.
 
@@ -125,7 +126,7 @@ fn field_route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a metadata route, or gives the request back for Kotlin.
+/// Answers a metadata route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };

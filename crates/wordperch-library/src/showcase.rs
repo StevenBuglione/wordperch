@@ -3,9 +3,9 @@
 //! nothing that names the book: `index.json` maps the first 32 hex digits of the SHA-256 of the book's ID to its slot,
 //! only so one book never takes two slots.
 //!
-//! The files are the wall. Every call reads `index.json` again, as Kotlin's `Showcase` now does too, so the process
-//! that writes the wall (the front door, N5-1) and the one that only reads it list and serve the same slots. Writes
-//! are Kotlin's: each file goes to a `.slot-*.part` file made only for its owner, then moves into place, and the
+//! The files are the wall. Every call reads `index.json` again, as Kotlin's `Showcase` came to do once the front door
+//! wrote the wall (N5-1), so a reader of the files and their writer list and serve the same slots. Writes are
+//! Kotlin's: each file goes to a `.slot-*.part` file made only for its owner, then moves into place, and the
 //! index is written last, compact, in the order its entries were added.
 
 use std::io::Write as _;

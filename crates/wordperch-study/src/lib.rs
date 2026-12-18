@@ -21,10 +21,9 @@ use wordperch_accounts::Result;
 /// Kotlin's `uuidFormat`: lower-case hexadecimal in the 8-4-4-4-12 groups.
 pub use wordperch_domain::reading::shared::is_uuid;
 
-/// The expiry sweep Kotlin runs at start and every minute (`Main.kt`), less its AI receipts (the front door runs
-/// `wordperch_intelligence::gate::expire_receipts` in the same transaction): expired study and
-/// metadata jobs go, and runs whose lease ran out fail with their outcome unknown. Running it in both servers is safe:
-/// each step is idempotent.
+/// The expiry sweep the server runs at start and every minute (Kotlin's in `Main.kt`), less its AI receipts (the
+/// caller runs `wordperch_intelligence::gate::expire_receipts` in the same transaction): expired study and
+/// metadata jobs go, and runs whose lease ran out fail with their outcome unknown. Each step is idempotent.
 pub fn sweep(db: &Connection, now: i64) -> Result<()> {
     jobs::expire(db, now)?;
     metadata::expire(db, now)

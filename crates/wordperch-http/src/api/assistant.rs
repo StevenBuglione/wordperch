@@ -5,7 +5,7 @@
 //!
 //! Where Kotlin answers with an exception of its own, so does Rust (`Error::Unhandled`). Notes search quotes every
 //! word, so `OR`, `AND` and `NOT` are searched for rather than refused by FTS5 (#272).
-//! Clearing the ask history drops the reader's study memory first, Rust's and (asked) Kotlin's, as its own clearing does.
+//! Clearing the ask history drops the reader's study memory first, as Kotlin's own clearing did.
 
 use std::sync::Arc;
 
@@ -60,7 +60,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route, or gives the request back for Kotlin.
+/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };

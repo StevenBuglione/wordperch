@@ -1,9 +1,11 @@
-//! The per-reader credential vault, as `services/server/.../vault/CredentialVault.kt` keeps it.
+//! The per-reader credential vault, as the Kotlin server's [`CredentialVault.kt`] kept it.
 //!
 //! Each reader has a random 256-bit data key in `reader_vault_key.wrapped_key`, encrypted by the installation key
 //! ([`crate::Aead`]) with [`key_context`] as associated data. Each secret in `reader_credential.ciphertext` is sealed
 //! with AES-256-GCM under that data key, with [`secret_context`] as associated data, in the layout
 //! `0x01 || nonce (12) || ciphertext || tag (16)`. These are pure functions over bytes; the SQL lives elsewhere.
+//!
+//! [`CredentialVault.kt`]: https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/server/src/main/kotlin/wordperch/server/vault/CredentialVault.kt
 
 use std::fmt;
 

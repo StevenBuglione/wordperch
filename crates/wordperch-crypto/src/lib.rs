@@ -1,8 +1,8 @@
 //! Cryptography compatible with the Kotlin server.
 //!
-//! The Rust and Kotlin servers share one database, so every encrypted value and every stored digest must be read and
-//! written exactly as `services/server` does, under the installation's existing key. Nothing here re-encrypts or
-//! migrates anything.
+//! The database the Kotlin server wrote stays the installation's, and the archived server can still open it, so every
+//! encrypted value and every stored digest is read and written exactly as the Kotlin server did, under the
+//! installation's existing key. Nothing here re-encrypts or migrates anything.
 //!
 //! - [`tink`]: the installation key, a cleartext Tink keyset in Tink's binary proto format, and an [`Aead`] that
 //!   reads and writes Tink's AES-GCM ciphertexts.

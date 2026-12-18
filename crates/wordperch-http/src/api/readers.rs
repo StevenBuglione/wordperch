@@ -4,8 +4,8 @@
 //!
 //! Every route refuses in Kotlin's order. The owner's pages make their reply private only once the reader is known,
 //! so a reader missing then is refused with the private headers twice; every refusal before that carries them once.
-//! Permissions, groups and sign-in emails are read from the database on every request by both servers, so nothing
-//! here asks Kotlin to forget anything.
+//! Permissions, groups and sign-in emails are read from the database on every request, so nothing here has a cache
+//! to clear.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -68,7 +68,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers an owner's readers route, or gives the request back for Kotlin.
+/// Answers an owner's readers route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };

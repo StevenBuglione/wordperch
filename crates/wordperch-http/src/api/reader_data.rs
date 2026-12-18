@@ -56,7 +56,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a route, or gives the request back for Kotlin.
+/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -183,8 +183,8 @@ async fn import(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(ok(&report))
 }
 
-/// The archive's books the reader may open here (`withBook`, any refusal leaving the book out). A book only Kotlin
-/// can check sends the whole import to Kotlin.
+/// The archive's books the reader may open here (`withBook`, any refusal leaving the book out). A book the check
+/// leaves unanswered (`Stop::Unanswered`) leaves the whole import unanswered.
 async fn visible(api: &Arc<Api>, reader: &Reader, books: &[String]) -> Result<HashSet<String>, Stop> {
     let mut visible = HashSet::new();
     for book in books {

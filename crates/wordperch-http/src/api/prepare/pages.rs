@@ -6,11 +6,10 @@
 //! is the text version they belong to, so a server rolled back to, which draws `<page>-<width>.png` for
 //! `wp-pdf-text-1`, never serves one of these for its own text. A comic's edition is `wp-comic-1` in both servers,
 //! read alike, so its layout is Kotlin's `layout-1.json`, and its pages are `<page>-<width>-2.jpg` with the pages'
-//! version (`comic::PAGES_VERSION`) in the tag, as Kotlin draws them now.
+//! version (`comic::PAGES_VERSION`) in the tag, as Kotlin drew them.
 //!
 //! At most two pages are drawn at once, by the content helper ([`wordperch_content::pdf`], [`comic`]). A page drawn on demand
-//! queues the `pdf_pages` job, which draws the rest ahead of the reader; the front door runs those jobs, Kotlin's
-//! `pdf-pages-runs` switch keeps its own runner off.
+//! queues the `pdf_pages` job, which draws the rest ahead of the reader; this server runs those jobs.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

@@ -1,6 +1,5 @@
-//! The front door's runner for catalogue syncs (S7, S14, M10 slice 4; Kotlin `CatalogSyncKind`, `Catalog.runJob` and
-//! `Catalog.syncNow`). Readers' requests queue each reader's sync, and the owner lists and controls it in Admin → Jobs;
-//! Kotlin, with `catalog-sync` in its `WORDPERCH_KOTLIN_OFF`, neither queues nor runs one.
+//! The server's runner for catalogue syncs (S7, S14, M10 slice 4; Kotlin `CatalogSyncKind`, `Catalog.runJob` and
+//! `Catalog.syncNow`). Readers' requests queue each reader's sync, and the owner lists and controls it in Admin → Jobs.
 //!
 //! The runner takes every queued `catalog_sync` job, in the queue's order and eight at once, as Kotlin's kind does.
 //! A job for a library that isn't the one readers sign in to fails with `library_changed`, as Kotlin's does when no
@@ -8,7 +7,7 @@
 //! build never serves (`LibraryWiring.shared` is `NONE`, so Kotlin never opened their catalogues either).
 //!
 //! A run finds the reader's key the way Kotlin's resume does (`withUpstream` for a scheduled grant), then writes what
-//! Kotlin's sync writes, statement by statement and transaction by transaction, telling Kotlin to drop what it built
+//! Kotlin's sync wrote, statement by statement and transaction by transaction, telling Home to drop what it built
 //! from the catalogue after each one. A pause or cancel from the owner clears the run's token: the next progress
 //! report sees it, and the run stops as Kotlin's does.
 
@@ -397,7 +396,7 @@ async fn sync_now(
         let now = now();
         sync::finish(tx, &p, &c, generation, restricted, &l, now)?;
         // The job ends in the same write: a request between the two would find the sync neither under way nor
-        // finished and queue another, which Kotlin's in-process `pending` prevents when it runs the syncs itself.
+        // finished and queue another, which Kotlin's in-process `pending` prevented.
         wordperch_jobs::finish(tx, &r, "done", None, now)?;
         Ok(())
     })

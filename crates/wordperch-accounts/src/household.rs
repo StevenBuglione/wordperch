@@ -48,7 +48,7 @@ pub struct Change {
     pub action: String,
 }
 
-/// The owner's choices. Kotlin keeps the sets in insertion order.
+/// The owner's choices, each set in insertion order as Kotlin kept them.
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct Choices {
     #[serde(default)]

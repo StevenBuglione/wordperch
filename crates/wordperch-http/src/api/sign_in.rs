@@ -2,8 +2,8 @@
 //! `GET /api/v2/me/sign-in`, `DELETE /api/v2/me/sign-in/oidc` and `/api/v2/admin/sign-in` with its password and
 //! groups.
 //!
-//! Every change to the settings is followed by the `identity` invalidation, so Kotlin's cached provider (which its
-//! Kavita sign-in and the requests Rust hands it still read) never acts on the old settings.
+//! Every change to the settings bumps the client's generation (`identity_changed`), so the cached relying party is
+//! built again and never acts on the old settings, as Kotlin's `identity` invalidation reloaded its provider.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -33,12 +33,13 @@ pub(crate) struct Identity {
     generation: AtomicU64,
 }
 
-/// Kotlin could not be asked whether it serves a library: the request goes to Kotlin instead.
+/// Whether a library is served couldn't be known. Never made now: the Kotlin child that couldn't always be asked is
+/// gone (M10), and `Api::library_served` is always `Some`.
 pub(super) struct Unknown;
 
 impl Api {
-    /// The installation key when Kotlin serves a library (Kotlin's `setup.active`, which seals and opens secrets),
-    /// `Ok(None)` when it serves none or the key file can't be read, `Err` when Kotlin couldn't be asked.
+    /// The installation key when the server serves a library (Kotlin's `setup.active`, which seals and opens
+    /// secrets), `Ok(None)` when it serves none or the key file can't be read; never `Err` now (`Unknown`).
     pub(super) async fn installation_key(&self) -> Result<Option<Arc<Aead>>, Unknown> {
         if !self.library_served().await.ok_or(Unknown)? {
             return Ok(None);

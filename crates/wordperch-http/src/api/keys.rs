@@ -57,7 +57,7 @@ pub(super) async fn owner_session(api: &Arc<Api>, token: Option<String>) -> Resu
 }
 
 /// Kotlin's `reader()` on the key routes: the reader the cookie signs in (a reader's key in it acts as its reader),
-/// or `None` to give the request to Kotlin, which couldn't be asked whether it serves a library.
+/// or `None` when whether a library is served couldn't be learned (never now: `Api::library_served` is always `Some`).
 async fn signed_in_reader(api: &Arc<Api>, token: Option<String>) -> Option<Result<String, Response>> {
     if !api.library_served().await? {
         return Some(Err(failure(&Error::Failure("reader_unavailable"))));

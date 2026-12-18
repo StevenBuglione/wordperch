@@ -140,7 +140,7 @@ pub struct Server {
 }
 
 impl Server {
-    /// Whether this server runs WebAssembly plugins: the front door with its plugin host.
+    /// Whether this server runs WebAssembly plugins: the Rust server with its plugin host.
     pub fn runs_wasm(&self) -> bool {
         self.plugins
             .as_deref()

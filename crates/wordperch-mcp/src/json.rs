@@ -2,7 +2,7 @@
 //! [`wordperch_domain::kotlinx::element`]: its leniency included (an unquoted word is a literal, an array reads on
 //! after its `]`, a key given twice keeps its first place and its last value). A literal keeps the text it was
 //! written with and is written back as kotlinx writes a `JsonLiteral`: an `id` of `01` is sent back as `1`, `1E2` as
-//! `100.0`, `hello` as `"hello"`. Only a body nested deeper than Rust reads is [`Parsed::Unsure`], left to Kotlin.
+//! `100.0`, `hello` as `"hello"`. Only a body nested deeper than Rust reads is [`Parsed::Unsure`], left unanswered.
 
 use wordperch_domain::kotlinx::{self, Element};
 
@@ -23,11 +23,11 @@ pub enum Parsed {
     Value(Json),
     /// kotlinx refuses it.
     NotJson,
-    /// Nested deeper than Rust reads: Kotlin answers.
+    /// Nested deeper than Rust reads: the HTTP layer leaves it unanswered (Ktor's bare 500).
     Unsure,
 }
 
-/// Nesting deeper than this is left to Kotlin, which reads any depth; Rust's reader recurses.
+/// Nesting deeper than this is left unanswered (Kotlin read any depth); Rust's reader recurses.
 const MAX_DEPTH: usize = 256;
 
 impl Json {

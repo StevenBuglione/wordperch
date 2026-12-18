@@ -1,24 +1,23 @@
 //! OPDS for other reading apps (Kotlin `opds/Opds.kt`, #129): Atom feeds of one reader's library under
 //! `{base}/opds/`, signed in with a reading-app password from Settings, and each book's cover and EPUB.
 //!
-//! **The one `Authorization` header Rust reads.** The front door gives Kotlin every request that carries
-//! `Authorization`, because Kotlin's API-key check runs on every path. That check acts only on a `Bearer` value, so a
-//! request under `/opds` whose single `Authorization` header is `Basic …` (or that has none) never meets it and is
-//! answered here ([`basic_only`]). The password is checked as `ReadingApps.authenticate` checks it: the login of an
-//! unrevoked password whose reader is active in this library, the secret's SHA-256 compared in constant time (an
-//! unknown login spends the same work), and its last use noted at most once a minute. Any other `Authorization`
-//! header, a `Bearer` one included, still goes to Kotlin.
+//! **The one `Authorization` header these routes read.** Kotlin's API-key check, which runs on every path, acts only
+//! on a `Bearer` value, so a request under `/opds` whose single `Authorization` header is `Basic …` (or that has none)
+//! never meets it and is answered here ([`basic_only`]). The password is checked as `ReadingApps.authenticate` checks
+//! it: the login of an unrevoked password whose reader is active in this library, the secret's SHA-256 compared in
+//! constant time (an unknown login spends the same work), and its last use noted at most once a minute. Any other
+//! `Authorization` header, a `Bearer` one included, isn't taken here: the request is left unanswered (Ktor's bare 500
+//! from `Api::fallback`).
 //!
-//! **The `reading-apps` bucket**, 600 requests a minute for the installation, moves with these routes: every route
-//! here spends from Rust's, refused sign-ins and the redirect included, before anything else. A request Rust hands
-//! to Kotlin after that (see below) spends from Kotlin's bucket as well and carries Kotlin's count.
+//! **The `reading-apps` bucket**, 600 requests a minute for the installation: every route here spends from it,
+//! refused sign-ins and the redirect included, before anything else.
 //!
 //! **Before the first sync.** A reader whose first catalogue sync hasn't finished is listed live from Kavita, as on
 //! their own screens: their shelves (and any page a `live.` cursor continues), series, writers and searches.
 //!
-//! **What stays in Kotlin.** A book the reader borrowed is read through the lender's access, in Kotlin. Search lists
-//! only the matching books (`SearchResults.books`): the series, writers, spelling and people Kotlin works out beside
-//! them are never shown in a feed, so Rust doesn't read them.
+//! **Borrowed books and search.** A book the reader borrowed is read through the lender's access (`super::book`).
+//! Search lists only the matching books (`SearchResults.books`): the series, writers, spelling and people Kotlin
+//! works out beside them are never shown in a feed, so Rust doesn't read them.
 
 use std::sync::Arc;
 
@@ -96,7 +95,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 }
 
 /// Whether Rust may answer an OPDS request: no `Authorization` header, or one only, a `Basic` one, which Kotlin's
-/// API-key check passes by. Anything else is Kotlin's.
+/// API-key check passes by. Anything else is left unanswered.
 pub(super) fn basic_only(headers: &HeaderMap) -> bool {
     let mut values = headers.get_all(header::AUTHORIZATION).iter();
     match (values.next(), values.next()) {
@@ -108,7 +107,7 @@ pub(super) fn basic_only(headers: &HeaderMap) -> bool {
     }
 }
 
-/// Answers a route, or gives the request back for Kotlin.
+/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };

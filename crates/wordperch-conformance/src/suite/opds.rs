@@ -7,8 +7,8 @@
 //! spends from the `reading-apps` bucket, refused ones included; `limits` runs it out last.
 //!
 //! Each feed is compared element by element ([`crate::client::xml_lines`]), its times and sealed cursors masked. An
-//! `Authorization` header that is no `Basic` one isn't sent: the front door hands it to Kotlin, whose own bucket would
-//! then count it.
+//! `Authorization` header that is no `Basic` one isn't sent: the OPDS routes don't take it (it was Kotlin's), so it
+//! only reaches the server's fallback.
 
 use anyhow::{Context as _, ensure};
 use reqwest::Method;

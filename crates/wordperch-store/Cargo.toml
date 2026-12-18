@@ -6,7 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish = false
-# The migrations are embedded from the Kotlin server's resources, the one copy both servers run.
+# The migrations in `migrations/` are embedded, byte for byte as the retired Kotlin server's Flyway ran them.
 build = "build.rs"
 
 [lints]

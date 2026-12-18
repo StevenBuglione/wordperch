@@ -1,5 +1,5 @@
-//! A reader's catalogue sync: queued by a request Kotlin answers, run by whichever process runs the active library's
-//! syncs (the front door, once Kotlin's `catalog-sync-runs` is off), and read back through Kotlin.
+//! A reader's catalogue sync: queued by a request, run by the server's catalogue-sync runner for the active library,
+//! and read back.
 
 use anyhow::{bail, ensure};
 use serde_json::Value;

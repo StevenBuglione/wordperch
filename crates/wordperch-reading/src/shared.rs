@@ -4,8 +4,8 @@
 //! this reads and writes the rows, statement for statement.
 //!
 //! Everything lives in rows (`shared_reading`, `shared_reading_receipt`). A lease is live only under the boot it was
-//! written in, and both servers use the front door's boot ID, so either may answer any of these routes; a session
-//! from another boot, or one left playing past its lease, is reset by the next read.
+//! written in, and the server makes a new boot ID at every start; a session from another boot, or one left playing
+//! past its lease, is reset by the next read.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;

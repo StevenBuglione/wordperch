@@ -3,7 +3,7 @@
 //! its blocks, the book's metadata and, for a book read page by page, its layout, and [`Format::reusable`] says
 //! whether an edition prepared from the same file may stand for it without reading it again.
 //!
-//! Every format the Kotlin server reads is read here: EPUB, PDF, a comic (CBZ, CB7, CBR, #125), and a KEPUB or FB2
+//! Every format the Kotlin server read is read here: EPUB, PDF, a comic (CBZ, CB7, CBR, #125), and a KEPUB or FB2
 //! read through the EPUB made from it, kept in `converted/` (#126). A file that is none of them is read as an EPUB,
 //! as Kotlin reads it, and refused as one.
 

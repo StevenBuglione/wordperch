@@ -4,8 +4,8 @@
 //! `providers/AiConsentRoutes.kt`, `vault/VaultRoutes.kt`, `library/AgentTokens.kt`, `auth/SignInRoutes.kt` and
 //! `admin/AdminRoutes.kt`).
 //!
-//! Kotlin keeps readers' AI routes in memory (S19): after Rust changes readers' OpenCode it asks Kotlin to rebuild them (hook `accounts`), and
-//! Rust reads the settings again on every request.
+//! Readers' AI routes (S19) are read from the settings again on every request, so a change to readers' OpenCode
+//! applies at once.
 
 mod admin;
 mod agents;
@@ -92,7 +92,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a route, or gives the request back for Kotlin.
+/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };

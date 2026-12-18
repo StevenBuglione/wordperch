@@ -3,7 +3,7 @@
 //! answered as before, and the TV reads the word at the place.
 //!
 //! Everything lives in rows (`display_reader_session`, `display_command_receipt`): the phone's lease and the session's
-//! end are times in them, checked on the next request. Neither server keeps any of it in memory.
+//! end are times in them, checked on the next request. The server keeps none of it in memory.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;

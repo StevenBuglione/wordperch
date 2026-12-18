@@ -2,11 +2,10 @@
 //! whether this reader may talk and why not, and `/api/v2/me/voice/live` is the session itself, a WebSocket from a
 //! trusted origin, with the operator's ChatGPT voice through Codex App Server in the sandbox.
 //!
-//! Rust takes both while it runs Intelligence (`WORDPERCH_RUST_INTELLIGENCE`, on by default since S9, and no local
-//! model); otherwise the front door passes the upgrade to Kotlin as before. Every session Rust takes it answers
-//! itself (S9): a lent book opens through the lender's access, and a case Kotlin's handler threw on (an `offset` that
-//! is an object or a list, the library failing, a passage outside its text) drops the connection without a close,
-//! as Kotlin's did. None is opened again on Kotlin, which runs no voice session under `intelligence-runs`.
+//! Every session is answered here (S9): a lent book opens through the lender's access, and a case Kotlin's handler
+//! threw on (an `offset` that is an object or a list, the library failing, a passage outside its text) drops the
+//! connection without a close, as Kotlin's did. A request that isn't a WebSocket upgrade this server can make is left
+//! unanswered (`Api::fallback`).
 
 mod socket;
 
@@ -48,7 +47,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a voice route, or gives the request back for Kotlin.
+/// Answers a voice route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
@@ -94,8 +93,8 @@ struct Connection {
     served: bool,
 }
 
-/// The upgrade, once the cases Kotlin answers went to it: a library Kotlin could not be asked about, and a request
-/// that isn't a WebSocket upgrade Rust can make. A reader's script key in the cookie acts as its reader.
+/// The upgrade, or the request given back unanswered when it isn't a WebSocket upgrade Rust can make. A reader's
+/// script key in the cookie acts as its reader.
 async fn live(api: &Arc<Api>, mut call: Call) -> Result<Response, Request> {
     let token = cookie(&call.parts.headers, READER_COOKIE).map(str::to_owned);
     let Some(served) = api.library_served().await else {

@@ -6,16 +6,15 @@
 //! the route, which opens only for an agent token (`Bearer wpa_…`) or a chat turn's (`Bearer wpt_…`) and answers
 //! anything else with its 401 and realm.
 //!
-//! **The `agents` bucket**, 300 requests a minute for the installation, moves with the route: every request here
-//! spends from Rust's before anything else, one handed to Kotlin included; Kotlin's reply then carries Rust's count
-//! (`limit::recount`), as Kotlin alone would count it.
+//! **The `agents` bucket**, 300 requests a minute for the installation: every request here spends from it before
+//! anything else, one left unanswered included.
 //!
-//! **What stays in Kotlin.** A body nested more than 256 deep (`wordperch_mcp::json`), which Rust's reader would
-//! recurse through; and, as for every reader route, a borrowed book, which goes to Kotlin before anything is written
-//! for it. A catalogue not ready yet is searched and listed live from Kavita, and a book the catalogue doesn't list is
-//! checked with the library. Bodies, numbers and headers are otherwise read as kotlinx and Ktor read them. Chat
-//! turns' tokens are held here, but nothing mints one yet, so a
-//! `wpt_` token is refused as Kotlin refuses it.
+//! **What is left unanswered.** A body nested more than 256 deep (`wordperch_mcp::json`), which Rust's reader would
+//! recurse through, gets Ktor's bare 500 from `Api::fallback`. As for every reader route, a borrowed book is read
+//! through the lender's access. A catalogue not ready yet is searched and listed live from Kavita, and a book the
+//! catalogue doesn't list is checked with the library. Bodies, numbers and headers are otherwise read as kotlinx and
+//! Ktor read them. Chat turns' tokens are held here, but nothing mints one yet, so a `wpt_` token is refused as
+//! Kotlin refuses it.
 
 mod tools;
 
@@ -55,7 +54,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 
 const MCP_PROTOCOL_VERSION: HeaderName = HeaderName::from_static("mcp-protocol-version");
 
-/// Answers a route, or gives the request back for Kotlin.
+/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     if matches!(route, Route::NotAllowed) {
         let mut reply = respond(405, Some(rpc::POST_ONLY.to_owned()));

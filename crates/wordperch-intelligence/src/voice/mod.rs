@@ -72,7 +72,8 @@ pub enum Opening {
     Open(Open),
     /// Refused with a code and the words to show.
     Denied(&'static str, &'static str),
-    /// A frame Kotlin's handler throws on (an `offset` that is an object or a list): Kotlin answers it.
+    /// A frame Kotlin's handler threw on (an `offset` that is an object or a list): the connection ends without a
+    /// close, as it did there.
     Kotlin,
 }
 

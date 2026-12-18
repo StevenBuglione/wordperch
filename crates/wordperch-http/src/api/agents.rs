@@ -98,7 +98,7 @@ pub(super) fn start(api: &Arc<Api>) {
     });
 }
 
-/// Answers an agent runtime route, or gives the request back for Kotlin.
+/// Answers an agent runtime route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(
     api: &Arc<Api>,
     request: axum::extract::Request,
@@ -122,8 +122,8 @@ pub(super) async fn serve(
     finish(call, Private::After, result)
 }
 
-/// The host Kotlin reports while it runs no agents, for a server whose own host's settings are refused. A mistyped
-/// update schedule stops Kotlin from starting at all; it is reported as the default here.
+/// The host Kotlin reported when it ran no agents, for a server whose own host's settings are refused. A mistyped
+/// update schedule stopped Kotlin from starting at all; it is reported as the default here.
 fn unavailable() -> Arc<AgentHost> {
     let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
     let schedule = wordperch_agents::host::schedule(env("WORDPERCH_AGENT_UPDATES").as_deref()).unwrap_or("daily");

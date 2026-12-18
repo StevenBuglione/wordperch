@@ -72,7 +72,7 @@ pub(super) async fn logout(api: &Arc<Api>, request: Request) -> Result<Response,
             return Err(request);
         };
         if served {
-            // Kotlin also fences the study work the session started; it keeps that memory until study moves (M7).
+            // Signing out also fences the study work the session started (`invalidate_study`), as Kotlin's did.
             let signed_out = token.clone();
             let ended = api
                 .db(move |store| store.write(|tx| reader::sign_out(tx, &signed_out)))

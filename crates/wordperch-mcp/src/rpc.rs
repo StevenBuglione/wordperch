@@ -174,7 +174,7 @@ pub fn library_unavailable() -> String {
 }
 
 /// Everything after the token check: the protocol version header, the body's size and form, then the method. A
-/// `Parsed::Unsure` body (nested too deeply) never reaches here: Kotlin answers it.
+/// `Parsed::Unsure` body (nested too deeply) never reaches here: the HTTP layer leaves it unanswered.
 pub fn handle(version: Option<&str>, too_large: bool, body: &Parsed, caller: Caller) -> Outcome {
     if let Some(version) = version.filter(|v| !VERSIONS.contains(v)) {
         let message = format!("Unsupported MCP protocol version {version}.");

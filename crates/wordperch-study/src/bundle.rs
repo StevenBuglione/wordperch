@@ -49,7 +49,7 @@ fn stored(summary: &Summary) -> Result<String> {
 #[derive(Debug)]
 pub enum Imported {
     Done(Summary),
-    /// A stored receipt Kotlin's reader refuses: its 500 is Kotlin's to give.
+    /// A stored receipt Kotlin's reader refuses: the route leaves the request unanswered (Ktor's bare 500).
     Forward,
 }
 

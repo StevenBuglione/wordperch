@@ -2,10 +2,8 @@
 //! `DisplayRoutes.kt`, `Library.ask`, `wordForReader` and `xrayPerson`), and the answers a conversation's Ask,
 //! Explain and Words modes write with them (`ThreadAnswers.kt`).
 //!
-//! Rust's with the rest of Intelligence (see [`super::Intelligence`], on by default since S9): Rust answers these
-//! unless `WORDPERCH_RUST_INTELLIGENCE=off` leaves them to Kotlin. A reader's own AI account writes the answer when
-//! they chose it, each model call one AI task through the gate ([`super::running`]); otherwise the answer is the
-//! book's own: the passages, the built views and the dictionary.
+//! A reader's own AI account writes the answer when they chose it, each model call one AI task through the gate
+//! ([`super::running`]); otherwise the answer is the book's own: the passages, the built views and the dictionary.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -63,7 +61,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-/// Answers a route, or gives the request back for Kotlin.
+/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };

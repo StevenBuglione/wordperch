@@ -1,8 +1,7 @@
 //! The plugin routes' callers that Kotlin alone resolved before the cut-over (#269, M9 slice 10): scripts' API keys,
 //! a reader's key in their cookie, a book another reader lent, and readers' automations sending to a plugin's hook.
-//! While the front door runs plugins, Kotlin serves none of these routes, so the front door must answer each one
-//! as Kotlin did. Every scenario name starts with [`super::plugins::PLUGIN`], which turns the plugin masks on, and
-//! every scenario removes what it made.
+//! The server answers each one as Kotlin did. Every scenario name starts with [`super::plugins::PLUGIN`], which turns
+//! the plugin masks on, and every scenario removes what it made.
 
 use anyhow::{Context as _, ensure};
 use reqwest::Method;

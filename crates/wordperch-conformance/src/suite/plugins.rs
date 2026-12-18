@@ -1,8 +1,8 @@
 //! The plugin scenarios (#269, M9): installed plugins, registries, readers' choices, endpoints, views, suggestions and
 //! reading providers.
 //!
-//! A scenario that installs a plugin uses its twin fixtures: the JAR on Kotlin and the WebAssembly component where the
-//! front door runs plugins ([`crate::suite::Context::plugin_package`]), written from one behaviour table. The
+//! A scenario that installs a plugin uses its twin fixtures: the JAR on the archived Kotlin server and the WebAssembly
+//! component on the Rust server ([`crate::suite::Context::plugin_package`]), written from one behaviour table. The
 //! comparison masks only what the two packages legitimately change ([`crate::compare::plugin_package`]); any other
 //! difference is a failure. Every scenario removes what it installed with its data, so the databases end alike.
 //! Greeter's `slow` endpoint is never called: its timing is the only behaviour the twins don't share.

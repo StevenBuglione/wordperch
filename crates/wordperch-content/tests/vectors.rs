@@ -1,6 +1,6 @@
-//! `wordperch-content` against what the Kotlin server answers on JDK 17: `tests/fixtures/formats/*.json`, written by
-//! the server's `FormatVectorsTest`. Every value must come out exactly as Kotlin's. The format slices add their
-//! checks of `books/*.json` and `fonts.json` here as they port each format; the reading blocks are checked already.
+//! `wordperch-content` against what the Kotlin server answered on JDK 17: `tests/fixtures/formats/*.json`, written
+//! by the Kotlin server's `FormatVectorsTest`. Every value must come out exactly as Kotlin's. The format slices added
+//! their checks of `books/*.json` and `fonts.json` here as they ported each format.
 
 #![allow(
     clippy::unwrap_used,
@@ -369,7 +369,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 /// JDK 17.0.21 refuses an END header that counts more entries than the directory holds; 17.0.20, which both shipped
-/// Kotlin servers run, opens the archive and lists what is there. `zip.json` leaves it out because the two disagree,
+/// Kotlin servers ran, opens the archive and lists what is there. `zip.json` leaves it out because the two disagree,
 /// so this pins the 17.0.20 answer.
 #[test]
 fn an_end_header_that_counts_too_many_entries_opens_as_on_jdk_17_0_20() {

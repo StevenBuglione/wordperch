@@ -3,7 +3,7 @@
 //! `NoteSuggestionStore.revisions`/`restore`, `NoteCarryOver.place`/`leave`, `Library.newestEdition`).
 //!
 //! Making a note or a TV's draft is here too ([`insert`], [`save_draft`]); the caller has found the edition first,
-//! which Kotlin may prepare (M6). Every function here takes the caller's transaction. The `card_created` and `card_changed` triggers keep flashcard reviews in step with the notes, and
+//! which the server may prepare (M6). Every function here takes the caller's transaction. The `card_created` and `card_changed` triggers keep flashcard reviews in step with the notes, and
 //! deleting a note removes its reviews through the foreign keys, so the connection must have them on.
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
@@ -627,7 +627,7 @@ pub fn section_length(db: &Connection, edition: &str, href: &str) -> rusqlite::R
 }
 
 /// The edition a reader's new note or bookmark goes on (`loadEditionSummaries`' choice): the one with their saved
-/// place, else the newest. `None` when the book has no edition yet, which Kotlin would prepare.
+/// place, else the newest. `None` when the book has no edition yet, which the caller may prepare.
 pub fn edition_for(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Option<String>> {
     db.query_row(
         "SELECT e.id FROM reading_edition e

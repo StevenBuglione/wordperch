@@ -42,8 +42,8 @@ fn made(cx: &Context<'_>, who: As<'_>, list: &str, label: &str, scopes: &[&str])
     Ok((id, text(body, "secret")?))
 }
 
-/// Waits, without recording, until key `id` on `list` has `uses` uses: Kotlin logs each beside its reply, so waiting
-/// for each keeps the log in the order the uses were made.
+/// Waits, without recording, until key `id` on `list` has `uses` uses: the server logs each beside its reply, so
+/// waiting for each keeps the log in the order the uses were made.
 fn used(cx: &Context<'_>, who: As<'_>, list: &str, id: &str, uses: u64) -> anyhow::Result<()> {
     cx.client.wait_for(who, list, 10, |r| {
         r.body.as_ref().is_some_and(|b| {

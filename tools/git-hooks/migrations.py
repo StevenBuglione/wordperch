@@ -1,7 +1,8 @@
 """Refuse a push to main that adds a server migration numbered at or below one main already has.
 
-Flyway refuses to start a database that has applied a later migration than one it has never seen
-(outOfOrder is off), so a late lower number strands every database upgraded in between.
+The server validates the history as Flyway does with outOfOrder off (crates/wordperch-store/src/history.rs): it
+refuses to start a database that has applied a later migration than one it has never seen, so a late lower number
+strands every database upgraded in between.
 """
 import re
 import subprocess

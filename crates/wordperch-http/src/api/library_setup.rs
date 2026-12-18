@@ -6,9 +6,8 @@
 //! carries the private headers twice. Kavita is asked what Kotlin asks, in the same order: the account behind the
 //! owner's key (and its installation, for an administrator), then its libraries and, when connecting, its newest series.
 //!
-//! Kotlin serves the library through an object it builds in memory (S5). Connecting a library Kotlin doesn't serve yet,
-//! and activating a replacement, are followed by hook `library`, whose rebuild is what Kotlin's own setup does; the
-//! reply waits for it.
+//! Connecting a library the server doesn't serve yet, and activating a replacement, mark what Home built from the
+//! libraries stale (`rebuild`), as Kotlin's own setup opened its libraries again.
 
 use std::sync::Arc;
 
@@ -44,7 +43,7 @@ pub(super) fn route(local: &str) -> Option<Route> {
     }
 }
 
-/// Answers a library setup route, or gives the request back for Kotlin.
+/// Answers a library setup route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
@@ -179,7 +178,7 @@ async fn connect(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     owner(api, &call.parts).await?;
     let input: Configuration = call.json(2_048, "invalid_library_configuration").await?;
     let key = checked(&input)?;
-    // Whether a library is served decides whether Kotlin must build one; asked before anything changes.
+    // Whether a library is served decides whether Home must build again; asked before anything changes.
     let served = api.serves_library().await;
     let _setup = api.library_setup.lock().await;
     let base = parsed(api, &input.origin)?;

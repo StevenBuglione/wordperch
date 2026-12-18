@@ -1,6 +1,6 @@
-//! Where Kotlin answers with an exception of its own, which no `StatusPages` handler takes (#270, M10 slice S3d,
+//! Where Kotlin answered with an exception of its own, which no `StatusPages` handler takes (#270, M10 slice S3d,
 //! decision D5): Ktor's 500 with the exception's message as plain text. Rust reproduces these replies for stored
-//! state that doesn't read and for the owner's change Kotlin can't build readers' routes from.
+//! state that doesn't read and for the owner's change Kotlin couldn't build readers' routes from.
 //!
 //! `tests/integration/serve.py` seeds the state (`thrown_rows`, ids `5ef03d00-`): a reply kept for an operation that
 //! is a list, not an object, and an archived conversation whose message names its provider with a long list. Each
@@ -79,7 +79,8 @@ fn unreadable(cx: &Context<'_>) -> anyhow::Result<()> {
     )
 }
 
-/// Kotlin writes the change, then fails to rebuild readers' routes from it; the change stays written.
+/// The server writes the change, then answers the exception Kotlin threw building readers' routes from it; the change
+/// stays written.
 fn unbuildable_route(cx: &Context<'_>) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     let before = cx.client.get(As::Cookie(&owner), SETTINGS)?.expect(200)?;

@@ -1,7 +1,6 @@
 //! `planStudy` and what runs a plan: `finish` (the reader's account asked, or a draft it wrote before, then the page
 //! committed), `recheckStudy` and a ticket's `execute`. This server runs no model of its own: a page is the passages'
 //! own unless the reader chose one of their accounts, which never falls back to the passages when it can't answer.
-//! Comparing two models stays Kotlin's.
 
 use std::future::Future;
 use std::pin::Pin;

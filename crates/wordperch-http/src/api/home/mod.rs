@@ -96,8 +96,7 @@ type SetKey = (Vec<String>, Option<(i32, bool)>);
 type Curated = Arc<Vec<(shelves::Row, Vec<Book>)>>;
 
 /// Home's memory (`Catalog.version` with `everyBook`, `homeBookSets` and `curatedRows`): each kept for one version of
-/// the catalogue. Rust counts the versions: every catalogue write is its own while it runs the syncs; while Kotlin
-/// does, nothing is kept.
+/// the catalogue. Rust counts the versions: every catalogue write is its own, as this server runs the syncs.
 #[derive(Debug, Default)]
 pub(super) struct State {
     version: AtomicU64,

@@ -1,5 +1,5 @@
 //! The owner's plugin registries, their listings, installs from them, and each reader's choice to use what was
-//! approved (Kotlin `PluginRegistries`, #95). Slice 3 of M9 (#269): built dark, with no routes yet.
+//! approved (Kotlin `PluginRegistries`, #95). Slice 3 of M9 (#269), built before its routes (slice 6).
 //!
 //! A registry is a static index (`wordperch-registry-1`) at an HTTPS address, and the ed25519 keys whose signatures
 //! the owner trusts for it. [`Registries`] reads and writes the same rows as Kotlin (`V63__plugin_registries.sql`), so

@@ -104,7 +104,7 @@ fn with_id(method: &Method, local: &str) -> Option<Route> {
     segment(id).map(|id| Route::DeleteBookmark { display, id })
 }
 
-/// Answers a route, or gives the request back for Kotlin.
+/// Answers a route, or gives the request back unanswered (`Api::fallback` answers Ktor's bare 500).
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };

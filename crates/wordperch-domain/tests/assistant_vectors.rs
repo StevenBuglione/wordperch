@@ -1,5 +1,5 @@
-//! The reader's no-model Intelligence against the vectors Kotlin answers (`tests/fixtures/assistant/vectors.json`,
-//! made by the server's `AssistantVectorsTest`): the scope read from an edition's rows, X-Ray's index, debriefs,
+//! The reader's no-model Intelligence against the vectors Kotlin answered (`tests/fixtures/assistant/vectors.json`,
+//! made by the Kotlin server's `AssistantVectorsTest`): the scope read from an edition's rows, X-Ray's index, debriefs,
 //! recap scopes, chapter titles, sentences, and the patterns of the assistant's turns.
 
 #![allow(clippy::unwrap_used, clippy::expect_used)]
