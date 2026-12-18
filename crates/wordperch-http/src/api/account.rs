@@ -213,8 +213,9 @@ pub(super) fn trusted(api: &Api, parts: &Parts) -> bool {
 
 /// Why a route stopped before its answer.
 pub(super) enum Stop {
-    /// Kotlin answers: a case Rust leaves to it.
-    Forward,
+    /// A case no handler here answers: Ktor's bare 500, from [`super::Api::fallback`], as an exception no handler of
+    /// Kotlin's took.
+    Unanswered,
     /// A failure, answered as Kotlin's `StatusPages` would at this point of the route.
     Fail(Error),
     /// A reply already made.
@@ -248,7 +249,7 @@ pub(super) fn finish(call: Call, private: Private, result: Result<Response, Stop
             }
             Ok(reply)
         }
-        Err(Stop::Forward) => Err(call.back()),
+        Err(Stop::Unanswered) => Err(call.back()),
     }
 }
 
@@ -449,7 +450,7 @@ async fn font_file(api: &Arc<Api>, parts: &Parts, display: bool, id: String) -> 
 /// a client still sending it gets the answer, as Ktor lets it.
 async fn add_font(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     let result = add_checked_font(api, call).await;
-    if !matches!(result, Err(Stop::Forward)) {
+    if !matches!(result, Err(Stop::Unanswered)) {
         drain(std::mem::take(&mut call.body), DRAIN).await;
     }
     result

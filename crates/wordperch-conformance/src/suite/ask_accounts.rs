@@ -1,6 +1,5 @@
 //! Ask, Word, X-Ray and a conversation with a reader's own account (#268, M8 slice 7b, part 2): the model menu lists
-//! it, each step resolves it, and each run stops at the reader's own refusal. Rust answers them only with
-//! `WORDPERCH_RUST_INTELLIGENCE=on`.
+//! it, each step resolves it, and each run stops at the reader's own refusal.
 //!
 //! Only stand-ins: the owner turns on readers' OpenRouter through OpenCode, the reader's key is checked against
 //! `tests/integration/router.py`, and the reader never accepts free models' terms, so every run is refused before

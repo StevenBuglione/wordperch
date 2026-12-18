@@ -1,5 +1,4 @@
-//! Plugins' hooks as automation targets (Kotlin `HookTarget` and the hook half of `AutomationService.offered`), for
-//! when the front door runs plugins (M9, `WORDPERCH_RUST_PLUGINS`).
+//! Plugins' hooks as automation targets (Kotlin `HookTarget` and the hook half of `AutomationService.offered`, M9).
 //!
 //! The plugin host is behind the [`Hooks`] seam: the WebAssembly host implements it (`wordperch-plugins`), tests a
 //! stand-in. What a reader sees of each delivery is Kotlin's, word for word: a plugin the reader turned off fails, one

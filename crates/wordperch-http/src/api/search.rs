@@ -182,7 +182,7 @@ async fn people_named(
     for book in &started {
         match people_in(api, reader, view, book, q).await {
             Ok(found) => hits.extend(found),
-            Err(Stop::Forward) => return Err(Stop::Forward),
+            Err(Stop::Unanswered) => return Err(Stop::Unanswered),
             Err(_) => {}
         }
     }

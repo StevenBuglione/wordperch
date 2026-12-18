@@ -55,12 +55,6 @@ impl State {
         self.operations.invalidate(reader, book, None)
     }
 
-    /// The tickets and drafts, for tests of what forgets them.
-    #[cfg(test)]
-    pub(super) fn parts(&self) -> (&Operations, &Cache) {
-        (&self.operations, &self.cache)
-    }
-
     /// `forgetSessionStudy`: the work one reader session started ends with it, at sign-out.
     pub(super) fn forget_session(&self, reader: &str, token: &str) {
         let session = self
@@ -135,11 +129,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
-    // A ticket's state and cancel come here with Intelligence Kotlin's too, to be counted (see `Route::paired`).
     // Comparisons between models run here too since S9 (`WORDPERCH_MODEL_COMPARISON`).
-    if !api.config.intelligence.rust {
-        return Err(call.back());
-    }
     let json_refused = super::ai::ndjson_only(&call.parts);
     let (private, result) = match route {
         Route::Prepare { book, display } => (Private::Before, prepare(api, &mut call, book, display).await),
@@ -153,7 +143,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Change => settings::change(api, &mut call).await,
     };
     let result = result.map_err(|stop| match stop {
-        Stop::Fail(Error::Failure(KOTLIN_ANSWERS)) => Stop::Forward,
+        Stop::Fail(Error::Failure(KOTLIN_ANSWERS)) => Stop::Unanswered,
         stop => stop,
     });
     finish(call, private, result).map(|reply| {

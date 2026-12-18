@@ -89,21 +89,6 @@ impl Bucket {
     }
 }
 
-/// The headers of a bucket a request spent from before Rust handed it to Kotlin.
-#[derive(Debug, Clone)]
-pub(crate) struct Counted(pub(crate) HeaderMap);
-
-/// Kotlin's reply to a request Rust counted, with Rust's headers in place of Kotlin's: Kotlin's bucket sees only the
-/// requests handed to it, Rust's sees them all, as Kotlin's alone would. A 429 of Kotlin's own stays as it is.
-pub(crate) fn recount(mut reply: Response, counted: &Counted) -> Response {
-    if reply.status() != StatusCode::TOO_MANY_REQUESTS {
-        for (name, value) in &counted.0 {
-            reply.headers_mut().insert(name.clone(), value.clone());
-        }
-    }
-    reply
-}
-
 /// Adds a bucket's headers to a reply, as Ktor's `appendIfAbsent` does.
 pub(crate) fn with_headers(mut reply: Response, headers: &HeaderMap) -> Response {
     for (name, value) in headers {

@@ -1,6 +1,6 @@
 //! No AI agent program can start outside the sandbox (#154; Kotlin's `NoHostProcessTest`, #268). The workspace's
-//! shipped sources hold no process launcher except the two that start fixed WordPerch programs: the Kotlin child
-//! (`wordperch-server/src/kotlin.rs`) and the content helper (`wordperch-content/src/helper.rs`). `wordperch-agents`
+//! shipped sources hold no process launcher except the one that starts a fixed WordPerch program: the content helper
+//! (`wordperch-content/src/helper.rs`). `wordperch-agents`
 //! holds none: it runs every program as a container through the engine's API, whose gate refuses a weakened sandbox.
 
 use std::path::{Path, PathBuf};
@@ -24,10 +24,7 @@ const LAUNCHERS: &[&str] = &[
 ];
 
 /// The only files that may start a process, each a fixed WordPerch program and never an agent.
-const ALLOWED: &[&str] = &[
-    "crates/wordperch-server/src/kotlin.rs",
-    "crates/wordperch-content/src/helper.rs",
-];
+const ALLOWED: &[&str] = &["crates/wordperch-content/src/helper.rs"];
 
 fn sources(dir: &Path, found: &mut Vec<PathBuf>) -> anyhow::Result<()> {
     for entry in std::fs::read_dir(dir).with_context(|| format!("reading {}", dir.display()))? {
@@ -79,8 +76,9 @@ pub(crate) fn check() -> anyhow::Result<()> {
     }
     if offenders.is_empty() {
         eprintln!(
-            "no-host-process: {} source files start no host process outside the allowed two",
-            files.len()
+            "no-host-process: {} source files start no host process outside the allowed {}",
+            files.len(),
+            ALLOWED.len()
         );
         return Ok(());
     }

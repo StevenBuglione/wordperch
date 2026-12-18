@@ -74,7 +74,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Describe { book, display } => describe_route(api, &mut call, book, display).await,
     };
     let result = result.map_err(|stop| match stop {
-        Stop::Fail(Error::Failure(KOTLIN_ANSWERS)) => Stop::Forward,
+        Stop::Fail(Error::Failure(KOTLIN_ANSWERS)) => Stop::Unanswered,
         stop => stop,
     });
     finish(call, Private::Before, result)

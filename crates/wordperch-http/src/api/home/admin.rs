@@ -68,7 +68,7 @@ pub(super) async fn add_date(api: &Arc<Api>, call: &mut Call) -> Result<Response
     let ends = Date::parse(&input.ends).ok_or_else(refused)?;
     if starts.plus(62).is_none() {
         // Java throws past `LocalDate.MAX`: Kotlin's reply.
-        return Err(Stop::Forward);
+        return Err(Stop::Unanswered);
     }
     answer(api, move |tx, _, today, now| {
         editions::add_date(tx, today, (&input.title, starts, ends, &input.words), now)

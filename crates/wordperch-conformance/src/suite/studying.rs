@@ -1,6 +1,6 @@
 //! Study (#268, M8 slice 7b): a recap, a quiz and a highlight explained, a request prepared, run, read again and
-//! cancelled, and the reader's model settings, for the reader and their paired TV. Rust answers them only with
-//! `WORDPERCH_RUST_INTELLIGENCE=on`; a ticket's state and cancel count in the pairing bucket either way.
+//! cancelled, and the reader's model settings, for the reader and their paired TV. A ticket's state and cancel count
+//! in the pairing bucket.
 //!
 //! No model is set up and no reader has an AI account (these run before `ai_accounts`), so every page is built from
 //! the passages: a recap or an explanation has nothing to keep, and a quiz keeps its round in `reader_study`. The

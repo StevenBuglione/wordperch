@@ -2,8 +2,7 @@
 //! `auth/ProviderSessions.kt`): a back-channel logout ends the sign-ins it names, a refused refresh-token grant ends
 //! one, and a sign-in the provider hasn't confirmed within the confirmed window ends on its own.
 //!
-//! These are the database steps; the round that asks the provider in between runs in exactly one process (Rust while
-//! it answers the sign-in routes, with `WORDPERCH_KOTLIN_OFF=provider-sessions` passed to Kotlin).
+//! These are the database steps; the round that asks the provider in between runs in the server (`api::oidc`).
 
 use rusqlite::{Connection, Transaction, params};
 use wordperch_crypto::tokens::verifier;

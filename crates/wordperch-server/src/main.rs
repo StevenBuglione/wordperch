@@ -1,11 +1,9 @@
-//! The `wordperch` binary: command line, configuration from the `WORDPERCH_*` environment, wiring and,
-//! until the switchover, the supervised Kotlin child.
+//! The `wordperch` binary: command line, configuration from the `WORDPERCH_*` environment, and the server.
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
 
 mod commands;
-mod kotlin;
 mod relay;
 
 use std::ffi::OsString;
@@ -18,7 +16,7 @@ use anyhow::{Context as _, bail};
 use clap::{Parser, Subcommand};
 use tokio::sync::watch;
 use wordperch_http::api::ApiConfig;
-use wordperch_http::{FrontDoor, Release, Upstream};
+use wordperch_http::{FrontDoor, Release};
 
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -45,10 +43,10 @@ enum Command {
         #[command(subcommand)]
         action: Plugins,
     },
-    /// The Kotlin server's command lines (`commands.rs`): `admin ...`, `backup ...`, `agents check` and `relay` run
-    /// here (M10), and any other command line is answered with Kotlin's usage.
+    /// The Kotlin server's command lines (`commands.rs`): `admin ...`, `backup ...`, `agents check` and `relay`, and
+    /// any other command line answered with Kotlin's usage.
     #[command(external_subcommand)]
-    Kotlin(Vec<OsString>),
+    Line(Vec<OsString>),
 }
 
 #[derive(Subcommand)]
@@ -64,13 +62,12 @@ enum Plugins {
     },
 }
 
-/// The server's settings, which the Kotlin server reads too, with its defaults. Commands read none of them.
+/// The server's settings, as the Kotlin server read them, with its defaults. Commands read none of them.
 struct Settings {
     bind: SocketAddr,
     base: String,
     web: PathBuf,
-    /// The account routes, or `None` when `WORDPERCH_RUST_ROUTES=off` passes them all to Kotlin.
-    api: Option<ApiConfig>,
+    api: ApiConfig,
 }
 
 impl Settings {
@@ -91,17 +88,9 @@ impl Settings {
             bind,
             base,
             web,
-            api: routes(&var, port)?,
+            api: api_config(&var, port)?,
         })
     }
-}
-
-/// `WORDPERCH_KOTLIN_SERVER`, which only serving needs.
-fn kotlin_program() -> anyhow::Result<PathBuf> {
-    std::env::var_os("WORDPERCH_KOTLIN_SERVER")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .context("set WORDPERCH_KOTLIN_SERVER to the Kotlin server's bin/wordperch")
 }
 
 fn port(var: &impl Fn(&str) -> Option<String>) -> anyhow::Result<u16> {
@@ -112,20 +101,11 @@ fn port(var: &impl Fn(&str) -> Option<String>) -> anyhow::Result<u16> {
         .context("WORDPERCH_PORT")
 }
 
-/// The account routes' settings, or `None` when `WORDPERCH_RUST_ROUTES=off` passes them all to Kotlin.
-fn routes(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Result<Option<ApiConfig>> {
-    match var("WORDPERCH_RUST_ROUTES").as_deref() {
-        Some("off") => Ok(None),
-        None | Some("on") => api_config(var, port).map(Some),
-        Some(_) => bail!("WORDPERCH_RUST_ROUTES must be on or off"),
-    }
-}
-
-/// The account routes' settings, read as Kotlin reads the same variables.
+/// The installation's settings, read as Kotlin read the same variables.
 fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Result<ApiConfig> {
     let state = std::path::absolute(var("WORDPERCH_STATE_DIR").unwrap_or_else(|| "data/state".into()))?;
     let assets = std::path::absolute(var("WORDPERCH_ASSETS_DIR").unwrap_or_else(|| "data/assets".into()))?;
-    // The Kotlin child is given the public port as its local port unless one is set (see kotlin.rs).
+    // The local port is the port unless one is set, as Kotlin's front door gave it.
     let local: u16 = var("WORDPERCH_LOCAL_PORT")
         .map_or(Ok(port), |p| p.parse())
         .context("WORDPERCH_LOCAL_PORT")?;
@@ -158,38 +138,19 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
             .filter(|v| !v.trim().is_empty())
             .map(PathBuf::from),
         admit_readers: var("WORDPERCH_ALLOW_READER_ADMISSION").is_some_and(|v| v == "true"),
-        catalog_syncs: !std::env::var("WORDPERCH_KOTLIN_OFF")
-            .unwrap_or_default()
-            .split(',')
-            .any(|n| n.trim() == "catalog-sync"),
         catalog_page_size: var("WORDPERCH_CATALOG_PAGE_SIZE")
             .and_then(|v| v.parse::<i32>().ok())
             .map_or(30, |n| n.clamp(1, 100).unsigned_abs()),
-        // Set once the front door makes this start's boot ID (see `serve`).
-        boot: String::new(),
+        boot: random_hex(16)?,
         push: wordperch_http::PushOptions::read(&raw, public).map_err(anyhow::Error::msg)?,
         push_round: wordperch_http::push_round_every(&raw).map_err(anyhow::Error::msg)?,
         automation: wordperch_http::AutomationOptions::read(&raw),
         intelligence: wordperch_http::api::Intelligence {
-            // On by default since S9; `off` is the rollback.
-            rust: match var("WORDPERCH_RUST_INTELLIGENCE").as_deref() {
-                Some("off") => false,
-                None | Some("on") => true,
-                Some(_) => bail!("WORDPERCH_RUST_INTELLIGENCE must be on or off"),
-            },
             ai_providers: var("WORDPERCH_AI_PROVIDERS").is_some_and(|v| v.split(',').any(|p| !p.trim().is_empty())),
             comparisons: var("WORDPERCH_MODEL_COMPARISON").as_deref() == Some("true"),
         },
         ai: wordperch_http::AiOptions::read(&raw),
-        plugins: wordperch_http::api::Plugins {
-            // On by default since the plugin cut-over (M9 slice 10); `off` is the rollback.
-            rust: match var("WORDPERCH_RUST_PLUGINS").as_deref() {
-                None | Some("on") => true,
-                Some("off") => false,
-                Some(_) => bail!("WORDPERCH_RUST_PLUGINS must be on or off"),
-            },
-            folder: plugins,
-        },
+        plugins: wordperch_http::api::Plugins { folder: plugins },
     })
 }
 
@@ -211,48 +172,6 @@ fn plugins_folder(set: Option<String>, state: &std::path::Path) -> PathBuf {
     out
 }
 
-/// `WORDPERCH_KOTLIN_OFF` for the Kotlin child: what the environment already switches off, plus the runners Rust runs
-/// instead while it answers its routes: providers' sessions, catalogue syncs (queueing and running them, every
-/// library's: `catalog-sync`), recording the covers readers open on the sign-in wall (N5-1: the front door records every
-/// cover either server serves), preparing books and drawing their pages, backup jobs, the whole job queue with its
-/// start-up recovery (`jobs`, M10 slice 4), the push round, automations' sends to webhooks, Readwise and Markdown
-/// folders (Kotlin's round then sends only to plugin hooks), and the hourly Home edition (`home-editions`, M10 slice
-/// S5a). While Rust runs Intelligence (`intelligence`), every model and agent run, the start-up AI task sweep and
-/// device-code refreshes are Rust's too. While it runs plugins (`plugins`), the
-/// plugin host and the whole automation round are (`plugins`, `automations`): only one host may run a plugin, and only
-/// one round may send to its hooks.
-fn kotlin_off(set: &str, rust_routes: bool, intelligence: bool, plugins: bool) -> Option<String> {
-    let mut names: Vec<&str> = set.split(',').map(str::trim).filter(|n| !n.is_empty()).collect();
-    for runner in [
-        "provider-sessions",
-        "catalog-sync-runs",
-        "sign-in-wall",
-        "originals",
-        "pdf-pages-runs",
-        "backup-runs",
-        "push",
-        "automation-sends",
-        "catalog-sync",
-        "jobs",
-        "home-editions",
-    ] {
-        if rust_routes && !names.contains(&runner) {
-            names.push(runner);
-        }
-    }
-    for runner in ["ai-sweep", "device-code", "intelligence-runs"] {
-        if intelligence && !names.contains(&runner) {
-            names.push(runner);
-        }
-    }
-    for runner in ["automations", "plugins"] {
-        if rust_routes && plugins && !names.contains(&runner) {
-            names.push(runner);
-        }
-    }
-    (!names.is_empty()).then(|| names.join(","))
-}
-
 fn main() -> anyhow::Result<()> {
     // Every rustls connection uses ring: aws-lc-rs isn't allowed by cargo deny. Clients that bring their own TLS
     // settings name it too; this covers those that don't.
@@ -264,13 +183,12 @@ fn main() -> anyhow::Result<()> {
         .with_writer(std::io::stderr)
         .init();
     match cli.command {
-        // Commands read no server setting (M10 slices S2a, S2b), and none runs on the Kotlin server any more.
-        Some(Command::Kotlin(args)) => commands::run(commands::Line::parse(&args)),
+        // Commands read no server setting (M10 slices S2a, S2b).
+        Some(Command::Line(args)) => commands::run(commands::Line::parse(&args)),
         Some(Command::Plugins {
             action: Plugins::Install { file, grant },
         }) => install_plugin(&file, &grant),
         None => {
-            let kotlin = kotlin_program()?;
             let settings = Settings::from_env()?;
             migrate_store();
             // Kotlin's `requireReaderClient`, before anything starts.
@@ -278,7 +196,7 @@ fn main() -> anyhow::Result<()> {
             tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
                 .build()?
-                .block_on(serve(settings, kotlin))
+                .block_on(serve(settings))
         }
     }
 }
@@ -299,9 +217,9 @@ fn voice_trial() -> bool {
 }
 
 /// The database's start-up, Kotlin's `Store` in Rust (M10 slice S1): `wordperch_store::migrate` creates or upgrades
-/// the database, writing Flyway's history as Flyway would, and makes the installation row. Kotlin's Flyway in the
-/// child then finds nothing to apply and validates that history. A database it must refuse ends the command as Kotlin
-/// ended it: the reason and exit code 1, before anything listens or the child starts.
+/// the database, writing Flyway's history as Flyway would (so the archived Kotlin server can still reopen it), and
+/// makes the installation row. A database it must refuse ends the command as Kotlin ended it: the reason and exit
+/// code 1, before anything listens.
 #[expect(clippy::print_stderr, reason = "a refusal is printed as Kotlin's main prints it")]
 fn migrate_store() {
     let migrated = wordperch_store::Folders::from_env()
@@ -328,8 +246,7 @@ fn migrate_store() {
 }
 
 /// `wordperch plugins install`: the Preview's release command installs the plugins it ships this way, with the
-/// server stopped. It reads only the account routes' settings, and migrates the database first, whatever the switches
-/// say. Nothing is installed where the front door doesn't run plugins: that rollback goes with the switches (D7).
+/// server stopped. It reads only the installation's settings, and migrates the database first.
 #[expect(
     clippy::print_stdout,
     reason = "the command's answer, for the release command to show"
@@ -337,77 +254,24 @@ fn migrate_store() {
 fn install_plugin(file: &std::path::Path, grants: &[String]) -> anyhow::Result<()> {
     let bytes = std::fs::read(file).with_context(|| format!("could not read {}", file.display()))?;
     let var = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
-    let api = routes(&var, port(&var)?)?;
+    let api = api_config(&var, port(&var)?)?;
     migrate_store();
-    let Some(api) = api else {
-        println!("WORDPERCH_RUST_ROUTES=off leaves plugins to Kotlin: nothing installed");
-        return Ok(());
-    };
     let installed = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?
         .block_on(wordperch_http::api::install_plugin(&api, bytes, grants))
         .map_err(anyhow::Error::msg)?;
-    println!(
-        "{}",
-        installed
-            .as_deref()
-            .unwrap_or("WORDPERCH_RUST_PLUGINS=off leaves plugins to Kotlin: nothing installed")
-    );
+    println!("{installed}");
     Ok(())
 }
 
-/// This start's boot ID, given to the Kotlin child and to Rust's routes alike (S10): 32 hex digits, which Kotlin's
-/// `BootId` accepts as they are.
-fn share_boot(api: &mut Option<ApiConfig>) -> anyhow::Result<String> {
-    let boot = random_hex(16)?;
-    if let Some(api) = api {
-        api.boot.clone_from(&boot);
-    }
-    Ok(boot)
-}
-
-async fn serve(mut settings: Settings, kotlin: PathBuf) -> anyhow::Result<()> {
-    let boot_id = share_boot(&mut settings.api)?;
-    // Running Intelligence, the front door sweeps the AI tasks and containers the last start left, and starts its
-    // agent host, before Kotlin starts, which then runs no model or agent (`intelligence-runs`, #268).
-    let intelligence = settings.api.as_ref().is_some_and(ApiConfig::runs_intelligence);
-    let plugins = settings.api.as_ref().is_some_and(ApiConfig::runs_plugins);
-    let startup = match &settings.api {
-        Some(api) => wordperch_http::api::Startup::before_kotlin(api).await,
-        None => wordperch_http::api::Startup::default(),
-    };
+async fn serve(settings: Settings) -> anyhow::Result<()> {
+    // The AI tasks and containers the last start left are swept, and the agent host started, before anything
+    // listens (#268).
+    let startup = wordperch_http::api::Startup::before_serving(&settings.api).await;
     let listener = tokio::net::TcpListener::bind(settings.bind)
         .await
         .with_context(|| format!("could not listen on {}", settings.bind))?;
-    // Kotlin's calls to Rust (`/internal/prepare`) arrive on a loopback port of their own.
-    let internal = match settings.api {
-        Some(_) => Some(std::net::TcpListener::bind(("127.0.0.1", 0)).context("could not listen on loopback")?),
-        None => None,
-    };
-    let front_door = internal
-        .as_ref()
-        .map(|l| l.local_addr().map(|a| format!("http://{a}")))
-        .transpose()?;
-    let child = kotlin::Kotlin {
-        program: kotlin,
-        port: free_port()?,
-        front_door,
-        public_port: settings.bind.port(),
-        boot_id,
-        secret: random_hex(32)?,
-        off: kotlin_off(
-            &std::env::var("WORDPERCH_KOTLIN_OFF").unwrap_or_default(),
-            settings.api.is_some(),
-            intelligence,
-            plugins,
-        ),
-    };
-    let (ready_tx, ready) = watch::channel(false);
-    let (stop_tx, stop) = watch::channel(false);
-    let port = child.port;
-    let upstream = Upstream::new(port, ready).with_internal_secret(&child.secret);
-    let supervisor = tokio::spawn(child.supervise(ready_tx, stop));
     let release = Release {
         version: VERSION.trim().to_owned(),
         build: release::BUILD,
@@ -417,9 +281,7 @@ async fn serve(mut settings: Settings, kotlin: PathBuf) -> anyhow::Result<()> {
         base: settings.base,
         web: settings.web,
         release,
-        upstream,
         api: settings.api,
-        internal,
         startup,
     });
     tracing::info!(address = %settings.bind, "WordPerch is listening");
@@ -433,10 +295,7 @@ async fn serve(mut settings: Settings, kotlin: PathBuf) -> anyhow::Result<()> {
     let _ = closing.wait_for(|closing| *closing).await;
     tracing::info!("stopping");
     let _ = tokio::time::timeout(Duration::from_secs(10), server).await;
-    // Plugins stop before Kotlin, which they may still be reading the database beside.
     closer.close().await;
-    stop_tx.send_replace(true);
-    supervisor.await?;
     Ok(())
 }
 
@@ -450,11 +309,6 @@ async fn shutdown_signal() {
         _ = terminate.recv() => {}
         _ = interrupt.recv() => {}
     }
-}
-
-/// A loopback port nothing listens on now, for the Kotlin child.
-fn free_port() -> anyhow::Result<u16> {
-    Ok(std::net::TcpListener::bind(("127.0.0.1", 0))?.local_addr()?.port())
 }
 
 fn random_hex(bytes: usize) -> anyhow::Result<String> {
@@ -481,100 +335,24 @@ mod tests {
         ] {
             let cli = Cli::try_parse_from(std::iter::once("wordperch").chain(line.iter().copied())).unwrap();
             assert!(
-                matches!(cli.command, Some(Command::Kotlin(ref args)) if args.len() == line.len()),
+                matches!(cli.command, Some(Command::Line(ref args)) if args.len() == line.len()),
                 "{line:?}"
             );
         }
     }
 
-    /// The ID Rust's routes check reading leases against is the one the Kotlin child is given, and Kotlin's
-    /// `BootId` takes it as it is (16 to 128 of `A-Za-z0-9_-`) rather than making its own.
+    /// Each start has its own boot ID, which Kotlin's `BootId` would have taken as it is (16 to 128 of
+    /// `A-Za-z0-9_-`).
     #[test]
-    fn both_servers_share_one_boot_id() {
-        let mut api = Some(ApiConfig {
-            state: PathBuf::from("state"),
-            assets: PathBuf::from("assets"),
-            backups: PathBuf::from("state/backups"),
-            origins: Vec::new(),
-            identity: wordperch_accounts::identity::Environment::read(&|_| None, &[], "", "", 8785).unwrap(),
-            key_file: None,
-            kavita_url: None,
-            kavita_ca: None,
-            admit_readers: false,
-            catalog_syncs: true,
-            catalog_page_size: 30,
-            boot: String::new(),
-            push: wordperch_http::PushOptions::read(&|_| None, "").unwrap(),
-            push_round: std::time::Duration::from_secs(60),
-            automation: wordperch_http::AutomationOptions::read(&|_| None),
-            intelligence: wordperch_http::api::Intelligence::default(),
-            ai: wordperch_http::AiOptions::default(),
-            plugins: wordperch_http::api::Plugins::default(),
-        });
-        let boot = share_boot(&mut api).unwrap();
-        assert_eq!(api.unwrap().boot, boot);
+    fn every_start_has_its_own_boot_id() {
+        let config = |_: &str| None;
+        let boot = api_config(&config, 8785).unwrap().boot;
         assert!((16..=128).contains(&boot.len()));
         assert!(
             boot.bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
         );
-        assert_ne!(share_boot(&mut None).unwrap(), boot, "every start has its own");
-    }
-
-    /// Running Intelligence, the Kotlin child runs no model or agent, sweeps no AI task and refreshes no device code;
-    /// without it, or with every route Kotlin's, it keeps them. Names already set are kept once.
-    #[test]
-    fn kotlin_runs_no_intelligence_while_rust_does() {
-        let routes = "provider-sessions,catalog-sync-runs,sign-in-wall,originals,pdf-pages-runs,backup-runs,push,\
-                      automation-sends,catalog-sync,jobs,home-editions";
-        assert_eq!(kotlin_off("", true, false, false).as_deref(), Some(routes));
-        assert_eq!(
-            kotlin_off("", true, true, false),
-            Some(format!("{routes},ai-sweep,device-code,intelligence-runs"))
-        );
-        assert_eq!(
-            kotlin_off("jobs, intelligence-runs", true, true, false).as_deref(),
-            Some(
-                "jobs,intelligence-runs,provider-sessions,catalog-sync-runs,sign-in-wall,originals,pdf-pages-runs,\
-                 backup-runs,push,automation-sends,catalog-sync,home-editions,ai-sweep,device-code"
-            )
-        );
-        assert_eq!(kotlin_off("", false, false, false), None);
-        assert_eq!(kotlin_off("jobs", false, false, false).as_deref(), Some("jobs"));
-    }
-
-    /// Running plugins, the Kotlin child builds no plugin host and runs no automation round (D6: `automation-sends`
-    /// stays beside `automations`); with every route Kotlin's, it keeps both.
-    #[test]
-    fn kotlin_runs_no_plugin_while_rust_does() {
-        let routes = "provider-sessions,catalog-sync-runs,sign-in-wall,originals,pdf-pages-runs,backup-runs,push,\
-                      automation-sends,catalog-sync,jobs,home-editions";
-        assert_eq!(
-            kotlin_off("", true, false, true),
-            Some(format!("{routes},automations,plugins"))
-        );
-        assert_eq!(
-            kotlin_off("automations", true, false, true),
-            Some(format!("automations,{routes},plugins"))
-        );
-        assert_eq!(kotlin_off("", false, false, true), None);
-    }
-
-    /// The front door runs plugins unless `WORDPERCH_RUST_PLUGINS=off`, the rollback (M9 slice 10).
-    #[test]
-    fn plugins_are_rusts_unless_turned_off() {
-        let plugins = |value: Option<&str>| {
-            let var = |name: &str| {
-                (name == "WORDPERCH_RUST_PLUGINS")
-                    .then(|| value.map(str::to_owned))
-                    .flatten()
-            };
-            api_config(&var, 8785).map(|config| config.runs_plugins())
-        };
-        assert!(plugins(None).unwrap());
-        assert!(plugins(Some("on")).unwrap());
-        assert!(!plugins(Some("off")).unwrap());
-        assert!(plugins(Some("yes")).is_err());
+        assert_ne!(api_config(&config, 8785).unwrap().boot, boot);
     }
 
     #[test]

@@ -1,6 +1,5 @@
 //! A reader's own AI accounts (#268, M8 slice 6): which providers they may connect and how each stands, the
-//! provider's own sign-in, the QR handoff a TV makes and the same reader redeems, cancelling and signing out. Rust
-//! answers them only with `WORDPERCH_RUST_INTELLIGENCE=on`.
+//! provider's own sign-in, the QR handoff a TV makes and the same reader redeems, cancelling and signing out.
 //!
 //! Only stand-ins: the owner turns on readers' OpenRouter through OpenCode in Admin, and the key a reader gives is
 //! checked against `tests/integration/router.py`, never openrouter.ai. Claude and Codex aren't listed (they need the

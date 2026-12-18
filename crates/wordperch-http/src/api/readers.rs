@@ -100,13 +100,10 @@ struct Overview {
     health: Health,
 }
 
-/// `GET /admin/overview`. The plugins counted are the front door's; with plugins left to Kotlin, Kotlin answers.
+/// `GET /admin/overview`.
 async fn overview(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
-    if !api.config.runs_plugins() {
-        return Err(Stop::Forward);
-    }
-    let served = api.library_served().await.ok_or(Stop::Forward)?;
+    let served = api.library_served().await.ok_or(Stop::Unanswered)?;
     let counts = api
         .db(|store| store.read(|db| owner_readers::counts(db, now())))
         .await?;
@@ -428,10 +425,10 @@ async fn page(api: &Arc<Api>, id: String) -> Result<Response, Stop> {
 /// unreachable, or another account behind the key). Production builds no library beside the first, so no other
 /// library's sections are added.
 async fn kavita_libraries(api: &Arc<Api>, id: &str) -> Result<Option<Vec<Library>>, Stop> {
-    if !api.library_served().await.ok_or(Stop::Forward)? {
+    if !api.library_served().await.ok_or(Stop::Unanswered)? {
         return Ok(None);
     }
-    let aead = api.aead().ok_or(Stop::Forward)?;
+    let aead = api.aead().ok_or(Stop::Unanswered)?;
     let p = id.to_owned();
     let found = api
         .db(move |store| {
@@ -454,7 +451,7 @@ async fn kavita_libraries(api: &Arc<Api>, id: &str) -> Result<Option<Vec<Library
     let Some((connection, linked, base)) = found else {
         return Ok(None);
     };
-    let kavita = base.and_then(|b| api.kavita(&b)).ok_or(Stop::Forward)?;
+    let kavita = base.and_then(|b| api.kavita(&b)).ok_or(Stop::Unanswered)?;
     let upstream_id = linked.upstream_id.clone();
     let key = api
         .db(move |store| Ok(upstream::key(store, &aead, &linked, &connection, now())))

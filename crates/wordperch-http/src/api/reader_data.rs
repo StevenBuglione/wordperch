@@ -3,8 +3,7 @@
 //! `DELETE /me` deletes the reader's WordPerch profile and signs them out everywhere, and `POST /me/import` puts back
 //! an export's `wordperch.json`.
 //!
-//! Both deletes end the study work kept in memory first, as Kotlin's `clearStudyMemory` and its call to the front
-//! door's `/internal/forget-study` did: Kotlin's (hook `study`, while the child runs), then Rust's tickets and drafts
+//! Both deletes end the study work kept in memory first, as Kotlin's `clearStudyMemory` did: the tickets and drafts,
 //! with the unfinished `ai_operation` rows of the tickets that ended. Then the rows go in one transaction, once the
 //! reader is still signed in the same way. Nothing else of the reader's is held in memory: their AI tasks,
 //! conversations, voice sessions and plugin instances write through rows Kotlin's deletes took away too, as before.
@@ -23,7 +22,6 @@ use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
-use serde_json::json;
 use wordperch_accounts::Error;
 use wordperch_domain::kotlin;
 use wordperch_reading::forget;
@@ -70,14 +68,9 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     finish(call, private, result)
 }
 
-/// Ends the reader's study work in memory, about `book` or all of it: Kotlin's (hook `study`), then Rust's tickets
-/// and drafts, whose unfinished receipts go in a transaction of their own, as `/internal/forget-study` deletes them.
+/// Ends the reader's study work in memory, about `book` or all of it: the tickets and drafts, whose unfinished
+/// receipts go in a transaction of their own.
 async fn forget_study(api: &Arc<Api>, reader: &str, book: Option<&str>) -> Result<(), Stop> {
-    let mut scope = json!({ "scopes": ["study"], "reader": reader });
-    if let Some(book) = book {
-        scope["book"] = json!(book);
-    }
-    api.upstream.invalidate(&scope).await;
     let removed = api.study.forget(reader, book);
     let reader = reader.to_owned();
     api.db(move |store| store.write(|db| wordperch_intelligence::assistant::forget_operations(db, &reader, &removed)))
@@ -199,7 +192,7 @@ async fn visible(api: &Arc<Api>, reader: &Reader, books: &[String]) -> Result<Ha
             Ok(()) => {
                 visible.insert(book.clone());
             }
-            Err(Stop::Forward) => return Err(Stop::Forward),
+            Err(Stop::Unanswered) => return Err(Stop::Unanswered),
             Err(_) => {}
         }
     }
@@ -236,7 +229,7 @@ async fn editions(
             Some(found) => Some(found),
             None => match super::prepare::prepare(api, reader, &book, true).await {
                 Ok(copy) => Some((copy.edition_id, copy.source_sha256)),
-                Err(Stop::Forward) => return Err(Stop::Forward),
+                Err(Stop::Unanswered) => return Err(Stop::Unanswered),
                 Err(_) => None,
             },
         };

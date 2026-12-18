@@ -469,9 +469,6 @@ pub(crate) fn spawn_rounds(api: &Arc<Api>) {
 /// One round (Kotlin's `ProviderSessions.round`): ends sign-ins the provider hasn't confirmed in time, then asks the
 /// provider about up to 50 that are due a check.
 async fn round(api: &Arc<Api>) -> wordperch_accounts::Result<()> {
-    if !*api.upstream.ready_signal().borrow() {
-        return Ok(());
-    }
     let Ok(key) = api.installation_key().await else {
         return Ok(());
     };

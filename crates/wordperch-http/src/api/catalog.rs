@@ -383,14 +383,11 @@ async fn reach(
     Ok((listed, account.can_download && download, account.age_limit))
 }
 
-/// `Catalog.refresh` while the front door runs the syncs: queues the reader's sync unless the last finished within
+/// `Catalog.refresh`: queues the reader's sync unless the last finished within
 /// fifteen minutes or failed within two (a cancelled one waits as long as a finished one), or one is already waiting.
 /// The first request after the library opens syncs at once if any series was read in an older way. The sync finds
 /// the reader's key, libraries and age limit itself, as it does after a restart.
 async fn refresh(api: &Arc<Api>, connection: &str, principal: &str) -> Result<(), Stop> {
-    if !api.config.catalog_syncs {
-        return Ok(());
-    }
     let first = format_checked(api, connection, principal);
     let (c, p) = (connection.to_owned(), principal.to_owned());
     let id = wordperch_accounts::uuid()?;
@@ -499,10 +496,10 @@ async fn my_keys(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
                 libraries.sort_by_cached_key(|l| l.name.to_lowercase());
                 libraries
             }
-            Err(Stop::Forward) => return Err(Stop::Forward),
+            Err(Stop::Unanswered) => return Err(Stop::Unanswered),
             Err(_) => Vec::new(),
         },
-        Err(Stop::Forward) => return Err(Stop::Forward),
+        Err(Stop::Unanswered) => return Err(Stop::Unanswered),
         Err(_) => Vec::new(),
     };
     let mut list = api

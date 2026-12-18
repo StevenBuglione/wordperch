@@ -1,5 +1,5 @@
 //! Whether this server serves the library readers sign in to: Kotlin's `LibrarySetup.active != null`, decided by
-//! Rust's own rule (M10 slice 4) instead of asking the Kotlin child's `GET /capabilities`.
+//! Rust's own rule (M10 slice 4).
 //!
 //! Kotlin opens the first library at start (`LibrarySetup.load`), when the owner connects one (`configure`), when a
 //! replacement is activated (`replace`) and when the libraries are reloaded (`reload`). Each time it needs the same
@@ -85,7 +85,6 @@ mod tests {
 
     use super::*;
     use crate::api::{ApiConfig, Startup};
-    use crate::proxy::Upstream;
 
     fn migrated(state: &Path) -> rusqlite::Connection {
         let db = rusqlite::Connection::open(state.join(wordperch_store::DATABASE_FILE)).unwrap();
@@ -122,7 +121,6 @@ mod tests {
             kavita_url: kavita_url.map(str::to_owned),
             kavita_ca: None,
             admit_readers: false,
-            catalog_syncs: true,
             catalog_page_size: 30,
             boot: "b".repeat(16),
             push: crate::PushOptions::read(&|_| None, "").unwrap(),
@@ -132,8 +130,7 @@ mod tests {
             ai: crate::AiOptions::default(),
             plugins: crate::api::Plugins::default(),
         };
-        let (_ready, waiting) = tokio::sync::watch::channel(false);
-        Api::new(config, String::new(), Upstream::new(9, waiting), Startup::default())
+        Api::new(config, String::new(), Startup::default())
     }
 
     fn sources(db: &rusqlite::Connection) -> Vec<String> {

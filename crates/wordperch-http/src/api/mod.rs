@@ -1,15 +1,14 @@
-//! The `/api/v2` routes Rust answers, moved from Kotlin one group at a time.
+//! The `/api/v2` routes, OPDS and `/mcp`, moved from Kotlin one group at a time.
 //!
-//! [`Api::serve`] takes a request only when it matches a route that has moved, by method and path. A script's API
-//! key in `Authorization` is checked, refused and logged first, as Kotlin's `enforceApiKeys` does before any route
+//! [`Api::serve`] takes a request when it matches a route by method and path. A script's API key in
+//! `Authorization` is checked, refused and logged first, as Kotlin's `enforceApiKeys` does before any route
 //! ([`script_keys`]); a key the route allows goes on with the request, and any other `Authorization` is left alone.
 //! The exceptions are OPDS under `{base}/opds` ([`opds`]), where only a single `Basic` header (a reading-app
-//! password) is taken, and `{base}/mcp` ([`mcp`]), where only a single `Bearer` agent or chat-turn token is: Rust
-//! checks them as Kotlin does, and gives any other `Authorization` there to Kotlin. Anything else is returned to the
-//! caller, which passes it to Kotlin unchanged. A handler may also give a request back when it meets a case Rust
-//! doesn't handle yet.
+//! password) is taken, and `{base}/mcp` ([`mcp`]), where only a single `Bearer` agent or chat-turn token is. A
+//! request no route takes goes to [`Api::fallback`], which answers as Kotlin's routing did without a route, and a
+//! case a handler leaves unanswered gets Ktor's bare 500 there.
 
-// A request given back for Kotlin is moved once, so its size in `Err` costs nothing worth boxing.
+// A request given back unanswered is moved once, so its size in `Err` costs nothing worth boxing.
 #![allow(clippy::result_large_err)]
 
 mod account;
@@ -40,7 +39,6 @@ mod keys;
 mod library_setup;
 mod limit;
 pub(crate) use fallback::{Respelled, decoded as decoded_segment};
-pub(crate) use limit::{Counted, recount};
 mod lists;
 mod mcp;
 mod metadata;
@@ -79,8 +77,6 @@ use axum::http::Method;
 use axum::response::Response;
 use wordperch_store::Store;
 
-use crate::proxy::Upstream;
-
 /// What the account routes need from the installation.
 #[derive(Debug)]
 pub struct ApiConfig {
@@ -95,7 +91,7 @@ pub struct ApiConfig {
     pub origins: Vec<String>,
     /// What the environment says about sign-in: its identity provider, if any, and the callback address.
     pub identity: wordperch_accounts::identity::Environment,
-    /// `WORDPERCH_KEY_FILE`: the installation key, read once Kotlin serves a library.
+    /// `WORDPERCH_KEY_FILE`: the installation key, read once the server serves a library.
     pub key_file: Option<PathBuf>,
     /// `WORDPERCH_KAVITA_URL`: the first library when the database has none yet (Kotlin `LibrarySetup.initialOrigin`).
     pub kavita_url: Option<String>,
@@ -103,16 +99,11 @@ pub struct ApiConfig {
     pub kavita_ca: Option<PathBuf>,
     /// `WORDPERCH_ALLOW_READER_ADMISSION=true`: any Kavita account may join without an invitation.
     pub admit_readers: bool,
-    /// Whether readers' requests queue their catalogue syncs: unless `WORDPERCH_KOTLIN_OFF` names `catalog-sync`
-    /// (Kotlin's `Catalog.syncs`).
-    pub catalog_syncs: bool,
     /// `WORDPERCH_CATALOG_PAGE_SIZE`, 1 to 100, else 30: how many series a page of the live listing asks Kavita for
     /// before a reader's first sync (Kotlin `Library.pageSize`).
     pub catalog_page_size: u32,
-    /// The boot ID the front door gave the Kotlin child as `WORDPERCH_BOOT_ID` (Kotlin `BootId.current`). Reading
-    /// leases (an evidence writer's, a shared session's) are live only under the boot they were written in, so both
-    /// servers check them against this one ID: a lease either takes holds for the other, and none survives a restart
-    /// of the front door.
+    /// This start's boot ID (Kotlin `BootId.current`). Reading leases (an evidence writer's, a shared session's) are
+    /// live only under the boot they were written in, so none survives a restart.
     pub boot: String,
     /// How the server delivers push (`WORDPERCH_PUSH_*`), and how often the push round runs: every minute, or
     /// `WORDPERCH_PUSH_ROUND_SECONDS` in tests.
@@ -122,50 +113,29 @@ pub struct ApiConfig {
     pub automation: wordperch_notify::automations::Options,
     /// The AI providers the environment lists and OpenRouter's API (`WORDPERCH_AI_PROVIDERS`, M8 slice 2).
     pub ai: wordperch_intelligence::settings::AiOptions,
-    /// Whether Rust answers Intelligence's model routes, and what it leaves to Kotlin.
+    /// What the environment says about Intelligence.
     pub intelligence: Intelligence,
-    /// Whether the front door runs plugins, and where they are (M9).
+    /// Where the WebAssembly plugins are (M9).
     pub plugins: Plugins,
 }
 
-impl ApiConfig {
-    /// Whether the front door runs Intelligence: `WORDPERCH_RUST_INTELLIGENCE` on (the default since S9). The Kotlin
-    /// child then runs no model or agent (`intelligence-runs`). Local models are retired (#271, M10 S5h).
-    pub fn runs_intelligence(&self) -> bool {
-        self.intelligence.rust
-    }
-
-    /// Whether the front door runs the WebAssembly plugin host and delivers readers' automations to its hooks
-    /// (`WORDPERCH_RUST_PLUGINS`). The Kotlin child then runs no plugin and no automation round.
-    pub fn runs_plugins(&self) -> bool {
-        self.plugins.rust
-    }
-}
-
-/// The plugin host's switch and folder (M9).
+/// The plugin host's folder (M9).
 #[derive(Debug, Clone, Default)]
 pub struct Plugins {
-    /// `WORDPERCH_RUST_PLUGINS`: on (the default since the cut-over, M9 slice 10) the front door builds the
-    /// WebAssembly plugin host, answers every plugin route and sends readers' automations to its hooks; `off`, the
-    /// rollback, leaves plugins, their JARs and their hooks to Kotlin.
-    pub rust: bool,
     /// `WORDPERCH_PLUGINS_DIR`, else `plugins` in the state folder, as Kotlin reads it.
     pub folder: PathBuf,
 }
 
-/// Intelligence's switches (M8).
+/// Intelligence's settings (M8).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Intelligence {
-    /// `WORDPERCH_RUST_INTELLIGENCE`: on (the default since S9) Rust answers Intelligence's routes and runs every
-    /// model and agent; `off` leaves them all to Kotlin, the rollback.
-    pub rust: bool,
-    /// `WORDPERCH_AI_PROVIDERS` names a provider: readers may have AI accounts, whose routes stay Kotlin's (S6).
+    /// `WORDPERCH_AI_PROVIDERS` names a provider: readers may have AI accounts.
     pub ai_providers: bool,
-    /// `WORDPERCH_MODEL_COMPARISON=true`: readers may compare two models' study answers, which Kotlin alone runs.
+    /// `WORDPERCH_MODEL_COMPARISON=true`: readers may compare two models' study answers.
     pub comparisons: bool,
 }
 
-/// What the front door did for Intelligence before its Kotlin child started (S9).
+/// What the server did for Intelligence before it started serving (S9).
 #[derive(Debug, Default)]
 pub struct Startup {
     /// The AI tasks the last start left queued or running were marked failed here (`server_restarted`).
@@ -175,15 +145,12 @@ pub struct Startup {
 }
 
 impl Startup {
-    /// Runs before the Kotlin child starts, and only when the front door runs Intelligence: the AI task sweep, then
-    /// the agent host with its container sweep (`AgentRuntime::sweep`), which then starts the image updates and the
-    /// proxies' supervision as Kotlin's did. Otherwise it does nothing.
-    pub async fn before_kotlin(config: &ApiConfig) -> Self {
-        if !config.runs_intelligence() {
-            return Self::default();
-        }
+    /// Runs once the database is migrated and before the server listens: the AI task sweep, then the agent host with
+    /// its container sweep (`AgentRuntime::sweep`), which then starts the image updates and the proxies' supervision
+    /// as Kotlin's did.
+    pub async fn before_serving(config: &ApiConfig) -> Self {
         let ai_swept = ai::sweep_before_start(&config.state);
-        let agent_host = agents::before_kotlin(&config.state).await;
+        let agent_host = agents::before_serving(&config.state).await;
         Self { ai_swept, agent_host }
     }
 }
@@ -196,7 +163,6 @@ pub struct Api {
     /// Kotlin's routing tree under `base`, for a request no route here takes ([`fallback`]).
     routes: fallback::Tree,
     store: OnceLock<Arc<Store>>,
-    upstream: Upstream,
     /// `display-pairing`: 180 requests a minute for the whole installation.
     pairing: limit::Bucket,
     /// `reader-sign-in`: 15 Kavita sign-ins a minute for the whole installation.
@@ -219,7 +185,7 @@ pub struct Api {
     /// Kotlin's `LibrarySetup.lock`: one change to the libraries at a time.
     library_setup: tokio::sync::Mutex<()>,
     /// Kotlin's `Catalog.formatChecked`: the readers, by `connection/principal`, whose first request since the
-    /// library was opened has checked for series read in an older way. Forgotten when the Kotlin child restarts.
+    /// server started has checked for series read in an older way.
     format_checked: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
     /// Kotlin's `accessWritten`: when this process last confirmed each reader's offline access to a book, by
     /// `principal\nwork` (S9).
@@ -231,10 +197,10 @@ pub struct Api {
     prepare: prepare::State,
     /// The reader's AI tasks and conversations, on the shared store once first needed (M8 slice 7a).
     threads: OnceLock<Arc<wordperch_intelligence::threads::Threads>>,
-    /// The start-up AI task sweep couldn't run before Kotlin (an interrupted upgrade, a failure): it runs when the
-    /// task store is first made, before any task of this process exists. Kotlin never sweeps under `intelligence-runs`.
+    /// The start-up AI task sweep couldn't run before serving (a failure): it runs when the task store is first
+    /// made, before any task of this process exists.
     sweep_pending: bool,
-    /// The agent host, built at start once Intelligence is Rust's (M8 slice 5).
+    /// The agent host, built at start (M8 slice 5).
     agent_host: agents::Agents,
     /// Readers' own AI accounts, their sign-ins and handoffs (M8 slice 6).
     ai_accounts: ai_accounts::Held,
@@ -242,7 +208,7 @@ pub struct Api {
     open_router: ai::OpenRouterModels,
     /// Study's prepared tickets and drafts in this process (M8 slice 7b).
     study: study_ops::State,
-    /// The WebAssembly plugin host, while the front door runs plugins (M9).
+    /// The WebAssembly plugin host (M9).
     plugins: plugins::Held,
     /// The job queue's start: runners claim nothing before it put back what the last process left running.
     queue: jobs::Queue,
@@ -359,8 +325,7 @@ fn pages(method: &Method, local: &str) -> Option<Route> {
         .or_else(|| detail::route(method, local).map(Route::BookPage))
 }
 
-/// Intelligence's routes Rust answers once it runs Intelligence: tasks and conversations, readers' accounts, Talk,
-/// Ask, then Study and the model settings.
+/// Intelligence's routes: tasks and conversations, readers' accounts, Talk, Ask, then Study and the model settings.
 fn intelligence(method: &Method, local: &str) -> Option<Route> {
     ai::route(method, local)
         .map(Route::Ai)
@@ -382,28 +347,14 @@ fn segment(raw: &str) -> Option<String> {
 }
 
 impl Api {
-    pub(crate) fn new(config: ApiConfig, base: String, upstream: Upstream, startup: Startup) -> Self {
+    pub(crate) fn new(config: ApiConfig, base: String, startup: Startup) -> Self {
         let config_assets = config.assets.clone();
-        let sweep_pending = config.runs_intelligence() && !startup.ai_swept;
-        let mut ready = upstream.ready_signal();
-        let format_checked = Arc::new(std::sync::Mutex::new(std::collections::HashSet::new()));
-        let checked = format_checked.clone();
-        tokio::spawn(async move {
-            while ready.changed().await.is_ok() {
-                if !*ready.borrow_and_update() {
-                    checked
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .clear();
-                }
-            }
-        });
+        let sweep_pending = !startup.ai_swept;
         Self {
             config,
             routes: fallback::Tree::new(&base),
             base,
             store: OnceLock::new(),
-            upstream,
             served: AtomicBool::new(false),
             pairing: limit::Bucket::new(180, 60),
             sign_in: limit::Bucket::new(15, 60),
@@ -415,7 +366,7 @@ impl Api {
             identity: sign_in::Identity::default(),
             exports: export::Tickets::default(),
             library_setup: tokio::sync::Mutex::new(()),
-            format_checked,
+            format_checked: Arc::default(),
             access_written: std::sync::Mutex::default(),
             live_writers: std::sync::Mutex::default(),
             prepare: prepare::State::new(config_assets),
@@ -456,7 +407,7 @@ impl Api {
     }
 
     /// Starts the background work that comes with the routes: the identity-provider round, the job queue with its
-    /// runners (catalogue syncs, pages, backups; Kotlin's queue is off), and the other rounds.
+    /// runners (catalogue syncs, pages, backups), the minute sweep and the other rounds.
     pub(crate) fn start(self: &Arc<Self>) {
         oidc::spawn_rounds(self);
         catalog_sync::spawn(self);
@@ -470,15 +421,9 @@ impl Api {
         home::spawn(self);
     }
 
-    /// The loopback router for Kotlin's calls to the front door (`/internal/prepare`), with the secret they carry.
-    pub(crate) fn internal(self: &Arc<Self>) -> Option<axum::Router> {
-        let secret = self.upstream.internal_secret()?;
-        Some(prepare::internal::router(self.clone(), secret.to_owned()))
-    }
-
-    /// Whether `request` names a route Rust has taken over that it may answer ([`admits`]), or one whose script key
-    /// Rust checks first. `/mcp` is always looked at, to count it in the `agents` bucket. A path with a malformed
-    /// escape is Kotlin's, which refuses it before routing.
+    /// Whether `request` names a route here that may answer it ([`admits`]), or one whose script key is checked
+    /// first. `/mcp` is always looked at, to count it in the `agents` bucket. A path with a malformed escape is the
+    /// fallback's, which refuses it as Ktor did before routing.
     pub(crate) fn owns(&self, request: &Request) -> bool {
         !support::malformed_escape(request.uri().path())
             && self.route(request.method(), request.uri().path()).is_some_and(|route| {
@@ -528,7 +473,7 @@ impl Api {
         Ok((request, key))
     }
 
-    /// Answers `request` if it names a route Rust has taken over, or gives it back for Kotlin.
+    /// Answers `request` if it names a route here, or gives it back unanswered for [`Api::fallback`].
     #[allow(clippy::too_many_lines, reason = "the route table: one arm per route")]
     pub(crate) async fn serve(self: &Arc<Self>, request: Request) -> Result<Response, Request> {
         let Some(route) = self.route(request.method(), request.uri().path()) else {
@@ -559,10 +504,6 @@ impl Api {
             Some(limit::Spend::Refused(reply)) => return Ok(script_keys::logged(self, key, reply)),
             None => None,
         };
-        if let (Route::Mcp(_) | Route::StudyOps(_), Some(headers)) = (&route, &bucket) {
-            // Kept for a request handed on to Kotlin (`recount`).
-            request.extensions_mut().insert(limit::Counted(headers.clone()));
-        }
         let reply = match route {
             Route::SetupStatus => setup::status(self).await,
             Route::SetupClaim => Ok(setup::claim(self, request).await),
@@ -637,11 +578,8 @@ impl Api {
         })
     }
 
-    /// A plugin route, while the front door runs plugins (M9 slice 6).
-    fn plugin_route(&self, method: &Method, local: &str) -> Option<Route> {
-        if !self.config.runs_plugins() {
-            return None;
-        }
+    /// A plugin route (M9 slice 6).
+    fn plugin_route(method: &Method, local: &str) -> Option<Route> {
         plugins::route(method, local).map(Route::Plugins)
     }
 
@@ -656,7 +594,7 @@ impl Api {
         }
         let local = local.strip_prefix("/api/v2/")?;
         Some(match (method, local) {
-            (method, local) if self.plugin_route(method, local).is_some() => self.plugin_route(method, local)?,
+            (method, local) if Self::plugin_route(method, local).is_some() => Self::plugin_route(method, local)?,
             (&Method::GET, "setup/status") => Route::SetupStatus,
             (&Method::POST, "setup/claim") => Route::SetupClaim,
             (&Method::GET, "me") => Route::Me,
@@ -712,7 +650,7 @@ impl Api {
             }
             (method, local) if local.starts_with("me/push/") => Route::Push(push::route(method, local)?),
             (method, local) if local.starts_with("me/automations") => {
-                Route::Automations(automations::route(method, local, self.config.runs_plugins())?)
+                Route::Automations(automations::route(method, local)?)
             }
             (method, local) if readers::route(method, local).is_some() => {
                 Route::Readers(readers::route(method, local)?)
@@ -722,7 +660,7 @@ impl Api {
             }
             (method, local) if local.starts_with("admin/agent-runtime") => Route::Agents(agents::route(method, local)?),
             (method, local) if study::route(method, local).is_some() => Route::Study(study::route(method, local)?),
-            (method, local) if self.intelligent(method, local).is_some() => self.intelligent(method, local)?,
+            (method, local) if intelligence(method, local).is_some() => intelligence(method, local)?,
             (method, local) if assistant::route(method, local).is_some() => {
                 Route::Assistant(assistant::route(method, local)?)
             }
@@ -753,23 +691,9 @@ impl Api {
         })
     }
 
-    /// An Intelligence route Rust answers now: any once Intelligence is Rust's, and a study ticket's state and cancel
-    /// always, to count them in the pairing bucket they share with pairings in Kotlin (Rust hands them on while
-    /// Intelligence is Kotlin's).
-    fn intelligent(&self, method: &Method, local: &str) -> Option<Route> {
-        let route = intelligence(method, local)?;
-        let counted = matches!(&route, Route::StudyOps(r) if r.paired());
-        (self.config.intelligence.rust || counted).then_some(route)
-    }
-
-    /// Fences the study work of the reader session `token`, Rust's and Kotlin's, as Kotlin's own sign-out does.
-    async fn invalidate_study(&self, reader: &str, token: &str) {
-        use base64::Engine as _;
+    /// Fences the study work of the reader session `token`, as Kotlin's own sign-out does.
+    fn invalidate_study(&self, reader: &str, token: &str) {
         self.study.forget_session(reader, token);
-        let session = base64::engine::general_purpose::STANDARD.encode(wordperch_crypto::tokens::verifier(token));
-        self.upstream
-            .invalidate(&serde_json::json!({ "scopes": ["study"], "reader": reader, "session": session }))
-            .await;
     }
 
     /// The cookie path Kotlin sets: the base path, or `/`.
@@ -781,9 +705,8 @@ impl Api {
         origin.is_some_and(|origin| self.config.origins.iter().any(|o| o == origin))
     }
 
-    /// The shared database, opened on first use. The `wordperch` binary migrated it before it started serving
-    /// (`wordperch_store::migrate`, M10 slice S1), and requests reach here only after the Kotlin child, whose Flyway
-    /// validated it, answered its first health check.
+    /// The database, opened on first use. The `wordperch` binary migrated it before it started serving
+    /// (`wordperch_store::migrate`, M10 slice S1).
     fn store(&self) -> Result<Arc<Store>, wordperch_accounts::Error> {
         if let Some(store) = self.store.get() {
             return Ok(store.clone());
@@ -829,9 +752,8 @@ impl Api {
         })
     }
 
-    /// Whether this server serves the library readers sign in to ([`served`]). Always answered: the `None` that once
-    /// meant Kotlin couldn't be asked goes with the Kotlin child (M10 slice 8); new code calls
-    /// [`Api::serves_library`].
+    /// Whether this server serves the library readers sign in to ([`served`]). Always `Some`: the `None` once meant
+    /// the Kotlin child couldn't be asked (gone in M10 slice S8); new code calls [`Api::serves_library`].
     async fn library_served(&self) -> Option<bool> {
         Some(self.serves_library().await)
     }

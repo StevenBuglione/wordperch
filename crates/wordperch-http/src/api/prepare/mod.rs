@@ -9,14 +9,10 @@
 //! behind the reader's back at most every ten seconds (S12). While Kavita can't be reached, a book the reader opened
 //! before opens from the copy kept for it. After an open the next book in the series is prepared ahead
 //! ([`prefetch`]), and the kept originals are held within the owner's cap ([`evict`], S13).
-//!
-//! Once the front door answers the reading routes, Kotlin prepares nothing: its `originals` switch sends every
-//! `prepareForGrant` here through `/internal/prepare` ([`internal`]).
 
 pub(super) mod access;
 mod files;
 mod format;
-pub(in crate::api) mod internal;
 mod pages;
 mod ranges;
 pub(super) mod routes;
@@ -684,15 +680,15 @@ pub(in crate::api) async fn evict(api: &Arc<Api>, keep: Option<&str>) {
     }
 }
 
-/// Starts what comes with preparing: the `pdf_pages` runner, and once Kotlin serves a library, an eviction that gives
-/// originals kept before the cap a row (Kotlin's `Library` does this at start unless its `originals` switch is set).
+/// Starts what comes with preparing: the `pdf_pages` runner, and once the server serves a library, an eviction that
+/// gives originals kept before the cap a row (as Kotlin's `Library` did at start).
 pub(in crate::api) fn start(api: &Arc<Api>) {
     pages::spawn(api);
     let api = api.clone();
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(Duration::from_secs(1)).await;
-            if *api.upstream.ready_signal().borrow() && api.serves_library().await {
+            if api.serves_library().await {
                 evict(&api, None).await;
                 return;
             }

@@ -17,7 +17,6 @@ use axum::http::request::Parts;
 use axum::http::{StatusCode, header};
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use wordperch_accounts::{Error, household};
 use wordperch_domain::kotlin;
 use wordperch_kavita::Kavita;
@@ -165,10 +164,9 @@ async fn administrator(kavita: &Kavita, key: &str) -> Result<(String, String), S
     Ok((id, installation.version))
 }
 
-/// Asks Kotlin to serve the libraries as the database now lists them, as its own setup does.
-async fn rebuild(api: &Api) -> bool {
+/// After the libraries change: Home builds from the database's list again.
+fn rebuild(api: &Api) {
     api.home.libraries_changed();
-    api.upstream.invalidate(&json!({ "scopes": ["library"] })).await
 }
 
 /// `POST /admin/library`: checks the owner's key with Kavita, makes the address the first library (or records its
@@ -198,7 +196,7 @@ async fn connect(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     api.db(move |store| store.write(|tx| source::connect(tx, existing.as_deref(), &base, install_id.as_deref())))
         .await?;
     if !served {
-        rebuild(api).await;
+        rebuild(api);
     }
     let found = household::Found {
         libraries: found.libraries,
@@ -277,6 +275,6 @@ async fn activate(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     let generation = api
         .db(move |store| store.write(|tx| source::activate(tx, &token, &id, wordperch_accounts::now())))
         .await?;
-    rebuild(api).await;
+    rebuild(api);
     Ok(ok(&Activated { generation }))
 }

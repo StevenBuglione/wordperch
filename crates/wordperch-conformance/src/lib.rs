@@ -133,8 +133,8 @@ pub struct Server {
     /// The folder this server writes readers' Markdown automations under (`WORDPERCH_AUTOMATION_EXPORT_DIR`).
     #[serde(default)]
     pub exports: Option<PathBuf>,
-    /// Which plugin package this server installs (#269): `wasm` where the front door runs plugins
-    /// (unless `WORDPERCH_RUST_PLUGINS=off`), `jar` where Kotlin does. Unset, it follows [`Server::kind`].
+    /// Which plugin package this server installs (#269): `wasm` for the Rust server, `jar` for the archived Kotlin
+    /// one. Unset, it follows [`Server::kind`].
     #[serde(default)]
     pub plugins: Option<String>,
 }

@@ -410,7 +410,7 @@ pub(in crate::api) fn spawn(api: &Arc<Api>) {
         api.queue.started().await;
         loop {
             tokio::time::sleep(Duration::from_secs(1)).await;
-            if !*api.upstream.ready_signal().borrow() || !api.serves_library().await {
+            if !api.serves_library().await {
                 continue;
             }
             let waiting = api.db(move |store| store.read(|db| Ok(wordperch_jobs::waiting(db, share)?)));

@@ -84,7 +84,7 @@ async fn run(api: &Arc<Api>, access: &AgentAccess, call: &Call) -> Result<String
         "add_bookmark" => bookmark(api, access, &args).await?,
         "get_book" => to_json(&agent_book(api, access, &args).await?)?,
         "get_reading_position" => to_json(&agent_book(api, access, &args).await?.position())?,
-        _ => return Err(Fail::Stop(Stop::Forward)),
+        _ => return Err(Fail::Stop(Stop::Unanswered)),
     };
     Ok(rpc::result(&structured))
 }

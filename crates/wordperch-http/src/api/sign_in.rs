@@ -88,10 +88,9 @@ impl Api {
         client
     }
 
-    /// After a change to the owner's settings: a new relying party here, and Kotlin drops the provider it built.
-    async fn identity_changed(&self) {
+    /// After a change to the owner's settings: a new relying party here.
+    fn identity_changed(&self) {
         self.identity.generation.fetch_add(1, Ordering::AcqRel);
-        self.upstream.invalidate(&json!({ "scopes": ["identity"] })).await;
     }
 
     /// Kotlin's `principalOf` on the reader cookie: the reader it signs in (renewing the session as a read does,
@@ -318,7 +317,7 @@ pub(super) async fn save(api: &Arc<Api>, request: Request) -> Result<Response, R
     if let Err(e) = saved {
         return Ok(failure(&e));
     }
-    api.identity_changed().await;
+    api.identity_changed();
     Ok(setup(api, key).await)
 }
 
@@ -339,7 +338,7 @@ pub(super) async fn remove(api: &Arc<Api>, request: Request) -> Result<Response,
         Ok(Err(reason)) => return Ok(error(StatusCode::CONFLICT, reason)),
         Err(e) => return Ok(failure(&e)),
     }
-    api.identity_changed().await;
+    api.identity_changed();
     Ok(setup(api, key).await)
 }
 
@@ -367,7 +366,7 @@ pub(super) async fn password(api: &Arc<Api>, request: Request) -> Result<Respons
         Ok(Err(reason)) => return Ok(error(StatusCode::CONFLICT, reason)),
         Err(e) => return Ok(failure(&e)),
     }
-    api.identity_changed().await;
+    api.identity_changed();
     Ok(setup(api, key).await)
 }
 
@@ -393,6 +392,6 @@ pub(super) async fn groups(api: &Arc<Api>, request: Request) -> Result<Response,
     if let Err(e) = replaced {
         return Ok(failure(&e));
     }
-    api.identity_changed().await;
+    api.identity_changed();
     Ok(setup(api, key).await)
 }

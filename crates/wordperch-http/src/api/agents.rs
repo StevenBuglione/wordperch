@@ -2,9 +2,8 @@
 //! program's readiness, images, runs and egress proxy, the manual update and the rollback to the image kept from the
 //! last update.
 //!
-//! Rust's whenever the front door runs Intelligence (`WORDPERCH_RUST_INTELLIGENCE`, on by default since S9); with it
-//! `off`, Kotlin answers. Rust builds its agent host when the server starts, before the
-//! Kotlin child, from the rootless engine found then, as Kotlin did.
+//! The server builds its agent host when it starts, before it listens, from the rootless engine found then, as Kotlin
+//! did.
 
 use std::sync::{Arc, LazyLock};
 
@@ -15,7 +14,7 @@ use serde_json::json;
 use wordperch_agents::host::{AgentHost, Env};
 
 use super::Api;
-use super::account::{Call, Private, Stop, finish, ok, owner};
+use super::account::{Call, Private, finish, ok, owner};
 use super::support::{error, private, private_json};
 
 #[allow(clippy::expect_used, reason = "fixed pattern")]
@@ -42,20 +41,17 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-/// The agent host this server builds once, at start. Until Intelligence is Rust's, nothing is built.
+/// The agent host this server builds once, at start.
 #[derive(Debug, Default)]
 pub(super) struct Agents(tokio::sync::OnceCell<Arc<AgentHost>>);
 
 impl Agents {
-    /// With the host the front door built before its Kotlin child started ([`before_kotlin`]), if it did.
+    /// With the host the server built before it started serving ([`before_serving`]), if it did.
     pub(super) fn preset(host: Option<Arc<AgentHost>>) -> Self {
         Self(tokio::sync::OnceCell::new_with(host))
     }
 
     pub(super) async fn host(&self, api: &Api) -> Option<Arc<AgentHost>> {
-        if !runs_here(api) {
-            return None;
-        }
         let host = self.0.get_or_try_init(|| build(&api.config.state, false)).await;
         match host {
             Ok(host) => Some(Arc::clone(host)),
@@ -80,10 +76,10 @@ async fn build(state: &std::path::Path, sweep: bool) -> Result<Arc<AgentHost>, S
     host.map(Arc::new)
 }
 
-/// The agent host, built before the Kotlin child starts with `intelligence-runs` (S9): no other process runs agents
-/// then, so the containers the last start left are removed first (S5's order). `None` if its settings are refused;
-/// the routes then try again when asked, without a sweep.
-pub(super) async fn before_kotlin(state: &std::path::Path) -> Option<Arc<AgentHost>> {
+/// The agent host, built before the server starts serving: no other process runs agents then, so the containers the
+/// last start left are removed first (S5's order). `None` if its settings are refused; the routes then try again when
+/// asked, without a sweep.
+pub(super) async fn before_serving(state: &std::path::Path) -> Option<Arc<AgentHost>> {
     match build(state, true).await {
         Ok(host) => Some(host),
         Err(problem) => {
@@ -93,17 +89,9 @@ pub(super) async fn before_kotlin(state: &std::path::Path) -> Option<Arc<AgentHo
     }
 }
 
-/// Whether Rust answers Intelligence: switched on.
-fn runs_here(api: &Api) -> bool {
-    api.config.runs_intelligence()
-}
-
-/// Builds the agent host when the server starts, so the engine is found then, as Kotlin finds it, unless the front
-/// door already built it before its Kotlin child ([`before_kotlin`]).
+/// Builds the agent host when the server starts, so the engine is found then, as Kotlin finds it, unless it was
+/// already built before serving ([`before_serving`]).
 pub(super) fn start(api: &Arc<Api>) {
-    if !runs_here(api) {
-        return;
-    }
     let api = Arc::clone(api);
     tokio::spawn(async move {
         let _ = api.agent_host.host(&api).await;
@@ -121,7 +109,6 @@ pub(super) async fn serve(
     let result = async {
         let host = match api.agent_host.host(api).await {
             Some(host) => host,
-            None if !runs_here(api) => return Err(Stop::Forward),
             None => unavailable(),
         };
         owner(api, &call.parts).await?;

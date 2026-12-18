@@ -132,9 +132,9 @@ fn prepare(cx: &Context<'_>) -> anyhow::Result<Reply> {
     )
 }
 
-/// Whether this server's own routes answer: the front door with its routes on.
+/// Whether this is the Rust server.
 fn front_door(cx: &Context<'_>) -> bool {
-    cx.server.kind == "rust" && std::env::var("WORDPERCH_RUST_ROUTES").map_or(true, |v| v != "off")
+    cx.server.kind == "rust"
 }
 
 fn refusals(cx: &Context<'_>) -> anyhow::Result<()> {

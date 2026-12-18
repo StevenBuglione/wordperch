@@ -69,7 +69,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
 async fn registered(api: &Api) -> Registered {
     Registered {
         library: api.serves_library().await,
-        catalog_syncs: api.config.catalog_syncs,
+        catalog_syncs: true,
     }
 }
 
@@ -181,8 +181,6 @@ pub(super) fn spawn(api: &Arc<Api>) {
             kind: backup::KIND,
             prefix: "",
         };
-        let mut ready = api.upstream.ready_signal();
-        let _ = ready.wait_for(|ready| *ready).await;
         let mut pruned: Option<Instant> = None;
         loop {
             if !*api.queue.started.borrow() {
@@ -205,7 +203,7 @@ pub(super) fn spawn(api: &Arc<Api>) {
                     .await;
                 pruned = Some(Instant::now());
             }
-            if *api.queue.started.borrow() && *api.upstream.ready_signal().borrow() {
+            if *api.queue.started.borrow() {
                 run_waiting_backup(&api, share).await;
             }
             let _ = tokio::time::timeout(Duration::from_secs(1), WAKE.notified()).await;

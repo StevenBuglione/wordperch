@@ -127,9 +127,6 @@ fn field_route(method: &Method, local: &str) -> Option<Route> {
 
 /// Answers a metadata route, or gives the request back for Kotlin.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
-    if matches!(route, Route::NewBatch | Route::NewSchedule) && kotlin_providers(api) {
-        return Err(request);
-    }
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let result = match route {
@@ -144,11 +141,6 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         route => reader_route(api, &mut call, route).await,
     };
     finish(call, Private::Before, result)
-}
-
-/// Whether Kotlin's registry may hold a reading provider: the plugins it runs when the front door doesn't.
-fn kotlin_providers(api: &Api) -> bool {
-    !api.config.runs_plugins()
 }
 
 fn refused(code: &'static str) -> Stop {
@@ -291,7 +283,7 @@ async fn schedule_route(
                 .await?,
             ))
         }
-        _ => Err(Stop::Forward),
+        _ => Err(Stop::Unanswered),
     }
 }
 
@@ -332,7 +324,7 @@ async fn owner_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<Re
             let change: grants::CuratorChange = call.json(2048, "invalid_enrichment_edit").await?;
             Ok(ok(&curators(api, cookie, Some((id, change.curator))).await?.pop()))
         }
-        _ => Err(Stop::Forward),
+        _ => Err(Stop::Unanswered),
     }
 }
 
@@ -451,6 +443,6 @@ async fn import(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     .await?;
     match imported {
         enrichments::Imported::Done(summary) => Ok(ok(&summary)),
-        enrichments::Imported::Forward => Err(Stop::Forward),
+        enrichments::Imported::Forward => Err(Stop::Unanswered),
     }
 }

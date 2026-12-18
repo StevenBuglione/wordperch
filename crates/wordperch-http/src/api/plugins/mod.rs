@@ -1,11 +1,8 @@
-//! The WebAssembly plugin host the front door runs unless `WORDPERCH_RUST_PLUGINS=off` (M9, #269; on by default since
-//! slice 10), and every route that reaches it (Kotlin `plugins/PluginRoutes.kt`, slice 6).
+//! The WebAssembly plugin host (M9, #269), and every route that reaches it (Kotlin `plugins/PluginRoutes.kt`, slice 6).
 //!
-//! The host is built once Kotlin has migrated the database (the first time the child answers), from the plugins folder
-//! Kotlin reads too (`WORDPERCH_PLUGINS_DIR`, else `plugins` in the state folder), reconciled and then watched, with
-//! the owner's registries and the server's books ([`library::Books`]) beside it. The Kotlin child then runs no plugin,
-//! serves no plugin route and runs no automation round (`plugins` and `automations`), so only this host runs a plugin.
-//! With the setting off nothing here is built or routed, and Kotlin keeps every plugin, route and hook.
+//! The host is built at start, once the database is migrated, from the plugins folder (`WORDPERCH_PLUGINS_DIR`, else
+//! `plugins` in the state folder), reconciled and then watched, with the owner's registries and the server's books
+//! ([`library::Books`]) beside it.
 //!
 //! The routes: Admin's plugins ([`admin`]) and registries, and readers' choices ([`registries`]); plugins' endpoints
 //! ([`endpoints`]); views and their actions ([`views`]); metadata suggestions ([`suggestions`]); and the reading
@@ -58,16 +55,12 @@ pub(super) struct Plugins {
 }
 
 impl Api {
-    /// The plugin host while the front door runs plugins, built on first use; `None` with the setting off or when it
-    /// can't be built yet (the reason is logged).
+    /// The plugin host, built on first use; `None` when it can't be built yet (the reason is logged).
     pub(super) async fn plugin_host(self: &Arc<Self>) -> Option<Host> {
         self.running_plugins().await.map(|plugins| plugins.host)
     }
 
     async fn running_plugins(self: &Arc<Self>) -> Option<Plugins> {
-        if !self.config.runs_plugins() {
-            return None;
-        }
         match self.plugins.0.get_or_try_init(|| build(self)).await {
             Ok(plugins) => Some(plugins.clone()),
             Err(why) => {
@@ -119,20 +112,13 @@ async fn build(api: &Arc<Api>) -> Result<Plugins, String> {
 /// plugins folder and grants it exactly `grants`, as the owner's upload and approval would. A package already there
 /// with the same digest and grants is left alone, so a plugin the owner turned off stays off; an upgrade keeps the
 /// owner's grants, so it is approved only when they differ. A JVM plugin of the same id stays in the folder for a
-/// rollback. `None` when the front door doesn't run plugins, so there is nothing to install into.
+/// rollback.
 ///
 /// # Errors
 ///
 /// The database or folder can't be opened, the package isn't one this host runs, or `grants` aren't exactly the
 /// permissions it requests.
-pub async fn install_stopped(
-    config: &super::ApiConfig,
-    bytes: Vec<u8>,
-    grants: &[String],
-) -> Result<Option<String>, String> {
-    if !config.runs_plugins() {
-        return Ok(None);
-    }
+pub async fn install_stopped(config: &super::ApiConfig, bytes: Vec<u8>, grants: &[String]) -> Result<String, String> {
     let store = wordperch_store::Store::open(config.state.join(wordperch_store::DATABASE_FILE))
         .map_err(|e| format!("the database: {e}"))?;
     let services = Services::new(Arc::new(store)).map_err(|e| e.to_string())?;
@@ -145,12 +131,12 @@ pub async fn install_stopped(
     host.close().await;
     let info = installed.map_err(|e| e.to_string())?;
     let status = serde_json::to_value(info.status).map_err(|e| e.to_string())?;
-    Ok(Some(format!(
+    Ok(format!(
         "plugin {} {} is {}",
         info.id,
         info.version,
         status.as_str().unwrap_or_default()
-    )))
+    ))
 }
 
 async fn place(
@@ -183,17 +169,11 @@ async fn place(
     host.approve(&id, grants).await
 }
 
-/// Builds the host as soon as the Kotlin child answers, so plugins' schedules run from the start.
+/// Builds the host at start, so plugins' schedules run from the start.
 pub(super) fn start(api: &Arc<Api>) {
-    if !api.config.runs_plugins() {
-        return;
-    }
     let api = api.clone();
     tokio::spawn(async move {
-        let mut ready = api.upstream.ready_signal();
-        if ready.wait_for(|ready| *ready).await.is_ok() {
-            api.plugin_host().await;
-        }
+        api.plugin_host().await;
     });
 }
 
@@ -312,11 +292,8 @@ fn endpoint_route(method: &Method, rest: &str) -> Option<Route> {
 }
 
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
-    if !api.config.runs_plugins() {
-        return Err(request);
-    }
     let Some(plugins) = api.running_plugins().await else {
-        // A host that can't be built runs no plugin, and Kotlin, which runs none while Rust does, has no such route.
+        // A host that can't be built runs no plugin, and has no such route.
         return Ok(axum::response::IntoResponse::into_response(StatusCode::NOT_FOUND));
     };
     let (parts, body) = request.into_parts();
@@ -392,7 +369,7 @@ pub(super) async fn caller(api: &Arc<Api>, parts: &Parts) -> Result<Who, Stop> {
         return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
     }
     match api.library_served().await {
-        None => return Err(Stop::Forward),
+        None => return Err(Stop::Unanswered),
         Some(false) => return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required"))),
         Some(true) => {}
     }
@@ -410,7 +387,7 @@ pub(super) async fn caller(api: &Arc<Api>, parts: &Parts) -> Result<Who, Stop> {
 /// be served (503 `reader_unavailable`).
 async fn reader_token(api: &Arc<Api>, parts: &Parts) -> Result<Option<String>, Stop> {
     match api.library_served().await {
-        None => Err(Stop::Forward),
+        None => Err(Stop::Unanswered),
         Some(false) => Err(Stop::Fail(Error::Failure("reader_unavailable"))),
         Some(true) => Ok(cookie(&parts.headers, READER_COOKIE).map(str::to_owned)),
     }

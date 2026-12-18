@@ -1,6 +1,6 @@
 //! The reader's AI tasks and saved conversations (#268, M8 slice 7a): the task list, one task, its stream and Stop;
 //! conversations listed, made, read, changed, stopped and deleted; the chat's model menu and its favourites; each for
-//! the reader and their paired TV. Rust answers them only with `WORDPERCH_RUST_INTELLIGENCE=on`.
+//! the reader and their paired TV.
 //!
 //! `tests/integration/serve.py` seeds finished work only (`ai_rows`, `ai_task_rows`), so no server runs a model and
 //! the start-up sweep changes nothing. No account of the reader's is set up: every conversation's model resolves to

@@ -10,7 +10,6 @@ use std::sync::Arc;
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
-use serde_json::json;
 use wordperch_accounts::{Error, now, reader as accounts};
 use wordperch_intelligence::settings::{self, Change};
 use wordperch_intelligence::usage;
@@ -57,7 +56,7 @@ fn conflict(code: &str) -> Stop {
 /// a reader's script key in it acting as its reader), or `None` when there is none.
 async fn operator(api: &Arc<Api>, parts: &Parts) -> Result<Option<String>, Stop> {
     match api.library_served().await {
-        None => return Err(Stop::Forward),
+        None => return Err(Stop::Unanswered),
         Some(false) => return Ok(None),
         Some(true) => {}
     }
@@ -106,7 +105,6 @@ async fn change_settings(api: &Arc<Api>, call: &mut Call) -> Result<Response, St
         return Err(Stop::Reply(error(StatusCode::BAD_REQUEST, "invalid_settings")));
     }
     if names_open_code {
-        api.upstream.invalidate(&json!({ "scopes": ["accounts"] })).await;
         // Kotlin rebuilds readers' routes from what was just written, and its exception answers a route it can't
         // build (OpenRouter's own router named as the free model, a refused address), before the reply is private;
         // the change stays written.

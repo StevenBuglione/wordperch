@@ -41,7 +41,6 @@ impl Install {
         command
             .args(args)
             .current_dir(&self.root)
-            .env_remove("WORDPERCH_KOTLIN_SERVER")
             .env_remove("WORDPERCH_KEY_FILE")
             .env("WORDPERCH_STATE_DIR", self.state())
             .env("WORDPERCH_ASSETS_DIR", self.root.join("assets"))

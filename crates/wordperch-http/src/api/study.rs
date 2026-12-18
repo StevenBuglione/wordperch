@@ -248,7 +248,7 @@ async fn jobs_route(api: &Arc<Api>, parts: &Parts, token: Option<String>, route:
             .await?;
             Ok(ok(&job))
         }
-        _ => Err(Stop::Forward),
+        _ => Err(Stop::Unanswered),
     }
 }
 
@@ -280,30 +280,24 @@ fn markdown(note: &notes::Note) -> Response {
 }
 
 /// The minute sweep (Kotlin's `expireStudyJobs`, `expireMetadataJobs` and `Intelligence.expireReceipts`, in one
-/// transaction), as Kotlin runs it beside this one: once Kotlin has the database ready, then every minute. Each step
-/// is idempotent, so the two processes sweeping changes nothing.
+/// transaction): at start, once the database is migrated, then every minute.
 pub(super) fn spawn_sweep(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {
-        let mut ready = api.upstream.ready_signal();
         loop {
-            if *ready.borrow_and_update() {
-                let swept = api
-                    .db(|store| {
-                        store.write(|tx| {
-                            let now = wordperch_accounts::now();
-                            wordperch_study::sweep(tx, now)?;
-                            wordperch_intelligence::gate::expire_receipts(tx, now)
-                        })
+            let swept = api
+                .db(|store| {
+                    store.write(|tx| {
+                        let now = wordperch_accounts::now();
+                        wordperch_study::sweep(tx, now)?;
+                        wordperch_intelligence::gate::expire_receipts(tx, now)
                     })
-                    .await;
-                if let Err(error) = swept {
-                    tracing::debug!(%error, "The study and metadata job sweep failed; the next one tries again");
-                }
-                tokio::time::sleep(std::time::Duration::from_secs(60)).await;
-            } else if ready.changed().await.is_err() {
-                return;
+                })
+                .await;
+            if let Err(error) = swept {
+                tracing::debug!(%error, "The study and metadata job sweep failed; the next one tries again");
             }
+            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
         }
     });
 }

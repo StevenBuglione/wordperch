@@ -13,7 +13,6 @@ use axum::extract::Request;
 use axum::http::Method;
 use axum::http::request::Parts;
 use axum::response::Response;
-use serde_json::json;
 use wordperch_accounts::reader as accounts;
 use wordperch_accounts::{Error, now};
 use wordperch_domain::intelligence::{debrief, scope::Scope, xray};
@@ -79,7 +78,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
 /// Notes search SQLite refuses (#272) goes to Kotlin until slice S5i quotes the terms.
 fn kotlin_answers(stop: Stop) -> Stop {
     match stop {
-        Stop::Fail(Error::Failure(KOTLIN_ANSWERS)) => Stop::Forward,
+        Stop::Fail(Error::Failure(KOTLIN_ANSWERS)) => Stop::Unanswered,
         stop => stop,
     }
 }
@@ -218,7 +217,7 @@ async fn turn_route(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(ok(&response))
 }
 
-/// `DELETE /me/ask-history`: Kotlin drops the reader's study memory, then their finished model work, voice turns and
+/// `DELETE /me/ask-history`: the reader's study memory goes, then their finished model work, voice turns and
 /// questions go.
 async fn clear_route(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     if !trusted(api, parts) {
@@ -226,9 +225,6 @@ async fn clear_route(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     }
     let token = token(api, parts, false).await?;
     let reader = reader(api, token.clone(), false).await?;
-    api.upstream
-        .invalidate(&json!({ "scopes": ["study"], "reader": reader.grant.id }))
-        .await;
     let removed = api.study.forget(&reader.grant.id, None);
     act(api, token, false, true, move |db, grant, _| {
         intelligence::forget_operations(db, &grant.id, &removed)?;

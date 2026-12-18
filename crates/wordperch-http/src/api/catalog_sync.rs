@@ -72,19 +72,15 @@ impl From<Failure> for SyncStop {
     }
 }
 
-/// Starts the runner once the queue has started; it takes nothing while no library is served, or with catalogue syncs
-/// off (Kotlin then registers no `catalog_sync` kind).
+/// Starts the runner once the queue has started; it takes nothing while no library is served.
 pub(super) fn spawn(api: &Arc<Api>) {
-    if !api.config.catalog_syncs {
-        return;
-    }
     let api = api.clone();
     tokio::spawn(async move {
         let running = Arc::new(Mutex::new(HashSet::<String>::new()));
         api.queue.started().await;
         loop {
             tokio::time::sleep(POLL).await;
-            if !*api.upstream.ready_signal().borrow() || !api.serves_library().await {
+            if !api.serves_library().await {
                 continue;
             }
             if let Err(error) = round(&api, &running).await {
@@ -320,16 +316,13 @@ async fn write<T: Send + 'static>(
     api.db(move |store| store.write(work)).await
 }
 
-/// A catalogue write, then Kotlin told to drop what it built from the catalogue (`Catalog.version`).
+/// A catalogue write, then Home told to drop what it built from the catalogue (`Catalog.version`).
 async fn catalog_write<T: Send + 'static>(
     api: &Arc<Api>,
     work: impl FnOnce(&Transaction<'_>) -> wordperch_accounts::Result<T> + Send + 'static,
 ) -> Result<T, SyncStop> {
     let result = write(api, work).await?;
     api.home.catalog_changed();
-    api.upstream
-        .invalidate(&serde_json::json!({ "scopes": ["catalog"] }))
-        .await;
     Ok(result)
 }
 

@@ -46,14 +46,6 @@ impl Respelled {
             .get::<Self>()
             .map_or_else(|| uri.path(), |sent| sent.0.path())
     }
-
-    /// `request` as it was sent, for Kotlin.
-    pub(crate) fn restore(mut request: Request) -> Request {
-        if let Some(Self(sent)) = request.extensions_mut().remove::<Self>() {
-            *request.uri_mut() = sent;
-        }
-        request
-    }
 }
 
 impl Api {
@@ -85,9 +77,10 @@ impl Api {
         request
     }
 
-    /// Answers `request` if Kotlin would answer it without a route of its own, or gives it back for Kotlin. The web
-    /// reader's files were looked for first: a path below `/reader/` that is still here has none.
-    pub(crate) async fn fallback(self: &Arc<Self>, request: Request) -> Result<Response, Request> {
+    /// Answers `request` as Kotlin's routing did without a route of its own. The web reader's files were looked for
+    /// first: a path below `/reader/` that is still here has none. A request for a route Kotlin had that no handler
+    /// here answered gets Ktor's bare 500, as an exception no handler of Kotlin's took, and a warning names it.
+    pub(crate) async fn fallback(self: &Arc<Self>, request: Request) -> Response {
         let path = request.uri().path();
         let malformed = support::malformed_escape(path);
         let resolved = if malformed {
@@ -97,15 +90,12 @@ impl Api {
         };
         let query = crate::query::Query::of(request.uri()).is_err();
         if let Some(Resolved::Found(Answer::Kotlin)) = resolved {
-            return Err(request);
-        }
-        // The checks read the database, which Kotlin migrates first, as for any route Rust answers.
-        if !self.upstream.wait_ready().await {
-            return Ok(crate::proxy::unavailable());
+            tracing::warn!(method = %request.method(), path = %request.uri().path(), "no handler answers this request");
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
         let (request, key) = match script_keys::check(self, request).await {
             Ok(checked) => checked,
-            Err(refusal) => return Ok(refusal),
+            Err(refusal) => return refusal,
         };
         let (parts, _) = request.into_parts();
         let reply = match self.permitted(&parts).await {
@@ -119,7 +109,7 @@ impl Api {
                 Some(Resolved::Found(_)) => StatusCode::NOT_FOUND.into_response(),
             },
         };
-        Ok(script_keys::logged(self, key, reply))
+        script_keys::logged(self, key, reply)
     }
 
     /// Kotlin's `enforceReaderPermissions`: the reader must have the permission the path as sent needs (403).
@@ -137,7 +127,7 @@ impl Api {
             Err(Stop::Reply(reply)) => Err(reply),
             Err(Stop::Fail(failure)) => Err(support::failure(&failure)),
             Err(Stop::Library(code)) => Err(support::library_failure(code)),
-            Err(Stop::Forward) => Err(StatusCode::INTERNAL_SERVER_ERROR.into_response()),
+            Err(Stop::Unanswered) => Err(StatusCode::INTERNAL_SERVER_ERROR.into_response()),
         }
     }
 

@@ -131,7 +131,7 @@ fn age_key(age: Option<AgeLimit>) -> Option<(i32, bool)> {
 }
 
 /// Builds the household edition soon after start, then every hour (`HomeEditions.start`), and again 30 seconds
-/// after the libraries are opened again: the Kotlin child's `home-editions` runner is off.
+/// after the libraries are opened again.
 pub(super) fn spawn(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {

@@ -146,7 +146,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::AdminCancel { id } => admin_cancel_route(api, &call.parts, id).await,
     };
     let result = result.map_err(|stop| match stop {
-        Stop::Fail(Error::Failure(KOTLIN_ANSWERS)) => Stop::Forward,
+        Stop::Fail(Error::Failure(KOTLIN_ANSWERS)) => Stop::Unanswered,
         stop => stop,
     });
     finish(call, Private::Before, result).map(|reply| if ndjson_only { refused_json(reply) } else { reply })
@@ -650,9 +650,9 @@ async fn admin_cancel_route(api: &Arc<Api>, parts: &Parts, id: String) -> Result
     Ok(reply(&task))
 }
 
-/// The task sweep's place (S9): before the Kotlin child starts, so no task either process runs is swept. `true` when
-/// it ran, or there was nothing to sweep. Kotlin never sweeps under `intelligence-runs`; when this can't run (an
-/// interrupted upgrade Kotlin must finish first, a failure), [`sweep_late`] runs when the task store is first made.
+/// The task sweep's place (S9): once the database is migrated and before the server listens, so no task of this
+/// start is swept. `true` when it ran, or there was nothing to sweep; when it can't run (a failure), [`sweep_late`]
+/// runs when the task store is first made.
 pub(super) fn sweep_before_start(state: &std::path::Path) -> bool {
     let file = state.join(wordperch_store::DATABASE_FILE);
     if !file.exists() {

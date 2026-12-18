@@ -78,7 +78,7 @@ pub(super) async fn logout(api: &Arc<Api>, request: Request) -> Result<Response,
                 .db(move |store| store.write(|tx| reader::sign_out(tx, &signed_out)))
                 .await;
             match ended {
-                Ok(Some(reader)) => api.invalidate_study(&reader, &token).await,
+                Ok(Some(reader)) => api.invalidate_study(&reader, &token),
                 Ok(None) => {}
                 Err(e) => return Ok(failure(&e)),
             }

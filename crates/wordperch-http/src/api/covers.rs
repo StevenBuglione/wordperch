@@ -7,22 +7,18 @@
 //! ([`wordperch_library::showcase`]), unless the owner turned the wall off.
 //!
 //! **One process writes the wall (N5-1).** Kotlin's `Showcase` kept its index in memory, so two writers could take
-//! the same slot or drop each other's entries. While Rust answers these routes, the Kotlin child runs with
-//! `sign-in-wall` in `WORDPERCH_KOTLIN_OFF` and never records a cover, and the front door records every cover either
-//! server serves: its own, and the ones it passes to Kotlin (an API key, a borrowed book) once Kotlin's reply is in
-//! ([`Api::forwarded_cover`]). Both servers read the wall from its files on every request, so Kotlin's own reads of
-//! it (Admin's count of covers, a wall request with an API key) see what Rust wrote at once.
+//! the same slot or drop each other's entries; this server is the only writer.
 
 use std::sync::Arc;
 
-use axum::body::{Body, to_bytes};
+use axum::body::Body;
 use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rusqlite::{Connection, OptionalExtension as _};
 use wordperch_accounts::{Error, reader as accounts};
-use wordperch_kavita::{COVER_TYPES, MAX_COVER};
+use wordperch_kavita::COVER_TYPES;
 use wordperch_library::showcase::Showcase;
 
 use super::Api;
@@ -158,7 +154,7 @@ fn setting(db: &Connection, name: &str) -> wordperch_accounts::Result<Option<Str
 /// The wall of the library Kotlin serves, when the owner leaves it on: `None` while Kotlin serves none.
 async fn wall(api: &Arc<Api>) -> Result<Option<Showcase>, Stop> {
     match api.library_served().await {
-        None => return Err(Stop::Forward),
+        None => return Err(Stop::Unanswered),
         Some(false) => return Ok(None),
         Some(true) => {}
     }
@@ -181,7 +177,7 @@ async fn showcase(api: &Arc<Api>) -> Result<Response, Stop> {
     let slots = match wall(api).await? {
         Some(wall) => tokio::task::spawn_blocking(move || wall.slots())
             .await
-            .map_err(|_| Stop::Forward)?,
+            .map_err(|_| Stop::Unanswered)?,
         None => Vec::new(),
     };
     let name = api
@@ -218,7 +214,7 @@ async fn showcase_cover(api: &Arc<Api>, slot: &str) -> Result<Response, Stop> {
     // Kotlin sets the cache headers before `ContentType.parse`, so its 500 for a malformed type carries them too.
     let (status, body, kind) = match content_type(&kind) {
         Ok(Some(kind)) => (StatusCode::OK, Body::from(image), kind),
-        Ok(None) => return Err(Stop::Forward),
+        Ok(None) => return Err(Stop::Unanswered),
         Err(message) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Body::from(message),
@@ -267,52 +263,6 @@ fn content_type(text: &str) -> Result<Option<HeaderValue>, String> {
         .map(|c| u8::try_from(u32::from(c)).ok())
         .collect();
     Ok(latin1.and_then(|bytes| HeaderValue::from_bytes(&bytes).ok()))
-}
-
-impl Api {
-    /// The book of a cover request Kotlin is about to answer (with an API key, for a borrowed book, or whatever Rust
-    /// gave back), so the front door can put the cover Kotlin serves on the wall ([`Api::keep_forwarded_cover`]).
-    pub(crate) fn forwarded_cover(&self, request: &Request) -> Option<String> {
-        if request.method() != Method::GET {
-            return None;
-        }
-        let local = request
-            .uri()
-            .path()
-            .strip_prefix(self.base.as_str())?
-            .strip_prefix("/api/v2/")?;
-        match cover_of(local)? {
-            Route::Cover { book, .. } => Some(book),
-            _ => None,
-        }
-    }
-
-    /// Kotlin's reply to a cover request, passed on unchanged once a cover it served is on the wall: a 200 with one of
-    /// Kavita's image types and at most 2 MiB, as Kotlin's `showOnWall` would have kept it. Anything else streams
-    /// through untouched.
-    pub(crate) async fn keep_forwarded_cover(self: &Arc<Self>, book: &str, reply: Response) -> Response {
-        let kind = reply
-            .headers()
-            .get(header::CONTENT_TYPE)
-            .and_then(|v| COVER_TYPES.into_iter().find(|t| t.as_bytes() == v.as_bytes()));
-        let length = reply
-            .headers()
-            .get(header::CONTENT_LENGTH)
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.parse::<usize>().ok());
-        let (Some(kind), Some(length)) = (kind, length) else {
-            return reply;
-        };
-        if reply.status() != StatusCode::OK || length > MAX_COVER {
-            return reply;
-        }
-        let (parts, body) = reply.into_parts();
-        let Ok(bytes) = to_bytes(body, MAX_COVER).await else {
-            return crate::proxy::unavailable();
-        };
-        show_on_wall(self, None, book, kind, &bytes).await;
-        Response::from_parts(parts, Body::from(bytes))
-    }
 }
 
 #[cfg(test)]

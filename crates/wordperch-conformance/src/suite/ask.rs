@@ -1,5 +1,5 @@
 //! Ask, Word and X-Ray's person view, and a conversation's answers (#268, M8 slice 7b), for the reader and their
-//! paired TV. Rust answers them only with `WORDPERCH_RUST_INTELLIGENCE=on`.
+//! paired TV.
 //!
 //! No model is set up and no reader has an AI account (these run before `ai_accounts` turns readers' OpenCode on),
 //! so every answer is the book's own: the passages, the built views, and refusals for a model or account asked

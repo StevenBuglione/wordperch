@@ -3,10 +3,8 @@
 //! Markdown folders. Kotlin's `automation-sends` switch, set whenever these routes are served, leaves those sends to
 //! the front door, so none goes twice.
 //!
-//! Plugin hooks follow the plugin host. While Kotlin runs plugins, the list (which offers each running plugin's hooks),
-//! adding, changing or testing a hook, and delivering to one go to Kotlin. While the front door runs them
-//! (`WORDPERCH_RUST_PLUGINS`, M9 slice 7c), all of it is answered here and the round sends to hooks too
-//! (`wordperch_notify::hooks`); the Kotlin child then runs no round at all (`automations`).
+//! Plugin hooks follow the plugin host (M9 slice 7c): the list offers each running plugin's hooks, and the round
+//! sends to hooks too (`wordperch_notify::hooks`).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -47,13 +45,12 @@ pub(super) enum Route {
     Retry(String),
 }
 
-/// `local` is the path after `/api/v2/`. The list offers plugin hooks, so it is Kotlin's unless the front door runs
-/// plugins (`plugins`).
-pub(super) fn route(method: &Method, local: &str, plugins: bool) -> Option<Route> {
+/// `local` is the path after `/api/v2/`.
+pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if local == "me/automations" {
         return match *method {
             Method::POST => Some(Route::Create),
-            Method::GET if plugins => Some(Route::List),
+            Method::GET => Some(Route::List),
             _ => None,
         };
     }
@@ -96,10 +93,8 @@ fn privately(stop: Stop) -> Stop {
 /// The route's `principal()`: a served library (`reader_unavailable`), then the reader the cookie signs in, a reader's
 /// script key in it acting as its reader.
 async fn principal(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
-    match api.library_served().await {
-        None => return Err(Stop::Forward),
-        Some(false) => return Err(Stop::Fail(Error::Failure("reader_unavailable"))),
-        Some(true) => {}
+    if !api.serves_library().await {
+        return Err(Stop::Fail(Error::Failure("reader_unavailable")));
     }
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
     api.principal_of(token)
@@ -118,11 +113,8 @@ fn id(id: &str) -> Result<(), Stop> {
     }
 }
 
-/// The hook targets `reader` is offered, while the front door runs plugins; none otherwise.
+/// The hook targets `reader` is offered.
 async fn hook_targets(api: &Arc<Api>, reader: &str) -> Result<Vec<Target>, Stop> {
-    if !api.config.runs_plugins() {
-        return Ok(Vec::new());
-    }
     let running = api.plugin_host().await.hooks();
     let reader = reader.to_owned();
     Ok(api
@@ -148,9 +140,6 @@ async fn create(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     }
     let reader = principal(api, &call.parts).await?;
     let input: Input = call.json(4_000, "invalid_automation").await?;
-    if input.target == HOOK && !api.config.runs_plugins() {
-        return Err(Stop::Forward);
-    }
     let hooks = if input.target == HOOK {
         hook_targets(api, &reader).await.map_err(privately)?
     } else {
@@ -191,22 +180,18 @@ async fn change(api: &Arc<Api>, call: &mut Call, automation: String) -> Result<R
     let reader = principal(api, &call.parts).await?;
     let change: Change = call.json(1_000, "invalid_automation").await?;
     id(&automation)?;
-    let plugins = api.config.runs_plugins();
     let hooks = hook_targets(api, &reader).await.map_err(privately)?;
     let changed = api
         .db(move |store| {
             store.write(|tx| {
                 let record = store::own(tx, &reader, &automation)?;
-                if record.target == HOOK && !plugins {
-                    return Ok(None);
-                }
                 store::change(tx, &record, &change, &hooks, now())?;
-                Ok(Some(store::view(tx, &reader, &automation)?))
+                store::view(tx, &reader, &automation)
             })
         })
         .await
         .map_err(|e| privately(Stop::Fail(e)))?;
-    changed.map_or(Err(Stop::Forward), |view| Ok(ok(&view)))
+    Ok(ok(&changed))
 }
 
 /// Kotlin's delete answers without `privateResponse`, so its refusals aren't private either.
@@ -274,9 +259,6 @@ async fn test(api: &Arc<Api>, parts: &Parts, automation: String) -> Result<Respo
         })
         .await
         .map_err(|e| privately(Stop::Fail(e)))?;
-    if record.target == HOOK && !api.config.runs_plugins() {
-        return Err(Stop::Forward);
-    }
     let outcome = guarded(try_target(api, &record, secret)).await;
     Ok(ok(&TestResult {
         state: outcome.state().into(),
@@ -330,7 +312,7 @@ pub(super) fn spawn(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {
         loop {
-            if *api.upstream.ready_signal().borrow() && api.serves_library().await && round(&api).await.is_err() {
+            if api.serves_library().await && round(&api).await.is_err() {
                 tracing::warn!("automation delivery round failed");
             }
             tokio::time::sleep(Duration::from_secs(2)).await;
@@ -347,11 +329,9 @@ async fn hook_chosen(api: &Arc<Api>, record: &Record) -> Result<bool, Stop> {
 }
 
 /// `AutomationService.round`: the next waiting event of each automation that is due, oldest first, sent and recorded.
-/// Hooks are included while the front door runs plugins.
 async fn round(api: &Arc<Api>) -> Result<(), Stop> {
-    let plugins = api.config.runs_plugins();
     let due = api
-        .db(move |store| store.read(|db| store::due(db, now(), 20, plugins)))
+        .db(move |store| store.read(|db| store::due(db, now(), 20, true)))
         .await?;
     let aead = api.aead();
     for item in &due {
@@ -554,32 +534,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn routes_leave_the_list_to_kotlin_unless_the_front_door_runs_plugins() {
-        assert!(route(&Method::GET, "me/automations", false).is_none());
-        assert!(matches!(route(&Method::GET, "me/automations", true), Some(Route::List)));
-        assert!(route(&Method::PUT, "me/automations", true).is_none());
+    fn routes_are_read_by_method_and_path() {
+        assert!(matches!(route(&Method::GET, "me/automations"), Some(Route::List)));
+        assert!(route(&Method::PUT, "me/automations").is_none());
+        assert!(matches!(route(&Method::POST, "me/automations"), Some(Route::Create)));
+        assert!(matches!(route(&Method::PATCH, "me/automations/a1"), Some(Route::Change(id)) if id == "a1"));
         assert!(matches!(
-            route(&Method::POST, "me/automations", false),
-            Some(Route::Create)
-        ));
-        assert!(matches!(route(&Method::PATCH, "me/automations/a1", false), Some(Route::Change(id)) if id == "a1"));
-        assert!(matches!(
-            route(&Method::DELETE, "me/automations/a1", false),
+            route(&Method::DELETE, "me/automations/a1"),
             Some(Route::Delete(_))
         ));
         assert!(matches!(
-            route(&Method::GET, "me/automations/a1/deliveries", false),
+            route(&Method::GET, "me/automations/a1/deliveries"),
             Some(Route::Deliveries(_))
         ));
         assert!(matches!(
-            route(&Method::POST, "me/automations/a1/test", false),
+            route(&Method::POST, "me/automations/a1/test"),
             Some(Route::Test(_))
         ));
         assert!(matches!(
-            route(&Method::POST, "me/automations/a1/retry", false),
+            route(&Method::POST, "me/automations/a1/retry"),
             Some(Route::Retry(_))
         ));
-        assert!(route(&Method::POST, "me/automations/a1/other", false).is_none());
-        assert!(route(&Method::GET, "me/automations/a1", false).is_none());
+        assert!(route(&Method::POST, "me/automations/a1/other").is_none());
+        assert!(route(&Method::GET, "me/automations/a1").is_none());
     }
 }

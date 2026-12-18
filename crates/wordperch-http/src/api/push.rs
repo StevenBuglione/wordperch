@@ -178,7 +178,7 @@ pub(super) fn spawn(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {
         loop {
-            if !*api.upstream.ready_signal().borrow() || !api.serves_library().await {
+            if !api.serves_library().await {
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 continue;
             }
@@ -271,7 +271,7 @@ async fn reach(api: &Arc<Api>, principal: &str) -> Result<Reach, Stop> {
     let upstream = match with_upstream(api, &reader).await {
         Ok(upstream) => upstream,
         Err(Stop::Fail(Error::Failure("sign_in_required"))) => return Ok(Reach::Gone),
-        Err(Stop::Fail(Error::Failure(_)) | Stop::Library(_) | Stop::Forward) => return Ok(Reach::Skip),
+        Err(Stop::Fail(Error::Failure(_)) | Stop::Library(_) | Stop::Unanswered) => return Ok(Reach::Skip),
         Err(other) => return Err(other),
     };
     let view = upstream.view(&reader.connection);

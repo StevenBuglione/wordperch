@@ -146,7 +146,7 @@ pub(super) async fn home(api: &Arc<Api>, parts: &Parts, display: bool) -> Result
         edition: None,
         day: Date::of_epoch_day(0).unwrap_or_else(|| Date::of(1970, 1, 1)),
         wpm,
-        keeps: api.config.catalog_syncs,
+        keeps: true,
         source: match (searching, is_ready) {
             (true, ready) => Source::Search { ready },
             (false, true) => Source::Catalogue,

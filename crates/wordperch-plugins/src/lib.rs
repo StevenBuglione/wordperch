@@ -6,8 +6,7 @@
 //! grants ([`imports`], [`http`]). Plugin state lives in the tables Kotlin's host writes ([`state`]), so either server
 //! reads the other's rows. Package [`signing`] and the owner's [`registry`]s (slice 3) install through the host. The
 //! host is also the [`hooks`] seam readers' automations deliver through (slice 7c), and [`view`] checks the trees its
-//! views answer with. The front door builds it and serves the plugin routes over it (slice 6) unless
-//! `WORDPERCH_RUST_PLUGINS=off`, the rollback (M9 slice 10, #269).
+//! views answer with. The server builds it and serves the plugin routes over it (slice 6).
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;

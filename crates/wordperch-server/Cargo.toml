@@ -20,7 +20,6 @@ http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 mimalloc.workspace = true
-nix = { version = "0.30", default-features = false, features = ["signal"] }
 serde_json.workspace = true
 tokio = { version = "1", features = ["macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tracing = "0.1"

@@ -64,7 +64,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     let mut call = Call { parts, body };
     // No route here makes its reply private before it knows its answer.
     let result = if api.config.boot.is_empty() {
-        Err(Stop::Forward)
+        Err(Stop::Unanswered)
     } else {
         match route {
             Route::Read(edition) => read(api, &call.parts, edition).await,

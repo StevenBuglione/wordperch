@@ -14,7 +14,6 @@ use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use wordperch_accounts::Error;
 use wordperch_domain::kotlin;
 use wordperch_library::{members, source, works};
@@ -120,7 +119,6 @@ async fn split(api: &Arc<Api>, parts: &Parts, work: String, copy: String) -> Res
         .db(move |store| store.write(|tx| works::split(tx, &work, &copy, now)))
         .await?;
     api.home.catalog_changed();
-    api.upstream.invalidate(&json!({ "scopes": ["catalog"] })).await;
     Ok(ok(&WorkSplit { work: split }))
 }
 
@@ -250,7 +248,6 @@ async fn change_members(
             .ok_or_else(|| refused("invalid_kavita_origin"))?;
         api.kavita(&base).ok_or_else(|| refused("invalid_kavita_ca"))?;
     }
-    api.upstream.invalidate(&json!({ "scopes": ["library"] })).await;
     let served = api.serves_library().await;
     let list = api
         .db(move |store| store.read(|db| Ok(members::libraries(db, served)?)))

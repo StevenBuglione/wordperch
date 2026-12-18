@@ -1,5 +1,4 @@
-//! Talk (#268, M8 slice 8): whether a reader may talk, and the voice socket's refusals. Rust answers both only with
-//! `WORDPERCH_RUST_INTELLIGENCE=on`. No comparison lists Codex (it needs the agent runtime), so no reader has a voice:
+//! Talk (#268, M8 slice 8): whether a reader may talk, and the voice socket's refusals. No comparison lists Codex (it needs the agent runtime), so no reader has a voice:
 //! every session is refused before its first frame, and nothing runs. The whole session is the integration tests'
 //! (`wordperch-intelligence/tests/voice.rs`), on the fake engine.
 
