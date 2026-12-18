@@ -67,6 +67,9 @@ pub struct Transcript {
     /// Keeps the attach stream open this long after the frames, unless killed first, as a program that takes a
     /// moment to finish does.
     pub ends_after: Option<std::time::Duration>,
+    /// What the program prints when the engine stops it (`POST /containers/{id}/stop`, its SIGTERM) before it exits
+    /// with `exit`. Without it the program ignores the signal and is killed: the fake doesn't wait out the grace.
+    pub stops: Option<Vec<(u8, Vec<u8>)>>,
 }
 
 impl Transcript {
@@ -77,7 +80,17 @@ impl Transcript {
             held: false,
             reads: Vec::new(),
             ends_after: None,
+            stops: None,
         }
+    }
+
+    /// Ends on the engine's stop by printing `text` on standard output; call it again to print more.
+    #[must_use]
+    pub fn on_stop(mut self, text: &str) -> Self {
+        self.stops
+            .get_or_insert_with(Vec::new)
+            .push((1, text.as_bytes().to_vec()));
+        self
     }
 
     /// Ends `after` its last frame, unless it is killed first.
@@ -212,6 +225,8 @@ struct State {
     scripts: BTreeMap<String, Transcript>,
     images: BTreeMap<String, Value>,
     killed: Vec<String>,
+    /// Containers the engine was asked to stop, in order.
+    stopped: Vec<String>,
     next: u32,
     /// Transcripts each played once, in order, by the next containers of an image; then its script.
     queues: BTreeMap<String, std::collections::VecDeque<Transcript>>,
@@ -344,6 +359,16 @@ impl FakeEngine {
     pub fn containers(&self) -> usize {
         lock(&self.state).containers.len()
     }
+
+    /// The containers the engine was asked to stop, in order.
+    pub fn stopped(&self) -> Vec<String> {
+        lock(&self.state).stopped.clone()
+    }
+
+    /// The containers the engine was asked to kill (a stop the program ignored counts), in order.
+    pub fn killed(&self) -> Vec<String> {
+        lock(&self.state).killed.clone()
+    }
 }
 
 impl Drop for FakeEngine {
@@ -419,7 +444,9 @@ fn serve(kind: Kind, stream: UnixStream, state: &Mutex<State>) -> std::io::Resul
             play(&attach, &mut reader, &mut writer, state)?;
             let running = || {
                 let state = lock(state);
-                state.containers.contains_key(&attach.container) && !state.killed.contains(&attach.container)
+                state.containers.contains_key(&attach.container)
+                    && !state.killed.contains(&attach.container)
+                    && !state.stopped.contains(&attach.container)
             };
             let until = attach
                 .transcript
@@ -429,6 +456,14 @@ fn serve(kind: Kind, stream: UnixStream, state: &Mutex<State>) -> std::io::Resul
                 while running() && until.is_none_or(|until| std::time::Instant::now() < until) {
                     std::thread::sleep(std::time::Duration::from_millis(10));
                 }
+            }
+            let stopping = {
+                let state = lock(state);
+                state.stopped.contains(&attach.container) && !state.killed.contains(&attach.container)
+            };
+            if let (true, Some(frames)) = (stopping, &attach.transcript.stops) {
+                writer.write_all(&multiplex(frames))?;
+                writer.flush()?;
             }
             return writer.shutdown(std::net::Shutdown::Both);
         }
@@ -623,7 +658,7 @@ fn route(kind: Kind, request: &Request, state: &Mutex<State>) -> Reply {
     }
 }
 
-/// The container calls: create, list, inspect, start, attach, wait, kill, archive and remove.
+/// The container calls: create, list, inspect, start, attach, wait, stop, kill, archive and remove.
 fn containers(kind: Kind, request: &Request, segments: &[&str], state: &mut State) -> Reply {
     match (request.method.as_str(), segments) {
         ("POST", ["containers", "create"]) => {
@@ -693,7 +728,16 @@ fn containers(kind: Kind, request: &Request, segments: &[&str], state: &mut Stat
             state.killed.push((*id).to_owned());
             empty(204)
         }
-        ("POST", ["containers", id, "start" | "kill"]) => {
+        ("POST", ["containers", id, "stop"]) if state.containers.contains_key(*id) => {
+            state.stopped.push((*id).to_owned());
+            let spec = state.containers.get(*id).cloned().unwrap_or_default();
+            if transcript(state, id, &spec).stops.is_none() {
+                // A program that ignores its stop signal is killed once the grace period is over.
+                state.killed.push((*id).to_owned());
+            }
+            empty(204)
+        }
+        ("POST", ["containers", id, "start" | "kill" | "stop"]) => {
             empty(if state.containers.contains_key(*id) { 204 } else { 404 })
         }
         ("PUT", ["containers", id, "archive"]) if kind == Kind::Docker && state.containers.contains_key(*id) => {

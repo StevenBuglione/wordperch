@@ -59,7 +59,17 @@ pub mod relay {
     pub const BINARY: &str = "/relay";
     pub const LABEL: &str = "dev.wordperch.relay.sha256";
     pub const COMPLETIONS: [&str; 3] = ["/api/v1/chat/completions", "/api/v1/completions", "/api/v1/responses"];
+    /// How long the relay has, once stopped, to finish the requests in flight before the engine kills it (#270). Its
+    /// own limit (`-drain`, five seconds) is shorter.
+    pub const GRACE: std::time::Duration = std::time::Duration::from_secs(10);
+    /// The line a relay that finished every request writes last, before it exits.
+    pub const DRAINED: &str = "drained";
+    /// Why an outcome can't be known when the relay's log did not end with [`DRAINED`].
+    pub const UNDRAINED: &str = "The key relay's log did not end";
 }
+
+/// How long the relay's log may take to end once the relay has stopped.
+const LOG_END: Duration = Duration::from_secs(5);
 
 /// What went wrong with OpenCode's containers (`OpenCodeProblem`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -570,6 +580,11 @@ impl Log {
         self.lines.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
+    /// The relay's output reached its end.
+    fn ended(&self) -> bool {
+        self.ended.load(Ordering::SeqCst)
+    }
+
     fn any(&self, test: impl Fn(&RelayLine) -> bool) -> bool {
         self.lines
             .lock()
@@ -659,7 +674,7 @@ impl OpenCodeContainers {
         Ok(run)
     }
 
-    /// Starts the relay with `key` and waits until it listens; its internal address.
+    /// Starts the relay with `key` and waits until it listens; the relay and its internal address.
     async fn start_relay(
         &self,
         key: &Secret,
@@ -667,7 +682,7 @@ impl OpenCodeContainers {
         body: &Value,
         cleanup: &Cleanup,
         log: &Arc<Log>,
-    ) -> Result<String, OpenCodeFailure> {
+    ) -> Result<(Arc<ContainerProcess>, String), OpenCodeFailure> {
         let run = self.relay_run(model, body).await?;
         let started = cleanup.keep(self.runtime.start(&run).await.map_err(|e| sandbox(&e))?);
         read_log(&started, Arc::clone(log));
@@ -690,11 +705,12 @@ impl OpenCodeContainers {
             .addresses(&started.container)
             .await
             .map_err(|e| sandbox(&e))?;
-        addresses
+        let address = addresses
             .get(&network)
             .filter(|a| ipv4(a))
             .cloned()
-            .ok_or_else(|| OpenCodeFailure::new(OpenCodeProblem::Relay, "The key relay has no internal address"))
+            .ok_or_else(|| OpenCodeFailure::new(OpenCodeProblem::Relay, "The key relay has no internal address"))?;
+        Ok((started, address))
     }
 
     /// Runs one prompt: starts the relay with `key`, then OpenCode, opens a session pinned to `model` and sends
@@ -716,7 +732,7 @@ impl OpenCodeContainers {
         }
         let cleanup = Cleanup::default();
         let log = Arc::new(Log::default());
-        let address = self.start_relay(key, model, body, &cleanup, &log).await?;
+        let (key_relay, address) = self.start_relay(key, model, body, &cleanup, &log).await?;
         let run = self
             .agent_run(model, &format!("http://{address}:{}", relay::PORT))
             .await?;
@@ -728,35 +744,41 @@ impl OpenCodeContainers {
         let asked = Acp::open(Arc::clone(&agent))
             .ask(&session_model(model), prompt, seconds, &busy)
             .await;
-        let text = match asked {
-            Ok(text) => text,
-            Err(failure) => {
-                // The relay logs a completion when its response ends; give its line a moment to arrive.
-                log.wait(Duration::from_secs(2), |l| l.any(RelayLine::completion)).await;
-                cleanup.now().await;
-                let busy = log.busy();
-                let (problem, detail) = if busy {
-                    (
-                        OpenCodeProblem::Busy,
-                        "OpenRouter is rate limiting the model".to_owned(),
-                    )
-                } else {
-                    (failure.problem, failure.detail)
-                };
-                return Err(OpenCodeFailure {
-                    problem,
-                    detail,
+        // The relay writes a completion's line just after OpenCode has its response: only its whole log counts.
+        let drained = drain(&agent, &key_relay, &log).await;
+        cleanup.now().await;
+        let (problem, detail) = match asked {
+            Ok(text) if drained => {
+                return Ok(OpenCodeOutcome {
+                    text,
                     relay: log.lines(),
                 });
             }
+            Ok(_) => (OpenCodeProblem::Failed, relay::UNDRAINED.to_owned()),
+            // Only a whole log shows that OpenRouter refused every completion.
+            Err(_) if log.busy() && !drained => (OpenCodeProblem::Failed, relay::UNDRAINED.to_owned()),
+            Err(_) if log.busy() => (
+                OpenCodeProblem::Busy,
+                "OpenRouter is rate limiting the model".to_owned(),
+            ),
+            Err(failure) => (failure.problem, failure.detail),
         };
-        log.wait(Duration::from_secs(5), |l| l.any(RelayLine::completion)).await;
-        cleanup.now().await;
-        Ok(OpenCodeOutcome {
-            text,
+        Err(OpenCodeFailure {
+            problem,
+            detail,
             relay: log.lines(),
         })
     }
+}
+
+/// Stops the relay once OpenCode is gone (#270): it takes no new request, lets each one in flight finish and write its
+/// line, and ends its log with [`relay::DRAINED`]. True only when that line came and the log ended within the bounds;
+/// a relay that hangs is killed after [`relay::GRACE`].
+async fn drain(agent: &ContainerProcess, key_relay: &ContainerProcess, log: &Log) -> bool {
+    agent.destroy().await;
+    key_relay.stop(relay::GRACE).await;
+    log.wait(LOG_END, |_| false).await;
+    log.ended() && log.any(|l| l.event().as_deref() == Some(relay::DRAINED))
 }
 
 // ---------------------------------------------------------------------------------------------------------------

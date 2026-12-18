@@ -1,7 +1,7 @@
 //! A started sandbox container seen as a process (Kotlin `ContainerProcess`): standard input goes to the container,
 //! its multiplexed output is split back into standard output and standard error, and when it stops its exit code
-//! is read and the container is removed. [`ContainerProcess::destroy`] kills and removes it at once. The reader's
-//! volume is never removed here. Made only by [`crate::runtime::AgentRuntime`].
+//! is read and the container is removed. [`ContainerProcess::destroy`] kills and removes it at once;
+//! [`ContainerProcess::stop`] lets its program end on its own first. The reader's volume is never removed here. Made only by [`crate::runtime::AgentRuntime`].
 
 use std::pin::Pin;
 use std::sync::Arc;
@@ -129,6 +129,24 @@ impl ContainerProcess {
 
     pub fn is_alive(&self) -> bool {
         self.exit.borrow().is_none()
+    }
+
+    /// Stops the container as Podman and Docker stop one (`POST /containers/{id}/stop?t=`): its stop signal (SIGTERM),
+    /// then a kill once `grace` (whole seconds, at least one) has passed. Its output runs to its end before it is
+    /// removed. The exit code, or `None` when it didn't end in time; it is then killed and removed.
+    pub async fn stop(&self, grace: Duration) -> Option<i64> {
+        let seconds = grace.as_secs().max(1);
+        let path = format!("/containers/{}/stop?t={seconds}", self.container);
+        let limit = Duration::from_secs(seconds + 30);
+        let _ = self
+            .engine
+            .call_for("POST", &path, None, &[204, 304, 404, 409], limit)
+            .await;
+        let code = self.wait_for(Duration::from_secs(5)).await;
+        if code.is_none() {
+            self.destroy().await;
+        }
+        code
     }
 
     /// Kills and removes the container.

@@ -148,15 +148,27 @@ fn completion(id: &str, status: i64) -> String {
     )
 }
 
-/// The relay: it reads the key, says it started, logs `log` and runs until it is removed.
-fn relay(log: &[String]) -> Transcript {
+/// The relay: it reads the key, says it started, logs `log` and runs until it is stopped. Without `late`, it never
+/// drains: the engine kills it.
+fn relay_draining(log: &[String], late: Option<&[String]>) -> Transcript {
     let mut transcript = Transcript::new(0)
         .input()
         .stdout(&line(&json!({"event": "start", "listen": ":8080"})));
     for entry in log {
         transcript = transcript.stdout(entry);
     }
+    if let Some(late) = late {
+        for entry in late {
+            transcript = transcript.on_stop(entry);
+        }
+        transcript = transcript.on_stop(&line(&json!({"event": "drained"})));
+    }
     transcript.held()
+}
+
+/// The relay: it logs `log`, and when it is stopped says it drained.
+fn relay(log: &[String]) -> Transcript {
+    relay_draining(log, Some(&[]))
 }
 
 fn reply(id: i64, result: &Value) -> String {
@@ -376,6 +388,70 @@ async fn a_second_completion_leaves_the_outcome_unknown() {
             .iter()
             .all(|s| !s.target.starts_with("/generation"))
     );
+}
+
+/// #270: the relay writes a completion's line just after OpenCode has its response, so OpenCode can answer before the
+/// line of its second completion exists. Here that line comes only as the relay drains.
+#[tokio::test]
+async fn a_completion_logged_as_the_relay_drains_still_counts() {
+    let world = world().await;
+    let id = generation();
+    let late = [completion(&id, 200)];
+    world
+        .engine
+        .script(&self::id(RELAY), relay_draining(&[completion(&id, 200)], Some(&late)));
+    world
+        .engine
+        .script(&self::id(OPENCODE), agent(&session(&[&pinned()], &pinned()), &answer()));
+    world
+        .stand_in
+        .queue("/generation", 200, &router::record(&id, MODEL, 120, 30, "0"));
+    let failure = world.provider().run(explain()).await.unwrap_err();
+    assert_eq!(failure.problem, Problem::OutcomeUnknown);
+    assert_eq!(failure.detail.as_deref(), Some("OpenCode sent 2 completions, not one"));
+    // The relay was stopped, not killed: the engine's stop, with its grace period.
+    let stops: Vec<String> = world
+        .engine
+        .requests()
+        .iter()
+        .filter(|r| r.line() == "POST /containers/c1/stop")
+        .map(|r| r.target.clone())
+        .collect();
+    assert_eq!(stops, ["/containers/c1/stop?t=10"]);
+    assert!(!world.engine.killed().contains(&"c1".to_owned()));
+    assert_eq!(world.engine.containers(), 0);
+}
+
+/// A relay that doesn't drain in time is killed, and its log can't show every completion: never a receipt, and never
+/// a rate limit on every completion.
+#[tokio::test]
+async fn a_relay_that_does_not_drain_leaves_the_outcome_unknown() {
+    let world = world().await;
+    let id = generation();
+    world
+        .engine
+        .script(&self::id(RELAY), relay_draining(&[completion(&id, 200)], None));
+    world
+        .engine
+        .script(&self::id(OPENCODE), agent(&session(&[&pinned()], &pinned()), &answer()));
+    world
+        .stand_in
+        .queue("/generation", 200, &router::record(&id, MODEL, 120, 30, "0"));
+    let failure = world.provider().run(explain()).await.unwrap_err();
+    assert_eq!(failure.problem, Problem::OutcomeUnknown);
+    assert_eq!(failure.detail.as_deref(), Some(opencode::relay::UNDRAINED));
+    assert_eq!(world.engine.stopped(), ["c1"]);
+    assert!(world.engine.killed().contains(&"c1".to_owned()));
+    assert_eq!(world.outcomes(), ["failed"]);
+
+    world
+        .engine
+        .script(&self::id(RELAY), relay_draining(&[completion(&id, 429)], None));
+    let transcript = agent(&session(&[&pinned()], &pinned()), &[]).held();
+    world.engine.script(&self::id(OPENCODE), transcript);
+    let failure = world.provider().run(explain()).await.unwrap_err();
+    assert_eq!(failure.problem, Problem::OutcomeUnknown);
+    assert_eq!(world.engine.containers(), 0);
 }
 
 #[tokio::test]

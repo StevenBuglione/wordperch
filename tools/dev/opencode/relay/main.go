@@ -25,6 +25,12 @@
 // logs the record's tokens, cost, provider, finish and `cancelled` as an "event":"record" line.
 // None of this reads or keeps any text of the request or the answer.
 //
+// The server stops the relay with SIGTERM once the agent is gone, then reads its log to the end (#270). The relay takes
+// no new connection, lets every request in flight finish and write its line (written on the way out of its handler,
+// just after the agent had the response), stops waiting for lagging records and logs what each lookup found. Then it
+// writes "event":"drained" as its last line and exits 0. If that takes longer than -drain, it writes
+// "event":"undrained" and exits 4, and the server treats the log as incomplete. Every line is written whole, unbuffered.
+//
 // The server's use (#157): `-key -` reads the key record from standard input, which the server
 // writes and closes, so the key is never in a file, an image or the container's configuration.
 // `-body` is a JSON object whose fields replace the same fields of every completion request:
@@ -46,9 +52,11 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -254,6 +262,10 @@ func (g *generation) facts(entry map[string]any) {
 
 type slotKey struct{}
 
+// beforeLine runs just before a request's line is written; tests hold it there to widen the moment after the agent
+// had the response and before the line exists. Nil in the relay itself.
+var beforeLine func()
+
 // records reads OpenRouter's generation record for each id the relay saw, after the response.
 type records struct {
 	client *http.Client
@@ -261,6 +273,32 @@ type records struct {
 	key    string
 	every  time.Duration
 	limit  time.Duration
+	// stopping closes when the relay drains: a lookup waiting for a lagging record gives up. ctx ends when the drain
+	// runs out of time, and with it any lookup still in flight.
+	stopping chan struct{}
+	stopOnce sync.Once
+	ctx      context.Context
+	cancel   context.CancelFunc
+}
+
+func newRecords(client *http.Client, base *url.URL, key string) *records {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &records{client: client, base: base, key: key, every: 15 * time.Second, limit: 3 * time.Minute,
+		stopping: make(chan struct{}), ctx: ctx, cancel: cancel}
+}
+
+func (rs *records) stop() { rs.stopOnce.Do(func() { close(rs.stopping) }) }
+
+// pause waits before the next attempt; false when the relay is draining.
+func (rs *records) pause() bool {
+	timer := time.NewTimer(rs.every)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return true
+	case <-rs.stopping:
+		return false
+	}
 }
 
 // The record's fields that make a receipt. Nothing else in it is logged.
@@ -282,12 +320,11 @@ func (rs *records) fetch(id string) {
 			record(line)
 			return
 		}
-		// 404 while the record lags; anything else is retried the same way until the limit.
-		if time.Now().Add(rs.every).After(deadline) {
+		// 404 while the record lags; anything else is retried the same way until the limit, or until the relay drains.
+		if time.Now().Add(rs.every).After(deadline) || !rs.pause() {
 			record(map[string]any{"event": "record", "generation": id, "found": false, "attempts": attempt, "status": status})
 			return
 		}
-		time.Sleep(rs.every)
 	}
 }
 
@@ -295,7 +332,7 @@ func (rs *records) once(id string) (int, map[string]any) {
 	target := *rs.base
 	target.Path = "/api/v1/generation"
 	target.RawQuery = url.Values{"id": {id}}.Encode()
-	req, _ := http.NewRequest(http.MethodGet, target.String(), nil)
+	req, _ := http.NewRequestWithContext(rs.ctx, http.MethodGet, target.String(), nil)
 	req.Header.Set("Authorization", "Bearer "+rs.key)
 	resp, err := rs.client.Do(req)
 	if err != nil {
@@ -357,8 +394,7 @@ func onlyPinned(resp *http.Response, model string) error {
 }
 
 func newRelay(upstream *url.URL, key, model string, transport http.RoundTripper) *relay {
-	rs := &records{client: &http.Client{Transport: transport, Timeout: 30 * time.Second}, base: upstream, key: key,
-		every: 15 * time.Second, limit: 3 * time.Minute}
+	rs := newRecords(&http.Client{Transport: transport, Timeout: 30 * time.Second}, upstream, key)
 	proxy := &httputil.ReverseProxy{
 		Rewrite: func(r *httputil.ProxyRequest) {
 			r.SetURL(upstream)
@@ -507,6 +543,9 @@ func (rl *relay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if watched != nil {
 			watched.facts(entry)
 		}
+		if beforeLine != nil {
+			beforeLine()
+		}
 		record(entry)
 		if id, ok := entry["generation"].(string); ok && rl.records != nil {
 			rl.inflight.Add(1)
@@ -514,6 +553,34 @@ func (rl *relay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 	rl.proxy.ServeHTTP(out, r)
+}
+
+// drain stops the relay within limit: server takes no new connection and each request in flight runs to its end
+// and writes its line; then lookups stop waiting for lagging records and log what they found. The last line says
+// whether all of it finished in time.
+func (rl *relay) drain(server *http.Server, limit time.Duration) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	clean := server.Shutdown(ctx) == nil
+	rl.records.stop()
+	// Every handler has returned once Shutdown has, so no lookup starts while this waits. A handler still running
+	// after a timeout could, which a WaitGroup doesn't allow: the drain has failed by then anyway.
+	if clean {
+		done := make(chan struct{})
+		go func() { rl.inflight.Wait(); close(done) }()
+		select {
+		case <-done:
+		case <-ctx.Done():
+			clean = false
+		}
+	}
+	rl.records.cancel()
+	if clean {
+		record(map[string]any{"event": "drained"})
+	} else {
+		record(map[string]any{"event": "undrained"})
+	}
+	return clean
 }
 
 func public(ip net.IP) bool {
@@ -592,6 +659,7 @@ func main() {
 	every := flag.Duration("record-every", 15*time.Second, "how often to ask for a lagging generation record")
 	limit := flag.Duration("record-for", 3*time.Minute, "how long to keep asking")
 	pinnedBody := flag.String("body", "", "JSON fields that replace the same fields of every completion request")
+	drainFor := flag.Duration("drain", 5*time.Second, "how long a stop may take to finish the requests in flight")
 	flag.Parse()
 	if *model == "" {
 		os.Stderr.WriteString("relay: needs a model\n")
@@ -628,13 +696,23 @@ func main() {
 	if err != nil {
 		os.Exit(3)
 	}
+	// A stop from here on drains the relay, even one that comes just after the line below.
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGTERM, os.Interrupt)
 	// The server waits for this line before it starts the agent: the relay is listening by then.
 	record(map[string]any{"event": "start", "upstream": *host, "model": *model, "pinned": pinned != nil, "proxied": proxy != nil})
 	handler := newRelay(upstream, key, *model, transport)
 	handler.pinned = pinned
 	handler.records.every, handler.records.limit = *every, *limit
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 15 * time.Second}
-	if err := server.Serve(listener); err != nil {
+	served := make(chan error, 1)
+	go func() { served <- server.Serve(listener) }()
+	select {
+	case <-served:
 		os.Exit(3)
+	case <-stop:
+	}
+	if !handler.drain(server, *drainFor) {
+		os.Exit(4)
 	}
 }

@@ -276,6 +276,18 @@ object OpenCodeRelay {
 
     val COMPLETIONS = setOf("/api/v1/chat/completions", "/api/v1/completions", "/api/v1/responses")
 
+    /**
+     * How long the relay has, once stopped, to finish the requests in flight before the engine kills it (#270). Its own
+     * limit (`-drain`, five seconds) is shorter.
+     */
+    const val GRACE_SECONDS = 10L
+    /** The line a relay that finished every request writes last, before it exits. */
+    const val DRAINED = "drained"
+    /** Why an outcome can't be known when the relay's log did not end with [DRAINED]. */
+    const val UNDRAINED = "The key relay's log did not end"
+    /** How long the relay's log may take to end once the relay has stopped. */
+    internal const val LOG_END_MILLIS = 5_000L
+
     private fun JsonObject.text(name: String) = (this[name] as? JsonPrimitive)?.takeIf { it.isString }?.content
 }
 
@@ -454,31 +466,42 @@ class OpenCodeContainers(
             // OpenRouter refusing a completion for its rate limit ends the run at once: nothing ran, so nothing is retried.
             val busy = { lines.any { it.completion && it.status == 429L } }
             val calls = ArrayList<OpenCodeToolCall>()
-            val text = try {
-                Acp(process, if (allowlist != null) OpenCodeTools.ALLOWED else emptySet()).use { acp ->
+            val asked: Result<String> = try {
+                Result.success(Acp(process, if (allowlist != null) OpenCodeTools.ALLOWED else emptySet()).use { acp ->
                     try { acp.ask(OpenCodeConfig.sessionModel(model), prompt, seconds) { stop() || busy() } } finally { calls += acp.calls() }
-                }
+                })
             } catch (failure: OpenCodeFailure) {
-                // The relay logs a completion when its response ends; give its line a moment to arrive.
-                val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
-                while (System.nanoTime() < until && lines.none { it.completion }) Thread.sleep(50)
-                val problem = if (busy() && !stop()) OpenCodeProblem.BUSY else failure.problem
-                val detail = if (problem == OpenCodeProblem.BUSY) "OpenRouter is rate limiting the model" else failure.detail
-                throw OpenCodeFailure(problem, detail, lines.toList())
+                Result.failure(failure)
             }
-            // The relay logs a completion when its response ends; give its line a moment to arrive.
-            val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
-            while (System.nanoTime() < until && lines.none { it.completion }) Thread.sleep(50)
-            process.destroy()
-            started.destroy()
+            // The relay writes a completion's line just after OpenCode has its response: only its whole log counts.
             tools?.destroy()
-            reader.join(5_000)
-            return OpenCodeOutcome(text, lines.toList(), toolLines.toList(), calls)
+            val drained = drain(process, started, reader, lines)
+            val (problem, detail) = when {
+                asked.isSuccess && drained -> return OpenCodeOutcome(asked.getOrThrow(), lines.toList(), toolLines.toList(), calls)
+                asked.isSuccess -> OpenCodeProblem.FAILED to OpenCodeRelay.UNDRAINED
+                // Only a whole log shows that OpenRouter refused every completion.
+                busy() && !stop() && !drained -> OpenCodeProblem.FAILED to OpenCodeRelay.UNDRAINED
+                busy() && !stop() -> OpenCodeProblem.BUSY to "OpenRouter is rate limiting the model"
+                else -> (asked.exceptionOrNull() as OpenCodeFailure).let { it.problem to it.detail }
+            }
+            throw OpenCodeFailure(problem, detail, lines.toList())
         } finally {
             runCatching { agent?.destroy() }
             runCatching { relay?.destroy() }
             runCatching { tools?.destroy() }
         }
+    }
+
+    /**
+     * Stops the relay once OpenCode is gone (#270): it takes no new request, lets each one in flight finish and write its
+     * line, and ends its log with [OpenCodeRelay.DRAINED]. True only when that line came and the log ended within the
+     * bounds; a relay that hangs is killed after [OpenCodeRelay.GRACE_SECONDS].
+     */
+    private fun drain(agent: ContainerProcess, relay: ContainerProcess, reader: Thread, lines: List<OpenCodeRelay.Line>): Boolean {
+        agent.destroy()
+        relay.stop(OpenCodeRelay.GRACE_SECONDS)
+        reader.join(OpenCodeRelay.LOG_END_MILLIS)
+        return !reader.isAlive && lines.any { it.event == OpenCodeRelay.DRAINED }
     }
 
     /** What WordPerch's tools read on standard input: this task's path, and the reader's book. */

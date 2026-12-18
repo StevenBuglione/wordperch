@@ -32,8 +32,8 @@ fun frame(stream: Int, payload: ByteArray): ByteArray {
 /**
  * An engine in memory, answering the Engine API calls the runtime makes. It keeps images, volumes, networks and
  * containers, echoes a created container's settings back on inspection, and lets a test [tamper] with that echo
- * to play an engine that drops a setting. [onAttach], [onWait] and [onKill] let a test play the program inside a
- * container, for example with a local stand-in process ([processStream]). Nothing here touches a real engine.
+ * to play an engine that drops a setting. [onAttach], [onWait], [onStop] and [onKill] let a test play the program
+ * inside a container, for example with a local stand-in process ([processStream]). Nothing here touches a real engine.
  */
 class FakeEngine(
     var kind: EngineKind = EngineKind.PODMAN,
@@ -60,6 +60,8 @@ class FakeEngine(
     val started: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
     val removed: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
     val killed: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
+    /** Containers the engine was asked to stop (`POST /containers/{id}/stop`), in order. */
+    val stopped: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
     var exitCode = 0
     var output: ByteArray = ByteArray(0)
     val stdin = ByteArrayOutputStream()
@@ -71,6 +73,8 @@ class FakeEngine(
     var onAttach: ((id: String, spec: JsonObject) -> EngineStream)? = null
     var onWait: ((id: String) -> Int)? = null
     var onKill: ((id: String) -> Unit)? = null
+    /** The container's stop signal and, after the grace period the call names, the kill. Without it a stop kills. */
+    var onStop: ((id: String, graceSeconds: Long) -> Unit)? = null
     /** Files in each volume, by volume name and path inside it, as the archive API reads them. */
     val volumeFiles: MutableMap<String, MutableMap<String, ByteArray>> = java.util.concurrent.ConcurrentHashMap()
     /** Replaces [volumeFiles], for example to read a host folder that stands for a volume. */
@@ -202,6 +206,14 @@ class FakeEngine(
             method == "POST" && bare.endsWith("/wait") -> {
                 val id = bare.split('/')[2]
                 reply(200, buildJsonObject { put("StatusCode", onWait?.invoke(id) ?: exitCode) })
+            }
+            method == "POST" && bare.endsWith("/stop") -> {
+                val id = bare.split('/')[2]
+                if (id !in containers) return reply(404)
+                stopped += id
+                val grace = route.substringAfter("t=", "10").substringBefore('&').toLongOrNull() ?: 10
+                onStop?.invoke(id, grace) ?: run { killed += id; onKill?.invoke(id) }
+                reply(204)
             }
             method == "POST" && bare.endsWith("/kill") -> {
                 val id = bare.split('/')[2]

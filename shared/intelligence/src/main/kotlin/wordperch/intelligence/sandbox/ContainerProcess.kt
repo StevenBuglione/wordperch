@@ -73,7 +73,8 @@ internal class Pipe(private val capacity: Int = 1 shl 20) {
  * A started sandbox container seen as a [Process], so code written for a local process (such as `ClaudeRun`) runs
  * unchanged. Standard input goes to the container. The engine's multiplexed output is split back into standard output
  * and standard error. When the container stops, its exit code is read and the container is removed; [destroy] kills
- * and removes it at once. The reader's volume is never removed here. Made only by [AgentRuntime].
+ * and removes it at once, and [stop] lets its program end on its own first. The reader's volume is never removed here.
+ * Made only by [AgentRuntime].
  */
 class ContainerProcess internal constructor(
     private val api: EngineApi,
@@ -151,6 +152,21 @@ class ContainerProcess internal constructor(
     override fun destroy() {
         runCatching { api.call("POST", "/containers/$container/kill", ok = setOf(204, 404, 409)) }
         remove()
+    }
+
+    /**
+     * Stops the container as Podman and Docker stop one (`POST /containers/{id}/stop?t=`): its stop signal (SIGTERM),
+     * then a kill once [graceSeconds] (at least one) have passed. Its output runs to its end before it is removed. The
+     * exit code, or null when it didn't end in time; it is then killed and removed.
+     */
+    fun stop(graceSeconds: Long): Int? {
+        val seconds = graceSeconds.coerceAtLeast(1)
+        runCatching {
+            api.call("POST", "/containers/$container/stop?t=$seconds", ok = setOf(204, 304, 404, 409), timeoutSeconds = seconds + 30)
+        }
+        if (waitFor(5, TimeUnit.SECONDS)) return exitValue()
+        destroy()
+        return null
     }
 
     override fun destroyForcibly(): Process = apply { destroy() }

@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import wordperch.intelligence.opencode.OpenCodeRelay
 import wordperch.plugin.api.AccountStatus
 import wordperch.plugin.api.Draft
 import wordperch.plugin.api.Execution
@@ -185,7 +186,8 @@ class OpenCodeProviderTest {
             openCode.agent = mode
             assertEquals(ProviderProblem.OUTCOME_UNKNOWN, failure().problem, "$mode")
         }
-        // The permission request was answered with its reject option.
+        // The permission request was answered with its reject option, which the stand-in reads after it was stopped.
+        runBlocking { withTimeout(10_000) { while (openCode.answers.isEmpty()) delay(20) } }
         val answer = openCode.answers.single()["result"]!!.jsonObject["outcome"]!!.jsonObject
         assertEquals("reject", answer["optionId"]!!.jsonPrimitive.content)
         assertTrue(router.sent.isEmpty())
@@ -202,6 +204,37 @@ class OpenCodeProviderTest {
         router.record = StandInRouter.Record.MATCHING
         openCode.agent = OpenCodeStandIn.Agent.WRONG_MODEL_REQUEST
         assertEquals(ProviderProblem.FAILED, failure().problem)
+    }
+
+    /**
+     * #270: the relay writes a completion's line just after OpenCode has its response, so OpenCode can answer before the
+     * line of its second completion exists. Here that line comes only as the relay drains.
+     */
+    @Test fun aCompletionLoggedAsTheRelayDrainsStillCounts() {
+        connect()
+        openCode.agent = OpenCodeStandIn.Agent.TWO_LATE
+        val failure = failure()
+        assertEquals(ProviderProblem.OUTCOME_UNKNOWN, failure.problem)
+        assertEquals("OpenCode sent 2 completions, not one", failure.detail)
+        // The relay was stopped with its grace period, not killed.
+        val stops = openCode.engine.calls.filter { it.method == "POST" && it.path.substringBefore('?').endsWith("/stop") }
+        assertEquals(listOf("t=${OpenCodeRelay.GRACE_SECONDS}"), stops.map { it.path.substringAfter('?') })
+        val relay = openCode.engine.stopped.single()
+        val calls = openCode.engine.paths
+        val removed = calls.indexOf("DELETE /containers/$relay")
+        assertTrue(removed > 0 && calls.indexOf("POST /containers/$relay/kill") !in 0 until removed, "the relay was killed: $calls")
+        assertEquals(0, openCode.alive)
+    }
+
+    /** A relay that doesn't drain in time is killed, and its log can't show every completion: never a receipt. */
+    @Test fun aRelayThatDoesNotDrainLeavesTheOutcomeUnknown() {
+        connect()
+        openCode.relayDrains = false
+        val failure = failure()
+        assertEquals(ProviderProblem.OUTCOME_UNKNOWN, failure.problem)
+        assertEquals(OpenCodeRelay.UNDRAINED, failure.detail)
+        assertEquals(1, openCode.engine.stopped.size)
+        assertEquals(0, openCode.alive)
     }
 
     @Test fun cancellingStopsBothContainers() = runBlocking {

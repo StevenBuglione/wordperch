@@ -45,6 +45,8 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
     /** What the stand-in OpenCode does with the next prompt. */
     enum class Agent {
         ANSWER, TOOL, PERMISSION, OTHER_MODEL, SWITCH, TWO, NONE, STALL, WRONG_MODEL_REQUEST,
+        /** Two completions, the second logged only as the relay drains: OpenCode answers before its line exists (#270). */
+        TWO_LATE,
         /** Allowlist tasks (#157): read a passage with WordPerch's tools, propose a note, call a tool outside the list, or update a call never announced. */
         PASSAGE_TOOL, PROPOSE, SHELL, UNANNOUNCED,
     }
@@ -61,6 +63,8 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
     private val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
 
     @Volatile var agent = Agent.ANSWER
+    /** Whether the relay finishes and says it drained when it is stopped; otherwise the engine kills it. */
+    @Volatile var relayDrains = true
     /** The key record each relay read on its standard input. */
     val keys = CopyOnWriteArrayList<String>()
     /** OpenCode's environment, for each run. */
@@ -79,6 +83,7 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
         engine.onAttach = { id, spec -> FakeEngine.processStream(launch(spec).also { running[id] = it }) }
         engine.onWait = { id -> running[id]?.let { if (it.waitFor(30, TimeUnit.SECONDS)) it.exitValue() else 137 } ?: engine.exitCode }
         engine.onKill = { id -> running.remove(id)?.destroy() }
+        engine.onStop = { id, _ -> running[id]?.terminate() }
     }
 
     val runtime = AgentRuntime(EngineStatus.Ready(EngineFacts(EngineKind.PODMAN, "5.4.0", "1.41", true), EngineApi(engine), null), ByteArray(32) { 7 })
@@ -119,17 +124,30 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
         override fun exitValue(): Int = exit.getNow(null) ?: throw IllegalThreadStateException()
         override fun isAlive() = !exit.isDone
         override fun destroy() { end(143) }
+        /** The engine's stop signal; a program without its own handling ends as if killed. */
+        open fun terminate() = destroy()
         fun end(code: Int) {
             if (exit.complete(code)) { stdout.close(); stdin.close() }
         }
         fun line(json: JsonObject) = stdout.output.write((json.toString() + "\n").encodeToByteArray())
     }
 
-    /** The relay: reads the key record, says it started, then forwards what OpenCode sends until it is stopped. */
+    /**
+     * The relay: reads the key record, says it started, then forwards what OpenCode sends until it is stopped. Then it
+     * writes the lines it held back and says it drained, unless [relayDrains] is off: then it is killed.
+     */
     private inner class Relay(command: List<String>) : StandIn() {
         val model = command[command.indexOf("-model") + 1]
         val pinned = Json.parseToJsonElement(command[command.indexOf("-body") + 1]).jsonObject
         @Volatile var key: String? = null
+        private val late = CopyOnWriteArrayList<JsonObject>()
+
+        override fun terminate() {
+            if (!relayDrains) return destroy()
+            late.forEach(::line)
+            line(buildJsonObject { put("event", OpenCodeRelay.DRAINED) })
+            end(0)
+        }
 
         init {
             thread(isDaemon = true) {
@@ -140,8 +158,11 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
             }
         }
 
-        /** One completion as OpenCode sends it; returns the answer's text, or null when the relay refused it. */
-        fun complete(body: JsonObject): String? {
+        /**
+         * One completion as OpenCode sends it; returns the answer's text, or null when the relay refused it. A [late]
+         * completion's line is written only when the relay drains.
+         */
+        fun complete(body: JsonObject, late: Boolean = false): String? {
             val entry = linkedMapOf<String, kotlinx.serialization.json.JsonElement>("method" to JsonPrimitive("POST"),
                 "path" to JsonPrimitive("/api/v1/chat/completions"))
             if (body["model"]?.jsonPrimitive?.content != model) {
@@ -166,13 +187,14 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
                     (choice["finish_reason"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { finish = it }
                 }
             }
-            line(JsonObject(entry + buildJsonObject {
+            val logged = JsonObject(entry + buildJsonObject {
                 put("decision", "allow"); put("status", reply.statusCode()); put("pinned", true)
                 id?.let { put("generation", it) }
                 finish?.let { put("finish", it) }
                 usage?.let { put("usage", JsonObject(it.filterKeys { k -> k in setOf("prompt_tokens", "completion_tokens", "cost") })) }
                 put("outcome", "complete")
-            }))
+            })
+            if (late) this.late += logged else line(logged)
             return text.toString()
         }
     }
@@ -327,6 +349,7 @@ internal class OpenCodeStandIn(private val router: StandInRouter) : AutoCloseabl
             val answer = when (mode) {
                 Agent.NONE, Agent.SWITCH, Agent.TOOL, Agent.PERMISSION, Agent.SHELL, Agent.UNANNOUNCED -> ""
                 Agent.TWO -> { relay!!.complete(body); relay!!.complete(body).orEmpty() }
+                Agent.TWO_LATE -> { relay!!.complete(body); relay!!.complete(body, late = true).orEmpty() }
                 else -> relay!!.complete(body).orEmpty()
             }
             answer.chunked(16).forEach { piece ->

@@ -123,6 +123,7 @@ impl StandIn {
             .input()
             .stdout(&line(&json!({"event": "start", "listen": ":8080"})))
             .stdout(&line(&logged))
+            .on_stop(&line(&json!({"event": "drained"})))
             .held()
     }
 
