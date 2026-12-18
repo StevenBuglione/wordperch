@@ -144,6 +144,8 @@ AI usage limits (`ai_operation`) are checked and recorded in one transaction. Th
 
 The reader's no-model Intelligence (slice 1: X-Ray's index, debriefs, recap scopes, the notes search, the assistant's rule-based turns and clearing the ask history) reads and writes rows only: pending choices and kept replies are `assistant_turn` rows, the search index is `note_search_fts`. Only `DELETE /api/v2/me/ask-history` touches Kotlin's memory, so the front door calls hook `study` with the reader before it deletes (S23). Kotlin's own clearing also deletes the unfinished `ai_operation` rows of the tickets it drops; the front door can't know them, so a run Kotlin has in flight keeps its row until it settles.
 
+Kotlin's `intelligence-runs` switch (slice 0, #268) covers S20, S21, S26 and S28 once the front door sets it: Kotlin then starts no model or agent run, builds no agent runtime and doesn't sweep AI tasks.
+
 The OpenUI parser (`wordperch-openui`, slice 4) keeps nothing: `ReadingUi`'s catalogue and forms are constants in both servers, and each program is read on its own. It needs no hook.
 
 ### Plugins (M9)
@@ -191,6 +193,7 @@ These need no hook, but the Rust port must know about them:
      - `automations`: the automation delivery round (S16);
      - `home-editions`: the hourly Home edition build, and the build after the owner turns the model on. Home still saves the rules' edition for a day it lacks (S17);
      - `ai-sweep`: the sweep that fails every queued or running AI task when Kotlin first opens them (S20);
+     - `intelligence-runs`: every model and agent run, the agent runtime and the AI task sweep (S20, S21, S26, S28);
      - `device-code`: the one-minute device-code refresh sweep. A request Kotlin serves still refreshes a token that is due (S25);
      - `sign-in-wall`: recording opened covers on the sign-in wall. The front door records the covers both processes serve (N5-1);
      - `originals`: preparing books (S12, S13). Every `prepareForGrant` asks the front door's `POST /internal/prepare` at `WORDPERCH_FRONT_DOOR_URL`, a loopback listener of its own that needs the internal secret. Kotlin neither evicts nor prefetches. The switch refuses to start without the address and the secret;

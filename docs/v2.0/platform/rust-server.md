@@ -659,6 +659,49 @@ The routes that only read and write rows answer in Rust. The storage code is in 
 
 ### Intelligence (M8)
 
+M8 moves AI tasks, threads, readers' AI accounts, study operations, the agent runtime and `/mcp` together (see the [shared-state audit](rust-server-shared-state.md#intelligence-m8)). Slices that run a model land dark behind the front door's `WORDPERCH_RUST_INTELLIGENCE` until the last one turns it on. Local Ollama is not ported.
+
+#### Vectors, stand-ins and plumbing (slice 0)
+
+No route moves in slice 0. It gives the later slices what they compare against and test with.
+
+- **Kotlin's `intelligence-runs` switch** (`WORDPERCH_KOTLIN_OFF`). When it is set, Kotlin starts no model or agent run: a strict question is refused with the account's reason (`openrouter_unavailable`, `claude_unavailable`, `codex_unavailable`, `local_provider_unavailable`, otherwise `provider_unavailable`), other questions, words and study pages fall back to the book, no agent runtime is built and the start-up task sweep doesn't run. The front door doesn't set it yet; the slice that turns Intelligence on does. `FrontDoorTest.withIntelligenceRunsOffNoModelRunStarts` and `…NoAgentRuntimeIsBuilt` prove it.
+- **OpenRouter addresses for tests.** `WORDPERCH_OPENROUTER_BASE` (the API) and `WORDPERCH_OPENROUTER_MODELS_URL` (the public model list) point both servers at a stand-in. Each must be `https`, or `http` to this machine (`127.0.0.1`, `localhost`, `[::1]`). Kotlin reads them in `Main.kt` and `OpenRouterModels.address`; Rust's reader is `wordperch_intelligence::openrouter::Addresses::read(&var)`, which also refuses user info, a query or a fragment in the API address. `serve.py` points both at `tests/integration/router.py` (`receivers.openrouter` in the descriptor), which serves `/models` from `tests/fixtures/intelligence/openrouter-models.json`, `/key`, `/models/user` and `/models/{id}/endpoints` for the synthetic keys, 401 for any other key and 404 for anything else.
+- **Vectors** (`tests/fixtures/intelligence/`, `tests/fixtures/crypto/agents.json`). Every test checks the file byte for byte and rewrites it only with `-Pwordperch.test.writeIntelligenceVectors`. `IntelligenceVectors.render` writes one key per line, and one compact element per line for arrays.
+
+  | Test | File | What it holds |
+  | --- | --- | --- |
+  | `McpVectorsTest` | `mcp.json` | The tool lists for a reader's token, one that may change things and a chat turn's token, the instructions, protocol versions and every refusal's `explain`; then 93 requests to `/mcp` as sent (headers, body) and answered (status, headers, body) |
+  | `CatalogVectorsTest` | `catalog.json` | OpenRouter's model list as parsed, broken bodies, and the account lines Settings shows with the catalogue on and off |
+  | `TaskStreamVectorsTest` | `stream.json` | Every task-stream frame, status and part as one NDJSON line, defaults left out |
+  | `SandboxVectorsTest` | `sandbox.json` | The engine's container-create bodies for 14 runs on Podman and Docker, and the gate's verdict on each and on 30 weakened bodies |
+  | `CryptoVectorsTest` | `crypto/agents.json` | Volume names for 2 keys, 7 providers and 6 readers, refusals included, and study seals under a fixed key |
+
+  Masks in `mcp.json`: tokens are written `<reader token>`, `<changes token>`, `<turn token>` and `<session>`, the server's version `<version>`, and a body over 2,048 bytes as its pattern.
+- **Contract.** The study operations' status and cancel `intelligence_conflict` (409) and 403, which Kotlin already answers, are declared (the Debrief's 422 came with slice 1).
+- **Rust tests are sealed.** nextest runs every test through `tools/dev/sealed-test`: a new home (mode 700) with its own XDG folders, `WORDPERCH_TEST=1`, no provider keys or tokens (`*_API_KEY`, `*_AUTH_TOKEN`, `*_OAUTH_TOKEN`, `*_ACCESS_TOKEN` and the named ones), removed afterwards. `wordperch_testkit::seal::problems()` lists what isn't sealed; a test that reaches for an account calls it first.
+- **Stand-ins** (`wordperch-testkit`):
+  - `engine::FakeEngine::start(Kind::Podman | Kind::Docker, dir)` serves the engine API on a Unix socket (`dir/podman/podman.sock` or `dir/docker.sock`) and runs nothing. `image(reference, labels)` adds an image; `script(image, Transcript)` sets what attaching to a container of that image replays (stdout and stderr frames, then the exit code); `requests()` and `created()` return what it was asked and the create bodies. `Transcript::from_json` reads `tests/fixtures/intelligence/engine/*.json`.
+  - `mcp::Agent::connect(url, token)` is an MCP client (rmcp) for `/mcp`: `server()`, `tools()`, `call(name, arguments)`, `close()`.
+- **Conformance helpers** (`crates/wordperch-conformance/src/client/live.rs`):
+  - `Client::stream(who, target, lines, seconds, until)` reads an NDJSON stream until `until` accepts a line, then hangs up, and records `{"lines": […]}` without pings (`PING`);
+  - `Client::websocket(who, target, origin, send, frames, seconds)` sends `Frame::Text`, `Binary` or `Close` and records `{"frames": […]}` (binary as its length and SHA-256, a close as its code and reason), or the HTTP refusal;
+  - `Client::mcp(token, message, headers)` posts one JSON-RPC message to `/mcp`.
+
+  Mask: `serverInfo.version` is compared as `<version>`. `serve.py`'s `ai_rows` seeds finished AI work for the prepared reader (two conversations, three tasks, a usage receipt, a revoked agent token, ids `5eed7000-…`). `suite/intelligence.rs` reads them through all three helpers.
+- **Workspace.** bollard 0.22 (Apache-2.0) in `wordperch-agents`, rmcp 3.16 (Apache-2.0) in `wordperch-mcp` and the testkit, axum's `ws` feature in `wordperch-http`, tungstenite 0.29 (MIT or Apache-2.0) in the conformance suite. Each is used without default features, and `cargo deny` passes. The testkit is left out of `workspace-hack` (`.config/hakari.toml`), so rmcp's client is built only for tests and never with the server's crates.
+- **Go helpers.** `nix build .#wordperch-agent-helpers` builds the egress proxy, volume helper, Claude's launcher, OpenCode's relay and WordPerch's tools (`tools/dev/opencode`) statically for `linux/amd64` and `linux/arm64`, and the server package links them in at `libexec/wordperch/agent/<program>-linux-<arch>`.
+
+- **Results** (rebased on slices 1 and 4).
+
+  | Check | Result |
+  | --- | --- |
+  | Kotlin alone (`--server kotlin --oidc`) | 134 of 134 scenarios, fresh install 2 of 2, 0 contract problems |
+  | `--compare kotlin,rust --oidc` | 3,454 exchanges, 0 differences, 0 contract problems; fresh pair 28 exchanges, 0 differences |
+  | The same with `WORDPERCH_RUST_ROUTES=off` | 3,454 exchanges, 0 differences, 0 contract problems; fresh pair 0 differences |
+  | The vector tests in check mode, `FrontDoorTest`, `OpenRouterModelsTest`, `AiTaskTest`, `IntelligenceAccessTest`, `AgentMcpTest`, locally and on venus | Pass |
+  | `tools/dev/rust-gate`, `fixture-parity`, `nix build .#wordperch-agent-helpers` | Pass |
+
 #### The reader's no-model Intelligence (slice 1)
 
 - **Routes Rust answers** (`crates/wordperch-http/src/api/assistant.rs`), live as they land, in Kotlin's order and with their refusals private exactly where Kotlin's are:
