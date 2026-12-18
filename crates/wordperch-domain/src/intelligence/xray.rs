@@ -141,3 +141,134 @@ pub fn xray_index(
         behind: false,
     })
 }
+
+/// `XrayLink`: someone named in the same paragraphs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct XrayLink {
+    pub name: String,
+    pub together: i32,
+}
+
+/// `XrayMoment`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct XrayMoment {
+    pub chapter: i32,
+    pub quote: String,
+    pub href: String,
+    pub start: i32,
+    pub end: i32,
+}
+
+/// `XrayPerson` without its `about` and `offer`, which the caller adds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct XrayPerson {
+    pub name: String,
+    pub kind: &'static str,
+    pub up_to: Option<i32>,
+    pub total: i32,
+    pub first_chapter: Option<i32>,
+    pub chapters: Vec<i32>,
+    pub connections: Vec<XrayLink>,
+    pub moments: Vec<XrayMoment>,
+}
+
+/// `xrayPerson`: mentions chapter by chapter, who they're with, and moments, all up to the reader's place.
+pub fn xray_person(scope: &Scope, name: &str) -> XrayPerson {
+    let mut person = XrayPerson {
+        name: name.to_owned(),
+        kind: "person",
+        up_to: None,
+        total: 0,
+        first_chapter: None,
+        chapters: Vec::new(),
+        connections: Vec::new(),
+        moments: Vec::new(),
+    };
+    let Some(up_to) = scope.up_to else { return person };
+    person.up_to = Some(up_to);
+    let book = NameIndex::new(&scope.passages);
+    let mine: Vec<&super::names::Hit> = book.hits.iter().filter(|h| h.name == name).collect();
+    let Some(first) = mine.first() else { return person };
+    let mut chapters = vec![0; usize::try_from(up_to).unwrap_or(0)];
+    for h in &mine {
+        let c = scope.passages[h.passage].chapter;
+        if (1..=up_to).contains(&c) {
+            chapters[usize::try_from(c - 1).unwrap_or(0)] += 1;
+        }
+    }
+    let with_me: Vec<usize> = mine.iter().map(|h| h.passage).collect();
+    let mut together: Vec<(&str, Vec<usize>)> = Vec::new();
+    for h in book
+        .hits
+        .iter()
+        .filter(|h| with_me.contains(&h.passage) && h.name != name)
+    {
+        match together.iter_mut().find(|(n, _)| *n == h.name) {
+            Some((_, list)) => {
+                if !list.contains(&h.passage) {
+                    list.push(h.passage);
+                }
+            }
+            None => together.push((h.name.as_str(), vec![h.passage])),
+        }
+    }
+    let total = |other: &str| book.hits.iter().filter(|h| h.name == other).count();
+    let mut links: Vec<XrayLink> = together
+        .into_iter()
+        .filter(|(other, list)| list.len() >= 2 && total(other) >= 3)
+        .map(|(other, list)| XrayLink {
+            name: other.to_owned(),
+            together: crate::intelligence::text::int(list.len()),
+        })
+        .collect();
+    links.sort_by_key(|l| std::cmp::Reverse(l.together));
+    links.truncate(8);
+    let mut by_chapter: Vec<&super::names::Hit> = Vec::new();
+    for h in &mine {
+        if !by_chapter
+            .iter()
+            .any(|b| scope.passages[b.passage].chapter == scope.passages[h.passage].chapter)
+        {
+            by_chapter.push(h);
+        }
+    }
+    let picked: Vec<&super::names::Hit> = if by_chapter.len() <= 5 {
+        by_chapter
+    } else {
+        let mut out: Vec<&super::names::Hit> = Vec::new();
+        for i in 0..5 {
+            #[allow(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                clippy::cast_precision_loss,
+                reason = "a small index"
+            )]
+            let at = (f64::from(i) * (by_chapter.len() - 1) as f64 / 4.0) as usize;
+            if !out.iter().any(|o| std::ptr::eq(*o, by_chapter[at])) {
+                out.push(by_chapter[at]);
+            }
+        }
+        out
+    };
+    person.moments = picked
+        .into_iter()
+        .map(|h| {
+            let p = &scope.passages[h.passage];
+            let (line, start, end) = super::debrief::quoted(p, h.at, 160);
+            XrayMoment {
+                chapter: p.chapter,
+                quote: crate::intelligence::text::string(&line),
+                href: p.href.clone(),
+                start,
+                end,
+            }
+        })
+        .collect();
+    person.kind = book.kind(name);
+    person.total = crate::intelligence::text::int(mine.len());
+    person.first_chapter = Some(scope.passages[first.passage].chapter);
+    person.chapters = chapters;
+    person.connections = links;
+    person
+}

@@ -6,10 +6,14 @@
 //! backtracking that changes what they find. The vectors in `tests/fixtures/assistant/vectors.json` are Kotlin's
 //! answers for the same scopes.
 
+pub mod ask;
 pub mod debrief;
 pub mod names;
+mod pattern;
+mod random;
 pub mod recap;
 pub mod scope;
 mod text;
 pub mod turns;
+pub mod words;
 pub mod xray;

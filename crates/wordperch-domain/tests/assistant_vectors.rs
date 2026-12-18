@@ -61,12 +61,14 @@ fn scope_of(case: &Value) -> Scope {
     let mut notes: Vec<Note> = list(&case["notes"])
         .iter()
         .map(|n| Note {
+            id: String::new(),
             href: text(&n["href"]),
             start: int(&n["start"]),
             end: int(&n["end"]),
             quote: text(&n["quote"]),
             body: text(&n["body"]),
             chapter: n["chapter"].as_i64().map(|c| i32::try_from(c).unwrap()),
+            placement: None,
         })
         .collect();
     notes.sort_by(|a, b| a.href.cmp(&b.href).then(a.start.cmp(&b.start)));

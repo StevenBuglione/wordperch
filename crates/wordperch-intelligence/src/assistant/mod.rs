@@ -5,6 +5,7 @@
 //! Where Kotlin would throw an exception of its own (a block outside its text, a stored reply it can't read), the
 //! functions here refuse with [`KOTLIN_ANSWERS`], and the caller leaves the request to Kotlin.
 
+pub mod answers;
 mod history;
 mod scope;
 mod search;

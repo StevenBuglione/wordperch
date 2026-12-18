@@ -22,12 +22,15 @@ pub struct Passage {
 /// The parts of a `ReaderNote` the scope keeps.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Note {
+    pub id: String,
     pub href: String,
     pub start: i32,
     pub end: i32,
     pub quote: String,
     pub body: String,
     pub chapter: Option<i32>,
+    /// Set when the note couldn't be placed in this edition ("left", "review"): it is not explained as a passage.
+    pub placement: Option<String>,
 }
 
 /// `AskScope`. `up_to` is `None` when nothing is read.

@@ -21,12 +21,14 @@ pub fn read_scope(db: &Connection, principal: &str, edition: &str, book: &str) -
     let notes: Vec<Note> = notes::for_book(db, principal, book)?
         .into_iter()
         .map(|n| Note {
+            id: n.id,
             href: n.href,
             start: n.start,
             end: n.end,
             quote: n.quote,
             body: n.body,
             chapter: n.chapter,
+            placement: n.placement,
         })
         .collect();
     let Some((href, offset)) = place else {

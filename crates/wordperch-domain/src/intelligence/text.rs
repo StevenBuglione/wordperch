@@ -185,6 +185,129 @@ pub(crate) fn int(n: usize) -> i32 {
     i32::try_from(n).unwrap_or(i32::MAX)
 }
 
+/// UTF-16 units of `text`.
+pub(crate) fn u(text: &str) -> Vec<u16> {
+    text.encode_utf16().collect()
+}
+
+/// `Character.isUpperCase(char)` on one unit: `Lu` or `Other_Uppercase`; half a surrogate pair is not.
+pub(crate) fn unit_is_upper(unit: u16) -> bool {
+    char::from_u32(u32::from(unit)).is_some_and(char::is_uppercase)
+}
+
+/// Kotlin's `lowercase()` (`toLowerCase(Locale.ROOT)`), final sigma included.
+pub(crate) fn lower(text: &[u16]) -> Vec<u16> {
+    match String::from_utf16(text) {
+        Ok(s) => u(&s.to_lowercase()),
+        Err(_) => text
+            .iter()
+            .flat_map(|&unit| match char::from_u32(u32::from(unit)) {
+                Some(c) => c.to_lowercase().collect::<String>().encode_utf16().collect::<Vec<_>>(),
+                None => vec![unit],
+            })
+            .collect(),
+    }
+}
+
+/// `trim(*chars)`, `trimStart(*chars)` and `trimEnd(*chars)` by a test of one unit.
+pub(crate) fn trim_by(text: &[u16], drop: impl Fn(u16) -> bool) -> &[u16] {
+    let start = text.iter().position(|&c| !drop(c)).unwrap_or(text.len());
+    let end = text.iter().rposition(|&c| !drop(c)).map_or(start, |i| i + 1);
+    &text[start..end.max(start)]
+}
+
+pub(crate) fn trim_end_by(text: &[u16], drop: impl Fn(u16) -> bool) -> &[u16] {
+    let end = text.iter().rposition(|&c| !drop(c)).map_or(0, |i| i + 1);
+    &text[..end]
+}
+
+/// A test that a unit is one of `chars`.
+pub(crate) fn any_of(chars: &str) -> impl Fn(u16) -> bool + '_ {
+    move |c| chars.encode_utf16().any(|x| x == c)
+}
+
+/// `indexOfAny(chars, from)`.
+pub(crate) fn index_of_any(text: &[u16], chars: &str, from: usize) -> Option<usize> {
+    let hit = any_of(chars);
+    (from..text.len()).find(|&i| hit(text[i]))
+}
+
+/// `lastIndexOfAny(chars, from)`: searching back from `from` (at most the last index).
+pub(crate) fn last_index_of_any(text: &[u16], chars: &str, from: usize) -> Option<usize> {
+    let hit = any_of(chars);
+    let from = from.min(text.len().checked_sub(1)?);
+    (0..=from).rev().find(|&i| hit(text[i]))
+}
+
+/// `indexOf(other, from)`.
+pub(crate) fn index_from(text: &[u16], other: &[u16], from: usize) -> Option<usize> {
+    if other.is_empty() {
+        return Some(from.min(text.len()));
+    }
+    (from..text.len().saturating_sub(other.len() - 1)).find(|&i| text[i..i + other.len()] == *other)
+}
+
+/// `contains(other)`.
+pub(crate) fn contains(text: &[u16], other: &[u16]) -> bool {
+    index_of(text, other).is_some()
+}
+
+/// `removeSuffix(suffix)`.
+pub(crate) fn remove_suffix<'a>(text: &'a [u16], suffix: &str) -> &'a [u16] {
+    let suffix = u(suffix);
+    text.strip_suffix(suffix.as_slice()).unwrap_or(text)
+}
+
+/// `replace(Regex("\\s+"), " ")`: runs of ASCII whitespace as one space.
+pub(crate) fn squeeze(text: &[u16]) -> Vec<u16> {
+    let mut out = Vec::with_capacity(text.len());
+    let mut i = 0;
+    while i < text.len() {
+        if is_space(text[i]) {
+            out.push(u16::from(b' '));
+            i = skip_spaces(text, i);
+        } else {
+            out.push(text[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+/// Kotlin's `Char.isISOControl()` on a unit.
+pub(crate) fn unit_is_control(unit: u16) -> bool {
+    unit < 0x20 || (0x7F..=0x9F).contains(&unit)
+}
+
+/// `split(' ')`.
+pub(crate) fn words(text: &[u16]) -> Vec<&[u16]> {
+    text.split(|&c| c == u16::from(b' ')).collect()
+}
+
+/// `joinToString(sep)`.
+pub(crate) fn join(parts: &[&[u16]], sep: &str) -> Vec<u16> {
+    let sep = u(sep);
+    let mut out = Vec::new();
+    for (i, part) in parts.iter().enumerate() {
+        if i > 0 {
+            out.extend_from_slice(&sep);
+        }
+        out.extend_from_slice(part);
+    }
+    out
+}
+
+/// A Kotlin `Double.roundToInt()` of a non-negative ratio: half rounds up.
+pub(crate) fn round(value: f64) -> usize {
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a small non-negative index"
+    )]
+    let n = value.round() as usize;
+    n
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
