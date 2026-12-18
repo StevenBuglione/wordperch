@@ -84,6 +84,44 @@ impl Client {
         Ok(reply)
     }
 
+    /// POSTs `body` to a route that answers with an NDJSON stream when it accepts the request (a study page), and
+    /// reads the stream to its end, or for `seconds`. A refusal is an ordinary JSON reply, recorded as one.
+    pub fn post_stream(&self, who: As<'_>, target: &str, body: &Value, seconds: u64) -> anyhow::Result<Reply> {
+        let response = self
+            .request(Method::POST, who, target, &[("Accept", "*/*")])
+            .json(body)
+            .timeout(Duration::from_secs(seconds))
+            .send()
+            .with_context(|| format!("POST {target}"))?;
+        let status = response.status().as_u16();
+        let headers = response.headers().clone();
+        let streamed = headers
+            .get("content-type")
+            .is_some_and(|t| t.as_bytes().starts_with(b"application/x-ndjson"));
+        let mut read = Vec::new();
+        let body = if streamed {
+            for line in BufReader::new(response).lines() {
+                let Ok(line) = line else { break };
+                if !line.is_empty() {
+                    read.push(serde_json::from_str(&line).unwrap_or(Value::String(line)));
+                }
+            }
+            json!({ "lines": read })
+        } else {
+            response.json().unwrap_or(Value::Null)
+        };
+        let reply = Reply {
+            status,
+            body: Some(body),
+            headers,
+            raw: None,
+        };
+        if self.record {
+            self.record("POST", target, &reply, !streamed);
+        }
+        Ok(reply)
+    }
+
     /// Opens a WebSocket at `target` with this client's `Origin` (or `origin`; empty sends none) and `who`'s
     /// credentials, sends `send` in order, and reads until the server closes, `frames` frames have come or `seconds`
     /// pass.

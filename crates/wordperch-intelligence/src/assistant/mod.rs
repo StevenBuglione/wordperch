@@ -15,7 +15,7 @@ mod search;
 mod turns;
 
 pub use asking::{check_scope, no_model, record_ask};
-pub use history::clear_history;
+pub use history::{clear_history, forget_operations};
 pub use scope::{behind, read_scope, recap};
 pub use search::{NoteSearchHit, search_notes};
 pub use turns::{TurnRequest, TurnResponse, run_turn};

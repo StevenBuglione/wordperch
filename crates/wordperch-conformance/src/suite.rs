@@ -44,6 +44,7 @@ mod recovery;
 mod settings;
 mod stored;
 mod study;
+mod studying;
 mod tv;
 mod vault;
 mod voice;
@@ -254,6 +255,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(ai_tasks::scenarios());
     // Before `ai_accounts`, which lets readers have accounts: no model can answer these.
     all.extend(ask::scenarios());
+    all.extend(studying::scenarios());
     all.extend(agents::scenarios());
     all.extend(ai_accounts::scenarios());
     all.extend(ask_accounts::scenarios());

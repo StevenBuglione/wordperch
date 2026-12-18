@@ -64,6 +64,15 @@ pub fn bucket(method: &str, path: &str) -> Option<&'static str> {
     match (method, path) {
         ("POST", "/api/v2/auth/kavita") => Some("reader-sign-in"),
         ("POST", p) if p == "/api/v2/pairings" || p.starts_with("/api/v2/pairings/") => Some("display-pairing"),
+        // A study ticket's state and cancel share the pairing bucket.
+        ("GET" | "POST", p)
+            if p.strip_prefix("/api/v2/display")
+                .unwrap_or(p)
+                .starts_with("/api/v2/intelligence/operations/")
+                && (method == "GET") != p.ends_with("/cancel") =>
+        {
+            Some("display-pairing")
+        }
         ("GET", "/api/v2/auth/oidc/start" | "/api/v2/auth/oidc/callback")
         | ("POST", "/api/v2/auth/oidc/backchannel-logout") => Some("oidc-sign-in"),
         ("GET", p) if p == "/opds" || p.starts_with("/opds/") => Some("reading-apps"),

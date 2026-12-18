@@ -21,6 +21,7 @@ pub mod openrouter;
 pub mod preferences;
 pub mod providers;
 pub mod settings;
+pub mod study;
 pub mod tasks;
 pub mod threads;
 pub mod usage;

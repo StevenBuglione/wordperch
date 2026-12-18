@@ -185,7 +185,7 @@ pub(super) async fn accounts_possible(api: &Arc<Api>) -> bool {
 }
 
 /// Whether the request accepts only NDJSON: Ktor's content negotiation then has no converter for a JSON reply.
-fn ndjson_only(parts: &Parts) -> bool {
+pub(super) fn ndjson_only(parts: &Parts) -> bool {
     let Some(accept) = parts.headers.get(header::ACCEPT).and_then(|v| v.to_str().ok()) else {
         return false;
     };
@@ -202,7 +202,7 @@ fn ndjson_only(parts: &Parts) -> bool {
 
 /// A JSON reply Ktor could not send to a request that accepts no JSON: `406 Not Acceptable`, empty, with the
 /// headers the route set first. Streams and empty replies are unaffected.
-fn refused_json(reply: Response) -> Response {
+pub(super) fn refused_json(reply: Response) -> Response {
     let json = reply
         .headers()
         .get(header::CONTENT_TYPE)
@@ -218,7 +218,7 @@ fn refused_json(reply: Response) -> Response {
 }
 
 /// A reply the route made after `privateResponse()` gets those headers again, as Kotlin's `call.error` adds its own.
-fn again(stop: Stop) -> Stop {
+pub(super) fn again(stop: Stop) -> Stop {
     match stop {
         Stop::Reply(mut reply) => {
             private(reply.headers_mut());
@@ -229,7 +229,7 @@ fn again(stop: Stop) -> Stop {
 }
 
 /// `trustedMutation`, after `privateResponse()`.
-fn trust(api: &Api, parts: &Parts) -> Result<(), Stop> {
+pub(super) fn trust(api: &Api, parts: &Parts) -> Result<(), Stop> {
     if trusted(api, parts) {
         Ok(())
     } else {

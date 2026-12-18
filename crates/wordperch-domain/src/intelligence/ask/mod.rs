@@ -7,8 +7,8 @@
 
 mod parts;
 mod plan;
-mod quiz;
-mod search;
+pub(crate) mod quiz;
+pub(crate) mod search;
 mod terms;
 
 pub use parts::{AskBar, AskEntry, AskPart, AskTab, NameStat, built_parts, name_stats};

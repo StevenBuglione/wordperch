@@ -52,6 +52,7 @@ mod setup;
 mod shared;
 mod sign_in;
 mod study;
+mod study_ops;
 pub(crate) mod support;
 mod tv;
 mod voice;
@@ -167,6 +168,8 @@ pub struct Api {
     ai_accounts: ai_accounts::Held,
     /// OpenRouter's public model list for the chat's menu (M8 slice 7b).
     open_router: ai::OpenRouterModels,
+    /// Study's prepared tickets and drafts in this process (M8 slice 7b).
+    study: study_ops::State,
 }
 
 /// Which of Rust's routes a request names, with its path parameter.
@@ -228,19 +231,23 @@ enum Route {
     Voice(voice::Route),
     AiSettings(ai_settings::Route),
     Agents(agents::Route),
+    StudyOps(study_ops::Route),
 }
 
 impl Route {
-    /// Kotlin's `display-pairing` bucket covers the pairing routes.
+    /// Kotlin's `display-pairing` bucket covers the pairing routes, and a study ticket's state and cancel.
     const fn paired(&self) -> bool {
-        matches!(
-            self,
-            Self::PairingCreate
-                | Self::PairingReview
-                | Self::PairingApprove(_)
-                | Self::PairingCancel(_)
-                | Self::PairingExchange(_)
-        )
+        match self {
+            Self::StudyOps(route) => route.paired(),
+            _ => matches!(
+                self,
+                Self::PairingCreate
+                    | Self::PairingReview
+                    | Self::PairingApprove(_)
+                    | Self::PairingCancel(_)
+                    | Self::PairingExchange(_)
+            ),
+        }
     }
 
     /// Kotlin's `oidc-sign-in` bucket covers the provider's round trip and back-channel logout.
@@ -261,14 +268,15 @@ fn admits(route: &Route, request: &Request) -> bool {
     }
 }
 
-/// Intelligence's routes Rust answers once it runs Intelligence: tasks and conversations, readers' accounts, then
-/// Talk.
+/// Intelligence's routes Rust answers once it runs Intelligence: tasks and conversations, readers' accounts, Talk,
+/// Ask, then Study and the model settings.
 fn intelligence(method: &Method, local: &str) -> Option<Route> {
     ai::route(method, local)
         .map(Route::Ai)
         .or_else(|| ai_accounts::route(method, local).map(Route::AiAccounts))
         .or_else(|| voice::route(method, local).map(Route::Voice))
         .or_else(|| ask::route(method, local).map(Route::Ask))
+        .or_else(|| study_ops::route(method, local).map(Route::StudyOps))
 }
 
 /// One path segment as Ktor's `{id}` gives it: non-empty and percent-decoded.
@@ -324,6 +332,7 @@ impl Api {
             agent_host: agents::Agents::default(),
             ai_accounts: ai_accounts::Held::default(),
             open_router: ai::OpenRouterModels::default(),
+            study: study_ops::State::default(),
         }
     }
 
@@ -418,7 +427,7 @@ impl Api {
             Some(limit::Spend::Refused(reply)) => return Ok(reply),
             None => None,
         };
-        if let (Route::Mcp(_), Some(headers)) = (&route, &bucket) {
+        if let (Route::Mcp(_) | Route::StudyOps(_), Some(headers)) = (&route, &bucket) {
             // Kept for a request handed on to Kotlin (`recount`).
             request.extensions_mut().insert(limit::Counted(headers.clone()));
         }
@@ -482,6 +491,7 @@ impl Api {
             Route::Voice(route) => voice::serve(self, request, route).await,
             Route::AiSettings(route) => ai_settings::serve(self, request, route).await,
             Route::Agents(route) => agents::serve(self, request, route).await,
+            Route::StudyOps(route) => study_ops::serve(self, request, route).await,
         }?;
         Ok(match bucket {
             Some(headers) => limit::with_headers(reply, &headers),
@@ -560,9 +570,7 @@ impl Api {
             }
             (method, local) if local.starts_with("admin/agent-runtime") => Route::Agents(agents::route(method, local)?),
             (method, local) if study::route(method, local).is_some() => Route::Study(study::route(method, local)?),
-            (method, local) if self.config.intelligence.rust && intelligence(method, local).is_some() => {
-                intelligence(method, local)?
-            }
+            (method, local) if self.intelligent(method, local).is_some() => self.intelligent(method, local)?,
             (method, local) if assistant::route(method, local).is_some() => {
                 Route::Assistant(assistant::route(method, local)?)
             }
@@ -592,9 +600,19 @@ impl Api {
         })
     }
 
-    /// Fences the study work of the reader session `token` in Kotlin, as Kotlin's own sign-out does.
+    /// An Intelligence route Rust answers now: any once Intelligence is Rust's, and a study ticket's state and cancel
+    /// always, to count them in the pairing bucket they share with pairings in Kotlin (Rust hands them on while
+    /// Intelligence is Kotlin's).
+    fn intelligent(&self, method: &Method, local: &str) -> Option<Route> {
+        let route = intelligence(method, local)?;
+        let counted = matches!(&route, Route::StudyOps(r) if r.paired());
+        (self.config.intelligence.rust || counted).then_some(route)
+    }
+
+    /// Fences the study work of the reader session `token`, Rust's and Kotlin's, as Kotlin's own sign-out does.
     async fn invalidate_study(&self, reader: &str, token: &str) {
         use base64::Engine as _;
+        self.study.forget_session(reader, token);
         let session = base64::engine::general_purpose::STANDARD.encode(wordperch_crypto::tokens::verifier(token));
         self.upstream
             .invalidate(&serde_json::json!({ "scopes": ["study"], "reader": reader, "session": session }))

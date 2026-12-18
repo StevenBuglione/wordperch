@@ -13,6 +13,7 @@ mod pattern;
 mod random;
 pub mod recap;
 pub mod scope;
+pub mod study;
 mod text;
 pub mod turns;
 pub mod words;

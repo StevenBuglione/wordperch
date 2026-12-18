@@ -5,7 +5,7 @@
 //!
 //! While a local model is configured, Kotlin keeps every Intelligence route, these included. Where Kotlin would answer
 //! with an exception of its own, the request goes to Kotlin ([`wordperch_intelligence::assistant::KOTLIN_ANSWERS`]).
-//! Clearing the ask history asks Kotlin to drop the reader's study memory first, as its own clearing does.
+//! Clearing the ask history drops the reader's study memory first, Rust's and (asked) Kotlin's, as its own clearing does.
 
 use std::sync::Arc;
 
@@ -236,7 +236,9 @@ async fn clear_route(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     api.upstream
         .invalidate(&json!({ "scopes": ["study"], "reader": reader.grant.id }))
         .await;
-    act(api, token, false, true, |db, grant, _| {
+    let removed = api.study.forget(&reader.grant.id, None);
+    act(api, token, false, true, move |db, grant, _| {
+        intelligence::forget_operations(db, &grant.id, &removed)?;
         intelligence::clear_history(db, &grant.id)
     })
     .await?;

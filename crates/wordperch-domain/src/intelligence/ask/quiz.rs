@@ -4,7 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::super::names::NameIndex;
 use super::super::pattern::{Case, P, Regex, alt, opt, plus, spaces, star};
@@ -16,7 +16,7 @@ use super::terms::{letter_or_number, runs, terms_of};
 use crate::kotlin;
 
 /// `StudySource`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudySource {
     pub chapter: i32,
@@ -24,12 +24,14 @@ pub struct StudySource {
     pub start: i32,
     pub end: i32,
     pub quote: String,
+    #[serde(default)]
     pub names: Vec<String>,
+    #[serde(default)]
     pub highlighted: bool,
 }
 
 /// `Challenge`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Challenge {
     pub kind: String,
@@ -38,6 +40,7 @@ pub struct Challenge {
     pub correct: Vec<i32>,
     pub source: usize,
     pub why: String,
+    #[serde(default)]
     pub ai: bool,
 }
 
@@ -566,13 +569,27 @@ pub fn challenges(
     correct: i32,
     rotation: i32,
 ) -> Vec<Challenge> {
+    challenges_with(sources, Vec::new(), count, weak, attempts, correct, rotation)
+}
+
+/// `challenges` with the questions a model's lines made first in the pool: `written` comes before any drawn from
+/// the sources' words, and making it uses none of the seeded draws.
+pub(crate) fn challenges_with(
+    sources: &[StudySource],
+    written: Vec<Challenge>,
+    count: usize,
+    weak: &[String],
+    attempts: i32,
+    correct: i32,
+    rotation: i32,
+) -> Vec<Challenge> {
     let Some(first) = sources.first() else {
         return Vec::new();
     };
     let mut m = Maker {
         sources,
         rng: Random::new(hash_code(&u(&first.quote)).wrapping_add(rotation)),
-        pool: Vec::new(),
+        pool: written,
     };
     let mut chapters: Vec<i32> = Vec::new();
     let mut names: Vec<String> = Vec::new();
