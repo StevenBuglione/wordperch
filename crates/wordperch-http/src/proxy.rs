@@ -110,34 +110,6 @@ impl Upstream {
         self.ready.clone()
     }
 
-    /// Whether Kotlin serves a library now, from its own `GET {base}/api/v2/capabilities`, or `None` if it didn't
-    /// answer that.
-    pub(crate) async fn library_configured(&self, base: &str) -> Option<bool> {
-        let uri: Uri = format!("http://{}{base}/api/v2/capabilities", self.authority)
-            .parse()
-            .ok()?;
-        let request = Request::get(uri).body(Body::empty()).ok()?;
-        let response = tokio::time::timeout(Duration::from_secs(10), self.client.request(request))
-            .await
-            .ok()?
-            .ok()?;
-        if response.status() != StatusCode::OK {
-            return None;
-        }
-        let body = tokio::time::timeout(
-            Duration::from_secs(10),
-            http_body_util::BodyExt::collect(response.into_body()),
-        )
-        .await
-        .ok()?
-        .ok()?
-        .to_bytes();
-        serde_json::from_slice::<serde_json::Value>(&body)
-            .ok()?
-            .get("libraryConfigured")?
-            .as_bool()
-    }
-
     /// Sends the request to Kotlin and returns its reply.
     pub async fn forward(&self, mut request: Request) -> Response {
         // While Kotlin starts or restarts, a request waits for it rather than failing.

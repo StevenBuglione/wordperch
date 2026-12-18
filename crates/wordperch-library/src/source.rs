@@ -114,6 +114,18 @@ fn install(db: &Connection, generation: i64, origin: &str, install_id: Option<&s
     Ok(source)
 }
 
+/// The transaction of `LibrarySetup.load` at start: the first library, or `origin` (`WORDPERCH_KAVITA_URL`, checked)
+/// made the first library when there is none yet.
+///
+/// # Errors
+/// The database refused the read or the write.
+pub fn active_or_install(tx: &Transaction<'_>, origin: &str) -> Result<Source> {
+    match active(tx)? {
+        Some(source) => Ok(source),
+        None => install(tx, 1, origin, None),
+    }
+}
+
 /// The transaction of `LibrarySetup.configure`: `existing` is the first library's connection read before Kavita was
 /// asked. With none, `origin` becomes the first library; else its installation is recorded once known.
 pub fn connect(tx: &Transaction<'_>, existing: Option<&str>, origin: &str, install_id: Option<&str>) -> Result<()> {

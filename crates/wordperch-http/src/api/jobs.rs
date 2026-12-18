@@ -2,9 +2,9 @@
 //! pausing, resuming, cancelling and reordering jobs, and a reader's own jobs on their devices; and the `backup`
 //! runner, which Kotlin leaves to the front door under its `backup-runs` switch.
 //!
-//! What a job offers and advises depends on the kinds Kotlin's queue has registered (S14, [`Registered`]): its
-//! catalogue and pages kinds exist once it serves a library, which Rust asks Kotlin as its other library routes do.
-//! A control only changes the row: a run of either process sees its token gone at its next report and stops.
+//! What a job offers and advises depends on the kinds the queue has registered (S14, [`Registered`]): its catalogue
+//! and pages kinds exist once the server serves a library, by Rust's own rule ([`Api::serves_library`], M10 slice 4).
+//! A control only changes the row: a run sees its token gone at its next report and stops.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -64,14 +64,11 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     finish(call, Private::After, result)
 }
 
-/// The kinds Kotlin's queue has now; a Kotlin that can't be asked answers the request itself.
-async fn registered(api: &Api) -> Result<Registered, Stop> {
-    match api.library_served().await {
-        None => Err(Stop::Forward),
-        Some(library) => Ok(Registered {
-            library,
-            catalog_syncs: api.config.catalog_syncs,
-        }),
+/// The kinds the queue has now (Kotlin's `Jobs.kinds`): `pdf_pages` and `catalog_sync` exist once a library is served.
+async fn registered(api: &Api) -> Registered {
+    Registered {
+        library: api.serves_library().await,
+        catalog_syncs: api.config.catalog_syncs,
     }
 }
 
@@ -85,7 +82,7 @@ async fn listed(api: &Arc<Api>, registered: Registered) -> Result<Response, Stop
 
 async fn admin(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
-    let registered = registered(api).await?;
+    let registered = registered(api).await;
     listed(api, registered).await
 }
 
@@ -100,7 +97,7 @@ async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
 /// Queues a backup unless one waits, runs or is paused, then lists the jobs.
 async fn start_backup(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     source_owner(api, parts).await?;
-    let registered = registered(api).await?;
+    let registered = registered(api).await;
     let id = wordperch_accounts::uuid()?;
     api.db(move |store| {
         store.write(|tx| {
@@ -125,7 +122,7 @@ async fn control(api: &Arc<Api>, parts: &Parts, id: String, action: String) -> R
     let Some(action) = Action::parse(&action) else {
         return Err(Stop::Reply(error(StatusCode::NOT_FOUND, "job_action_unknown")));
     };
-    let registered = registered(api).await?;
+    let registered = registered(api).await;
     let done = api
         .db(move |store| store.write(|tx| Ok(wordperch_jobs::control(tx, &id, action, registered, now())?)))
         .await?;
@@ -139,7 +136,7 @@ async fn control(api: &Arc<Api>, parts: &Parts, id: String, action: String) -> R
 /// A reader's own jobs and the server's, without names or controls; a paired TV sees its reader's.
 async fn mine(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let token = token(api, parts, display).await?;
-    let registered = registered(api).await?;
+    let registered = registered(api).await;
     let jobs = api
         .db(move |store| {
             let now = now();

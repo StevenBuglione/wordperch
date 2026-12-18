@@ -53,6 +53,7 @@ mod reading_apps;
 mod running;
 mod script_keys;
 mod search;
+mod served;
 mod sessions;
 mod setup;
 mod shared;
@@ -65,7 +66,7 @@ mod voice;
 mod writer;
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, OnceLock};
 
 use axum::extract::Request;
@@ -91,6 +92,8 @@ pub struct ApiConfig {
     pub identity: wordperch_accounts::identity::Environment,
     /// `WORDPERCH_KEY_FILE`: the installation key, read once Kotlin serves a library.
     pub key_file: Option<PathBuf>,
+    /// `WORDPERCH_KAVITA_URL`: the first library when the database has none yet (Kotlin `LibrarySetup.initialOrigin`).
+    pub kavita_url: Option<String>,
     /// `WORDPERCH_KAVITA_CA_FILE`: the only CAs an `https` Kavita is trusted with.
     pub kavita_ca: Option<PathBuf>,
     /// `WORDPERCH_ALLOW_READER_ADMISSION=true`: any Kavita account may join without an invitation.
@@ -201,9 +204,8 @@ pub struct Api {
     /// Chat turns' tokens for `/mcp` (`TurnTokens`): none is minted yet.
     turns: wordperch_mcp::turn::TurnTokens,
     identity: sign_in::Identity,
-    /// Whether the running Kotlin child has served a library. Kotlin never stops serving one once it does (its
-    /// `LibrarySetup.active` is only ever replaced), so a yes holds until the child restarts.
-    served: Arc<AtomicBool>,
+    /// Whether this server has served the library readers sign in to ([`served`]): once it does, it always does.
+    served: AtomicBool,
     /// One-use links to a reader's export, five minutes each (Kotlin `exportTickets`, S11).
     exports: export::Tickets,
     /// Kotlin's `LibrarySetup.lock`: one change to the libraries at a time.
@@ -356,15 +358,12 @@ impl Api {
     pub(crate) fn new(config: ApiConfig, base: String, upstream: Upstream, startup: Startup) -> Self {
         let config_assets = config.assets.clone();
         let sweep_pending = config.runs_intelligence() && !startup.ai_swept;
-        let served = Arc::new(AtomicBool::new(false));
         let mut ready = upstream.ready_signal();
-        let reset = served.clone();
         let format_checked = Arc::new(std::sync::Mutex::new(std::collections::HashSet::new()));
         let checked = format_checked.clone();
         tokio::spawn(async move {
             while ready.changed().await.is_ok() {
                 if !*ready.borrow_and_update() {
-                    reset.store(false, Ordering::Release);
                     checked
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -377,7 +376,7 @@ impl Api {
             base,
             store: OnceLock::new(),
             upstream,
-            served,
+            served: AtomicBool::new(false),
             pairing: limit::Bucket::new(180, 60),
             sign_in: limit::Bucket::new(15, 60),
             kavita: std::sync::Mutex::new(None),
@@ -775,18 +774,10 @@ impl Api {
         })
     }
 
-    /// Whether Kotlin serves a library now (its `setup.active != null`), or `None` when it couldn't be asked.
-    ///
-    /// Whether Kotlin can open the library depends on its key, the library's address and certificate authority;
-    /// rather than repeat those rules, Rust asks Kotlin until it answers yes.
+    /// Whether this server serves the library readers sign in to ([`served`]). Always answered: the `None` that once
+    /// meant Kotlin couldn't be asked goes with the Kotlin child (M10 slice 8); new code calls
+    /// [`Api::serves_library`].
     async fn library_served(&self) -> Option<bool> {
-        if self.served.load(Ordering::Acquire) {
-            return Some(true);
-        }
-        let served = self.upstream.library_configured(&self.base).await?;
-        if served {
-            self.served.store(true, Ordering::Release);
-        }
-        Some(served)
+        Some(self.serves_library().await)
     }
 }

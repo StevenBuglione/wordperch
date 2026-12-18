@@ -252,6 +252,7 @@ mod tests {
             origins: Vec::new(),
             identity: wordperch_accounts::identity::Environment::read(&|_| None, &[], "", "", 8785).unwrap(),
             key_file: None,
+            kavita_url: None,
             kavita_ca: None,
             admit_readers: false,
             catalog_syncs: false,

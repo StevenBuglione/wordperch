@@ -141,6 +141,7 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         origins,
         identity,
         key_file: var("WORDPERCH_KEY_FILE").map(PathBuf::from),
+        kavita_url: var("WORDPERCH_KAVITA_URL").filter(|v| !v.trim().is_empty()),
         kavita_ca: var("WORDPERCH_KAVITA_CA_FILE")
             .filter(|v| !v.trim().is_empty())
             .map(PathBuf::from),
@@ -467,6 +468,7 @@ mod tests {
             origins: Vec::new(),
             identity: wordperch_accounts::identity::Environment::read(&|_| None, &[], "", "", 8785).unwrap(),
             key_file: None,
+            kavita_url: None,
             kavita_ca: None,
             admit_readers: false,
             catalog_syncs: true,

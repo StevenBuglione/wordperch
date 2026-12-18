@@ -11,7 +11,6 @@
 //! reply waits for it.
 
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -181,8 +180,8 @@ async fn connect(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     owner(api, &call.parts).await?;
     let input: Configuration = call.json(2_048).await?;
     let key = checked(&input)?;
-    // Whether Kotlin serves a library decides whether it must build one; asked before anything changes.
-    let served = api.library_served().await.ok_or(Stop::Forward)?;
+    // Whether a library is served decides whether Kotlin must build one; asked before anything changes.
+    let served = api.serves_library().await;
     let _setup = api.library_setup.lock().await;
     let base = parsed(api, &input.origin)?;
     let existing = api.db(|store| store.read(|db| Ok(source::active(db)?))).await?;
@@ -197,8 +196,8 @@ async fn connect(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     let install_id = installation.install_id.clone();
     api.db(move |store| store.write(|tx| source::connect(tx, existing.as_deref(), &base, install_id.as_deref())))
         .await?;
-    if !served && rebuild(api).await {
-        api.served.store(true, Ordering::Release);
+    if !served {
+        rebuild(api).await;
     }
     let found = household::Found {
         libraries: found.libraries,
