@@ -9,7 +9,6 @@ use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
 use wordperch_domain::kotlin;
 
-pub const PREFIX: &str = "wpa_";
 pub const MAX_ACTIVE: i64 = 10;
 const RECENT: i64 = 10;
 
@@ -132,7 +131,8 @@ pub fn create(db: &Connection, principal: &str, label: &str, allow_changes: bool
         return Err(Error::Failure("agent_token_limit"));
     }
     let id = wordperch_accounts::uuid()?;
-    let secret = wordperch_crypto::tokens::prefixed_secret(PREFIX).map_err(|e| Error::Random(e.to_string()))?;
+    let secret = wordperch_crypto::tokens::prefixed_secret(wordperch_crypto::tokens::AGENT_TOKEN_PREFIX)
+        .map_err(|e| Error::Random(e.to_string()))?;
     let hint = &secret[secret.len() - 4..];
     db.execute(
         "INSERT INTO api_key(id,principal_id,kind,label,hint,verifier,allow_changes,created_at) VALUES(?,?,'agent',?,?,?,?,?)",

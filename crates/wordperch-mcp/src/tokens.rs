@@ -1,6 +1,6 @@
 //! A reader's own agent tokens as `/mcp` reads them (Kotlin `library/AgentTokens.kt`): finding the reader a token
-//! opens, recording what an agent did, and how much book text a token quoted. Making, listing and revoking tokens
-//! stay with Settings' routes in Kotlin.
+//! opens, recording what an agent did, and how much book text a token quoted. Settings makes, lists and revokes them
+//! (`wordperch_intelligence::agent_tokens`), with the same verifier.
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_accounts::Result;

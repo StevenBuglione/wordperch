@@ -2,7 +2,8 @@
 //! changes and revoked. Making a token or letting one change things needs the Intelligence permission.
 //!
 //! `tests/integration/serve.py` seeds nine active tokens (`settings_rows`), one short of the most a reader may hold,
-//! the first with a change and a quoted passage in its log, and a revoked one (`ai_rows`). Tokens made in the same
+//! the first with a change and a quoted passage in its log, and a revoked one (`ai_rows`). The last scenario leaves
+//! only the first seeded token active, so `suite::mcp` can make its own. Tokens made in the same
 //! second list in their random IDs' order, so each new one waits for a second of its own.
 
 use anyhow::{Context as _, ensure};
@@ -213,5 +214,12 @@ fn permission(cx: &Context<'_>) -> anyhow::Result<()> {
         Ok::<_, anyhow::Error>(())
     })();
     cx.client.delete(As::Cookie(&owner), &page)?.expect(200)?;
-    refusals
+    refusals?;
+    // Only the first seeded token stays active, leaving room for the tokens `suite::mcp` makes.
+    for n in 32..=38 {
+        cx.client
+            .delete(cx.reader(), &format!("{AGENTS}/5eed8000-0000-4000-8000-0000000000{n}"))?
+            .expect(204)?;
+    }
+    Ok(())
 }
