@@ -101,8 +101,11 @@ fi
         self.assertEqual((self.home / "commands").read_text().splitlines(),
                          ["tools/dev/gradlew --continue check :apps:web-kmp:verifyWebDistribution "
                           ":apps:android:assembleDebug", "tools/dev/flutter-gate", "tools/dev/flutter-gate"])
-        self.assertEqual((self.home / "steps").read_text().splitlines(),
-                         ["rust", "review", "reader", "native", "rust-conformance"] * 2)
+        # flutter-gate runs its checks as parallel lanes, so each run's steps come in any order.
+        steps = (self.home / "steps").read_text().splitlines()
+        run = sorted(["rust-conformance-build", "rust-check", "rust-ship", "review", "native", "reader",
+                      "rust-conformance-run"])
+        self.assertEqual([sorted(steps[:len(run)]), sorted(steps[len(run):])], [run, run])
 
     def test_failed_or_missing_client_checks_cannot_reuse_gradle_success(self):
         for failure in ("truncated", "gradle-empty", "review", "reader", "native",
