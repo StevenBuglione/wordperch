@@ -4,11 +4,9 @@
 //! reader's routes under `/api/v2/display`.
 //!
 //! Built dark: Rust takes these only with `WORDPERCH_RUST_INTELLIGENCE=on` (see [`super::Intelligence`]),
-//! and never while a local model is configured. A reader's own AI accounts are Kotlin's (S6): while the operator
-//! lists a provider (`WORDPERCH_AI_PROVIDERS`) or the owner turned on readers' OpenCode in Admin
-//! (`ai.reader_opencode`), every route that lists or resolves an account, sending a message included, goes to
-//! Kotlin, and Rust answers only the task lists, one task and the stream. A message is then answered from the book
-//! alone ([`super::ask`]).
+//! and never while a local model is configured. The menu lists the reader's own AI accounts (slice 6's
+//! [`super::ai_accounts`]) with OpenRouter's public list, and a message is answered with the account it names, each
+//! model call one task through the gate ([`super::ask`], [`super::running`]).
 
 use std::collections::HashMap;
 use std::sync::Arc;
