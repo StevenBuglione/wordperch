@@ -1228,25 +1228,36 @@ def verify_tv_package(tools, apk, number):
             "application-debuggable" not in info, "Wrong or debuggable APK")
 
 
+def tv_keys():
+    """The debug identities the Android tools may have kept on this host. The household TV was first paired
+    with one of them, and Android only accepts an update signed with that same one."""
+    home = Path.home()
+    return [key for key in (home / ".config/.android/debug.keystore", home / ".android/debug.keystore")
+            if key.is_file()]
+
+
 def sign_tv_package(src, number):
     # The existing household variant was paired using the Android plugin's
     # debug identity. Never create a replacement or change the release APK.
     tools = src / ".android-sdk/libexec/android-sdk/build-tools/36.0.0"
-    key = Path.home() / ".android/debug.keystore"
-    require(key.is_file(), "Missing original TV signing key. Do not replace it.")
+    keys = tv_keys()
+    require(keys, "Missing original TV signing key. Do not replace it.")
     previous = release(active_build()) / "wordperch.apk"
     expected = tv_signer(tools, previous)
     unsigned = src / "apps/flutter/build/native/tv-household/reader.apk"
     verify_tv_package(tools, unsigned, number)
     signed = unsigned.with_name("household.apk")
     require(not signed.exists() and not signed.is_symlink(), "Unexpected household package")
-    run(tools / "apksigner", "sign", "--ks", key, "--ks-key-alias", "androiddebugkey",
-        "--ks-pass", "env:ANDROID_DEBUG_PASSWORD", "--key-pass", "env:ANDROID_DEBUG_PASSWORD",
-        "--out", signed, unsigned, env=dict(signer_env(), ANDROID_DEBUG_PASSWORD="android"),
-        stdin=subprocess.DEVNULL)
-    require(tv_signer(tools, signed) == expected, "TV signer changed. Preserve the original signing key.")
-    verify_tv_package(tools, signed, number)
-    return signed
+    for key in keys:
+        run(tools / "apksigner", "sign", "--ks", key, "--ks-key-alias", "androiddebugkey",
+            "--ks-pass", "env:ANDROID_DEBUG_PASSWORD", "--key-pass", "env:ANDROID_DEBUG_PASSWORD",
+            "--out", signed, unsigned, env=dict(signer_env(), ANDROID_DEBUG_PASSWORD="android"),
+            stdin=subprocess.DEVNULL)
+        if tv_signer(tools, signed) == expected:
+            verify_tv_package(tools, signed, number)
+            return signed
+        signed.unlink(missing_ok=True)
+    raise HouseholdError("TV signer changed. Preserve the original signing key.")
 
 
 def flutter_source(src):

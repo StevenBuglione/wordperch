@@ -1046,6 +1046,18 @@ print({str(store)!r})
             self.assertEqual(200, self.h["active_build"]())
             ns["output"].side_effect = [fingerprint, apk, fingerprint, apk]
             self.assertEqual("household.apk", sign(self.root, 202).name)
+            # The TV keeps the identity it was paired with, wherever the Android tools kept it: try each one.
+            first = self.root / ".config/.android/debug.keystore"
+            first.parent.mkdir(parents=True)
+            first.touch()
+            ns["run"].reset_mock()
+            ns["output"].side_effect = [fingerprint, apk, fingerprint[:-1] + "b", fingerprint, apk]
+            self.assertEqual("household.apk", sign(self.root, 202).name)
+            self.assertEqual([first, key], [c.args[3] for c in ns["run"].call_args_list])
+            ns["output"].side_effect = [fingerprint, apk, fingerprint, apk]
+            ns["run"].reset_mock()
+            sign(self.root, 202)
+            self.assertEqual([first], [c.args[3] for c in ns["run"].call_args_list])
 
     def test_flutter_browser_patch_stays_on_the_same_client_and_build(self):
         job = self.h["patch_web"]
