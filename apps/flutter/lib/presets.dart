@@ -103,27 +103,15 @@ class Display {
 }
 
 enum Scene {
-  home('Home', 'home-dark', 'Open Details or choose another cover.'),
-  details(
-    'Book details',
-    'detail-dark',
-    'Choose a chapter or resume at the crossing.',
-  ),
-  reader('Focus reader', 'focus-dark', 'Change reading speed and press Play.'),
-  playing('Playing', 'focus-playing', 'Tap the page or press Space to pause.'),
-  ask('Ask', 'ask-00', 'Change context, try a voice sample or ask about Jory.'),
-  answer(
-    'Cited answer',
-    'ask-06',
-    'Read the source or save the answer as a note.',
-  ),
-  notes('Notebook', 'note-00', 'Browse the journal or start a new note.'),
-  blank(
-    'New note',
-    'note-01',
-    'Type a title and a few lines. Insert a passage.',
-  );
+  home('Home', 'Open Details or choose another cover.'),
+  details('Book details', 'Choose a chapter or resume at the crossing.'),
+  reader('Focus reader', 'Change reading speed and press Play.'),
+  playing('Playing', 'Tap the page or press Space to pause.'),
+  ask('Ask', 'Change context, try a voice sample or ask about Jory.'),
+  answer('Cited answer', 'Read the source or save the answer as a note.'),
+  notes('Notebook', 'Browse the journal or start a new note.'),
+  blank('New note', 'Type a title and a few lines. Insert a passage.');
 
-  const Scene(this.label, this.image, this.hint);
-  final String label, image, hint;
+  const Scene(this.label, this.hint);
+  final String label, hint;
 }

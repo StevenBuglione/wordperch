@@ -16,10 +16,9 @@ void main() {
         for (final dest in stops.keys) dest.name: dest.area.label,
       },
       'scenes': {
-        for (final s in Scene.values) s.name: [s.label, s.image, s.hint],
-        for (final e in stops.entries)
-          e.key.name: [e.value.$1, '${e.value.$2}-dark', e.value.$3],
-        for (final e in tours.entries) e.key: [e.value.$2, e.key, e.value.$2],
+        for (final s in Scene.values) s.name: [s.label, s.hint],
+        for (final e in stops.entries) e.key.name: [e.value.$1, e.value.$2],
+        for (final e in tours.entries) e.key: [e.value.$2, e.value.$2],
       },
       'frames': {
         for (final d in Display.values)

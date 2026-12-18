@@ -21,9 +21,8 @@ class HostTest(unittest.TestCase):
             root = Path(tmp)
             displays = [f"d{i}" for i in range(12)]
             (root / "manifest.json").write_text(json.dumps(dict(
-                displays=displays, scenes={"accounts": ["Accounts", "marks", ""]})))
-            for name in ["index.html", "review.js", "review.css", "flutter/index.html", "flutter/main.dart.js",
-                         *(f"reference/{display}-marks.png" for display in displays)]:
+                displays=displays, scenes={"accounts": ["Accounts", ""]})))
+            for name in ["index.html", "review.js", "review.css", "flutter/index.html", "flutter/main.dart.js"]:
                 file = root / name
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_bytes(b"fixture")

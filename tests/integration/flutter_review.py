@@ -1,4 +1,4 @@
-"""Exercise the synthetic comparison host. Pass a local review URL, never a reading installation."""
+"""Exercise the synthetic Playground review host. Pass a local review URL, never a reading installation."""
 import argparse
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -23,7 +23,7 @@ def inspect(page, origin, output, devices, scenes=None):
             if r.url.startswith(("https:", "http:")) and not r.url.startswith(origin) else None)
     page.on("response", lambda r: errors.append(f"{r.status} {urlsplit(r.url).path}")
             if r.status >= 400 else None)
-    page.goto(origin + "#display=phone&view=compare&still=1")
+    page.goto(origin + "#display=phone&still=1")
     expect(page.locator("#device option")).to_have_count(12)
     expect(page.locator("#status")).to_be_hidden(timeout=18000)
     # Queue a genuine scene report just before changing displays. It belongs
@@ -50,20 +50,14 @@ def inspect(page, origin, output, devices, scenes=None):
         expect(page.locator("#status")).to_be_hidden(timeout=18000)
         for scene in scenes or model["scenes"]:
             page.select_option("#scene", scene)
-            page.locator("#reference").evaluate("img => img.decode()")
             page.wait_for_timeout(480)
             assert page.locator("#scene").input_value() == scene, (display, scene, page.locator("#scene").input_value())
-            assert page.locator("#reference").get_attribute("src").endswith(
-                f"/{display}-{model['scenes'][scene][1]}.png"
-            ), (display, scene)
             _, w, h = model["displays"][model["frames"][display][scene]]
             assert page.locator("iframe").get_attribute("width") == str(int(w))
             assert page.locator("iframe").get_attribute("height") == str(int(h))
-            panes = [page.locator(p).bounding_box() for p in ("#reference", "iframe")]
-            for box in panes:
-                assert box and abs(box["width"] / box["height"] - w / h) < 0.01
-                assert box["x"] >= 0 and box["x"] + box["width"] <= page.viewport_size["width"] + 1
-            assert abs(panes[0]["width"] - panes[1]["width"]) < 1
+            box = page.locator("iframe").bounding_box()
+            assert box and abs(box["width"] / box["height"] - w / h) < 0.01
+            assert box["x"] >= 0 and box["x"] + box["width"] <= page.viewport_size["width"] + 1
             assert page.frames[1].locator("flt-glass-pane").count()
             if output:
                 page.locator("main").screenshot(path=output / f"{display}-{scene}.png")
@@ -75,7 +69,6 @@ def inspect(page, origin, output, devices, scenes=None):
     page.set_viewport_size({"width": 390, "height": 844})
     page.select_option("#device", "phone")
     expect(page.locator("#status")).to_be_hidden(timeout=18000)
-    page.click("button[data-view=flutter]")
     page.select_option("#scene", "home")
     page.wait_for_timeout(550)
     box = page.locator("iframe").bounding_box()
@@ -84,12 +77,9 @@ def inspect(page, origin, output, devices, scenes=None):
     page.click("#play")
     expect(page.locator("#scene")).to_have_value("reader", timeout=9500)
     page.click("#play")
-    page.click("button[data-view=kotlin]")
-    assert page.locator("iframe").is_hidden()
-    page.click("button[data-view=compare]")
     assert page.locator("iframe").is_visible()
     assert not errors, errors
-    print(f"{count} comparisons and mobile controls passed")
+    print(f"{count} scenes and mobile controls passed")
 
 
 if __name__ == "__main__":
