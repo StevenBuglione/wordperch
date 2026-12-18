@@ -10,7 +10,6 @@ mod provider;
 pub mod setup;
 mod time;
 
-use std::error::Error as _;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -257,8 +256,8 @@ async fn reply_with_header<T: DeserializeOwned>(
 }
 
 /// What a failed exchange means: a TLS or DNS failure, else an unavailable upstream.
-fn transport(error: &reqwest::Error) -> Failure {
-    let mut source: Option<&dyn std::error::Error> = error.source();
+fn transport(error: &(dyn std::error::Error + 'static)) -> Failure {
+    let mut source = Some(error);
     while let Some(e) = source {
         if e.downcast_ref::<rustls::Error>().is_some() {
             return Failure("upstream_tls_error");
@@ -266,7 +265,11 @@ fn transport(error: &reqwest::Error) -> Failure {
         if e.to_string().contains("dns error") {
             return Failure("upstream_dns_error");
         }
-        source = e.source();
+        // `io::Error::source` skips the error it wraps, and that is where a refused certificate sits.
+        source = match e.downcast_ref::<std::io::Error>().and_then(std::io::Error::get_ref) {
+            Some(wrapped) => Some(wrapped as &(dyn std::error::Error + 'static)),
+            None => e.source(),
+        };
     }
     Failure("upstream_unavailable")
 }
@@ -274,6 +277,15 @@ fn transport(error: &reqwest::Error) -> Failure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refused_certificate_inside_an_io_error_is_a_tls_failure() {
+        let refused = rustls::Error::InvalidCertificate(rustls::CertificateError::NotValidForName);
+        let wrapped = std::io::Error::new(std::io::ErrorKind::InvalidData, refused);
+        assert_eq!(transport(&wrapped).0, "upstream_tls_error");
+        let refused = std::io::Error::from(std::io::ErrorKind::ConnectionRefused);
+        assert_eq!(transport(&refused).0, "upstream_unavailable");
+    }
 
     #[test]
     fn keys_look_like_kavitas() {
