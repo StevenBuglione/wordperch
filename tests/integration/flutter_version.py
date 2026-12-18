@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def verify(engine, width, height):
-    version = (ROOT / "gradle/wordperch-version.txt").read_text().strip()
+    version = (ROOT / "VERSION").read_text().strip()
     label = version + (" Beta" if version.startswith("0.") else "")
     build = int(os.environ.get("WORDPERCH_BUILD_NUMBER", 0))
     with reading_server(flutter=True) as (wp, _), engine.launch() as browser:

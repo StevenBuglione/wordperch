@@ -17,8 +17,8 @@ cleanup() {
     rm -rf -- "$work"
 }
 trap cleanup EXIT
-sources=(shared/accounts/src/ios/swift/Plan{Authorization,Device,Identity,Loopback,Models,Runtime}.swift
-         shared/accounts/src/iosTest/swift/PlanChecks.swift)
+sources=(apps/flutter/ios/Accounts/Plan{Authorization,Device,Identity,Loopback,Models,Runtime}.swift
+         apps/flutter/ios/AccountsTests/PlanChecks.swift)
 compile=(xcrun swiftc -swift-version 5 -parse-as-library -DDEBUG -DWORDPERCH_ACCOUNT_PREVIEW)
 "${compile[@]}" -target "$(uname -m)-apple-macos14.0" "${sources[@]}" -o "$work/check"
 "$work/check"

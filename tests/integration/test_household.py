@@ -736,7 +736,7 @@ print({str(store)!r})
     def test_web_patch_requires_ui_changes_and_refuses_server_or_shared_contract_edits(self):
         self.flutter_build()
         for changes in ["docs/readme.md", "apps/flutter/lib/a.dart\ncrates/wordperch-server/src/main.rs",
-                        "apps/flutter/web_reader/index.html\nshared/accounts/README.md"]:
+                        "apps/flutter/web_reader/index.html\ncontracts/v2/setup.openapi.json"]:
             with self.browser_job("e" * 40, lambda: None, changes), self.assertRaisesRegex(RuntimeError, "full update"):
                 self.h["patch_web"](False, lambda _: None)
 
@@ -1513,7 +1513,7 @@ print({str(store)!r})
             verify(app, info)
         debug.unlink()
         marker = b"com.wordperch.app.personal.chatgpt.preview.v1"
-        self.assertIn(marker, (ROOT / "shared/accounts/src/ios/swift/PlanDevice.swift").read_bytes())
+        self.assertIn(marker, (ROOT / "apps/flutter/ios/Accounts/PlanDevice.swift").read_bytes())
         binary.write_bytes(b"prefix" + marker + b"suffix")
         with self.assertRaisesRegex(RuntimeError, "account preview"):
             verify(app, info)

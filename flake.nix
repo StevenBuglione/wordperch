@@ -58,7 +58,7 @@
       # libexec/wordperch/agent/<program>-linux-<arch>.
       agentHelpers = pkgs: pkgs.buildGoModule {
         pname = "wordperch-agent-helpers";
-        version = pkgs.lib.trim (builtins.readFile ./gradle/wordperch-version.txt);
+        version = pkgs.lib.trim (builtins.readFile ./VERSION);
         src = pkgs.lib.fileset.toSource {
           root = ./tools/dev/opencode;
           fileset = pkgs.lib.fileset.unions (map (p: ./tools/dev/opencode + "/${p}")
@@ -112,7 +112,7 @@
       # Crates come from plugins/Cargo.lock; nothing else is downloaded.
       pluginFixtures = pkgs: pkgs.stdenv.mkDerivation {
         pname = "wordperch-plugin-fixtures";
-        version = pkgs.lib.trim (builtins.readFile ./gradle/wordperch-version.txt);
+        version = pkgs.lib.trim (builtins.readFile ./VERSION);
         src = pkgs.lib.fileset.toSource { root = ./plugins; fileset = pluginSources pkgs.lib; };
         scaffolded = map (member: member + "/") (scaffoldedPlugins pkgs.lib);
         cargoDeps = pkgs.rustPlatform.importCargoLock { lockFile = ./plugins/Cargo.lock; };
@@ -171,7 +171,7 @@
       # tests/integration/test_plugin_kit.py.
       pluginKitTemplates = pkgs: pkgs.stdenv.mkDerivation {
         pname = "wordperch-plugin-kit-templates";
-        version = pkgs.lib.trim (builtins.readFile ./gradle/wordperch-version.txt);
+        version = pkgs.lib.trim (builtins.readFile ./VERSION);
         src = pkgs.lib.fileset.toSource {
           root = ./.;
           fileset = pkgs.lib.fileset.unions [
@@ -228,14 +228,14 @@
               ./xtask
               # wordperch-plugins generates its host bindings from the plugin API's WIT at build time.
               ./plugins/wit
-              ./gradle/wordperch-version.txt
+              ./VERSION
               (pkgs.lib.fileset.maybeMissing ./CHANGELOG.md)
             ];
           };
           common = {
             inherit src;
             pname = "wordperch-server";
-            version = pkgs.lib.trim (builtins.readFile ./gradle/wordperch-version.txt);
+            version = pkgs.lib.trim (builtins.readFile ./VERSION);
             strictDeps = true;
             nativeBuildInputs = [ pkgs.pkg-config ];
             WORDPERCH_PDFIUM_LIBRARY = pdfiumLibrary pkgs;

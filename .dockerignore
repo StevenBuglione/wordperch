@@ -9,5 +9,5 @@ apps/flutter/assets/*.jpg
 !apps/flutter/tool/offline_shell.py
 !design/brand/web/**
 !tools/dev/flutter-reader
-!gradle/wordperch-version.txt
+!VERSION
 **/build/

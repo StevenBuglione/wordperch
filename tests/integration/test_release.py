@@ -28,8 +28,6 @@ class ReleaseTests(unittest.TestCase):
         if version.startswith("0."):
             self.assertTrue(config["prerelease"])
             self.assertTrue(config["bump-minor-pre-major"])
-        self.assertNotIn({"type": "generic", "path": "apps/ios/project.yml"},
-                         config.get("extra-files", []))
         for entry in config.get("extra-files", []):
             path = entry if isinstance(entry, str) else entry["path"]
             self.assertTrue((ROOT / path).is_file(), f"Release Please target missing: {path}")
@@ -44,7 +42,7 @@ class ReleaseTests(unittest.TestCase):
             self.assertRegex(android, rf"(?m)^\s*{field}\s*=\s*flutter\.{field}\s*$")
         for script in ("flutter-reader", "flutter-native"):
             command = (ROOT / "tools/dev" / script).read_text()
-            self.assertIn("gradle/wordperch-version.txt", command)
+            self.assertRegex(command, r'version="\$\(cat "?(?:\$root|\.\./\.\.)/VERSION"?\)"')
             if script == "flutter-native":
                 self.assertIn("args+=(--no-android-gradle-daemon)", command)
                 self.assertIn('source "$root/tools/dev/flutter-stage.sh"', command)
@@ -65,7 +63,7 @@ class ReleaseTests(unittest.TestCase):
 set -eu
 echo "$(basename "$0") $*" >> "$TRACE"
 if [ "$(basename "$0")" = xcodebuild ]; then
-    test -d Accounts
+    test -f Accounts/PlanDevice.swift
     test -e ../lib/native_main.dart
     test ! -e ../assets/river-gate.jpg
     test ! -e Pods/local-secret
@@ -74,13 +72,12 @@ if [ "$(basename "$0")" = xcodebuild ]; then
 fi
 """)
                 file.chmod(0o755)
-            for name in ("tools/release/flutter-archive", "tools/dev/flutter-stage.sh",
-                         "gradle/wordperch-version.txt"):
+            for name in ("tools/release/flutter-archive", "tools/dev/flutter-stage.sh", "VERSION"):
                 (root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(ROOT / name, root / name)
-            (root / "shared/accounts/src/ios/swift").mkdir(parents=True)
             for name in ("lib/native_main.dart", "pubspec.yaml", "pubspec.lock", "assets/river-gate.jpg",
-                         "ios/Flutter/Debug.xcconfig", "ios/Flutter/Release.xcconfig", "ios/release.jks",
+                         "ios/Flutter/Debug.xcconfig", "ios/Flutter/Release.xcconfig", "ios/Accounts/PlanDevice.swift",
+                         "ios/release.jks",
                          "ios/Pods/local-secret"):
                 file = root / "apps/flutter" / name
                 file.parent.mkdir(parents=True, exist_ok=True)

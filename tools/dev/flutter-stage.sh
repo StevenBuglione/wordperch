@@ -20,9 +20,3 @@ else
 fi
 args=(--no-pub --build-name="$version" --build-number="$build" --target=lib/native_main.dart
       --dart-define="WORDPERCH_VERSION=$version" --dart-define="WORDPERCH_BUILD=$build")
-if [[ $platform == ios ]]; then
-  cp -R "$root/shared/accounts/src/ios/swift" ios/Accounts
-  for config in ios/Flutter/{Debug,Release}.xcconfig; do
-    echo 'WORDPERCH_ACCOUNTS = $(SRCROOT)/Accounts' >> "$config"
-  done
-fi

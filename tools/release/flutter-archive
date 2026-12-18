@@ -11,7 +11,7 @@ out="$(cd "$2" && pwd -P)"
 archive="$out/WordPerch.xcarchive"
 [[ ! -e $archive && ! -L $archive ]] || { echo "Archive already exists" >&2; exit 2; }
 build="$1"
-version="$(cat "$root/gradle/wordperch-version.txt")"
+version="$(cat "$root/VERSION")"
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
 export FLUTTER_SUPPRESS_ANALYTICS=true COCOAPODS_DISABLE_STATS=true
 export PATH="$PATH:/opt/homebrew/bin"

@@ -73,15 +73,13 @@ test('container source builds include the shared install assets', () => {
     assert.ok(includes.includes('!' + web + '**'));
     assert.ok(dockerfile.split(/\r?\n/).includes('COPY ' + web + ' ' + web));
     assert.match(dockerfile, /^FROM \$\{WORDPERCH_SERVER_IMAGE\}$/m);
-    assert.doesNotMatch(dockerfile, /gradlew|services\/server/);
     assert.match(dockerfile, /^RUN tools\/dev\/flutter-reader$/m);
     assert.match(dockerfile, /^COPY --from=reader \S+\/apps\/flutter\/build\/reader \/opt\/wordperch\/web$/m);
-    assert.doesNotMatch(dockerfile, /apps\/(web-kmp|personal|android|ios)|COPY ui\//);
     assert.ok(includes.includes('apps/flutter/assets/*.jpg'));
     assert.ok(includes.includes('!apps/flutter/web_reader/**'));
-    for (const entry of ['!ui/**', '!apps/flutter/**', '!apps/web-kmp/**', '!apps/android/**']) {
-        assert.equal(includes.includes(entry), false, entry);
-    }
+    // tools/dev/flutter-reader labels the build with the release version at the root.
+    assert.ok(includes.includes('!VERSION'));
+    assert.match(dockerfile, /^COPY --chown=builder:builder VERSION \.\/$/m);
 });
 
 test('launcher artwork stays out of shared screens, startup and alerts', () => {

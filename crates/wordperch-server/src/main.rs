@@ -22,7 +22,7 @@ use wordperch_http::{FrontDoor, Release};
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 /// The release line shared by every WordPerch component, maintained by Release Please.
-const VERSION: &str = include_str!("../../../gradle/wordperch-version.txt");
+const VERSION: &str = include_str!("../../../VERSION");
 
 mod release {
     include!(concat!(env!("OUT_DIR"), "/release.rs"));

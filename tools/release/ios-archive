@@ -48,15 +48,13 @@ else
     [[ $requested == HEAD || $requested =~ ^[0-9a-f]{40}$ ]] || exit 2
     revision=$(git rev-parse --verify "$requested^{commit}")
     folder="WordPerchReleases/$revision-$1"
+    if ! git cat-file -e "$revision:VERSION" 2>/dev/null; then
+        echo "Revision $revision has no VERSION file at the root: archive it with its own tools/release/ios-archive." >&2
+        exit 1
+    fi
     sources() {
-        if git cat-file -e "$revision:apps/ios/project.yml" 2>/dev/null; then
-            git archive "$revision" -- apps build-logic build.gradle.kts gradle gradle.properties gradlew \
-                kotlin-js-store plugins services settings.gradle.kts settings-gradle.lockfile shared ui tools/release/ios-archive
-        else
-            git archive "$revision" -- apps/flutter/{pubspec.yaml,pubspec.lock,assets,ios,lib} \
-                ':(exclude)apps/flutter/assets/*.jpg' gradle/wordperch-version.txt shared/accounts/src/ios/swift \
-                tools/dev/flutter-stage.sh tools/release/{ios-archive,flutter-archive}
-        fi
+        git archive "$revision" -- apps/flutter/{pubspec.yaml,pubspec.lock,assets,ios,lib} \
+            ':(exclude)apps/flutter/assets/*.jpg' VERSION tools/dev/flutter-stage.sh tools/release/{ios-archive,flutter-archive}
     }
     if [[ $# == 3 ]]; then
         [[ $3 =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.@-]+$ ]] || exit 2
@@ -71,21 +69,10 @@ else
     sources | tar -xf - -C "$out/src"
 fi
 export PATH="$HOME/WordPerchReleases/bin:/opt/homebrew/bin:$PATH"
-if [[ -f "$out/src/apps/ios/project.yml" ]]; then
-    JAVA_HOME=$(/usr/libexec/java_home -v 17)
-    export JAVA_HOME
-    cd "$out/src/apps/ios"
-    xcodegen generate
-    xcodebuild -project WordPerch.xcodeproj -scheme WordPerch -configuration Release \
-        -destination 'generic/platform=iOS' -archivePath "$out/WordPerch.xcarchive" \
-        -derivedDataPath "$out/DerivedData" DEVELOPMENT_TEAM="$2" CURRENT_PROJECT_VERSION="$1" \
-        CODE_SIGN_STYLE=Automatic archive
-else
-    "$out/src/tools/release/flutter-archive" "$1" "$out" "$2"
-fi
+"$out/src/tools/release/flutter-archive" "$1" "$out" "$2"
 app="$out/WordPerch.xcarchive/Products/Applications/WordPerch.app"
 codesign --verify --deep --strict "$app"
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" = com.wordperch.app
-test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Info.plist")" = "$(cat "$out/src/gradle/wordperch-version.txt")"
+test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Info.plist")" = "$(cat "$out/src/VERSION")"
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Info.plist")" = "$1"
 printf 'Verified locally: %s\n' "$out/WordPerch.xcarchive"

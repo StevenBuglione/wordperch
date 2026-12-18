@@ -445,7 +445,7 @@ def build_source(work, bundle, kavita_port, media_path):
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     dirty = bool(subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT,
                                 capture_output=True, text=True).stdout.strip())
-    expected["source"] = {**host_facts(), "wordperch": (ROOT / "gradle/wordperch-version.txt").read_text().strip(),
+    expected["source"] = {**host_facts(), "wordperch": (ROOT / "VERSION").read_text().strip(),
                           "commit": commit + ("-dirty" if dirty else ""), "server": servers.server_kind(),
                           "docker": docker("version", "--format", "{{.Server.Version}}"),
                           "kavita": expected["kavita"]["version"], "schema": expected["snapshot"]["schema"],

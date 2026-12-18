@@ -1334,7 +1334,11 @@ def iphone(number, *, install=False, status_only=False):
     info = json.loads((release(number) / "release.json").read_text())
     commit = info["commit"]
     require(re.fullmatch("[0-9a-f]{40}", commit), "Expected a release commit")
-    version = output("git", "show", commit + ":gradle/wordperch-version.txt")
+    try:
+        version = output("git", "show", commit + ":VERSION")
+    except subprocess.CalledProcessError:
+        raise HouseholdError(f"Build {number}'s commit has no VERSION file at the root. Update its iPhone app with "
+                             "the tools in a checkout of that commit.") from None
     config = iphone_config()
     helper = Path(__file__).resolve().with_name("ios-device.py").read_text()
 

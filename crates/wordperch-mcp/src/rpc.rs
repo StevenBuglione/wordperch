@@ -19,7 +19,7 @@ const METHOD_NOT_FOUND: i32 = -32_601;
 const INVALID_PARAMS: i32 = -32_602;
 
 /// The server's version (`serverInfo.version`).
-pub const SERVER_VERSION: &str = include_str!("../../../gradle/wordperch-version.txt");
+pub const SERVER_VERSION: &str = include_str!("../../../VERSION");
 
 /// The body of `GET` and `DELETE` (405, `Allow: POST`).
 pub const POST_ONLY: &str = r#"{"error":"WordPerch's MCP server answers POST only."}"#;
