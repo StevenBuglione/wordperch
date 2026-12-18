@@ -107,7 +107,7 @@ fn answer(result: Result<AskAnswer, String>) -> Value {
 fn finished(asked: &Asked, draft: Result<Option<Draft>, String>, strict: bool) -> Result<AskAnswer, String> {
     match asked {
         Asked::Done(a) => Ok(a.as_ref().clone()),
-        Asked::Pending(p) => p.as_ref().clone().finish(draft, strict),
+        Asked::Pending(p) => p.as_ref().clone().finish(draft, strict, wordperch_openui::answer),
     }
 }
 
@@ -305,7 +305,7 @@ fn check_word(scope: &Scope, v: &Value, n: usize, dictionary: &Dictionary, at: &
             sentence: "Une phrase.".into(),
         })
     };
-    let dict = (n % 3 == 0).then_some(dictionary);
+    let dict = n.is_multiple_of(3).then_some(dictionary);
     check(
         &lookup(look_up(scope, &input, dict, Some(&mut model))),
         &v["model"],
@@ -371,5 +371,22 @@ fn ask_word_and_people_answer_as_kotlin_does() {
             assert_eq!(person, p["person"], "{at} person {}", p["name"]);
         }
         let _ = name_stats(&scope);
+    }
+}
+
+/// The layouts Ask offers a model, and the ones an explanation uses, are each one WordPerch shows, with the blocks the
+/// domain gives them.
+#[test]
+fn answer_layouts_are_shown() {
+    for layout in wordperch_domain::intelligence::ask::ANSWER_LAYOUTS {
+        assert!(!wordperch_openui::answer(Some(layout)).is_empty(), "{layout}");
+    }
+    for evidence in ["Compare", "Trail", "Sources"] {
+        let layout = format!("root = Stack([Summary(), {evidence}()])");
+        assert_eq!(
+            wordperch_openui::answer(Some(&layout)),
+            ["Summary", evidence],
+            "{layout}"
+        );
     }
 }

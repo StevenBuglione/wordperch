@@ -182,6 +182,9 @@ pub(crate) fn cites(p: &Passage, path: &str, from: i32, to: i32, quote: &[u16]) 
         && usize::try_from(from - p.start).is_ok_and(|at| p.text.get(at..at + quote.len()) == Some(quote))
 }
 
+/// The blocks of an answer's OpenUI layout, or none when it isn't one WordPerch shows (`wordperch_openui::answer`).
+pub type Blocks = fn(Option<&str>) -> Vec<String>;
+
 /// The answer, or a model's answer still to be written.
 #[derive(Debug, Clone)]
 pub enum Asked {
@@ -415,8 +418,14 @@ impl Pending {
     }
 
     /// The answer once the model has written `draft`: `Err` is the failure's reason. `strict` is a conversation's
-    /// answer, where a model that fails or writes nothing the passages back up is an error.
-    pub fn finish(self, draft: Result<Option<Draft>, String>, strict: bool) -> Result<AskAnswer, String> {
+    /// answer, where a model that fails or writes nothing the passages back up is an error. `blocks` reads the
+    /// draft's OpenUI layout (`wordperch_openui::answer`, which this pure crate may not use).
+    pub fn finish(
+        self,
+        draft: Result<Option<Draft>, String>,
+        strict: bool,
+        blocks: Blocks,
+    ) -> Result<AskAnswer, String> {
         let draft = match draft {
             Err(reason) if reason == STOPPED => return Err(reason),
             Err(reason) if strict => {
@@ -430,11 +439,11 @@ impl Pending {
             Err(_) | Ok(None) => return Err(UNANSWERED.to_owned()),
             Ok(Some(draft)) => draft,
         };
-        let written = self.written(&draft, strict)?;
+        let written = self.written(&draft, strict, blocks)?;
         Ok(self.explain(written))
     }
 
-    fn written(&self, draft: &Draft, strict: bool) -> Result<AskAnswer, String> {
+    fn written(&self, draft: &Draft, strict: bool, blocks: Blocks) -> Result<AskAnswer, String> {
         let parts: Vec<&[u16]> = self.excerpts.iter().map(Vec::as_slice).collect();
         let source = super::text::join(&parts, "\n");
         let base = &self.base;
@@ -481,7 +490,7 @@ impl Pending {
                 Ok(base.clone())
             };
         }
-        let components = wordperch_openui::answer(draft.open_ui.as_deref());
+        let components = blocks(draft.open_ui.as_deref());
         Ok(AskAnswer {
             title,
             subtitle: subtitle.map(|s| string(&s)),
@@ -529,13 +538,15 @@ impl Pending {
 
     fn explain(&self, result: AskAnswer) -> AskAnswer {
         let Some(moments) = &self.explained else { return result };
-        let lang = if moments.len() > 1 && result.components.iter().any(|c| c == "Compare") {
-            "root = Stack([Summary(), Compare()])"
+        // Each layout's blocks, as `wordperch_openui::answer` reads them.
+        let evidence = if moments.len() > 1 && result.components.iter().any(|c| c == "Compare") {
+            "Compare"
         } else if moments.len() > 1 {
-            "root = Stack([Summary(), Trail()])"
+            "Trail"
         } else {
-            "root = Stack([Summary(), Sources()])"
+            "Sources"
         };
+        let lang = format!("root = Stack([Summary(), {evidence}()])");
         let mut chapters: Vec<i32> = Vec::new();
         for m in moments {
             if !chapters.contains(&m.chapter) {
@@ -544,8 +555,8 @@ impl Pending {
         }
         AskAnswer {
             title: "Your passage".to_owned(),
-            open_ui: Some(lang.to_owned()),
-            components: wordperch_openui::answer(Some(lang)),
+            open_ui: Some(lang),
+            components: vec!["Summary".to_owned(), evidence.to_owned()],
             moments: moments.clone(),
             chapters,
             ..result
@@ -775,16 +786,4 @@ pub fn explain_note(scope: &Scope, note_id: &str, question: &str) -> Asked {
     );
     pending.explained = Some(moments);
     Asked::Pending(Box::new(pending))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn layouts_are_accepted() {
-        for layout in ANSWER_LAYOUTS {
-            assert!(!wordperch_openui::answer(Some(layout)).is_empty(), "{layout}");
-        }
-    }
 }

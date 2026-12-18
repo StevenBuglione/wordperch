@@ -217,29 +217,7 @@ pub fn built_parts(question: &str, scope: &Scope) -> Vec<AskPart> {
         });
     }
     if has(&["glossary", "terms", "names", "who and where"]) && (!stats.is_empty() || only.is_some()) {
-        let entries = |list: &[&NameStat]| -> Vec<AskEntry> {
-            list.iter()
-                .take(take(40))
-                .map(|s| AskEntry {
-                    term: s.name.clone(),
-                    detail: format!("First in Chapter {}. Mentioned {}.", s.first_chapter, times(s.total)),
-                    chapter: Some(s.first_chapter),
-                })
-                .collect()
-        };
-        let mut tabs = Vec::new();
-        if !people.is_empty() && only_kind != Some("place") {
-            tabs.push(AskTab {
-                name: "People".into(),
-                entries: entries(&people),
-            });
-        }
-        if !places.is_empty() && only_kind != Some("person") {
-            tabs.push(AskTab {
-                name: "Places".into(),
-                entries: entries(&places),
-            });
-        }
+        let tabs = glossary(&people, &places, only_kind, take(40));
         parts.push(AskPart {
             tabs,
             ..AskPart::new("glossary", "glossary", "Glossary", caption(!stats.is_empty()))
@@ -257,26 +235,7 @@ pub fn built_parts(question: &str, scope: &Scope) -> Vec<AskPart> {
         });
     }
     if has(&["my notes", "my highlights", "highlights", "notes"]) {
-        let mut notes: Vec<_> = scope.notes.iter().collect();
-        notes.sort_by_key(|n| (n.chapter.unwrap_or(0), n.start));
-        let notes: Vec<AskNote> = notes
-            .into_iter()
-            .take(20)
-            .map(|n| AskNote {
-                chapter: n.chapter,
-                body: n.body.clone(),
-                quote: n.quote.clone(),
-            })
-            .collect();
-        let caption = if notes.is_empty() {
-            "You haven't written any notes in this book yet.".to_owned()
-        } else {
-            so.clone()
-        };
-        parts.push(AskPart {
-            notes,
-            ..AskPart::new("notes", "notes", "Your notes", caption)
-        });
+        parts.push(notes_part(scope, &so));
     }
     quiz(
         question,
@@ -288,6 +247,58 @@ pub fn built_parts(question: &str, scope: &Scope) -> Vec<AskPart> {
         &mut parts,
     );
     parts
+}
+
+/// The glossary's tabs: people and places, unless the question asks for only one kind.
+fn glossary(people: &[&NameStat], places: &[&NameStat], only_kind: Option<&str>, take: usize) -> Vec<AskTab> {
+    let entries = |list: &[&NameStat]| -> Vec<AskEntry> {
+        list.iter()
+            .take(take)
+            .map(|s| AskEntry {
+                term: s.name.clone(),
+                detail: format!("First in Chapter {}. Mentioned {}.", s.first_chapter, times(s.total)),
+                chapter: Some(s.first_chapter),
+            })
+            .collect()
+    };
+    let mut tabs = Vec::new();
+    if !people.is_empty() && only_kind != Some("place") {
+        tabs.push(AskTab {
+            name: "People".into(),
+            entries: entries(people),
+        });
+    }
+    if !places.is_empty() && only_kind != Some("person") {
+        tabs.push(AskTab {
+            name: "Places".into(),
+            entries: entries(places),
+        });
+    }
+    tabs
+}
+
+/// The reader's notes in the book, in reading order, the first 20.
+fn notes_part(scope: &Scope, so: &str) -> AskPart {
+    let mut notes: Vec<_> = scope.notes.iter().collect();
+    notes.sort_by_key(|n| (n.chapter.unwrap_or(0), n.start));
+    let notes: Vec<AskNote> = notes
+        .into_iter()
+        .take(20)
+        .map(|n| AskNote {
+            chapter: n.chapter,
+            body: n.body.clone(),
+            quote: n.quote.clone(),
+        })
+        .collect();
+    let caption = if notes.is_empty() {
+        "You haven't written any notes in this book yet.".to_owned()
+    } else {
+        so.to_owned()
+    };
+    AskPart {
+        notes,
+        ..AskPart::new("notes", "notes", "Your notes", caption)
+    }
 }
 
 #[allow(clippy::too_many_arguments, reason = "builtParts' shared state for its chart")]

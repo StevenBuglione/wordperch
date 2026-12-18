@@ -411,8 +411,6 @@ fn patterns() -> &'static Patterns {
                 seq(vec![w("couple"), opt(w(" of"))]),
             ])),
         );
-        let i_we = || alt(&["i", "we"]);
-        let read = || alt(&["read", "finished"]);
         Patterns {
             chapter_number: exact(
                 seq(vec![
@@ -453,92 +451,109 @@ fn patterns() -> &'static Patterns {
                 ]),
                 0,
             ),
-            latest: exact(
-                P::Alt(vec![
-                    seq(vec![
-                        b(),
-                        P::Alt(vec![
-                            w("last"),
-                            w("latest"),
-                            seq(vec![w("most"), s(), w("recent")]),
-                            w("recent"),
-                        ]),
-                        s(),
-                        w("chapter"),
-                        b(),
-                    ]),
-                    seq(vec![
-                        b(),
-                        w("chapter"),
-                        s(),
-                        i_we(),
-                        s(),
-                        opt(seq(vec![w("just"), s()])),
-                        read(),
-                        b(),
-                    ]),
-                    seq(vec![b(), i_we(), s(), w("just"), s(), read(), b()]),
-                ]),
-                0,
-            ),
-            this: exact(
-                P::Alt(vec![
-                    seq(vec![b(), alt(&["this", "current", "present"]), s(), w("chapter"), b()]),
-                    seq(vec![
-                        b(),
-                        w("chapter"),
-                        s(),
-                        P::Alt(vec![
-                            seq(vec![w("i"), opt(w("'")), w("m")]),
-                            seq(vec![w("i"), s(), w("am")]),
-                            seq(vec![w("we"), opt(w("'")), w("re")]),
-                        ]),
-                        s(),
-                        alt(&["on", "in", "reading"]),
-                        b(),
-                    ]),
-                ]),
-                0,
-            ),
-            so_far: exact(
-                P::Alt(vec![
-                    seq(vec![b(), w("so"), s(), w("far"), b()]),
-                    seq(vec![
-                        b(),
-                        w("up"),
-                        s(),
-                        w("to"),
-                        s(),
-                        P::Alt(vec![w("now"), w("here"), seq(vec![w("this"), s(), w("point")])]),
-                        b(),
-                    ]),
-                    seq(vec![b(), w("until"), s(), w("now"), b()]),
-                    seq(vec![
-                        b(),
-                        w("everything"),
-                        s(),
-                        P::Alt(vec![
-                            seq(vec![w("i"), opt(w("'")), w("ve")]),
-                            seq(vec![w("i"), s(), w("have")]),
-                        ]),
-                        s(),
-                        w("read"),
-                        b(),
-                    ]),
-                    seq(vec![
-                        b(),
-                        w("from"),
-                        s(),
-                        w("the"),
-                        s(),
-                        alt(&["start", "beginning"]),
-                        b(),
-                    ]),
-                ]),
-                0,
-            ),
+            latest: exact(latest(), 0),
+            this: exact(this(), 0),
+            so_far: exact(so_far(), 0),
         }
     })
+}
+
+/// The latest chapter: "last chapter", "the chapter I just read".
+fn latest() -> P {
+    let b = || P::Bound;
+    let s = || spaces(1);
+    let w = lit;
+    let i_we = || alt(&["i", "we"]);
+    let read = || alt(&["read", "finished"]);
+    P::Alt(vec![
+        seq(vec![
+            b(),
+            P::Alt(vec![
+                w("last"),
+                w("latest"),
+                seq(vec![w("most"), s(), w("recent")]),
+                w("recent"),
+            ]),
+            s(),
+            w("chapter"),
+            b(),
+        ]),
+        seq(vec![
+            b(),
+            w("chapter"),
+            s(),
+            i_we(),
+            s(),
+            opt(seq(vec![w("just"), s()])),
+            read(),
+            b(),
+        ]),
+        seq(vec![b(), i_we(), s(), w("just"), s(), read(), b()]),
+    ])
+}
+
+/// This chapter: "the chapter I'm on".
+fn this() -> P {
+    let b = || P::Bound;
+    let s = || spaces(1);
+    let w = lit;
+    P::Alt(vec![
+        seq(vec![b(), alt(&["this", "current", "present"]), s(), w("chapter"), b()]),
+        seq(vec![
+            b(),
+            w("chapter"),
+            s(),
+            P::Alt(vec![
+                seq(vec![w("i"), opt(w("'")), w("m")]),
+                seq(vec![w("i"), s(), w("am")]),
+                seq(vec![w("we"), opt(w("'")), w("re")]),
+            ]),
+            s(),
+            alt(&["on", "in", "reading"]),
+            b(),
+        ]),
+    ])
+}
+
+/// Everything so far: "up to now", "from the beginning".
+fn so_far() -> P {
+    let b = || P::Bound;
+    let s = || spaces(1);
+    let w = lit;
+    P::Alt(vec![
+        seq(vec![b(), w("so"), s(), w("far"), b()]),
+        seq(vec![
+            b(),
+            w("up"),
+            s(),
+            w("to"),
+            s(),
+            P::Alt(vec![w("now"), w("here"), seq(vec![w("this"), s(), w("point")])]),
+            b(),
+        ]),
+        seq(vec![b(), w("until"), s(), w("now"), b()]),
+        seq(vec![
+            b(),
+            w("everything"),
+            s(),
+            P::Alt(vec![
+                seq(vec![w("i"), opt(w("'")), w("ve")]),
+                seq(vec![w("i"), s(), w("have")]),
+            ]),
+            s(),
+            w("read"),
+            b(),
+        ]),
+        seq(vec![
+            b(),
+            w("from"),
+            s(),
+            w("the"),
+            s(),
+            alt(&["start", "beginning"]),
+            b(),
+        ]),
+    ])
 }
 
 fn number_of(word: &[u16]) -> Option<i32> {

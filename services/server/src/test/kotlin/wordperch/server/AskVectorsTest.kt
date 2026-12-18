@@ -63,7 +63,7 @@ import kotlin.test.assertTrue
  * every prose reply a "model" gives here is made from the brief it was sent, so the grounding checks see real excerpts.
  *
  * This test fails when the committed file is not what Kotlin answers now. To write it again, run it with
- * `-Pwordperch.test.writeAssistantVectors=true`, then run `tools/dev/cargo nextest run -p wordperch-domain`.
+ * `-Pwordperch.test.writeAssistantVectors=true`, then run `tools/dev/cargo nextest run -p wordperch-intelligence --test ask_vectors`.
  */
 class AskVectorsTest {
     private val file = Path.of(System.getProperty("wordperch.projectRoot")).resolve("tests/fixtures/assistant/ask.json")

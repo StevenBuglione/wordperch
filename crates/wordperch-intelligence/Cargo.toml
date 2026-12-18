@@ -40,5 +40,6 @@ zeroize = "1.9"
 
 [dev-dependencies]
 tempfile = "3"
+wordperch-openui = { path = "../wordperch-openui" }
 wordperch-testkit = { path = "../wordperch-testkit" }
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
