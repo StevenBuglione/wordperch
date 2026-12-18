@@ -379,6 +379,22 @@ pub fn instant(seconds: i64) -> String {
     instant_at(seconds, 0)
 }
 
+/// `Instant.now().toString()` for `time`, as JDK 17 writes it on Linux: its clock keeps the nanoseconds the system
+/// clock gives, so the fraction is usually nine digits, trimmed as [`instant_at`] trims it.
+pub fn instant_of(time: std::time::SystemTime) -> String {
+    match time.duration_since(std::time::UNIX_EPOCH) {
+        Ok(after) => instant_at(i64::try_from(after.as_secs()).unwrap_or(i64::MAX), after.subsec_nanos()),
+        Err(before) => {
+            let before = before.duration();
+            let seconds = i64::try_from(before.as_secs()).unwrap_or(i64::MAX);
+            match before.subsec_nanos() {
+                0 => instant_at(-seconds, 0),
+                nanos => instant_at(-seconds - 1, 1_000_000_000 - nanos),
+            }
+        }
+    }
+}
+
 /// `Instant.ofEpochSecond(seconds, nanos).toString()`: the fraction, if any, in groups of three digits
 /// (`.120Z`, `.123456Z`, `.123456789Z`).
 pub fn instant_at(seconds: i64, nanos: u32) -> String {
@@ -409,6 +425,23 @@ mod tests {
         assert_eq!(instant_at(1_797_538_503, 120_000_000), "2026-12-17T20:15:03.120Z");
         assert_eq!(instant_at(1_797_538_503, 123_456_000), "2026-12-17T20:15:03.123456Z");
         assert_eq!(instant_at(1_797_538_503, 123_456_789), "2026-12-17T20:15:03.123456789Z");
+    }
+
+    #[test]
+    fn the_clock_is_written_with_every_nanosecond_java_keeps() {
+        use std::time::{Duration, UNIX_EPOCH};
+        let at = |seconds, nanos| instant_of(UNIX_EPOCH + Duration::new(seconds, nanos));
+        // As a Kotlin `backup create` wrote `capturedAt` on JDK 17 here: nine digits, never cut to microseconds.
+        assert_eq!(at(1_797_606_070, 360_767_686), "2026-12-18T15:01:10.360767686Z");
+        assert_eq!(at(1_797_606_070, 360_767_000), "2026-12-18T15:01:10.360767Z");
+        assert_eq!(at(1_797_606_070, 360_000_000), "2026-12-18T15:01:10.360Z");
+        assert_eq!(at(1_797_606_070, 0), "2026-12-18T15:01:10Z");
+        assert_eq!(at(1_797_606_070, 1), "2026-12-18T15:01:10.000000001Z");
+        assert_eq!(
+            instant_of(UNIX_EPOCH - Duration::new(1, 500_000_000)),
+            "1969-12-31T23:59:58.500Z"
+        );
+        assert_eq!(instant_of(UNIX_EPOCH - Duration::from_secs(1)), "1969-12-31T23:59:59Z");
     }
 
     #[test]

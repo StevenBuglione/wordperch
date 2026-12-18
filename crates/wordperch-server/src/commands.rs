@@ -134,12 +134,7 @@ fn store() -> Result<(Store, Folders), String> {
 fn backup(target: &Path, originals: bool) -> Result<Option<String>, String> {
     let (store, folders) = store()?;
     let assets = originals.then_some(folders.assets.as_path());
-    let manifest = snapshot::write(&store, target, assets, &mut |_, _| true, &|| {
-        let (seconds, nanos) = now();
-        // The JVM's clock counts microseconds.
-        wordperch_domain::java::instant_at(seconds, nanos / 1_000 * 1_000)
-    })
-    .map_err(said)?;
+    let manifest = snapshot::write(&store, target, assets, &mut |_, _| true, &now).map_err(said)?;
     Ok(Some(manifest.to_line()))
 }
 
@@ -147,12 +142,8 @@ fn backup(target: &Path, originals: bool) -> Result<Option<String>, String> {
 /// (`wordperch_store::writes`).
 fn export_since(snapshot: &Path, target: &Path) -> Result<Option<String>, String> {
     let folders = Folders::from_env().map_err(|e| e.to_string())?;
-    let writes = wordperch_store::writes::export_since(&folders.state, snapshot, target, &|| {
-        // `exportedAt` as the Kotlin server wrote it on this workstation's JDK 17: nanoseconds.
-        let (seconds, nanos) = now();
-        wordperch_domain::java::instant_at(seconds, nanos)
-    })
-    .map_err(|e| e.to_string())?;
+    let writes =
+        wordperch_store::writes::export_since(&folders.state, snapshot, target, &now).map_err(|e| e.to_string())?;
     Ok(Some(writes.summary()))
 }
 
@@ -163,11 +154,9 @@ fn import_writes(file: &Path) -> Result<Option<String>, String> {
     Ok(Some(imported.to_json()))
 }
 
-fn now() -> (i64, u32) {
-    let at = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default();
-    (i64::try_from(at.as_secs()).unwrap_or(i64::MAX), at.subsec_nanos())
+/// `capturedAt` and `exportedAt`: `Instant.now()` as the Kotlin server writes it, with the clock's nanoseconds.
+fn now() -> String {
+    wordperch_domain::java::instant_of(std::time::SystemTime::now())
 }
 
 /// `admin claim` and `admin recover`: a new one-time code for the owner's first sign-in or recovery.

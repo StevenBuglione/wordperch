@@ -50,10 +50,9 @@ pub fn run(
     prepare(directory).map_err(|_| Ended::Failed("backup_write_failed"))?;
     let target = destination(directory, now().0);
     let step = &mut |done: u64, total: u64| progress(count(done), count(total));
+    // `capturedAt` as Kotlin's `Instant.now()` writes it: the clock's nanoseconds.
     snapshot::write(store, &target, Some(assets), step, &|| {
-        let (seconds, nanos) = now();
-        // The JVM's clock counts microseconds.
-        wordperch_domain::java::instant_at(seconds, nanos / 1_000 * 1_000)
+        wordperch_domain::java::instant_of(SystemTime::now())
     })?;
     let manifest = snapshot::verify(&target)?;
     let steps = 1 + count(manifest.originals.len() as u64);
