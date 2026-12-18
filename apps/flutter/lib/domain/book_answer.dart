@@ -8,7 +8,7 @@ enum AnswerBlock { summary, sources, trail, recall, compare, practice }
 const _plain = [AnswerBlock.summary, AnswerBlock.sources];
 
 /// The server may suggest a presentation, never a command. Validate the
-/// complete plan before rendering any of it, as in Kotlin's AnswerLayout.
+/// complete plan before rendering any of it.
 List<AnswerBlock> answerLayout(
   List<String> names,
   int count, {

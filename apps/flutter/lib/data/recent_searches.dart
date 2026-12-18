@@ -1,6 +1,6 @@
 import 'offline/storage.dart';
 
-/// Kotlin stores one newline-separated history on the device. Read the owner
+/// One newline-separated history is stored on the device. Read the owner
 /// in the same transaction so a stale tab cannot update another reader's list.
 class RecentSearches {
   RecentSearches(this.store, this.owner);

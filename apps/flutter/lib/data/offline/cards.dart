@@ -6,7 +6,7 @@ import 'storage.dart';
 typedef SubmitGrade =
     Future<Json> Function(Json review, bool recalled, {String? operation});
 
-/// Mirror the Kotlin queue: only an opaque review identity, revision,
+/// Only an opaque review identity, revision,
 /// idempotency key and grade may be written. Never keep card contents here.
 class CardQueue extends Replay {
   CardQueue(QueueStore store, String owner, this.submit) {

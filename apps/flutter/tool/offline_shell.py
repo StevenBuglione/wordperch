@@ -106,7 +106,7 @@ def seal(root):
     release = fingerprint(root, paths, html)
     for name in paths:
         path = root / name
-        # Keep both encodings for the existing Ktor preCompressed route.
+        # Keep both encodings: the server serves a precompressed sibling when the client accepts it.
         if path.suffix in compressed(paths):
             raw = path.read_bytes()
             archive = path.with_name(path.name + ".gz")

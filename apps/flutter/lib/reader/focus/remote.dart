@@ -14,7 +14,7 @@ import 'remote_key.dart';
 import 'remote_bar.dart';
 import 'stage.dart';
 
-/// Kotlin RemotePlayer has two rows and a chapter rail. Give every control
+/// The remote player has two rows and a chapter rail. Give every control
 /// an explicit D-pad destination independent of the title or menu width.
 class RemotePlayer extends StatefulWidget {
   const RemotePlayer(

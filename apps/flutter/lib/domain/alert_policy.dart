@@ -1,6 +1,6 @@
 import '../data/reader_account.dart';
 
-/// Account choices and the device's local clock, as in DeviceAlerts.kt.
+/// Account choices and the device's local clock.
 /// A paired display has no alert policy and never enters these paths.
 class AlertPolicy {
   AlertPolicy(this.form, this.values);

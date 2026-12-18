@@ -31,7 +31,7 @@ self.addEventListener('message', event => {
     remember(event.source.id, event.data.shell === release);
   }
 });
-// Returning from Kotlin can reinstall an earlier release. Only reuse
+// A rollback can reinstall an earlier release. Only reuse
 // cached responses whose bytes match the current build's integrity pins.
 async function matches(response, integrity) {
   if (!response?.ok) return false;
@@ -113,7 +113,7 @@ self.addEventListener('fetch', event => {
       if (!copy) throw error;
       return copy;
     }
-    // Always check the entry document on the server. A deployment, Kotlin
+    // Always check the entry document on the server. A deployment,
     // rollback or missing client ID must bypass the old worker's asset list.
     if (navigation && key === entry && response.ok && event.resultingClientId) {
       const html = await response.clone().text().catch(() => '');

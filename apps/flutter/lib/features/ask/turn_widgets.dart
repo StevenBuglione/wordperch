@@ -80,7 +80,7 @@ class TurnAction extends StatelessWidget {
   }
 }
 
-/// Matches the reading link in the Kotlin review controls.
+/// The reading link in the review controls.
 class TurnLink extends StatelessWidget {
   const TurnLink(this.label, this.icon, this.run, {super.key});
   final String label;

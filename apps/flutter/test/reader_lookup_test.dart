@@ -148,7 +148,7 @@ void main() {
         await t.pumpAndSettle();
       }
       if (d.couch) {
-        // Kotlin TV searches via X-Ray mentions. Returning from Ask must
+        // The TV searches via X-Ray mentions. Returning from Ask must
         // restore the reading surface and its remote focus.
         expect(find.text('Select for controls'), findsOneWidget);
         await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);

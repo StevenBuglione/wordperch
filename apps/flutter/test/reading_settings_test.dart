@@ -4,7 +4,7 @@ import 'package:wordperch_playground/data/bookmarks.dart';
 
 void main() {
   test(
-    'Kotlin keys retain device defaults, book exceptions and Focus at upgrade',
+    'stored keys retain device defaults, book exceptions and Focus at upgrade',
     () async {
       final values = {
         'reader.focusWpm': '480',

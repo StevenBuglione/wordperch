@@ -122,7 +122,7 @@ class Api {
       throw ArgumentError('Unexpected path parameter');
     }
     // The legacy plugin endpoint is the only UI route with a tail of
-    // multiple path segments. Keep its grammar in sync with ViewNode.kt.
+    // multiple path segments. Keep its grammar in sync with the server's route.
     if (op == Operation.pluginEndpointPost) {
       final tail = segments.removeLast();
       if (!RegExp(r'^[a-z0-9-]+(/[A-Za-z0-9_-]+)*$').hasMatch(tail)) {

@@ -114,7 +114,7 @@ void main() {
       expect(files.data, isEmpty);
     },
   );
-  test('native files replace only inside the Kotlin saved folder', () async {
+  test('native files replace only inside the saved folder', () async {
     final root = await Directory.systemTemp.createTemp();
     addTearDown(() => root.delete(recursive: true));
     final disk = DeviceFiles(support: Future.value(root));
@@ -197,7 +197,7 @@ void main() {
   );
 
   test(
-    'unlisted Kotlin positions are recovered, never overwritten by another download',
+    'unlisted saved positions are recovered, never overwritten by another download',
     () async {
       await save();
       final raw = jsonDecode(files.data['book-test']!) as Json;

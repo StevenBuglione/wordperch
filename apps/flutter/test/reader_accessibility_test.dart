@@ -32,7 +32,7 @@ void main() {
   });
 
   test(
-    'Focus pace and font use Kotlin device defaults, the ceiling also limits subsequent books',
+    'Focus pace and font use stored device defaults, the ceiling also limits subsequent books',
     () async {
       final kept = <String, String>{};
       Future<ReadingSettings> open(String id) => ReadingSettings.open(

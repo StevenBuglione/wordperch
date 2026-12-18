@@ -11,42 +11,39 @@ import 'package:wordperch_playground/reader/settings/version.dart';
 import 'reader_settings_test.dart' show settings, tap;
 
 void main() {
-  test(
-    'pre-release and server build comparison match the Kotlin version line',
-    () {
-      const w = ReaderStrings('en');
-      expect(versionLabel('0.3.1'), '0.3.1 Beta');
-      expect(versionLabel('1.0.0'), '1.0.0');
-      const label = '0.3.1 Beta';
-      expect(versionLine(w, 0, label, 100, UpdateDevice.web), (
-        value: label,
-        detail: 'A development build',
+  test('pre-release and server build comparison follow the version line', () {
+    const w = ReaderStrings('en');
+    expect(versionLabel('0.3.1'), '0.3.1 Beta');
+    expect(versionLabel('1.0.0'), '1.0.0');
+    const label = '0.3.1 Beta';
+    expect(versionLine(w, 0, label, 100, UpdateDevice.web), (
+      value: label,
+      detail: 'A development build',
+    ));
+    for (final server in [null, 0, -1]) {
+      expect(versionLine(w, 10, label, server, UpdateDevice.web), (
+        value: '10',
+        detail: label,
       ));
-      for (final server in [null, 0, -1]) {
-        expect(versionLine(w, 10, label, server, UpdateDevice.web), (
-          value: '10',
-          detail: label,
-        ));
-      }
-      for (final server in [1, 10]) {
-        expect(versionLine(w, 10, label, server, UpdateDevice.tv), (
-          value: '10 · Up to date',
-          detail: label,
-        ));
-      }
-      for (final (device, action) in [
-        (UpdateDevice.phone, w.optionsUpdatePhone),
-        (UpdateDevice.tablet, w.optionsUpdateTablet),
-        (UpdateDevice.tv, w.optionsUpdateTv),
-        (UpdateDevice.web, w.optionsUpdateWeb),
-      ]) {
-        expect(versionLine(w, 10, label, 11, device), (
-          value: '10',
-          detail: w.optionsVersionNewer(11, action),
-        ));
-      }
-    },
-  );
+    }
+    for (final server in [1, 10]) {
+      expect(versionLine(w, 10, label, server, UpdateDevice.tv), (
+        value: '10 · Up to date',
+        detail: label,
+      ));
+    }
+    for (final (device, action) in [
+      (UpdateDevice.phone, w.optionsUpdatePhone),
+      (UpdateDevice.tablet, w.optionsUpdateTablet),
+      (UpdateDevice.tv, w.optionsUpdateTv),
+      (UpdateDevice.web, w.optionsUpdateWeb),
+    ]) {
+      expect(versionLine(w, 10, label, 11, device), (
+        value: '10',
+        detail: w.optionsVersionNewer(11, action),
+      ));
+    }
+  });
 
   test(
     'public version lookup preserves the server prefix for readers and displays',

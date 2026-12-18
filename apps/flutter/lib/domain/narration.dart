@@ -4,7 +4,7 @@ import 'text_anchor.dart';
 const listenRates = [.8, 1.0, 1.2, 1.5, 1.8];
 const listenTimers = [0, -1, 15, 30, 60];
 
-/// Match Speaker.sentencesOf in the Kotlin clients. Keep absolute UTF-16
+/// Split a chapter into spoken sentences. Keep absolute UTF-16
 /// boundaries even for paragraphs longer than a speech engine accepts.
 List<ReadRange> utterances(String chapter) {
   final out = <ReadRange>[];

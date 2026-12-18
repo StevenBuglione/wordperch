@@ -4,7 +4,7 @@ import 'text_anchor.dart';
 typedef SearchReach = ({String? href, int offset, bool done});
 typedef TextHit = ({String before, String match, String after, int start});
 
-/// Kotlin ReaderSearch.searchable. Never let a later checkpoint extend a
+/// How much of the book search may cover. Never let a later checkpoint extend a
 /// confirmed reading boundary. Without a reach response, only earlier blocks
 /// are eligible, excluding the one containing the saved place.
 int searchableLength({

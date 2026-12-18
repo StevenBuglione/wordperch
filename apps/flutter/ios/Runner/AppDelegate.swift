@@ -50,7 +50,7 @@ import UIKit
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
-  // An update can reconnect the SwiftUI WindowGroup from the Kotlin app.
+  // An update can reconnect the SwiftUI WindowGroup from an earlier release.
   // UIKit reuses that session without asking for a new scene configuration.
   // Bind only its empty application window to our normal Flutter storyboard.
   @objc private func restoreReaderWindow(_ notification: Notification) {

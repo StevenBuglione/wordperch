@@ -53,7 +53,7 @@ void main() {
     expect(FocusLine('   ').context(0), '');
   });
   test(
-    'quoted punctuation, replay, sentence limits and grouping follow Kotlin',
+    'quoted punctuation, replay, sentence limits and grouping are stable',
     () {
       final line = FocusLine(
         '“Yes!” So, here we have butterflies; overhead. Quite. ${'x ' * 80}',

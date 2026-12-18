@@ -7,7 +7,7 @@ import '../api/models.g.dart' show ReaderFonts;
 import 'book_files.dart';
 import 'storage.dart';
 
-/// Kotlin's saved directory keeps the list per reader and faces by server ID.
+/// The saved directory keeps the list per reader and faces by server ID.
 /// Don't share a face by family name. An unavailable cache can't block reading.
 class FontCache {
   const FontCache(this.reader, this.store, this.files);

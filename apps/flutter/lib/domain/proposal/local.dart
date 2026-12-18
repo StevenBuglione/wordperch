@@ -60,8 +60,8 @@ Set<String> _words(NoteFacts note) => RegExp(r'[\p{L}]{4,}', unicode: true)
     .whereNot(_common.contains)
     .toSet();
 
-/// Port of LocalProposer. Only the selected notes supply text for changes.
-/// As in Kotlin, the wider notebook supplies local tag frequency counts.
+/// The local proposer. Only the selected notes supply text for changes.
+/// The wider notebook supplies local tag frequency counts.
 ProposalDraft proposeLocally(NoteSelection selection) {
   final parts = <ProposalPart>[];
   final notes = selection.notes.whereNot(marked).toList();

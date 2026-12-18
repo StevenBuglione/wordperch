@@ -10,7 +10,7 @@ import 'package:wordperch_playground/data/sign_in_result.dart';
 import 'package:wordperch_playground/reader/provider_sign_in.dart';
 
 void main() {
-  test('Kotlin hashes survive decoding and escaping of nested identifiers', () {
+  test('reader hashes survive decoding and escaping of nested identifiers', () {
     for (final parts in [
       ['shelf', 'author', 'library/book?q=test', 'Ivy Li'],
       ['chats', 'conversation 1'],

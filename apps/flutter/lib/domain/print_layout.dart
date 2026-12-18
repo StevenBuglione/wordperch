@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'text_anchor.dart';
 
-/// From the Kotlin Original, Comic and PageMarks readers. Pages are indexed
+/// Printed pages for the Original and Comic readers. Pages are indexed
 /// from zero here. Only the HTTP boundary uses one-based page numbers.
 class PrintedPage {
   const PrintedPage(this.href, this.offset, this.width, this.height);

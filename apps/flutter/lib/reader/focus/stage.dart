@@ -49,7 +49,7 @@ class _FocusStageState extends State<FocusStage> {
   @override
   Widget build(BuildContext context) {
     final r = widget.r, d = displayOf(context);
-    // The Kotlin browser does not treat enabling the semantic tree as
+    // The browser does not treat enabling the semantic tree as
     // Android touch exploration. Keep the word view in accessible web.
     final accessible = !kIsWeb && MediaQuery.accessibleNavigationOf(context);
     final scaler = MediaQuery.textScalerOf(context);

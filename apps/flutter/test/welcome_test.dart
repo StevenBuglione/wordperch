@@ -32,7 +32,7 @@ class _Preferences {
 
 void main() {
   test(
-    'Kotlin mode keys preserve device, book and reader boundaries',
+    'stored mode keys preserve device, book and reader boundaries',
     () async {
       final data = _Preferences();
       data.saved.addAll({

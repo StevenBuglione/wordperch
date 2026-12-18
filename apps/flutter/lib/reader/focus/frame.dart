@@ -67,7 +67,7 @@ class _FocusFrameState extends State<FocusFrame> {
     final r = widget.r, w = context.words;
     final visible = !hidden && !r.playing;
     final style = StyleScope.of(context)?.settings.chrome;
-    // The Kotlin browser does not treat enabling the semantic tree as
+    // The browser does not treat enabling the semantic tree as
     // Android touch exploration. Keep the word view in accessible web.
     final accessible = !kIsWeb && MediaQuery.accessibleNavigationOf(context);
     final elapsed = style?.enabled('playerProgress', fallback: false) ?? false;

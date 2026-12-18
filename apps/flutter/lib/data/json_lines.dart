@@ -1,7 +1,6 @@
 part of 'api.dart';
 
-/// The default cap on one line: the Kotlin transport caps each UTF-8 JSON
-/// line at one MiB.
+/// The default cap on one line: each UTF-8 JSON line is capped at one MiB.
 const _lineLimit = 1024 * 1024;
 
 extension JsonLines on Api {

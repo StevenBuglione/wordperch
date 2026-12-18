@@ -18,7 +18,7 @@ Future<String?> lastReader(QueueStore store, Uri server) async {
       : null;
 }
 
-/// The files and the small Kotlin preference index occupy different stores.
+/// The files and the small preference index occupy different stores.
 /// Serialize changes across tabs. Publish new entries only after the entire
 /// book is readable and keep the previous copy on a failed index write.
 class SavedBooks {

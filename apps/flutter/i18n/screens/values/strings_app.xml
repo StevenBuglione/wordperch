@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The app's frame, sign-in and setup, the TV screens and the web host (#139). English is the source; see docs/contributing/translations.md. -->
 <resources>
-    <!-- Support.kt: why a book or a request failed -->
+    <!-- Why a book or a request failed -->
     <string name="app_pdf_locked_title">This PDF is locked</string>
     <string name="app_pdf_locked">WordPerch can't open a PDF that needs a password. A copy without the password in your library will open.</string>
     <string name="app_pdf_invalid_title">This PDF can't be opened</string>
@@ -35,7 +35,7 @@
     <string name="app_failed_offline">Check this device's connection and try again.</string>
     <string name="app_available_offline">Available offline</string>
 
-    <!-- Alerts.kt: kinds of news, where they go, quiet hours and the reading reminder -->
+    <!-- Alerts: kinds of news, where they go, quiet hours and the reading reminder -->
     <string name="app_alerts_kind_new_books">New books on your server</string>
     <string name="app_alerts_kind_xray">X-Ray guides ready</string>
     <string name="app_alerts_kind_admin">Replies from your admin</string>
@@ -67,7 +67,7 @@
     <string name="app_alerts_closed_none">No kind of news is set to alert on this %1$s. Choose Every screen above.</string>
     <string name="app_alerts_closed_off">Alerts are off on this %1$s. News still waits in your Inbox.</string>
 
-    <!-- Chrome.kt: navigation -->
+    <!-- Navigation -->
     <string name="app_tab_home">Home</string>
     <string name="app_tab_library">Library</string>
     <string name="app_tab_series">Series</string>
@@ -81,7 +81,7 @@
     <string name="app_ask_about_book">Ask about %1$s</string>
     <string name="app_settings">Settings</string>
 
-    <!-- Loading.kt, States.kt, Saved.kt -->
+    <!-- Loading, empty and error states, saved books -->
     <string name="app_sign_in_again">Sign in again</string>
     <string name="app_sign_in">Sign in</string>
     <string name="app_cant_reach_server">Can't reach your server</string>
@@ -99,7 +99,7 @@
     <string name="app_save_book_problem">%1$s. %2$s</string>
     <string name="app_save_failed">It couldn't be saved. Check the connection to your server and try again.</string>
 
-    <!-- AppModel.kt: Home's rows -->
+    <!-- Home's rows -->
     <string name="app_row_catchup">Catch up</string>
     <string name="app_row_also">Also reading</string>
     <string name="app_row_upnext">Up next</string>
@@ -111,7 +111,7 @@
     <string name="app_row_shelf">Back on your shelf</string>
     <string name="app_row_because">Because you read</string>
     <string name="app_row_season">Seasonal and themed</string>
-    <!-- AppModel.kt: notices and connecting -->
+    <!-- Notices and connecting -->
     <string name="app_reviews_waiting_storage">Reviews are waiting for access to device storage.</string>
     <string name="app_card_changed_elsewhere">A card changed on another device. We kept the latest version.</string>
     <string name="app_note_changed_elsewhere">A note changed elsewhere. Open it in your notebook or its book to compare edits.</string>
@@ -134,12 +134,12 @@
     <string name="app_back_notebook">Notebook</string>
     <string name="app_intelligence_off">The server's owner has turned off Intelligence for your account.</string>
 
-    <!-- setup/Onboarding.kt -->
+    <!-- Onboarding -->
     <string name="setup_connect_title">Connect to your server</string>
     <string name="setup_connect_body">WordPerch reads from your own server, the one you set up. Enter the address you use in the browser.</string>
     <string name="setup_connecting">Connecting…</string>
     <string name="setup_continue">Continue</string>
-    <!-- FinishOnWebScreen: a device reached a server that is not set up yet. -->
+    <!-- Finish on the web: a device reached a server that is not set up yet. -->
     <string name="setup_finish_web_title">Finish setting up on the web</string>
     <string name="setup_finish_web_body_tv">This server is new. Its owner sets it up once in a browser, then everyone reads here. Scan the code with a phone, or open the address on a computer.</string>
     <string name="setup_finish_web_body">This server is new. Its owner sets it up once in a browser, then everyone reads here. Open the address on a computer, or scan the code with another device.</string>
@@ -147,7 +147,7 @@
     <string name="setup_check_again">Check again</string>
     <string name="setup_finish_web_not_yet">Setup isn't finished yet.</string>
     <string name="setup_use_another_address">Use another address</string>
-    <!-- setup/Welcome.kt -->
+    <!-- Welcome -->
     <string name="setup_way_focus">Focus</string>
     <string name="setup_way_listen">Listen</string>
     <string name="setup_way_page">Page</string>
@@ -172,7 +172,7 @@
     <string name="setup_text_sample">The quiet hour before anyone else was awake was the best time to read.</string>
     <string name="setup_start_reading">Start reading</string>
 
-    <!-- setup/SignIn.kt -->
+    <!-- Sign-in -->
     <string name="setup_signin_credentials_rejected">That username and password didn't work. They're the ones you use for Kavita.</string>
     <string name="setup_signin_key_rejected">That key wasn't accepted. Copy it again from your Kavita account.</string>
     <string name="setup_signin_enter_credentials">Enter your Kavita username and password.</string>
@@ -218,7 +218,7 @@
     <string name="setup_pair_new_code">New code</string>
     <string name="setup_pair_other_server">Use a different server</string>
 
-    <!-- setup/Setup.kt: first run in a browser -->
+    <!-- Setup: first run in a browser -->
     <string name="setup_cant_reach_server">Can't reach your server</string>
     <string name="setup_try_again">Try again</string>
     <string name="setup_server_brand">WordPerch Server</string>
@@ -312,7 +312,7 @@
     <string name="setup_open_library">Open the library</string>
     <string name="setup_sign_in_to_read">Sign in to read</string>
     <string name="setup_open_admin">Open server admin</string>
-    <!-- PreviewStep: what the library showed. -->
+    <!-- Setup's preview step: what the library showed. -->
     <string name="setup_preview_empty_title">Your library looks empty</string>
     <string name="setup_preview_no_library">Kavita answered, but this Kavita account can't see any library.</string>
     <!-- %1$s names Kavita's libraries, as setup_list_and. -->
@@ -346,7 +346,7 @@
     </plurals>
     <!-- Names in a list: %1$s is all but the last, joined with commas, %2$s the last. -->
     <string name="setup_list_and">%1$s and %2$s</string>
-    <!-- InviteStep. %1$s is the reader's Kavita username. -->
+    <!-- Setup's invite step. %1$s is the reader's Kavita username. -->
     <string name="setup_invite_send_title">Send %1$s this link</string>
     <string name="setup_invite_send_body">It signs them in with their own Kavita account and works once. On a phone, they can scan the code.</string>
     <string name="setup_invite_or_code">Or they enter this code when they sign in:</string>
@@ -366,13 +366,13 @@
     <string name="setup_invite_making">Making it…</string>
     <string name="setup_invite_make">Make an invitation</string>
     <string name="setup_server_refused">The server couldn't do that. Try again.</string>
-    <!-- ReadStep: the owner opens their first book. -->
+    <!-- Setup's read step: the owner opens their first book. -->
     <string name="setup_read_title">Open your first book</string>
     <string name="setup_read_signed_in">You're signed in to read. Pick a book from your library.</string>
     <string name="setup_read_with_key">Read as the Kavita account you just connected. You won't need to enter it again.</string>
     <string name="setup_read_sign_in">Sign in with your own Kavita account, then pick a book.</string>
     <string name="setup_read_failed">That didn't sign you in. Sign in with your Kavita username and password instead.</string>
-    <!-- ReadyStep: every step done or skipped. -->
+    <!-- Setup's ready step: every step done or skipped. -->
     <string name="setup_done_title">Your household is set up</string>
     <string name="setup_nearly_title">You're nearly set up</string>
     <string name="setup_done_body">Readers can sign in with their own Kavita accounts. Server admin has everything else.</string>
@@ -395,7 +395,7 @@
     <string name="setup_im_done">I'm done</string>
     <string name="setup_continue_setup">Continue setup</string>
 
-    <!-- tv/Remote.kt: a phone's remote for a TV -->
+    <!-- A phone's remote for a TV -->
     <string name="tv_remote_the_tv">The TV</string>
     <!-- %1$s is the TV's name. -->
     <string name="tv_remote_not_reading">%1$s isn't reading right now.</string>
@@ -431,7 +431,7 @@
     <string name="tv_remote_reading_on">Reading on %1$s</string>
     <string name="tv_remote_remote">Remote</string>
 
-    <!-- tv/TvComic.kt, tv/TvOriginal.kt: pages on the TV. %1$s is the book's title. -->
+    <!-- Pages on the TV. %1$s is the book's title. -->
     <string name="tv_where_end_of_issue">%1$s, end of issue</string>
     <!-- %2$s and %3$s are the pages shown, %4$s the number of pages. -->
     <string name="tv_where_pages">%1$s, pages %2$s–%3$s of %4$s</string>
@@ -443,7 +443,7 @@
     <string name="tv_comic_next">Next issue</string>
     <string name="tv_comic_select_to_read">Select to read it</string>
     <string name="tv_comic_last">That's the last issue in your library for now. Select to go back.</string>
-    <!-- tv/TvNote.kt: a spoken note on the TV -->
+    <!-- A spoken note on the TV -->
     <string name="tv_note_saved">Saved to your notebook, at this passage.</string>
     <!-- %1$s is why. -->
     <string name="tv_note_save_failed">Couldn't save it. %1$s Select Save note to try again: it's kept once however often you try.</string>
@@ -462,7 +462,7 @@
     <string name="tv_note_sending">Sending to your server.</string>
     <string name="tv_note_back">Back closes without saving.</string>
 
-    <!-- tv/TvSearch.kt -->
+    <!-- Search on the TV -->
     <string name="tv_search_title">Search your library</string>
     <string name="tv_search_body">Type a title, a series, an author, or a word from your notes.</string>
     <string name="tv_search">Search</string>
@@ -489,7 +489,7 @@
     <!-- %1$s is a book's title. -->
     <string name="tv_search_your_note_in">Your note in %1$s</string>
 
-    <!-- tv/TvReader.kt -->
+    <!-- Reading on the TV -->
     <string name="tv_reader_citation_changed">This passage has changed since it was saved, so it isn’t highlighted.</string>
     <!-- %1$s is a chapter's number. -->
     <string name="tv_reader_chapter">Chapter %1$s</string>
@@ -584,7 +584,7 @@
     <string name="tv_reader_who_is">Who is %1$s?</string>
     <string name="tv_reader_moment">Moment</string>
 
-    <!-- wasmJsMain: the browser's page titles and push service -->
+    <!-- The browser's page titles and push service -->
     <string name="web_title_sign_in">Sign in</string>
     <string name="web_title_notebook">Notebook</string>
     <string name="web_title_book">Book</string>

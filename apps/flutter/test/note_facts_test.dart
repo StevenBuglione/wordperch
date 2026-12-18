@@ -33,7 +33,7 @@ Json row(
 
 void main() {
   test(
-    'tag boundaries match Kotlin and filter exact terms with ordinary words',
+    'tag boundaries split words and filter exact terms with ordinary words',
     () {
       final long = 'x' * 41;
       final body =

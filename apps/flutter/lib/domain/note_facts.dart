@@ -57,7 +57,7 @@ const _skip = {
 };
 const _markers = {'flashcard', 'reflection', 'explanation', 'recap'};
 
-/// Inline tags follow shared/client noteTags, including punctuation,
+/// Inline `#tags` in a note body, with their punctuation rules,
 /// character limits, and exclusion of HTML entities.
 Set<String> noteTags(String body) {
   final tags = <String>{};

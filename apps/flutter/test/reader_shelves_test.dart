@@ -17,7 +17,7 @@ import 'review_test.dart' show button;
 
 void main() {
   test(
-    'device rows match Kotlin ordering including hidden, missing and duplicate keys',
+    'device rows keep their stored ordering including hidden, missing and duplicate keys',
     () async {
       final saved = {
         'home.rows': 'recent,-upnext, also,unknown,upnext',
@@ -69,7 +69,7 @@ void main() {
     );
   });
   test(
-    'smart rules round trip the Kotlin shelf schema and cannot be shared',
+    'smart rules round trip the stored shelf schema and cannot be shared',
     () {
       final d = ShelfDraft(true)
         ..name = ' A '

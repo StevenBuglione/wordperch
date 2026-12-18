@@ -12,7 +12,7 @@ import 'library_session.dart';
 typedef OpenStudyNote = void Function({bool due, SavedTarget? saved});
 typedef AskFromBook = void Function(CatalogBook, CatchUpAsk);
 
-/// Kotlin Home's CatchUpRow. Status is read without starting an operation.
+/// Home's catch-up row. Status is read without starting an operation.
 /// Existing work stays visible before actions which could start a new chat.
 class CatchUp extends StatefulWidget {
   const CatchUp(

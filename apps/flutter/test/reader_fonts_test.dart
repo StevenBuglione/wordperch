@@ -29,7 +29,7 @@ FontCatalog catalog(Json raw) => FontCatalog(wire.ReaderFonts.fromJson(raw));
 
 void main() {
   test(
-    'matches Kotlin family names and stamps across renames, removal and replacement',
+    'keeps stored family names and stamps across renames, removal and replacement',
     () {
       final first = catalog({
         'fonts': [

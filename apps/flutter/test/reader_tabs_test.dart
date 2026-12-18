@@ -36,39 +36,36 @@ void main() {
       isFalse,
     );
   });
-  test(
-    'Kotlin preference keeps hidden tab positions when reordering a phone',
-    () {
-      final prefs = Personalization.read(
-        '{"order":["library","series","authors","home","notebook"],"start":"unknown","compactNotes":true}',
-      );
-      expect(prefs.start, 'home');
-      expect(prefs.tabs(phone: true, chats: true), [
-        'library',
-        'home',
-        'chats',
-        'notebook',
-      ]);
-      final moved = prefs.move(1, -1, phone: true, chats: false);
-      expect(moved.order, [
-        'home',
-        'series',
-        'authors',
-        'library',
-        'chats',
-        'notebook',
-      ]);
-      expect(moved.enabled('compactNotes'), isTrue);
-      expect(
-        Personalization.read('malformed').order,
-        Personalization.destinations,
-      );
-      expect(
-        Personalization.read('{"order":["home","home","unknown",null]}').order,
-        Personalization.destinations,
-      );
-    },
-  );
+  test('tab preference keeps hidden tab positions when reordering a phone', () {
+    final prefs = Personalization.read(
+      '{"order":["library","series","authors","home","notebook"],"start":"unknown","compactNotes":true}',
+    );
+    expect(prefs.start, 'home');
+    expect(prefs.tabs(phone: true, chats: true), [
+      'library',
+      'home',
+      'chats',
+      'notebook',
+    ]);
+    final moved = prefs.move(1, -1, phone: true, chats: false);
+    expect(moved.order, [
+      'home',
+      'series',
+      'authors',
+      'library',
+      'chats',
+      'notebook',
+    ]);
+    expect(moved.enabled('compactNotes'), isTrue);
+    expect(
+      Personalization.read('malformed').order,
+      Personalization.destinations,
+    );
+    expect(
+      Personalization.read('{"order":["home","home","unknown",null]}').order,
+      Personalization.destinations,
+    );
+  });
   testWidgets(
     'saved start and device-only changes survive launch, rotation and hiding the selected series tab',
     (t) async {

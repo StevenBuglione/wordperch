@@ -1,7 +1,7 @@
 import 'package:collection/collection.dart';
 import 'study_entry.dart';
 
-/// Same closed field bindings as Kotlin's studyForms. A server response
+/// A closed set of study field bindings. A server response
 /// controls order and the Tags slot, never widget types or editor actions.
 class StudyForms {
   const StudyForms._(this._fields);

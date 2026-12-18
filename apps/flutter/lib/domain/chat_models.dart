@@ -86,7 +86,7 @@ class MoreLine extends MenuLine {
   final int count;
 }
 
-/// Matches ModelMenu.kt. Favorites preserve server order and are shared by
+/// The model menu. Favorites preserve server order and are shared by
 /// devices. Search uses all words, with selectable matches first.
 class ChatModels {
   ChatModels(wire.AiModels data)

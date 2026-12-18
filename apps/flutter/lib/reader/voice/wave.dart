@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../kit.dart';
 
-/// The same 23 bars, envelope and timing as the Kotlin TalkWave.
+/// 23 bars with a fixed envelope and timing.
 class TalkWave extends StatefulWidget {
   const TalkWave(this.moving, {super.key});
   final bool moving;

@@ -66,7 +66,7 @@ void main() {
       await t.pump();
     },
   );
-  test('Chats use Kotlin ordering, date boundaries and task status', () {
+  test('Chats keep their ordering, date boundaries and task status', () {
     const day = 86400000;
     final groups = chatGroups([
       {...saved, 'archived': true},

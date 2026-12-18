@@ -46,46 +46,35 @@ void main() {
       }
     },
   );
-  test(
-    'Kotlin fixture edition remapping never chooses an ambiguous section',
-    () {
-      final e = inputs['editions'] as Json, old = texts(e, 'old');
-      final revised = EditionMap(texts(e, 'new'));
-      for (final key in ['notes', 'places', 'ranges', 'sections']) {
-        for (final r in rows(e, key)) {
-          final f = r['file'] as String;
-          final result = switch (key) {
-            'notes' => revised.locate(
-              f,
-              r['start'] as int,
-              r['quote'] as String,
-            ),
-            'places' => revised.place(old[f]!, f, r['at'] as int),
-            'ranges' => revised.range(
-              old[f]!,
-              f,
-              r['start'] as int,
-              r['end'] as int,
-            ),
-            _ => revised.section(old[f]!),
-          };
-          expect(
-            switch (result) {
-              Place p => {'file': p.file, 'at': p.at},
-              LocatedRange r => {
-                'file': r.file,
-                'start': r.start,
-                'end': r.end,
-              },
-              _ => result,
-            },
-            r['expect'],
-            reason: r['why'] as String?,
-          );
-        }
+  test('fixture edition remapping never chooses an ambiguous section', () {
+    final e = inputs['editions'] as Json, old = texts(e, 'old');
+    final revised = EditionMap(texts(e, 'new'));
+    for (final key in ['notes', 'places', 'ranges', 'sections']) {
+      for (final r in rows(e, key)) {
+        final f = r['file'] as String;
+        final result = switch (key) {
+          'notes' => revised.locate(f, r['start'] as int, r['quote'] as String),
+          'places' => revised.place(old[f]!, f, r['at'] as int),
+          'ranges' => revised.range(
+            old[f]!,
+            f,
+            r['start'] as int,
+            r['end'] as int,
+          ),
+          _ => revised.section(old[f]!),
+        };
+        expect(
+          switch (result) {
+            Place p => {'file': p.file, 'at': p.at},
+            LocatedRange r => {'file': r.file, 'start': r.start, 'end': r.end},
+            _ => result,
+          },
+          r['expect'],
+          reason: r['why'] as String?,
+        );
       }
-    },
-  );
+    }
+  });
   test(
     'a word lookup leaves its sentence and punctuation in the original text',
     () {

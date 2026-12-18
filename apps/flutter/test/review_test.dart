@@ -56,7 +56,7 @@ void main() {
 
   for (final d in Display.values) {
     for (final s in Scene.values) {
-      testWidgets('${d.name} ${s.name} fits the Kotlin preset', (t) async {
+      testWidgets('${d.name} ${s.name} fits its preset', (t) async {
         await start(t, d, s);
         expect(t.takeException(), isNull);
         expect(
@@ -72,7 +72,7 @@ void main() {
         );
         if (s == Scene.playing) {
           final bar = t.getRect(find.byType(LinearProgressIndicator));
-          // Dimensions in the Kotlin FocusPreview, before the rounded stroke caps.
+          // Dimensions of the Focus preview, before the rounded stroke caps.
           final width = switch (d.name) {
             'phone' => 370.0,
             'small' => 328.0,

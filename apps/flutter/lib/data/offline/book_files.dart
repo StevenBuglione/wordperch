@@ -1,4 +1,4 @@
-/// The index is a Kotlin SavedEntry list in preferences. Larger content
+/// The index is a list of saved entries in preferences. Larger content
 /// lives in separate UTF-8 files (including base64 comic page images).
 abstract interface class BookFiles {
   Future<String?> read(String name);

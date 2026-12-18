@@ -23,7 +23,7 @@ import '../i18n/language.dart';
   );
 }
 
-/// Kotlin Review is transient recall of the current selection. The separate
+/// Review is transient recall of the current selection. The separate
 /// due-card round owns scheduling, grade writes and offline replay.
 class PracticeNotes extends StatefulWidget {
   const PracticeNotes(this.entries, {super.key});

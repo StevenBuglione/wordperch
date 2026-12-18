@@ -1,4 +1,4 @@
-/// A location contains the public part of a Kotlin WebRouter address.
+/// A location contains the public part of a reader address.
 /// Passage text, owner codes and arbitrarily supplied query parameters never
 /// become part of a new history entry.
 class ReaderLocation {

@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-/// Device-only fields from Kotlin Personalization. Preserve fields owned by
+/// Device-only personalization fields. Preserve fields owned by
 /// other screens when changing the navigation, including unknown keys.
 class Personalization {
   const Personalization._(this._fields);

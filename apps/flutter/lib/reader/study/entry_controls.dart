@@ -22,7 +22,7 @@ extension EntryLabels on EntryFormat {
   };
 }
 
-/// StudyEditor on Kotlin uses the server order and one moving selection.
+/// Study entry uses the server order and one moving selection.
 class EntryControls extends StatelessWidget {
   const EntryControls(this.forms, this.current, this.onChanged, {super.key});
   final StudyForms forms;

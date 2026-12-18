@@ -80,7 +80,7 @@ Future<void> scope(WidgetTester t, String label) async {
 
 void main() {
   test(
-    'Kotlin history uses the active owner, folds prefixes and never crosses accounts',
+    'search history uses the active owner, folds prefixes and never crosses accounts',
     () async {
       final store = MemoryStore()
         ..data['notes.lastReader'] = 'reader A'

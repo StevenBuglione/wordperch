@@ -6,7 +6,7 @@ import '../../kit.dart';
 import '../components.dart';
 import '../i18n/language.dart';
 
-// Kotlin fill1 is intentionally quieter than the controls inside the card.
+// The card fill is intentionally quieter than the controls inside it.
 BoxDecoration _card(BuildContext context) {
   final tones = Tones.of(context);
   final fill = switch (tones) {

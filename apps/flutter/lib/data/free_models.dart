@@ -2,7 +2,7 @@ import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart';
 
-/// The same revisioned reader preferences that the Kotlin client uses.
+/// Revisioned reader preferences stored on the server.
 /// A display may observe agreement, but never write it.
 class FreeModels {
   const FreeModels(this.api, this.reader);

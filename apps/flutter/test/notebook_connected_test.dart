@@ -92,7 +92,7 @@ void main() {
     },
   );
 
-  test('study formats keep the Kotlin marker and multi-paragraph question', () {
+  test('study formats keep the stored marker and multi-paragraph question', () {
     for (final raw in [
       'A note #flashcard',
       'x\n\n#explanation',

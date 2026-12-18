@@ -106,7 +106,7 @@ class _Server {
 
 void main() {
   test(
-    'invitation links use the installation prefix and accept both Kotlin forms',
+    'invitation links use the installation prefix and accept both link forms',
     () {
       final s = _Server();
       final uri = Uri.parse(invitationUrl(s.api, 'abc + &'));
@@ -122,7 +122,7 @@ void main() {
       );
     },
   );
-  test('Kotlin calendar, price and limit rules', () {
+  test('owner calendar, price and limit rules', () {
     expect(homeWords(' S, s, A, B, C, D,E,F,G,H'), [
       'S',
       'A',
@@ -255,11 +255,9 @@ void main() {
       expect(t.widget<SwitchListTile>(voice).onChanged, isNull);
     },
   );
-  // Frozen builds (203+) still ask for the retired local model status (#271) in Admin → AI. Both servers answer a
-  // route they no longer have with Ktor's bare 404; the section must show its error and a retry, not fail.
-  testWidgets('a retired route shows the section error, as frozen builds do', (
-    t,
-  ) async {
+  // Older builds (203+) still ask for the retired local model status (#271) in Admin → AI. The server answers a
+  // route it no longer has with a bare 404; the section must show its error and a retry, not fail.
+  testWidgets('a retired route shows the section error', (t) async {
     var asked = 0;
     final api = Api(
       Uri.parse('https://example.test'),

@@ -78,7 +78,7 @@ String withChange(ProposalBlock block, String value, String body) {
   return body;
 }
 
-/// Accept only the bounded Stack of zero-argument blocks that Kotlin accepts.
+/// Accept only a bounded Stack of zero-argument blocks.
 /// No layout text or identifiers are ever evaluated as expressions.
 List<String>? proposalLayout(String source) {
   if (source.length > 240) return null;

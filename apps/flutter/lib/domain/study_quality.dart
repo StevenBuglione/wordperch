@@ -1,8 +1,8 @@
 import '../data/api.dart';
 import 'study_page.dart';
 
-// StudyQuality.kt, study-quality-v1. Only checks that the Kotlin client can
-// perform on a returned page belong here. The server owns the full text.
+// study-quality-v1. Only checks that the reader can perform on a returned
+// page belong here. The server owns the full text.
 final _sentenceBreak = RegExp(r'''(?<=[.!?…])\s+''', unicode: true);
 final _word = RegExp(
   r'''[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*''',

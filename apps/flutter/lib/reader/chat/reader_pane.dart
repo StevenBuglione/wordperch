@@ -97,7 +97,7 @@ class ReaderAskHostState extends State<ReaderAskHost> {
       ], (values) => floating = values[name] == 'floating');
       if (mounted && floating) setState(() => _floating = true);
     } catch (_) {
-      /* A missing device preference uses Kotlin's docked default. */
+      /* A missing device preference keeps the docked default. */
     }
   }
 

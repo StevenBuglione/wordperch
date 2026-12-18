@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'offline/storage.dart';
 
-/// The same reader/display-specific preference and JSON string array used
-/// by Kotlin NotebookData.NotePins. Serialize read-modify-write across tabs.
+/// A reader/display-specific preference holding a JSON string array of
+/// pinned notes. Serialize read-modify-write across tabs.
 class NotePins {
   NotePins(this.store, String owner) : key = 'notebook.pins.$owner';
   final QueueStore? store;

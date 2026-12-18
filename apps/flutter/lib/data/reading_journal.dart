@@ -158,7 +158,7 @@ class ReadingJournal {
   });
 }
 
-/// Mirrors the minimum evidence interval in ReadingEvidence.kt. The server
+/// Mirrors the server's minimum evidence interval. The server
 /// still validates timestamps, text boundaries and the lease independently.
 Duration? readingDwell(String text) {
   final runs = RegExp(r'\S+').allMatches(text).length;

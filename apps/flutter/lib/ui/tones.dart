@@ -7,7 +7,7 @@ const base = Color(0xff0a0a0b),
     glass = Color(0x1fffffff),
     white = Color(0xfff5f5f7);
 
-/// Semantic colours from the Kotlin theme. A nested dark surface (such as
+/// Semantic colours. A nested dark surface (such as
 /// Focus) can retain its own ink while the rest of the app uses paper.
 enum Tones {
   dark(base, white, muted, gold, glass, Color(0xff1c1c1e)),

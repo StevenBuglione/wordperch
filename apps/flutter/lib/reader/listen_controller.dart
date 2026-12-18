@@ -208,7 +208,7 @@ class ListenController extends ChangeNotifier {
     try {
       await r.complete('listen', automatic: true);
     } catch (_) {
-      /* Kotlin also treats completion as separate from progress. */
+      /* Completion is separate from progress. */
     }
   }
 
