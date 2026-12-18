@@ -153,6 +153,8 @@ AI tasks and conversations (slice 7a, S20–S22) keep live state in the process 
 
 The OpenUI parser (`wordperch-openui`, slice 4) keeps nothing: `ReadingUi`'s catalogue and forms are constants in both servers, and each program is read on its own. It needs no hook.
 
+The agent runtime (`wordperch-agents`, slice 5) is S28's other half, and stays dark until slice 9. With `WORDPERCH_RUST_INTELLIGENCE=on` the front door builds its own host beside the Kotlin child's: its run log, update results and proxies are its own and in memory (S28), so the owner's view shows only what Rust did. Both read the same engine, `agent-volume.key` and `agent-images.json`; Rust's update plans wait and only read images until slice 6, its proxies start only when a Rust run asks, and a rollback through Rust rewrites the ledger under its own lock, which Kotlin reads at its next use. Neither server sweeps containers. Slice 9 moves S28 whole: it sets `intelligence-runs` before the front door's host does anything, and only then may Rust's `AgentRuntime::sweep` run, once, before the Kotlin child starts.
+
 ### Plugins (M9)
 
 **Move together:** the plugin host, `/api/v2/admin/plugins`, plugin routes and plugin reading providers (S29). Plugin storage is read from the database on every call.
