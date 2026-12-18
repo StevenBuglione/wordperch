@@ -47,6 +47,10 @@ pub(super) fn scenarios() -> Vec<Scenario> {
             name: "metadata bundles are exported and imported",
             run: bundles,
         },
+        Scenario {
+            name: "metadata batches and schedules wait for a reading provider",
+            run: creating,
+        },
     ]
 }
 
@@ -229,6 +233,76 @@ fn schedules(cx: &Context<'_>) -> anyhow::Result<()> {
         left.json()?
     );
     Ok(())
+}
+
+/// Making a batch or a schedule with no reading provider (the plugins in the front door): the registry
+/// refuses once the body and the reader are read, whatever the books, rule or zone, and nothing is written.
+fn creating(cx: &Context<'_>) -> anyhow::Result<()> {
+    let (batches, schedules) = ("/api/v2/metadata/batches", "/api/v2/metadata/schedules");
+    let items = json!([{"seriesId": MISSING}, {"seriesId": MISSING, "editionId": null}]);
+    let batch = json!({"operationId": "5ef05800-0000-4000-8000-000000000001", "items": items});
+    let schedule = json!({"items": items, "rule": "daily", "localTime": "09:30", "zoneId": "Europe/Paris"});
+    let before = made(cx)?;
+    for (path, body) in [(batches, &batch), (schedules, &schedule)] {
+        refused(
+            &cx.client.post(cx.reader(), path, body)?,
+            503,
+            "local_provider_unavailable",
+        )?;
+        let mut named = body.clone();
+        named["providerId"] = json!("ollama");
+        named["remoteConsent"] = json!(true);
+        refused(&cx.client.post(cx.reader(), path, &named)?, 404, "provider_not_found")?;
+        refused(&cx.client.post(As::Nobody, path, body)?, 401, "sign_in_required")?;
+        let cross = cx
+            .client
+            .send(Method::POST, cx.reader(), path, Some(body), &[NO_ORIGIN])?;
+        refused(&cross, 403, "untrusted_origin")?;
+        let form = cx.client.post_raw(cx.reader(), path, "text/plain", b"{}")?;
+        refused(&form, 415, "expected_json")?;
+        let large = json!({"items": [], "padding": "a".repeat(32_768)});
+        refused(&cx.client.post(cx.reader(), path, &large)?, 413, "request_too_large")?;
+    }
+    let unknown = json!({"items": [], "rule": "daily", "localTime": "09:30", "zoneId": "Z", "extra": 1});
+    refused(
+        &cx.client.post(cx.reader(), schedules, &unknown)?,
+        400,
+        "invalid_metadata_schedule",
+    )?;
+    // kotlinx's own reading: no comma between members, a quoted boolean in capitals, a member named twice.
+    let quirky = br#"{"operationId":"5ef05800-0000-4000-8000-000000000004" "items":[],"remoteConsent":"TRUE","providerId":null,"providerId":"p"}"#;
+    refused(
+        &cx.client.post_raw(cx.reader(), batches, "application/json", quirky)?,
+        404,
+        "provider_not_found",
+    )?;
+    let malformed = json!({"operationId": "x", "items": [], "providerId": "ollama"});
+    refused(
+        &cx.client.post(cx.reader(), batches, &malformed)?,
+        422,
+        "invalid_metadata_batch",
+    )?;
+    let (_, page) = permissions_page(cx)?;
+    let owner = cx.owner_cookie();
+    cx.client
+        .put(As::Cookie(&owner), &page, &allowing(false, true))?
+        .expect(200)?;
+    let denied = cx.client.post(cx.reader(), batches, &batch);
+    cx.client.delete(As::Cookie(&owner), &page)?.expect(200)?;
+    refused(&denied?, 403, "permission_denied")?;
+    let after = made(cx)?;
+    ensure!(after == before, "nothing was made: {before:?} then {after:?}");
+    Ok(())
+}
+
+/// How many batches and schedules the reader has.
+fn made(cx: &Context<'_>) -> anyhow::Result<(Option<usize>, Option<usize>)> {
+    let batches = cx.client.get(cx.reader(), "/api/v2/metadata/batches")?.expect(200)?;
+    let schedules = cx.client.get(cx.reader(), "/api/v2/metadata/schedules")?.expect(200)?;
+    Ok((
+        batches.json()?["batches"].as_array().map(Vec::len),
+        schedules.json()?.as_array().map(Vec::len),
+    ))
 }
 
 /// The reader's ID and the page where the owner sets their permissions.

@@ -1,6 +1,6 @@
 //! Metadata batches, jobs and schedules (Kotlin `metadata/MetadataWorkflow.kt`): reading them, cancelling or retrying
 //! a job, changing or removing a schedule, the owner's view of every job, and the sweep that settles abandoned runs.
-//! Making a batch or a schedule needs the model registry, which stays in Kotlin.
+//! Making a batch or a schedule needs a reading provider; with none, [`no_provider`] is the registry's refusal.
 //!
 //! A schedule's next run is written in its zone, a region's (`Europe/Paris`) from the system's time-zone database
 //! ([`java::zone_of`]). A zone `ZoneId.of` refuses, which a paused schedule can be given, is [`Zoned::Unreadable`].
@@ -306,11 +306,13 @@ pub enum Zoned<T> {
 }
 
 /// `MetadataSelectionItem`.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Item {
     pub series_id: String,
+    #[serde(default)]
     pub edition_id: Option<String>,
+    #[serde(default)]
     pub pinned_source_sha256: Option<String>,
 }
 
@@ -558,6 +560,74 @@ pub fn delete(db: &Connection, principal: &str, id: &str) -> Result<Zoned<Delete
     }))
 }
 
+fn chapter_summary() -> String {
+    "chapter_summary".into()
+}
+
+fn english() -> String {
+    "en".into()
+}
+
+fn private() -> String {
+    "private".into()
+}
+
+/// `CreateMetadataBatchRequest`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NewBatch {
+    pub operation_id: String,
+    pub items: Vec<Item>,
+    #[serde(default = "chapter_summary")]
+    pub recipe: String,
+    #[serde(default = "english")]
+    pub language: String,
+    #[serde(default = "private")]
+    pub visibility: String,
+    #[serde(default)]
+    pub provider_id: Option<String>,
+    #[serde(default)]
+    pub consent: bool,
+    #[serde(default)]
+    pub remote_consent: bool,
+}
+
+/// `CreateMetadataScheduleRequest`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NewSchedule {
+    pub items: Vec<Item>,
+    pub rule: String,
+    pub local_time: String,
+    #[serde(default)]
+    pub day_of_week: Option<i32>,
+    #[serde(default)]
+    pub run_at_utc: Option<i64>,
+    pub zone_id: String,
+    #[serde(default = "chapter_summary")]
+    pub recipe: String,
+    #[serde(default = "english")]
+    pub language: String,
+    #[serde(default = "private")]
+    pub visibility: String,
+    #[serde(default)]
+    pub provider_id: Option<String>,
+    #[serde(default)]
+    pub consent: bool,
+    #[serde(default)]
+    pub remote_consent: bool,
+}
+
+/// Kotlin's `ProviderRegistry.resolve` with no reading provider, which is the first thing creating a batch or a
+/// schedule asks after the reader: a provider named is `provider_not_found`, and none named finds no local one. Nothing is checked or written before it, so the request's books, rule and zone never matter.
+pub fn no_provider(provider_id: Option<&str>) -> Error {
+    Error::Failure(if provider_id.is_some() {
+        "provider_not_found"
+    } else {
+        "local_provider_unavailable"
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -581,5 +651,40 @@ mod tests {
         assert_eq!(text("+01:00", 1_797_503_400), "2026-12-17T11:30+01:00");
         assert_eq!(text("UTC", 1_797_503_400), "2026-12-17T10:30Z[UTC]");
         assert_eq!(text("Z", 1_797_503_401), "2026-12-17T10:30:01Z");
+    }
+
+    #[test]
+    fn new_batches_and_schedules_read_as_kotlin_reads_them_and_wait_for_a_provider() {
+        let batch: NewBatch =
+            serde_json::from_str(r#"{"operationId":"x","items":[{"seriesId":"1","editionId":null}]}"#).unwrap();
+        assert_eq!(
+            (
+                batch.recipe.as_str(),
+                batch.language.as_str(),
+                batch.visibility.as_str()
+            ),
+            ("chapter_summary", "en", "private")
+        );
+        assert!(batch.provider_id.is_none() && !batch.consent && !batch.remote_consent);
+        let schedule: NewSchedule = serde_json::from_str(
+            r#"{"items":[],"rule":"once","localTime":"09:30","runAtUtc":1,"zoneId":"Europe/Paris","providerId":"p"}"#,
+        )
+        .unwrap();
+        assert_eq!(schedule.provider_id.as_deref(), Some("p"));
+        for refused in [
+            r#"{"operationId":"x","items":[],"extra":1}"#,
+            r#"{"operationId":"x","items":[{"seriesId":"1","other":1}]}"#,
+            r#"{"operationId":"x","items":[],"recipe":null}"#,
+            r#"{"items":[]}"#,
+        ] {
+            assert!(serde_json::from_str::<NewBatch>(refused).is_err(), "{refused}");
+        }
+        assert!(serde_json::from_str::<NewSchedule>(r#"{"items":[],"rule":"daily","localTime":"09:30"}"#).is_err());
+        let code = |e: Error| match e {
+            Error::Failure(code) => code,
+            _ => "",
+        };
+        assert_eq!(code(no_provider(None)), "local_provider_unavailable");
+        assert_eq!(code(no_provider(Some("ollama"))), "provider_not_found");
     }
 }

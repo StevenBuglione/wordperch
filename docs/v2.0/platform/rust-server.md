@@ -583,7 +583,7 @@ The routes that only read and write rows answer in Rust. The storage code is in 
   - Metadata: `GET /metadata/batches`, `…/batches/{id}`, `GET /metadata/jobs/{id}`, `POST …/jobs/{id}/cancel|retry`, `GET /metadata/schedules`, `GET`, `PATCH`, `DELETE /metadata/schedules/{id}`, `POST /metadata/exports`, `POST /metadata/imports`; `GET`, `PATCH /editions/{edition}/enrichments[/{field…}]`; `GET /admin/metadata/jobs`, `POST /admin/metadata/jobs/{id}/cancel|retry`, `GET /admin/curator-grants`, `PUT /admin/curator-grants/{reader}`.
 - **The expiry sweep.** The front door runs the study and metadata half of Kotlin's sweep (expired study jobs deleted, stopped runs failed or blocked) once Kotlin is ready and every minute after. Kotlin's sweep keeps running; every step is a conditional update or delete, so running both is harmless.
 - **What stays in Kotlin, and why.**
-  - Starting AI work: `POST …/study-prompt`, `POST …/study-jobs`, and creating a metadata batch or schedule, which need the model registry (M8).
+  - Starting AI work: `POST …/study-prompt`, `POST …/study-jobs`, and creating a metadata batch or schedule, which need the model registry (M8). M10 slice S5g answers the last two without a provider.
   - With a local model configured (`WORDPERCH_LOCAL_OLLAMA_MODEL`), `GET /admin/intelligence` and the grant routes, which ask the model (M8). Without one, Rust gives Kotlin's answers: no models, `provider_not_found`, `local_provider_unavailable`.
   - Until M10 slice S5i, a schedule whose zone, stored or new, is a region (`Europe/Paris`): Rust had no time-zone database, so it handed the request on before writing. Offsets and fixed zones (`UTC`, `GMT+2`, `+01:00`) answer in Rust, with Java's `ZonedDateTime.toString` for `nextRunLocal`.
   - A bundle laid out in a way only `ZipInputStream` should judge (a data descriptor, encryption, another compression method, a bad checksum, sizes that don't add up), and a manifest `serde` refuses, before anything is written.
@@ -2023,6 +2023,32 @@ The front door no longer hands a request to Kotlin for the way it is written (ha
   | `tools/dev/rust-gate check`, after the last rebase | Pass in 178 s: 1,062 tests |
 
   After the last rebase only the routes-on comparison was rerun (the owner's trimmed verification). The first comparisons found that kotlinx writes an MCP `id` of `01` as `1` and `hello` as `"hello"` (`JsonLiteralSerializer`), now ported, and differed in the order of two `admin/feedback` items sent within a second, as slices S5a and S5e saw, which slice S6 has since fixed.
+
+#### Metadata batches and schedules without a provider (slice S5g)
+
+The front door answers `POST /metadata/batches` and `POST /metadata/schedules` as Kotlin's `createMetadataBatchForReader` and `createMetadataScheduleForReader` do when its `ProviderRegistry` holds no reading provider (`crates/wordperch-http/src/api/metadata.rs`, `wordperch_study::metadata::{NewBatch, NewSchedule, no_provider}`), which D4 keeps because Admin → Metadata calls them.
+
+- **Refusals, in Kotlin's order.** The Metadata permission, the origin, the library (`reader_unavailable`), the JSON body (`expected_json`, past 32 KiB `request_too_large`, kotlinx's refusal 400 `invalid_metadata_batch` or `invalid_metadata_schedule`), a batch's `operationId` that isn't a UUID (422 `invalid_metadata_batch`), the reader (`sign_in_required`, the session renewed when due), then the registry's `resolve`: a `providerId` named is 404 `provider_not_found`, none is 503 `local_provider_unavailable`. A batch refuses all of them before its reply is private; a schedule's reply is private once its body is read, so its refusals of the reader and the provider carry the private headers twice, as Kotlin's do.
+- **Nothing is written.** The registry refuses before any book is checked, so a request's items, rule, time and zone never matter, and no batch, job or schedule row is written and no job queued. A region's zone (S5i) never comes up here.
+- **Still Kotlin's.** With Kotlin running the plugins (`WORDPERCH_RUST_PLUGINS=off`) the registry may hold a provider, so the request goes to Kotlin whole.
+- **Bodies.** Both read their body with S3c's kotlinx reader, so a body kotlinx reads (a quoted boolean, members without commas, a member named twice) is read as Kotlin reads it, and one kotlinx refuses is 400 with the route's code, answered in Rust.
+- **Contract.** Both operations now declare the 400, 401, 404, 413, 415 and 503 both servers answer.
+- **Tests.** `wordperch-study`: the requests read as kotlinx reads them (defaults, unknown keys, a null for a default) and the refusal. Conformance (`suite/metadata.rs`, after the bundles): each route without a provider and with one named, signed out, from another origin, as a form, too large, an unknown key, a bad operation ID and without the Metadata permission, with the reader's batches and schedules counted before and after.
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | `wordperch-study`, `-http`, `-conformance`, `-api` | 70 tests pass, the new request test among them |
+  | `tools/dev/rust-gate conformance`, rebased on S3c and S5h (bodies through S3c's kotlinx reader) | 5,190 exchanges, 0 differences, 0 contract problems; fresh pair 28, 0, 0 |
+  | `tools/dev/rust-gate check`, the same | Pass in 161 s: 1,063 tests |
+  | The same, rebased on S3d, S5i and S6 | 5,048 exchanges, 0 differences, 0 contract problems; fresh pair 28, 0, 0 |
+  | The same, rebased on S1, S1b, S2a, S2b, S3b and S5d | 5,014 exchanges, 0 differences, 0 contract problems; fresh pair 28, 0, 0 |
+  | Before that rebase, routes on | 4,940 exchanges; 0 differences in the new scenario. The other 30 were the pairing `X-RateLimit-Remaining` drift and the feedback order other lanes record under load |
+  | The same with `WORDPERCH_RUST_ROUTES=off`, before the rebase | 4,940 exchanges, 0 differences, 0 contract problems; fresh pair 28, 0, 0 |
+  | Kotlin alone (`--server kotlin --oidc`), before the rebase | 214 of 214 scenarios, 4,940 exchanges, 0 contract problems; fresh 2 of 2 |
+  | Kotlin child stopped with `SIGSTOP` | Both routes without a provider and with one named: 503 and 404 in 0.7 to 67 ms |
+  | `tools/dev/rust-gate check`, rebased on S3d, S5i and S6 | Pass in 154 s: 1,055 tests |
+  | The same, rebased on S1 to S5d | Pass in 335 s: 1,036 tests. A first run under a load average of 109 failed once on `wordperch-plugins`' timed `a_slow_call_finishes_on_version_1_after_the_upgrade` (3.2 s against 2.5 s) |
 
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone ran migrations. Since M10 slice S1 Rust runs them and writes Flyway's history as Flyway does, so the Kotlin server can still reopen the database (`tests/integration/kotlin_reopen.py`).
 

@@ -1,9 +1,11 @@
 //! Metadata routes (Kotlin `metadata/MetadataRoutes.kt`): a reader's metadata batches, jobs and schedules, the
 //! fields readers add to an edition and their bundles, and the owner's view of every job and of who curates.
 //!
-//! Making a batch or a schedule needs the model registry, so those stay in Kotlin, as does a bundle only Kotlin's ZIP
-//! reader reads as it does. A schedule's zone may be a region's, from the system's time-zone database. Changes under
-//! `/metadata` and to an edition's fields need the Metadata permission first, and an import the Upload permission.
+//! Making a batch or a schedule needs a reading provider. Kotlin's registry has none while the front door runs
+//! plugins, so Rust answers its refusal; with Kotlin's plugins the request stays in Kotlin, as does a bundle only
+//! Kotlin's ZIP reader reads as it does. A schedule's zone may be a region's, from the system's time-zone database.
+//! Changes under `/metadata` and to an edition's fields need the Metadata permission first, and an import the Upload
+//! permission.
 
 use std::sync::Arc;
 
@@ -31,10 +33,12 @@ pub(super) enum Route {
     AdminJobs,
     AdminJob { id: String, retry: bool },
     Batches,
+    NewBatch,
     Batch(String),
     Job(String),
     ChangeJob { id: String, retry: bool },
     Schedules,
+    NewSchedule,
     Schedule(String),
     ChangeSchedule(String),
     DeleteSchedule(String),
@@ -69,6 +73,8 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
         }
         (&Method::GET, "metadata/batches") => Route::Batches,
         (&Method::GET, "metadata/schedules") => Route::Schedules,
+        (&Method::POST, "metadata/batches") => Route::NewBatch,
+        (&Method::POST, "metadata/schedules") => Route::NewSchedule,
         (&Method::POST, "metadata/exports") => Route::Export,
         (&Method::POST, "metadata/imports") => Route::Import,
         (&Method::GET, rest) if rest.starts_with("metadata/batches/") => Route::Batch(id(&rest[17..])?),
@@ -121,6 +127,9 @@ fn field_route(method: &Method, local: &str) -> Option<Route> {
 
 /// Answers a metadata route, or gives the request back for Kotlin.
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+    if matches!(route, Route::NewBatch | Route::NewSchedule) && kotlin_providers(api) {
+        return Err(request);
+    }
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let result = match route {
@@ -135,6 +144,11 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         route => reader_route(api, &mut call, route).await,
     };
     finish(call, Private::Before, result)
+}
+
+/// Whether Kotlin's registry may hold a reading provider: the plugins it runs when the front door doesn't.
+fn kotlin_providers(api: &Api) -> bool {
+    !api.config.runs_plugins()
 }
 
 fn refused(code: &'static str) -> Stop {
@@ -200,8 +214,30 @@ async fn reader_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<R
             .await?;
             Ok(ok(&job))
         }
+        Route::NewBatch => {
+            let batch: metadata::NewBatch = call.json(32_768, "invalid_metadata_batch").await?;
+            if !is_uuid(&batch.operation_id) {
+                return early(Err(refused("invalid_metadata_batch")));
+            }
+            early(no_provider(api, token, batch.provider_id).await)
+        }
+        Route::NewSchedule => {
+            // Kotlin makes a schedule's reply private before it asks the registry, unlike a batch's.
+            let schedule: metadata::NewSchedule = call.json(32_768, "invalid_metadata_schedule").await?;
+            no_provider(api, token, schedule.provider_id).await
+        }
         route => schedule_route(api, call, token, route).await,
     }
+}
+
+/// `createMetadataBatchForReader` and `createMetadataScheduleForReader` with no reading provider: the reader (their
+/// session renewed when it's due), then the registry's refusal. No book is checked and nothing is written or queued.
+async fn no_provider(api: &Arc<Api>, token: Option<String>, provider: Option<String>) -> Result<Response, Stop> {
+    api.db(move |store| {
+        wordperch_accounts::reader::signed_in(store, token.as_deref(), false, wordperch_accounts::now())
+    })
+    .await?;
+    Err(Stop::Fail(metadata::no_provider(provider.as_deref())))
 }
 
 /// A schedule's answer, or Kotlin's to the exception a zone `ZoneId.of` refuses throws after the route made its reply
