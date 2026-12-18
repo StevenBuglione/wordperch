@@ -12,6 +12,28 @@ workspace = true
 
 [dependencies]
 # The container engine API over its Unix socket or named pipe only (`pipe`): no `ssl`, whose rustls path brings
-# aws-lc-rs (OpenSSL licence). Podman's own libpod calls go through raw hyper instead (#268).
+# aws-lc-rs (OpenSSL licence). bollard drives the attach stream; JSON calls and Podman's own libpod calls go through
+# raw hyper so every body is exactly what the gate checked (#268).
 bollard = { version = "0.22", default-features = false, features = ["pipe"] }
+bytes = "1"
+futures-util = { version = "0.3", default-features = false }
+getrandom = "0.4"
+hmac = "0.13"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+indexmap = { version = "2", features = ["serde"] }
+percent-encoding = "2"
+regex = "1"
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+tokio = { version = "1", features = ["fs", "io-util", "net", "rt", "sync", "time"] }
+tracing = "0.1"
+wordperch-api = { path = "../wordperch-api" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+wordperch-testkit = { path = "../wordperch-testkit" }

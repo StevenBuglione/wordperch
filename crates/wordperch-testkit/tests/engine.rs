@@ -92,7 +92,7 @@ async fn docker_reports_rootless_and_unknown_calls_fail() {
     assert!(docker.inspect_container("missing", None).await.is_err());
     assert!(
         docker
-            .list_images(None::<bollard::query_parameters::ListImagesOptions>)
+            .list_networks(None::<bollard::query_parameters::ListNetworksOptions>)
             .await
             .is_err()
     );

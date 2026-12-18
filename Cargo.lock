@@ -3430,6 +3430,24 @@ name = "wordperch-agents"
 version = "0.0.0"
 dependencies = [
  "bollard",
+ "bytes",
+ "futures-util",
+ "getrandom 0.4.4",
+ "hmac",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "indexmap",
+ "percent-encoding",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "wordperch-api",
+ "wordperch-testkit",
  "workspace-hack",
 ]
 
@@ -3551,6 +3569,7 @@ dependencies = [
  "tower",
  "tracing",
  "wordperch-accounts",
+ "wordperch-agents",
  "wordperch-content",
  "wordperch-crypto",
  "wordperch-domain",

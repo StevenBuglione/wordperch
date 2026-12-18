@@ -5,7 +5,8 @@
 //! Kotlin tests: it keeps volumes, networks and containers, echoes a created container's settings back on inspection
 //! (Podman calls a user network "bridge" and lists its default capabilities, as the real one does), and replays a
 //! recorded [`Transcript`] as the attach stream of each container started from an image. No program runs and no
-//! image is pulled: an unknown image's container prints nothing and exits 0.
+//! image is pulled: an unknown image's container prints nothing and exits 0. An image build records the tag and the
+//! Containerfile's labels, so the built image can be inspected, listed and removed.
 //!
 //! ```no_run
 //! # use wordperch_testkit::engine::{FakeEngine, Kind, Transcript};
@@ -56,6 +57,9 @@ pub struct Transcript {
     /// Each frame: stream 1 is standard output, 2 standard error.
     pub frames: Vec<(u8, Vec<u8>)>,
     pub exit: i64,
+    /// Keeps the attach stream open after the frames until the container is killed or removed, as a long-running
+    /// program such as the egress proxy does.
+    pub held: bool,
 }
 
 impl Transcript {
@@ -63,7 +67,15 @@ impl Transcript {
         Self {
             frames: Vec::new(),
             exit,
+            held: false,
         }
+    }
+
+    /// Runs until killed: the attach stream stays open after the frames.
+    #[must_use]
+    pub fn held(mut self) -> Self {
+        self.held = true;
+        self
     }
 
     #[must_use]
@@ -121,6 +133,7 @@ struct State {
     connected: BTreeMap<String, Vec<String>>,
     scripts: BTreeMap<String, Transcript>,
     images: BTreeMap<String, Value>,
+    killed: Vec<String>,
     next: u32,
 }
 
@@ -210,6 +223,8 @@ struct Reply {
     status: u16,
     body: Option<Value>,
     attach: Option<Vec<u8>>,
+    /// The container whose attach stream stays open until it is killed or removed.
+    hold: Option<String>,
 }
 
 fn reply(status: u16, body: Value) -> Reply {
@@ -217,6 +232,7 @@ fn reply(status: u16, body: Value) -> Reply {
         status,
         body: Some(body),
         attach: None,
+        hold: None,
     }
 }
 
@@ -225,6 +241,7 @@ fn empty(status: u16) -> Reply {
         status,
         body: None,
         attach: None,
+        hold: None,
     }
 }
 
@@ -241,6 +258,14 @@ fn serve(kind: Kind, stream: UnixStream, state: &Mutex<State>) -> std::io::Resul
                   Connection: Upgrade\r\nUpgrade: tcp\r\n\r\n",
             )?;
             writer.write_all(&bytes)?;
+            if let Some(container) = answer.hold {
+                while {
+                    let state = lock(state);
+                    state.containers.contains_key(&container) && !state.killed.contains(&container)
+                } {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+            }
             return writer.shutdown(std::net::Shutdown::Both);
         }
         let body = answer.body.map_or_else(Vec::new, |b| b.to_string().into_bytes());
@@ -335,13 +360,31 @@ fn route(kind: Kind, request: &Request, state: &Mutex<State>) -> Reply {
         ("GET", ["v4.0.0", "libpod", "info"]) if kind == Kind::Podman => {
             reply(200, json!({"host": {"security": {"rootless": true}}}))
         }
-        ("GET", ["images", name @ .., "json"]) => match state.images.get(&name.join("/")) {
-            Some(labels) => reply(
+        ("GET", ["images", "json"]) => reply(
+            200,
+            Value::Array(
+                state
+                    .images
+                    .iter()
+                    .map(|(reference, labels)| json!({"Id": image_id(reference), "Labels": labels}))
+                    .collect(),
+            ),
+        ),
+        ("GET", ["images", name @ .., "json"]) => match known(&state, &name.join("/")) {
+            Some(reference) => reply(
                 200,
-                json!({"Id": image_id(&name.join("/")), "Config": {"Labels": labels}}),
+                json!({"Id": image_id(&reference), "Config": {"Labels": state.images[&reference]}}),
             ),
             None => reply(404, json!({"message": "no such image"})),
         },
+        ("DELETE", ["images", name @ ..]) => match known(&state, &name.join("/")) {
+            Some(reference) => {
+                state.images.remove(&reference);
+                reply(200, json!([{"Deleted": image_id(&reference)}]))
+            }
+            None => reply(404, json!({"message": "no such image"})),
+        },
+        ("POST", ["build"]) => build(&mut state, request),
         ("POST", ["volumes", "create"]) => {
             let name = field(request, "Name");
             let labels = request
@@ -401,11 +444,12 @@ fn containers(kind: Kind, request: &Request, segments: &[&str], state: &mut Stat
         }
         ("POST", ["containers", id, "attach"]) => match state.containers.get(*id) {
             Some(spec) => {
-                let bytes = transcript(state, spec).multiplexed();
+                let script = transcript(state, spec);
                 Reply {
                     status: 101,
                     body: None,
-                    attach: Some(bytes),
+                    attach: Some(script.multiplexed()),
+                    hold: script.held.then(|| (*id).to_owned()),
                 }
             }
             None => reply(404, json!({"message": "no such container"})),
@@ -414,6 +458,10 @@ fn containers(kind: Kind, request: &Request, segments: &[&str], state: &mut Stat
             Some(spec) => reply(200, json!({"StatusCode": transcript(state, spec).exit})),
             None => reply(404, json!({"message": "no such container"})),
         },
+        ("POST", ["containers", id, "kill"]) if state.containers.contains_key(*id) => {
+            state.killed.push((*id).to_owned());
+            empty(204)
+        }
         ("POST", ["containers", id, "start" | "kill"]) => {
             empty(if state.containers.contains_key(*id) { 204 } else { 404 })
         }
@@ -431,6 +479,41 @@ fn containers(kind: Kind, request: &Request, segments: &[&str], state: &mut Stat
             json!({"message": format!("the fake engine has no {}", request.line())}),
         ),
     }
+}
+
+/// The reference an image is known by, looked up by that reference or by its id.
+fn known(state: &State, name: &str) -> Option<String> {
+    if state.images.contains_key(name) {
+        return Some(name.to_owned());
+    }
+    state.images.keys().find(|r| image_id(r) == name).cloned()
+}
+
+/// An image build: the tag from `t=`, the labels from the Containerfile's `LABEL` lines. Nothing runs.
+fn build(state: &mut State, request: &Request) -> Reply {
+    let query = request.target.split_once('?').map_or("", |(_, q)| q);
+    let tag = query
+        .split('&')
+        .find_map(|p| p.strip_prefix("t="))
+        .map(|t| t.replace("%2F", "/").replace("%3A", ":").replace("%40", "@"));
+    let Some(tag) = tag else {
+        return reply(400, json!({"message": "no tag"}));
+    };
+    let mut labels = serde_json::Map::new();
+    let text = String::from_utf8_lossy(&request.body);
+    for line in text.lines().filter_map(|l| l.strip_prefix("LABEL ")) {
+        // `LABEL "key"="value"`, both JSON strings, as the runtime writes them.
+        let mut stream = serde_json::Deserializer::from_str(line).into_iter::<Value>();
+        let key = stream.next().and_then(Result::ok);
+        let rest = line.get(stream.byte_offset()..).unwrap_or("").trim_start_matches('=');
+        let value = serde_json::from_str::<Value>(rest).ok();
+        if let (Some(Value::String(key)), Some(value)) = (key, value) {
+            labels.insert(key, value);
+        }
+    }
+    state.images.insert(tag.clone(), Value::Object(labels));
+    let id = image_id(&tag);
+    reply(200, json!({"stream": format!("Successfully built {}", &id[7..19])}))
 }
 
 fn transcript(state: &State, spec: &Value) -> Transcript {
