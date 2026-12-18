@@ -141,7 +141,7 @@ Prefer a forward fix: build and promote a higher build number. Readers keep ever
 
 `import-writes` needs a build that has the command. Builds made before December 14, 2026 do not. To roll back to one of those, restore with it and run the import with a newer build that knows the restored schema.
 
-[WritesSinceTest](../../services/server/src/test/kotlin/wordperch/server/WritesSinceTest.kt) writes after a snapshot, rolls back and edits again on the restored server, then imports. The test checks:
+[WritesSinceTest](../../services/server/src/test/kotlin/wordperch/server/WritesSinceTest.kt) and its Rust port, [writes_since.rs](../../crates/wordperch-store/tests/writes_since.rs), write after a snapshot, roll back and edit again on the restored server, then import. The tests check:
 
 - newer edits, removals and later places are carried;
 - a note edited again after the rollback keeps that edit;
@@ -149,5 +149,7 @@ Prefer a forward fix: build and promote a higher build number. Readers keep ever
 - a second import changes nothing;
 - the commands refuse other installations;
 - household snapshots and bare database files work like `backup create` folders.
+
+[writes_since.py](../../tests/integration/writes_since.py) runs both servers' commands: each server imports what the other exported, with the same result.
 
 The household tests rehearse a forward fix that keeps a write made after the previous promotion. They also show that a candidate failing readiness after the switch stays selected and leaves a verified `before-<build>` snapshot. A restore from that snapshot brings back the earlier build and data, and keeps the candidate's write in `retained-*`.

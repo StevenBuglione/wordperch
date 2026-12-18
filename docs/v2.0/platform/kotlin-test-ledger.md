@@ -1,6 +1,6 @@
 # Kotlin server test ledger (M10)
 
-This ledger lists every test class of the Kotlin server (`services/server/src/test/kotlin/wordperch/server/`) and says where its behaviour is tested once the Kotlin server is gone. It answers acceptance item 1 of [#270](https://github.com/StevenBuglione/wordperch/issues/270): tests ported from the Kotlin tests, listed in the tracking issue. It was written on 2026-12-18 from commit `188f1375`, with the vector test slice S0 added (`ZoneVectorsTest`) and the ports of `agents check` (slice S2d, `1ad95cdc`) and `relay` (slice S2c, `48e6411f`), the migrations (slice S1), and the `admin` and `backup` commands (slice S2a). It is posted to #270 and updated as slices land: each slice changes its rows to **ported**.
+This ledger lists every test class of the Kotlin server (`services/server/src/test/kotlin/wordperch/server/`) and says where its behaviour is tested once the Kotlin server is gone. It answers acceptance item 1 of [#270](https://github.com/StevenBuglione/wordperch/issues/270): tests ported from the Kotlin tests, listed in the tracking issue. It was written on 2026-12-18 from commit `188f1375`, with the vector test slice S0 added (`ZoneVectorsTest`) and the ports of `agents check` (slice S2d, `1ad95cdc`) and `relay` (slice S2c, `48e6411f`), the migrations (slice S1), the `admin` and `backup` commands (slice S2a), and `backup export-since`/`import-writes` (slice S2b). It is posted to #270 and updated as slices land: each slice changes its rows to **ported**.
 
 Statuses:
 
@@ -16,10 +16,10 @@ Test counts are the lines holding `@Test` in each file (`grep -c "@Test"`).
 
 | Status | Classes | `@Test` methods |
 | --- | ---: | ---: |
-| ported | 88 | 425 |
+| ported | 89 | 428 |
 | conformance | 16 | 66 |
 | partial | 27 | 155 |
-| to port | 14 | 56 |
+| to port | 13 | 53 |
 | dropped | 17 | 101 |
 | **Total** | **162** | **803** |
 
@@ -189,7 +189,7 @@ Paths are under `services/server/src/test/kotlin/wordperch/server/`.
 | `WordLookupTest` | 6 | ported | `crates/wordperch-intelligence/tests/ask_vectors.rs` (words with and without a model or dictionary); `crates/wordperch-conformance/src/suite/ask.rs`. |
 | `WorkCopyMigrationTest` | 2 | partial | The V55 upgrade in `crates/wordperch-store/tests/data_migrations.rs` (slice S1). Provider IDs that are not numbers, through Kotlin's `Copies`, are not tested in Rust (`crates/wordperch-library/src/copies.rs`). |
 | `WorkMatchingTest` | 6 | partial | Matching in `crates/wordperch-library/src/matching.rs`; splits in `crates/wordperch-conformance/src/suite/owner.rs`. Reading the second library's copy when the first is hidden is Kotlin's. |
-| `WritesSinceTest` | 3 | to port (S2b) | `backup export-since`/`import-writes` are Kotlin's. |
+| `WritesSinceTest` | 3 | ported | `crates/wordperch-store/tests/writes_since.rs` (slice S2b), on the walk in `tests/common/readers.rs`, with the refusals and a refused row added; `tests/integration/writes_since.py` imports each server's export with the other. The rollback restores with `snapshot::restore` (S2a). |
 | `XrayTest` | 4 | ported | `crates/wordperch-domain/tests/assistant_vectors.rs` (index), `crates/wordperch-intelligence/tests/ask_vectors.rs` (person view); `crates/wordperch-conformance/src/suite/assistant.rs`. |
 | `ZoneVectorsTest` | 1 | to port (S5i) | Added in S0: it writes the JDK's time-zone vectors (`tests/fixtures/time/zones.json`). S5i's region zones read them in Rust. |
 | `install/FlywayHistoryFixtureTest` | 4 | ported | `crates/wordperch-store/tests/kotlin_fixtures.rs` reads `tests/fixtures/store/`: the history rows, Flyway's history table and rows (`flyway-table.json`), the schema after every migration (`schema.json`) and the connection settings. |
@@ -199,7 +199,6 @@ Paths are under `services/server/src/test/kotlin/wordperch/server/`.
 Each slice must port these classes, or the named part of a **partial** row.
 
 - **S1**: `CardReviewTest`, `IntelligenceAccessTest` (partial: the version 48 upgrade), `KavitaKeysInVaultTest` (the move into the vault runs in Kotlin's `LibrarySetup`, not a migration), `LibraryMembersMigrationTest` (partial), `LibrarySourceTest` (partial), `WorkCopyMigrationTest` (partial). The migrations themselves are ported; these need the library and Intelligence code they call.
-- **S2b**: `WritesSinceTest`.
 - **S2d**: `AgentImagesTest` (partial).
 - **S3a**: `ApiKeysTest`.
 - **S3c**: `QualifiedIdRoutingTest`.

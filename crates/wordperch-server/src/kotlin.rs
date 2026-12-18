@@ -5,8 +5,6 @@
 //! start's boot ID and internal secret (see `docs/v2.0/platform/rust-server-shared-state.md`). If it exits, it is
 //! started again after a pause that doubles up to 30 seconds and resets once a run has lasted a minute.
 
-use std::ffi::OsString;
-use std::os::unix::process::CommandExt as _;
 use std::path::PathBuf;
 use std::process::ExitStatus;
 use std::time::{Duration, Instant};
@@ -154,14 +152,4 @@ async fn live(port: u16) -> bool {
     tokio::time::timeout(Duration::from_secs(2), attempt)
         .await
         .is_ok_and(|ok| ok.unwrap_or(false))
-}
-
-/// Replaces this process with the Kotlin server running a command line: `backup export-since|import-writes`, until
-/// M10 slice S2b moves them.
-pub(crate) fn exec_command(program: &PathBuf, args: &[OsString]) -> anyhow::Error {
-    let error = std::process::Command::new(program)
-        .args(args)
-        .env_remove("WORDPERCH_KOTLIN_SERVER")
-        .exec();
-    anyhow::Error::new(error).context(format!("could not run the Kotlin server at {}", program.display()))
 }

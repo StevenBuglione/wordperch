@@ -424,7 +424,7 @@ fn original_path(root: &Path, sha: &str) -> Result<PathBuf, SnapshotError> {
     Ok(folder.join(format!("{sha}.epub")))
 }
 
-fn is_regular(path: &Path) -> bool {
+pub(crate) fn is_regular(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|m| m.is_file())
 }
 

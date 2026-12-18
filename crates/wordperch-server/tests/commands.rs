@@ -226,3 +226,38 @@ fn a_backup_with_originals_restores_them() {
     );
     assert!(!install.root.join("missing").exists());
 }
+
+/// `backup export-since` and `import-writes` run here (M10 slice S2b), without the Kotlin server: an export reads a
+/// database it never creates or migrates, and an import migrates first, then reads the file. The round trip itself
+/// is `wordperch-store`'s `writes_since.rs` and `tests/integration/writes_since.py`.
+#[test]
+fn writes_since_a_snapshot_run_here() {
+    let install = Install::new();
+    let writes = install.root.join("writes.json");
+    let writes = writes.to_str().unwrap();
+    install.refused(
+        &["backup", "export-since", "snapshot", writes],
+        &format!("No WordPerch database in {}.", install.state().display()),
+    );
+    assert!(!install.state().exists());
+    install.refused(
+        &["backup", "import-writes", writes],
+        "Name the writes file that export-since made.",
+    );
+    assert!(
+        install.state().join("wordperch.sqlite3").exists(),
+        "the import migrated first"
+    );
+    let snapshot = install.root.join("snapshot");
+    install.ok(&["backup", "create", snapshot.to_str().unwrap()]);
+    let counts = install.ok(&["backup", "export-since", snapshot.to_str().unwrap(), writes]);
+    assert!(
+        counts.starts_with(r#"{"places":{"changed":0,"removed":0},"#),
+        "{counts}"
+    );
+    let imported = install.ok(&["backup", "import-writes", writes]);
+    assert_eq!(
+        imported,
+        "{\"applied\":{},\"keptNewer\":{},\"removed\":{},\"skipped\":{}}\n"
+    );
+}

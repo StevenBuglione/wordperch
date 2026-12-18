@@ -22,6 +22,8 @@ serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.11"
 thiserror.workspace = true
+# Java's `Double.toString`, for a decimal in a writes file (`writes`).
+wordperch-domain = { path = "../wordperch-domain" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]

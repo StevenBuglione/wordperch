@@ -1,4 +1,5 @@
-//! SQLite storage: the connection pool, transactions, the Flyway-compatible migration runner, backups and the schema lock.
+//! SQLite storage: the connection pool, transactions, the Flyway-compatible migration runner, backups, the schema lock
+//! and the reader writes a rollback carries over ([`writes`]).
 //!
 //! The Rust and Kotlin servers share one SQLite database in WAL mode (see `docs/v2.0/platform/rust-server.md`).
 //! [`Store`] opens it with the Kotlin store's settings, reads on a small pool and writes on one connection with
@@ -13,6 +14,7 @@ mod migrate;
 mod migration;
 pub mod snapshot;
 mod store;
+pub mod writes;
 
 use std::path::Path;
 

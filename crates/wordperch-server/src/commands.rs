@@ -1,11 +1,12 @@
 //! The command lines Kotlin's `main` answered (`Main.kt` `run`), in Rust (M10 slice S2a): `admin claim|recover|
-//! init-key`, `backup create|create-with-originals|verify|restore`, with `relay` (S2c) and `agents check` (S2d).
+//! init-key`, `backup create|create-with-originals|verify|restore`, with `relay` (S2c), `agents check` (S2d) and
+//! `backup export-since|import-writes` (S2b).
 //!
 //! Each command line is matched as Kotlin matches it: the exact words and number of arguments, nothing else. Each
 //! reads only what its command needs: the state and assets folders ([`wordperch_store::Folders`]) and, for
 //! `init-key`, `WORDPERCH_KEY_FILE`. None needs the server's settings. A command that uses the database creates and
-//! migrates it first, as Kotlin's lazy `store` did; `backup verify` and `restore` never open it, and an unknown command
-//! line answers Kotlin's usage without touching anything.
+//! migrates it first, as Kotlin's lazy `store` did; `backup verify`, `restore` and `export-since` never migrate it,
+//! and an unknown command line answers Kotlin's usage without touching anything.
 //!
 //! The answer is what Kotlin printed on standard output: one line of compact JSON for a backup, the code for a claim
 //! or recovery, nothing for a new key. A failure prints "WordPerch could not start or run the command: " and the
@@ -39,8 +40,8 @@ pub(crate) enum Line {
     Recover,
     InitKey,
     AgentsCheck,
-    /// `backup export-since` and `backup import-writes`, which the Kotlin server still runs (slice S2b).
-    Kotlin,
+    ExportSince(PathBuf, PathBuf),
+    ImportWrites(PathBuf),
     Usage,
 }
 
@@ -52,7 +53,8 @@ impl Line {
             ["backup", "verify", _] => Self::Verify(path(2)),
             ["backup", "restore", _, _] => Self::Restore(path(2), path(3)),
             ["relay"] => Self::Relay,
-            ["backup", "export-since", _, _] | ["backup", "import-writes", _] => Self::Kotlin,
+            ["backup", "export-since", _, _] => Self::ExportSince(path(2), path(3)),
+            ["backup", "import-writes", _] => Self::ImportWrites(path(2)),
             ["backup", "create", _] => Self::Create(path(2)),
             ["backup", "create-with-originals", _] => Self::CreateWithOriginals(path(2)),
             ["admin", "claim"] => Self::Claim,
@@ -64,13 +66,13 @@ impl Line {
     }
 }
 
-/// Runs a command line and ends the process with its answer. Returns only for a command line the Kotlin server
-/// still runs, which the caller hands to it.
-pub(crate) fn run(line: Line) {
+/// Runs a command line and ends the process with its answer.
+pub(crate) fn run(line: Line) -> ! {
     let answer = match line {
         Line::Relay => crate::relay::command(),
         Line::AgentsCheck => agents_check(),
-        Line::Kotlin => return,
+        Line::ExportSince(snapshot, target) => export_since(&snapshot, &target),
+        Line::ImportWrites(file) => import_writes(&file),
         Line::Usage => Err(USAGE.to_owned()),
         Line::Verify(source) => snapshot::verify(&source).map(|m| Some(m.to_line())).map_err(said),
         Line::Restore(source, target) => snapshot::restore(&source, &target, wordperch_store::migrations())
@@ -139,6 +141,26 @@ fn backup(target: &Path, originals: bool) -> Result<Option<String>, String> {
     })
     .map_err(said)?;
     Ok(Some(manifest.to_line()))
+}
+
+/// `backup export-since`: the reader writes since a snapshot, read from the server's database without migrating it
+/// (`wordperch_store::writes`).
+fn export_since(snapshot: &Path, target: &Path) -> Result<Option<String>, String> {
+    let folders = Folders::from_env().map_err(|e| e.to_string())?;
+    let writes = wordperch_store::writes::export_since(&folders.state, snapshot, target, &|| {
+        // `exportedAt` as the Kotlin server wrote it on this workstation's JDK 17: nanoseconds.
+        let (seconds, nanos) = now();
+        wordperch_domain::java::instant_at(seconds, nanos)
+    })
+    .map_err(|e| e.to_string())?;
+    Ok(Some(writes.summary()))
+}
+
+/// `backup import-writes`: replays a writes file on the migrated database, in one transaction.
+fn import_writes(file: &Path) -> Result<Option<String>, String> {
+    let (store, _) = store()?;
+    let imported = wordperch_store::writes::import_writes(&store, file).map_err(|e| e.to_string())?;
+    Ok(Some(imported.to_json()))
 }
 
 fn now() -> (i64, u32) {
@@ -222,8 +244,11 @@ mod tests {
         assert_eq!(line(&["admin", "init-key"]), Line::InitKey);
         assert_eq!(line(&["agents", "check"]), Line::AgentsCheck);
         assert_eq!(line(&["relay"]), Line::Relay);
-        assert_eq!(line(&["backup", "export-since", "s", "w"]), Line::Kotlin);
-        assert_eq!(line(&["backup", "import-writes", "w"]), Line::Kotlin);
+        assert_eq!(
+            line(&["backup", "export-since", "s", "w"]),
+            Line::ExportSince("s".into(), "w".into())
+        );
+        assert_eq!(line(&["backup", "import-writes", "w"]), Line::ImportWrites("w".into()));
         for other in [
             &["backup"][..],
             &["backup", "unknown", "s"],
@@ -232,6 +257,10 @@ mod tests {
             &["backup", "restore", "s"],
             &["backup", "create", "s", "t"],
             &["backup", "export-since", "s"],
+            &["backup", "export-since", "s", "w", "x"],
+            &["backup", "import-writes"],
+            &["backup", "import-writes", "w", "x"],
+            &["backup", "Import-writes", "w"],
             &["admin"],
             &["admin", "claim", "now"],
             &["admin", "Claim"],

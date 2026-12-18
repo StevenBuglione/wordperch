@@ -46,8 +46,7 @@ enum Command {
         action: Plugins,
     },
     /// The Kotlin server's command lines (`commands.rs`): `admin ...`, `backup ...`, `agents check` and `relay` run
-    /// here (M10), `backup export-since|import-writes` still on the Kotlin server, and any other command line is
-    /// answered with Kotlin's usage.
+    /// here (M10), and any other command line is answered with Kotlin's usage.
     #[command(external_subcommand)]
     Kotlin(Vec<OsString>),
 }
@@ -266,11 +265,8 @@ fn main() -> anyhow::Result<()> {
         .with_writer(std::io::stderr)
         .init();
     match cli.command {
-        // Commands read no server setting (M10 slice S2a): only those the Kotlin server still runs need its path.
-        Some(Command::Kotlin(args)) => {
-            commands::run(commands::Line::parse(&args));
-            Err(kotlin::exec_command(&kotlin_program()?, &args))
-        }
+        // Commands read no server setting (M10 slices S2a, S2b), and none runs on the Kotlin server any more.
+        Some(Command::Kotlin(args)) => commands::run(commands::Line::parse(&args)),
         Some(Command::Plugins {
             action: Plugins::Install { file, grant },
         }) => install_plugin(&file, &grant),
