@@ -101,6 +101,8 @@ pub struct Running {
     limits: Limits,
     pool: Mutex<HashMap<Caller, Slot>>,
     closing: AtomicBool,
+    /// Wakes the schedules out of their wait when the plugin stops.
+    stopping: tokio::sync::watch::Sender<bool>,
     schedules: Mutex<Vec<JoinHandle<()>>>,
 }
 
@@ -178,6 +180,7 @@ impl Running {
             limits,
             pool: Mutex::new(HashMap::new()),
             closing: AtomicBool::new(false),
+            stopping: tokio::sync::watch::Sender::new(false),
             schedules: Mutex::new(Vec::new()),
         });
         let cell = Arc::new(tokio::sync::Mutex::new(Some(live)));
@@ -479,9 +482,14 @@ impl Running {
             let every = Duration::from_secs(u64::from(schedule.every_seconds));
             let name = schedule.name.clone();
             let weak: Weak<Self> = Arc::downgrade(self);
+            let mut stopping = self.stopping.subscribe();
             handles.push(tokio::spawn(async move {
                 loop {
-                    tokio::time::sleep(every).await;
+                    // Only the wait is cut short: a tick already running finishes, so stopping never leaves a write behind.
+                    tokio::select! {
+                        () = tokio::time::sleep(every) => {}
+                        _ = stopping.wait_for(|stop| *stop) => return,
+                    }
                     let Some(running) = weak.upgrade() else { return };
                     if running.closing() {
                         return;
@@ -497,11 +505,14 @@ impl Running {
         }
     }
 
-    /// Stops taking calls, cancels the schedules and stops idle instances. Calls in progress finish.
+    /// Stops taking calls, ends the schedules and stops idle instances. Calls in progress finish, and a tick in
+    /// progress finishes before this returns, so nothing the plugin runs writes after it is turned off.
     pub(crate) async fn unload(&self) {
         self.closing.store(true, Ordering::Release);
-        for handle in lock(&self.schedules).drain(..) {
-            handle.abort();
+        self.stopping.send_replace(true);
+        let schedules: Vec<JoinHandle<()>> = lock(&self.schedules).drain(..).collect();
+        for handle in schedules {
+            let _ = handle.await;
         }
         let slots: Vec<Slot> = lock(&self.pool).drain().map(|(_, slot)| slot).collect();
         for slot in slots {
