@@ -28,7 +28,6 @@ use super::account::{Stop, early, ok, token};
 use super::catalog::{Reader, Upstream, reader, with_upstream};
 use super::support::{error, query as param};
 
-const PAGE: i64 = 30;
 /// The longest shelf cursor a client may send back (`MAX_CURSOR`).
 const MAX_CURSOR: usize = 1024;
 /// The longest library ID a request may name (`LibraryIds.MAX`).
@@ -480,14 +479,16 @@ async fn catalog_shelf(
     let scope = ask.scope(bound, "catalog");
     let at = cursor.map(|c| decode(api, reader, &scope, c)).transpose()?;
     let (r, libraries, ask) = (reader.clone(), upstream.libraries.clone(), ask.clone());
+    let page = i64::from(api.config.catalog_page_size);
     let (shelf, next) = api
-        .db(move |store| store.read(|db| shelf_page(db, &r, &view, &libraries, &ask, at.as_ref())))
+        .db(move |store| store.read(|db| shelf_page(db, &r, &view, &libraries, &ask, at.as_ref(), page)))
         .await?;
     let next_cursor = next.map(|n| encode(api, reader, &scope, &n)).transpose()?;
     Ok(Some(Shelf { next_cursor, ..shelf }))
 }
 
-/// One page of the catalogue shelf, read as Kotlin reads it, with the cursor for the next.
+/// One page of the catalogue shelf, read as Kotlin reads it, with the cursor for the next: [size] books a page,
+/// as `WORDPERCH_CATALOG_PAGE_SIZE` sets Kotlin's `pageSize`.
 fn shelf_page(
     db: &Connection,
     reader: &Reader,
@@ -495,6 +496,7 @@ fn shelf_page(
     libraries: &[(String, String)],
     ask: &Ask,
     at: Option<&Cursor>,
+    size: i64,
 ) -> wordperch_accounts::Result<(Shelf, Option<Cursor>)> {
     if !super::prepare::still(db, reader)? {
         return Err(Error::Failure("sign_in_required"));
@@ -540,7 +542,7 @@ fn shelf_page(
         },
         |a| a.total,
     );
-    let (rows, next) = rows(db, view, &states, base, wanted, at, total, &reading, &finished)?;
+    let (rows, next) = rows(db, view, &states, base, wanted, at, total, size, &reading, &finished)?;
     let mut names: Vec<String> = libraries.iter().map(|(_, n)| n.clone()).collect();
     names.sort_by(|a, b| kotlin::compare(a, b));
     let books = rows
@@ -568,9 +570,12 @@ fn rows(
     wanted: &str,
     at: Option<&Cursor>,
     total: i64,
+    size: i64,
     reading: &[String],
     finished: &[String],
 ) -> rusqlite::Result<(Vec<Book>, Option<Cursor>)> {
+    // 1 to 100, as `Config` bounds it.
+    let take = usize::try_from(size).unwrap_or(30);
     if wanted == "reading" {
         // The books being read come most recent first, as Home has them; there are few, so they page by number.
         let page = at.map_or(1, |a| a.page);
@@ -585,9 +590,9 @@ fn rows(
             )?
             .rows;
         all.sort_by_key(|b| std::cmp::Reverse(states.get(&b.id).map_or(0, |s| s.recency)));
-        let more = page * PAGE < i64::try_from(all.len()).unwrap_or(i64::MAX) && page < 1000;
-        let skip = usize::try_from((page - 1) * PAGE).unwrap_or(usize::MAX);
-        let rows = all.into_iter().skip(skip).take(30).collect();
+        let more = page * size < i64::try_from(all.len()).unwrap_or(i64::MAX) && page < 1000;
+        let skip = usize::try_from((page - 1) * size).unwrap_or(usize::MAX);
+        let rows = all.into_iter().skip(skip).take(take).collect();
         let next = more.then_some(Cursor {
             page: page + 1,
             total,
@@ -610,17 +615,17 @@ fn rows(
         db,
         &Query {
             after: at.and_then(|a| a.after.clone()),
-            limit: PAGE + 1,
+            limit: size + 1,
             ..query
         },
     )?;
-    let more = found.rows.len() > 30;
+    let more = found.rows.len() > take;
     let next = more.then(|| Cursor {
         page: at.map_or(1, |a| a.page) + 1,
         total,
-        after: found.keys.get(29).cloned(),
+        after: found.keys.get(take - 1).cloned(),
     });
-    Ok((found.rows.into_iter().take(30).collect(), next))
+    Ok((found.rows.into_iter().take(take).collect(), next))
 }
 
 /// `shelfQuery`: the query narrowed to one of the reader's collections or smart shelves, or one shared with them.
