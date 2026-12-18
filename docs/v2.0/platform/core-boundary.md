@@ -14,6 +14,8 @@
 
 ## What exists today
 
+As of this record (December 13, 2026). Since [#269](https://github.com/StevenBuglione/wordperch/issues/269) (M9) the plugin rows below describe the retired Java plugin system, kept for the rollback until M10: plugin API 2 is the WIT in [`plugins/wit`](../../../plugins/wit), the host is wasmtime in [`crates/wordperch-plugins`](../../../crates/wordperch-plugins), plugins build on the [`wordperch-plugin` SDK](../../../plugins/sdk/rust) with the [plugin kit](plugin-kit.md), and Open Library is a WebAssembly component in [`plugins/open-library`](../../../plugins/open-library).
+
 | Piece | Code | What it does now |
 | --- | --- | --- |
 | Plugin API v1.0 | [`plugins/api`](../../../plugins/api) (`WordPerchPlugin`, `PluginContext`, `ExtensionPoint`, `PluginManifest`, `ViewNode`) | Four extension points: `MetadataSources`, `ReadingAssistants`, `Endpoints` and `Views`. Permissions are `storage`, `library:read`, `text:read` and `network:<host>`. |

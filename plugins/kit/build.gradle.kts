@@ -1,5 +1,6 @@
-// The plugin developer kit's checks (#110): the manifest validator behind tools/plugin-kit/check, and the helper each
-// scaffolded plugin's ManifestTest calls. Plugin authors use it from tests only; it is never packaged into a plugin.
+// The retired Java plugin system's kit checks (#110): the JAR manifest validator and the helper each JAR sample's
+// ManifestTest calls. Since #269 the plugin kit makes WebAssembly plugins and tools/plugin-kit/check runs
+// `wordperch-plugin check`; this module stays for the JAR samples and the rollback until M10 removes them.
 plugins {
     id("wordperch.jvm")
     alias(libs.plugins.kotlin.serialization)
@@ -16,11 +17,11 @@ application {
 }
 
 tasks.named<JavaExec>("run") {
-    // tools/plugin-kit/check passes paths relative to where it was run.
+    // Paths are relative to the repository root.
     workingDir = rootProject.projectDir
 }
 
 tasks.test {
-    // The kit's own tests read the templates, the schema and the samples.
+    // The kit's own tests read the view schema and the JAR samples.
     systemProperty("wordperch.root", rootProject.projectDir.absolutePath)
 }

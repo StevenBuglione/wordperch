@@ -2,6 +2,17 @@
 
 **Decision record for [#94](https://github.com/StevenBuglione/wordperch/issues/94), a time-boxed spike. December 14, 2026.**
 
+> **Superseded by [#269](https://github.com/StevenBuglione/wordperch/issues/269) (M9).** Plugins are WebAssembly
+> components on the Rust server: wasmtime 51 with the component model, the WIT in [`plugins/wit`](../../../plugins/wit)
+> as the contract, fuel, epoch deadlines and a 16 MiB memory cap per instance, one instance per caller, and no WASI
+> ([Plugins become WebAssembly components](rust-server.md#plugins-become-webassembly-components), and the
+> [Plugins (M9)](rust-server.md#plugins-m9) slices). Plugin authors build on the `wordperch-plugin` SDK with the
+> [plugin kit](plugin-kit.md) and publish as [Publishing a plugin](plugin-publishing.md) says. Decisions 1 and 2 below
+> gave way to that: the host is not Chicory, and packages are components, not core modules with a JSON ABI. The spike's
+> guest lives on as `plugins/samples-rs/hello-library-contract`, on typed WIT records. The Chicory spike
+> (`plugins/wasm-samples`, `PluginHost.Options.wasmPlugins`) stays as it was until M10 deletes it. The rest of this
+> record is the spike as it was.
+
 The [core boundary record](core-boundary.md) decided that code from third parties runs as WebAssembly, behind the signed
 registry ([#95](https://github.com/StevenBuglione/wordperch/issues/95)), with WIT describing each slot's contract. This
 spike tested whether the Kotlin server can host such a plugin itself. It ported the Hello Library sample to Rust,

@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""Scaffolds a WordPerch plugin from the kit's templates (#110).
+"""Scaffolds a WordPerch plugin from the kit's templates (#110, #269): a Rust crate on the wordperch-plugin SDK that
+builds into a WebAssembly component for plugin API 2.
 
-    tools/plugin-kit/new <kind> <name> [--into plugins] [--package com.example.myplugin] [--label "My Plugin"]
+    tools/plugin-kit/new <kind> <name> [--into plugins] [--label "My Plugin"]
 
-<kind> is library, provider or assistant. <name> is the plugin's id: lowercase words joined by dashes, such as
-anki-export. The plugin lands in <into>/<name>, is added to settings.gradle.kts, and passes its contract suite
-as generated:
+<kind> is library, provider or assistant. <name> is the plugin's id and its crate's name: lowercase words joined by
+dashes, such as anki-export. The plugin lands in <into>/<name> and joins the plugins' Cargo workspace
+(plugins/Cargo.toml). As generated, its tests pass and its package passes `wordperch-plugin check`:
 
-    ./gradlew :plugins:<name>:test
+    tools/dev/cargo test --manifest-path plugins/Cargo.toml --package <name>
+    plugins/fixtures/build                      # builds every package, this one included, into <into>/<name>/<name>.wasm
+    tools/plugin-kit/check <into>/<name> <into>/<name>/<name>.wasm
 
-Read the AGENTS.md in the new folder next. --no-register leaves settings.gradle.kts alone, for a scratch copy.
+Read the AGENTS.md in the new folder next. --no-register leaves plugins/Cargo.toml alone, for a scratch copy.
 """
 import argparse
+import fnmatch
 import pathlib
 import re
 import shutil
@@ -21,15 +25,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 TEMPLATES = pathlib.Path(__file__).resolve().parent / "templates"
 KINDS = ("library", "provider", "assistant")
 NAME = re.compile(r"[a-z][a-z0-9-]{1,39}")
-PACKAGE = re.compile(r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+")
-# The plugin API minor each template is written against. tools/plugin-kit/check refuses a manifest whose minor the
-# server doesn't provide, so a scaffold always names one this checkout has. A provider declares its branding and model
-# discovery, which arrived in 1.13 (#202).
-API_MINOR = {"library": 10, "assistant": 10, "provider": 13}
-# Kotlin keywords can't be package segments.
-KEYWORDS = {"as", "break", "class", "continue", "do", "else", "false", "for", "fun", "if", "in", "interface", "is",
-            "null", "object", "package", "return", "super", "this", "throw", "true", "try", "typealias", "val", "var",
-            "when", "while"}
+# Crate names Cargo or the workspace already uses: a plugin named after one would not build.
+RESERVED = {"std", "core", "alloc", "test", "proc-macro", "build", "deps", "examples", "incremental"}
+TOKEN = re.compile(r"__[A-Za-z_]+__")
+MEMBERS = re.compile(r"^members = \[(?P<list>[^\]]*)\]$", re.MULTILINE)
 
 
 def fail(message):
@@ -37,48 +36,74 @@ def fail(message):
     sys.exit(2)
 
 
+def check_name(name):
+    if not NAME.fullmatch(name) or name.endswith("-") or "--" in name:
+        fail(f"'{name}' is not a plugin id: use 2 to 40 lowercase letters, digits and single dashes, starting with a letter")
+    if name in RESERVED or name.startswith("wordperch-"):
+        fail(f"'{name}' is a name Cargo or WordPerch's own crates use; choose another")
+
+
+def check_label(label):
+    if not 1 <= len(label) <= 40 or any(ord(c) < 32 for c in label) or any(c in label for c in '"\\`{}'):
+        fail("the label must be 1 to 40 characters, without quotes, backslashes, braces or control characters")
+
+
+def member_of(into, name):
+    """The crate's path in plugins/Cargo.toml's members, or exit if it would be outside the plugins workspace."""
+    if into.is_absolute() or ".." in into.parts:
+        fail("--into must be a folder inside the repository, such as plugins or plugins/samples-rs")
+    if not into.parts or into.parts[0] != "plugins":
+        fail("plugins live under plugins/, in the plugins' own Cargo workspace, apart from the server's")
+    return "/".join(into.parts[1:] + (name,))
+
+
+def covers(pattern, member):
+    """Whether a members entry such as samples-rs/* names the crate: Cargo's `*` stays within one folder."""
+    parts, wanted = pattern.split("/"), member.split("/")
+    return len(parts) == len(wanted) and all(fnmatch.fnmatchcase(m, p) for m, p in zip(wanted, parts))
+
+
+def register(root, member):
+    """Adds the crate to plugins/Cargo.toml's workspace members, unless a glob there already covers it."""
+    manifest = root / "plugins/Cargo.toml"
+    text = manifest.read_text()
+    found = MEMBERS.search(text)
+    if not found:
+        fail("plugins/Cargo.toml has no one-line `members = [...]` to add the plugin to")
+    members = re.findall(r'"([^"]+)"', found["list"])
+    if any(covers(pattern, member) for pattern in members):
+        return
+    members.append(member)
+    line = "members = [" + ", ".join(f'"{m}"' for m in members) + "]"
+    manifest.write_text(text[:found.start()] + line + text[found.end():])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("kind", choices=KINDS)
     parser.add_argument("name")
     parser.add_argument("--into", default="plugins", help="folder under the repository root (default: plugins)")
-    parser.add_argument("--package", help="Kotlin package (default: wordperch.plugins.<name without dashes>)")
     parser.add_argument("--label", help="the name owners see (default: the id in title case)")
     parser.add_argument("--root", default=str(ROOT), help=argparse.SUPPRESS)
-    parser.add_argument("--no-register", action="store_true", help="don't add the module to settings.gradle.kts")
+    parser.add_argument("--no-register", action="store_true", help="don't add the crate to plugins/Cargo.toml")
     args = parser.parse_args()
 
-    if not NAME.fullmatch(args.name) or args.name.endswith("-") or "--" in args.name:
-        fail(f"'{args.name}' is not a plugin id: use 2 to 40 lowercase letters, digits and single dashes, starting with a letter")
-    package = args.package or "wordperch.plugins." + args.name.replace("-", "")
-    if not PACKAGE.fullmatch(package) or any(part in KEYWORDS for part in package.split(".")) \
-            or package.startswith("wordperch.plugin.api"):
-        fail(f"'{package}' is not a package this kit can use: lowercase segments joined by dots, none a Kotlin keyword")
+    check_name(args.name)
     label = args.label or " ".join(word.capitalize() for word in args.name.split("-"))
-    if not 1 <= len(label) <= 40 or any(ord(c) < 32 for c in label) or '"' in label or "\\" in label:
-        fail("the label must be 1 to 40 characters, without quotes, backslashes or control characters")
-
+    check_label(label)
     root = pathlib.Path(args.root).resolve()
     into = pathlib.Path(args.into)
-    if into.is_absolute() or ".." in into.parts:
-        fail("--into must be a folder inside the repository, such as plugins or plugins/samples")
+    member = member_of(into, args.name)
     target = root / into / args.name
     if target.exists():
         fail(f"{target.relative_to(root)} already exists; choose another name")
-    gradle_path = ":" + ":".join(into.parts + (args.name,))
-    if not gradle_path.startswith(":plugins:"):
-        fail("plugins live under plugins/, so the build keeps them apart from the server")
 
+    folder = "/".join(into.parts + (args.name,))
     tokens = {
         "__name__": args.name,
         "__Name__": "".join(word.capitalize() for word in args.name.split("-")),
         "__label__": label,
-        "__monogram__": next((c.upper() for c in label if c.isalnum() and c.isascii()), "P"),
-        "__package__": package,
-        "__package_path__": package.replace(".", "/"),
-        "__minor__": str(API_MINOR[args.kind]),
-        "__gradle_path__": gradle_path,
-        "__folder__": "/".join(into.parts + (args.name,)),
+        "__folder__": folder,
     }
 
     def fill(text):
@@ -93,23 +118,17 @@ def main():
         destination = target / fill(str(source.relative_to(template)))
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(fill(source.read_text()))
-    leftover = [str(p.relative_to(root)) for p in target.rglob("*") if p.is_file() and re.search(r"__[A-Za-z_]+__", p.read_text())]
+    leftover = [str(p.relative_to(root)) for p in target.rglob("*") if p.is_file() and TOKEN.search(p.read_text())]
     if leftover:
         shutil.rmtree(target)
         fail("a template token was left unfilled in " + ", ".join(leftover))
 
     if not args.no_register:
-        settings = root / "settings.gradle.kts"
-        text = settings.read_text()
-        line = f'include("{gradle_path}")'
-        if line not in text:
-            marker = "// Plugins scaffolded by tools/plugin-kit/new (#110)."
-            if marker not in text:
-                text = text.rstrip("\n") + f"\n\n{marker}\n"
-            settings.write_text(text.rstrip("\n") + f"\n{line}\n")
+        register(root, member)
 
-    print(f"Scaffolded the {args.kind} plugin '{args.name}' in {target.relative_to(root)}.")
-    print(f"Next: read {target.relative_to(root)}/AGENTS.md, then run ./gradlew {gradle_path}:test")
+    print(f"Scaffolded the {args.kind} plugin '{args.name}' in {folder}.")
+    print(f"Next: read {folder}/AGENTS.md, then run "
+          f"tools/dev/cargo test --manifest-path plugins/Cargo.toml --package {args.name}")
 
 
 if __name__ == "__main__":

@@ -1,23 +1,16 @@
 package wordperch.plugin.kit
 
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.Assume.assumeTrue
-import org.junit.Rule
-import org.junit.rules.TemporaryFolder
 import wordperch.plugin.api.PluginApi
-import wordperch.plugin.api.PluginManifest
-import wordperch.plugin.api.SettingType
 import wordperch.plugin.api.ChoiceOption
 import wordperch.plugin.api.ViewLimits
 import wordperch.plugin.api.ViewNode
 import wordperch.plugin.api.problems
 import java.io.File
-import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -25,7 +18,12 @@ import kotlin.test.assertTrue
 
 private val root = File(requireNotNull(System.getProperty("wordperch.root")) { "Run through Gradle." })
 
-/** `tools/plugin-kit/check` accepts what the server loads and refuses, in plain words, what it wouldn't (#110). */
+/**
+ * The retired Java plugin system's manifest check (#110), which the JAR samples' tests still call until M10 removes them.
+ * The kit's `tools/plugin-kit/check` is `wordperch-plugin check` for plugin API 2 since #269; its schema, templates and
+ * scaffolds are tested in `crates/wordperch-plugins/tests/kit_schema.rs`, `plugins/sdk/cli/tests/schema.rs` and
+ * `tests/integration/test_plugin_kit.py`.
+ */
 class ManifestCheckTest {
     private val valid = """
         {"id": "anki-export", "name": "Anki export", "version": "1.0.0", "api": 1, "apiMinor": ${PluginApi.MINOR},
@@ -102,38 +100,6 @@ class ManifestCheckTest {
     }
 }
 
-/** The kit's JSON Schema says exactly what the server checks, so an agent can validate against either. */
-class PluginKitSchemaTest {
-    private val schema = Json.parseToJsonElement(root.resolve("tools/plugin-kit/plugin.schema.json").readText()).jsonObject
-    private val properties = schema["properties"]!!.jsonObject
-
-    private fun pattern(property: JsonObject) = property["pattern"]!!.jsonPrimitive.content.removePrefix("^").removeSuffix("$")
-
-    @Test fun thePatternsAreTheServers() {
-        assertEquals(PluginManifest.ID_PATTERN, pattern(properties["id"]!!.jsonObject))
-        assertEquals(PluginManifest.VERSION_PATTERN, pattern(properties["version"]!!.jsonObject))
-        assertEquals(PluginManifest.MAIN_PATTERN, pattern(properties["main"]!!.jsonObject))
-        val permissions = properties["permissions"]!!.jsonObject["items"]!!.jsonObject["anyOf"]!!.jsonArray.map { it.jsonObject }
-        assertEquals(PluginManifest.KNOWN, permissions.mapNotNull { it["const"]?.jsonPrimitive?.content }.toSet())
-        assertEquals("network:" + PluginManifest.HOST_PATTERN, permissions.single { "pattern" in it }.let(::pattern))
-        assertEquals(PluginManifest.EVENT_PERMISSIONS, permissions.single { "enum" in it }["enum"]!!.jsonArray.map { it.jsonPrimitive.content })
-        val setting = properties["settings"]!!.jsonObject["items"]!!.jsonObject["properties"]!!.jsonObject
-        assertEquals(PluginManifest.SETTING_KEY_PATTERN, pattern(setting["key"]!!.jsonObject))
-        assertEquals(SettingType.entries.map { it.name }, setting["type"]!!.jsonObject["enum"]!!.jsonArray.map { it.jsonPrimitive.content })
-    }
-
-    @Test fun theFieldsAreTheManifests() {
-        val descriptor = PluginManifest.serializer().descriptor
-        val fields = (0 until descriptor.elementsCount).map(descriptor::getElementName).toSet()
-        assertEquals(fields, properties.keys)
-        val required = (schema["required"] as JsonArray).map { it.jsonPrimitive.content }.toSet()
-        val serverRequired = (0 until descriptor.elementsCount).filterNot(descriptor::isElementOptional).map(descriptor::getElementName).toSet()
-        // The kit requires apiMinor too; the server still loads plugins that predate it.
-        assertEquals(serverRequired + "apiMinor", required)
-        assertEquals(PluginApi.MAJOR, properties["api"]!!.jsonObject["const"]!!.jsonPrimitive.content.toInt())
-    }
-}
-
 /** The view catalog's JSON Schema (#107) names exactly the API's parts, their fields and the server's limits. */
 class ViewSchemaTest {
     private val defs = Json.parseToJsonElement(root.resolve("tools/plugin-kit/view.schema.json").readText()).jsonObject["\$defs"]!!.jsonObject
@@ -163,60 +129,5 @@ class ViewSchemaTest {
         val choice = ViewNode.Choice("Pace", "pace", listOf(ChoiceOption("a", "A"), ChoiceOption("b", "B")), "c")
         assertEquals(1, choice.problems(setOf("pace")).size)
         assertEquals(1, ViewNode.Toggle("Summaries", "undeclared", true).problems(setOf("pace")).size)
-    }
-}
-
-/**
- * The samples are what `tools/plugin-kit/new` makes today, byte for byte, so a template can't drift from the plugin
- * that proves it. Regenerate a sample after changing its template: delete it and run the kit again.
- */
-class TemplatesTest {
-    @get:Rule val temp = TemporaryFolder()
-
-    private fun python() = runCatching { ProcessBuilder("python3", "--version").start().waitFor(10, TimeUnit.SECONDS) }.getOrDefault(false)
-
-    private fun scaffold(kind: String, name: String, into: File): String {
-        val process = ProcessBuilder("python3", root.resolve("tools/plugin-kit/new").path, kind, name,
-            "--into", "plugins/samples", "--root", into.path, "--no-register").redirectErrorStream(true).start()
-        val output = process.inputStream.bufferedReader().readText()
-        assertTrue(process.waitFor(60, TimeUnit.SECONDS) && process.exitValue() == 0, output)
-        return output
-    }
-
-    @Test fun eachSampleIsAFreshScaffold() {
-        assumeTrue("python3 runs the kit", python())
-        val scratch = temp.newFolder()
-        for ((kind, name) in listOf("library" to "hello-library", "provider" to "hello-provider", "assistant" to "hello-assistant")) {
-            scaffold(kind, name, scratch)
-            val made = scratch.resolve("plugins/samples/$name")
-            val kept = root.resolve("plugins/samples/$name")
-            fun files(dir: File) = dir.walkTopDown().filter { it.isFile && "/build/" !in it.path }.map { it.relativeTo(dir).path }.sorted().toList()
-            assertEquals(files(made), files(kept), name)
-            for (file in files(made)) assertEquals(made.resolve(file).readText(), kept.resolve(file).readText(), "$name/$file")
-        }
-    }
-
-    @Test fun theKitRefusesWhatWouldBreakTheBuild() {
-        assumeTrue("python3 runs the kit", python())
-        val scratch = temp.newFolder()
-        scaffold("library", "my-library", scratch)
-        for (args in listOf(listOf("library", "my-library"), listOf("library", "My_Library"), listOf("widget", "my-widget"),
-                listOf("library", "ok-name", "--package", "wordperch.plugin.api.mine"), listOf("library", "ok-name", "--into", "../elsewhere"))) {
-            val process = ProcessBuilder(listOf("python3", root.resolve("tools/plugin-kit/new").path, "--into", "plugins/samples") + args +
-                listOf("--root", scratch.path, "--no-register"))
-                .redirectErrorStream(true).start()
-            process.inputStream.readAllBytes()
-            assertTrue(process.waitFor(60, TimeUnit.SECONDS) && process.exitValue() != 0, args.toString())
-        }
-        assertFalse(scratch.resolve("plugins/samples/ok-name").exists())
-    }
-
-    @Test fun everyKindHasAGuideForAgents() {
-        for (kind in listOf("library", "provider", "assistant")) {
-            val guide = root.resolve("tools/plugin-kit/templates/$kind/AGENTS.md")
-            assertTrue(guide.isFile, "$kind has an AGENTS.md")
-            val text = guide.readText()
-            for (section in listOf("## The contract", "## Forbidden", "## Sign and install", "## Checklist")) assertTrue(section in text, "$kind: $section")
-        }
     }
 }

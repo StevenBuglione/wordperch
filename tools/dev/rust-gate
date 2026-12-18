@@ -86,8 +86,10 @@ step guests;        cargo fmt --manifest-path plugins/Cargo.toml --all --check
                     cargo test --manifest-path plugins/Cargo.toml --workspace --locked --quiet
 # The committed fixture packages are what their sources build (`nix build .#plugin-fixtures`). Builders without a
 # downloading Nix daemon (WORDPERCH_RUST=rustup) leave it to the ones with.
+# The plugin kit's templates scaffold, build, pack and pass `wordperch-plugin check` (`nix build .#plugin-kit-templates`).
 if [[ ${WORDPERCH_RUST:-} != rustup ]]; then
   step guest-packages; plugins/fixtures/build --check
+  step plugin-kit;     python3 -m unittest discover -s tests/integration -p test_plugin_kit.py
 fi
 step workspace-hack; cargo hakari verify
 # `tools/dev/rust-gate check` stops here: task lanes leave the shipping build (several minutes) to the main gate,

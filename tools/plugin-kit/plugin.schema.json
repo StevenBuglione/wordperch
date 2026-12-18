@@ -2,16 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/StevenBuglione/wordperch/tools/plugin-kit/plugin.schema.json",
   "title": "WordPerch plugin manifest",
-  "description": "META-INF/wordperch/plugin.json in a plugin JAR. The server reads it before loading any code. tools/plugin-kit/check applies these rules and the server's own; PluginKitSchemaTest keeps the patterns equal to PluginManifest's.",
+  "description": "plugin.json: a plugin's manifest, for plugin API 2. `wordperch-plugin pack` writes it into the package's `wordperch-plugin` custom section, and the server reads it there before running any code. `wordperch-plugin check` (tools/plugin-kit/check) applies these rules and the server's own. crates/wordperch-plugins/tests/kit_schema.rs keeps the patterns, permissions and API version equal to the host's manifest rules, and plugins/sdk/cli/tests/schema.rs keeps the fields equal to the SDK's.",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "id",
     "name",
     "version",
-    "api",
-    "apiMinor",
-    "main"
+    "api"
   ],
   "properties": {
     "id": {
@@ -27,23 +25,19 @@
     },
     "version": {
       "type": "string",
-      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z.-]+)?$",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$",
       "description": "Semantic version, such as 1.2.0. An update must be higher."
     },
     "api": {
       "type": "integer",
-      "const": 1,
-      "description": "The plugin API major version. The server loads only its own major."
+      "const": 2,
+      "description": "The plugin API major version: 2, the WebAssembly plugin API (WIT package wordperch:plugin@2.0.0). The server loads only its own major."
     },
     "apiMinor": {
       "type": "integer",
       "minimum": 0,
-      "description": "The plugin API minor built against, such as 10 for 1.10. An older server refuses the plugin plainly."
-    },
-    "main": {
-      "type": "string",
-      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+$",
-      "description": "The fully qualified class implementing WordPerchPlugin, with a public no-argument constructor."
+      "default": 0,
+      "description": "The minor of plugin API 2 built against, such as 1 for 2.1. A server with an older minor refuses the plugin plainly. Today's is 0."
     },
     "description": {
       "type": "string",
@@ -51,7 +45,8 @@
       "description": "What the plugin does and what it sends where. Owners read it before granting permissions."
     },
     "author": {
-      "type": "string"
+      "type": "string",
+      "description": "Who made the plugin. Owners see it next to the permissions."
     },
     "permissions": {
       "type": "array",
@@ -85,7 +80,7 @@
               "events:quiz.completed",
               "events:book.added"
             ],
-            "description": "A hook may receive readers' events of this kind (plugin API 1.9)."
+            "description": "A hook may receive readers' events of this kind."
           }
         ]
       }

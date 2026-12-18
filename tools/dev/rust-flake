@@ -4,7 +4,8 @@
 #
 #   tools/dev/rust-flake shell    # flake.nix and flake.lock only: enough for the development shells
 #   tools/dev/rust-flake source   # plus the Rust and Go helper sources: enough for `nix build .#wordperch-server`
-#   tools/dev/rust-flake plugins  # plus the plugin guests' workspace: enough for `nix build .#plugin-fixtures`
+#   tools/dev/rust-flake plugins  # plus the plugin guests' workspace and the plugin kit: enough for `nix build
+#                                 # .#plugin-fixtures` and `.#plugin-kit-templates`
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 config=${XDG_CONFIG_HOME:-$HOME/.config}/wordperch/rust.env
@@ -22,7 +23,13 @@ if [[ $kind == source ]]; then
     tools/dev/opencode/go.mod tools/dev/opencode/{egress,prepare,claudelaunch,relay,tools})
 elif [[ $kind == plugins ]]; then
   files+=(gradle/wordperch-version.txt plugins/Cargo.toml plugins/Cargo.lock plugins/wit plugins/sdk plugins/fixtures
-    plugins/samples-rs plugins/open-library/{Cargo.toml,plugin.json,src})
+    plugins/samples-rs plugins/open-library/{Cargo.toml,plugin.json,src}
+    # The plugin kit, which `#plugin-kit-templates` scaffolds from, and the format its scaffolds must keep.
+    rustfmt.toml tools/plugin-kit/new tools/plugin-kit/templates)
+  # Plugins tools/plugin-kit/new added to the guests' workspace: members that aren't globs or the fixed entries above.
+  while read -r member; do
+    [[ -z $member || $member == *'*'* || $member == open-library || $member == sdk/* ]] || files+=("plugins/$member")
+  done < <(sed -n 's/^members = \[\(.*\)\]$/\1/p' "$repo/plugins/Cargo.toml" | tr -d '" ' | tr ',' '\n')
 fi
 (cd "$repo" && rsync -a --delete-excluded --relative --exclude target/ "${files[@]}" "$stage/")
 # Remove files that left the list or the repository since the last run.

@@ -1,139 +1,151 @@
 # __label__: a WordPerch reading assistant plugin
 
 This guide is for the coding agent building this plugin. Follow it from top to bottom. It was written by
-`tools/plugin-kit/new assistant __name__` ([#110](https://github.com/StevenBuglione/wordperch/issues/110)), and the
-folder you are in already builds, passes its contract and runs on today's server:
+`tools/plugin-kit/new assistant __name__` ([#110](https://github.com/StevenBuglione/wordperch/issues/110),
+[#269](https://github.com/StevenBuglione/wordperch/issues/269)). The folder you are in is a Rust crate on the
+`wordperch-plugin` SDK. It builds into a WebAssembly component for plugin API 2, and as generated its tests pass and
+its package passes the check:
 
 ```bash
-./gradlew __gradle_path__:test
+tools/dev/cargo test --manifest-path plugins/Cargo.toml --package __name__
 ```
 
-Run that after every change. Use `tools/dev/gradlew` on the NixOS workstation. When it passes, the assistant does
-what WordPerch needs. When it fails, the message names the rule.
+Run that after every change. When it fails, the message names the rule.
 
-## What this plugin is
+## What runs today
 
-A reading assistant writes study questions and chapter summaries for passages of a book, on a model the owner
-chooses. WordPerch (called **core** below) runs it like any AI provider. Core picks the passage, checks the owner's
-grant and, for a remote model, the reader's consent. It checks every quote against the passage again and writes the
-receipt. The assistant sees one passage at a time. It never sees the reader, the rest of the book or the library.
+A reading assistant writes study questions and chapter summaries about a passage, on a model of the plugin's choosing.
+WordPerch (called **core** below) keeps the reader's consent, the spoiler fence, grounding and receipts. It passes the
+assistant one passage at a time, only what the reader has reached, after the owner's grant, and checks every quote
+against the passage again.
+
+This kind **runs today**. Once the owner approves `text:read` and `storage`, the assistant `__name__` is listed among
+the reading providers, and its page appears in each reader's Settings → Plugins. As generated it answers on
+`StandInModel`, which quotes the passage's first sentence, so the plugin works end to end before the real model is
+wired in.
 
 | File | What it is | Change it? |
 |---|---|---|
-| `src/main/kotlin/.../__Name__Model.kt` | The one call the assistant makes to its model. `FirstSentence` needs no service. | Write a client that implements it. |
-| `src/main/kotlin/.../__Name__Assistant.kt` | The `ReadingAssistant`: prompts, parsing and the quote check. | Yes: prompts and destination. |
-| `src/main/kotlin/.../__Name__Plugin.kt` | The entry point. It adds the assistant and the views. | When you add settings or views. |
-| `src/main/kotlin/.../__Name__Views.kt` | What the plugin shows readers: a settings page, a card on a book's Details and a row in the reader's More menu. | Yes: make them about your assistant, or remove the ones you don't need. |
-| `src/main/resources/META-INF/wordperch/plugin.json` | The manifest that owners approve. | Yes: author, description, permissions, settings. |
-| `src/test/kotlin/.../StandInModel.kt` | A stand-in for the model that can also go offline or stall. | Make it answer as the real model does. |
-| `src/test/kotlin/.../__Name__ContractTest.kt` | Runs `ReadingAssistantContract` against the assistant and the stand-in. | Never weaken it. Add tests beside it. |
-| `src/test/kotlin/.../__Name__ViewsTest.kt` | Checks the views against the catalog's limits and keeps each reader's choices apart. | Keep the limits check for every view. |
+| `src/assistant.rs` | The assistant: questions and summaries from a `Model`, with every quote checked against the passage. `StandInModel` is the placeholder model. | Yes: write a `Model` for the real model and use it in `src/lib.rs`. |
+| `src/views.rs` | A page in Settings → Plugins: each reader's own study choices, in reader storage. | Yes: the choices your assistant needs. |
+| `src/lib.rs` | The plugin: `start` declares the assistant and the page; the other methods answer the server's calls. | When you add an assistant, a view or an action. |
+| `plugin.json` | The manifest that owners approve, packed into the package. | Yes: author, description, and `network:` hosts if the model is remote. |
+| `Cargo.toml` | The crate, a member of the plugins' workspace (`plugins/Cargo.toml`). | Only to add a dependency the workspace already locks. |
 
 ## Steps
 
-1. **Choose the model and where it runs.** A model on the owner's own machine is `Destination.LOCAL`. A hosted
-   service is `Destination.REMOTE`, and readers are asked for consent before any passage is sent.
-2. **Add settings** for what the owner must enter, such as the model server's address or an API key. Declare them
-   in plugin.json's `settings`, giving a key `"type": "SECRET"`. Read them in `__Name__Plugin.start` with
-   `context.settings["key"]`. Never put a key in code or in plugin.json.
-3. **Write the model client.** Add a class that implements `__Name__Model` and calls the model over HTTPS, only to
-   the hosts in plugin.json's `network:` permissions. Throw `java.io.IOException` when it can't be reached. Then
-   construct it in `__Name__Plugin.start` in place of `FirstSentence`.
-4. **Make the stand-in match** the real model's reply shape. Use synthetic text only.
-5. **Run the contract** (`./gradlew __gradle_path__:test`) until it passes.
-6. **Fill in plugin.json**: `author`, a `description` that says where passages go, `text:read`, `storage` for the
-   views, and the exact `network:` hosts. Then run `tools/plugin-kit/check __folder__`.
-7. **Build the JAR** with `./gradlew __gradle_path__:jar`, then sign and install it as described below.
+1. **Write the model client.** Implement `Model` for the real model. Reach it with the SDK's `http::post` (or
+   `http::get`), which the server makes for the plugin: https only, to hosts the owner granted as `network:<host>`.
+   Add that permission to plugin.json. If the model runs anywhere but the owner's server, declare
+   `Destination::Remote` in `start`, so owners and readers see that passages leave the server.
+2. **Keep the rules** in "The contract" below. The tests in `src/assistant.rs` check them against a steerable stand-in;
+   keep them passing and add one for each new failure your client can meet. Record the model's answers for tests with
+   `TestHost::with_answer`; never call a real model from a test.
+3. **Adjust the page** in `src/views.rs` and the actions `start` declares. The view catalog
+   (`tools/plugin-kit/view.schema.json`, explained in `docs/v2.0/platform/plugin-ui.md`) lists the parts and
+   limits.
+4. **Fill in plugin.json**: `author`, a `description` that says where passages go, and the exact `network:` hosts.
+5. Build, pack and check as below.
 
 ## The contract
 
-`ReadingAssistant` lives in `plugins/api/src/main/kotlin/wordperch/plugin/api/Extensions.kt`. The server adapts it to
-the AI provider contract in `services/server/.../plugins/PluginProviders.kt`. In short:
+- **Quote exactly.** Every question and summary carries a quote copied from the passage word for word. Refuse a reply
+  whose quote isn't in the passage (`grounded`): the server would drop it anyway.
+- **Be honest about readiness.** `assistant_ready` says whether the model answers right now. Core treats an
+  assistant that isn't ready as unavailable instead of calling it.
+- **Fail without the passage.** An error never repeats the passage, the model's output or a credential.
+- **Answer only your own ids.** A call for another assistant id fails.
+- **Keep each reader's data theirs.** Use `reader_storage` for anything a reader chooses; it keeps rows under
+  `reader/<reader id>/` (`reader/owner/` for the owner). Plain `storage` is shared by every reader.
 
-- **Grounding.** Every quote is copied exactly from the passage. Core drops a question or summary whose quote isn't
-  in the passage word for word. The template refuses it first, so the reader never sees an invented citation.
-- **An id and model the server accepts.** `id` is 1 to 40 lowercase letters, digits and dashes. `model` is 1 to 80
-  letters, digits and `_.:-`. The server ignores an assistant that breaks either rule.
-- **An honest `ready()`.** It answers false when the model can't be reached, and never throws.
-- **Cancellation.** When core cancels a call, stop the model request and rethrow `CancellationException`. The
-  assistant must stay usable.
-- **Failures.** Throw an exception whose message never carries the passage, the model's output or a key. Core shows
-  the reader a plain "unavailable".
+## Build, pack and check
 
-## Views
-
-A plugin shows readers something only as **data**: a tree of parts from the view catalog in
-`plugins/api/src/main/kotlin/wordperch/plugin/api/ViewNode.kt`. Its JSON Schema is `tools/plugin-kit/view.schema.json`.
-The apps draw each part with their own components on the web, phones, tablets and TVs. No plugin code, script or web
-page reaches a device, which keeps the apps within the app stores' rules.
-
-- **Parts.** `Section`, `Text`, `Row`, `Chips`, `Link`, `Progress`, plus three interactive ones: `ActionButton`,
-  `Toggle` and `Choice`. Nothing else exists. A `Link` must be https and is not shown on a TV.
-- **Places.** A view's `slot` is `SETTINGS` (its page in Settings → Plugins), `BOOK_DETAIL` (a card on a book's
-  Details), `READER` (a row in the reader's More menu that opens a sheet) or `HOME`. `ViewRequest` carries the
-  reader, the book's id, and for `READER` the chapter's `href`. The book's title is included only with `library:read`.
-- **Actions.** Each interactive part names one of the view's `actions`. The server refuses any other name. When a
-  reader uses the part, the server calls `act` with the action, a switch's new state (`on`) or a choice's value
-  (`value`), and shows the tree `act` returns. Return the whole view as it is now, not just the part that changed.
-- **Each reader's state.** Keep it under `request.caller.readerId` in `context.storage`, as the template does. Never
-  show one reader another's choices.
-- **Accessibility.** VoiceOver and TalkBack read each part's visible words. Give an `ActionButton`, `Toggle` or
-  `Choice` an `accessibilityLabel` when its label alone doesn't say what happens.
-- **Limits.** `node.problems(view.actions)` lists what the server would refuse: at most 200 parts, 3 levels of
-  sections and 50 parts in a section, labels up to 120 characters and text up to 2000, a choice with 2 to 12 options
-  that include its selected one. A tree with a problem is dropped, and the reason goes to the server log.
+1. **Test natively**: `tools/dev/cargo test --manifest-path plugins/Cargo.toml --package __name__`. The first run adds
+   the crate to `plugins/Cargo.lock`; commit that with it. Tests run on the SDK's `TestHost`, which answers every call
+   as the server does, with fake storage, settings, books, a clock and recorded HTTP answers.
+2. **Format and lint** as the gate does:
+   `tools/dev/cargo fmt --manifest-path plugins/Cargo.toml --package __name__` and
+   `tools/dev/cargo clippy --manifest-path plugins/Cargo.toml --package __name__ --all-targets -- -D warnings`.
+3. **Build the package**: `plugins/fixtures/build`. Nix builds every plugin under `plugins/` for
+   `wasm32-unknown-unknown` with pinned nixpkgs' rustc and LLD, offline, from `plugins/Cargo.lock`. `wordperch-plugin
+   pack` makes each one a component with `plugin.json` in its `wordperch-plugin` section. This one lands at
+   `__folder__/<plugin id>.wasm`, and its digest goes into `plugins/fixtures/SHA256SUMS`. The development toolchain has
+   no Wasm target, so don't try `cargo build --target wasm32-unknown-unknown` yourself.
+4. **Check** with the server's rules: `tools/plugin-kit/check __folder__ __folder__/__name__.wasm`. A folder means its
+   `plugin.json`. It fails on anything the server would refuse and prints advice a reviewer would give.
 
 ## Forbidden
 
-The contract and review catch most of these. Never write code that does them:
+Review catches most of these. Never write code that does them:
 
-- **Logging or returning a secret.** Never log, print or put in an exception a key, a token, a passage or the
-  model's output.
-- **Reaching hosts outside the manifest.** Network access goes only to hosts listed as `network:` permissions. No
-  redirects to other hosts. Nothing is downloaded and run, and no telemetry is sent.
-- **Keeping or reusing text.** Never keep passages after a call, and never let one call's passage reach another's
-  answer. Several readers may call at once.
-- **Inventing citations.** Never make up a quote. Return less rather than something the passage doesn't say.
-- **Code or pages on a device.** Never try to show a web page, script or downloaded content in a view. Use only the
-  catalog's parts.
-- **Using real data in tests.** Real accounts, real keys, real books and live model calls are forbidden in tests.
+- **Logging or returning a secret.** Never log, print or put in an error a credential, an API key, a token or a URL that
+  carries one.
+- **Reaching hosts outside the manifest.** The `http` import goes only to hosts listed as `network:` permissions, over
+  https, with no credentials in the address. Redirects aren't followed. Nothing is downloaded and run, and no telemetry is
+  sent.
+- **Mixing up readers.** Never keep one reader's passages, choices or answers where another reader's call can read
+  them.
+- **Ungrounded answers.** Never return a question or summary whose quote isn't in the passage word for word.
+- **Reaching past the plugin API.** A package may import only `wordperch:plugin/*`. There is no WASI: no files, sockets,
+  environment or threads. The server refuses a package that imports anything else.
+- **Using real data in tests.** Real books, real accounts or real keys are forbidden. Use synthetic data and recorded
+  answers.
+
+## Limits
+
+The server holds every plugin to these, and a plugin that breaks one fails that call, not the server:
+
+- **Time**: an endpoint call 30 s, a view render 5 s, a metadata lookup 15 s, a hook delivery 30 s. A host call, such as
+  an HTTP request, counts toward its deadline.
+- **CPU**: 10^10 units of fuel per call, about half a second of tight work. Running out counts as a timeout.
+- **Memory**: 16 MiB per instance (the owner may allow up to 256 MiB with `WORDPERCH_PLUGIN_MEMORY_MB`).
+- **Instances**: one per caller (each reader, the owner, and the plugin itself for schedules and lookups), at most 32,
+  stopped after 10 idle minutes. A call that traps or times out drops its instance; the next call starts a fresh one.
+  Keep nothing you need in memory: keep it in storage.
+- **HTTP**: 1 MiB sent, 4 MiB received, 10 s to connect, 30 s in all, `User-Agent: WordPerch-plugin/<id>`.
+- **Storage**: keys of 1 to 200 characters, values up to a million.
+- **Package**: 64 MiB; the manifest section 64 KiB.
 
 ## Sign and install
 
-- **For your own server, today:** in WordPerch, open Admin → Plugins and upload `build/libs/__name__.jar`. The owner
-  sees `text:read`, `storage` and any `network:` hosts, approves them, and fills in the settings. The assistant then
-  appears among the reading providers, and each reader's use of it follows the owner's per-provider grants. Its views
-  appear in Settings → Plugins, on books' Details and in the reader's More menu.
+- **For your own server:** in WordPerch, open Admin → Plugins → Install a plugin and upload
+  `__folder__/__name__.wasm`. The owner sees the plugin's permissions and approves them, and only then does it start.
+  The server must run the WebAssembly plugin host (`WORDPERCH_RUST_PLUGINS`, on by default from the plugin cut-over).
 - **Through a registry** ([#95](https://github.com/StevenBuglione/wordperch/issues/95)), the owner adds a registry's
-  index URL and trusts its publisher key. To publish:
-  1. Make a key once with `java tools/plugins/SignPluginPackage.java keygen publisher.key`. Keep `publisher.key`
-     outside the repository; never commit it.
-  2. Sign the JAR with `java tools/plugins/SignPluginPackage.java sign publisher.key build/libs/__name__.jar`. It
-     prints the entry's `package` (`url`, `sha256`, `size`) and `signature` (`key`, `ed25519`). The signature is over
-     `wordperch-plugin-package-v1:<sha256 in hex>`.
-  3. Add an entry to the index (`"format": "wordperch-registry-1"`) with the same `id`, `version` and `permissions`
-     as plugin.json, plus `name`, `description` and `publisher`. Set `"pluginApi": {"min": "1.__minor__"}`, matching
-     plugin.json's `api` and `apiMinor`.
+  index URL and trusts its publisher key. To publish, with `wordperch-plugin` run as
+  `tools/dev/cargo run -q --manifest-path plugins/Cargo.toml --bin wordperch-plugin --`:
+  1. Make a key once with `wordperch-plugin keygen publisher.key`. Keep `publisher.key` outside the repository; never
+     commit it.
+  2. Sign the package with `wordperch-plugin sign publisher.key __folder__/__name__.wasm`. It checks the package first,
+     then prints the entry's `package` (`url`, `sha256`, `size`) and `signature` (`key`, `ed25519`). The signature is
+     over `wordperch-plugin-package-v1:<sha256 in hex>`.
+  3. Add an entry to the index (`"format": "wordperch-registry-1"`) with the same `id`, `version` and `permissions` as
+     plugin.json, plus `name`, `description` and `publisher`, and `"pluginApi": {"min": "2.0"}`.
 
-  The server refuses a package whose hash, signature, id, version or permissions differ from the entry. It also
-  refuses one that needs a newer plugin API than it has. `docs/v2.0/platform/plugin-publishing.md` has the full
-  format. A registry plugin serves a reader only once
-  that reader turns it on.
+  The server refuses a package whose hash, signature, id, version or permissions differ from the entry, and one that
+  needs a newer plugin API than it has. `docs/v2.0/platform/plugin-publishing.md` has the full format.
 - **A plugin an agent builds is the owner's responsibility.** Say so in the description if you publish it.
 
 ## Checklist
 
-The contract suite enforces these. Each line names the test that fails when the rule is broken.
+Each line names the test or check that fails when the rule is broken.
 
-- [ ] The id and model are ones the server accepts (`theIdAndModelAreOnesTheServerAccepts`).
-- [ ] A study question quotes the passage exactly (`aStudyQuestionQuotesThePassageExactly`).
-- [ ] A chapter summary quotes the passage exactly, in each language asked for (`aChapterSummaryQuotesThePassageExactly`).
-- [ ] An unreachable service is not ready, and fails without repeating the passage (`anUnreachableServiceIsNotReadyAndFailsWithoutThePassage`).
-- [ ] Cancelling stops the call and leaves the assistant usable (`cancellingStopsTheCallAndLeavesTheAssistantUsable`).
-- [ ] Calls at the same time never mix their passages (`eachCallIsIndependent`).
-- [ ] plugin.json passes `tools/plugin-kit/check` (`ManifestTest`).
+- [ ] The server's own call path gets a question that quotes the passage, and only for this assistant's id
+      (`the_server_gets_a_question_that_quotes_the_passage`).
+- [ ] Questions and summaries quote the passage exactly (`a_study_question_and_a_summary_quote_the_passage_exactly`).
+- [ ] An unreachable model is not ready and its failure doesn't repeat the passage
+      (`an_unreachable_model_is_not_ready_and_fails_without_the_passage`).
+- [ ] An invented quote or a reply that isn't an object is refused
+      (`an_invented_quote_or_a_reply_that_isnt_an_object_is_refused`).
+- [ ] The page keeps to the view catalog's limits (`the_page_keeps_to_the_catalogs_limits`), and each reader's and the
+      owner's choices stay their own (`each_readers_choices_stay_theirs`, `the_owner_has_choices_of_their_own`).
+- [ ] plugin.json passes the kit's check and asks for `text:read` and `storage` (`the_manifest_passes_the_kits_check`,
+      `tools/plugin-kit/check`).
+- [ ] The package builds and passes the server's package rules (`plugins/fixtures/build`, `tools/plugin-kit/check`).
+- [ ] Format and clippy pass (the gate's `guests` step runs both on every plugin in the workspace).
 
-Beyond the suite, check these yourself:
+Beyond the tests, check these yourself:
 
-- [ ] The destination, the description and the `network:` hosts say truthfully where passages go.
-- [ ] Keys are `SECRET` settings, never in code.
+- [ ] `StandInModel` is gone from `src/lib.rs`, and the declared destination says where passages go.
+- [ ] The description says where passages go, and `network:` names only the model's hosts, if any.
+- [ ] The author is named.

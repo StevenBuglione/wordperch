@@ -6,8 +6,9 @@
 #   plugins/fixtures/build            rebuild every package and SHA256SUMS
 #   plugins/fixtures/build --check    fail if a rebuilt byte differs from what is committed
 #
-# The packages are each test fixture here (<name>/<name>.wasm), Open Library (../open-library/openlibrary.wasm) and the
-# samples (../samples-rs/<dir>/<plugin id>.wasm); SHA256SUMS lists them all, relative to this folder. Each is a crate
+# The packages are each test fixture here (<name>/<name>.wasm), Open Library (../open-library/openlibrary.wasm), the
+# samples (../samples-rs/<dir>/<plugin id>.wasm) and each plugin tools/plugin-kit/new added to plugins/Cargo.toml
+# (../<dir>/<plugin id>.wasm); SHA256SUMS lists them all, relative to this folder. Each is a crate
 # with a plugin.json. The derivation builds the `wordperch-plugin` command (plugins/sdk/cli) and packs each module with
 # it: a component with plugin.json in its `wordperch-plugin` custom section.
 set -euo pipefail

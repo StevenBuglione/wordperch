@@ -2,7 +2,7 @@
 
 Decision record for [#95](https://github.com/StevenBuglione/wordperch/issues/95). A server owner can install plugins from a registry they trust. WordPerch checks each package's signature and digest before anything runs. The owner approves what each plugin may do, and each reader then decides whether to use it. [Publishing a plugin](plugin-publishing.md) shows publishers how to build an index and sign packages.
 
-Third-party plugins still don't ship in 1.0 ([#88](https://github.com/StevenBuglione/wordperch/issues/88)). This slice builds the trust chain and the approval flow on today's plugin host. Moving third-party code into the Wasm sandbox ([#94](https://github.com/StevenBuglione/wordperch/issues/94)) doesn't change any of it.
+Third-party plugins still don't ship in 1.0 ([#88](https://github.com/StevenBuglione/wordperch/issues/88)). This slice builds the trust chain and the approval flow on today's plugin host. Moving plugins into the WebAssembly host ([#94](https://github.com/StevenBuglione/wordperch/issues/94), done in [#269](https://github.com/StevenBuglione/wordperch/issues/269)) changed none of it but three details: a package is one WebAssembly component (`.wasm`) instead of a JAR, an entry's plugin API range must start at 2 (entries for 1.x are listed as unavailable, "…this server has 2.0."), and the server asks for packages with `Accept: application/json, application/wasm`. The signature, index format, trust, approval and readers' choices are unchanged.
 
 ## Decision
 
@@ -41,7 +41,7 @@ Third-party plugins still don't ship in 1.0 ([#88](https://github.com/StevenBugl
 - **TUF or Sigstore.** TUF protects against freeze and rollback attacks on the index, with role separation and threshold signing. Sigstore ties signatures to an identity and a transparency log. Both need infrastructure, online services or both that a household server and a small publisher don't have. WordPerch already refuses downgrades, and a pinned installed digest catches a changed package for the same version (`package_changed`). Revisit when there's a WordPerch-run registry with several publishers.
 - **Signing the index rather than each package.** That proves the list is current, but it leaves packages unverifiable once copied. Signing each package lets mirrors and copies stay verifiable. Signing the index too could be added on top.
 - **Automatic updates.** Not now. Every install and update is the owner's action, so a compromised publisher key can't push code by itself.
-- **Developer mode for unsigned files.** Uploading a JAR in Admin stays the developer path, as it was before. A separate mode adds nothing while the owner is the only one who can upload.
+- **Developer mode for unsigned files.** Uploading a package in Admin stays the developer path, as it was before (a WebAssembly component since #269; a JAR is refused there with a reason). A separate mode adds nothing while the owner is the only one who can upload.
 - **Readers installing plugins themselves.** Rejected: the owner approves once for the household, and readers choose among approved plugins.
 
 ## Dependencies
@@ -73,10 +73,11 @@ Migration V63 adds four tables:
 
 The upgrade walk checks the new tables. [The signing tool](../../../tools/plugins/SignPluginPackage.java) was checked against the server's verification on a synthetic package.
 
+Since #269 the Rust host's registries (`wordperch_plugins::registry`) cover these cases against the loopback stand-in `wordperch_testkit::registry` in `crates/wordperch-plugins/tests/registry.rs` and `tests/registry_host.rs`. `wordperch-plugin sign` and `SignPluginPackage.java` print identical lines for the same key and package, and `tests/fixtures/crypto/plugin-signatures.json` records where the Rust host is stricter ([Publishing a plugin](plugin-publishing.md#what-wordperch-checks-in-a-signature)).
+
 ## Later
 
 - A revocation list for keys and versions.
 - Signing the index as well, with an expiry.
 - Owner-chosen automatic updates when no new permissions are asked.
 - A per-reader allowlist for children.
-- Wasm packages (#94).

@@ -1,21 +1,17 @@
 #!/usr/bin/env bash
-# Checks plugin manifests with the server's own rules and the kit's (#110):
-#   tools/plugin-kit/check plugins/my-plugin [more plugin folders or plugin.json files]
-# Exits 0 when every manifest is valid, 1 when any has a problem. Advice is printed but doesn't fail the check.
+# Checks plugin manifests and packages with the server's rules and the kit's (#110, #269): `wordperch-plugin check`.
+#   tools/plugin-kit/check plugins/my-plugin [plugins/my-plugin/my-plugin.wasm, more folders, plugin.json files or packages]
+# A folder means its plugin.json. Exits 0 when everything passes, 1 when anything has a problem. Advice is printed but
+# doesn't fail the check.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 if [[ $# -eq 0 ]]; then
-  echo "usage: tools/plugin-kit/check <plugin folder or plugin.json>..." >&2
+  echo "usage: tools/plugin-kit/check <plugin folder, plugin.json or package.wasm>..." >&2
   exit 2
 fi
-paths=()
-for target in "$@"; do
-  paths+=("$(realpath -- "$target")")
-done
-# The NixOS workstation runs Gradle through tools/dev/gradlew; other machines use the wrapper directly.
-gradle="$root/gradlew"
-[[ -e /etc/NIXOS && -x "$root/tools/dev/gradlew" ]] && gradle="$root/tools/dev/gradlew"
-cd "$root"
-# Build the checker once (quietly), then run it directly, so the report isn't buried in Gradle's own output.
-"$gradle" -q --console=plain :plugins:kit:installDist >&2
-exec "$root/plugins/kit/build/install/kit/bin/kit" "${paths[@]}"
+# The gate's shell has its own cargo; anywhere else, tools/dev/cargo enters the pinned development shell.
+cargo="$root/tools/dev/cargo"
+[[ -n ${WORDPERCH_RUST_SHELL:-} ]] && cargo=cargo
+# Build the command quietly, so the report isn't buried in Cargo's own output. Paths stay relative to where this ran.
+exec "$cargo" run --quiet --manifest-path "$root/plugins/Cargo.toml" --package wordperch-plugin-cli --bin wordperch-plugin \
+  -- check "$@"

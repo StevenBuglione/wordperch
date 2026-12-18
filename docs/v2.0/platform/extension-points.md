@@ -1,6 +1,7 @@
 # Extension points
 
-**Decision record for [#106](https://github.com/StevenBuglione/wordperch/issues/106). December 14, 2026.** It extends the
+**Decision record for [#106](https://github.com/StevenBuglione/wordperch/issues/106). December 14, 2026. Updated for plugin
+API 2, WebAssembly components ([#269](https://github.com/StevenBuglione/wordperch/issues/269)), December 18, 2026.** It extends the
 [core boundary](core-boundary.md) record (#88) with every place a plugin or an agent can extend WordPerch today, as the
 code stands. For each one it says which API version added it, what it may and may not touch, and the test that holds it
 to that. Slots that are planned but not built are listed at the end, with what has to happen first.
@@ -9,7 +10,7 @@ to that. Slots that are planned but not built are listed at the end, with what h
 
 | Kind | What it does | Built today |
 |---|---|---|
-| **Providers** | Supply a capability that core calls: a library, an AI model, metadata, a reading assistant. | Library and AI providers are contracts with compiled-in implementations. Metadata sources and reading assistants load from plugin JARs. |
+| **Providers** | Supply a capability that core calls: a library, an AI model, metadata, a reading assistant. | Library and AI providers are contracts with compiled-in implementations. Metadata sources and reading assistants load from plugin packages: WebAssembly components since #269. |
 | **Hooks** | React to a reader's events. | Plugin hooks, as one target of readers' [automations](automations.md). |
 | **Contributions** | Add UI or an API to the apps. | Views as data ([Plugin UI as data](plugin-ui.md)) and plugin endpoints. |
 
@@ -19,25 +20,36 @@ reader gets.
 
 ## Rules every extension point shares
 
+The rules hold on both plugin hosts. The table names the Java host's enforcement and tests, which stay for the rollback
+until M10. The WebAssembly host (`crates/wordperch-plugins`, #269) enforces each one in `Host::approve`,
+`contributions::check`, `imports` and `running`, with the same texts, and tests them in `tests/host.rs`,
+`tests/limits.rs`, `tests/hooks.rs`, `tests/registry_host.rs` and the plugin routes' tests.
+
 | Rule | Where it is enforced | Test |
 |---|---|---|
 | A plugin runs only after the owner approves exactly the permissions its version asks for, and an update asking for more waits for a fresh approval. | `PluginHost.approve`, `PluginRegistries.install` | `PluginHostTest` "a new plugin waits for the owner to approve its permissions"; `PluginRegistryTest.anUpdateAskingForMoreNeedsTheOwnersFreshApprovalAndNeverGoesBack` |
 | A contribution needs the extension point's permissions, checked when the plugin contributes it. | `PluginContextImpl.contribute` | `PluginBoundaryTest.aPluginGetsOnlyWhatTheOwnerGranted` (a metadata source without `library:read`) |
 | A registry plugin reaches only the readers who turned it on; a directly installed one reaches every reader. | `PluginRegistries.gate`, `registryPluginChosen` | `PluginRegistryTest.approvedPluginsServeOnlyTheReadersWhoTurnThemOn`, `aRegistryPluginsHookIsOfferedOnlyToReadersWhoTurnItOn`, `aRegistryPluginsAiProviderNeedsTheReadersOwnTurnOnBesideTheOwnersGrant` |
 | A plugin can't see the server's classes, and its failure stays its own. | `IsolatingClassLoader`, `Extension.use` | `PluginHostTest` "a plugin cannot see the server's classes, and a failing plugin is contained" |
+| A WebAssembly plugin reaches nothing but the host's imports, each checked against its grant, and each call is held to fuel, a deadline and a memory cap in an instance of its caller's own. | `package::read` (imports only from `wordperch:plugin/*`), `imports`, `running::Running` | `crates/wordperch-plugins/tests/limits.rs`, `tests/host.rs` |
 | Storage is per plugin and needs `storage`. Keys are 1 to 200 characters, values up to a million. | `PluginContextImpl.storage` | `PluginBoundaryTest.aPluginGetsOnlyWhatTheOwnerGranted`; `PluginHostTest` "a plugin without the storage grant cannot use storage" |
 | Network access is https to the hosts named by `network:` grants only: no credentials in the address, no redirects followed, requests up to 1 MiB, answers up to 4 MiB, 30 seconds. | `PluginContextImpl.http`, `PluginContextImpl.defaultClient` | `PluginBoundaryTest` (both tests, against a stand-in on 127.0.0.1) |
 | Upgrades and removals happen while the server runs; calls in progress finish on the old version. | `PluginHost` | `PluginHostTest` "a call in progress finishes on the old version during an upgrade", "install, upgrade and uninstall without restarting" |
 | Readers' data survives an uninstall unless the owner deletes it. | `PluginRegistries` | `PluginRegistryTest.uninstallingKeepsReadersDataUnlessTheOwnerDeletesIt` |
 
 **What isolation does not do.** A JAR plugin runs in the server's process. Its class loader hides WordPerch's classes,
-but nothing stops a plugin from calling the JDK's own file or socket APIs. That is why the owner installs only plugins
-they trust, why registries are signed, and why code from strangers waits for the WebAssembly host (#94), as the core
-boundary record decided. The rules above bind every plugin that uses the context it is given.
+but nothing stops a plugin from calling the JDK's own file or socket APIs. That is why, on the Java host, the owner
+installs only plugins they trust and registries are signed. Since #269 a plugin is a WebAssembly component in
+wasmtime with no WASI: it has no file, socket, environment or clock of its own, only the host's imports, so the rules
+above bind every plugin and not only those that use the context they are given. Owners still approve each permission,
+and registries are still signed.
 
 ## The extension points
 
-### Plugin JARs
+### Plugin packages
+
+Each is an export of `plugins/wit/plugin.wit` in plugin API 2.0. "Since" is the plugin API 1 minor that added it to the
+Java system; plugin API 2 has had all five from its start.
 
 | Extension point | Since | May | May not | Tests |
 |---|---|---|---|---|
@@ -70,12 +82,15 @@ These are versioned with the plugin API, but the server builds their implementat
 
 ### Versioning
 
-- The plugin API has a major and a minor (`PluginApi`, today 1.10). A minor only adds: new extension points, new
-  parts, new members with defaults. Kotlin compiles interface defaults as JVM default methods, so a plugin built for an
-  older minor keeps loading. A plugin names the minor it needs in `apiMinor`, and an older server refuses it with a
-  plain message (#110).
+- The plugin API has a major and a minor: 2.0 since #269, the WIT package `wordperch:plugin@2.0.0` (the Java system
+  reached 1.13). A minor only adds: new interfaces, new functions, new parts. A component imports only the interfaces
+  it uses, and the SDK exports every interface with an empty answer for those a plugin doesn't write, so a plugin
+  built for an older minor keeps loading. A plugin names the minor it needs in `apiMinor`, and an older server refuses
+  it with a plain message (#110).
 - Every extension point and contract above records the minor that added it, in `PluginApi`'s history.
-- A new major keeps a shim for the previous major for one major, as #88 decided. None has been needed yet.
+- A new major keeps a shim for the previous major for one major, as #88 decided. Plugin API 2 is the exception: JVM
+  bytecode can't run in the WebAssembly host, so its plugins were rewritten as components, and the Kotlin server keeps
+  loading JARs only as the rollback until M10. The Rust host lists a leftover JAR as failed, with the reason.
 - Registries list each package's API range; a server installs only packages whose range includes its own version.
 
 ### Permissions per slot
@@ -113,9 +128,8 @@ can't change what a reviewed app does. The rules and the checklist are in [App s
 
 | Slot | From | Needs first |
 |---|---|---|
-| Library and AI providers from plugins | #89, #96 | #90, #191: loading those contracts from plugin JARs. |
+| Library and AI providers from plugins | #89, #96 | #209, #191: opening those contracts from plugin components. Their WIT worlds (`library-provider.wit`, `provider.wit`) are test-only today, run by the contract kits. |
 | A voice provider contract | #104 | The voice work; today only the `live` capability rule exists. |
-| Wasm modules for untrusted plugins | #94 | The Wasm host: the [spike](wasm-runtime.md) runs a library guest on Chicory behind a flag; loading from registry packages waits on #95 and on the server opening library providers from plugins. |
 | Sign-in (OIDC), search and embeddings, backup targets, notification channels, content sources | #106's list | A first plugin that needs one, then a contract with its own contract suite. |
 | Home rows from plugins | #99 | The household Home rows ([Home rows](home-rows.md)) and a view slot on phones. |
 | Selection actions, study activities, whole screens, themes | #106's list | Each needs a store review under #105. Themes would be tokens and fonts only. |
@@ -123,7 +137,10 @@ can't change what a reviewed app does. The rules and the checklist are in [App s
 
 ## How to add an extension point
 
-1. Add it to `ExtensionPoint` with the permissions it needs, and bump `PluginApi.MINOR` with a line in its history.
-2. Give it limits in the host or server, and a fixture plugin that tries to break them.
+1. Add it to `plugins/wit/plugin.wit`: an export for what the server calls, and an import, linked only with its
+   permission, for anything the plugin calls. Bump the API minor (`API_MINOR` in the host and the SDK) and list it in
+   the contribution record if `start` declares it.
+2. Give it limits and a permission check in the host (`contributions::check`, `imports`, `running`), a wrapper and a
+   default in the SDK (`plugins/sdk/rust`), and a fixture plugin in `plugins/fixtures` that tries to break them.
 3. Add a row to the tables above that names the tests.
 4. If it reaches a device, it uses the view catalog, and it passes the [store checklist](store-compliance.md#checklist-for-a-new-extension-point).

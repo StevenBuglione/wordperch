@@ -1,5 +1,10 @@
 # Hello Provider: a WordPerch AI provider plugin
 
+> **Retired: the Java plugin system.** This JAR sample and its guide are for plugin API 1, which the WebAssembly host
+> replaced in [#269](https://github.com/StevenBuglione/wordperch/issues/269). They stay for the rollback to the Kotlin
+> server until M10 removes them. Build new plugins with `tools/plugin-kit/new`, which makes a WebAssembly plugin with
+> its own guide; this sample's WebAssembly version is `plugins/samples-rs/hello-provider`.
+
 This guide is for the coding agent building this plugin. Follow it from top to bottom. It was written by
 `tools/plugin-kit/new provider hello-provider` ([#110](https://github.com/StevenBuglione/wordperch/issues/110)), and the
 folder you are in already builds and passes its contract:

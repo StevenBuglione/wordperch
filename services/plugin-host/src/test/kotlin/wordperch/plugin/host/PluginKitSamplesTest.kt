@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * The plugin kit's samples (#110), each scaffolded by tools/plugin-kit/new, install and start on the real host the way
+ * The retired Java plugin kit's JAR samples (#110) install and start on the real host the way
  * an owner installs a JAR: the owner sees the permissions first, and only an approved plugin runs.
  */
 class PluginKitSamplesTest {

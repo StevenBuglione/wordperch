@@ -1,123 +1,116 @@
 # __label__: a WordPerch library plugin
 
 This guide is for the coding agent building this plugin. Follow it from top to bottom. It was written by
-`tools/plugin-kit/new library __name__` ([#110](https://github.com/StevenBuglione/wordperch/issues/110)), and the
-folder you are in already builds and passes its contract:
+`tools/plugin-kit/new library __name__` ([#110](https://github.com/StevenBuglione/wordperch/issues/110),
+[#269](https://github.com/StevenBuglione/wordperch/issues/269)). The folder you are in is a Rust crate on the
+`wordperch-plugin` SDK. It builds into a WebAssembly component for plugin API 2, and as generated its tests pass and
+its package passes the check:
 
 ```bash
-./gradlew __gradle_path__:test
+tools/dev/cargo test --manifest-path plugins/Cargo.toml --package __name__
 ```
 
-Run that after every change. Use `tools/dev/gradlew` on the NixOS workstation. When it passes, the plugin does what
-WordPerch needs from a library. When it fails, the message names the rule.
+Run that after every change. When it fails, the message names the rule.
 
-## What this plugin is
+## What runs today
 
 A library plugin lets WordPerch read books from a library service: a server, a folder or an online catalog. WordPerch
 (called **core** below) keeps its own readers, positions, highlights and study data. The library only supplies the
 catalog and each book's EPUB, for the account each reader links.
 
+Plugin API 2 has **no library extension point yet**. Setup connects libraries only through its built-in kinds until it
+can open one from a plugin ([#209](https://github.com/StevenBuglione/wordperch/issues/209)). So this plugin installs,
+starts and logs one line. Say so plainly; never promise an owner more than the server does.
+
+The provider itself is a component of the test-only `library-plugin` world in `plugins/wit/library-provider.wit`: the
+library contract's 15 operations as typed WIT records, over three imports (the library service, reading a book file it
+handed over, and the reader's sink). `plugins/samples-rs/hello-library-contract` implements it and is the one to copy.
+It can't link the SDK, because a component carries the worlds of every crate it links. The library contract kit runs it
+the way it runs Kavita.
+
 | File | What it is | Change it? |
 |---|---|---|
-| `src/main/kotlin/.../__Name__Upstream.kt` | The calls the plugin makes to the library service. | Write a client that implements it. |
-| `src/main/kotlin/.../__Name__Provider.kt` | Turns the service's answers into WordPerch's `LibraryProvider` contract. | Only when the service has data the contract wants. |
-| `src/main/kotlin/.../__Name__Plugin.kt` | The entry point that `main` in plugin.json names. | Rarely. |
-| `src/main/resources/META-INF/wordperch/plugin.json` | The manifest that owners approve. | Yes: author, description, permissions. |
-| `src/test/kotlin/.../StandInUpstream.kt` | A stand-in for the service, serving a synthetic library. | Make it answer exactly as the real service does. |
-| `src/test/kotlin/.../__Name__ContractTest.kt` | Runs `LibraryProviderContract` against the provider and the stand-in. | Never weaken it. Add tests beside it. |
+| `src/lib.rs` | The plugin: `start` logs that it is installed and contributes nothing. | When library plugins land (#209). |
+| `plugin.json` | The manifest that owners approve, packed into the package. | Yes: author, description, `network:` hosts. |
+| `Cargo.toml` | The crate, a member of the plugins' workspace (`plugins/Cargo.toml`). | Only to add a dependency the workspace already locks. |
 
-## Steps
+## Build, pack and check
 
-1. **Learn the service's API** from its own documentation. List, for one account: who it is, its sections, its
-   series and their books, covers, each book's file, and the reader's position. Note how the service rejects a bad
-   credential and how it limits what an account may see.
-2. **Write the client.** Add a class that implements `__Name__Upstream` and calls the service over HTTPS. Use
-   `java.net.http.HttpClient` with redirects off, and send requests only to the hosts in plugin.json's `network:`
-   permissions. Throw `java.io.IOException` when the service can't be reached.
-3. **Make the stand-in match.** Change `StandInUpstream` until it answers the way your client expects the real
-   service to: the same shapes, the same visibility, the same failures. Keep serving `ContractLibrary`, the synthetic
-   library the contract checks against. Never point a test at the real service or a real account.
-4. **Run the contract** (`./gradlew __gradle_path__:test`) and fix the provider or the client until it passes.
-5. **Fill in plugin.json**: `author`, a `description` that says what is sent where, and the exact `network:` hosts.
-   Then run `tools/plugin-kit/check __folder__`.
-6. **Build the JAR** with `./gradlew __gradle_path__:jar`. It appears in `build/libs/`. Sign and install it as
-   described below.
-
-## The contract
-
-`LibraryProvider` lives in `plugins/api/src/main/kotlin/wordperch/plugin/api/library/LibraryProvider.kt`. The
-design record is `docs/v2.0/platform/library-provider.md`. In short:
-
-- **One account at a time.** Every call carries a `ReaderLink`: the credential of one reader's account on the
-  library. Answer only with what that account may see, meaning its sections and nothing above its age limit. Core
-  narrows the answer further with the owner's permissions.
-- **Stable IDs.** IDs are opaque strings that stay the same for the life of the item. The catalog pages in a stable
-  order, and a series' `revision` changes whenever its books or their details change.
-- **Bytes, not text.** `content` streams the EPUB into core's `ContentSink` in chunks. It never holds the whole book
-  in memory, and it stops at the size limit. Its receipt reports the SHA-256 of exactly what it wrote. Core parses
-  every book itself, and checks the length and hash again.
-- **Only the contract's failure codes.** Throw `LibraryFailure` with a code from `LibraryFailure.CODES`, such as
-  `upstream_key_rejected`, `upstream_unavailable`, `book_not_found` or `download_denied`. `__Name__Provider.call`
-  already maps `IOException` and stray exceptions to these.
-- **Optional capabilities.** Password sign-in, writing positions back, a change feed and reading lists are
-  optional. Declare one in `capabilities` only once you implement its operations. The contract then tests them.
-  Without the capability, they must fail with `upstream_unsupported`, which the defaults already do.
+1. **Test natively**: `tools/dev/cargo test --manifest-path plugins/Cargo.toml --package __name__`. The first run adds
+   the crate to `plugins/Cargo.lock`; commit that with it. Tests run on the SDK's `TestHost`, which answers every call
+   as the server does, with fake storage, settings, books, a clock and recorded HTTP answers.
+2. **Format and lint** as the gate does:
+   `tools/dev/cargo fmt --manifest-path plugins/Cargo.toml --package __name__` and
+   `tools/dev/cargo clippy --manifest-path plugins/Cargo.toml --package __name__ --all-targets -- -D warnings`.
+3. **Build the package**: `plugins/fixtures/build`. Nix builds every plugin under `plugins/` for
+   `wasm32-unknown-unknown` with pinned nixpkgs' rustc and LLD, offline, from `plugins/Cargo.lock`. `wordperch-plugin
+   pack` makes each one a component with `plugin.json` in its `wordperch-plugin` section. This one lands at
+   `__folder__/<plugin id>.wasm`, and its digest goes into `plugins/fixtures/SHA256SUMS`. The development toolchain has
+   no Wasm target, so don't try `cargo build --target wasm32-unknown-unknown` yourself.
+4. **Check** with the server's rules: `tools/plugin-kit/check __folder__ __folder__/__name__.wasm`. A folder means its
+   `plugin.json`. It fails on anything the server would refuse and prints advice a reviewer would give.
 
 ## Forbidden
 
-The contract and review catch most of these. Never write code that does them:
+Review catches most of these. Never write code that does them:
 
-- **Logging or returning a secret.** Never log, print or put in an exception message a credential, an API key, a
-  token or a URL that carries one. `ReaderLink.toString()` is redacted already; keep it that way.
-- **Reaching hosts outside the manifest.** Network access goes only to hosts listed as `network:` permissions. No
-  redirects to other hosts. Nothing is downloaded and run, and no telemetry is sent.
-- **Mixing up readers.** Never cache one account's answers and serve them to another. Never ask the service for
-  more than the linked account may see and then filter it yourself.
-- **Reading outside the contract.** No file system access outside a temporary file the plugin creates. No database,
-  and no other plugin.
-- **Using real data in tests.** Real books, real accounts or real keys are forbidden. Use `ContractLibrary`.
-- **Blocking threads.** Never block the caller's thread on network or disk outside `Dispatchers.IO`. Let
-  cancellation through: rethrow `CancellationException`.
+- **Logging or returning a secret.** Never log, print or put in an error a credential, an API key, a token or a URL that
+  carries one.
+- **Reaching hosts outside the manifest.** The `http` import goes only to hosts listed as `network:` permissions, over
+  https, with no credentials in the address. Redirects aren't followed. Nothing is downloaded and run, and no telemetry is
+  sent.
+- **Mixing up readers.** Never keep one account's answers and serve them to another.
+- **Reaching past the plugin API.** A package may import only `wordperch:plugin/*`. There is no WASI: no files, sockets,
+  environment or threads. The server refuses a package that imports anything else.
+- **Using real data in tests.** Real books, real accounts or real keys are forbidden. Use synthetic data and recorded
+  answers.
+
+## Limits
+
+The server holds every plugin to these, and a plugin that breaks one fails that call, not the server:
+
+- **Time**: an endpoint call 30 s, a view render 5 s, a metadata lookup 15 s, a hook delivery 30 s. A host call, such as
+  an HTTP request, counts toward its deadline.
+- **CPU**: 10^10 units of fuel per call, about half a second of tight work. Running out counts as a timeout.
+- **Memory**: 16 MiB per instance (the owner may allow up to 256 MiB with `WORDPERCH_PLUGIN_MEMORY_MB`).
+- **Instances**: one per caller (each reader, the owner, and the plugin itself for schedules and lookups), at most 32,
+  stopped after 10 idle minutes. A call that traps or times out drops its instance; the next call starts a fresh one.
+  Keep nothing you need in memory: keep it in storage.
+- **HTTP**: 1 MiB sent, 4 MiB received, 10 s to connect, 30 s in all, `User-Agent: WordPerch-plugin/<id>`.
+- **Storage**: keys of 1 to 200 characters, values up to a million.
+- **Package**: 64 MiB; the manifest section 64 KiB.
 
 ## Sign and install
 
-- **For your own server, today:** in WordPerch, open Admin → Plugins and upload `build/libs/__name__.jar`. The owner
-  sees the plugin's permissions and approves them, and only then does it start. Today a library plugin installs and
-  starts, but setup connects libraries only through the built-in kinds. Choosing this plugin in setup waits for the
-  library connection model ([#90](https://github.com/StevenBuglione/wordperch/issues/90)).
+- **For your own server:** in WordPerch, open Admin → Plugins → Install a plugin and upload
+  `__folder__/__name__.wasm`. The owner sees the plugin's permissions and approves them, and only then does it start.
+  The server must run the WebAssembly plugin host (`WORDPERCH_RUST_PLUGINS`, on by default from the plugin cut-over).
 - **Through a registry** ([#95](https://github.com/StevenBuglione/wordperch/issues/95)), the owner adds a registry's
-  index URL and trusts its publisher key. To publish:
-  1. Make a key once with `java tools/plugins/SignPluginPackage.java keygen publisher.key`. Keep `publisher.key`
-     outside the repository; never commit it.
-  2. Sign the JAR with `java tools/plugins/SignPluginPackage.java sign publisher.key build/libs/__name__.jar`. It
-     prints the entry's `package` (`url`, `sha256`, `size`) and `signature` (`key`, `ed25519`). The signature is over
-     `wordperch-plugin-package-v1:<sha256 in hex>`.
-  3. Add an entry to the index (`"format": "wordperch-registry-1"`) with the same `id`, `version` and `permissions`
-     as plugin.json, plus `name`, `description` and `publisher`. Set `"pluginApi": {"min": "1.__minor__"}`, matching
-     plugin.json's `api` and `apiMinor`.
+  index URL and trusts its publisher key. To publish, with `wordperch-plugin` run as
+  `tools/dev/cargo run -q --manifest-path plugins/Cargo.toml --bin wordperch-plugin --`:
+  1. Make a key once with `wordperch-plugin keygen publisher.key`. Keep `publisher.key` outside the repository; never
+     commit it.
+  2. Sign the package with `wordperch-plugin sign publisher.key __folder__/__name__.wasm`. It checks the package first,
+     then prints the entry's `package` (`url`, `sha256`, `size`) and `signature` (`key`, `ed25519`). The signature is
+     over `wordperch-plugin-package-v1:<sha256 in hex>`.
+  3. Add an entry to the index (`"format": "wordperch-registry-1"`) with the same `id`, `version` and `permissions` as
+     plugin.json, plus `name`, `description` and `publisher`, and `"pluginApi": {"min": "2.0"}`.
 
-  The server refuses a package whose hash, signature, id, version or permissions differ from the entry. It also
-  refuses one that needs a newer plugin API than it has. `docs/v2.0/platform/plugin-publishing.md` has the full
-  format.
+  The server refuses a package whose hash, signature, id, version or permissions differ from the entry, and one that
+  needs a newer plugin API than it has. `docs/v2.0/platform/plugin-publishing.md` has the full format.
 - **A plugin an agent builds is the owner's responsibility.** Say so in the description if you publish it.
 
 ## Checklist
 
-The contract suite enforces these. Each line names the test that fails when the rule is broken.
+Each line names the test or check that fails when the rule is broken.
 
-- [ ] The owner's credential names the installation; other accounts get no install ID (`theOwnersCredentialNamesTheInstallation`).
-- [ ] Each account is who its credential says (`anAccountIsIdentifiedByItsCredential`). An unknown credential is `upstream_key_rejected` on every call (`anUnknownCredentialIsRejectedEverywhere`).
-- [ ] Each account sees only its own sections and nothing above its age limit, however it asks (`eachAccountSeesOnlyItsOwnSections`, `nothingOutsideTheAccountsViewIsReachable`).
-- [ ] The catalog pages through every series once, in a stable order, with each row's section and revision (`theCatalogPagesThroughEverySeriesOnceInAStableOrder`, `catalogRowsCarryTheirSectionNameAndARevision`).
-- [ ] Books come in reading order with their metadata (`booksComeInReadingOrderWithTheirMetadata`). Series list newest first and narrow to an author or a collection (`seriesListNewestFirstAndNarrowToAnAuthorOrACollection`), and search finds by title (`searchFindsASeriesByTitle`).
-- [ ] Covers are bounded images (`coversAreBoundedImages`).
-- [ ] Content streams the exact bytes with their hash, and honours the limit and the account's download right (`contentStreamsTheExactBytesWithTheirHash`, `contentHonoursTheLimitAndTheAccountsDownloadRight`).
-- [ ] Positions are the account's own (`progressIsTheAccountsOwn`).
-- [ ] Optional operations work only when declared (`passwordsAreExchangedOnlyWhenDeclared`, `progressIsWrittenBackOnlyWhenDeclared`, `theChangeFeedStartsWithEverythingVisible`, `readingListsRoundTripWhenDeclared`).
-- [ ] Failures use only the contract's codes (`failuresUseOnlyTheContractsCodes`).
-- [ ] plugin.json passes `tools/plugin-kit/check` (`ManifestTest`).
+- [ ] The plugin starts and logs that it is installed (`it_starts_and_says_so`).
+- [ ] plugin.json passes the kit's check and asks only for the service's `network:` hosts
+      (`the_manifest_passes_the_kits_check`, `tools/plugin-kit/check`).
+- [ ] The package builds and passes the server's package rules (`plugins/fixtures/build`, `tools/plugin-kit/check`).
+- [ ] Format and clippy pass (the gate's `guests` step runs both on every plugin in the workspace).
 
-Beyond the suite, check these yourself:
+Beyond the tests, check these yourself:
 
-- [ ] An unreachable service is `upstream_unavailable` and repeats no credential (`__Name__FailureTest`).
 - [ ] The description says what the plugin sends where, and `network:` names only the service's hosts.
+- [ ] The author is named.

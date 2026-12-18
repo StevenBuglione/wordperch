@@ -77,7 +77,7 @@ The apps show a switch's or choice's new state at once and put it back, with a n
 
 | Check | Where |
 |---|---|
-| The sample assistant has all three kinds of view, and each reader's choices stay theirs | `HelloAssistantViews` and `HelloAssistantViewsTest` in `plugins/samples/hello-assistant`, made by `tools/plugin-kit/new assistant` |
+| The sample assistant has all three kinds of view, and each reader's choices stay theirs | `HelloAssistantViews` and `HelloAssistantViewsTest` in the JAR sample `plugins/samples/hello-assistant`; its WebAssembly version, `plugins/samples-rs/hello-assistant/src/views.rs`, keeps the same rows (#269) |
 | The sample loads in the host and acts | `PluginKitSamplesTest` in `services/plugin-host` |
 | Actions round-trip per reader; undeclared actions, rule-breaking trees, owner-only views, wrong slots and missing origins are refused; the reader slot gets the chapter but not the title | `PluginViewsTest` in `services/server`, with the `plugins/testing/view-lab` fixture |
 | The schema names the API's parts, fields and limits | `ViewSchemaTest` in `plugins/kit` |

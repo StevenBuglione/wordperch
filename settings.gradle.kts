@@ -31,7 +31,7 @@ include(":plugins:testing:greeter-v1", ":plugins:testing:greeter-v2", ":plugins:
 // The AI provider and modality contract suite (#71).
 include(":plugins:testing:provider-contract")
 
-// Plugins scaffolded by tools/plugin-kit/new (#110).
+// The JAR samples the retired Java plugin kit scaffolded (#110), kept for the rollback until M10 (#269).
 include(":plugins:samples:hello-library")
 include(":plugins:samples:hello-provider")
 include(":plugins:samples:hello-assistant")

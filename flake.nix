@@ -78,29 +78,39 @@
         meta.description = "WordPerch's agent runtime helpers";
       };
 
+      # Plugins that `tools/plugin-kit/new` added to the guests' workspace: the members of plugins/Cargo.toml that no glob
+      # or fixed entry in `pluginSources` already covers, such as `anki-export`.
+      scaffoldedPlugins = lib: builtins.filter
+        (member: !(lib.hasInfix "*" member) && !(builtins.elem member [ "open-library" "sdk/rust" "sdk/cli" ]))
+        (builtins.fromTOML (builtins.readFile ./plugins/Cargo.toml)).workspace.members;
+      # The guests' workspace as the Nix builds see it: sources, manifests and the lock, never a built package.
+      pluginSources = lib: lib.fileset.difference
+        (lib.fileset.unions ([
+          ./plugins/Cargo.toml ./plugins/Cargo.lock ./plugins/wit ./plugins/sdk ./plugins/fixtures ./plugins/samples-rs
+          # Only Open Library's Rust: the Kotlin module beside it is Gradle's.
+          ./plugins/open-library/Cargo.toml ./plugins/open-library/plugin.json
+          (lib.fileset.fileFilter (file: file.hasExt "rs") ./plugins/open-library/src)
+        ] ++ map
+          (member: lib.fileset.fileFilter
+            (file: file.hasExt "rs" || builtins.elem file.name [ "Cargo.toml" "plugin.json" "pack-flags" ])
+            (./plugins + "/${member}"))
+          (scaffoldedPlugins lib)))
+        (lib.fileset.unions [
+          (lib.fileset.fileFilter (file: file.hasExt "wasm") ./plugins)
+          (lib.fileset.maybeMissing ./plugins/fixtures/SHA256SUMS)
+        ]);
+
       # The plugin guests (#269): the `wordperch-plugin` command, built natively, and every package under plugins, built
       # for wasm32-unknown-unknown with nixpkgs' rustc and packed by that command. `$out` mirrors plugins/: each test
-      # fixture's `fixtures/<name>/<name>.wasm` (packed with --fixture), Open Library's `open-library/openlibrary.wasm`
-      # and each sample's `samples-rs/<dir>/<plugin id>.wasm`, with `fixtures/SHA256SUMS` over all of them, which
-      # `plugins/fixtures/build --check` compares with the committed copies. Crates come from plugins/Cargo.lock;
-      # nothing else is downloaded.
+      # fixture's `fixtures/<name>/<name>.wasm` (packed with --fixture), Open Library's `open-library/openlibrary.wasm`,
+      # each sample's `samples-rs/<dir>/<plugin id>.wasm` and each scaffolded plugin's `<dir>/<plugin id>.wasm`, with
+      # `fixtures/SHA256SUMS` over all of them, which `plugins/fixtures/build --check` compares with the committed copies.
+      # Crates come from plugins/Cargo.lock; nothing else is downloaded.
       pluginFixtures = pkgs: pkgs.stdenv.mkDerivation {
         pname = "wordperch-plugin-fixtures";
         version = pkgs.lib.trim (builtins.readFile ./gradle/wordperch-version.txt);
-        src = pkgs.lib.fileset.toSource {
-          root = ./plugins;
-          fileset = pkgs.lib.fileset.difference
-            (pkgs.lib.fileset.unions [
-              ./plugins/Cargo.toml ./plugins/Cargo.lock ./plugins/wit ./plugins/sdk ./plugins/fixtures ./plugins/samples-rs
-              # Only Open Library's Rust: the Kotlin module beside it is Gradle's.
-              ./plugins/open-library/Cargo.toml ./plugins/open-library/plugin.json
-              (pkgs.lib.fileset.fileFilter (file: file.hasExt "rs") ./plugins/open-library/src)
-            ])
-            (pkgs.lib.fileset.unions [
-              (pkgs.lib.fileset.fileFilter (file: file.hasExt "wasm") ./plugins)
-              (pkgs.lib.fileset.maybeMissing ./plugins/fixtures/SHA256SUMS)
-            ]);
-        };
+        src = pkgs.lib.fileset.toSource { root = ./plugins; fileset = pluginSources pkgs.lib; };
+        scaffolded = map (member: member + "/") (scaffoldedPlugins pkgs.lib);
         cargoDeps = pkgs.rustPlatform.importCargoLock { lockFile = ./plugins/Cargo.lock; };
         nativeBuildInputs = [ pkgs.rustPlatform.cargoSetupHook pkgs.rustc pkgs.cargo ];
         # nixpkgs builds rustc without its own copy of LLD, so Wasm links with the wasm-ld from the lld package.
@@ -111,7 +121,7 @@
           # Each package: its directory, crate and output path. A fixture's crate and file are named for its directory;
           # anything else names its crate in Cargo.toml and its file for its plugin id.
           dirs=() crates=() files=()
-          for dir in fixtures/*/ open-library/ samples-rs/*/; do
+          for dir in fixtures/*/ open-library/ samples-rs/*/ $scaffolded; do
             dir=''${dir%/}
             [[ -f $dir/plugin.json ]] || continue
             dirs+=("$dir")
@@ -141,12 +151,63 @@
             target/release/wordperch-plugin pack "''${flags[@]}" \
               "target/wasm32-unknown-unknown/release/''${crates[i]//-/_}.wasm" "$dir/plugin.json" "$out/''${files[i]}"
           done
-          (cd "$out/fixtures" && sha256sum -- */*.wasm ../open-library/*.wasm ../samples-rs/*/*.wasm >SHA256SUMS)
+          (cd "$out/fixtures" && sha256sum -- */*.wasm ../open-library/*.wasm ../samples-rs/*/*.wasm \
+            $(for dir in $scaffolded; do echo "../$dir*.wasm"; done) >SHA256SUMS)
           runHook postBuild
         '';
         installPhase = "runHook preInstall; runHook postInstall";
         doCheck = false; # The guests' tests run natively: plugins/fixtures/build --check and tools/dev/rust-gate.
         meta.description = "WordPerch's plugin test fixtures as packages";
+      };
+
+      # The plugin kit's templates, checked (#269): `tools/plugin-kit/new` scaffolds each kind into the guests' workspace
+      # in the sandbox, under a short name and a 40-character one. The scaffolds pass rustfmt, clippy and their own tests,
+      # build for wasm32-unknown-unknown with the fixtures' toolchain, pack, and pass `wordperch-plugin check`. `$out`
+      # holds the packages. Offline: plugins/Cargo.lock's crates and plain nixpkgs only. Built by
+      # tests/integration/test_plugin_kit.py.
+      pluginKitTemplates = pkgs: pkgs.stdenv.mkDerivation {
+        pname = "wordperch-plugin-kit-templates";
+        version = pkgs.lib.trim (builtins.readFile ./gradle/wordperch-version.txt);
+        src = pkgs.lib.fileset.toSource {
+          root = ./.;
+          fileset = pkgs.lib.fileset.unions [
+            (pluginSources pkgs.lib) ./rustfmt.toml ./tools/plugin-kit/new ./tools/plugin-kit/templates
+          ];
+        };
+        cargoRoot = "plugins";
+        cargoDeps = pkgs.rustPlatform.importCargoLock { lockFile = ./plugins/Cargo.lock; };
+        nativeBuildInputs = [
+          pkgs.rustPlatform.cargoSetupHook pkgs.rustc pkgs.cargo pkgs.rustfmt pkgs.clippy pkgs.python3
+        ];
+        CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER = "${pkgs.lld}/bin/wasm-ld";
+        buildPhase = ''
+          runHook preBuild
+          cd plugins
+          cargo build --offline --locked --release --package wordperch-plugin-cli
+          names=()
+          for kind in library provider assistant; do
+            for name in "kit-$kind" "''${kind:0:1}-abcdefghij-klmnopqrst-uvwxyzabcd-efghi"; do
+              python3 ../tools/plugin-kit/new "$kind" "$name" --root ..
+              names+=("$name")
+            done
+          done
+          packages=$(printf -- '--package %s ' "''${names[@]}")
+          # The new members join Cargo.lock here; they add no crate the lock doesn't already have.
+          cargo fmt --check $packages
+          cargo clippy --offline --all-targets $packages -- -D warnings
+          cargo test --offline $packages
+          mkdir -p "$out"
+          for name in "''${names[@]}"; do
+            cargo build --offline --release --target wasm32-unknown-unknown --package "$name"
+            target/release/wordperch-plugin pack \
+              "target/wasm32-unknown-unknown/release/''${name//-/_}.wasm" "$name/plugin.json" "$out/$name.wasm"
+            target/release/wordperch-plugin check "$name" "$out/$name.wasm"
+          done
+          runHook postBuild
+        '';
+        installPhase = "runHook preInstall; runHook postInstall";
+        doCheck = false; # The build is the check.
+        meta.description = "WordPerch's plugin kit templates, scaffolded, built and checked";
       };
 
       server = pkgs:
@@ -198,6 +259,7 @@
         wordperch-agent-helpers = agentHelpers pkgs;
         # Plain nixpkgs, without this flake's overlays: its rustc and LLD are the ones the fixtures were always built with.
         plugin-fixtures = pluginFixtures nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+        plugin-kit-templates = pluginKitTemplates nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
         default = wordperch-server;
       });
 
