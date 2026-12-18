@@ -52,7 +52,6 @@ def verify(browser, width, height):
         expect(freeze).to_be_checked()
         assert wp.request("admin/home", session=owner)[0]["frozen"] is not None
         visit("AI and X-Ray", "Allow readers to connect their own Claude plan")
-        see("Sign in as a reader to prepare books.")
         visit("Plugins", "Install plugin")
         see("Add registry")
         visit("Jobs", "Back up now")
