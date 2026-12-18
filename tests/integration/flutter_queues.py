@@ -124,7 +124,7 @@ def compare_edits(page, wp, book):
 def run():
     with sync_playwright() as pw:
         for engine in (pw.chromium, pw.webkit):
-            with reading_server(flutter=True) as (wp, book):
+            with reading_server() as (wp, book):
                 errors = []
                 browser = engine.launch()
                 try:

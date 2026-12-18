@@ -1,10 +1,8 @@
 """Admin's plugin upload and the real, permissionless view-lab fixture on an isolated server.
 
-Plugins are WebAssembly components (#269): Admin sends `application/wasm`. The archived Kotlin server
-(WORDPERCH_TEST_SERVER=kotlin) refuses that type with 415 `expected_plugin_jar`, and Admin says the server can't install
-WebAssembly plugins yet; any other answer than 201 or that refusal fails. A JAR, here a synthetic one, is refused either
-way (415 on Kotlin, 422 `invalid_plugin` on the WebAssembly host) and Admin says Java plugins no longer run. The reader
-views install the committed view-lab component, which only the WebAssembly host runs.
+Plugins are WebAssembly components (#269): Admin sends `application/wasm` and the server installs the component (201).
+A JAR, here a synthetic one, is refused with 422 `invalid_plugin`, and Admin says Java plugins no longer run. The reader
+views install the committed view-lab component.
 """
 from io import BytesIO
 from zipfile import ZipFile
@@ -23,7 +21,6 @@ COMPONENT = ROOT / "plugins/fixtures/probe/probe.wasm"
 # The view-lab component comes with the WebAssembly fixtures (#269, slice 4).
 VIEWS_COMPONENT = ROOT / "plugins/fixtures/view-lab/view-lab.wasm"
 JAVA = "Java plugins no longer run on WordPerch."
-NOT_YET = "Your server can’t install WebAssembly plugins yet."
 
 
 def synthetic_jar():
@@ -34,8 +31,7 @@ def synthetic_jar():
     return buffer.getvalue()
 
 
-def install_views(wp, owner, wasm):
-    assert wasm, "The view-lab fixture is a WebAssembly component; the archived Kotlin server can't install it."
+def install_views(wp, owner):
     req = Request(wp.origin + "/api/v2/admin/plugins", data=VIEWS_COMPONENT.read_bytes(),
                   headers={"Origin": wp.origin, "Content-Type": "application/wasm", "Cookie": owner})
     with OPEN(req, timeout=15) as response:
@@ -44,7 +40,7 @@ def install_views(wp, owner, wasm):
 
 
 def upload(browser, wp, owner, width, height, errors):
-    """Install through Admin → Plugins. Returns whether the WebAssembly host answered."""
+    """Install through Admin → Plugins, then remove what it installed."""
     page = browser.new_page(viewport={"width": width, "height": height})
     page.set_default_timeout(9000)
     page.on("pageerror", lambda error: errors.append(str(error)[:120]))
@@ -76,22 +72,14 @@ def upload(browser, wp, owner, width, height, errors):
             expect(page.get_by_text(text, exact=False).first).to_be_attached()
 
         status, body = send(COMPONENT.name, COMPONENT.read_bytes())
-        wasm = status == 201
-        if wasm:
-            assert body["id"] == "fixture.probe" and body["status"] == "AWAITING_APPROVAL", body
-            expect(page.get_by_text("Probe", exact=False).first).to_be_attached()
-        else:
-            assert (status, body.get("code")) == (415, "expected_plugin_jar"), (status, body)
-            toast(NOT_YET)
+        assert status == 201 and body["id"] == "fixture.probe" and body["status"] == "AWAITING_APPROVAL", (status, body)
+        expect(page.get_by_text("Probe", exact=False).first).to_be_attached()
         status, body = send("view-lab.jar", synthetic_jar())
-        assert (status, body.get("code")) == ((422, "invalid_plugin") if wasm else (415, "expected_plugin_jar")), \
-            (status, body)
+        assert (status, body.get("code")) == (422, "invalid_plugin"), (status, body)
         toast(JAVA)
         listed = {p["id"] for p in wp.request("admin/plugins", session=owner)[0]["plugins"]}
-        assert listed == ({"fixture.probe"} if wasm else set()), listed
-        if wasm:
-            wp.request("admin/plugins/fixture.probe", method="DELETE", session=owner, status=204)
-        return wasm
+        assert listed == {"fixture.probe"}, listed
+        wp.request("admin/plugins/fixture.probe", method="DELETE", session=owner, status=204)
     except Exception:
         print(page.locator("body").aria_snapshot()[-850:], flush=True)
         raise
@@ -101,11 +89,11 @@ def upload(browser, wp, owner, width, height, errors):
 
 def verify(engine, width, height):
     errors = []
-    with reading_server(flutter=True, owner=True) as (wp, book, owner), engine.launch() as browser:
-        wasm = upload(browser, wp, owner, width, height, errors)
-        host = "WebAssembly host" if wasm else "Kotlin window (415 expected_plugin_jar)"
-        print(engine.name, f"Admin upload sent application/wasm; {host}; the JAR was refused as Java", flush=True)
-        install_views(wp, owner, wasm)
+    with reading_server(owner=True) as (wp, book, owner), engine.launch() as browser:
+        upload(browser, wp, owner, width, height, errors)
+        print(engine.name, "Admin upload sent application/wasm; the server installed it; the JAR was refused as Java",
+              flush=True)
+        install_views(wp, owner)
         page = open_reader(browser, wp.origin, width, height, errors)
 
         def row(title):

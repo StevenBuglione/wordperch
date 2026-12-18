@@ -6,7 +6,7 @@ from flutter_reader import accessible, click, reading_server
 
 def verify(browser, width, height):
     errors = []
-    with reading_server(flutter=True, owner=True) as (wp, _, owner):
+    with reading_server(owner=True) as (wp, _, owner):
         page = browser.new_page(viewport={"width": width, "height": height})
         page.set_default_timeout(9000)
         page.on("pageerror", lambda error: errors.append(type(error).__name__))

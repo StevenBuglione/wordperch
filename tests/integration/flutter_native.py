@@ -476,7 +476,7 @@ def run():
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
         apk = signed_fixture(directory, target)
-        with reading_server(flutter=True, setup_data=lambda db, _: fixture.append(db)) as (wp, book), \
+        with reading_server(setup_data=lambda db, _: fixture.append(db)) as (wp, book), \
                 emulator_app(directory, tv=tv, apk=apk) as adb:
             device = Device(adb, wp, tv, household=household)
             if household:

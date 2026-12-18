@@ -31,13 +31,13 @@ def check_profile_guard(wp, book, reader):
 
 
 @contextmanager
-def saved_study(*, with_position=False, keep_place=True, flutter=False):
+def saved_study(*, with_position=False, keep_place=True):
     """Grade up to a self-check on one reader, then let a different client resume it.
 
     keep_place: the walkthrough only reviews citations, so the reading position must not move. A walkthrough
     that reads in the cited passage for a while (turning the iPhone sideways) passes False.
     """
-    with demo.fixture_server(compare=True, flutter=flutter) as (tmp, books, server, _, env, wp):
+    with demo.fixture_server(compare=True) as (tmp, books, server, _, env, wp):
         books.epub = demo.sample_publication(CHAPTER)
         books.inferences = []
 

@@ -1116,7 +1116,7 @@ def verify_browser_startup(src, *, number, server):
     env = os.environ.copy()
     env.setdefault("CHROME_BIN", shutil.which("chromium") or "chromium")
     env.update(WORDPERCH_BUILD_NUMBER=str(number), WORDPERCH_RUST_SERVER=str(Path(server) / "bin/wordperch"))
-    command = ("python3", "-I", "tests/integration/browser_startup.py", "--flutter")
+    command = ("python3", "-I", "tests/integration/browser_startup.py")
     run(*command, "--chromium", cwd=src, env=env)
     browsers = HOME / "playwright-browsers"
     if browsers.exists() or browsers.is_symlink():
@@ -1125,7 +1125,7 @@ def verify_browser_startup(src, *, number, server):
     # The reader must pass both engines. With no private pin, use the
     # normal Playwright installation and fail if it lacks either browser.
     run(*command, cwd=src, env=env)
-    run("python3", "-I", "tests/integration/note_suggestions.py", "--flutter", cwd=src, env=env)
+    run("python3", "-I", "tests/integration/note_suggestions.py", cwd=src, env=env)
     # A healthy first paint does not prove that opening a citation preserves
     # progress. Exercise the packaged server on a throwaway book before staging.
     for script in ("flutter_suggestion_retry", "flutter_citation", "flutter_evidence", "flutter_version"):
@@ -1204,7 +1204,7 @@ def front_door(src):
 
 
 def signer_env(found={}):
-    """apksigner is a Java program: the host's java, or the runtime the Android host build uses
+    """The Android SDK's apksigner needs a Java runtime: the host's java, or the JDK 17 the Android host build uses
     (tools/dev/flutter-native), found once."""
     if "env" not in found:
         if shutil.which("java"):
@@ -1284,7 +1284,7 @@ def build_candidate(src, number, commit, tested):
     # The packaged checks run this build's server.
     packaged = dict(os.environ, WORDPERCH_RUST_SERVER=str(server / "bin/wordperch"))
     run("python3", "-I", "tests/integration/database_backup.py", cwd=src, env=packaged)
-    run("tools/verify", "household", "--flutter", cwd=src, env=packaged)
+    run("tools/verify", "household", cwd=src, env=packaged)
     verify_browser_startup(src, number=number, server=server)
     stage(number, commit, front_door(src), web, apk, src / "deploy/household/start", store=server,
           plugins=[src / path for path in PLUGINS])
@@ -1682,10 +1682,6 @@ def update(server_only=False, progress=None, *, dry_run=False):
 def refresh_ai(number, report):
     """Applies a changed ai.json to the active build: checked first, then one restart (#208)."""
     build = release(number)
-    if not made_for_the_generic_launcher(build):
-        # Its server can't be asked here; its settings stay as they are until the next build.
-        report(f"AI settings apply from the next build: build {number} keeps the providers it started with.")
-        return
     current = AGENTS / f"{number}.env"
     before = current.read_text() if current.is_file() else None
     agents = ai_environment(build, report, unless=before)

@@ -12,7 +12,7 @@ BOOKS = Path(__file__).resolve().parents[1] / "fixtures" / "ebooks"
 def verify(browser, filename):
     errors = []
     orchard = filename.startswith("orchard")
-    with reading_server(flutter=True, publication=BOOKS / filename) as (wp, _):
+    with reading_server(publication=BOOKS / filename) as (wp, _):
         page = open_reader(browser, wp.origin, 834, 1194, errors)
         try:
             if orchard:

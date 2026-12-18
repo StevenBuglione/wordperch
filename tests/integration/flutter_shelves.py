@@ -40,7 +40,7 @@ def exercise(page, name):
 
 def verify():
     errors = []
-    with reading_server(flutter=True) as (wp, _), sync_playwright() as pw:
+    with reading_server() as (wp, _), sync_playwright() as pw:
         for engine, w, h in [(pw.chromium, 1440, 920), (pw.webkit, 402, 874)]:
             with engine.launch() as browser:
                 page = open_reader(browser, wp.origin, w, h, errors)

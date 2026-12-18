@@ -7,7 +7,7 @@ from flutter_reader import button, click, open_reader, reading_server
 
 def verify(engine, width, height):
     errors, reads, operations = [], [], []
-    with reading_server(flutter=True) as (wp, _), engine.launch() as browser:
+    with reading_server() as (wp, _), engine.launch() as browser:
         page = open_reader(browser, wp.origin, width, height, errors, service_workers="block")
 
         def cached(route):

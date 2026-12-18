@@ -12,8 +12,8 @@ import sys
 import time
 from tempfile import TemporaryDirectory
 
-import kotlin_server_archive
 from flutter_reader import accessible, button, reading_server, sync_playwright
+from servers import packaged_server
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -42,14 +42,19 @@ def verify(browser):
         release["BUILDS"].mkdir()
         apk = root / "placeholder.apk"
         apk.write_bytes(b"device package sentinel")
-        # The household still installs the Kotlin server: stage the archived build (kotlin_server_archive.py).
-        release["stage"](200, "0" * 40, kotlin_server_archive.install(), FLUTTER / "build/reader", apk)
+        # Build 200 carries the server under test, standing in for its Nix store path and kept by its root.
+        store = packaged_server(root / "store")
+        release["ROOTS"].mkdir()
+        release["server_root"](200).symlink_to(store)
+        with TemporaryDirectory(dir=root) as src:
+            release["stage"](200, "0" * 40, release["front_door"](Path(src)), FLUTTER / "build/reader", apk,
+                             store=store)
         first = release["stage_web"](200, "1" * 40, FLUTTER / "build/reader")
         alternate(root / "alternate")
         second = release["stage_web"](200, "2" * 40, root / "alternate")
         live = release["CURRENT"] / "web"
         release["select"](first)
-        with reading_server(flutter=True, web_root=live) as (wp, _):
+        with reading_server(web_root=live) as (wp, _):
             def check_delivery():
                 url = urlsplit(wp.origin)
                 assert url.scheme == "http" and url.hostname == "127.0.0.1"

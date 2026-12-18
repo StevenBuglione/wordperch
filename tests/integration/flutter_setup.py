@@ -18,7 +18,7 @@ class SetupLibrary(ComparisonBooks):
 
 
 def verify(browser, width, height):
-    with fixture_server(compare=True, flutter=True) as (_, books, server, _, env, wp):
+    with fixture_server(compare=True) as (_, books, server, _, env, wp):
         books.RequestHandlerClass = SetupLibrary
         address = env.pop("WORDPERCH_KAVITA_URL")
 

@@ -120,7 +120,7 @@ def exercise(browser, wp, book, reader, *, local_voice=True):
 
 
 def verify():
-    with demo.fixture_server(flutter=True) as (tmp, books, server, _, env, wp):
+    with demo.fixture_server() as (tmp, books, server, _, env, wp):
         books.epub = demo.sample_publication(EVIDENCE)
 
         def admin(task):

@@ -64,6 +64,6 @@ def verify(engine, base, *, setup=False):
 
 
 if __name__ == "__main__":
-    with reading_server(flutter=True) as (wp, _), sync_playwright() as pw:
+    with reading_server() as (wp, _), sync_playwright() as pw:
         for engine in (pw.chromium, pw.webkit, pw.firefox):
             verify(engine, wp.origin + "/reader/")

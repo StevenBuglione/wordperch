@@ -8,7 +8,7 @@ from flutter_reader import accessible, button, click, focus_field, open_reader, 
 
 def verify(engine, width, height):
     errors = []
-    with reading_server(flutter=True) as (wp, _), engine.launch() as browser:
+    with reading_server() as (wp, _), engine.launch() as browser:
         page = open_reader(browser, wp.origin, width, height, errors)
         requested = []
 

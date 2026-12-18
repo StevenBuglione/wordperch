@@ -7,7 +7,7 @@ and approves the Open Library plugin, the committed WebAssembly package (plugins
 Devices reach it through `adb reverse` or an SSH tunnel, so their requests come from the server's own loopback origin.
 
   tools/dev/flutter-reader
-  python3 -I tools/dev/stack.py --flutter  # runs until Ctrl-C, then removes everything
+  python3 -I tools/dev/stack.py  # runs until Ctrl-C, then removes everything
 
 The stack only serves the verified Flutter reader. The server is the one WORDPERCH_TEST_SERVER names
 (tests/integration/servers.py): the Rust server at WORDPERCH_RUST_SERVER.
@@ -247,14 +247,13 @@ def external(executable, kavita, web):
 
 def spawn(executable, env, log):
     """Starts the server with SIGINT and SIGTERM unblocked. main() blocks them to wait for one, and a blocked mask
-    survives exec: the JVM unblocks its own, but the Rust server would never see the terminate."""
+    survives exec: the server would never see the terminate."""
     unblock = lambda: signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT, signal.SIGTERM})  # noqa: E731
     return subprocess.Popen([str(executable)], env=env, stdout=log, stderr=subprocess.STDOUT, preexec_fn=unblock)
 
 
 def main():
     parser = argparse.ArgumentParser(description="Start a disposable WordPerch development stack.")
-    parser.add_argument("--flutter", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("action", nargs="?", choices=["recover"])
     args = parser.parse_args()
     # Recovering an owner code starts no server, so it needs no port.

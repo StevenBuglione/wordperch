@@ -6,7 +6,7 @@ from flutter_reader import button, click, open_reader, reading_server
 
 def verify(browser, width, height):
     errors = []
-    with reading_server(flutter=True) as (wp, book):
+    with reading_server() as (wp, book):
         page = open_reader(browser, wp.origin, width, height, errors)
         try:
             page.evaluate("""() => {

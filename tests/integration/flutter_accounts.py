@@ -14,7 +14,7 @@ def verify(engine, width, height):
     redeem = provider + "/handoff/redeem"
     finish = provider + "/sign-in/" + flow
     allowed = {("POST", redeem), ("DELETE", finish)}
-    with reading_server(flutter=True) as (wp, _), engine.launch() as browser:
+    with reading_server() as (wp, _), engine.launch() as browser:
         # Keep the page-level provider double in charge of its matching
         # endpoints, including on WebKit after the first navigation.
         page = open_reader(browser, wp.origin, width, height, errors,

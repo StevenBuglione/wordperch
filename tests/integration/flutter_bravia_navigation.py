@@ -6,7 +6,7 @@ from xml.etree import ElementTree
 
 def navigate(adb, app, allow_wake):
     from flutter_contract import reading_server
-    with reading_server(flutter=True) as (wp, book):
+    with reading_server() as (wp, book):
         if not re.fullmatch(r"http://127[.]0[.]0[.]1:[0-9]+", wp.origin):
             raise SystemExit("Expected a disposable local fixture.")
         port = "tcp:" + wp.origin.split(":")[-1]

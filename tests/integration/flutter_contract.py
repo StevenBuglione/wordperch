@@ -10,9 +10,9 @@ from intelligence_demo import STORY, fixture_server, sample_publication, stop, s
 
 
 @contextmanager
-def reading_server(*, flutter=False, publication=None, owner=False, separate_libraries=False,
+def reading_server(*, publication=None, owner=False, separate_libraries=False,
                    markdown=False, setup_data=None, web_root=None, catalog=False):
-    with fixture_server(compare=True, flutter=flutter) as (tmp, books, server, _, env, wp):
+    with fixture_server(compare=True) as (tmp, books, server, _, env, wp):
         if web_root is not None:
             # Preserve the current/web link across a staged reader switch.
             env["WORDPERCH_WEB_DIR"] = str(web_root.absolute())
@@ -67,7 +67,7 @@ def run():
         # Record every JSON reply, then decode each with the generated client's strict models.
         log = Path(tmp) / "wire.ndjson"
         env = {**os.environ, "WORDPERCH_WIRE_LOG": str(log)}
-        with reading_server(flutter=True) as (wp, book):
+        with reading_server() as (wp, book):
             subprocess.run(["dart", "run", "tool/contract_probe.dart", wp.origin, book], cwd=root / "apps/flutter",
                            check=True, timeout=90, env=env)
         subprocess.run(["dart", "run", "tool/wire_check.dart", str(log)], cwd=root / "apps/flutter", check=True,

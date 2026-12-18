@@ -31,7 +31,7 @@ window[NAME] = class {
 
 def verify(engine, width, height, name):
     errors, questions = [], []
-    with reading_server(flutter=True) as (wp, book), engine.launch() as browser:
+    with reading_server() as (wp, book), engine.launch() as browser:
         page = open_reader(browser, wp.origin, width, height, errors)
         reader = wp.origin + "/reader/#/ask/" + quote(book, safe="")
         page.add_init_script(RECOGNIZER.replace("NAME", repr(name)))

@@ -10,7 +10,7 @@ from flutter_reader import accessible, click, focus_field, open_reader, reading_
 
 def verify(engine, width, height):
     errors = []
-    with reading_server(flutter=True, markdown=True) as (wp, book), engine.launch() as browser:
+    with reading_server(markdown=True) as (wp, book), engine.launch() as browser:
         page = open_reader(browser, wp.origin, width, height, errors)
         path = wp.origin + "/api/v2/me/automations"
 

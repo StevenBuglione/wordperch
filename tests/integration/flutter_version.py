@@ -18,7 +18,7 @@ def verify(engine, width, height):
     version = (ROOT / "VERSION").read_text().strip()
     label = version + (" Beta" if version.startswith("0.") else "")
     build = int(os.environ.get("WORDPERCH_BUILD_NUMBER", 0))
-    with reading_server(flutter=True) as (wp, _), engine.launch() as browser:
+    with reading_server() as (wp, _), engine.launch() as browser:
         errors, requests = [], []
         context = browser.new_context(viewport=dict(width=width, height=height), service_workers="block",
                                       reduced_motion="reduce")

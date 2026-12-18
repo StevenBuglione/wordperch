@@ -9,7 +9,7 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
 
 def verify(browser, fixture, count, width, height):
-    with reading_server(flutter=True, publication=FIXTURES / fixture) as (wp, book):
+    with reading_server(publication=FIXTURES / fixture) as (wp, book):
         errors = []
         page = open_reader(browser, wp.origin, width, height, errors)
         try:

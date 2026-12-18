@@ -11,7 +11,7 @@ from study_home import EXPLANATION, RECAP, saved_study
 
 
 def check(engine):
-    with saved_study(with_position=True, flutter=True) as (wp, *_), engine.launch() as browser:
+    with saved_study(with_position=True) as (wp, *_), engine.launch() as browser:
         _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
         name, value = reader.split("=", 1)
         screen = dict(width=834, height=1194)

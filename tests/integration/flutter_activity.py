@@ -19,7 +19,7 @@ def add_activity(database, book):
 
 def verify(engine, width, height):
     errors = []
-    with reading_server(flutter=True, setup_data=add_activity) as (wp, book), engine.launch() as browser:
+    with reading_server(setup_data=add_activity) as (wp, book), engine.launch() as browser:
         page = open_reader(browser, wp.origin, width, height, errors)
         privacy = wp.origin + f"/api/v2/me/books/{book}/intelligence"
         writes = []

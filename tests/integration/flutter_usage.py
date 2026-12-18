@@ -19,7 +19,7 @@ def add_receipt(database, book):
 
 def verify(engine, width, height):
     errors = []
-    with reading_server(flutter=True, setup_data=add_receipt) as (wp, _), engine.launch() as browser:
+    with reading_server(setup_data=add_receipt) as (wp, _), engine.launch() as browser:
         page = open_reader(browser, wp.origin, width, height, errors)
         resource = wp.origin + "/api/v2/me/intelligence/usage/sample-receipt"
         mutations = []

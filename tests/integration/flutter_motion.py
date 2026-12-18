@@ -183,7 +183,7 @@ def run(engine, preset, runs):
     size = SIZES[preset]
     for index in range(runs):
         # Use a separate server, browser and HTTP cache each time.
-        with reading_server(flutter=True, separate_libraries=True, setup_data=fill) as (wp, _):
+        with reading_server(separate_libraries=True, setup_data=fill) as (wp, _):
             _, cookie = wp.request("auth/kavita", body={"key": "synthetic-reader"})
             key, value = cookie.split("=", 1)
             with engine.launch(executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),

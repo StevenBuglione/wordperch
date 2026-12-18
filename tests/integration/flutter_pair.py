@@ -7,7 +7,7 @@ from flutter_reader import accessible, button, click, focus_field, reading_serve
 
 
 def verify(browser):
-    with reading_server(flutter=True) as (wp, book):
+    with reading_server() as (wp, book):
         offer, _ = wp.request("pairings", body={"name": "Sample TV", "apiMajor": 2}, status=201)
         page = browser.new_page(viewport={"width": 402, "height": 874})
         page.set_default_timeout(9500)

@@ -12,7 +12,7 @@ SAVED = "JSON.parse(localStorage.getItem('wordperch.saved.books'))?.[0]"
 
 def verify(browser, comic=False):
     fixture = {"publication": FIXTURES / "comics/sky-harbor-1.cbz"} if comic else {}
-    with reading_server(flutter=True, **fixture) as (wp, book):
+    with reading_server(**fixture) as (wp, book):
         errors = []
         page = open_reader(browser, wp.origin, 402, 874, errors)
         try:

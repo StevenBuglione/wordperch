@@ -11,7 +11,7 @@ from flutter_reader import accessible, button
 
 
 def verify(engine):
-    with reading_server(flutter=True) as (wp, book), engine.launch() as browser:
+    with reading_server() as (wp, book), engine.launch() as browser:
         _, session = wp.request("auth/kavita", body={"key": "synthetic-reader"})
 
         def get(path):

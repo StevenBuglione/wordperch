@@ -1054,7 +1054,7 @@ def wait_for_server(wp, process):
 
 
 @contextmanager
-def fixture_server(*, compare=False, flutter=True):
+def fixture_server(*, compare=False):
     """Create disposable books and a packaged server environment. The caller owns the server process.
 
     The server is the one WORDPERCH_TEST_SERVER names (server_kind); `wp.kind` says which runs. Every server serves

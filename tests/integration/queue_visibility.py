@@ -112,8 +112,6 @@ def check_interruption(browser):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--iterations", type=int, default=1500, help="increments per tab and mode")
-    # Accepted for existing callers: the Flutter reader is the only web reader.
-    parser.add_argument("--flutter", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--engine", choices=("chromium", "webkit", "firefox"), default="chromium")
     args = parser.parse_args()
     if args.iterations <= 0:

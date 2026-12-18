@@ -144,8 +144,6 @@ def check_flutter(page, scripts, mode):
 if __name__ == "__main__":
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("--web", type=Path)
-    # Accepted for existing callers: the Flutter reader is the only web reader.
-    args.add_argument("--flutter", action="store_true", help=argparse.SUPPRESS)
     args.add_argument("--chromium", action="store_true")
     options = args.parse_args()
     web = (options.web or WEB).resolve()

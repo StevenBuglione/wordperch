@@ -111,7 +111,7 @@ class HouseholdTest(unittest.TestCase):
                 create table reader_note(id, body);
                 insert into reader_note values(1, 'original');
             """)
-        # Build 200 is a release from before the generic launcher (as the household's Kotlin-era ones are), running
+        # Build 200 is a release from before the generic launcher (as the household's releases up to 227 are), running
         # with the launcher installed for it; 201 and later carry their server in the Nix store and the generic one.
         (self.root / "legacy-start").write_text(LEGACY_LAUNCHER)
         (self.root / "legacy-start").chmod(0o700)
@@ -790,9 +790,9 @@ print({str(store)!r})
 
     def test_browser_checks_run_the_build_and_its_server_in_both_browsers_and_stop_at_the_first_failure(self):
         ordered = [
-            ("browser_startup", "--flutter", "--chromium"),
-            ("browser_startup", "--flutter"),
-            ("note_suggestions", "--flutter"),
+            ("browser_startup", "--chromium"),
+            ("browser_startup",),
+            ("note_suggestions",),
             ("flutter_suggestion_retry",),
             ("flutter_citation",),
             ("flutter_evidence",),
@@ -1004,7 +1004,7 @@ print({str(store)!r})
                 ns["build_server"].assert_called_once_with(self.root, 203)
                 self.assertEqual([("tools/dev/flutter-reader",), ("tools/dev/flutter-native", "tv-household"),
                                   ("python3", "-I", "tests/integration/database_backup.py"),
-                                  ("tools/verify", "household", "--flutter")], args[-4:])
+                                  ("tools/verify", "household")], args[-4:])
                 for call in run.call_args_list[-4:-2]:
                     self.assertEqual("203", call.kwargs["env"]["WORDPERCH_BUILD_NUMBER"])
                 # The packaged checks run this build's server.
@@ -1368,13 +1368,7 @@ print({str(store)!r})
         def check(build, env, providers):
             calls.append(("check", providers))
             return {"ready": True, "providers": {p: {"ready": True} for p in providers}}
-        said = []
         with patch.dict(self.h["refresh_ai"].__globals__, check_ai=check, service=calls.append, ready=lambda: None):
-            # A build from before the Rust server keeps the providers it started with.
-            self.h["refresh_ai"](200, said.append)
-            self.assertEqual([], calls)
-            self.assertFalse((self.root / "agents/200.env").exists())
-            self.assertIn("apply from the next build", said[0])
             self.h["select"](self.h["release"](201))
             for _ in range(2):
                 self.h["refresh_ai"](201, lambda _: None)

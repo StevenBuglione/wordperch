@@ -83,7 +83,7 @@ def distribution(numbers):
 
 
 def run(browser, repeats):
-    with reading_server(flutter=True) as (wp, _):
+    with reading_server() as (wp, _):
         verify_assets(wp.origin)
         _, cookie = wp.request("auth/kavita", body={"key": "synthetic-reader"})
         name, value = cookie.split("=", 1)

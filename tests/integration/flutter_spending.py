@@ -9,7 +9,7 @@ def verify(engine, width, height):
     consent = "/api/v2/me/ai/openrouter/consent"
     prefs = "/api/v2/me/intelligence"
     allowed = {("PUT", consent), ("DELETE", consent)}
-    with reading_server(flutter=True) as (wp, _), engine.launch() as browser:
+    with reading_server() as (wp, _), engine.launch() as browser:
         page = open_reader(browser, wp.origin, width, height, errors, allowed_ai_writes=allowed,
                            service_workers="block")
         # No provider is active. Supply just the roster entry, with no key.

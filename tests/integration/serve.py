@@ -635,7 +635,7 @@ def main():
     # their start-up times compare.
     os.environ["WORDPERCH_TEST_SERVER"] = "rust"
     # The other reader's libraries don't hold the book, so the reader can lend it to them.
-    with reading_server(flutter=True, owner=True, separate_libraries=True, catalog=True) as (wp, book, _):
+    with reading_server(owner=True, separate_libraries=True, catalog=True) as (wp, book, _):
         tmp, env, kavita = wp.state, dict(wp.env), wp.env["WORDPERCH_KAVITA_URL"]
         # The server's VAPID key, made once here so every copy pushes with the same one.
         wp.request("me/push/config", session=wp.reader_session)

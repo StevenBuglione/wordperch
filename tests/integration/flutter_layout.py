@@ -8,7 +8,7 @@ from flutter_reader import click, open_reader, reading_server
 
 def verify(engine):
     errors = []
-    with reading_server(flutter=True) as (wp, _), engine.launch() as browser:
+    with reading_server() as (wp, _), engine.launch() as browser:
         page = open_reader(browser, wp.origin, 1194, 834, errors)
         try:
             passages = page.get_by_text(re.compile("The lantern by the quay"))

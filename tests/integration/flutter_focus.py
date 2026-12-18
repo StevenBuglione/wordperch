@@ -30,7 +30,7 @@ def numbered_chapters(folder):
 def verify(engine):
     errors, completions = [], []
     with TemporaryDirectory() as tmp, reading_server(
-            flutter=True, publication=numbered_chapters(tmp)) as (wp, _), engine.launch() as browser:
+            publication=numbered_chapters(tmp)) as (wp, _), engine.launch() as browser:
         page = open_reader(browser, wp.origin, 402, 874, errors)
         try:
             def record(request):

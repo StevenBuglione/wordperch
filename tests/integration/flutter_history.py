@@ -6,7 +6,7 @@ from flutter_reader import accessible, button, click, reading_server
 
 
 def verify(browser, width, height):
-    with reading_server(flutter=True) as (wp, book):
+    with reading_server() as (wp, book):
         page = browser.new_page(viewport=dict(width=width, height=height))
         page.set_default_timeout(9000)
         errors = []

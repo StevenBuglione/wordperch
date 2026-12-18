@@ -5,7 +5,7 @@ from flutter_reader import button, click, focus_field, open_reader, reading_serv
 
 def verify(engine, width, height):
     errors = []
-    with reading_server(flutter=True) as (wp, book), engine.launch() as browser:
+    with reading_server() as (wp, book), engine.launch() as browser:
         page = open_reader(browser, wp.origin, width, height, errors)
         field = page.get_by_role("textbox").last
         try:

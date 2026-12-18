@@ -83,7 +83,7 @@ def inspect_focus(page, folder, preset, width, height, phone, *, enter, play):
 
 def inspect(browser, folder, *, phone, details, library, reader, search, notebook, focus):
     errors = []
-    with reading_server(flutter=True) as (wp, book):
+    with reading_server() as (wp, book):
         _, session = wp.request("auth/kavita", body={"key": "synthetic-reader"})
         name, value = session.split("=", 1)
         sizes = [(name, size) for name, size in SIZES.items()

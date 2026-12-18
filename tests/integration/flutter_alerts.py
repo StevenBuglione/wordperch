@@ -38,7 +38,7 @@ DEVICE = """() => {
 
 def verify(engine, width, height):
     errors, calls = [], []
-    with reading_server(flutter=True) as (wp, _), engine.launch() as browser:
+    with reading_server() as (wp, _), engine.launch() as browser:
         page = open_reader(browser, wp.origin, width, height, errors, service_workers="block")
 
         def push(route):

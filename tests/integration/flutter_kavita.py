@@ -28,7 +28,7 @@ def sample():
                if not k.startswith("WORDPERCH_") or k in ("WORDPERCH_TEST_SERVER", "WORDPERCH_RUST_SERVER")}
         env.update(WORDPERCH_DEV_STATE=folder, WORDPERCH_DEV_PORT=str(port),
                    WORDPERCH_TEST="1", WORDPERCH_TEST_HOME=str(sealed_tests.HOME))
-        command = [sys.executable, "-I", "tools/dev/stack.py", "--flutter"]
+        command = [sys.executable, "-I", "tools/dev/stack.py"]
         with subprocess.Popen(command, cwd=ROOT, env=env, stdout=subprocess.DEVNULL) as proc:
             try:
                 deadline = time.monotonic() + 160

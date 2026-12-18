@@ -8,7 +8,7 @@ from flutter_reader import accessible, button, click, open_reader, reading_serve
 
 def verify(engine, width, height):
     errors = []
-    with reading_server(flutter=True, separate_libraries=True) as (wp, book), engine.launch() as browser:
+    with reading_server(separate_libraries=True) as (wp, book), engine.launch() as browser:
         _, other = wp.request("auth/kavita", body={"key": "synthetic-other"})
         page = open_reader(browser, wp.origin, width, height, errors)
         try:

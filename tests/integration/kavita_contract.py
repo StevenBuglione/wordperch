@@ -1,5 +1,5 @@
 """Test a new, disposable stock Kavita container through its public HTTP API."""
-from argparse import SUPPRESS, ArgumentParser
+from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from contextlib import closing, contextmanager
@@ -924,8 +924,6 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--wordperch", action="store_true",
                         help="also verify the built WordPerch server WORDPERCH_TEST_SERVER names (rust by default)")
-    # Accepted for existing callers (tools/verify): the Flutter reader is the only web reader.
-    parser.add_argument("--flutter", action="store_true", help=SUPPRESS)
     parser.add_argument("--subpath", action="store_true", help="verify stock Kavita's native BaseUrl setting")
     parser.add_argument("--same-origin-replacement", action="store_true", help="repoint a stable URL to a separate stock server")
     parser.add_argument("--private-ca", action="store_true", help="verify a private CA over HTTPS to a stock upstream")

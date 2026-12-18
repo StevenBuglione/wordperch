@@ -10,10 +10,11 @@ from uuid import uuid4
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from flutter_reader import accessible
 from intelligence_demo import STORY, brightness, fixture_server, stop, synthetic_reading, wait_for_server
 
 
-def check(browser, wp, reader, book, phone, screens, *, flutter):
+def check(browser, wp, reader, book, phone, screens):
     label = browser.browser_type.name + ("-phone" if phone else "-tablet")
     entries = set()
     for body in ("", "A promise at dusk.", "Mara left the key.\n\n#explanation", "Jory waited.\n\n#recap"):
@@ -40,43 +41,36 @@ def check(browser, wp, reader, book, phone, screens, *, flutter):
             if request.method == "GET":
                 return
             # Home reads quiz progress through the exact, read-only study request.
-            if (flutter and request.method == "POST" and request.url == f"{wp.origin}/api/v2/books/{book}/study"
+            if (request.method == "POST" and request.url == f"{wp.origin}/api/v2/books/{book}/study"
                     and (request.post_data_json or {}).get("mode") == "progress"):
                 return
             writes.append(request.url)
 
         page.on("request", record)
         page.goto(wp.origin + "/reader/#/notebook")
-        if flutter:
-            from flutter_reader import accessible
-            accessible(page)
-            row = page.get_by_role("button", name="1 suggested change", exact=True)
-        else:
-            row = page.get_by_role("button").filter(has_text="1 suggested change")
+        accessible(page)
+        row = page.get_by_role("button", name="1 suggested change", exact=True)
         row.wait_for()
         page.wait_for_timeout(450)
         row.tap(force=True)
         skip = page.get_by_role("button", name="Skip", exact=True)
         skip.wait_for()
-        if flutter:
-            tree = page.locator("body").aria_snapshot()
-            for caption in ("Merge two notes", "Before", "And", "After, one note", "A promise at dusk."):
-                assert caption in tree, (caption, tree[-1500:])
-            assert tree.count(STORY) >= 3, tree[-1600:]
-            skip.scroll_into_view_if_needed()
+        tree = page.locator("body").aria_snapshot()
+        for caption in ("Merge two notes", "Before", "And", "After, one note", "A promise at dusk."):
+            assert caption in tree, (caption, tree[-1500:])
+        assert tree.count(STORY) >= 3, tree[-1600:]
+        skip.scroll_into_view_if_needed()
         page.wait_for_timeout(900)
         if screens:
             page.screenshot(path=screens / (label + "-proposal.png"))
         box = page.get_by_role("button", name="Accept", exact=True).bounding_box()
-        if flutter:
-            assert box and 0 <= box["y"] <= size["height"] - box["height"] + 1, box
+        assert box and 0 <= box["y"] <= size["height"] - box["height"] + 1, box
         assert box and brightness(page, box) > .4, label + " did not paint the merge preview"
         with page.expect_response("**/api/v2/notes/suggestions/*/skip") as reply:
             skip.tap(force=True)
         assert reply.value.ok
         # Flutter also sends a duplicate to the screen reader's live region.
-        surface = page.locator("flt-semantics") if flutter else page
-        surface.get_by_text("Nothing to suggest right now.", exact=True).wait_for()
+        page.locator("flt-semantics").get_by_text("Nothing to suggest right now.", exact=True).wait_for()
         page.wait_for_timeout(900)
         if screens:
             page.screenshot(path=screens / (label + "-skipped.png"))
@@ -88,8 +82,8 @@ def check(browser, wp, reader, book, phone, screens, *, flutter):
     print(label, browser.version, "passed with unchanged notes and usage")
 
 
-def run(browser, phone, screens, *, flutter):
-    with fixture_server(compare=True, flutter=flutter) as (tmp, books, server, _, env, wp):
+def run(browser, phone, screens):
+    with fixture_server(compare=True) as (tmp, books, server, _, env, wp):
         def admin(action):
             return subprocess.check_output([server, "admin", action], env=env, stderr=subprocess.DEVNULL, text=True).strip()
 
@@ -102,7 +96,7 @@ def run(browser, phone, screens, *, flutter):
             _, reader = wp.request("auth/kavita", body={"key": "synthetic-reader"})
             book = synthetic_reading(tmp / "db", open_book=lambda b: wp.request(
                 f"books/{b}/prepare", method="POST", session=reader)[0])
-            check(browser, wp, reader, book, phone, screens, flutter=flutter)
+            check(browser, wp, reader, book, phone, screens)
         finally:
             stop(process)
 
@@ -112,7 +106,6 @@ if __name__ == "__main__":
         raise RuntimeError("This check requires Python assertions")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screens", type=Path)
-    parser.add_argument("--flutter", action="store_true")
     args = parser.parse_args()
     if args.screens:
         args.screens.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -122,4 +115,4 @@ if __name__ == "__main__":
         for engine, options in ((play.webkit, {}), (play.chromium, chrome)):
             with engine.launch(**options) as browser:
                 for phone in (False, True):
-                    run(browser, phone, args.screens, flutter=args.flutter)
+                    run(browser, phone, args.screens)

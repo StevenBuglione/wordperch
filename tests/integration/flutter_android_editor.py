@@ -168,7 +168,7 @@ class Editor(Device):
 
 
 def run(form):
-    with TemporaryDirectory() as tmp, reading_server(flutter=True) as (wp, book):
+    with TemporaryDirectory() as tmp, reading_server() as (wp, book):
         apk = NATIVE / "emulator/reader.apk"
         with emulator_app(Path(tmp), tv=False, tablet=form == "tablet", apk=apk) as adb:
             device = Editor(adb, wp, book, form)

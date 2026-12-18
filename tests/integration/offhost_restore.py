@@ -822,10 +822,7 @@ def main():
     r = sub.add_parser("rehearse", help="Build the source here, restore on another host, then clean up")
     r.add_argument("--host", required=True, help="Machine name in the private inventory")
     r.add_argument("--keep", action="store_true", help="Leave the target directory in place for inspection")
-    local = sub.add_parser("local", help="Restore into a new temporary folder without contacting a second host")
-    for action in (r, local):
-        # Accepted for existing callers: the Flutter reader is the only web reader.
-        action.add_argument("--flutter", action="store_true", help=argparse.SUPPRESS)
+    sub.add_parser("local", help="Restore into a new temporary folder without contacting a second host")
     t = sub.add_parser("target", help="Restore a copied recovery set (runs on the target host)")
     t.add_argument("bundle", type=Path)
     t.add_argument("work", type=Path)

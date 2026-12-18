@@ -42,7 +42,7 @@ SYNTHETIC = """() => {
 
 def verify(engine, width, height):
     errors, wires, commands, pcm = [], [], [], []
-    with reading_server(flutter=True) as (wp, book), engine.launch() as browser:
+    with reading_server() as (wp, book), engine.launch() as browser:
         def wire(socket):
             wires.append(socket)
 

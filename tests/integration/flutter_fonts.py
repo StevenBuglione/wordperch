@@ -11,7 +11,7 @@ FONT = Path(__file__).resolve().parents[2] / "apps/flutter/assets/inter.ttf"
 
 def verify(engine, width, height):
     errors = []
-    with reading_server(flutter=True) as (wp, _), engine.launch() as browser:
+    with reading_server() as (wp, _), engine.launch() as browser:
         page = open_reader(browser, wp.origin, width, height, errors)
 
         def settings():

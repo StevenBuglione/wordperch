@@ -65,7 +65,7 @@ def open_reader(browser, origin, width, height, errors, *, allowed_ai_writes=(),
 
 def verify():
     errors = []
-    with reading_server(flutter=True) as (wp, _), sync_playwright() as pw, ExitStack() as stack:
+    with reading_server() as (wp, _), sync_playwright() as pw, ExitStack() as stack:
         chromium = pw.chromium.launch()
         stack.callback(chromium.close)
         webkit = pw.webkit.launch()
