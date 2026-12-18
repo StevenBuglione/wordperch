@@ -7,5 +7,6 @@ resolver = "3"
 platforms = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
 [traversal-excludes]
 # The testkit's MCP client (rmcp's client and its HTTP transport, #268) stays out of the shared feature set, so the
-# server's crates never build rmcp's client; only test builds of the testkit do.
-workspace-members = ["xtask", "wordperch-testkit"]
+# server's crates never build rmcp's client; only test builds of the testkit do. The plugin host's wasmtime (#269) brings
+# wasmparser, wasm-encoder, cranelift and pulley with their own features; left out, no other crate builds them.
+workspace-members = ["xtask", "wordperch-testkit", "wordperch-plugins"]

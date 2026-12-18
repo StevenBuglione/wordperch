@@ -23,7 +23,6 @@ const CONFINED: &[(&str, &[&str])] = &[
     ("axum-extra", &["wordperch-http", "wordperch-server"]),
     ("tower-http", &["wordperch-http", "wordperch-server"]),
     ("wasmtime", &["wordperch-plugins"]),
-    ("wasmtime-wasi", &["wordperch-plugins"]),
     ("bollard", &["wordperch-agents", "wordperch-testkit"]),
     // Native format libraries run only in the helper process the server starts for one job (M6, #266).
     ("pdfium-render", &["wordperch-content-helper"]),

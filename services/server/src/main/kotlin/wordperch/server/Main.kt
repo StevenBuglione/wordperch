@@ -248,15 +248,9 @@ private fun run(args: Array<String>) {
     val localModels = listOfNotNull(localProvider) + extraPins.map { (name, pin) ->
         LocalReadingProvider(URI(env["WORDPERCH_LOCAL_OLLAMA_ORIGIN"] ?: "http://127.0.0.1:11434"), name, pin, primary = false)
     }
-    val plugins = PluginHost(
-        Path(env["WORDPERCH_PLUGINS_DIR"] ?: state.resolve("plugins").toString()).toAbsolutePath().normalize(),
-        SqlitePluginStateStore(store),
-        log = { System.err.println(it) },
-    )
-    plugins.reconcile()
-    plugins.watch()
-    val pluginProviders = PluginProviderSource(plugins)
-    val registry = ProviderRegistry(localModels, pluginProviders::providers,
+    val plugins = pluginHost(env, state, store, KotlinRunners.off)
+    val pluginProviders = plugins?.let(::PluginProviderSource)
+    val registry = ProviderRegistry(localModels, { pluginProviders?.providers().orEmpty() },
         wordperch.server.providers.ModelReviews.load(env["WORDPERCH_MODEL_REVIEWS"]))
     // Push: devices are told about Inbox news while WordPerch is closed. The relay, for iPhone and iPad, is the owner's
     // own opt-in service holding their Apple push key; without it those devices check in the background instead.
@@ -344,6 +338,22 @@ private fun run(args: Array<String>) {
  */
 internal fun openRouterBase(env: Map<String, String>): java.net.URI? =
     env["WORDPERCH_OPENROUTER_BASE"]?.trim()?.takeIf(String::isNotEmpty)?.let { java.net.URI(it.removeSuffix("/")) }
+
+/**
+ * The running JAR plugins from `WORDPERCH_PLUGINS_DIR` (or `<state>/plugins`), reconciled and watched, or null with
+ * `plugins` off (#269): the front door's WebAssembly host runs every plugin then, and this process touches no plugin file.
+ */
+internal fun pluginHost(env: Map<String, String>, state: java.nio.file.Path, store: Store, off: Set<KotlinRunner>): PluginHost? {
+    if (!KotlinRunners.runsPlugins(off)) return null
+    val plugins = PluginHost(
+        Path(env["WORDPERCH_PLUGINS_DIR"] ?: state.resolve("plugins").toString()).toAbsolutePath().normalize(),
+        SqlitePluginStateStore(store),
+        log = { System.err.println(it) },
+    )
+    plugins.reconcile()
+    plugins.watch()
+    return plugins
+}
 
 /**
  * The agent runtime every agent program shares: the engine, the readers' volume key, the helper image, each program's

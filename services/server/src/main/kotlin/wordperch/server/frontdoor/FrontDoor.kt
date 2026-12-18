@@ -82,6 +82,12 @@ internal enum class KotlinRunner(val id: String) {
      * `*_unavailable` code. The front door sets it once it runs Intelligence itself (S9); until then it never does.
      */
     INTELLIGENCE_RUNS("intelligence-runs"),
+    /**
+     * The plugin host (#269, M9, S29): this process builds no plugin host, so it loads, watches and runs no plugin, serves
+     * no plugin route, lists no plugin assistant and delivers to no plugin hook. The front door's WebAssembly host runs
+     * them. It needs `automations` too, or this process's round would mark every hook "The plugin isn't running."
+     */
+    PLUGINS("plugins"),
 }
 
 /** Which [KotlinRunner]s this process leaves to the front door. */
@@ -98,8 +104,21 @@ internal object KotlinRunners {
         }
     }
 
+    /**
+     * The runners a comma-separated [value] names, checked as a whole: `plugins` without `automations` refuses to start,
+     * since this process's delivery round would then find no plugin for any hook (#269).
+     */
+    fun resolve(value: String?): Set<KotlinRunner> = parse(value).also { off ->
+        require(KotlinRunner.PLUGINS !in off || KotlinRunner.AUTOMATIONS in off) {
+            "$VARIABLE names plugins without automations; the front door runs plugin hooks only with the whole round."
+        }
+    }
+
     /** The runners turned off in this process. */
-    val off: Set<KotlinRunner> by lazy { parse(System.getenv(VARIABLE)) }
+    val off: Set<KotlinRunner> by lazy { resolve(System.getenv(VARIABLE)) }
+
+    /** Whether this process builds its plugin host: not with `plugins` off (#269). */
+    fun runsPlugins(off: Set<KotlinRunner>): Boolean = KotlinRunner.PLUGINS !in off
 
     /** Whether this process runs [runner]: true unless `WORDPERCH_KOTLIN_OFF` names it. */
     fun runs(runner: KotlinRunner): Boolean = runner !in off
@@ -158,7 +177,7 @@ internal object InternalSecret {
 /** Checks every front door variable in [env], so a mistake stops the server before it starts. */
 internal fun checkFrontDoor(env: Map<String, String>) {
     BootId.resolve(env)
-    val off = KotlinRunners.parse(env[KotlinRunners.VARIABLE])
+    val off = KotlinRunners.resolve(env[KotlinRunners.VARIABLE])
     InternalSecret.resolve(env)
     RustPrepare.resolve(env, off)
 }

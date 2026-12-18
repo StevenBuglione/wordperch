@@ -109,7 +109,7 @@ class FrontDoorTest {
 
     @Test fun theServerRefusesToStartWithAMistakenFrontDoorVariable() {
         for ((variable, value) in listOf(BootId.VARIABLE to "short", KotlinRunners.VARIABLE to "jobs,catalogue-sync",
-                InternalSecret.VARIABLE to "too-short", KotlinRunners.VARIABLE to "originals")) {
+                InternalSecret.VARIABLE to "too-short", KotlinRunners.VARIABLE to "originals", KotlinRunners.VARIABLE to "plugins")) {
             val state = directory.newFolder()
             val (code, log) = child("wordperch.server.MainKt", mapOf(variable to value, "WORDPERCH_STATE_DIR" to state.toString(),
                 "WORDPERCH_ASSETS_DIR" to directory.newFolder().toString()))
@@ -295,10 +295,39 @@ class FrontDoorTest {
         assertEquals(KotlinRunner.entries.toSet(), KotlinRunners.parse(KotlinRunner.entries.joinToString(",") { it.id }))
         assertEquals(listOf("provider-sessions", "catalog-sync", "catalog-sync-runs", "jobs", "push", "automations", "home-editions",
             "ai-sweep", "device-code", "sign-in-wall", "originals", "pdf-pages-runs", "backup-runs", "automation-sends",
-            "intelligence-runs"),
+            "intelligence-runs", "plugins"),
             KotlinRunner.entries.map { it.id })
         val failure = assertFailsWith<IllegalArgumentException> { KotlinRunners.parse("push,pushes") }
         assertTrue(KotlinRunners.VARIABLE in failure.message.orEmpty() && "pushes" in failure.message.orEmpty())
+    }
+
+    /**
+     * `plugins` (#269) needs `automations`: with Kotlin's round still running, every plugin hook would be marked "The
+     * plugin isn't running." while the front door's host runs it.
+     */
+    @Test fun thePluginsSwitchNeedsTheWholeAutomationRound() {
+        val failure = assertFailsWith<IllegalArgumentException> { KotlinRunners.resolve("plugins,automation-sends") }
+        assertTrue(KotlinRunners.VARIABLE in failure.message.orEmpty() && "automations" in failure.message.orEmpty())
+        assertFailsWith<IllegalArgumentException> { wordperch.server.frontdoor.checkFrontDoor(mapOf(KotlinRunners.VARIABLE to "plugins")) }
+        assertEquals(setOf(KotlinRunner.PLUGINS, KotlinRunner.AUTOMATIONS), KotlinRunners.resolve("plugins, automations"))
+        assertEquals(setOf(KotlinRunner.AUTOMATIONS), KotlinRunners.resolve("automations"))
+    }
+
+    /** With `plugins` off no plugin host is built: the plugins folder is never created, read or watched. */
+    @Test fun withPluginsOffNoPluginHostIsBuilt() {
+        val root = directory.newFolder().toPath()
+        val store = Store(root.resolve("state"), root.resolve("assets"))
+        val folder = root.resolve("plugins")
+        val env = mapOf("WORDPERCH_PLUGINS_DIR" to folder.toString())
+        assertNull(pluginHost(env, root.resolve("state"), store, setOf(KotlinRunner.PLUGINS, KotlinRunner.AUTOMATIONS)))
+        assertFalse(java.nio.file.Files.exists(folder), "Nothing touches the plugins folder")
+        val host = assertNotNull(pluginHost(env, root.resolve("state"), store, setOf(KotlinRunner.AUTOMATIONS)))
+        try {
+            assertTrue(java.nio.file.Files.isDirectory(folder))
+            assertEquals(emptyList(), host.list())
+        } finally {
+            host.close()
+        }
     }
 
     @Test fun theServerStartsOnlyTheRunnersNotSwitchedOff() {

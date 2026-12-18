@@ -167,6 +167,8 @@ The cut-over (slice 9) moves S20, S21, S22, S24, S26 and S28 to the front door t
 
 **Move together:** the plugin host, `/api/v2/admin/plugins`, plugin routes and plugin reading providers (S29). Plugin storage is read from the database on every call.
 
+Kotlin's `plugins` switch (slice 0, #269) covers S29, the plugins' schedules and their hook deliveries. With it set, Kotlin builds no plugin host: it loads, watches and runs no plugin and touches no plugin file, serves no plugin route, lists no plugin assistant in its providers and delivers to no hook. Kotlin refuses to start with `plugins` but not `automations`, since its round would then mark every hook "The plugin isn't running." while the front door's host runs it. The front door doesn't set it yet; the cut-over sets both. The `plugins` scope of `POST /internal/invalidate` then does nothing.
+
 ## Checked, with no state to share
 
 These read the database on every use: reader sessions, owner sessions, paired TVs and pairing codes, API keys, agent tokens, reading-app passwords, reader permissions, group permissions, sign-in emails, the owner claim's attempt count, pending provider sign-ins, server settings, plugin storage, AI usage limits, and the study and metadata job claims.
@@ -215,6 +217,7 @@ These need no hook, but the Rust port must know about them:
      - `pdf-pages-runs`: drawing a PDF's pages ahead. The front door runs every `pdf_pages` job, and Kotlin queues none (S14).
      - `backup-runs`: running backups. The front door runs every `backup` job; Kotlin still queues, lists and controls them (S14).
      - `automation-sends`: automations' sends to webhooks, Readwise and Markdown folders. Kotlin's round sends only to plugin hooks until M9; the front door sends the rest (S16).
+     - `plugins`: the plugin host, its routes, its assistants and its hook deliveries (S29). Needs `automations` too, or Kotlin refuses to start.
 
    `PRAGMA data_version` doesn't replace the hooks: it is per connection, and Kotlin's own pooled connections change it too.
 2. **Turn a runner off in the same Preview build that starts it in Rust.** A loop must never run in both processes, even briefly.

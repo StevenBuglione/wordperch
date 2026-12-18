@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Rebuilds the plugin fixtures' components from their Rust sources (#269) with one pinned toolchain from nixpkgs, so
+# normal builds never need it: rustc 1.99.0 with the wasm32-unknown-unknown standard library, LLD 21 and wasm-tools
+# 1.262.0, fetched into the Nix store on first use and installed nowhere else.
+#
+#   plugins/fixtures/build            rebuild every fixture and SHA256SUMS
+#   plugins/fixtures/build --check    rebuild into a temporary folder and fail if any byte differs from what is committed
+#
+# Each fixture is a wit-bindgen core module made into a component by `wasm-tools component new`, followed by one
+# top-level custom section, `wordperch-plugin`, holding the fixture's plugin.json (the package format of #269).
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+check=false
+[[ ${1:-} == --check ]] && check=true
+nixpkgs="github:NixOS/nixpkgs/1c89083e451e891152365b799595cf7790a43325?narHash=sha256-Y1CiZ4SoBUjLQyQM/pY%2BrS2dXD3CHLPstF0lmOc73D4%3D"
+out=$here
+$check && out=$(mktemp -d) && trap 'rm -rf "$out"' EXIT
+target="${TMPDIR:-/tmp}/wordperch-plugin-fixtures"
+nix shell "$nixpkgs#rustc" "$nixpkgs#cargo" "$nixpkgs#lld" "$nixpkgs#wasm-tools" -c bash -c '
+  set -euo pipefail
+  cd "$1/.."
+  # nixpkgs builds rustc without its own copy of LLD, so link with the wasm-ld from the lld package.
+  CARGO_TARGET_DIR="$2" CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER=wasm-ld \
+    cargo build --release --locked --target wasm32-unknown-unknown --workspace
+  for dir in "$1"/*/; do
+    name=$(basename "$dir")
+    [[ -f $dir/plugin.json ]] || continue
+    mkdir -p "$3/$name"
+    core="$2/wasm32-unknown-unknown/release/wordperch_fixture_${name//-/_}.wasm"
+    wasm-tools component new "$core" -o "$3/$name/$name.component"
+  done
+' _ "$here" "$target" "$out"
+for dir in "$here"/*/; do
+  name=$(basename "$dir")
+  [[ -f $dir/plugin.json ]] || continue
+  python3 -I "$here/section.py" "$out/$name/$name.component" "$dir/plugin.json" "$out/$name/$name.wasm"
+  rm "$out/$name/$name.component"
+done
+(cd "$out" && sha256sum -- */*.wasm) >"$out/SHA256SUMS"
+if $check; then
+  diff -u "$here/SHA256SUMS" "$out/SHA256SUMS"
+  echo "plugin fixtures: rebuilt bytes match SHA256SUMS"
+else
+  cat "$here/SHA256SUMS"
+fi

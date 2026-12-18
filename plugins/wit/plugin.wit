@@ -1,0 +1,265 @@
+// WordPerch plugin API 2.0 (#269): the contract between the server's plugin host (crates/wordperch-plugins, wasmtime)
+// and a plugin, a WebAssembly component built for wasm32-unknown-unknown with the wordperch-plugin SDK. This folder is
+// the source of truth: the host's and the SDK's bindings are generated from it, and nothing else defines the ABI.
+//
+// The rules the host applies around these functions (limits, which import each permission links, the manifest a
+// component carries in its `wordperch-plugin` custom section) are in the plugins (M9) section of
+// docs/v2.0/platform/rust-server.md. In short:
+//
+// - A component may import only `wordperch:plugin/*` interfaces of the `wordperch-plugin` world. No WASI.
+// - An import whose permission the owner did not grant is linked to a stub that traps, so the component still starts.
+// - Each (plugin, caller) pair gets its own instance: a reader (a display acts as its reader), the owner, or the plugin
+//   itself for calls with no caller (schedules, metadata lookups, hooks).
+// - Text that is JSON on the wire (endpoint bodies, view trees) stays JSON here. Everything else is typed.
+package wordperch:plugin@2.0.0;
+
+/// Records shared by the imports and the exports.
+interface types {
+    /// Who may call an endpoint or see a view. An owner may do anything a reader may.
+    enum access { reader, owner }
+
+    /// An endpoint's HTTP method.
+    enum method { get, post, put, delete }
+
+    /// Where a view appears. `settings` is the plugin's page in Settings → Plugins; `reader` is a row in the reader's
+    /// More menu that opens the view in a sheet.
+    enum view-slot { home, book-detail, settings, reader }
+
+    /// Who made a request: the owner, or a reader with their id.
+    record caller { role: access, reader-id: option<string> }
+
+    /// A book as a metadata source or a view sees it. Only plugins granted `library:read` see the title and authors.
+    record book-query { title: string, authors: list<string>, isbn: option<string>, language: option<string> }
+
+    /// A string-keyed multimap, such as a query string or response headers, in the order received.
+    type multimap = list<tuple<string, list<string>>>;
+    /// Header or path parameter pairs, in order.
+    type pairs = list<tuple<string, string>>;
+}
+
+// ---- What the host offers (imports) ----
+
+/// The plugin's log, shown to the owner. Messages are cut to 2000 characters. Always linked.
+interface log {
+    info: func(message: string);
+    warn: func(message: string);
+}
+
+/// The server's clock. Always linked.
+interface clock {
+    /// Seconds since 1970 UTC.
+    now-seconds: func() -> s64;
+}
+
+/// The values the owner entered for the settings the manifest declares. Always linked.
+interface settings {
+    get: func(key: string) -> option<string>;
+}
+
+/// A store kept across restarts and upgrades, shared by every caller of the plugin. Needs `storage`. Keys are 1 to 200
+/// characters and values at most 1,000,000; `put` refuses others with a reason.
+interface storage {
+    get: func(key: string) -> option<string>;
+    put: func(key: string, value: string) -> result<_, string>;
+    delete: func(key: string);
+    /// The keys that start with `prefix`, in order.
+    keys: func(prefix: string) -> list<string>;
+}
+
+/// The calling reader's own part of `storage`: the same rows under `reader/<reader id or owner>/`. Needs `storage`.
+/// Refused with a reason in an instance that has no caller.
+interface reader-storage {
+    get: func(key: string) -> result<option<string>, string>;
+    put: func(key: string, value: string) -> result<_, string>;
+    delete: func(key: string) -> result<_, string>;
+    keys: func(prefix: string) -> result<list<string>, string>;
+}
+
+/// Outbound HTTPS to the hosts named by `network:<host>` permissions only: no userinfo, no redirects, a 10 s connect
+/// and 30 s request limit, at most 1 MiB sent and 4 MiB received. `User-Agent: WordPerch-plugin/<id>`.
+interface http {
+    use types.{multimap, pairs};
+
+    record http-result { status: u16, body: string, headers: multimap }
+
+    variant http-error {
+        /// The host's rules refused the request before it was sent: not https, an ungranted host, too large.
+        refused(string),
+        /// The request was sent and failed: the host is unreachable, the answer was too large or not text.
+        failed(string),
+        /// No answer within the time limit.
+        timeout,
+    }
+
+    get: func(url: string, headers: pairs) -> result<http-result, http-error>;
+    post: func(url: string, body: string, content-type: string, headers: pairs) -> result<http-result, http-error>;
+}
+
+/// Books in the server's library, as far as `library:read` allows.
+interface library {
+    record book-facts { id: string, title: string, authors: list<string> }
+
+    /// The book with this id, or none when there is no such book.
+    book: func(id: string) -> option<book-facts>;
+}
+
+/// Only for the server's own test fixtures: the host links it in its tests and refuses it in every other component.
+interface testing {
+    /// Blocks the calling instance for `millis` milliseconds, as a plugin waiting on something slow would.
+    sleep: func(millis: u32);
+}
+
+// ---- What a plugin offers (exports) ----
+
+/// Starting and stopping. `start` lists everything the plugin contributes, and the host checks it as a whole: ids,
+/// paths, actions, the events each hook takes and the permissions each needs. Nothing runs until it passes.
+interface plugin {
+    use types.{access, method, view-slot};
+
+    record endpoint { method: method, path: string, access: access }
+    record view { id: string, slot: view-slot, access: access, actions: list<string> }
+    record hook { id: string, label: string, events: list<string> }
+    record metadata-source { id: string, label: string }
+    enum destination { local, remote }
+    record reading-assistant { id: string, model: string, destination: destination }
+    record schedule { name: string, every-seconds: u32 }
+
+    record contributions {
+        endpoints: list<endpoint>,
+        views: list<view>,
+        hooks: list<hook>,
+        metadata-sources: list<metadata-source>,
+        reading-assistants: list<reading-assistant>,
+        schedules: list<schedule>,
+    }
+
+    /// Called once per instance before anything else. An error leaves the plugin failed with "Could not start: <error>".
+    start: func() -> result<contributions, string>;
+    /// Called before the host drops the instance, when it can.
+    stop: func();
+}
+
+/// HTTP endpoints served at `/api/v2/plugins/<plugin id>/api/<path>`.
+interface endpoints {
+    use types.{caller, method, multimap, pairs};
+
+    record request {
+        method: method,
+        /// The declared path that matched, such as `hello/{name}`, which names the endpoint.
+        path: string,
+        caller: caller,
+        path-parameters: pairs,
+        query: multimap,
+        /// The JSON body of a POST or PUT.
+        body: option<string>,
+    }
+
+    /// `status` outside 200 to 599 is sent as 200. `body` is JSON.
+    record response { status: u16, body: option<string> }
+
+    /// An error is sent to the caller as 502 `plugin_failed`.
+    handle: func(request: request) -> result<response, string>;
+}
+
+/// Declarative views in the host's slots. A view's tree is ViewNode JSON (tools/plugin-kit/view.schema.json), which the
+/// host checks before any client sees it.
+interface views {
+    use types.{caller, book-query};
+
+    /// `book` is set for `book-detail` and `reader` views, its title only with `library:read`. `href` is the chapter
+    /// open in the reader, for `reader` views.
+    record view-request { caller: caller, book: option<book-query>, book-id: option<string>, href: option<string> }
+
+    /// A reader's use of an interactive part: a toggle's new state in `on`, a choice's picked value in `value`.
+    record view-action { action: string, request: view-request, on: option<bool>, value: option<string> }
+
+    /// The view's tree, or none to show nothing for this request.
+    render: func(view: string, request: view-request) -> result<option<string>, string>;
+    /// Runs one of the view's declared actions and returns its tree as it is now.
+    act: func(view: string, action: view-action) -> result<option<string>, string>;
+}
+
+/// Automations readers turn on for themselves. Each event a hook takes needs its `events:<kind>` permission.
+interface hooks {
+    record event-book { id: string, title: string, authors: list<string> }
+    record event-chapter { href: string, number: option<s32> }
+    record event-highlight { id: string, quote: string, note: string, href: string, chapter: option<s32> }
+    record event-quiz { correct: s32, total: s32 }
+
+    /// Something a reader did. The same `id` can arrive again: a hook ignores an id it has already handled.
+    record reader-event {
+        id: string,
+        kind: string,
+        at: s64,
+        book: event-book,
+        chapter: option<event-chapter>,
+        highlight: option<event-highlight>,
+        quiz: option<event-quiz>,
+        text-withheld: bool,
+    }
+
+    /// Why a hook could not deliver an event. `message` is shown to the reader, so it never carries their text.
+    record hook-failure { message: string, retry: bool, retry-after-seconds: option<s64> }
+
+    deliver: func(hook: string, event: reader-event) -> result<_, hook-failure>;
+}
+
+/// Book details from an outside catalog. Needs `library:read`.
+interface metadata {
+    use types.{book-query};
+
+    record metadata-candidate {
+        reference: string,
+        title: option<string>,
+        authors: list<string>,
+        description: option<string>,
+        first-published-year: option<s32>,
+        subjects: list<string>,
+        isbn13: option<string>,
+        page-count: option<s32>,
+        link: option<string>,
+    }
+
+    lookup: func(source: string, query: book-query) -> result<list<metadata-candidate>, string>;
+}
+
+/// Study questions and chapter summaries. Needs `text:read`. The host checks every quote against the passage.
+interface assistants {
+    record passage { href: string, text: string }
+    record question { question: string, quote: string }
+    record summary { summary: string, quote: string }
+
+    ready: func(assistant: string) -> bool;
+    study-question: func(assistant: string, passage: passage) -> result<question, string>;
+    chapter-summary: func(assistant: string, passage: passage, language: string) -> result<summary, string>;
+}
+
+/// Work the plugin asked to run every few seconds in `start`.
+interface schedules {
+    tick: func(name: string) -> result<_, string>;
+}
+
+/// A WordPerch plugin. Every export is required; the SDK supplies empty ones for what a plugin doesn't contribute.
+world wordperch-plugin {
+    import log;
+    import clock;
+    import settings;
+    import storage;
+    import reader-storage;
+    import http;
+    import library;
+
+    export plugin;
+    export endpoints;
+    export views;
+    export hooks;
+    export metadata;
+    export assistants;
+    export schedules;
+}
+
+/// The server's own test fixtures: a plugin that may also import `testing`.
+world fixture {
+    include wordperch-plugin;
+    import testing;
+}

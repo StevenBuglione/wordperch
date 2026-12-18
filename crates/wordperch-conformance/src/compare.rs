@@ -18,6 +18,10 @@
 //! - a comic's drawn pages ([`comic_page`]): both servers draw the same picture at the same size, but Java's JPEG
 //!   writer and the content helper's give different bytes. Only a drawn page's bytes are masked, and only in the
 //!   comic scenarios (`suite::prepare::COMIC`); its status, tag and every other header are compared.
+//! - a plugin's package ([`plugin_package`], #269): Kotlin installs a fixture's JAR and the front door its WebAssembly
+//!   twin, so a plugin's `file` and `sha256`, the plugin API version (`api`, `pluginApi` and the "this server has 1.13."
+//!   of a refusal) and Kotlin's class-loader leak list (`retainedAfterUnload`) are masked, only in the plugin scenarios
+//!   (`suite::plugins::PLUGIN`). Everything else, statuses, codes, texts and rows included, is compared.
 //! - a backup that may still wait or already run ([`open_backup`]): the list an owner's request replies with is read
 //!   while the runner wakes, in either process. Only a `queued` or `running` backup's state, progress, estimate and
 //!   actions are masked, and only in the backup scenarios (`suite::jobs::BACKUP`); once it ends, all is compared.
@@ -535,10 +539,12 @@ fn scenario_exchanges(
     let pdf = scenario.starts_with(crate::suite::prepare::PDF);
     let comic = scenario.starts_with(crate::suite::prepare::COMIC);
     let backup = scenario.starts_with(crate::suite::jobs::BACKUP);
-    let masked = |e: &&Exchange| match (pdf, comic, backup) {
+    let plugin = scenario.starts_with(crate::suite::plugins::PLUGIN);
+    let masked = |e: &&Exchange| match (pdf, comic, backup, plugin) {
         (true, ..) => pdf_text(e),
-        (_, true, _) => comic_page(e),
-        (.., true) => open_backup(e),
+        (_, true, ..) => comic_page(e),
+        (_, _, true, _) => open_backup(e),
+        (.., true) => plugin_package(e),
         _ => (*e).clone(),
     };
     let (a, b): (Vec<Exchange>, Vec<Exchange>) = (a.iter().map(masked).collect(), b.iter().map(masked).collect());
@@ -628,6 +634,47 @@ pub fn pdf_text(exchange: &Exchange) -> Exchange {
         mask_pdf(body, words);
     }
     out
+}
+
+/// A reply of a plugin scenario with what a JAR and its WebAssembly twin legitimately change masked (see the module).
+pub fn plugin_package(exchange: &Exchange) -> Exchange {
+    let mut out = exchange.clone();
+    if let Some(body) = &mut out.body {
+        mask_plugin(body);
+    }
+    out
+}
+
+fn mask_plugin(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            // A plugin as Admin lists it (`PluginInfo`): its package's file name and digest.
+            let info = ["id", "status", "file"].iter().all(|k| map.contains_key(*k));
+            for (key, item) in map.iter_mut() {
+                let package = info && matches!(key.as_str(), "file" | "sha256") && !item.is_null();
+                if package || matches!(key.as_str(), "api" | "pluginApi" | "retainedAfterUnload") {
+                    *item = Value::String(format!("<{key}>"));
+                } else {
+                    mask_plugin(item);
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(mask_plugin),
+        Value::String(text) => {
+            // `plugin_api_mismatch`: "...; this server has 1.13." on Kotlin, "...; this server has 2.0." on Rust.
+            if let Some(at) = text.find("this server has ") {
+                let start = at + "this server has ".len();
+                let end = text[start..]
+                    .find(|c: char| !c.is_ascii_digit() && c != '.')
+                    .map_or(text.len(), |n| start + n);
+                let version = text[start..end].trim_end_matches('.');
+                if !version.is_empty() {
+                    text.replace_range(start..start + version.len(), "<api>");
+                }
+            }
+        }
+        _ => {}
+    }
 }
 
 /// A list of jobs with each backup that waits or runs masked (see the module).
@@ -751,6 +798,44 @@ mod tests {
 
     fn norm(value: &Value) -> Value {
         normalize(value, None, &mut ids())
+    }
+
+    #[test]
+    fn a_plugins_package_and_api_version_are_masked_and_nothing_else() {
+        let exchange = |file: &str, sha: &str, api: &str| Exchange {
+            body: Some(json!({
+                "plugins": [{"id": "fixture.greeter", "status": "ACTIVE", "file": file, "sha256": sha, "problem": null,
+                    "granted": ["storage"]}],
+                "retainedAfterUnload": if api == "1.13" { json!(["fixture.greeter 1.0.0"]) } else { json!([]) },
+                "detail": format!("Made for plugin API 1.0 and later; this server has {api}."),
+                "listing": {"pluginApi": {"min": api}, "sha256": "cc"},
+            })),
+            scenario: "a plugin".into(),
+            method: "GET".into(),
+            target: "/api/v2/admin/plugins".into(),
+            operation: None,
+            status: 200,
+            headers: Vec::new(),
+            raw: None,
+            problems: Vec::new(),
+        };
+        let kotlin = plugin_package(&exchange("greeter-v1.jar", "aa", "1.13"));
+        let rust = plugin_package(&exchange("fixture.greeter.wasm", "bb", "2.0"));
+        assert_eq!(kotlin.body, rust.body);
+        let body = kotlin.body.expect("a body");
+        assert_eq!(body["plugins"][0]["file"], "<file>");
+        assert_eq!(
+            body["detail"],
+            "Made for plugin API 1.0 and later; this server has <api>."
+        );
+        // Only a plugin's own digest is masked: a digest elsewhere is still compared.
+        assert_eq!(body["listing"]["sha256"], "cc");
+        assert_eq!(body["plugins"][0]["granted"], json!(["storage"]));
+        let mut failed = exchange("x.wasm", "bb", "2.0");
+        if let Some(body) = &mut failed.body {
+            body["plugins"][0]["status"] = json!("FAILED");
+        }
+        assert_ne!(plugin_package(&failed).body, rust.body);
     }
 
     #[test]

@@ -3,7 +3,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "crates/workspace-hack", "xtask"]
-exclude = ["plugins/wasm-samples"]
+# plugins/ holds the plugin guests, a workspace of their own built for WebAssembly (plugins/Cargo.toml).
+exclude = ["plugins"]
 
 [workspace.package]
 version = "0.0.0"

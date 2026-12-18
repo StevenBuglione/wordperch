@@ -1,0 +1,1 @@
+{"id":"fixture.probe","name":"Probe","version":"1.0.0","api":2,"description":"Answers GET ping/{name}; the host's check that wit-bindgen components load."}

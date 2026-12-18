@@ -7,8 +7,8 @@ if [ -f /etc/NIXOS ] && [ -d .android-sdk ]; then
 fi
 case "${1:-}" in
     fixture-parity)
-        # The shared vectors on the JVM and Wasm, the server's reading-rule, book-format, OPDS, OpenUI, assistant and
-        # agent runtime vectors, and the Rust ports of all of them, with the PDF helper's pdfium recordings. The
+        # The shared vectors on the JVM and Wasm, the server's reading-rule, book-format, OPDS, OpenUI, assistant,
+        # agent runtime and plugin vectors, and the Rust ports of all of them, with the PDF helper's pdfium recordings. The
         # synthetic corpora must be what tests/fixtures/formats.py and tests/fixtures/pdfs.py write.
         python3 -I tests/fixtures/formats.py --check
         python3 -I tests/fixtures/pdfs.py --check
@@ -17,11 +17,12 @@ case "${1:-}" in
             --tests wordperch.server.OpdsVectorsTest --tests wordperch.server.OpenUiVectorsTest \
             --tests wordperch.server.AssistantVectorsTest --tests wordperch.server.SandboxVectorsTest \
             --tests wordperch.server.AgentRuntimeVectorsTest --tests wordperch.server.AskVectorsTest \
-            --tests wordperch.server.StudyVectorsTest
+            --tests wordperch.server.StudyVectorsTest --tests wordperch.server.PluginVectorsTest :plugins:open-library:test
         exec tools/dev/cargo nextest run --package wordperch-domain --package wordperch-content --package wordperch-content-helper \
             --package wordperch-opds --package wordperch-openui --package wordperch-agents --package wordperch-http \
+            --package wordperch-plugins --package wordperch-testkit \
             --package wordperch-intelligence \
-            -E 'not package(wordperch-http) & not package(wordperch-intelligence) | test(/^api::opds::/) | binary(ask_vectors) | binary(study_vectors)'
+            -E 'not package(wordperch-http) & not package(wordperch-intelligence) & not package(wordperch-testkit) | test(/^api::opds::/) | binary(ask_vectors) | binary(study_vectors) | package(wordperch-testkit) & test(/^registry::/)'
         ;;
     install)
         shift

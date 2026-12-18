@@ -1156,6 +1156,46 @@ No route moves in slice 0. It gives the later slices what they compare against a
   | `study_home.py`'s server half (`saved_study`, with and without a saved place) on the Rust front door | Pass. Its browser walkthrough needs the KMP reader retired in #254, so it can't run on `main` |
   | `tools/dev/rust-gate check` | Pass: format, boundaries, contract, Dart client, clippy, 525 tests, doctests, dependencies, workspace-hack |
 
+### Plugins (M9)
+
+M9 moves the plugin host, `/api/v2/admin/plugins`, the plugin routes, plugin views, hooks, metadata sources and reading assistants to the front door as WebAssembly components (see [Plugins become WebAssembly components](#plugins-become-webassembly-components) and the [shared-state audit](rust-server-shared-state.md#plugins-m9)). Kotlin keeps loading JARs until the cut-over.
+
+#### Foundations (slice 0)
+
+No route moves in slice 0. It settles the toolchain (R3, R4) and gives the later slices the contract, vectors and stand-ins they build on.
+
+- **Kotlin's `plugins` switch** (`WORDPERCH_KOTLIN_OFF`). With it set, Kotlin builds no `PluginHost`: it loads, watches and runs no plugin, creates no plugins folder, serves no plugin route and lists no plugin assistant. Kotlin refuses to start with `plugins` but not `automations`, since its delivery round would then fail every plugin hook while the front door runs them. The front door doesn't set it yet. `FrontDoorTest.thePluginsSwitchNeedsTheWholeAutomationRound` and `…withPluginsOffNoPluginHostIsBuilt` prove it.
+- **The contract** (`plugins/wit`, package `wordperch:plugin@2.0.0`). `plugin.wit` is the source of truth for the host and every guest: the shared `types`; the imports `log`, `clock`, `settings`, `storage`, `reader-storage`, `http` (the host makes every request; a refusal is `http-error.refused`) and `library`; the exports `plugin` (start returns the contributions: endpoints, views, hooks, metadata sources, reading assistants, schedules), `endpoints`, `views`, `hooks`, `metadata`, `assistants` and `schedules`. View trees, settings and bodies cross as JSON text, so their shapes stay Kotlin's. World `wordperch-plugin` is what a package implements; world `fixture` adds the test-only `testing` import (`sleep`). `library-provider.wit` (the library contract's 15 operations) and `provider.wit` (an Intelligence provider's declaration, models and run) are test-only worlds for the contract fixtures. A component imports only the interfaces it uses, but it must export all seven: the SDK will supply empty ones.
+- **wasmtime 51.0.2** in `wordperch-plugins` only (`xtask deps-check`), without default features: `async`, `component-model`, `cranelift`, `runtime`, `std`. No cache, `wat`, pooling allocator or WASI. `wordperch_plugins::engine::config()` turns on the component model, epoch interruption and fuel; `engine::compile` is `Component::new` from bytes. `wordperch_plugins::bindings` is `bindgen!` over `plugin.wit` with every import `async | trappable` and every export `async`. wasmtime's tree (cranelift, pulley, wasmparser) stays out of `workspace-hack`: `wordperch-plugins` is a traversal exclusion in `.config/hakari.toml`, as the testkit and xtask are.
+- **R3 settled.** The bindings compile under the workspace's `unsafe_code = "deny"` with no `allow`: rustc doesn't report the lint inside an external proc macro's expansion, and the crate has no unsafe of its own. There is no precompiled cache (`Component::deserialize` is unsafe), so a component is compiled when it loads.
+- **R4 settled.** wit-bindgen 0.57.1 (wit-component 0.247) and `wasm-tools component new` 1.262 make components that wasmtime 51 (wasmparser 0.263) loads and runs. `crates/wordperch-plugins/tests/probe.rs` starts the probe fixture through the bindings and calls its endpoint as a reader and as the owner: records, options, lists, tuples, enums, results and an error string cross both ways, under fuel and an epoch deadline.
+- **Guests** (`plugins/Cargo.toml`, a workspace of its own outside the server's: the root `Cargo.toml` excludes `plugins`). wit-bindgen `=0.57.1` without default features (`macros`, `realloc`); release builds for size with LTO, one codegen unit and `panic = "abort"`. `tools/dev/rust-gate` runs `cargo deny` on it too (`guest-dependencies`). `plugins/fixtures/build` builds every fixture with the pinned nixpkgs rustc 1.99 for `wasm32-unknown-unknown` (the development toolchain has no Wasm target), wraps it with `wasm-tools component new`, appends the `wordperch-plugin` custom section (the package's `plugin.json`, `section.py`) and records `SHA256SUMS`. `build --check` rebuilds into a temporary folder and compares; the probe test checks the committed bytes against `SHA256SUMS`. Fixtures are committed so normal builds never need the Wasm toolchain. Slice 0 has one: `probe` (`GET ping/{name}`, 49,806 bytes).
+- **Vectors**, written by Kotlin. Every test checks its file byte for byte and rewrites it only with `-Pwordperch.test.writePluginVectors=true`. `./tools/verify fixture-parity` runs both tests.
+
+  | Test | File | What it holds |
+  | --- | --- | --- |
+  | `PluginVectorsTest` | `tests/fixtures/plugins/views.json` | View trees as the routes send them (every part, the limits and interactive trees) and the problems Kotlin finds in each |
+  | `PluginVectorsTest` | `tests/fixtures/plugins/wire.json` | Admin's plugin, list and problem shapes, registry lists and listings, readers' plugins, suggestions, version order and the `granted_json` and `settings_json` rows |
+  | `PluginVectorsTest` | `tests/fixtures/crypto/plugin-signatures.json` | What the JDK's ed25519 accepts for package signatures with RFC 8032's published test key |
+  | `OpenLibraryVectorsTest` | `tests/fixtures/plugins/openlibrary/cases.json` | Ten book queries against the synthetic recorded responses in `openlibrary/responses/`: the URL and headers Open Library is asked with, the cache row, the candidates, the log and the book-facts view |
+
+  What they show, which changes the inventory:
+  - Kotlin's responses use ktor's `DefaultJson`, which **writes defaults and nulls** (`"style": "BODY"`, `"footnote": null`, `"problem": null`). The Rust types must write them too, not skip them.
+  - Kotlin writes a double as Java does (`1.0E-7`, `0.0`, `1.0`); serde_json writes `1e-7`. A view's numbers need Kotlin's form.
+  - The JDK accepts a 65-byte signature (it ignores the trailing byte) and the all-identity key with R the identity and S zero; it refuses a non-canonical S, an order-2 key and a 63-byte signature. A digest in capitals verifies because the message lowercases it. ring's signature for the valid case is byte for byte the JDK's. The port decides per case whether to keep or tighten each, and documents it.
+  - Kotlin's Open Library plugin caches a `200` that isn't JSON before parsing it, so that book's lookups fail for the cache's 30 days. The Rust port should cache only a parsed answer.
+- **The registry stand-in** (`wordperch_testkit::registry`). `Registry::start(entries)` serves a signed index and packages on loopback; `Entry::new(id, version, bytes)` with `Signing::{Registry, Foreign, Flipped, Unsigned}` and `Serving::{Exact, Tampered, Redirect, Missing}`; `set_entries`, `set_index` (a broken or missing index), `requests()`, `public_key()`, `key_id()` and `signature(sha256)`. Its key is RFC 8032's test key, checked against `plugin-signatures.json`. Kotlin's host accepts only `https` registries in production, so conformance can't point it here; the stand-in serves the Rust host's own tests.
+- **Conformance helpers.** `serve.py` lists each plugin fixture's builds in the descriptor (`plugin_fixtures`: the JAR from `:plugins:testing:<name>:jar`, the component from `plugins/fixtures/<name>`), and `Context::plugin_package(name)` returns the one the server installs with its media type. Scenarios whose names start with `suite::plugins::PLUGIN` ("a plugin") mask only what the two packages change (`compare::plugin_package`): a plugin's `file` and `sha256`, `api`, `pluginApi`, `retainedAfterUnload` and the version in "this server has 1.13.".
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | `wordperch-plugins`, `wordperch-testkit`, `wordperch-conformance` | 20 tests pass: the probe end to end and its imports, the registry stand-in against `plugin-signatures.json`, the plugin masks |
+  | `FrontDoorTest`, `PluginVectorsTest`, `:plugins:open-library:test` | 33 and 3 tests pass; Open Library's checks its 10 cases |
+  | `plugins/fixtures/build --check` | The rebuilt probe matches `SHA256SUMS` |
+  | `./tools/verify fixture-parity` | Pass |
+  | `tools/dev/rust-gate check` | Pass: format, boundaries, contract, Dart client, clippy, 530 tests, doctests, dependencies, guest dependencies, workspace-hack |
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |
@@ -1221,7 +1261,7 @@ This answers #98:
 
 JVM archives cannot load into a Rust process. They are developer-only and off by default, and no third party ships one.
 
-- **The host.** The plugin host becomes wasmtime with the component model: WIT contracts in `plugins/wit`, fuel and epoch limits, memory limits, and an instance per reader. This completes the direction of [#94](https://github.com/StevenBuglione/wordperch/issues/94).
+- **The host.** The plugin host becomes wasmtime with the component model: WIT contracts in `plugins/wit` (see [Foundations](#foundations-slice-0)), fuel and epoch limits, memory limits, and an instance per reader. This completes the direction of [#94](https://github.com/StevenBuglione/wordperch/issues/94).
 - **What stays.** Signed packages (ed25519 over `wordperch-plugin-package-v1:` and the package digest), the registry format, permission approval and plugin views stay as they are.
 - **What gets rewritten.** Open Library, the samples and the test plugins are rewritten as Rust components with a `wordperch-plugin` SDK.
 

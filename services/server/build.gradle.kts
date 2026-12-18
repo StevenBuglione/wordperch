@@ -122,6 +122,11 @@ tasks.test {
     val writeIntelligenceVectors = providers.gradleProperty("wordperch.test.writeIntelligenceVectors")
     writeIntelligenceVectors.orNull?.let { systemProperty("wordperch.test.writeIntelligenceVectors", it) }
     outputs.upToDateWhen { !writeIntelligenceVectors.isPresent }
+    // PluginVectorsTest checks the plugin vectors for the Rust plugin host (#269); `-Pwordperch.test.writePluginVectors=true` writes them.
+    inputs.dir(rootProject.file("tests/fixtures/plugins")).withPropertyName("pluginVectors").withPathSensitivity(PathSensitivity.RELATIVE)
+    val writePluginVectors = providers.gradleProperty("wordperch.test.writePluginVectors")
+    writePluginVectors.orNull?.let { systemProperty("wordperch.test.writePluginVectors", it) }
+    outputs.upToDateWhen { !writePluginVectors.isPresent }
     // Claude's live parity check (#175) runs only when every part is named: the engine sockets, and static builds of
     // tools/dev/opencode's egress proxy, volume helper and stand-in Claude. It uses no account.
     // OpenCode's live check (#157) also needs the relay, OpenCode's program, its C library and a free-only lab key.

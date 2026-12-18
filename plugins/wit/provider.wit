@@ -1,0 +1,85 @@
+package wordperch:plugin@2.0.0;
+
+// Test-only (#269): the part of the AI provider contract the Hello Provider sample implements, as a world, so the
+// provider contract kit can run against a WebAssembly provider. The server registers no AI provider from a plugin, as
+// in Kotlin, so no host serves this world, and it may change when one does.
+
+interface provider-types {
+    enum execution { in-process, harness }
+    enum account-model { none, household-key, reader-sign-in, reader-key }
+    enum modality { text, image, voice }
+    enum model-source { default, declared, configured, account }
+    enum location { local, remote }
+
+    record task-capability { task: string, input: list<modality>, output: list<modality>, live: bool, prose: bool }
+    record disclosure { cost: string, data-handling: string, licensing: string, sign-in: option<string> }
+    record branding { monogram: string, site: option<string>, via: option<string> }
+    record model-info { id: string, label: string, tasks: list<string> }
+    record model-discovery { source: model-source, models: list<model-info> }
+
+    /// What owners see before they turn the provider on.
+    record provider-declaration {
+        id: string,
+        label: string,
+        execution: execution,
+        destination: location,
+        recipient: string,
+        payer: string,
+        account: account-model,
+        tasks: list<task-capability>,
+        disclosure: disclosure,
+        branding: option<branding>,
+        models: option<model-discovery>,
+    }
+
+    /// One task, with the passages core already chose and fenced.
+    record task-request {
+        reader: string,
+        task: string,
+        passages: list<string>,
+        language: string,
+        model: option<string>,
+        question: option<string>,
+        /// Whether the request asks for a study set; the sample refuses it.
+        study: bool,
+    }
+
+    record citation { passage: s32, label: string }
+    record answer {
+        title: string,
+        subtitle: string,
+        facts: list<string>,
+        because: string,
+        citations: list<citation>,
+        follow-ups: list<string>,
+    }
+    variant draft { explanation(tuple<string, string>), answer(answer) }
+    record usage { model: option<string>, input-units: option<s64>, output-units: option<s64> }
+    record task-result { draft: draft, usage: usage }
+
+    /// `problem` is a ProviderProblem wire code: unavailable, failed, unsupported, and so on.
+    record provider-failure { problem: string, detail: option<string> }
+}
+
+/// The model the provider runs on, which the host (a stand-in in tests) supplies.
+interface provider-model {
+    /// The model's name as receipts show it.
+    name: func() -> string;
+    /// Whether the model answers right now.
+    ready: func() -> bool;
+    /// One JSON object with the fields `instructions` asks for, or an error when the model can't be reached.
+    complete: func(instructions: string, passage: string) -> result<string, string>;
+}
+
+interface provider {
+    use provider-types.{provider-declaration, model-info, task-request, task-result, provider-failure};
+
+    declaration: func() -> provider-declaration;
+    models: func(reader: string) -> list<model-info>;
+    run: func(request: task-request) -> result<task-result, provider-failure>;
+}
+
+world provider-plugin {
+    import provider-model;
+    export provider;
+}

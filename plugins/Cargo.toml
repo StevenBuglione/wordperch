@@ -1,0 +1,27 @@
+# WordPerch plugins written in Rust (#269): WebAssembly components for the plugin API in wit/, built for
+# wasm32-unknown-unknown by the pinned toolchain in `fixtures/build`, never by the server's workspace (which excludes
+# this folder). wit-bindgen is pinned here and upgraded only together with wasmtime in crates/wordperch-plugins.
+[workspace]
+resolver = "3"
+members = ["fixtures/*"]
+# The #94 spike guest keeps its own lock and build.
+exclude = ["wasm-samples"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+wit-bindgen = { version = "=0.57.1", default-features = false, features = ["macros", "realloc"] }
+
+[workspace.lints.rust]
+unreachable_pub = "warn"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

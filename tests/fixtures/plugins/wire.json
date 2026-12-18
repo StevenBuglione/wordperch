@@ -1,0 +1,55 @@
+{
+  "pluginInfo": [
+    "{\"id\":\"fixture.views\",\"name\":\"View Lab\",\"version\":\"1.0.0\",\"description\":\"\",\"author\":\"\",\"status\":\"ACTIVE\",\"problem\":null,\"file\":\"view-lab.jar\",\"sha256\":null,\"permissions\":[],\"granted\":[],\"settings\":[]}",
+    "{\"id\":\"fixture.greeter\",\"name\":\"Greeter\",\"version\":\"1.0.0\",\"description\":\"Says hello.\",\"author\":\"Fixture Co\",\"status\":\"NEEDS_SETTINGS\",\"problem\":\"Set Greeting first.\",\"file\":\"fixture.greeter.jar\",\"sha256\":\"abababababababababababababababababababababababababababababababab\",\"permissions\":[\"storage\",\"network:*.example.org\"],\"granted\":[\"storage\"],\"settings\":[{\"spec\":{\"key\":\"greeting\",\"label\":\"Greeting\",\"type\":\"TEXT\",\"required\":false,\"help\":\"\"},\"isSet\":false,\"value\":null},{\"spec\":{\"key\":\"token\",\"label\":\"Token\",\"type\":\"SECRET\",\"required\":true,\"help\":\"From the service.\"},\"isSet\":true,\"value\":null},{\"spec\":{\"key\":\"loud\",\"label\":\"Loud\",\"type\":\"BOOLEAN\",\"required\":false,\"help\":\"\"},\"isSet\":true,\"value\":\"true\"}]}",
+    "{\"id\":\"broken\",\"name\":\"broken\",\"version\":\"0.0.0\",\"description\":\"\",\"author\":\"\",\"status\":\"INVALID\",\"problem\":\"Not a plugin JAR: no manifest\",\"file\":\"broken.jar\",\"sha256\":null,\"permissions\":[],\"granted\":[],\"settings\":[]}"
+  ],
+  "pluginList": [
+    "{\"plugins\":[{\"id\":\"fixture.views\",\"name\":\"View Lab\",\"version\":\"1.0.0\",\"description\":\"\",\"author\":\"\",\"status\":\"ACTIVE\",\"problem\":null,\"file\":\"view-lab.jar\",\"sha256\":null,\"permissions\":[],\"granted\":[],\"settings\":[]},{\"id\":\"fixture.greeter\",\"name\":\"Greeter\",\"version\":\"1.0.0\",\"description\":\"Says hello.\",\"author\":\"Fixture Co\",\"status\":\"NEEDS_SETTINGS\",\"problem\":\"Set Greeting first.\",\"file\":\"fixture.greeter.jar\",\"sha256\":\"abababababababababababababababababababababababababababababababab\",\"permissions\":[\"storage\",\"network:*.example.org\"],\"granted\":[\"storage\"],\"settings\":[{\"spec\":{\"key\":\"greeting\",\"label\":\"Greeting\",\"type\":\"TEXT\",\"required\":false,\"help\":\"\"},\"isSet\":false,\"value\":null},{\"spec\":{\"key\":\"token\",\"label\":\"Token\",\"type\":\"SECRET\",\"required\":true,\"help\":\"From the service.\"},\"isSet\":true,\"value\":null},{\"spec\":{\"key\":\"loud\",\"label\":\"Loud\",\"type\":\"BOOLEAN\",\"required\":false,\"help\":\"\"},\"isSet\":true,\"value\":\"true\"}]},{\"id\":\"broken\",\"name\":\"broken\",\"version\":\"0.0.0\",\"description\":\"\",\"author\":\"\",\"status\":\"INVALID\",\"problem\":\"Not a plugin JAR: no manifest\",\"file\":\"broken.jar\",\"sha256\":null,\"permissions\":[],\"granted\":[],\"settings\":[]}],\"retainedAfterUnload\":[]}"
+  ],
+  "pluginProblem": [
+    "{\"code\":\"invalid_plugin\",\"detail\":\"Not a plugin: \\\"x\\\" <b>é</b>\"}"
+  ],
+  "registryList": [
+    "{\"registries\":[],\"defaultKeys\":0}",
+    "{\"registries\":[{\"id\":\"AbCdEfGhIjKl\",\"label\":\"Fixture Registry\",\"url\":\"https://registry.example.org/index.json\",\"keys\":[{\"id\":\"0123456789abcdef\",\"addedAt\":1766000000}],\"addedAt\":1766000000}],\"defaultKeys\":0}"
+  ],
+  "listing": [
+    "{\"registry\":{\"id\":\"AbCdEfGhIjKl\",\"label\":\"Fixture Registry\",\"url\":\"https://registry.example.org/index.json\",\"keys\":[{\"id\":\"0123456789abcdef\",\"addedAt\":1766000000}],\"addedAt\":1766000000},\"name\":null,\"plugins\":[]}",
+    "{\"registry\":{\"id\":\"AbCdEfGhIjKl\",\"label\":\"Fixture Registry\",\"url\":\"https://registry.example.org/index.json\",\"keys\":[{\"id\":\"0123456789abcdef\",\"addedAt\":1766000000}],\"addedAt\":1766000000},\"name\":\"Fixture Registry\",\"plugins\":[{\"id\":\"fixture.greeter\",\"name\":\"Greeter\",\"version\":\"1.1.0\",\"description\":\"Says hello.\",\"publisher\":\"Fixture Co\",\"permissions\":[\"storage\"],\"newPermissions\":[],\"signedBy\":\"0123456789abcdef\",\"compatible\":true,\"installed\":\"1.0.0\",\"action\":\"update\",\"problem\":null},{\"id\":\"fixture.old\",\"name\":\"Old\",\"version\":\"1.0.0\",\"description\":\"\",\"publisher\":\"Fixture Co\",\"permissions\":[],\"newPermissions\":[],\"signedBy\":\"0123456789abcdef\",\"compatible\":false,\"installed\":null,\"action\":\"unavailable\",\"problem\":\"Made for plugin API 1.0 and later; this server has 2.0.\"}]}"
+  ],
+  "readerPlugins": [
+    "{\"plugins\":[{\"id\":\"fixture.greeter\",\"name\":\"Greeter\",\"version\":\"1.0.0\",\"description\":\"\",\"publisher\":\"Fixture Co\",\"permissions\":[\"storage\"],\"on\":true},{\"id\":\"fixture.hooks\",\"name\":\"Hook Recorder\",\"version\":\"2.1.0-beta.1\",\"description\":\"Records hooks.\",\"publisher\":\"Fixture Co\",\"permissions\":[],\"on\":false}]}"
+  ],
+  "suggestions": [
+    "{\"suggestions\":[]}",
+    "{\"suggestions\":[{\"plugin\":\"openlibrary\",\"source\":\"openlibrary\",\"fields\":{\"reference\":\"openlibrary:/works/OL1W\",\"title\":\"A Synthetic Book\",\"authors\":[\"Ada Example\"],\"description\":null,\"firstPublishedYear\":1999,\"subjects\":[\"Fiction\",\"Synthetic\"],\"isbn13\":\"9780000000001\",\"pageCount\":321,\"link\":\"https://openlibrary.org/works/OL1W\"}},{\"plugin\":\"openlibrary\",\"source\":\"openlibrary\",\"fields\":{\"reference\":\"openlibrary:/works/OL2W\",\"title\":null,\"authors\":[],\"description\":\"Only a description.\",\"firstPublishedYear\":null,\"subjects\":[],\"isbn13\":null,\"pageCount\":null,\"link\":null}}]}"
+  ],
+  "compareVersions": [
+    {"a":"1.0.0","b":"1.0.0","order":0},
+    {"a":"1.0.1","b":"1.0.0","order":1},
+    {"a":"1.0.0","b":"1.0.1","order":-1},
+    {"a":"1.10.0","b":"1.9.0","order":1},
+    {"a":"2.0.0","b":"10.0.0","order":-1},
+    {"a":"1.0.0-beta.1","b":"1.0.0","order":-1},
+    {"a":"1.0.0","b":"1.0.0-rc.1","order":1},
+    {"a":"1.0.0-alpha","b":"1.0.0-beta","order":-1},
+    {"a":"1.0.0-rc.10","b":"1.0.0-rc.9","order":-1},
+    {"a":"1.0","b":"1.0.0","order":0},
+    {"a":"1.0.0.1","b":"1.0.0","order":0},
+    {"a":"1.x.0","b":"1.0.0","order":0},
+    {"a":"1.0.0-a-b","b":"1.0.0-a","order":1},
+    {"a":"","b":"0.0.0","order":0}
+  ],
+  "grantedJson": [
+    {"granted":[],"json":"[]"},
+    {"granted":["storage"],"json":"[\"storage\"]"},
+    {"granted":["storage","network:openlibrary.org","library:read","events:book.finished","network:*.example.org","text:read"],"json":"[\"events:book.finished\",\"library:read\",\"network:*.example.org\",\"network:openlibrary.org\",\"storage\",\"text:read\"]"},
+    {"granted":["network:b.example.org","network:B.example.org","network:a-b.example.org","network:a.example.org"],"json":"[\"network:B.example.org\",\"network:a-b.example.org\",\"network:a.example.org\",\"network:b.example.org\"]"}
+  ],
+  "settingsJson": [
+    {"settings":[],"json":"{}"},
+    {"settings":[["token","s3cr3t"],["greeting","Hello"]],"json":"{\"token\":\"s3cr3t\",\"greeting\":\"Hello\"}"},
+    {"settings":[["text","quote \" backslash \\ slash / tab \t newline \n bell \u0007 del "],["unicode","é ü 漢字 📚    "],["html","<script>&amp;</script>"],["empty",""]],"json":"{\"text\":\"quote \\\" backslash \\\\ slash / tab \\t newline \\n bell \\u0007 del \",\"unicode\":\"é ü 漢字 📚    \",\"html\":\"<script>&amp;</script>\",\"empty\":\"\"}"}
+  ]
+}

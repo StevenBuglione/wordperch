@@ -36,6 +36,7 @@ mod metadata;
 mod opds;
 mod owner;
 mod pairing;
+pub mod plugins;
 pub mod prepare;
 mod principals;
 mod push;
@@ -146,6 +147,26 @@ impl<'a> Context<'a> {
         self.state
             .get("owner")
             .unwrap_or_else(|| self.descriptor.owner_cookie.clone())
+    }
+
+    /// The package of plugin fixture `name` this server installs, with its upload media type: the JAR on Kotlin, the
+    /// WebAssembly component on Rust (#269). Fails when that build of the fixture isn't there.
+    pub fn plugin_package(&self, name: &str) -> anyhow::Result<(Vec<u8>, &'static str)> {
+        let fixture = self.descriptor.plugin_fixtures.get(name);
+        let (path, media) = match self.server.kind.as_str() {
+            "kotlin" => (fixture.and_then(|f| f.jar.as_ref()), "application/java-archive"),
+            _ => (fixture.and_then(|f| f.wasm.as_ref()), "application/wasm"),
+        };
+        let path = path.with_context(|| {
+            format!(
+                "no {} build of plugin fixture {name}: build it first (docs/v2.0/platform/rust-server.md, M9)",
+                self.server.kind
+            )
+        })?;
+        Ok((
+            std::fs::read(path).with_context(|| format!("reading {}", path.display()))?,
+            media,
+        ))
     }
 
     /// The prepared book's edition and its first chapter.

@@ -51,6 +51,18 @@ pub struct Descriptor {
     /// The stand-ins for the services servers post to on their own (`tests/integration/receivers.py`).
     #[serde(default)]
     pub receivers: Option<Receivers>,
+    /// The plugin fixtures, by name (`greeter-v1`, `view-lab`, ...): each one's Kotlin JAR and WebAssembly twin, where
+    /// built (#269). A scenario installs the one its server runs ([`Server::kind`]), so both servers run the same
+    /// behaviour (`tests/integration/serve.py`).
+    #[serde(default)]
+    pub plugin_fixtures: std::collections::BTreeMap<String, PluginFixture>,
+}
+
+/// One plugin fixture's two builds: the JAR Kotlin's host loads and the component the Rust host loads.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct PluginFixture {
+    pub jar: Option<PathBuf>,
+    pub wasm: Option<PathBuf>,
 }
 
 /// Where the stand-in push services, relay, webhooks and Readwise listen, and how to drive them.

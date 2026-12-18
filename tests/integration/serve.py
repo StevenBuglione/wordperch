@@ -28,7 +28,11 @@ The descriptor (JSON):
      "owner_cookie", "reader_cookie", "book", "kavita",
      "kavita_accounts": {"reader": {"key", "username", "password"}, "other": {...}},
      "reader_admission": "open" | "closed", "expired_invitation",
-     "fresh": {"servers": [...], "owner_cookie"}}
+     "fresh": {"servers": [...], "owner_cookie"},
+     "plugin_fixtures": {"greeter-v1": {"jar", "wasm"}, ...}}
+`plugin_fixtures` names each plugin fixture's builds that exist (#269), null where one doesn't: the JAR Kotlin loads
+(plugins/testing/<name>, built by Gradle's `:plugins:testing:<name>:jar`) and its WebAssembly twin the front door loads
+(plugins/fixtures/<name>, committed). A scenario installs the one its server runs.
 startup_ms runs from starting the process to its first ready health check. `reader` is the prepared reader's Kavita
 account; `other` is a second account that is not a reader yet. Kavita's login trades either's username and
 password for its key.
@@ -616,7 +620,7 @@ def main():
                 "book": book, "kavita": kavita, "kavita_accounts": KAVITA_ACCOUNTS,
                 "reader_admission": arg.reader_admission, "expired_invitation": lapsed,
                 "fresh": {"servers": fresh_servers, "owner_cookie": fresh_owner},
-                "receivers": receivers.describe(),
+                "receivers": receivers.describe(), "plugin_fixtures": plugin_fixtures(),
                 **({"oidc": provider.describe()} if provider else {})}, indent=2) + "\n")
             print(f"serve: {', '.join(s['name'] + ' ' + s['origin'] for s in servers + fresh_servers)}; descriptor {arg.out}",
                   flush=True)
@@ -627,6 +631,19 @@ def main():
             if provider:
                 provider.stop()
             receivers.stop()
+
+
+PLUGIN_FIXTURES = ("greeter-v1", "greeter-v2", "broken", "hook-recorder", "view-lab", "boundary-lab", "probe")
+
+
+def plugin_fixtures():
+    """Each plugin fixture's JAR and WebAssembly component, where built (#269)."""
+    root = Path(__file__).resolve().parents[2]
+    found = {}
+    for name in PLUGIN_FIXTURES:
+        jar, wasm = root / f"plugins/testing/{name}/build/libs/{name}.jar", root / f"plugins/fixtures/{name}/{name}.wasm"
+        found[name] = {"jar": str(jar) if jar.is_file() else None, "wasm": str(wasm) if wasm.is_file() else None}
+    return found
 
 
 def describe(kind, origin, state, index, label=""):
