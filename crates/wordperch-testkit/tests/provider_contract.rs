@@ -35,6 +35,10 @@ impl Subject for Steered {
         self.fake.get().stall_next_run();
     }
 
+    fn stalled(&self) -> bool {
+        self.fake.get().stalled()
+    }
+
     fn sent(&self) -> Option<usize> {
         Some(self.fake.get().ran().len())
     }

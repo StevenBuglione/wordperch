@@ -119,6 +119,11 @@ impl FakeProvider {
         self.stall.store(true, Ordering::SeqCst);
     }
 
+    /// Whether the stalled task has reached the provider and is being held.
+    pub fn stalled(&self) -> bool {
+        !self.stall.load(Ordering::SeqCst)
+    }
+
     /// The next answer quotes text that isn't in the passage.
     pub fn unground_next_answer(&self) {
         self.unground.store(true, Ordering::SeqCst);

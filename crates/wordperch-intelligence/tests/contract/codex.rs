@@ -228,6 +228,10 @@ impl Subject for CodexSubject {
         self.stand_in.stall.store(true, Ordering::SeqCst);
     }
 
+    fn stalled(&self) -> bool {
+        !self.stand_in.stall.load(Ordering::SeqCst)
+    }
+
     fn refuse_next_sign_in(&self) {
         self.stand_in.deny.store(true, Ordering::SeqCst);
     }

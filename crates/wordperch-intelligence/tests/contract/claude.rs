@@ -224,6 +224,10 @@ impl Subject for ClaudeSubject {
         self.stand_in.stall.store(true, Ordering::SeqCst);
     }
 
+    fn stalled(&self) -> bool {
+        !self.stand_in.stall.load(Ordering::SeqCst)
+    }
+
     fn sent(&self) -> Option<usize> {
         Some(self.stand_in.explained.load(Ordering::SeqCst))
     }

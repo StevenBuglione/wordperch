@@ -291,6 +291,10 @@ impl Subject for OpenCodeSubject {
         self.stand_in.stall.store(true, Ordering::SeqCst);
     }
 
+    fn stalled(&self) -> bool {
+        !self.stand_in.stall.load(Ordering::SeqCst)
+    }
+
     fn sent(&self) -> Option<usize> {
         Some(self.stand_in.prompted.load(Ordering::SeqCst))
     }

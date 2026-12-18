@@ -371,6 +371,10 @@ impl Subject for Hello {
         self.model.stall.store(true, Ordering::SeqCst);
     }
 
+    fn stalled(&self) -> bool {
+        !self.model.stall.load(Ordering::SeqCst)
+    }
+
     fn sent(&self) -> Option<usize> {
         Some(self.model.calls.load(Ordering::SeqCst))
     }

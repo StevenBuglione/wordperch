@@ -113,6 +113,8 @@ pub trait Subject: Send + Sync {
     fn refused_code(&self) -> Option<String>;
     /// Makes the next task wait for cancellation instead of answering.
     fn stall_next_run(&self);
+    /// Whether the stalled task has reached the stand-in, which now holds it until it is cancelled.
+    fn stalled(&self) -> bool;
     /// For a device-code sign-in: the provider refuses the next sign-in.
     fn refuse_next_sign_in(&self) {}
     /// How many task requests reached the stand-in's model since the subject opened.

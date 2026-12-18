@@ -737,7 +737,20 @@ pub async fn cancelling_stops_the_task_and_leaves_the_provider_usable(kit: &mut 
     let running = Arc::clone(&subject);
     let ask = request(&*subject, A, "explain");
     let task = tokio::spawn(async move { running.provider().run(ask).await.map(|o| o.result.draft) });
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    // Cancel only once the task is held at the stand-in: a cancel before it got there would leave the stall for
+    // the next task. A sleep instead raced a loaded machine.
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while !subject.stalled() {
+            assert!(
+                !task.is_finished(),
+                "the stalled task ended before it reached the stand-in"
+            );
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the task reached the stand-in");
+    tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(!task.is_finished(), "the stalled task is still running");
     task.abort();
     let ended = tokio::time::timeout(Duration::from_secs(10), task)
