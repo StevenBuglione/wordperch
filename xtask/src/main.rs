@@ -8,6 +8,7 @@
 mod contract;
 mod dart;
 mod deps;
+mod processes;
 
 use std::path::PathBuf;
 
@@ -22,7 +23,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Task {
-    /// Refuse dependencies that cross the workspace's layer boundaries (docs/v2.0/platform/rust-server.md).
+    /// Refuse dependencies that cross the workspace's layer boundaries (docs/v2.0/platform/rust-server.md), and
+    /// host process launchers outside the two fixed programs the server starts (no agent runs outside its sandbox).
     DepsCheck,
     /// Write contracts/v2/setup.openapi.json from the Rust wire types.
     Contract {
@@ -43,7 +45,7 @@ enum Task {
 
 fn main() -> anyhow::Result<()> {
     match Cli::parse().task {
-        Task::DepsCheck => deps::check(),
+        Task::DepsCheck => deps::check().and(processes::check()),
         Task::Contract { check, equivalent } => contract::run(check, equivalent.as_deref()),
         Task::Dart { check } => dart::run(check),
     }
