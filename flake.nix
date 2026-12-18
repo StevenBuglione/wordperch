@@ -136,6 +136,8 @@
               ./.cargo/config.toml
               ./crates
               ./xtask
+              # wordperch-plugins generates its host bindings from the plugin API's WIT at build time.
+              ./plugins/wit
               ./gradle/wordperch-version.txt
               (pkgs.lib.fileset.maybeMissing ./CHANGELOG.md)
               # wordperch-store embeds the Kotlin server's migrations, the one copy both servers run.
