@@ -19,7 +19,9 @@ Flutter reader (web PWA) and the WordPerch Preview app on the paired BRAVIA TV.
      rollback). With --server rust it also copies the committed WebAssembly plugins the Preview runs (Open
      Library) from the commit into releases/N/plugins;
   4. records the artifact hashes and source trees in baseline-N;
-  5. stops the Preview, backs up its database with the current server, verifies the backup, switches
+  5. stops the Preview, backs up its database with the current server, verifies the backup, rehearses the new
+     server on a private copy restored from it (D11: restored and migrated by the new server, started without
+     network, Kavita, key or plugins until /health/ready, stopped, deleted; a failure switches nothing), switches
      `current` to releases/N, installs and approves those plugins with the new server's `plugins install` (an old
      JAR in the plugins folder stays there for a rollback), and
      starts it again, rolling back automatically if it does not come up;
@@ -325,6 +327,89 @@ def backup(number):
     return folder
 
 
+# D11's rehearsal (#270): the new build's server, in a user and network namespace of its own with only loopback, which
+# this brings up, starts on a private copy of the Preview's database, migrates it, answers /health/ready and stops.
+REHEARSAL = r"""
+import fcntl, json, os, signal, socket, struct, subprocess, sys, time
+from urllib.request import ProxyHandler, build_opener
+server, log, live = sys.argv[1], sys.argv[2], int(sys.argv[3])
+def done(result):
+    print(json.dumps({"result": result}), flush=True)
+    sys.exit(0)
+with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+    flags = struct.unpack("16sH", fcntl.ioctl(s, 0x8913, struct.pack("16sH", b"lo", 0)))[1]
+    fcntl.ioctl(s, 0x8914, struct.pack("16sH", b"lo", flags | 1))
+port = live
+while port == live:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+env = dict(os.environ, WORDPERCH_BIND_ADDRESS="127.0.0.1", WORDPERCH_PORT=str(port), WORDPERCH_LOCAL_PORT=str(port))
+with open(log, "ab") as out:
+    child = subprocess.Popen([server], env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+opener = build_opener(ProxyHandler({}))
+deadline = time.monotonic() + 180
+while True:
+    if child.poll() is not None:
+        done("exited")
+    try:
+        with opener.open(f"http://127.0.0.1:{port}/health/ready", timeout=5) as response:
+            if response.status == 200:
+                break
+    except OSError:
+        pass
+    if time.monotonic() > deadline:
+        child.kill(); child.wait()
+        done("not_ready")
+    time.sleep(0.5)
+child.send_signal(signal.SIGTERM)
+try:
+    child.wait(timeout=60)
+except subprocess.TimeoutExpired:
+    child.kill(); child.wait()
+    done("not_stopped")
+done("stopped")
+"""
+
+
+def rehearse(number, folder):
+    """D11: build N's server restores the backup just taken into a private folder inside the Preview (migrating it as
+    it would migrate the live database), then starts on it without network, Kavita, key or plugins, and stops. The
+    copy is deleted; nothing from it is printed. The server's own output stays in a private log only if it fails."""
+    unshare = shutil.which("unshare")
+    if not unshare:
+        fail("the rehearsal needs unshare (util-linux); nothing was switched")
+    server = ROOT / "releases" / str(number) / "server/bin/wordperch"
+    log = ROOT / "build" / f"rehearsal-{number}.log"
+    log.parent.mkdir(exist_ok=True)
+    log.unlink(missing_ok=True)
+    log.touch(mode=0o600)
+    with tempfile.TemporaryDirectory(dir=ROOT, prefix="rehearsal-") as tmp:
+        state = Path(tmp) / "state"
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": tmp, "LANG": "C.UTF-8",
+               "WORDPERCH_STATE_DIR": str(state), "WORDPERCH_ASSETS_DIR": str(Path(tmp) / "assets"),
+               "WORDPERCH_PLUGINS_DIR": str(Path(tmp) / "plugins"),
+               "WORDPERCH_WEB_DIR": str(ROOT / "releases" / str(number) / "web"), "WORDPERCH_KAVITA_URL": ""}
+        with open(log, "ab") as out:
+            restored = subprocess.run([str(server), "backup", "restore", str(folder), str(state)], env=env, cwd=tmp,
+                                      stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, timeout=600)
+        if restored.returncode:
+            fail(f"build {number}'s server could not restore the backup for the rehearsal (see {log}); "
+                 "nothing was switched")
+        command = [unshare, "--user", "--map-root-user", "--net", "--", sys.executable, "-I", "-c", REHEARSAL,
+                   str(server), str(log), str(PORT)]
+        try:
+            ended = subprocess.run(command, env=env, cwd=tmp, stdin=subprocess.DEVNULL, capture_output=True,
+                                   text=True, timeout=300)
+            outcome = json.loads(ended.stdout.strip().splitlines()[-1])["result"]
+        except (OSError, subprocess.SubprocessError, ValueError, IndexError, KeyError):
+            outcome = "unstarted"
+    if outcome != "stopped":
+        fail(f"build {number}'s rehearsal on a copy of the database ended {outcome} (see {log}); nothing was switched")
+    log.unlink(missing_ok=True)
+    say(f"build {number} migrated and served a private copy of the database without network, then stopped")
+
+
 def switch(number, plugins=False):
     """Switches to build N, installing its plugins first when it carries them; returns the previous build and what
     failed of the plugins."""
@@ -334,6 +419,7 @@ def switch(number, plugins=False):
     try:
         folder = backup(number)
         say("database backed up to", folder)
+        rehearse(number, folder)
         point_current(number)
         if plugins:
             failed = install_plugins(number)

@@ -235,10 +235,11 @@ An update does these steps in order:
 2. Signs the TV app with the existing Preview key. It never creates a new key.
 3. Records the build's hashes and source trees.
 4. Stops the Preview and takes a verified database backup.
-5. Switches `current`.
-6. Starts the Preview again, rolling back by itself if it doesn't come up.
-7. Updates the TV app in place, under the `bravia` lock. The TV refuses while its screen is off or another app is in use. The web checks still run, and `install-tv` finishes the step later.
-8. Checks both browsers, and the TV only when this update installed it (`--tv`). Every check runs even if one fails, and any failure is reported at the end. The build stays live: rerun the check, or roll back.
+5. Rehearses the new server on a private copy (D11): the new server restores that backup into a temporary folder inside the Preview folder, which migrates it, then starts on it in a user and network namespace with only loopback, without Kavita, key or plugins, waits for `/health/ready` and stops. The copy is deleted and nothing from it is printed. A failure switches nothing, leaves the server's output in `build/rehearsal-N.log` and restarts the current build.
+6. Switches `current`.
+7. Starts the Preview again, rolling back by itself if it doesn't come up.
+8. Updates the TV app in place, under the `bravia` lock. The TV refuses while its screen is off or another app is in use. The web checks still run, and `install-tv` finishes the step later.
+9. Checks both browsers, and the TV only when this update installed it (`--tv`). Every check runs even if one fails, and any failure is reported at the end. The build stays live: rerun the check, or roll back.
 
 The TV is in the household: an update without `--tv` never touches it, and every TV step (`--tv`, `install-tv`, `check tv`) refuses before 8 a.m. Eastern. Set `WORDPERCH_TV_ANY_HOUR=1` only when the owner has asked for a TV step at that hour.
 
