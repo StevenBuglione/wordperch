@@ -1,0 +1,462 @@
+//! Core's policy for readers' own accounts (`ReaderProviders`), with a scripted provider: sign-ins and QR handoffs
+//! for one reader only, one task per reader, Stop, and the receipt settled by how a task ended. Kotlin's
+//! `ReaderProvidersTest` is the reference. Nothing runs a program or reaches a network.
+
+#![allow(
+    clippy::unwrap_used,
+    reason = "the shared helpers fail the test the way a test would"
+)]
+
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use rusqlite::Connection;
+use wordperch_accounts::Error;
+use wordperch_intelligence::gate::{Outcome, Receipt, Usage};
+use wordperch_intelligence::providers::readers::ReaderProviders;
+use wordperch_intelligence::providers::{
+    AccountProvider, AccountStatus, BoxFuture, Capability, Declaration, Disconnection, Draft, Failure, Identity,
+    Problem, SignIn, Surface, TaskRequest, TaskResult,
+};
+use wordperch_intelligence::tasks::model::TaskKind;
+use wordperch_intelligence::tasks::store::{Handle, Start, Tasks};
+use wordperch_store::{DATABASE_FILE, Store, migrations};
+
+const PASSAGE: &str = "The keel bell rang twice before the tide turned.";
+
+fn store() -> (tempfile::TempDir, Arc<Store>) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(DATABASE_FILE);
+    let db = Connection::open(&path).unwrap();
+    db.execute_batch(
+        "CREATE TABLE flyway_schema_history(installed_rank INT PRIMARY KEY, version TEXT, success BOOLEAN NOT NULL);",
+    )
+    .unwrap();
+    for migration in migrations() {
+        if migration.transactional {
+            db.execute_batch(&format!("BEGIN;\n{}\nCOMMIT;", migration.sql))
+                .unwrap();
+        } else {
+            db.execute_batch(migration.sql).unwrap();
+        }
+    }
+    db.execute_batch(
+        "INSERT INTO library_connection(id, generation, base_url) VALUES('c1', 1, 'http://kavita.test');
+         INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active)
+           VALUES('ann','c1',1,'Ann',x'01',1);",
+    )
+    .unwrap();
+    drop(db);
+    (dir, Arc::new(Store::open(&path).unwrap()))
+}
+
+/// What the scripted provider does when asked to run.
+#[derive(Clone)]
+enum Act {
+    Answer(Draft),
+    Fail(Problem),
+    /// Names its request, then fails.
+    NamedThenFail(Problem),
+    /// Waits until stopped.
+    Hang,
+}
+
+struct Scripted {
+    declaration: Declaration,
+    act: Mutex<Act>,
+    usage: Option<Usage>,
+}
+
+struct KeySignIn {
+    submitted: Arc<Mutex<Vec<String>>>,
+}
+
+impl SignIn for KeySignIn {
+    fn authorize_url(&self) -> &'static str {
+        "https://openrouter.ai/settings/keys"
+    }
+    fn domain(&self) -> &'static str {
+        "openrouter.ai"
+    }
+    fn prepare(&self, pasted: &str) -> Result<String, Failure> {
+        if pasted.starts_with("good") {
+            Ok(pasted.to_owned())
+        } else {
+            Err(Failure::new(Problem::SignInCodeFormat))
+        }
+    }
+    fn submit(&self, code: String) -> BoxFuture<'_, Result<AccountStatus, Failure>> {
+        self.submitted.lock().unwrap().push(code);
+        Box::pin(async { Ok(AccountStatus::Connected) })
+    }
+    fn cancel(&self) {}
+}
+
+fn usage(cost: i64) -> Usage {
+    Usage {
+        input_units: Some(10),
+        output_units: Some(5),
+        cost: Some(cost),
+        currency: Some("USD".into()),
+        estimated: false,
+        reference: Some("gen-1".into()),
+        model: Some("synthetic/model".into()),
+    }
+}
+
+impl AccountProvider for Scripted {
+    fn declaration(&self) -> &Declaration {
+        &self.declaration
+    }
+    fn status<'a>(&'a self, _reader: &'a str) -> BoxFuture<'a, Result<AccountStatus, Failure>> {
+        Box::pin(async { Ok(AccountStatus::SignedOut) })
+    }
+    fn begin_sign_in<'a>(&'a self, _reader: &'a str) -> BoxFuture<'a, Result<Box<dyn SignIn>, Failure>> {
+        Box::pin(async {
+            Ok(Box::new(KeySignIn {
+                submitted: Arc::default(),
+            }) as Box<dyn SignIn>)
+        })
+    }
+    fn disconnect<'a>(&'a self, _reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>> {
+        Box::pin(async { Ok(Disconnection::Removed) })
+    }
+    fn run(&self, request: TaskRequest) -> BoxFuture<'_, Result<TaskResult, Failure>> {
+        let act = self.act.lock().unwrap().clone();
+        Box::pin(async move {
+            match act {
+                Act::Answer(draft) => Ok(TaskResult { draft, usage: usage(7) }),
+                Act::Fail(problem) => Err(Failure::new(problem)),
+                Act::NamedThenFail(problem) => {
+                    (request.on_reference)("gen-1");
+                    Err(Failure::new(problem))
+                }
+                Act::Hang => {
+                    (request.on_reference)("gen-1");
+                    tokio::time::sleep(Duration::from_secs(60)).await;
+                    Err(Failure::new(Problem::Failed))
+                }
+            }
+        })
+    }
+    fn usage<'a>(&'a self, _reader: &'a str, _reference: &'a str) -> BoxFuture<'a, Result<Option<Usage>, Failure>> {
+        let usage = self.usage.clone();
+        Box::pin(async move { Ok(usage) })
+    }
+}
+
+fn declaration() -> Declaration {
+    Declaration {
+        id: "openrouter",
+        label: "OpenRouter",
+        recipient: "OpenRouter",
+        payer: "reader",
+        tasks: vec![Capability {
+            task: "explain",
+            prose: false,
+        }],
+        cost: "Your credits.",
+        data_handling: "The passages.",
+        monogram: Some("OR"),
+    }
+}
+
+fn scripted(act: Act, usage: Option<Usage>) -> (Arc<Scripted>, ReaderProviders) {
+    let provider = Arc::new(Scripted {
+        declaration: declaration(),
+        act: Mutex::new(act),
+        usage,
+    });
+    let readers = ReaderProviders::new(provider.clone(), Identity::OpenRouter);
+    (provider, readers)
+}
+
+/// A receipt that records what happened to it.
+struct Recorded {
+    handle: Arc<Handle>,
+    refuse: bool,
+    log: Mutex<Vec<String>>,
+}
+
+impl Recorded {
+    fn new(handle: Arc<Handle>) -> Self {
+        Self {
+            handle,
+            refuse: false,
+            log: Mutex::default(),
+        }
+    }
+    fn log(&self) -> Vec<String> {
+        self.log.lock().unwrap().clone()
+    }
+}
+
+impl Receipt for Recorded {
+    fn sending(
+        &self,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = wordperch_accounts::Result<()>> + Send + '_>> {
+        Box::pin(async {
+            if self.refuse {
+                return Err(Error::Failure("intelligence_limit_daily"));
+            }
+            self.log.lock().unwrap().push("sending".into());
+            Ok(())
+        })
+    }
+    fn ceiling(&self) -> Option<i64> {
+        Some(10_000)
+    }
+    fn reference(&self, id: &str) {
+        self.log.lock().unwrap().push(format!("reference {id}"));
+    }
+    fn settle(&self, outcome: Outcome) {
+        let name = match outcome {
+            Outcome::Finished(_) => "finished",
+            Outcome::Rejected(_) => "rejected",
+            Outcome::Reconciled(_) => "reconciled",
+            Outcome::Refused => "refused",
+            Outcome::Unsent => "unsent",
+            Outcome::Unknown => "unknown",
+        };
+        self.log.lock().unwrap().push(name.into());
+    }
+    fn task(&self) -> &Arc<Handle> {
+        &self.handle
+    }
+}
+
+fn handle() -> (tempfile::TempDir, Arc<Handle>) {
+    let (dir, store) = store();
+    let tasks = Tasks::new(store);
+    let start = Start::new(
+        Some("ann".into()),
+        "11111111-2222-4333-8444-555555555555",
+        TaskKind::Ask,
+        "Explain",
+    );
+    (dir, tasks.start(start).unwrap())
+}
+
+fn request(task: &str) -> TaskRequest {
+    TaskRequest::new("ann", task, vec![PASSAGE.into()])
+}
+
+fn code(result: wordperch_accounts::Result<impl std::fmt::Debug>) -> &'static str {
+    match result {
+        Err(Error::Failure(code)) => code,
+        other => panic!("not a failure: {other:?}"),
+    }
+}
+
+fn explanation(evidence: &str) -> Draft {
+    Draft::Explanation {
+        meaning: "A warning.".into(),
+        evidence: evidence.into(),
+    }
+}
+
+#[tokio::test]
+async fn a_task_settles_its_receipt_as_it_ended() {
+    let (_dir, handle) = handle();
+    let (_, readers) = scripted(Act::Answer(explanation("keel bell rang twice")), None);
+    let receipt = Recorded::new(handle.clone());
+    let done = readers.run("ann", request("explain"), &receipt).await.unwrap();
+    assert_eq!(done.usage.cost, Some(7));
+    assert_eq!(receipt.log(), ["sending", "finished"]);
+    // Ungrounded evidence: the usage is kept, the draft refused.
+    let (_, readers) = scripted(Act::Answer(explanation("not in the book")), None);
+    let receipt = Recorded::new(handle.clone());
+    assert_eq!(
+        code(readers.run("ann", request("explain"), &receipt).await),
+        "openrouter_failed"
+    );
+    assert_eq!(receipt.log(), ["sending", "rejected"]);
+    // The provider says it never ran it.
+    let (_, readers) = scripted(Act::Fail(Problem::Quota), None);
+    let receipt = Recorded::new(handle.clone());
+    assert_eq!(
+        code(readers.run("ann", request("explain"), &receipt).await),
+        "openrouter_quota"
+    );
+    assert_eq!(receipt.log(), ["sending", "refused"]);
+    // Sent and failed: billed as the provider's own record says, else unknown.
+    let (_, readers) = scripted(Act::NamedThenFail(Problem::Failed), Some(usage(3)));
+    let receipt = Recorded::new(handle.clone());
+    assert_eq!(
+        code(readers.run("ann", request("explain"), &receipt).await),
+        "openrouter_failed"
+    );
+    assert_eq!(receipt.log(), ["sending", "reference gen-1", "reconciled"]);
+    let (_, readers) = scripted(Act::NamedThenFail(Problem::Failed), None);
+    let receipt = Recorded::new(handle.clone());
+    readers.run("ann", request("explain"), &receipt).await.unwrap_err();
+    assert_eq!(receipt.log(), ["sending", "reference gen-1", "unknown"]);
+    // The gate refused before anything was sent: nothing to settle.
+    let mut receipt = Recorded::new(handle);
+    receipt.refuse = true;
+    assert_eq!(
+        code(readers.run("ann", request("explain"), &receipt).await),
+        "intelligence_limit_daily"
+    );
+    assert_eq!(receipt.log(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn only_permitted_tasks_run_and_prechecks_and_reasons_apply() {
+    let (_dir, handle) = handle();
+    let (_, readers) = scripted(Act::Fail(Problem::Quota), None);
+    let receipt = Recorded::new(handle.clone());
+    // Declared nowhere, or not on this path.
+    assert_eq!(
+        code(readers.run("ann", request("quiz"), &receipt).await),
+        "intelligence_conflict"
+    );
+    assert_eq!(
+        code(readers.run("ann", request("translate"), &receipt).await),
+        "intelligence_conflict"
+    );
+    // Another reader's request.
+    assert!(matches!(
+        readers.run("bob", request("explain"), &receipt).await,
+        Err(Error::Internal(_))
+    ));
+    let readers = readers
+        .precheck(Arc::new(|reader: &str| {
+            (reader == "ann").then_some("openrouter_free_consent_required")
+        }))
+        .explain(Arc::new(|_, reason| {
+            if reason == "openrouter_quota" {
+                "openrouter_free_busy"
+            } else {
+                reason
+            }
+        }));
+    assert_eq!(
+        code(readers.run("ann", request("explain"), &receipt).await),
+        "openrouter_free_consent_required"
+    );
+    assert_eq!(receipt.log(), Vec::<String>::new());
+    let readers = readers.precheck(Arc::new(|_| None));
+    assert_eq!(
+        code(readers.run("ann", request("explain"), &receipt).await),
+        "openrouter_free_busy"
+    );
+}
+
+#[tokio::test]
+async fn one_task_per_reader_and_stop_ends_it() {
+    let (_dir, handle) = handle();
+    let (_, readers) = scripted(Act::Hang, None);
+    let readers = Arc::new(readers);
+    let receipt = Arc::new(Recorded::new(handle.clone()));
+    let running = {
+        let (readers, receipt) = (readers.clone(), receipt.clone());
+        tokio::spawn(async move { code(readers.run("ann", request("explain"), &*receipt).await) })
+    };
+    for _ in 0..200 {
+        if receipt.log().len() >= 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert!(readers.busy("ann"));
+    let other = Recorded::new(handle);
+    assert_eq!(
+        code(readers.run("ann", request("explain"), &other).await),
+        "openrouter_busy"
+    );
+    readers.cancel("ann");
+    assert_eq!(running.await.unwrap(), "openrouter_cancelled");
+    assert!(!readers.busy("ann"));
+    assert_eq!(receipt.log(), ["sending", "reference gen-1", "unknown"]);
+}
+
+#[tokio::test]
+async fn sign_ins_belong_to_one_reader_and_expire() {
+    let clock = Arc::new(AtomicI64::new(1_000));
+    let time = clock.clone();
+    let (_, readers) = scripted(Act::Fail(Problem::Failed), None);
+    let readers = readers.clock(Arc::new(move || time.load(Ordering::SeqCst)));
+    assert_eq!(
+        code(readers.begin("ann", Surface::Tv).await),
+        "openrouter_sign_in_on_tv"
+    );
+    let pending = readers.begin("ann", Surface::Phone).await.unwrap();
+    assert_eq!((pending.domain.as_str(), pending.expires_at), ("openrouter.ai", 1_600));
+    assert_eq!(pending.id.len(), 43);
+    assert_eq!(readers.progress("ann", &pending.id), "waiting");
+    assert_eq!(readers.progress("bob", &pending.id), "cancelled");
+    // A misshapen code keeps the sign-in open; another reader's flow isn't theirs.
+    assert_eq!(
+        code(readers.complete("ann", Surface::Web, &pending.id, "bad").await),
+        "openrouter_sign_in_code_format"
+    );
+    assert_eq!(
+        code(readers.complete("bob", Surface::Web, &pending.id, "good").await),
+        "openrouter_sign_in_invalid"
+    );
+    let done = readers
+        .complete("ann", Surface::Web, &pending.id, "good-key")
+        .await
+        .unwrap();
+    assert_eq!(done, AccountStatus::Connected);
+    assert_eq!(
+        code(readers.complete("ann", Surface::Web, &pending.id, "good-key").await),
+        "openrouter_sign_in_invalid"
+    );
+    // One at a time: a new sign-in ends the last; an old one expires.
+    let first = readers.begin("ann", Surface::Web).await.unwrap();
+    let second = readers.begin("ann", Surface::Web).await.unwrap();
+    assert_eq!(readers.progress("ann", &first.id), "cancelled");
+    clock.store(1_600, Ordering::SeqCst);
+    assert_eq!(readers.progress("ann", &second.id), "expired");
+    let third = readers.begin("ann", Surface::Web).await.unwrap();
+    readers.cancel_sign_in("bob", &third.id);
+    assert_eq!(readers.progress("ann", &third.id), "waiting");
+    readers.cancel_sign_in("ann", &third.id);
+    assert_eq!(readers.progress("ann", &third.id), "cancelled");
+    assert!(readers.disconnect("ann").await.unwrap());
+}
+
+#[tokio::test]
+async fn a_handoff_is_redeemed_once_by_the_same_reader() {
+    let clock = Arc::new(AtomicI64::new(5_000));
+    let time = clock.clone();
+    let (_, readers) = scripted(Act::Fail(Problem::Failed), None);
+    let readers = readers.clock(Arc::new(move || time.load(Ordering::SeqCst)));
+    let reference = readers.handoff("ann", Surface::Tv).unwrap();
+    assert_eq!((reference.reference.len(), reference.expires_at), (43, 5_300));
+    assert_eq!(
+        code(readers.redeem("ann", Surface::Tv, &reference.reference).await),
+        "openrouter_sign_in_on_tv"
+    );
+    assert_eq!(
+        code(readers.redeem("bob", Surface::Phone, &reference.reference).await),
+        "openrouter_handoff_other_reader"
+    );
+    // Taken by the attempt above, as Kotlin's `remove` does.
+    assert_eq!(
+        code(readers.redeem("ann", Surface::Phone, &reference.reference).await),
+        "openrouter_handoff_invalid"
+    );
+    let reference = readers.handoff("ann", Surface::Web).unwrap();
+    let mut forged = reference.reference.clone();
+    forged.replace_range(10..11, if &forged[10..11] == "A" { "B" } else { "A" });
+    assert_eq!(
+        code(readers.redeem("ann", Surface::Phone, &forged).await),
+        "openrouter_handoff_invalid"
+    );
+    let pending = readers
+        .redeem("ann", Surface::Phone, &reference.reference)
+        .await
+        .unwrap();
+    assert_eq!(pending.domain, "openrouter.ai");
+    for _ in 0..3 {
+        readers.handoff("ann", Surface::Tv).unwrap();
+    }
+    assert_eq!(code(readers.handoff("ann", Surface::Tv)), "openrouter_sign_in_busy");
+    readers.handoff("bob", Surface::Tv).unwrap();
+    clock.store(5_300, Ordering::SeqCst);
+    readers.handoff("ann", Surface::Tv).unwrap();
+}
