@@ -1,10 +1,10 @@
-//! `wordperch relay` (M10, #270): the iPhone and iPad relay, a port of Kotlin's `push/Relay.kt`.
+//! `wordperch relay`: the iPhone and iPad relay.
 //!
 //! An owner with an Apple developer account runs it beside WordPerch. WordPerch posts `{"token","collapse"}` to
 //! `/v1/wake` with the shared secret, and the relay sends a silent APNs wake-up ([`wordperch_notify::apns`]). It reads
 //! only its own `WORDPERCH_RELAY_*` settings and opens no database.
 //!
-//! The service is served by hyper directly, so its replies are Ktor's byte for byte: title-case headers, no `Date`,
+//! The service is served by hyper directly, so its replies are fixed byte for byte: title-case headers, no `Date`,
 //! `Content-Length: 0` on an empty reply (none on `HEAD`), and `Connection: close` when the request asked for it.
 
 use std::convert::Infallible;
@@ -24,9 +24,9 @@ struct Relay {
     secret: String,
 }
 
-/// `wordperch relay`: serves until the process is stopped. A relay that can't start fails as Kotlin's command does:
-/// its message on standard error and exit status 1.
-#[expect(clippy::print_stderr, reason = "the command's error, as Kotlin prints it")]
+/// `wordperch relay`: serves until the process is stopped. A relay that can't start fails with its message on
+/// standard error and exit status 1.
+#[expect(clippy::print_stderr, reason = "the command's error goes to standard error")]
 pub(crate) fn command() -> ! {
     let served = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -76,8 +76,8 @@ fn settings(var: &(dyn Fn(&str) -> Option<String> + Sync)) -> Result<(Relay, Str
     Ok((Relay { apns, secret }, host, port))
 }
 
-/// Apple's service, or its sandbox for development builds. `WORDPERCH_RELAY_APNS_BASE` is for tests only (Rust's
-/// alone; Kotlin has no such setting): a stand-in on this machine, over plain HTTP/2.
+/// Apple's service, or its sandbox for development builds. `WORDPERCH_RELAY_APNS_BASE` is for tests only: a
+/// stand-in on this machine, over plain HTTP/2.
 fn service(var: &(dyn Fn(&str) -> Option<String> + Sync)) -> Result<String, String> {
     if let Some(base) = var("WORDPERCH_RELAY_APNS_BASE").filter(|v| !v.is_empty()) {
         let rest = base.strip_prefix("http://").unwrap_or_default();
@@ -138,8 +138,8 @@ async fn serve(listener: tokio::net::TcpListener, relay: Arc<Relay>) {
     }
 }
 
-/// A reply as Ktor writes it: `Content-Length` (left out on `HEAD`), `Content-Type` for a body, then `Connection:
-/// close` when the request asked for it.
+/// A reply in the relay's fixed layout: `Content-Length` (left out on `HEAD`), `Content-Type` for a body, then
+/// `Connection: close` when the request asked for it.
 async fn answer(relay: Arc<Relay>, request: Request<Incoming>) -> Result<Response<Written>, Infallible> {
     let head = request.method() == Method::HEAD;
     let close = request
@@ -173,7 +173,7 @@ async fn answer(relay: Arc<Relay>, request: Request<Incoming>) -> Result<Respons
 }
 
 /// A reply's body whose length hyper takes from the `Content-Length` header written before it. A body of known
-/// length would have hyper write that header itself, after the others, where Ktor writes it first.
+/// length would have hyper write that header itself, after the others, where the relay writes it first.
 #[derive(Debug)]
 struct Written(Option<Bytes>);
 
@@ -189,8 +189,8 @@ impl hyper::body::Body for Written {
     }
 }
 
-/// `Some(true)` for `POST /v1/wake`, `Some(false)` for another method there (405), `None` elsewhere (404). As Ktor
-/// matches: empty segments are skipped, but a trailing slash is a path of its own, and each segment is
+/// `Some(true)` for `POST /v1/wake`, `Some(false)` for another method there (405), `None` elsewhere (404). Paths
+/// match segment by segment: empty segments are skipped, but a trailing slash is a path of its own, and each segment is
 /// percent-decoded (`w%61ke` is `wake`, `wake%2F` isn't).
 fn route(method: &Method, path: &str) -> Option<bool> {
     if path.len() > 1 && path.ends_with('/') {
@@ -219,9 +219,9 @@ fn decode(segment: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// `relayRoutes`: the secret, the body, the token and the collapse ID, then APNs.
+/// The wake route: the secret, the body, the token and the collapse ID, then APNs.
 async fn wake(relay: &Relay, request: Request<Incoming>) -> (StatusCode, Option<String>) {
-    // Ktor reads a header's octets as ISO-8859-1; Kotlin compares the UTF-8 of what follows `Bearer `.
+    // The header's octets are read as ISO-8859-1, and the UTF-8 of what follows `Bearer ` is compared.
     let given: String = request
         .headers()
         .get(hyper::header::AUTHORIZATION)
@@ -260,8 +260,8 @@ async fn wake(relay: &Relay, request: Request<Incoming>) -> (StatusCode, Option<
     }
 }
 
-/// kotlinx's `jsonPrimitive.content` of a member: a string's text, a literal as written (`null` included), or the
-/// class of an object or array, whose `jsonPrimitive` throws.
+/// A member's primitive content: a string's text, a literal as written (`null` included), or, for an object or
+/// array, the name of its JSON class, which the reply's error names.
 fn primitive(raw: Option<&str>) -> Result<Option<String>, &'static str> {
     let Some(raw) = raw.map(str::trim) else {
         return Ok(None);
@@ -274,7 +274,7 @@ fn primitive(raw: Option<&str>) -> Result<Option<String>, &'static str> {
     }
 }
 
-/// Ktor's answer to the exception: its message as plain text.
+/// The 500's body when a member isn't a primitive, as plain text (the wire text names the JSON element class).
 fn not_primitive(class: &str) -> String {
     format!("Element class kotlinx.serialization.json.{class} is not a JsonPrimitive")
 }
@@ -308,7 +308,7 @@ mod tests {
     }
 
     #[test]
-    fn members_read_as_kotlinx_primitives() {
+    fn members_read_as_json_primitives() {
         assert_eq!(primitive(None), Ok(None));
         assert_eq!(primitive(Some(r#""a\"b""#)), Ok(Some("a\"b".into())));
         assert_eq!(primitive(Some("null")), Ok(Some("null".into())));

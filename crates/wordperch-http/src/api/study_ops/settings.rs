@@ -1,6 +1,5 @@
-//! `GET`/`PATCH /me/intelligence` and `GET /display/intelligence` (Kotlin `Library.intelligence`): the reader's model
-//! settings and totals, their accounts as each provider says it is connected, and a change to them for the revision the
-//! reader saw.
+//! `GET`/`PATCH /me/intelligence` and `GET /display/intelligence`: the reader's model settings and totals, their
+//! accounts as each provider says it is connected, and a change to them for the revision the reader saw.
 
 use std::sync::Arc;
 
@@ -95,7 +94,7 @@ pub(super) async fn change(api: &Arc<Api>, call: &mut Call) -> (Private, Result<
         early(token(api, &call.parts, false).await)?;
         let change: Change = call.json(4096, "invalid_preferences").await?;
         if change.settings.tasks.values().any(|v| !v.is_string()) {
-            // Kotlin reads a task's model as a string: anything else fails its reader.
+            // A task's model is a string: anything else is refused.
             return Err(Stop::Reply(crate::api::support::error(
                 axum::http::StatusCode::BAD_REQUEST,
                 "invalid_preferences",

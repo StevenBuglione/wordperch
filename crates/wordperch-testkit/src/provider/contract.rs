@@ -1,4 +1,4 @@
-//! The checks every AI provider passes (Kotlin `ProviderContract`, 20 checks). A provider's test runs them all with
+//! The checks every AI provider passes (20 checks). A provider's test runs them all with
 //! [`crate::provider_contract!`], given an async function that opens a fresh [`Subject`]. Each check opens its own
 //! subjects, and after it the kit checks that no code, key or token reached a log, a failure or a result.
 //!
@@ -764,9 +764,9 @@ pub async fn cancelling_stops_the_task_and_leaves_the_provider_usable(kit: &mut 
 
 /// The next step after a cancel, retried while the provider still reports itself busy, for up to five seconds.
 ///
-/// Kotlin's `cancelAndJoin` waits for a cancelled task's cleanup. Rust drops a cancelled future at once, and a
-/// provider may finish tearing it down on a task of its own (Codex removes the step's container and writes the
-/// sign-in back before it frees the reader's step), so for that moment the provider is briefly busy.
+/// Cancelling drops the cancelled future at once without waiting for its cleanup, and a provider may finish tearing it
+/// down on a task of its own (Codex removes the step's container and writes the sign-in back before it frees the
+/// reader's step), so for that moment the provider is briefly busy.
 async fn after_cancel<T, F, R>(mut call: F) -> Result<T, Failure>
 where
     F: FnMut() -> R,

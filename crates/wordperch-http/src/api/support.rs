@@ -1,5 +1,5 @@
-//! Request and reply conventions shared by every route, as Kotlin's `http/HttpSupport.kt` and `StatusPages`
-//! apply them.
+//! Request and reply conventions shared by every route: private headers, error bodies, failures, request bodies,
+//! cookies, headers and queries.
 
 use axum::body::{Body, to_bytes};
 use axum::extract::Request;
@@ -10,14 +10,14 @@ use wordperch_accounts::Error;
 
 use super::failure::failure_status;
 
-/// `Cache-Control: no-store` and `nosniff`, which Kotlin's `privateResponse()` adds. Adding them twice is deliberate
-/// where Kotlin does too: it appends the headers, so a reply that was made private before a failure carries them twice.
+/// `Cache-Control: no-store` and `nosniff`, which make a reply private. They are appended, not set: a reply that was
+/// made private before a failure carries them twice, deliberately.
 pub(crate) fn private(headers: &mut HeaderMap) {
     headers.append(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     headers.append(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
 }
 
-/// A JSON reply as Ktor's `respond` writes one: `application/json`, no charset.
+/// A JSON reply: `application/json`, no charset.
 pub(crate) fn json<T: Serialize>(status: StatusCode, value: &T) -> Response {
     match serde_json::to_vec(value) {
         Ok(body) => {
@@ -38,12 +38,12 @@ pub(crate) fn private_json<T: Serialize>(status: StatusCode, value: &T) -> Respo
     response
 }
 
-/// Kotlin's `call.error(status, code)`: private, with `{"code": …}`.
+/// An error reply: private, with `{"code": …}`.
 pub(crate) fn error(status: StatusCode, code: &str) -> Response {
     private_json(status, &serde_json::json!({ "code": code }))
 }
 
-/// Kotlin's `LibraryFailure` handler: the provider refused the key or credentials (401), access (403), or anything
+/// A library failure: the provider refused the key or credentials (401), access (403), or anything
 /// else went wrong upstream (503).
 pub(crate) fn library_failure(code: &'static str) -> Response {
     let status = match code {
@@ -54,7 +54,7 @@ pub(crate) fn library_failure(code: &'static str) -> Response {
     error(status, code)
 }
 
-/// `reply` with `cookie` set first, as Ktor writes a cookie appended before the private headers.
+/// `reply` with `cookie` set first, then the private headers and the content type.
 pub(crate) fn cookie_first(mut reply: Response, cookie: &Cookie<'_>) -> Response {
     reply.headers_mut().insert(header::SET_COOKIE, cookie.header());
     let headers = std::mem::take(reply.headers_mut());
@@ -72,7 +72,7 @@ pub(crate) fn cookie_first(mut reply: Response, cookie: &Cookie<'_>) -> Response
     reply
 }
 
-/// An unhandled exception in Kotlin: 500 with its message as plain text.
+/// An unhandled failure: 500 with its message as plain text.
 pub(crate) fn internal(message: &str) -> Response {
     let mut response = (StatusCode::INTERNAL_SERVER_ERROR, Body::from(message.to_owned())).into_response();
     response.headers_mut().insert(
@@ -82,7 +82,7 @@ pub(crate) fn internal(message: &str) -> Response {
     response
 }
 
-/// How Kotlin's `StatusPages` answers an exception from a route.
+/// How a route's failure is answered: its code's status, the database's 503, or a plain-text 500.
 pub(crate) fn failure(error: &Error) -> Response {
     match error {
         Error::Failure(code) => {
@@ -100,14 +100,14 @@ pub(crate) fn failure(error: &Error) -> Response {
     }
 }
 
-/// Adds the private headers a route set before it failed, as Kotlin's appended headers stay on the failure reply.
+/// Adds the private headers a route set before it failed, which stay on the failure reply.
 pub(crate) fn failure_after_private(error: &Error) -> Response {
     let mut response = failure(error);
     private(response.headers_mut());
     response
 }
 
-/// Whether the request's `Content-Type` is `application/json`, parameters allowed (Ktor's `match`).
+/// Whether the request's `Content-Type` is `application/json`, parameters allowed.
 pub(crate) fn is_json(headers: &HeaderMap) -> bool {
     headers
         .get(header::CONTENT_TYPE)
@@ -116,8 +116,8 @@ pub(crate) fn is_json(headers: &HeaderMap) -> bool {
         .is_some_and(|t| t.trim().eq_ignore_ascii_case("application/json"))
 }
 
-/// A request body as Kotlin's `sourceRequest` reads it: JSON only, at most `maximum` bytes, UTF-8, strict.
-/// `Err` is the reply Kotlin gives; `Ok(None)` is a body that didn't parse when the route turns that into `null`.
+/// A request body: JSON only, at most `maximum` bytes, UTF-8, strict. `Err` is the refusal; `Ok(None)` is a body
+/// that didn't parse when the route turns that into `null`.
 pub(crate) async fn body(request: Request, maximum: usize) -> Result<Vec<u8>, Response> {
     if !is_json(request.headers()) {
         return Err(error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "expected_json"));
@@ -128,18 +128,18 @@ pub(crate) async fn body(request: Request, maximum: usize) -> Result<Vec<u8>, Re
     }
 }
 
-/// UTF-8 text as Kotlin's `decodeToString(throwOnInvalidSequence = true)` reads it; invalid input fails the request
-/// with Java's `MalformedInputException` message.
+/// Strict UTF-8 text; invalid input fails the request with Java's `MalformedInputException` message
+/// (`Input length = n`).
 pub(crate) fn text(bytes: &[u8]) -> Result<&str, Response> {
     wordperch_domain::java::utf8::strict(bytes).map_err(|length| internal(&format!("Input length = {length}")))
 }
 
-/// A cookie as Ktor 3 writes it.
+/// A `Set-Cookie` header's cookie, in the server's fixed attribute order.
 pub(crate) struct Cookie<'a> {
     pub name: &'a str,
     pub value: &'a str,
     pub max_age: i64,
-    /// A cleared cookie also carries `Expires` at the epoch when Kotlin sets it.
+    /// A cleared cookie may also carry `Expires` at the epoch.
     pub expires_epoch: bool,
     pub path: &'a str,
     pub secure: bool,
@@ -164,7 +164,7 @@ impl Cookie<'_> {
     }
 }
 
-/// A request cookie's value, as Ktor's `request.cookies[name]` reads it: the first one of that name.
+/// A request cookie's value: the first one of that name, without surrounding quotes.
 pub(crate) fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers
         .get_all(header::COOKIE)
@@ -176,7 +176,7 @@ pub(crate) fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> 
         .map(|(_, value)| value.trim_matches('"'))
 }
 
-/// Whether `text` has a `%` not followed by two hex digits. In a path Ktor refuses it before routing ("Url decode
+/// Whether `text` has a `%` not followed by two hex digits. In a path it is refused before routing ("Url decode
 /// failed for …", 400), whatever the route.
 pub(crate) fn malformed_escape(text: &str) -> bool {
     let bytes = text.as_bytes();
@@ -188,16 +188,15 @@ pub(crate) fn malformed_escape(text: &str) -> bool {
     })
 }
 
-/// A request header as Ktor's `request.header(name)` reads it on Netty: the first value, each byte one ISO-8859-1
-/// character.
+/// A request header: the first value, each byte one ISO-8859-1 character.
 pub(crate) fn header(headers: &HeaderMap, name: impl axum::http::header::AsHeaderName) -> Option<String> {
     headers
         .get(name)
         .map(|v| v.as_bytes().iter().map(|&b| char::from(b)).collect())
 }
 
-/// The first value of a query parameter, as Ktor's `call.parameters[name]` reads it (see [`crate::query`]); `None`
-/// too for a query Ktor can't decode, which never reaches a route.
+/// The first value of a query parameter (see [`crate::query`]); `None` too for a query that can't be decoded, which
+/// never reaches a route.
 pub(crate) fn query(uri: &axum::http::Uri, name: &str) -> Option<String> {
     crate::query::Query::of(uri).ok()?.get(name).map(str::to_owned)
 }
@@ -217,7 +216,7 @@ mod tests {
     }
 
     #[test]
-    fn cookies_look_like_ktor() {
+    fn cookies_are_written_in_order() {
         let set = Cookie {
             name: "wordperch-reader",
             value: "abc",

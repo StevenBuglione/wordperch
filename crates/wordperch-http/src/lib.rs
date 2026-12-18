@@ -1,15 +1,13 @@
-//! WordPerch's HTTP server (M10: Rust alone; the Kotlin server it once ran as a child is archived).
+//! WordPerch's HTTP server.
 //!
-//! One handler answers every request: live health, the release and its notes, the web reader's files, then the
-//! routes in [`api`], then what Kotlin's routing answered without a route of its own (`api::fallback`: a 404, a 405,
-//! a redirect, readiness). Kotlin's API-key check, which ran on every path, runs here first: a script's key
-//! (`Bearer wpk_…`) is refused or logged as Kotlin did, and any other `Authorization` is left to the route: OPDS
-//! under `{base}/opds` reads a reading-app password from a `Basic` one, `{base}/mcp` an agent or chat-turn token
-//! (`Bearer wpa_…`, `Bearer wpt_…`) ([`api`]).
+//! One handler answers every request: live health, the release and its notes, the web reader's files, then the routes
+//! in [`api`], then what the routing tree answers without a route of its own (`api::fallback`: a 404, a 405, a
+//! redirect, readiness). The API-key check, which runs on every path, runs first: a script's key (`Bearer wpk_…`) is
+//! refused or logged, and any other `Authorization` is left to the route: OPDS under `{base}/opds` reads a reading-app
+//! password from a `Basic` one, `{base}/mcp` an agent or chat-turn token (`Bearer wpa_…`, `Bearer wpt_…`) ([`api`]).
 //!
-//! The routes were moved from Kotlin one group at a time and checked against it, reply for reply
-//! (`docs/v2.0/platform/rust-server.md`). Every route Kotlin had has a handler here; one that didn't would get Ktor's
-//! bare 500, as an exception no handler of Kotlin's takes did, and a warning naming it.
+//! Every route in the routing tree has a handler here; one that didn't would get the bare 500, and a warning naming
+//! it. The conformance suite (`crates/wordperch-conformance`) checks the replies.
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
@@ -59,7 +57,7 @@ pub fn router(front: FrontDoor) -> Router {
 pub struct Closer(Arc<api::Api>);
 
 impl Closer {
-    /// Stops the plugin host (Kotlin's `host.close()` on shutdown), within ten seconds.
+    /// Stops the plugin host on shutdown, within ten seconds.
     pub async fn close(self) {
         self.0.close_plugins().await;
     }
@@ -89,7 +87,7 @@ struct Shared {
 
 async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
     let api = &state.api;
-    // A path Ktor's routing reads another way (`/api/v2//me`) is answered as the path it reads (`api::fallback`).
+    // A path the routing reads another way (`/api/v2//me`) is answered as the path it reads (`api::fallback`).
     let request = api.respell(request);
     let request = match fixed(&state, request).await {
         Ok(response) => return response,
@@ -103,11 +101,11 @@ async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
     } else {
         request
     };
-    // What no route takes gets Kotlin's answer: a 404, 405, redirect, readiness or bad path (S3b).
+    // What no route takes gets the fallback's answer: a 404, 405, redirect, readiness or bad path (S3b).
     Box::pin(api.fallback(request)).await
 }
 
-/// Live health, the release, its notes and the web reader's files, a script's key refused first, as Kotlin's API-key
+/// Live health, the release, its notes and the web reader's files, a script's key refused first, as the API-key
 /// check does on every path (any other `Authorization` changes nothing). Any other request, a reader file that isn't
 /// there included, comes back.
 async fn fixed(state: &Shared, request: Request) -> Result<Response, Box<Request>> {
@@ -118,7 +116,7 @@ async fn fixed(state: &Shared, request: Request) -> Result<Response, Box<Request
         Ok(request) => request,
         Err(refusal) => return Ok(refusal),
     };
-    // Ktor refuses a query it can't decode on every route it finds, before the route runs.
+    // A query that can't be decoded is refused on every route that matches, before the route runs.
     if query::Query::of(request.uri()).is_err() {
         return Ok(query::refused());
     }
@@ -157,7 +155,7 @@ fn fixed_path(base: &str, path: &str) -> bool {
         })
 }
 
-/// A JSON reply, written as Kotlin's Ktor writes one.
+/// A JSON reply: `application/json`, no charset.
 fn json(status: StatusCode, body: String) -> Response {
     let mut response = (status, Body::from(body)).into_response();
     response

@@ -1,9 +1,9 @@
-//! A reader's library as the catalogue holds it (Kotlin `content/CatalogRoutes.kt`, `display/DisplayRoutes.kt` and
-//! the reads of `library/AccountRoutes.kt`, `SessionRoutes.kt` and `keys/ApiKeyRoutes.kt` that reach Kavita).
+//! A reader's library as the catalogue holds it, for the reader's routes, the TV's and the account, session and key
+//! routes' reads that reach Kavita.
 //!
-//! Every one of these reads first reaches the reader's Kavita account (Kotlin `withUpstream`): the account and its
-//! libraries, the account's creation time kept on first use, the owner's narrowing, and a catalogue sync queued when
-//! the reader's is stale ([`refresh`]). Only then does the route read the catalogue.
+//! Every one of these reads first reaches the reader's Kavita account: the account and its libraries, the account's
+//! creation time kept on first use, the owner's narrowing, and a catalogue sync queued when the reader's is stale
+//! ([`refresh`]). Only then does the route read the catalogue.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -140,12 +140,12 @@ pub(super) struct Reader {
     /// A reader found with no session, as background work finds them (`grantForSchedule`): `grant` names them and
     /// holds their key's fence, and nothing else of it is read.
     pub(super) scheduled: bool,
-    /// The libraries an API key was limited to (#149), for a key's grant (Kotlin's `keyLibraries`): only these are
-    /// reached. `None` for every other grant.
+    /// The libraries an API key was limited to (#149), for a key's grant: only these are reached. `None` for every
+    /// other grant.
     pub(super) key_libraries: Option<Vec<String>>,
 }
 
-/// Kotlin's `grant(token)` (renewing the session, or a reader's script key as its reader) or `displayGrant(token)`.
+/// The reader a token signs in (renewing the session, or a reader's script key as its reader), or a TV's reader.
 pub(super) async fn reader(api: &Arc<Api>, token: Option<String>, display: bool) -> Result<Reader, Stop> {
     Ok(api
         .db(move |store| {
@@ -235,14 +235,14 @@ impl Upstream {
     }
 }
 
-/// Kotlin's `withUpstream` for a reader's request, up to its action.
+/// The reader's Kavita account and libraries for a reader's request, up to its action.
 pub(super) async fn with_upstream(api: &Arc<Api>, reader: &Reader) -> Result<Upstream, Stop> {
     with_upstream_and(api, reader, |_, _| std::future::ready(()))
         .await
         .map(|(upstream, ())| upstream)
 }
 
-/// [`with_upstream`], with `also` asked of Kavita alongside the reader's account and libraries, as Kotlin asks for a
+/// [`with_upstream`], with `also` asked of Kavita alongside the reader's account and libraries, such as a
 /// book's series in the same round trip (#77). Its answer is used only once the account is confirmed.
 pub(super) async fn with_upstream_and<T, F>(
     api: &Arc<Api>,
@@ -295,7 +295,7 @@ where
 }
 
 /// Notes that the reader's catalogue format was checked once since this process started: whether this is the first
-/// time. The set is kept per process, as Kotlin kept it, so after an upgrade the first read checks and queues one sync.
+/// time. The set is kept per process, so after an upgrade the first read checks and queues one sync.
 pub(super) fn format_checked(api: &Api, connection: &str, principal: &str) -> bool {
     api.format_checked
         .lock()
@@ -391,7 +391,7 @@ async fn refresh(api: &Arc<Api>, connection: &str, principal: &str) -> Result<()
     let (c, p) = (connection.to_owned(), principal.to_owned());
     let id = wordperch_accounts::uuid()?;
     api.db(move |store| {
-        // Read and queued in one write, so a sync that ends in between can't be queued again (Kotlin's `pending`).
+        // Read and queued in one write, so a sync that ends in between can't be queued again.
         store.write(|tx| {
             let last = sync::state(tx, &p, &c)?;
             let upgraded = first && sync::outdated(tx, &c)?;
@@ -572,7 +572,7 @@ async fn note_suggestions(api: &Arc<Api>, parts: &Parts) -> Result<Response, Sto
 }
 
 /// `GET /api/v2/me/inbox` and its TV twin: the reader's news, naming only books they may see now (a book lent to them
-/// counts while the loan lasts). Reading it ends every past-due loan first, any reader's, as Kotlin's does.
+/// counts while the loan lasts). Reading it ends every past-due loan first, any reader's.
 async fn inbox(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;

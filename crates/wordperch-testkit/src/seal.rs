@@ -3,12 +3,10 @@
 //! `tools/dev/sealed-test`, which nextest runs every Rust test process through (`.config/nextest.toml`), gives each
 //! process a fresh owner-only home with its own XDG folders and temporary folder, removes AI provider keys, profile
 //! overrides and the desktop keyring's bus, and sets `WORDPERCH_TEST=1` and `WORDPERCH_TEST_HOME`. It is what
-//! `tools/dev/sealed_tests.py` does for the Python tests (and what [`wordperch.test-isolation.gradle.kts`] did for the
-//! retired Kotlin ones); the lists must stay the same. There is deliberately no switch to turn it off.
+//! `tools/dev/sealed_tests.py` does for the Python tests; the lists must stay the same. There is deliberately no switch
+//! to turn it off.
 //!
 //! Code that could reach a real sign-in asks [`testing`] first and refuses to read a lab profile under it.
-//!
-//! [`wordperch.test-isolation.gradle.kts`]: https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/build-logic/src/main/kotlin/wordperch.test-isolation.gradle.kts
 
 use std::path::PathBuf;
 

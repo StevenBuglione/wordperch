@@ -1,11 +1,10 @@
-//! A reader's notes, notebook, highlights, bookmarks and loans once they exist (Kotlin `content/CatalogRoutes.kt`
-//! and `display/DisplayRoutes.kt`): editing, restoring, placing and deleting notes, the notebook's suggestions and
-//! flashcard grades, the highlights view and its export, deleting a bookmark, and renewing or ending a loan. The
-//! notebook, highlights, grades and bookmark deletion have their paired-TV twins.
+//! A reader's notes, notebook, highlights, bookmarks and loans once they exist: editing, restoring, placing and
+//! deleting notes, the notebook's suggestions and flashcard grades, the highlights view and its export, deleting a
+//! bookmark, and renewing or ending a loan. The notebook, highlights, grades and bookmark deletion have their paired-TV
+//! twins.
 //!
-//! Every route refuses in Kotlin's order, with the private headers once or twice as Kotlin sends them (see
-//! [`Private`]). Making a note, bookmark or draft, and a book's own lists and loans, are the per-book routes
-//! (`books.rs`).
+//! Every route refuses in a fixed order, with the private headers once or twice (see [`Private`]). Making a note,
+//! bookmark or draft, and a book's own lists and loans, are the per-book routes (`books.rs`).
 
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
@@ -130,7 +129,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-/// Kotlin's `trustedMutation`, then `active()`: both refuse before a reply is private.
+/// A trusted mutation, then a served library: both refuse before a reply is private.
 async fn write_allowed(api: &Api, parts: &Parts) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -148,7 +147,7 @@ fn path_id(id: &str, code: &'static str) -> Result<(), Stop> {
 struct Gate {
     /// The `X-WordPerch-Reader` (or for a TV, `X-WordPerch-Display`) header: the reader (or TV) the device expects.
     expected: Option<Vec<u8>>,
-    /// A refusal Kotlin makes once the reader is found, such as a query that doesn't check.
+    /// A refusal made once the reader is found, such as a query that doesn't check.
     refusal: Option<&'static str>,
 }
 
@@ -157,7 +156,7 @@ fn expected(parts: &Parts, name: &str) -> Option<Vec<u8>> {
     parts.headers.get(name).map(|v| v.as_bytes().to_vec())
 }
 
-/// Kotlin's `grant` or `displayGrant`, the route's [`Gate`], then `block` once the reader is still signed in the
+/// The reader's or TV's grant, the route's [`Gate`], then `block` once the reader is still signed in the
 /// same way: on a read connection, or with `write` in one transaction.
 async fn act<T: Send + 'static>(
     api: &Arc<Api>,
@@ -199,7 +198,7 @@ async fn act<T: Send + 'static>(
         .await?)
 }
 
-/// A query parameter read as Kotlin's `toLongOrNull` reads it.
+/// A query parameter read as a signed decimal 64-bit integer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Number {
     Absent,
@@ -207,7 +206,7 @@ enum Number {
     Is(i64),
 }
 
-/// A request's query parameters as Ktor reads them ([`crate::query`]).
+/// A request's query parameters, decoded by [`crate::query`].
 struct Query(crate::query::Query);
 
 impl Query {
@@ -219,7 +218,7 @@ impl Query {
         self.0.get(name)
     }
 
-    /// A number as Kotlin's `toLongOrNull` reads it.
+    /// A signed decimal 64-bit integer, or [`Number::Invalid`] for anything else.
     fn number(&self, name: &str) -> Number {
         match self.get(name).map(utf16::to_long) {
             None => Number::Absent,
@@ -228,7 +227,7 @@ impl Query {
         }
     }
 
-    /// Kotlin's `highlightFilter`: `from` and `to` must be numbers (422).
+    /// The highlights filter: `from` and `to` must be numbers (422).
     fn filter(&self) -> Result<Filter, Stop> {
         let seconds = |name| match self.number(name) {
             Number::Invalid => Err(Stop::Fail(Error::Failure("invalid_highlight_query"))),
@@ -448,8 +447,7 @@ async fn highlights(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Resp
     Ok(ok(&page))
 }
 
-/// One-use links to a highlights export, five minutes each (Kotlin's `highlightTickets`). A ticket not here is
-/// refused (`sign_in_required`), as Kotlin refuses one it doesn't hold.
+/// One-use links to a highlights export, five minutes each. A ticket not here is refused (`sign_in_required`).
 static TICKETS: LazyLock<Mutex<HashMap<String, Ticket>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// A link's reader, when it expires, and what it exports.
@@ -470,7 +468,7 @@ async fn export_link(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> 
     let request: ExportRequest = call.json(2_000, "invalid_export").await?;
     let checked = request.checked()?;
     let token = token(api, &call.parts, false).await?;
-    // Only the reader: Kotlin's link doesn't check the session is still current.
+    // Only the reader: the link doesn't check the session is still current.
     let reader = api
         .db(move |store| {
             let now = wordperch_accounts::now();

@@ -3,7 +3,7 @@
 use super::{Body, Display, Location, Media, Method, Operation, Parameter, PathItem, Schema, error, reply};
 use crate::types as t;
 
-/// Ktor's reply when the request's `Accept` takes no JSON: no body.
+/// The reply when the request's `Accept` takes no JSON: no body.
 const NOT_ACCEPTABLE: &str = "The request accepts no JSON";
 
 pub(super) const PATHS: &[PathItem] = &[

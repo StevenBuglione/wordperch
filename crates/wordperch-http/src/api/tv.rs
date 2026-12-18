@@ -1,10 +1,10 @@
-//! A reader's phone and their paired TV (Kotlin `display/DisplayRoutes.kt`): the word the phone puts on the TV and its
-//! moves, the TV reading it, the TV's reports of what it shows, and the phone's requests as the TV's remote.
+//! A reader's phone and their paired TV: the word the phone puts on the TV and its moves, the TV reading it, the TV's
+//! reports of what it shows, and the phone's requests as the TV's remote.
 //!
 //! Every piece of this lives in rows (`display_reader_session`, `display_command_receipt`, `display_now`,
 //! `display_remote_command`) whose leases and lapses are read from their times on the next request. None of it is
 //! kept in memory or tied to a boot, so a restart loses none of it. A book the TV names, or the phone asks it to open,
-//! is checked as Kotlin's `withBook` checks it ([`super::book::with_book`]).
+//! is checked as every book route checks it ([`super::book::with_book`]).
 
 use std::sync::Arc;
 
@@ -68,7 +68,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-/// `DisplayReadingInput`, read as strictly as Kotlin's `Json` reads it.
+/// `DisplayReadingInput`, read strictly (no unknown keys, nothing missing).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct ShareBody {
@@ -156,7 +156,7 @@ async fn move_word(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<R
 }
 
 /// `GET /display/reading`: the word the TV shows, read through the session of the phone that put it there; 204 when
-/// nothing is attached. Kotlin checks the library by throwing, which answers alike.
+/// nothing is attached.
 async fn reading(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     let token = token(api, parts, true)
         .await?
@@ -199,7 +199,7 @@ async fn reading(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     Ok(shown.map_or_else(private_no_content, |shown| ok(&shown)))
 }
 
-/// Kotlin's `grantForDigest`: the reader whose session put the word on the TV, renewing the session when it's due.
+/// The reader whose session put the word on the TV, renewing the session when it's due.
 pub(super) async fn phone(api: &Arc<Api>, session: Vec<u8>) -> Result<Reader, Stop> {
     Ok(api
         .db(move |store| {

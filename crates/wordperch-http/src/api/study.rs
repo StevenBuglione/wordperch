@@ -1,5 +1,5 @@
-//! Study routes (Kotlin `study/StudyRoutes.kt`): a reader's saved study questions and their reflections, the study
-//! jobs a local model once worked through, and the owner's view of local models and who may use them.
+//! Study routes: a reader's saved study questions and their reflections, the study jobs a local model once worked
+//! through, and the owner's view of local models and who may use them.
 //!
 //! Local models are retired (#271, M10 S5h): making a question (`study-prompt`) and queueing a job are gone from the
 //! contract and both servers. Jobs and grants already stored still read; the owner's model list is empty and granting
@@ -95,8 +95,8 @@ pub(super) async fn serve(
     Ok(finish(private, result))
 }
 
-/// `GET /admin/intelligence`: the local models, always none (#271). Kotlin reads the owner cookie itself here, so the
-/// owner's key, though `ApiRoutes` lets it through, is refused `owner_required`.
+/// `GET /admin/intelligence`: the local models, always none (#271). The route reads the owner cookie itself, so the
+/// owner's key, though key checks let it through, is refused `owner_required`.
 async fn models(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     super::account::owner_session(api, parts).await?;
     Ok(ok(&[(); 0]))
@@ -252,7 +252,7 @@ async fn jobs_route(api: &Arc<Api>, parts: &Parts, token: Option<String>, route:
     }
 }
 
-/// Kotlin's `withEdition(token, edition) { db, user -> … }`.
+/// Runs `block` on the edition once the reader may read its book.
 async fn on_edition<T: Send + 'static>(
     api: &Arc<Api>,
     token: Option<String>,
@@ -264,7 +264,7 @@ async fn on_edition<T: Send + 'static>(
     in_edition(api, &reader, move |db, user, now| block(db, user, &edition, now)).await
 }
 
-/// The note as a Markdown download: private, then named, as Kotlin sets the headers.
+/// The note as a Markdown download: private, then named.
 fn markdown(note: &notes::Note) -> Response {
     let mut reply = Response::new(Body::from(notes::markdown(note)));
     let headers = reply.headers_mut();
@@ -279,8 +279,8 @@ fn markdown(note: &notes::Note) -> Response {
     reply
 }
 
-/// The minute sweep (Kotlin's `expireStudyJobs`, `expireMetadataJobs` and `Intelligence.expireReceipts`, in one
-/// transaction): at start, once the database is migrated, then every minute.
+/// The minute sweep (expired study jobs, metadata jobs and receipts, in one transaction): at start, once the database
+/// is migrated, then every minute.
 pub(super) fn spawn_sweep(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {

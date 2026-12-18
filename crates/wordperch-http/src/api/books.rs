@@ -1,11 +1,10 @@
-//! A reader's own things in one book, behind the per-book access check (Kotlin `Library.withBook`): its notes,
-//! bookmarks, notes waiting for review and loans, and marking, starting over, correcting a finish, feedback about it
-//! and its Kavita reading lists (`content/CatalogRoutes.kt`, `display/DisplayRoutes.kt`, `library/AccountRoutes.kt`).
-//! Making a note, a TV's draft or a bookmark is here too; a book with no edition yet is prepared first (M6).
+//! A reader's own things in one book, behind the per-book access check: its notes, bookmarks, notes waiting for review
+//! and loans, and marking, starting over, correcting a finish, feedback about it and its Kavita reading lists. Making a
+//! note, a TV's draft or a bookmark is here too; a book with no edition yet is prepared first (M6).
 //!
 //! A book another reader lent this one opens through the lender's access, as for the reading routes ([`with_book`]),
-//! except for its loans, which are read from the database alone. Every route refuses in Kotlin's order, with the
-//! private headers once or twice as Kotlin sends them (see [`Private`]).
+//! except for its loans, which are read from the database alone. Every route refuses in a fixed order, with the private
+//! headers once or twice (see [`Private`]).
 
 use std::sync::Arc;
 
@@ -127,7 +126,7 @@ async fn signed_in(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Reade
     reader(api, token, display).await
 }
 
-/// Kotlin's closing step for a book: `block` on one connection (one transaction with `write`) once the reader is
+/// The closing step for a book: `block` on one connection (one transaction with `write`) once the reader is
 /// still signed in the same way.
 async fn in_book<T: Send + 'static>(
     api: &Arc<Api>,
@@ -334,7 +333,7 @@ async fn book_loans(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Respo
 }
 
 /// `bookLoans`: the reader's loan of the book, or the loans they made of it and whom else they could lend it to.
-/// Neither step checks the session again, as Kotlin's don't.
+/// Neither step checks the session again.
 async fn loans_of(api: &Arc<Api>, reader: &Reader, book: String) -> Result<BookLoans, Stop> {
     let (p, b) = (reader.grant.id.clone(), book.clone());
     let now = now();
@@ -529,7 +528,7 @@ async fn send_feedback(api: &Arc<Api>, call: &mut Call, display: bool) -> Result
     Ok(created(&item))
 }
 
-/// `ReadingListAdd`: a list's ID as Kotlin's `ProviderId` reads it (a string, or a number as written), or a title.
+/// `ReadingListAdd`: a list's ID as a library ID reads it (a string, or a number as written), or a title.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct ListAdd {

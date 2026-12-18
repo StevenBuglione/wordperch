@@ -1,6 +1,7 @@
 //! `withReadableBook(order = true)` for preparing: the reader may read and download the book, through their own
 //! account or, for a book another reader lent them, the lender's (`withLoan`, #100). Its action, fetching and
-//! reading the file, runs between [`open`] and [`close`], as it runs inside Kotlin's `withUpstream`.
+//! reading the file, runs between [`open`] (loans, the copy and its permissions) and [`close`] (the copy is still
+//! current).
 
 use std::sync::Arc;
 

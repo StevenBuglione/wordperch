@@ -1,15 +1,15 @@
-//! The web reader's files, served as Kotlin's `staticFiles("/reader/")` in `Main.kt` serves them.
+//! The web reader's files, served under `/reader/`.
 //!
 //! - A gzip copy (`name.gz`) is sent when the client accepts gzip, with `Content-Encoding: gzip` and `Vary`.
 //! - Files named by their content hash are cached for a year as immutable. `index.html`, scripts, Wasm, JSON and
 //!   `.bin` files are revalidated (`no-cache`) by an ETag: the SHA-256 of the representation sent. Everything else
 //!   is cached for a day.
-//! - `If-None-Match` and `If-Modified-Since` answer 304; ranges are ignored, as Kotlin has no partial content.
+//! - `If-None-Match` and `If-Modified-Since` answer 304; ranges are ignored: there is no partial content.
 //!
-//! - The path is read as `staticFiles` reads it: its segments decoded, `.` and `..` resolved without leaving the
-//!   folder, and a folder answered with its `index.html`. Any type follows Ktor's table ([`crate::mimes`]).
+//! - The path's segments are decoded, `.` and `..` resolved without leaving the folder, and a folder answered with
+//!   its `index.html`. Any other type follows the server's file-type table ([`crate::mimes`]).
 //!
-//! `None` means there is no such file: Kotlin's empty 404, which the front door gives (`api::fallback`).
+//! `None` means there is no such file: the empty 404, which the fallback gives (`api::fallback`).
 
 use std::collections::HashMap;
 use std::io::Read as _;
@@ -33,13 +33,13 @@ static HASHED: LazyLock<Regex> =
 /// releases, since each release is its own folder behind the `current` link, so a switch never reuses a tag.
 type Tags = HashMap<(PathBuf, u64, u64, u64, SystemTime), String>;
 
-/// Kotlin's `WebConfig.requireReaderClient`, checked before the server starts: `web` must hold the Flutter reader
+/// The reader bundle's check, made before the server starts: `web` must hold the Flutter reader
 /// (the voice lab's bundle only for a loopback voice trial, never the Playground) with its assets and a valid
 /// `CanvasKit` module, or a rollback bundle with `wordperch.js`, `sw.js` and only valid Wasm modules.
 ///
 /// # Errors
 ///
-/// Kotlin's message, naming how to build the reader.
+/// A message naming how to build the reader.
 pub fn require_client(web: &Path, voice_trial: bool) -> Result<(), &'static str> {
     let present = |name: &str| std::fs::metadata(web.join(name)).is_ok_and(|m| m.is_file() && m.len() > 0);
     let page = if present("index.html") {
@@ -154,10 +154,9 @@ impl Reader {
         Some((StatusCode::OK, headers, Body::from_stream(ReaderStream::new(file))).into_response())
     }
 
-    /// The file a request names, as `staticFiles` finds it: the decoded segments (a decoded `/` separating too, as
-    /// `java.io.File` reads it) normalized by `combineSafe`, a `..` above the folder dropped; a folder's `index.html`;
-    /// the `.gz` beside it when the client takes gzip, whether or not the plain file is there. A file whose real path
-    /// leaves the folder is refused, where Kotlin would follow the link.
+    /// The file a request names: the decoded segments (a decoded `/` separating too) normalized, a `..` above the
+    /// folder dropped; a folder's `index.html`; the `.gz` beside it when the client takes gzip, whether or not the
+    /// plain file is there. A file whose real path leaves the folder is refused.
     fn find(&self, relative: &str, gzip: bool) -> Option<Found> {
         let mut parts: Vec<String> = Vec::new();
         for segment in relative.split('/').filter(|s| !s.is_empty()) {
@@ -235,7 +234,7 @@ impl Reader {
     }
 }
 
-/// Lower-case hexadecimal, as Kotlin's `readerTag` writes the digest.
+/// Lower-case hexadecimal, as the reader's ETag writes the digest.
 fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
     bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut out, b| {
@@ -299,7 +298,7 @@ fn cache_control(name: &str) -> &'static str {
     }
 }
 
-/// The type Kotlin's `staticFiles` sends: its own for Wasm and web manifests, else Ktor's for the name.
+/// The type a reader file is sent with: fixed for Wasm and web manifests, else the file-type table's for the name.
 fn content_type(name: &str) -> String {
     match name.rsplit_once('.').map(|(_, e)| e) {
         Some("wasm") => "application/wasm".to_owned(),
@@ -313,7 +312,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rules_follow_kotlin() {
+    fn caching_and_types_follow_the_rules() {
         assert_eq!(cache_control("index.html"), "no-cache");
         assert_eq!(cache_control("main.dart.wasm"), "no-cache");
         assert_eq!(cache_control("manifest.webmanifest"), "max-age=86400, public");
@@ -375,7 +374,7 @@ mod tests {
 
     const MODULE: [u8; 8] = [0, 97, 115, 109, 1, 0, 0, 0];
 
-    /// Kotlin's `WebAppServingTest.startupRejectsLegacyOrIncompleteWebBundles`.
+    /// Start-up refuses a legacy or incomplete web bundle.
     #[test]
     fn startup_rejects_legacy_or_incomplete_web_bundles() {
         let folder = tempfile::tempdir().unwrap();
@@ -397,7 +396,7 @@ mod tests {
         assert_eq!(require_client(root, false), Ok(()));
     }
 
-    /// Kotlin's `WebAppServingTest.rejectsPlaygroundAndIncompleteFlutterBuilds`.
+    /// Start-up refuses the Playground and an incomplete Flutter build.
     #[test]
     fn rejects_playground_and_incomplete_flutter_builds() {
         let folder = tempfile::tempdir().unwrap();
@@ -432,11 +431,10 @@ mod tests {
         assert!(require_client(root, false).is_err());
     }
 
-    /// Paths as Kotlin's `staticFiles` read them (recorded from Kotlin, M10 slice S8c): `.` and `..` resolved inside
-    /// the folder, a folder's `index.html` or else nothing, dotfiles and unknown types served, a `.gz` without its
-    /// plain file.
+    /// Paths as the reader's files resolve them: `.` and `..` resolved inside the folder, a folder's `index.html` or
+    /// else nothing, dotfiles and unknown types served, a `.gz` without its plain file.
     #[tokio::test]
-    async fn paths_resolve_as_kotlin_reads_them() {
+    async fn paths_resolve_inside_the_folder() {
         let folder = tempfile::tempdir().unwrap();
         let root = folder.path().join("reader");
         std::fs::create_dir_all(root.join("assets/fonts")).unwrap();

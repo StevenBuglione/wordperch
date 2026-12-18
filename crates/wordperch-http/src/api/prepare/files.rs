@@ -1,4 +1,4 @@
-//! Where preparing keeps its files under the installation's assets directory (Kotlin's `staging`): the originals as
+//! Where preparing keeps its files under the installation's assets directory: the originals as
 //! `originals/<digest>.epub` whatever their format, a PDF's layout, words and drawn pages under `pages/<digest>/`,
 //! and the EPUB made from a KEPUB or FB2 under `converted/`. Everything but the originals can be made again.
 

@@ -1,11 +1,9 @@
-//! Home (Kotlin `Library.readerHome` and `displayHome`, `library/HomeRoutes.kt` and the `home-editions` runner,
-//! #99): a reader's or a TV's Home, the owner's Home controls and the hourly household edition.
+//! Home (#99): a reader's or a TV's Home, the owner's Home controls and the hourly household edition.
 //!
 //! Once the reader's catalogue is ready, Home's rows come from it; before then, and for a search, from Kavita
-//! ([`live`]). Local models and presenting on a display are
-//! retired (D4, #271, slices S5f and S5h), so Home never asks a model, the owner's controls are always Rust's, and a
-//! TV's `presentation` is always null, whatever rows a database still holds. Days fall in the server's own zone
-//! (`java::system_offset`).
+//! ([`live`]). Local models and presenting on a display are retired (D4, #271), so Home never asks a model, the owner's
+//! controls are always the server's own, and a TV's `presentation` is always null, whatever rows a database still
+//! holds. Days fall in the server's own zone (`java::system_offset`).
 
 mod admin;
 mod curated;
@@ -75,8 +73,7 @@ pub(super) struct BookSet {
     books: Vec<shelves::Book>,
 }
 
-/// What a reader's curated rows were worked out from (`CuratedInputs`); sets compare without their order, as
-/// Kotlin's do.
+/// What a reader's curated rows were worked out from (`CuratedInputs`); sets compare without their order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Inputs {
     catalog: u64,
@@ -103,17 +100,17 @@ pub(super) struct State {
     every: Mutex<Option<(u64, Arc<Vec<Book>>)>>,
     sets: Mutex<HashMap<SetKey, (u64, Arc<BookSet>)>>,
     curated: Mutex<HashMap<String, (Inputs, Curated)>>,
-    /// The libraries were opened again: the build starts over, as a new Kotlin `Library` starts its own.
+    /// The libraries were opened again: the edition's build starts over.
     reopened: tokio::sync::Notify,
 }
 
 impl State {
-    /// The catalogue changed (Kotlin's `catalog` invalidation): what Home built from it is stale.
+    /// The catalogue changed: what Home built from it is stale.
     pub(super) fn catalog_changed(&self) {
         self.version.fetch_add(1, Ordering::AcqRel);
     }
 
-    /// The libraries changed (Kotlin's `library` invalidation, which opens every library again): the catalogue is
+    /// The libraries changed (every library is opened again): the catalogue is
     /// stale, and the edition is built 30 seconds later, as a reopened library's builder does.
     pub(super) fn libraries_changed(&self) {
         self.catalog_changed();

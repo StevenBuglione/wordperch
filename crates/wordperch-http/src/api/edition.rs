@@ -1,11 +1,10 @@
-//! A prepared edition's stored text (Kotlin `reading/ReadingRoutes.kt` `manifest` and `blocks`,
-//! `content/CatalogRoutes.kt` `publication` and `display/DisplayRoutes.kt` `section`): its blocks, one block with its
-//! text, its publication metadata and its export, and a section's whole text for a TV.
+//! A prepared edition's stored text: its blocks, one block with its text, its publication metadata and its export, and
+//! a section's whole text for a TV.
 //!
 //! Every route first checks the reader may read the edition's book ([`super::book`]), then reads only the rows
 //! preparing stored ([`wordperch_reading::edition`]). Nothing here opens a book's file, so none of it waits for the
-//! book formats (M6). A stored block range outside its text or metadata that doesn't decode answers Kotlin's exception,
-//! a plain-text 500 (M10 decision D5).
+//! book formats (M6). A stored block range outside its text or metadata that doesn't decode answers the bare plain-text
+//! 500 with the exception's message (M10 decision D5).
 
 use std::sync::Arc;
 
@@ -110,13 +109,13 @@ async fn publication(api: &Arc<Api>, parts: &Parts, edition: String, export: boo
 const READER_COOKIE: &str = "wordperch-reader";
 const DISPLAY_COOKIE: &str = "wordperch-display";
 
-/// Kotlin's `enforceReaderPermissions`, run before anything else of the route: the reader a session cookie names, else
-/// the one a TV's names, must have the permission `allows` reads (403 `permission_denied`). A request that names nobody
-/// passes, and is refused later. A script's key in `Authorization` names its reader (the owner's names nobody); one
-/// in the reader cookie isn't a session, so it names nobody here and the TV's cookie is read instead.
+/// The reader permission check, run before anything else of the route: the reader a session cookie names, else the one
+/// a TV's names, must have the permission `allows` reads (403 `permission_denied`). A request that names nobody passes,
+/// and is refused later. A script's key in `Authorization` names its reader (the owner's names nobody); one in the
+/// reader cookie isn't a session, so it names nobody here and the TV's cookie is read instead.
 ///
-/// A request whose path Kotlin's routing reads another way had the check for the path as sent before its route
-/// (`Api::serve`), as Kotlin checks it, and passes here.
+/// A request whose path the routing reads another way had the check for the path as sent before its route
+/// (`Api::serve`), and passes here.
 pub(super) async fn permitted(
     api: &Arc<Api>,
     parts: &Parts,

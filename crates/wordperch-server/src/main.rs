@@ -43,8 +43,8 @@ enum Command {
         #[command(subcommand)]
         action: Plugins,
     },
-    /// The command lines ported from the Kotlin server (`commands.rs`): `admin ...`, `backup ...`, `agents check` and
-    /// `relay`, and any other command line answered with Kotlin's usage.
+    /// The server's other command lines (`commands.rs`): `admin ...`, `backup ...`, `agents check` and `relay`, and
+    /// any other command line answered with the usage.
     #[command(external_subcommand)]
     Line(Vec<OsString>),
 }
@@ -62,7 +62,7 @@ enum Plugins {
     },
 }
 
-/// The server's settings, as the Kotlin server read them, with its defaults. Commands read none of them.
+/// The server's settings, with their defaults. Commands read none of them.
 struct Settings {
     bind: SocketAddr,
     base: String,
@@ -101,11 +101,11 @@ fn port(var: &impl Fn(&str) -> Option<String>) -> anyhow::Result<u16> {
         .context("WORDPERCH_PORT")
 }
 
-/// The installation's settings, read as Kotlin read the same variables.
+/// The installation's settings, read from their environment variables.
 fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Result<ApiConfig> {
     let state = std::path::absolute(var("WORDPERCH_STATE_DIR").unwrap_or_else(|| "data/state".into()))?;
     let assets = std::path::absolute(var("WORDPERCH_ASSETS_DIR").unwrap_or_else(|| "data/assets".into()))?;
-    // The local port is the port unless one is set, as Kotlin's front door gave it.
+    // The local port is the port unless one is set.
     let local: u16 = var("WORDPERCH_LOCAL_PORT")
         .map_or(Ok(port), |p| p.parse())
         .context("WORDPERCH_LOCAL_PORT")?;
@@ -154,7 +154,7 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
     })
 }
 
-/// Kotlin's `Path(WORDPERCH_PLUGINS_DIR ?: <state>/plugins).toAbsolutePath().normalize()`.
+/// `WORDPERCH_PLUGINS_DIR`, else `<state>/plugins`, made absolute and normalised (`..` drops the part before it).
 fn plugins_folder(set: Option<String>, state: &std::path::Path) -> PathBuf {
     use std::path::Component;
     let folder = set.map_or_else(|| state.join("plugins"), PathBuf::from);
@@ -191,7 +191,7 @@ fn main() -> anyhow::Result<()> {
         None => {
             let settings = Settings::from_env()?;
             migrate_store();
-            // Kotlin's `requireReaderClient`, before anything starts.
+            // The web reader must be there before anything starts.
             wordperch_http::require_reader_client(&settings.web, voice_trial()).map_err(anyhow::Error::msg)?;
             tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
@@ -201,7 +201,7 @@ fn main() -> anyhow::Result<()> {
     }
 }
 
-/// Kotlin's `voiceTrial`: `WORDPERCH_VOICE_TRIAL=1` on an explicit `127.0.0.1`, for a server that is only the
+/// The voice trial: `WORDPERCH_VOICE_TRIAL=1` on an explicit `127.0.0.1`, for a server that is only the
 /// loopback's (`standaloneLoopback`: no public origin or base path, and the local port is the port).
 fn voice_trial() -> bool {
     let env = |name: &str| std::env::var(name).ok();
@@ -216,11 +216,10 @@ fn voice_trial() -> bool {
         && port("WORDPERCH_LOCAL_PORT").is_some_and(|local| Some(local) == port("WORDPERCH_PORT"))
 }
 
-/// The database's start-up, Kotlin's `Store` in Rust (M10 slice S1): `wordperch_store::migrate` creates or upgrades
-/// the database, writing Flyway's history as Flyway would (so the archived Kotlin server can still reopen it), and
-/// makes the installation row. A database it must refuse ends the command as Kotlin ended it: the reason and exit
-/// code 1, before anything listens.
-#[expect(clippy::print_stderr, reason = "a refusal is printed as Kotlin's main prints it")]
+/// The database's start-up: `wordperch_store::migrate` creates or upgrades the database, recording each migration in
+/// its schema history (`flyway_schema_history`, with its checksums), and makes the installation row. A database it
+/// must refuse ends the command with the reason on standard error and exit code 1, before anything listens.
+#[expect(clippy::print_stderr, reason = "a refusal is printed on standard error")]
 fn migrate_store() {
     let migrated = wordperch_store::Folders::from_env()
         .map_err(|error| error.to_string())
@@ -324,9 +323,9 @@ fn random_hex(bytes: usize) -> anyhow::Result<String> {
 mod tests {
     use super::*;
 
-    /// Every command line but `plugins` reaches Kotlin's matching, `help` included.
+    /// Every command line but `plugins` reaches the exact matching in `commands.rs`, `help` included.
     #[test]
-    fn command_lines_reach_kotlins_matching() {
+    fn command_lines_reach_the_exact_matching() {
         for line in [
             &["agents", "check"][..],
             &["help"],
@@ -341,8 +340,7 @@ mod tests {
         }
     }
 
-    /// Each start has its own boot ID, which Kotlin's `BootId` would have taken as it is (16 to 128 of
-    /// `A-Za-z0-9_-`).
+    /// Each start has its own boot ID, in the boot ID's format (16 to 128 of `A-Za-z0-9_-`).
     #[test]
     fn every_start_has_its_own_boot_id() {
         let config = |_: &str| None;
@@ -356,7 +354,7 @@ mod tests {
     }
 
     #[test]
-    fn the_plugins_folder_is_read_as_kotlin_reads_it() {
+    fn the_plugins_folder_is_absolute_and_normalised() {
         let state = std::path::absolute("state").unwrap();
         assert_eq!(plugins_folder(None, &state), state.join("plugins"));
         assert_eq!(

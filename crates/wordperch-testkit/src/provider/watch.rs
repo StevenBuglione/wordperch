@@ -1,9 +1,9 @@
-//! What a provider shows outside its results while a check runs (Kotlin `SecretWatch` and `LogWatch`): every
-//! `tracing` event and span field at every level, and every result and failure the check saw. After each check none of
-//! it may hold a secret: a sign-in code, a key or a token.
+//! What a provider shows outside its results while a check runs: every `tracing` event and span field at every level,
+//! and every result and failure the check saw. After each check none of it may hold a secret: a sign-in code, a key or
+//! a token.
 //!
-//! Kotlin also captured standard output; the workspace denies printing (`print_stdout`, `print_stderr`), so `tracing`
-//! is the only place a Rust provider can write. The capture is process-wide, which suits nextest's process per test; under
+//! Standard output isn't captured: the workspace denies printing (`print_stdout`, `print_stderr`), so `tracing` is the
+//! only place a Rust provider can write. The capture is process-wide, which suits nextest's process per test; under
 //! `cargo test` it also sees other tests' events, which can only make the check stricter.
 
 #![allow(clippy::expect_used, reason = "a poisoned capture is a failed test")]

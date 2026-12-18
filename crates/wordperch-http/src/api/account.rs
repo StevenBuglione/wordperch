@@ -1,11 +1,10 @@
-//! What the server keeps for a reader on every device (Kotlin `library/AccountRoutes.kt`): settings, Your data,
-//! statistics and goals, fonts, collections and smart shelves, marks, Up next, the Inbox's seen mark, the AI's read
-//! log, and the owner's view of feedback. Each route also has its paired-TV twin under `/api/v2/display/me` where
-//! Kotlin has one.
+//! What the server keeps for a reader on every device: settings, Your data, statistics and goals, fonts, collections
+//! and smart shelves, marks, Up next, the Inbox's seen mark, the AI's read log, and the owner's view of feedback.
+//! Some routes also have a paired-TV twin under `/api/v2/display/me`.
 //!
-//! Every route refuses in Kotlin's order. Kotlin makes most replies private (`privateResponse()`) before it checks
-//! the library and the reader, so those refusals carry the private headers twice; the routes that make their reply
-//! private later, or never, refuse with them once. [`Private`] says which a route is.
+//! Every route refuses in a fixed order. Most routes make their reply private before they check the library and the
+//! reader, so those refusals carry the private headers twice; the routes that make their reply private later, or
+//! never, refuse with them once. [`Private`] says which a route is.
 
 use std::sync::Arc;
 
@@ -189,9 +188,8 @@ impl Call {
         Request::from_parts(self.parts, self.body)
     }
 
-    /// Kotlin's `sourceRequest(code, maximum)`: JSON only (415), at most `maximum` bytes (413), UTF-8 (else the 500
-    /// its uncaught `MalformedInputException` gives), and read as kotlinx reads it ([`wordperch_domain::json`]),
-    /// else 400 with `code`.
+    /// A request body: JSON only (415), at most `maximum` bytes (413), UTF-8 (else the bare 500 with the decoder's
+    /// `Input length = n` message), and read by the domain crate's lenient JSON reader, else 400 with `code`.
     pub(super) async fn json<T: DeserializeOwned>(&mut self, maximum: usize, code: &str) -> Result<T, Stop> {
         if !is_json(&self.parts.headers) {
             return Err(Stop::Reply(error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "expected_json")));
@@ -206,18 +204,18 @@ impl Call {
     }
 }
 
-/// Kotlin's `trustedMutation`: a trusted `Origin`, or a script's key, which a browser never adds by itself.
+/// A trusted mutation: a trusted `Origin`, or a script's key, which a browser never adds by itself.
 pub(super) fn trusted(api: &Api, parts: &Parts) -> bool {
     super::script_keys::carried(parts) || api.trusted(parts.headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()))
 }
 
 /// Why a route stopped before its answer.
 pub(super) enum Stop {
-    /// A failure, answered as Kotlin's `StatusPages` would at this point of the route.
+    /// A failure, answered by the failure handler at this point of the route.
     Fail(Error),
     /// A reply already made.
     Reply(Response),
-    /// Kotlin's `LibraryFailure` with this code, answered by its own handler.
+    /// A library failure with this code, answered by its own handler.
     Library(&'static str),
 }
 
@@ -249,7 +247,7 @@ pub(super) fn finish(private: Private, result: Result<Response, Stop>) -> Respon
     }
 }
 
-/// Kotlin's `active()` then `call.token()`: the library must be served (503 `reader_unavailable`), then a paired TV
+/// The library must be served (503 `reader_unavailable`), then a paired TV
 /// needs a well-formed display cookie (401). A reader's is `readerToken()`: the script key the request carries (none
 /// for the owner's key), else the reader cookie, which may hold a reader's key too (`catalog::reader` reads both).
 pub(super) async fn token(api: &Api, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
@@ -269,7 +267,7 @@ pub(super) async fn token(api: &Api, parts: &Parts, display: bool) -> Result<Opt
     Ok(cookie(headers, READER_COOKIE).map(str::to_owned))
 }
 
-/// Kotlin's `account(token, display, write) { db, grant -> … }`: the reader (renewing their session), then `block`
+/// The reader's account step: the reader (renewing their session), then `block`
 /// once they're still signed in the same way.
 pub(super) async fn act<T: Send + 'static>(
     api: &Arc<Api>,
@@ -287,7 +285,7 @@ pub(super) async fn act<T: Send + 'static>(
         .await?)
 }
 
-/// Kotlin's `takeIf { it.length in range } ?: throw ReaderFailure(code)` on a path parameter.
+/// A path parameter's length in UTF-16 code units must be in `range`, else the failure `code`.
 pub(super) fn id_in(id: &str, range: std::ops::RangeInclusive<usize>, code: &'static str) -> Result<(), Stop> {
     if range.contains(&utf16::utf16_len(id)) {
         Ok(())
@@ -312,8 +310,7 @@ pub(super) fn no_content() -> Response {
     StatusCode::NO_CONTENT.into_response()
 }
 
-/// A route the dispatch before it never sends to this handler: answered as Kotlin answered an exception it didn't
-/// expect.
+/// A route the dispatch before it never sends to this handler: answered with the bare 500 of an unexpected exception.
 pub(super) fn misrouted() -> Stop {
     Stop::Fail(Error::Internal("the request reached a handler that doesn't take it"))
 }
@@ -428,7 +425,7 @@ async fn set_goals(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(ok(&goals))
 }
 
-/// A font file: refusals carry the private headers once, as Kotlin makes the reply private only once it has the file.
+/// A font file: refusals carry the private headers once, as the reply is made private only once the file is found.
 async fn font_file(api: &Arc<Api>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
     id_in(&id, 8..=64, "font_not_found")?;
     let token = token(api, parts, display).await?;
@@ -448,8 +445,8 @@ async fn font_file(api: &Arc<Api>, parts: &Parts, display: bool, id: String) -> 
     Ok(reply)
 }
 
-/// Adds a font file (Kotlin `addFont`). Whatever Rust answers, the rest of the upload is read and dropped first, so
-/// a client still sending it gets the answer, as Ktor lets it.
+/// Adds a font file. Whatever the answer, the rest of the upload is read and dropped first, so a client still
+/// sending it gets the answer.
 async fn add_font(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     let result = add_checked_font(api, call).await;
     drain(std::mem::take(&mut call.body), DRAIN).await;
@@ -496,7 +493,7 @@ async fn add_checked_font(api: &Arc<Api>, call: &mut Call) -> Result<Response, S
     Ok(ok(&font))
 }
 
-/// The most of a refused upload read and dropped, so a client still sending it gets the refusal, as Ktor does.
+/// The most of a refused upload read and dropped, so a client still sending it gets the refusal.
 /// Past this the connection closes instead.
 pub(super) const DRAIN: usize = 64 * 1024 * 1024;
 
@@ -529,7 +526,7 @@ pub(super) async fn drain(mut body: Body, mut left: usize) {
     }
 }
 
-/// The `name` query parameter as Ktor reads it.
+/// The `name` query parameter, percent-decoded ([`super::support::query`]).
 fn font_name(parts: &Parts) -> String {
     super::support::query(&parts.uri, "name").unwrap_or_default()
 }
@@ -538,7 +535,7 @@ async fn rename_font(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Resp
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
-    // Kotlin checks the ID before it reads the body, so this refusal comes before the reply is private.
+    // The ID is checked before the body is read, so this refusal comes before the reply is private.
     early(id_in(&id, 8..=64, "font_not_found"))?;
     let change: fonts::Rename = call.json(1_000, "invalid_font_name").await?;
     let token = token(api, &call.parts, false).await?;
@@ -612,8 +609,8 @@ async fn inbox_seen(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Resp
     Ok(no_content())
 }
 
-/// What one of the reader's TVs shows, for the phone's remote. Kotlin checks the TV's ID after the library and before
-/// the reader (`displayId()` is an argument of the call), and makes the reply private only once it has it.
+/// What one of the reader's TVs shows, for the phone's remote. The TV's ID is checked after the library and before
+/// the reader, and the reply is made private only once the ID is read.
 async fn device_now(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
     let token = token(api, parts, false).await?;
     if !remote::is_uuid(&id) {
@@ -626,7 +623,7 @@ async fn device_now(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Respons
     Ok(ok(&now))
 }
 
-/// The other libraries whose readers link their own accounts (Kotlin `libraryAccounts`): none is served in production,
+/// The other libraries whose readers link their own accounts: none is served in production,
 /// so the list is empty once the reader is signed in.
 async fn library_accounts(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     let token = token(api, parts, false).await?;
@@ -635,7 +632,7 @@ async fn library_accounts(api: &Arc<Api>, parts: &Parts) -> Result<Response, Sto
     Ok(ok(&serde_json::json!({ "libraries": [] })))
 }
 
-/// Kotlin's `CredentialInput`.
+/// A secret to link, with an optional label.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Credential {
@@ -643,7 +640,7 @@ struct Credential {
     #[serde(default)]
     #[expect(
         dead_code,
-        reason = "parsed for Kotlin's refusals; no library takes a link in production"
+        reason = "parsed for the body's refusals; no library takes a link in production"
     )]
     label: Option<String>,
 }
@@ -762,7 +759,7 @@ async fn order_shelf_books(api: &Arc<Api>, call: &mut Call, id: String) -> Resul
     Ok(no_content())
 }
 
-/// Kotlin's `owner(ctx)`: the owner's script key, else the owner's session from the `wordperch-owner` cookie, else
+/// The owner: the owner's script key, else the owner's session from the `wordperch-owner` cookie, else
 /// 403 `owner_required`.
 pub(super) async fn owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     if super::script_keys::owner_key(parts) {
@@ -778,7 +775,7 @@ pub(super) async fn owner_session(api: &Arc<Api>, parts: &Parts) -> Result<(), S
     super::keys::owner_session(api, token).await.map_err(Stop::Reply)
 }
 
-/// Kotlin's `active()` for the owner's routes.
+/// The library must be served, for the owner's routes.
 pub(super) async fn library(api: &Api) -> Result<(), Stop> {
     if api.serves_library().await {
         Ok(())
@@ -795,7 +792,7 @@ async fn feedback_list(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> 
     Ok(ok(&list))
 }
 
-/// Kotlin's `sourceOwner`, then the feedback's ID (36 characters, else 404).
+/// A trusted owner's request, then the feedback's ID (36 characters, else 404).
 async fn source_owner(api: &Arc<Api>, parts: &Parts, id: &str) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());

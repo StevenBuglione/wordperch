@@ -1,13 +1,12 @@
-//! Connecting the first library and replacing its source (Kotlin `install/SetupRoutes.kt` with
-//! `library/LibrarySetup.kt`): `POST /admin/library`, `POST /admin/library/replacement/preview` and
-//! `POST /admin/library/replacement/activate`.
+//! Connecting the first library and replacing its source: `POST /admin/library`,
+//! `POST /admin/library/replacement/preview` and `POST /admin/library/replacement/activate`.
 //!
-//! Each route refuses in Kotlin's order and makes its reply private before setup starts, so every refusal after that
-//! carries the private headers twice. Kavita is asked what Kotlin asks, in the same order: the account behind the
-//! owner's key (and its installation, for an administrator), then its libraries and, when connecting, its newest series.
+//! Each route refuses in a fixed order and makes its reply private before setup starts, so every refusal after that
+//! carries the private headers twice. Kavita is asked in a fixed order too: the account behind the owner's key (and its
+//! installation, for an administrator), then its libraries and, when connecting, its newest series.
 //!
 //! Connecting a library the server doesn't serve yet, and activating a replacement, mark what Home built from the
-//! libraries stale (`rebuild`), as Kotlin's own setup opened its libraries again.
+//! libraries stale (`rebuild`), as the libraries are opened again.
 
 use std::sync::Arc;
 
@@ -97,7 +96,7 @@ fn fail(code: &'static str) -> Stop {
     Stop::Fail(Error::Failure(code))
 }
 
-/// Kotlin's `LibraryFailure` handler, after the reply was made private.
+/// A library failure's reply, after the reply was made private.
 fn upstream(failure: wordperch_kavita::Failure) -> Stop {
     let mut reply = library_failure(failure.0);
     private(reply.headers_mut());
@@ -116,7 +115,7 @@ fn checked(input: &Configuration) -> Result<String, Stop> {
     Ok(key.to_owned())
 }
 
-/// Kotlin's `sourceOwner` for a browser: a trusted origin, then the owner's session, whose token is returned.
+/// The owner's source check for a browser: a trusted origin, then the owner's session, whose token is returned.
 async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -127,7 +126,7 @@ async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
         .to_owned())
 }
 
-/// `LibrarySetup.parse`: the address checked as Kotlin's `Kavita.parse` checks it.
+/// The library's address, checked as every Kavita origin is (`source::origin`).
 fn parsed(api: &Api, origin: &str) -> Result<String, Stop> {
     source::origin(origin, api.config.identity.allow_http).ok_or(fail("invalid_kavita_origin"))
 }
@@ -237,7 +236,7 @@ async fn preview(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(ok(&preview))
 }
 
-/// Kotlin's `uuidFormat`: a lower-case UUID.
+/// A lower-case UUID.
 fn uuid_shaped(id: &str) -> bool {
     id.len() == 36
         && id.bytes().enumerate().all(|(i, b)| {

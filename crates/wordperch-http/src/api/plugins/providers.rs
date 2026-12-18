@@ -1,4 +1,4 @@
-//! `GET /api/v2/providers` (Kotlin `providerDescriptors`): the reading providers plugins' assistants add, each as the
+//! `GET /api/v2/providers`: the reading providers plugins' assistants add, each as the
 //! reader may use it (R11, `canUseProvider`).
 //!
 //! A provider the reader holds the owner's grant for (and, for a registry plugin, turned on) is probed: ready when
@@ -21,7 +21,7 @@ use crate::api::Api;
 use crate::api::account::Stop;
 use crate::api::support::{failure_after_private, private_json};
 
-/// A failure once the reply is private carries the private headers twice, as Kotlin's does.
+/// A failure once the reply is private carries the private headers twice.
 fn after_private(stop: Stop) -> Stop {
     match stop {
         Stop::Fail(e) => Stop::Reply(failure_after_private(&e)),

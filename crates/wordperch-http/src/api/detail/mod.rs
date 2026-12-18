@@ -1,10 +1,9 @@
-//! A book's own routes, for the reader and a paired TV (M10 S5c; Kotlin `content/CatalogRoutes.kt`,
-//! `display/DisplayRoutes.kt`, `assistant/AssistantRoutes.kt`): the book as a shelf lists it, its page, the issue
+//! A book's own routes, for the reader and a paired TV (M10 S5c): the book as a shelf lists it, its page, the issue
 //! after it, a TV opening it, and counting everything before the reader's place as read.
 //!
 //! A book is prepared here when its page or a TV needs it ([`prepare::prepare`]). A book another reader lent this one
 //! is read through the lender's access (`withLoan`, S4, S8b).
-//! Every route refuses in Kotlin's order, with the private headers as Kotlin sends them.
+//! Every route refuses in a fixed order, with the private headers once or twice as [`Private`] says.
 
 mod next;
 mod open;

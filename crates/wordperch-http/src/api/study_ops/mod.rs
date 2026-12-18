@@ -1,12 +1,9 @@
-//! Study, its prepared requests and the reader's model settings (M8 slice 7b, Kotlin `StudyOperationRoutes.kt`,
-//! `POST /books/{id}/study` in `AssistantRoutes.kt` and `DisplayRoutes.kt`, `GET`/`PATCH /me/intelligence` and
-//! `GET /display/intelligence`, with `Library.prepareStudy`, `studyOperation`, `saveParagraph`, `restoreStudy`,
-//! `runStudy`, `study`, `planStudy` and `intelligence`).
+//! Study, its prepared requests and the reader's model settings (M8 slice 7b): the study operations,
+//! `POST /books/{id}/study` and its TV twin, `GET`/`PATCH /me/intelligence` and `GET /display/intelligence`.
 //!
 //! The server runs no model of its own (local models are retired, #271): a recap, quiz or Explain is built from the
 //! passages unless the reader chose one of their AI accounts, which readers have only when [`super::Intelligence`]
-//! names a provider. The prepared tickets and the study drafts live in this process's memory, as Kotlin's did in its
-//! own: a restart ends them.
+//! names a provider. The prepared tickets and the study drafts live in this process's memory: a restart ends them.
 
 mod plan;
 mod settings;
@@ -77,7 +74,7 @@ pub(super) enum Route {
 }
 
 impl Route {
-    /// Kotlin's `rateLimit(pairingLimit)` covers a ticket's state and its cancel: the `display-pairing` bucket.
+    /// A ticket's state and its cancel are limited by the `display-pairing` bucket.
     pub(super) const fn paired(&self) -> bool {
         matches!(self, Self::Status { .. } | Self::Cancel { .. })
     }
@@ -175,7 +172,7 @@ async fn signed_in(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Reade
     reader(api, token, display).await
 }
 
-/// `Grant.studySession()`, which a reader's script key has none of (Kotlin's `requireNotNull` answers 500).
+/// The grant's study session, which a reader's script key has none of (a 500).
 fn session(operations: &Operations, reader: &Reader) -> Result<String, Stop> {
     let digest = reader.grant.session()?;
     Ok(operations.session(&reader.grant.id, reader.grant.display, &digest))
@@ -347,7 +344,7 @@ async fn run(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Re
             Box::pin(async move { plan::execute(&api, &reader, &book, ticket, planned, &emit).await })
         })),
     );
-    // Kotlin's route makes the reply private, and so does its `studyResponse`: the headers come twice.
+    // The route makes the reply private, and so does the study response: the headers come twice.
     private(reply.headers_mut());
     Ok(reply)
 }
@@ -384,7 +381,7 @@ type Work =
     Box<dyn FnOnce(plan::Emit) -> std::pin::Pin<Box<dyn Future<Output = Result<StudyPage, Stop>> + Send>> + Send>;
 
 /// `studyResponse`: the first page at once, then, when there is more to come, the page the work ends with, or what
-/// stopped it. A failure of Kotlin's own kind (not a reader's) ends the stream without a last line, as Kotlin's does.
+/// stopped it. A failure of the server's own (not a reader's) ends the stream without a last line.
 fn stream(first: StudyPage, rest: Option<Work>) -> Response {
     let (mut writer, out) = tokio::io::duplex(64 * 1024);
     tokio::spawn(async move {
@@ -394,7 +391,7 @@ fn stream(first: StudyPage, rest: Option<Work>) -> Response {
         let Some(rest) = rest else { return };
         let (emit, mut partials) = tokio::sync::mpsc::unbounded_channel();
         let mut work = rest(emit);
-        // Partial pages go out as they come, each before the page the work ends with (Kotlin's `emit`).
+        // Partial pages go out as they come, each before the page the work ends with.
         let ended = loop {
             tokio::select! {
                 biased;
@@ -455,7 +452,7 @@ mod tests {
             .collect()
     }
 
-    /// Kotlin's `studyResponse`: the first page, each partial page as the account reports it, then the last page; a
+    /// The study response: the first page, each partial page as the account reports it, then the last page; a
     /// reader's failure is the last line, a failure of the server's own ends the stream without one.
     #[tokio::test]
     async fn a_study_stream_shows_partial_pages_in_order_before_the_last() {

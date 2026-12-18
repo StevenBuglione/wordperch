@@ -1,6 +1,5 @@
-//! The fake provider passes the provider contract and drives every steered check (Kotlin
-//! `FakeProviderContractTest`, `HouseholdFakeContractTest` and `AccountModelsFakeContractTest`), so the kit itself is
-//! known to pass a provider that does everything right.
+//! The fake provider passes the provider contract and drives every steered check, as it is, as a household model and
+//! with account models, so the kit itself is known to pass a provider that does everything right.
 
 use std::sync::Arc;
 

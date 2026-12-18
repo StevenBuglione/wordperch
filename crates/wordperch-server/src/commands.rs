@@ -1,18 +1,16 @@
-//! The command lines Kotlin's `main` answered (`Main.kt` `run`), in Rust (M10 slice S2a): `admin claim|recover|
-//! init-key`, `backup create|create-with-originals|verify|restore`, with `relay` (S2c), `agents check` (S2d) and
-//! `backup export-since|import-writes` (S2b).
+//! The server's command lines: `admin claim|recover|init-key`, `backup create|create-with-originals|verify|restore`,
+//! `backup export-since|import-writes`, `relay` and `agents check`.
 //!
-//! Each command line is matched as Kotlin matches it: the exact words and number of arguments, nothing else. Each
+//! Each command line is matched exactly: the exact words and number of arguments, nothing else. Each
 //! reads only what its command needs: the state and assets folders ([`wordperch_store::Folders`]) and, for
 //! `init-key`, `WORDPERCH_KEY_FILE`. None needs the server's settings. A command that uses the database creates and
-//! migrates it first, as Kotlin's lazy `store` did; `backup verify`, `restore` and `export-since` never migrate it,
-//! and an unknown command line answers Kotlin's usage without touching anything.
+//! migrates it first; `backup verify`, `restore` and `export-since` never migrate it, and an unknown command line
+//! answers the usage without touching anything.
 //!
-//! The answer is what Kotlin printed on standard output: one line of compact JSON for a backup, the code for a claim
+//! The answer goes to standard output: one line of compact JSON for a backup, the code for a claim
 //! or recovery, nothing for a new key. A failure prints "WordPerch could not start or run the command: " and the
-//! reason on standard error and exits with 1. The reasons are Kotlin's for every check it makes itself; a file
-//! system or SQLite failure names the operating system's or SQLite's error, as Java's exceptions did in their own
-//! words.
+//! reason on standard error and exits with 1. Every check the command makes itself has its own fixed reason; a file
+//! system or SQLite failure names the operating system's or SQLite's error in its own words.
 
 use std::ffi::OsString;
 use std::io;
@@ -22,13 +20,13 @@ use std::path::{Path, PathBuf};
 use wordperch_store::snapshot::{self, SnapshotError};
 use wordperch_store::{DATABASE_FILE, Folders, Store};
 
-/// Kotlin's answer to a command line it doesn't know.
+/// The answer to a command line the server doesn't know.
 pub(crate) const USAGE: &str = "Usage: wordperch [relay|admin claim|admin recover|admin init-key|agents check|\
 backup create <directory>|backup create-with-originals <directory>|backup verify <directory>|\
 backup restore <snapshot> <new-state-directory>|backup export-since <snapshot> <writes.json>|\
 backup import-writes <writes.json>]";
 
-/// A command line, as Kotlin's `run` tells them apart.
+/// A command line, told apart by its exact words.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Line {
     Verify(PathBuf),
@@ -87,11 +85,11 @@ pub(crate) fn run(line: Line) -> ! {
     finish(answer)
 }
 
-/// Prints the answer, or the failure as Kotlin's `main` prints it, and exits.
+/// Prints the answer, or the failure with the refusal's prefix on standard error, and exits.
 #[expect(
     clippy::print_stdout,
     clippy::print_stderr,
-    reason = "the command's answer and its failure, as Kotlin prints them"
+    reason = "the command's answer and its failure are its output"
 )]
 fn finish(answer: Result<Option<String>, String>) -> ! {
     match answer {
@@ -110,7 +108,7 @@ fn finish(answer: Result<Option<String>, String>) -> ! {
 
 /// `wordperch agents check` (#208): which listed AI providers this host can offer, as one JSON line, with its
 /// progress on standard error.
-#[expect(clippy::print_stderr, reason = "the check's progress, as Kotlin prints it")]
+#[expect(clippy::print_stderr, reason = "the check's progress goes to standard error")]
 fn agents_check() -> Result<Option<String>, String> {
     let check = wordperch_intelligence::providers::check::Check::system();
     tokio::runtime::Builder::new_multi_thread()
@@ -121,7 +119,7 @@ fn agents_check() -> Result<Option<String>, String> {
         .map(Some)
 }
 
-/// The database, created and migrated as Kotlin's `Store` did before any command that uses it.
+/// The database, created and migrated before any command that uses it.
 fn store() -> Result<(Store, Folders), String> {
     let folders = Folders::from_env().map_err(|e| e.to_string())?;
     wordperch_store::migrate(&folders.state, &folders.assets).map_err(|e| e.to_string())?;
@@ -154,7 +152,7 @@ fn import_writes(file: &Path) -> Result<Option<String>, String> {
     Ok(Some(imported.to_json()))
 }
 
-/// `capturedAt` and `exportedAt`: `Instant.now()` as the Kotlin server writes it, with the clock's nanoseconds.
+/// `capturedAt` and `exportedAt`: now, in Java's `Instant.toString` format, with the clock's nanoseconds.
 fn now() -> String {
     wordperch_domain::java::instant_of(std::time::SystemTime::now())
 }
@@ -169,7 +167,7 @@ fn issue(recovery: bool) -> Result<Option<String>, String> {
 }
 
 /// `admin init-key`: a new installation key (a Tink AES-256-GCM keyset) in a new owner-only file. It never replaces
-/// a file and never opens the database. Without `WORDPERCH_KEY_FILE`, Kotlin's `requireNotNull` message.
+/// a file and never opens the database. Without `WORDPERCH_KEY_FILE`, `Required value was null.`
 fn init_key(file: Option<OsString>) -> Result<(), String> {
     let path = PathBuf::from(file.ok_or("Required value was null.")?);
     let keyset = wordperch_crypto::tink::Keyset::generate().map_err(|e| e.to_string())?;
@@ -196,7 +194,7 @@ fn file_error(path: &Path, error: &io::Error) -> String {
     }
 }
 
-/// A snapshot's failure as the command reports it: Kotlin's own message for every check.
+/// A snapshot's failure as the command reports it: a fixed message for every check.
 fn said(error: SnapshotError) -> String {
     match error {
         SnapshotError::Check(message) => message.to_owned(),
@@ -215,9 +213,9 @@ mod tests {
         Line::parse(&words.iter().map(OsString::from).collect::<Vec<_>>())
     }
 
-    /// Only Kotlin's exact command lines run; anything else, a near miss or an extra word, is its usage.
+    /// Only the exact command lines run; anything else, a near miss or an extra word, is the usage.
     #[test]
-    fn command_lines_are_matched_as_kotlin_matches_them() {
+    fn command_lines_are_matched_exactly() {
         assert_eq!(line(&["backup", "verify", "s"]), Line::Verify("s".into()));
         assert_eq!(
             line(&["backup", "restore", "s", "t"]),

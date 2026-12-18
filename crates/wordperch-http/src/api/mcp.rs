@@ -1,10 +1,9 @@
-//! WordPerch's MCP server for readers' own agents (#109, Kotlin `mcp/Mcp.kt`) at `{base}/mcp`, answered as Kotlin
-//! answers it: the protocol is `wordperch_mcp`'s, the library work behind each tool is [`tools`]'.
+//! WordPerch's MCP server for readers' own agents (#109) at `{base}/mcp`: the protocol is `wordperch_mcp`'s, the
+//! library work behind each tool is [`tools`]'.
 //!
-//! **`Authorization`** is read as Kotlin's `request.header` reads it, the first value as ISO-8859-1. Kotlin's API-key
-//! check, before routing, acts only on a `wpk_` key (`script_keys`); any other value, a `Basic` one included, reaches
-//! the route, which opens only for an agent token (`Bearer wpa_…`) or a chat turn's (`Bearer wpt_…`) and answers
-//! anything else with its 401 and realm.
+//! **`Authorization`** is read as its first value, as ISO-8859-1. The API-key check, before routing, acts only on a
+//! `wpk_` key (`script_keys`); any other value, a `Basic` one included, reaches the route, which opens only for an
+//! agent token (`Bearer wpa_…`) or a chat turn's (`Bearer wpt_…`) and answers anything else with its 401 and realm.
 //!
 //! **`Origin`**, when sent, must name the request's own host as `java.net.URI` reads it (`wordperch_mcp::origin`),
 //! else 403.
@@ -12,10 +11,10 @@
 //! **The `agents` bucket**, 300 requests a minute for the installation: every request here spends from it before
 //! anything else.
 //!
-//! **Bodies** are read as kotlinx reads them, but one nested more than 256 deep (`wordperch_mcp::json`), which Rust's
+//! **Bodies** are read by the lenient JSON reader, but one nested more than 256 deep (`wordperch_mcp::json`), which the
 //! reader would recurse through and no client sends, is answered as a body that isn't JSON. A catalogue not ready yet
 //! is searched and listed live from Kavita, and a book the catalogue doesn't list is checked with the library. Chat
-//! turns' tokens are held here, but nothing mints one yet, so a `wpt_` token is refused as Kotlin refuses it.
+//! turns' tokens are held here, but nothing mints one yet, so a `wpt_` token is refused with the 401.
 
 mod tools;
 
@@ -82,7 +81,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(Private::Before, result))
 }
 
-/// The headers Kotlin reads.
+/// The headers the route reads.
 struct Headers {
     origin: Option<String>,
     host: Option<String>,
@@ -91,8 +90,8 @@ struct Headers {
 }
 
 impl Headers {
-    /// `request.header(name)` for each: the first value, as ISO-8859-1. A script's key in the first `Authorization`
-    /// was checked before routing, as Kotlin's `enforceApiKeys` checks it.
+    /// The first value of each, as ISO-8859-1. A script's key in the first `Authorization` was checked before
+    /// routing (`script_keys`).
     fn read(headers: &HeaderMap) -> Self {
         Self {
             origin: super::support::header(headers, header::ORIGIN),
@@ -103,7 +102,7 @@ impl Headers {
     }
 }
 
-/// From the token check on, in Kotlin's order.
+/// From the token check on: the caller's token, then the protocol, then the call.
 async fn answer(
     api: &Arc<Api>,
     served: bool,
@@ -160,7 +159,7 @@ fn unauthorized() -> Response {
     reply
 }
 
-/// A private reply: `application/json`, nothing at all for 202, or Ktor's plain text for the 500 of an exception.
+/// A private reply: `application/json`, nothing at all for 202, or plain text for the 500 of an exception.
 fn respond(status: u16, body: Option<String>) -> Response {
     let status = StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     let mut reply = match body {
@@ -187,7 +186,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn routes_match_kotlins() {
+    fn routes_match_the_mcp_paths() {
         assert!(matches!(route(&Method::POST, "/mcp"), Some(Route::Post)));
         assert!(matches!(route(&Method::DELETE, "/mcp"), Some(Route::NotAllowed)));
         assert!(route(&Method::PUT, "/mcp").is_none());

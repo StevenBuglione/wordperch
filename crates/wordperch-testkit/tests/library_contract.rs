@@ -1,5 +1,5 @@
-//! The in-memory library passes the library contract (Kotlin `InMemoryLibraryProviderTest`): with every optional
-//! capability, with none (every optional operation then fails as unsupported) and with IDs that are text (#90).
+//! The in-memory library passes the library contract: with every optional capability, with none (every optional
+//! operation then fails as unsupported) and with IDs that are text (#90).
 
 use wordperch_testkit::library::{ALL, ContractIds, InMemoryLibraryProvider, Subject};
 

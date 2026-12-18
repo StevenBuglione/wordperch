@@ -1,13 +1,13 @@
-//! The AI provider contract kit (#96, #71, #269): what every provider passes, ported from Kotlin
-//! `plugins/testing/provider-contract`. [`contract`] is `ProviderContract` (20 checks), run with
-//! [`crate::provider_contract!`] on a [`Subject`]: a provider with its stand-in upstream, never a real account, key or
-//! program. [`fake::FakeProvider`] is the complete stand-in provider the kit checks itself with. [`modality`] is
-//! `ModalityContracts` (13 checks) and [`voice`] is `VoiceContracts` (8), run on the stand-ins of [`standin`].
+//! The AI provider contract kit (#96, #71, #269): what every provider passes. [`contract`] is the provider contract
+//! (20 checks), run with [`crate::provider_contract!`] on a [`Subject`]: a provider with its stand-in upstream, never a
+//! real account, key or program. [`fake::FakeProvider`] is the complete stand-in provider the kit checks itself with.
+//! [`modality`] is the modality contracts (13 checks) and [`voice`] the voice contracts (8), run on the stand-ins of
+//! [`standin`].
 //!
-//! A provider here is the [`Provider`] trait, Kotlin's `IntelligenceProvider`: its whole [`Declaration`], each reader's
-//! [`Accounts`], its models, one task and the provider's own record of a request. The server's providers
+//! A provider here is the [`Provider`] trait: its whole [`Declaration`], each reader's [`Accounts`], its models, one
+//! task and the provider's own record of a request. The server's providers
 //! (`wordperch_intelligence::providers::AccountProvider`) carry less, so their contract tests wrap them in
-//! [`adapter::Adapter`] with the declaration restated from Kotlin.
+//! [`adapter::Adapter`] with the whole declaration restated.
 
 pub mod adapter;
 pub mod contract;
@@ -29,8 +29,8 @@ pub use wordperch_intelligence::providers::{
     AccountStatus, BoxFuture, Disconnection, Draft, Failure, Problem, SignIn, TaskRequest, TaskResult,
 };
 
-/// What one task returned (Kotlin `TaskResult`), with every host it reached (Kotlin `Usage.destinations`, which the
-/// server's receipts don't keep, so its own `Usage` has no such field).
+/// What one task returned, with every host it reached (which the server's receipts don't keep, so its own `Usage`
+/// has no such field).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outcome {
     pub result: TaskResult,
@@ -46,14 +46,14 @@ impl From<TaskResult> for Outcome {
     }
 }
 
-/// Each reader's own account (Kotlin `ReaderAccounts`).
+/// Each reader's own account.
 pub trait Accounts: Send + Sync {
     fn status<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<AccountStatus, Failure>>;
     fn begin_sign_in<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Box<dyn SignIn>, Failure>>;
     fn disconnect<'a>(&'a self, reader: &'a str) -> BoxFuture<'a, Result<Disconnection, Failure>>;
 }
 
-/// An AI provider (Kotlin `IntelligenceProvider`).
+/// An AI provider.
 pub trait Provider: Send + Sync {
     fn declaration(&self) -> &Declaration;
     /// Present exactly when the declaration's account is per reader.
@@ -76,7 +76,7 @@ pub trait Provider: Send + Sync {
     }
 }
 
-/// The checks that steer the stand-in (Kotlin `ProviderContract.Steer`).
+/// The checks that steer the stand-in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Steer {
     /// [`Subject::sent`]: what reached the stand-in.
@@ -101,8 +101,8 @@ impl Steer {
     ];
 }
 
-/// One provider under test with its stand-in upstream (Kotlin `ProviderContract.Subject`). A steering method returns
-/// whether it drove the stand-in: `false` (the default) is Kotlin's `UnsupportedOperationException`.
+/// One provider under test with its stand-in upstream. A steering method returns whether it drove the stand-in:
+/// `false` (the default) means the stand-in can't be steered that way.
 pub trait Subject: Send + Sync {
     fn provider(&self) -> &dyn Provider;
     /// Synthetic text the stand-in can explain, with grounded evidence.

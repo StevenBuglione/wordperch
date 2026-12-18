@@ -1,14 +1,13 @@
-//! The `Content-Type` Ktor gives a file by its name (`ContentType.defaultForFile`), from Ktor's own table
-//! (`mimes.txt`): the first type listed for the extension, `application/octet-stream` for one it doesn't list, and
-//! `; charset=UTF-8` added to text, SVG and the XML and JavaScript application types (`selectDefault`).
+//! The `Content-Type` the server gives a file by its name, from its file-type table (`mimes.txt`): the first type
+//! listed for the extension, `application/octet-stream` for one it doesn't list, and `; charset=UTF-8` added to
+//! text, SVG and the XML and JavaScript application types.
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
 const TABLE: &str = include_str!("mimes.txt");
 
-/// Each extension's first type, as `contentTypesByExtensions` keeps them: types in the table's order, extensions in
-/// lower case.
+/// Each extension's first type: types in the table's order, extensions in lower case.
 static FIRST: LazyLock<HashMap<String, &'static str>> = LazyLock::new(|| {
     let mut first = HashMap::new();
     for line in TABLE.lines().map(str::trim) {
@@ -25,7 +24,7 @@ static FIRST: LazyLock<HashMap<String, &'static str>> = LazyLock::new(|| {
     first
 });
 
-/// The application types `matchApplicationTypeWithCharset` gives a charset.
+/// The application types that get a charset.
 const WITH_CHARSET: [&str; 5] = [
     "application/atom+xml",
     "application/javascript",
@@ -34,7 +33,7 @@ const WITH_CHARSET: [&str; 5] = [
     "application/xml-dtd",
 ];
 
-/// `ContentType.defaultForFile` for a file named `name`: by `File.extension`, what follows its last `.`.
+/// The type of a file named `name`: by its extension, what follows its last `.`.
 pub(crate) fn for_file(name: &str) -> String {
     let extension = name.rsplit_once('.').map_or("", |(_, e)| e);
     let mime = by_extension(extension).unwrap_or("application/octet-stream");
@@ -64,9 +63,9 @@ fn by_extension(extension: &str) -> Option<&'static str> {
 mod tests {
     use super::*;
 
-    /// Kotlin's replies for the reader bundle's files, and Ktor's table beyond them.
+    /// The types of the reader bundle's files, and of the table beyond them.
     #[test]
-    fn types_follow_ktor() {
+    fn types_follow_the_table() {
         for (name, mime) in [
             ("index.html", "text/html; charset=UTF-8"),
             ("main.dart.js", "text/javascript; charset=UTF-8"),

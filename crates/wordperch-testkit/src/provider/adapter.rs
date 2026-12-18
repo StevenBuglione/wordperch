@@ -1,9 +1,9 @@
 //! A server provider (`wordperch_intelligence::providers::AccountProvider`) as the contract's [`Provider`].
 //!
 //! The server keeps only the part of a declaration its routes show (`providers::Declaration`). A contract test gives
-//! the whole one, restated from the provider's Kotlin `DECLARATION`, and [`Adapter::new`] refuses it unless every part
-//! the server keeps agrees, so the restatement can't drift from what readers see. Listing models is the provider's own
-//! call, passed in as a closure, since each server provider lists them its own way.
+//! the whole one, restated in the test, and [`Adapter::new`] refuses it unless every part the server keeps agrees, so
+//! the restatement can't drift from what readers see. Listing models is the provider's own call, passed in as a
+//! closure, since each server provider lists them its own way.
 
 use std::sync::Arc;
 

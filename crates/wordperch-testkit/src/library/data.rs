@@ -1,4 +1,4 @@
-//! The synthetic library every provider is tested against (Kotlin `ContractLibrary` and `ContractIds`). A provider's
+//! The synthetic library every provider is tested against, with its fixed IDs. A provider's
 //! test serves exactly this: the in-memory provider reads it directly, and a stand-in upstream (such as
 //! [`super::FakeKavita`]) translates it into that library's own API. All names and text are invented.
 
@@ -328,7 +328,7 @@ fn epub(id: i32, title: &str) -> Vec<u8> {
     zip.finish()
 }
 
-/// A valid 1×1 PNG with the series' ID in a text chunk, so each cover's bytes differ (Kotlin's bytes exactly).
+/// A valid 1×1 PNG with the series' ID in a text chunk, so each cover's bytes differ (fixed bytes).
 fn cover(series: i32) -> Vec<u8> {
     let mut bytes = vec![0x89, b'P', b'N', b'G', 13, 10, 26, 10];
     bytes.extend_from_slice(&[
@@ -347,7 +347,7 @@ struct Zip {
     count: u16,
 }
 
-/// 2026-01-01 00:00 local time in DOS form (Kotlin sets 1 767 225 600 000 ms; the exact stamp doesn't matter here).
+/// 2026-01-01 00:00 local time in DOS form (the exact stamp doesn't matter here).
 const DOS_TIME: u16 = 0;
 const DOS_DATE: u16 = ((2026 - 1980) << 9) | (1 << 5) | 1;
 

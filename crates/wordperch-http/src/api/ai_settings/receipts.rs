@@ -1,6 +1,4 @@
-//! A book kept away from remote models, the reader's receipts and their "Check again", and spending consents (Kotlin
-//! `AssistantRoutes.kt` with `Library.bookPrivacy`, `modelUsage`, `checkReceipt`, `resolveReceipt`, and
-//! `AiConsentRoutes.kt`).
+//! A book kept away from remote models, the reader's receipts and their "Check again", and spending consents.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -117,9 +115,9 @@ async fn check_receipt(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Resp
     Ok(ok(&receipt))
 }
 
-/// The model of the readers' OpenRouter route (S19), read from the settings as Kotlin built it: the environment's,
-/// else the owner's free model while readers' OpenCode is on. `None` when there is no such route, including one that
-/// can't be built: the change that names one fails (see `admin::change`).
+/// The model of the readers' OpenRouter route (S19), read from the settings: the environment's, else the owner's free
+/// model while readers' OpenCode is on. `None` when there is no such route, including one that can't be built: the
+/// change that names one fails (see `admin::change`).
 async fn route_model(api: &Arc<Api>) -> Result<Option<String>, Stop> {
     if let Some(model) = &api.config.ai.providers.openrouter {
         return Ok(Some(model.clone()));
@@ -137,9 +135,9 @@ async fn route_model(api: &Arc<Api>) -> Result<Option<String>, Stop> {
 }
 
 /// `ReaderProviders.usage`: OpenRouter's record of a request it ran for `reader`, read with their own key and without
-/// sending anything; `None` when it has none, keeps none or can't be asked now (or OpenRouter's address is one Kotlin
-/// refuses, so it has no route). Only OpenRouter keeps such records. A cost Kotlin can't hold in a `Long` fails with
-/// its `ArithmeticException`.
+/// sending anything; `None` when it has none, keeps none or can't be asked now (or OpenRouter's address is refused, so
+/// it has no route). Only OpenRouter keeps such records. A cost that doesn't fit a signed 64-bit integer fails with the
+/// bare 500 and the overflow's message.
 async fn lookup(api: &Arc<Api>, reader: &str, provider: &str, reference: &str) -> Result<Option<Reported>, Stop> {
     if provider != "openrouter" {
         return Ok(None);

@@ -1,4 +1,4 @@
-//! Every Rust test process runs in a sealed temporary home (#163, #268), as `SealedTestHomeTest` checks for Kotlin.
+//! Every Rust test process runs in a sealed temporary home (#163, #268).
 
 use wordperch_testkit::seal;
 

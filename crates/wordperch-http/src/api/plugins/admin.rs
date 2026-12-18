@@ -1,10 +1,10 @@
-//! Admin's installed plugins (Kotlin `route("/api/v2/admin/plugins")`): the list, an upload, approval, turning a
+//! Admin's installed plugins (`/api/v2/admin/plugins`): the list, an upload, approval, turning a
 //! plugin on or off, its settings and its removal.
 //!
 //! The upload is the one planned wire change (decision 7): a WebAssembly component, sent as `application/wasm` or
 //! `application/octet-stream`. A JAR, as an older client sends it (`application/java-archive`, or any accepted type
 //! with a body that starts `PK\x03\x04`), is refused with 422 `invalid_plugin` and a reason (R9); any other type with
-//! 415 `expected_plugin_package` (Kotlin: `expected_plugin_jar`).
+//! 415 `expected_plugin_package`.
 
 use std::sync::Arc;
 
@@ -29,7 +29,7 @@ const MAX_UPLOAD: usize = 64 * 1024 * 1024;
 /// What a JAR is answered with (R9).
 pub(super) const JAVA: &str = "Java plugins no longer run here. Install this plugin's WebAssembly version.";
 
-/// `GET /admin/plugins`. `retainedAfterUnload` was Kotlin's class-loader leak list; a component leaves none.
+/// `GET /admin/plugins`. `retainedAfterUnload` is always empty: an unloaded component leaves nothing behind.
 pub(super) async fn list(api: &Arc<Api>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
     owner_only(api, parts).await?;
     let host = plugins.host.clone();
@@ -91,7 +91,7 @@ fn invalid(reason: &str) -> Response {
     )
 }
 
-/// `Approval`, read as strictly as Kotlin's `Json`.
+/// `Approval`, read strictly.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Approval {
@@ -117,7 +117,7 @@ pub(super) async fn enable(
     admin(plugins.host.set_enabled(&id, on).await)
 }
 
-/// `SettingsChange`, read as strictly as Kotlin's `Json`: every value a string, in the order sent.
+/// `SettingsChange`, read strictly: every value a string, in the order sent.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SettingsChange {
@@ -157,7 +157,7 @@ pub(super) async fn uninstall(api: &Arc<Api>, plugins: &Plugins, parts: &Parts, 
     Ok(reply)
 }
 
-/// Kotlin's `admin { }`: the plugin as it is now, 404 `plugin_not_found`, or 422 `invalid_plugin_request` with the
+/// An admin action's answer: the plugin as it is now, 404 `plugin_not_found`, or 422 `invalid_plugin_request` with the
 /// reason.
 fn admin(result: Result<PluginInfo, HostError>) -> Result<Response, Stop> {
     match result {
@@ -174,7 +174,7 @@ fn admin(result: Result<PluginInfo, HostError>) -> Result<Response, Stop> {
     }
 }
 
-/// A host failure Kotlin's `StatusPages` would answer: the database (503 `storage_unavailable`) or the folder (500).
+/// A host failure's reply: the database (503 `storage_unavailable`) or the folder (500).
 fn host_failure(error: HostError) -> Stop {
     match error {
         HostError::Store(store) => Stop::Reply(failure(&Error::Store(store))),

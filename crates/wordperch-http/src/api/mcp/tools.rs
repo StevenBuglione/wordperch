@@ -1,10 +1,10 @@
-//! What each agent tool does in the reader's library (Kotlin `Mcp.call` and `Library.agent*`), and the spoiler fence
+//! What each agent tool does in the reader's library, and the spoiler fence
 //! on book text: a passage only from what the reader has read gap-free from the start (`confirmedReach`), at most 2,000
 //! characters a call and 12,000 a book a day for each token, summed from `agent_activity`; quotes for a change found
 //! only in that same text; nothing from a book the reader keeps private from AI.
 //!
-//! A reader-facing failure is the tool's error with its explanation, as Kotlin catches `ReaderFailure`; the library not
-//! answering is `library_unavailable`.
+//! A reader-facing failure is the tool's error with its explanation; the library not answering is
+//! `library_unavailable`.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -775,7 +775,7 @@ fn excerpt(source: &str, offset: i32, title: &str) -> String {
 }
 
 /// One tool call of a chat turn (`turnCall`). Nothing mints a turn's token yet, so no call reaches here in use; the
-/// card is checked as Kotlin checks it, and the tools that read the book's text come with chat turns.
+/// card is checked as an agent's is, and the tools that read the book's text come with chat turns.
 pub(super) fn turn(grant: &TurnGrant, call: &Call) -> String {
     let event = |id: &str, state: &'static str, summary: Option<String>| ToolEvent {
         call_id: id.to_owned(),

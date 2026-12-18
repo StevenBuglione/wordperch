@@ -1,5 +1,5 @@
-//! Alerts while WordPerch is closed (Kotlin `AccountRoutes.kt` push routes, `Library.push*`): each device registers
-//! itself with its own keys, and once a minute the push round tells every device what is new in its reader's Inbox.
+//! Alerts while WordPerch is closed: each device registers itself with its own keys, and once a minute the push
+//! round tells every device what is new in its reader's Inbox.
 //! The round runs in this process only, so no message is ever sent twice. Readers only: a TV has no push.
 
 use std::collections::HashSet;
@@ -78,7 +78,7 @@ async fn config(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     }))
 }
 
-/// Kotlin's `pushSave`: the endpoint's name is looked up before the transaction, which only stores.
+/// Saves a device's push endpoint: the endpoint's name is looked up before the transaction, which only stores.
 async fn save(api: &Arc<Api>, call: &mut Call, device: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -260,7 +260,7 @@ async fn deliver(
     Ok((Outcome::Sent, None))
 }
 
-/// Kotlin's `grantForSchedule` then `inboxFor`: the reader's Inbox, naming only books they may see now.
+/// The reader's Inbox for the push round, naming only books they may see now.
 async fn reach(api: &Arc<Api>, principal: &str) -> Result<Reach, Stop> {
     let reader = match scheduled(api, principal).await {
         Ok(reader) => reader,

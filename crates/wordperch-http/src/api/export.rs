@@ -1,8 +1,7 @@
-//! A reader's export (Kotlin `POST /api/v2/me/export-link` and `GET /api/v2/me/export`): the one-use link and the
+//! A reader's export (`POST /api/v2/me/export-link` and `GET /api/v2/me/export`): the one-use link and the
 //! file. Both live here because the link's ticket is kept in memory (S11): they move together or not at all.
 //!
-//! A ticket this server doesn't hold (used, from before a restart, or made up) is refused as Kotlin refuses it:
-//! `sign_in_required`.
+//! A ticket this server doesn't hold (used, from before a restart, or made up) is refused with `sign_in_required`.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -23,7 +22,7 @@ use super::support::{private, query};
 /// How long a link works (`now + 300`).
 const LIFETIME: i64 = 300;
 
-/// The links handed out and not yet used: ticket to (reader, expiry, choices) (Kotlin's `exportTickets`).
+/// The links handed out and not yet used: ticket to (reader, expiry, choices).
 #[derive(Default)]
 pub(super) struct Tickets(Mutex<HashMap<String, (String, i64, Options)>>);
 
@@ -109,7 +108,7 @@ async fn export_file(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> 
     Ok(reply.into_response())
 }
 
-/// Kotlin's `exportByTicket`: the ticket is used up whatever follows, then must not have expired, and its reader
+/// The export a ticket opens: the ticket is used up whatever follows, then must not have expired, and its reader
 /// must still be active. No session is needed.
 async fn by_ticket(api: &Arc<Api>, ticket: &str) -> Result<export::File, Stop> {
     library(api).await?;
@@ -138,8 +137,8 @@ async fn by_ticket(api: &Arc<Api>, ticket: &str) -> Result<export::File, Stop> {
         .await?)
 }
 
-/// Ktor's `ContentDisposition.Attachment.withParameter(FileName, name).toString()`, as Netty writes it: the name
-/// quoted when it holds a separator or is empty, each UTF-16 unit as one byte (Latin-1, `?` above it).
+/// The `Content-Disposition: attachment; filename=…` header for a download: the name quoted when it holds a separator
+/// or is empty, each UTF-16 unit as one byte (Latin-1, `?` above it).
 pub(super) fn disposition(name: &str) -> Result<HeaderValue, ()> {
     const SEPARATORS: &[char] = &[
         '\t', '\n', '\r', ' ', '"', '(', ')', ',', '/', ':', ';', '<', '=', '>', '?', '@', '[', '\\', ']', '{', '}',
@@ -175,7 +174,7 @@ mod tests {
     use super::disposition;
 
     #[test]
-    fn names_are_written_as_ktor_and_netty_write_them() {
+    fn names_are_written_quoted_and_as_latin_1() {
         let header = |name: &str| disposition(name).map(|v| v.as_bytes().to_vec());
         assert_eq!(
             header("wordperch-data.zip"),

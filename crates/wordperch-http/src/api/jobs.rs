@@ -1,9 +1,9 @@
-//! The server's job queue (Kotlin `jobs/JobRoutes.kt` and `Jobs`, M7, M10 slice 4): the owner's list in Admin → Jobs,
+//! The server's job queue (M7): the owner's list in Admin → Jobs,
 //! starting a backup, pausing, resuming, cancelling and reordering jobs, and a reader's own jobs on their devices; the
 //! queue's start, which puts back every kind's interrupted runs ([`Queue`]); and the `backup` runner.
 //!
 //! What a job offers and advises depends on the kinds the queue has registered (S14, [`Registered`]): its catalogue
-//! and pages kinds exist once the server serves a library, by Rust's own rule ([`Api::serves_library`], M10 slice 4).
+//! and pages kinds exist once the server serves a library ([`Api::serves_library`]).
 //! A control only changes the row: a run sees its token gone at its next report and stops.
 
 use std::sync::Arc;
@@ -21,7 +21,7 @@ use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, owner, token, trusted, untrusted};
 use super::support::error;
 
-/// Wakes the backup runner when a backup is queued or a job resumed, as Kotlin's queue wakes on `submit`.
+/// Wakes the backup runner when a backup is queued or a job resumed.
 static WAKE: Notify = Notify::const_new();
 
 /// One job route, by method and path.
@@ -64,7 +64,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(Private::After, result))
 }
 
-/// The kinds the queue has now (Kotlin's `Jobs.kinds`): `pdf_pages` and `catalog_sync` exist once a library is served.
+/// The kinds the queue has now: `pdf_pages` and `catalog_sync` exist once a library is served.
 async fn registered(api: &Api) -> Registered {
     Registered {
         library: api.serves_library().await,
@@ -86,7 +86,7 @@ async fn admin(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     listed(api, registered).await
 }
 
-/// Kotlin's `sourceOwner` for a browser: a trusted origin, then the owner's session.
+/// The owner's source check for a browser: a trusted origin, then the owner's session.
 async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -147,7 +147,7 @@ async fn mine(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, 
     Ok(ok(&ServerJobs { jobs }))
 }
 
-/// The queue's start in this process (Kotlin `Jobs.start`): once the database is there, every run a dead process left
+/// The queue's start in this process: once the database is there, every run a dead process left
 /// goes back in the queue, of every kind, before any runner here claims a job.
 #[derive(Debug)]
 pub(super) struct Queue {
@@ -170,8 +170,8 @@ impl Queue {
     }
 }
 
-/// Starts the queue in this process: putting back interrupted runs ([`Queue`]), the `backup` runner, one at a time as
-/// Kotlin's single lane, and the pruning of finished jobs, at start and hourly as Kotlin's queue does.
+/// Starts the queue in this process: putting back interrupted runs ([`Queue`]), the `backup` runner, one run at a
+/// time in a single lane, and the pruning of finished jobs, at start and hourly.
 pub(super) fn spawn(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {
@@ -227,14 +227,14 @@ async fn run_waiting_backup(api: &Arc<Api>, share: Share<'static>) {
     }
 }
 
-/// One backup run, recorded as Kotlin's queue records it: done, failed with the kind's reason, or put back once
+/// One backup run, recorded as the queue records every run: done, failed with the kind's reason, or put back once
 /// superseded (a pause or cancel already cleared its token, so that writes nothing).
 async fn run_backup(api: &Arc<Api>, run: Run) {
     let (directory, assets) = (api.config.backups.clone(), api.config.assets.clone());
     let progress_run = run.clone();
     let ended = api
         .db(move |store| {
-            // A progress write that fails ends the run as Kotlin's would: an unexpected error.
+            // A progress write that fails ends the run as an unexpected error.
             let mut broken = false;
             let result = backup::run(store, &directory, &assets, &mut |done, total| {
                 let reported = store

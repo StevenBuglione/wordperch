@@ -1,8 +1,6 @@
 //! Readers' and the owner's AI settings that run nothing (M8 slice 2): a book kept private, model receipts and totals
 //! with a receipt's "Check again" against OpenRouter's record, spending consents, the credential vault, agent tokens,
-//! the owner's totals per reader and `GET`/`PUT /admin/settings` (Kotlin `assistant/AssistantRoutes.kt`,
-//! `providers/AiConsentRoutes.kt`, `vault/VaultRoutes.kt`, `library/AgentTokens.kt`, `auth/SignInRoutes.kt` and
-//! `admin/AdminRoutes.kt`).
+//! the owner's totals per reader and `GET`/`PUT /admin/settings`.
 //!
 //! Readers' AI routes (S19) are read from the settings again on every request, so a change to readers' OpenCode
 //! applies at once.

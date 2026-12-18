@@ -1,6 +1,6 @@
-//! Home's curated rows (#99) and what they are worked out from, kept per catalogue version (Kotlin `curatedRows`,
-//! `homeBookSets` and `Catalog.everyBook`'s snapshot): a reader coming back to Home with the same library, history,
-//! day and hour gets the rows they were shown, without a pass over every book.
+//! Home's curated rows (#99) and what they are worked out from, kept per catalogue version with the book sets and
+//! the snapshot of every book they came from: a reader coming back to Home with the same library, history, day and
+//! hour gets the rows they were shown, without a pass over every book.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -118,7 +118,7 @@ fn history(db: &Connection, ask: &Ask, listed: &Listed) -> Result<History> {
     })
 }
 
-/// `history` as Kotlin's sets compare: without order or repeats.
+/// `history` as sets compare: without order or repeats.
 fn as_sets(history: &History) -> History {
     let set = |list: &[String]| {
         let mut out = list.to_vec();

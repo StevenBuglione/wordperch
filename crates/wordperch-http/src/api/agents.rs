@@ -1,9 +1,8 @@
-//! The owner's agent runtime (M8 slice 5, Kotlin `admin/AgentRuntimeRoutes.kt`): the container engine and each agent
+//! The owner's agent runtime (M8 slice 5): the container engine and each agent
 //! program's readiness, images, runs and egress proxy, the manual update and the rollback to the image kept from the
 //! last update.
 //!
-//! The server builds its agent host when it starts, before it listens, from the rootless engine found then, as Kotlin
-//! did.
+//! The server builds its agent host when it starts, before it listens, from the rootless engine found then.
 
 use std::sync::{Arc, LazyLock};
 
@@ -89,7 +88,7 @@ pub(super) async fn before_serving(state: &std::path::Path) -> Option<Arc<AgentH
     }
 }
 
-/// Builds the agent host when the server starts, so the engine is found then, as Kotlin finds it, unless it was
+/// Builds the agent host when the server starts, so the engine is found then, unless it was
 /// already built before serving ([`before_serving`]).
 pub(super) fn start(api: &Arc<Api>) {
     let api = Arc::clone(api);
@@ -122,15 +121,15 @@ pub(super) async fn serve(
     Ok(finish(Private::After, result))
 }
 
-/// The host Kotlin reported when it ran no agents, for a server whose own host's settings are refused. A mistyped
-/// update schedule stopped Kotlin from starting at all; it is reported as the default here.
+/// The host that runs no agents, for a server whose own host's settings are refused. A mistyped update schedule is
+/// reported as the default here.
 fn unavailable() -> Arc<AgentHost> {
     let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
     let schedule = wordperch_agents::host::schedule(env("WORDPERCH_AGENT_UPDATES").as_deref()).unwrap_or("daily");
     Arc::new(AgentHost::unavailable(env, schedule))
 }
 
-/// `harness_not_found` after the reply was made private: Kotlin's headers appear twice.
+/// `harness_not_found` after the reply was made private: the private headers appear twice.
 fn not_found() -> Response {
     let mut reply = error(StatusCode::NOT_FOUND, "harness_not_found");
     private(reply.headers_mut());
@@ -157,7 +156,7 @@ async fn rollback(host: &AgentHost, program: &str) -> Response {
             StatusCode::CONFLICT,
             &json!({"code": "rollback_unavailable", "message": message}),
         ),
-        // Kotlin's rollback lets an engine failure through to its `StatusPages`: a plain 500.
+        // A rollback's engine failure is the bare 500.
         Err(wordperch_agents::Error::Engine(message)) => super::support::internal(&message),
     }
 }

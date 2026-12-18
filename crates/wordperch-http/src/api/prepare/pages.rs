@@ -1,12 +1,11 @@
-//! A book read page by page, a PDF or a comic (Kotlin `Library.layoutOf`, `pdfPage`, `pdfWords` and the `pdf_pages`
-//! job, #124, #125, #150): its layout, kept beside the original; each page drawn once at a width the reader picks
-//! and kept; and a text PDF's words on each page, found a chapter at a time and kept as `words-<page>-2.json`.
+//! A book read page by page, a PDF or a comic (#124, #125, #150): its layout, kept beside the original; each page
+//! drawn once at a width the reader picks and kept; and a text PDF's words on each page, found a chapter at a time
+//! and kept as `words-<page>-2.json`.
 //!
 //! A PDF's files are `layout-2.json` and `<page>-<width>-2.png` (a scan's `.jpg`): the `-2` in every name and tag
-//! is the text version they belong to, so a server rolled back to, which draws `<page>-<width>.png` for
-//! `wp-pdf-text-1`, never serves one of these for its own text. A comic's edition is `wp-comic-1` in both servers,
-//! read alike, so its layout is Kotlin's `layout-1.json`, and its pages are `<page>-<width>-2.jpg` with the pages'
-//! version (`comic::PAGES_VERSION`) in the tag, as Kotlin drew them.
+//! is the text version they belong to, so they never stand for the `<page>-<width>.png` pages of a `wp-pdf-text-1`
+//! edition. A comic's edition is `wp-comic-1`, so its layout is `layout-1.json`, and its pages are
+//! `<page>-<width>-2.jpg` with the pages' version (`comic::PAGES_VERSION`) in the tag.
 //!
 //! At most two pages are drawn at once, by the content helper ([`wordperch_content::pdf`], [`comic`]). A page drawn on demand
 //! queues the `pdf_pages` job, which draws the rest ahead of the reader; this server runs those jobs.
@@ -97,7 +96,7 @@ impl Layout {
     }
 }
 
-/// A small map that forgets the entry used longest ago once it is full (Kotlin's access-ordered `LinkedHashMap`).
+/// A small map that forgets the entry used longest ago once it is full.
 #[derive(Debug)]
 struct Lru<V> {
     cap: usize,
@@ -398,7 +397,7 @@ pub(in crate::api) async fn queue_rest(
     }
 }
 
-/// Starts the `pdf_pages` runner once the queue has started: one job at a time, as Kotlin's single lane.
+/// Starts the `pdf_pages` runner once the queue has started: one job at a time, in a single lane.
 pub(in crate::api) fn spawn(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {

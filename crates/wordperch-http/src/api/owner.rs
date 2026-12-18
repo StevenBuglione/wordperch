@@ -1,10 +1,9 @@
-//! The owner's libraries and works (Kotlin `admin/AdminRoutes.kt`): the list of libraries and changes to the ones
+//! The owner's libraries and works: the list of libraries and changes to the ones
 //! beside the first, and the same book in several libraries: likely pairs, automatic links, splitting one and the
 //! owner's decisions.
 //!
-//! A change to the libraries marks what Home built from them stale (`libraries_changed`), as Kotlin's own change
-//! rebuilt its libraries; a split marks Home's catalogue stale (`catalog_changed`). Both happen before the reply, as
-//! Kotlin answered after its rebuild.
+//! A change to the libraries marks what Home built from them stale (`libraries_changed`); a split marks Home's
+//! catalogue stale (`catalog_changed`). Both happen before the reply.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -86,7 +85,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-/// Kotlin's `sourceOwner` for a browser: a trusted origin, then the owner's session.
+/// The owner's source check for a browser: a trusted origin, then the owner's session.
 async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
@@ -158,13 +157,10 @@ async fn libraries(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     Ok(ok(&list))
 }
 
-/// Kotlin's `NewLibrary`.
+/// A new library, read strictly.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-#[expect(
-    dead_code,
-    reason = "parsed for Kotlin's refusals; no kind can be added in production"
-)]
+#[expect(dead_code, reason = "parsed for its refusals; no kind can be added in production")]
 struct NewLibrary {
     provider: String,
     name: String,
@@ -175,7 +171,7 @@ struct NewLibrary {
     reader_accounts: bool,
 }
 
-/// Production builds no kind of library beside the first, so every library Kotlin would add is refused: a bad name
+/// Production builds no kind of library beside the first, so every library to add is refused: a bad name
 /// or place, or else the kind (all 422 `invalid_library`).
 async fn add_library(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
@@ -218,7 +214,7 @@ async fn remove_library(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Res
     change_members(api, move |tx, now| members::remove(tx, &id, now)).await
 }
 
-/// Kotlin's `changeMembers`: the change in one transaction, then the installation key (503 after the change is kept
+/// A change to the libraries: the change in one transaction, then the installation key (503 after the change is kept
 /// when it won't load, and nothing is rebuilt), then the libraries are opened again (`reload`), then the list.
 ///
 /// While no library is served, `reload` opens the first one, if there is one: its address must parse and, for HTTPS,

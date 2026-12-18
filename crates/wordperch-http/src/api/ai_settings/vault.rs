@@ -1,6 +1,6 @@
-//! A reader's own secrets (Kotlin `vault/VaultRoutes.kt`): list, link or replace, and remove. Answers carry a handle
-//! and a state, never a value, and nothing here logs a secret. The Kavita key is checked with Kavita before it is
-//! linked (it must be the same account's), and removing it signs the reader out everywhere.
+//! A reader's own secrets: list, link or replace, and remove. Answers carry a handle and a state, never a value, and
+//! nothing here logs a secret. The Kavita key is checked with Kavita before it is linked (it must be the same
+//! account's), and removing it signs the reader out everywhere.
 
 use std::sync::Arc;
 
@@ -143,7 +143,7 @@ async fn relink_kavita(api: &Arc<Api>, parts: &Parts, key: zeroize::Zeroizing<St
             })
         })
         .await?;
-    // No client for the library (its CA bundle) is Kotlin's 503 `reader_unavailable`, as elsewhere (C10).
+    // No client for the library (its CA bundle) is 503 `reader_unavailable`, as elsewhere (C10).
     let client = base
         .and_then(|b| api.kavita(&b))
         .ok_or_else(crate::api::served::unavailable)?;

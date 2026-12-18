@@ -1,10 +1,10 @@
-//! A reader's own AI accounts (M8 slice 6, Kotlin `providers/AiSignInRoutes.kt`): which providers they may connect
-//! and how each stands, the provider's own sign-in (a pasted code, a device code or an API key checked by the
-//! provider), the QR handoff a TV shows and the same reader's phone redeems, and sign-out. A paired TV only sees
-//! whether each is connected and makes the QR code; it never starts a sign-in.
+//! A reader's own AI accounts (M8 slice 6): which providers they may connect and how each stands, the provider's own
+//! sign-in (a pasted code, a device code or an API key checked by the provider), the QR handoff a TV shows and the same
+//! reader's phone redeems, and sign-out. A paired TV only sees whether each is connected and makes the QR code; it
+//! never starts a sign-in.
 //!
-//! Sign-ins and handoffs live in this process's memory (S24), as in Kotlin's: a restart ends them. No answer carries
-//! a token, a code or a key.
+//! Sign-ins and handoffs live in this process's memory (S24): a restart ends them. No answer carries a token, a code or
+//! a key.
 
 use std::sync::{Arc, Weak};
 

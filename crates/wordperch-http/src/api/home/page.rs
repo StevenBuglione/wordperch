@@ -1,4 +1,4 @@
-//! A reader's or a paired TV's Home (Kotlin `Library.home` and `offlineHome`).
+//! A reader's or a paired TV's Home.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -45,7 +45,7 @@ pub(super) struct Ask {
     source: Source,
 }
 
-/// Where Home's rows came from (Kotlin's `snapshot`, `ready` and `trimmed`).
+/// Where Home's rows came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Source {
     /// The reader's catalogue (#77): Home has everything.
@@ -340,7 +340,7 @@ pub(super) struct Listed {
     books: Vec<Book>,
     summaries: HashMap<String, Summary>,
     pub(super) progress: Progress,
-    /// The same progress in the order Kotlin's map keeps it.
+    /// The same progress in the order Kavita's progress was read.
     pub(super) ordered: Vec<(String, KavitaProgress)>,
     /// Books in progress here and in Kavita's reader, each with when it was last read.
     pub(super) started: Vec<(Book, i64)>,
@@ -465,7 +465,7 @@ fn started_book(summaries: &HashMap<String, Summary>, book: &Book) -> bool {
     started(summaries, book)
 }
 
-/// Home's whole reply, in one transaction as Kotlin's.
+/// Home's whole reply, read in one transaction.
 fn assemble(tx: &Connection, state: &State, ask: &Ask) -> wordperch_accounts::Result<Home> {
     let principal = &ask.reader.grant.id;
     let now = now();

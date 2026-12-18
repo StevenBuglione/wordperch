@@ -1,9 +1,6 @@
-//! The contract's library as the library service a WebAssembly library provider asks (Kotlin `ContractUpstream` with
-//! `JsonUpstream`, [`HelloUpstreams.kt`]). The `library-upstream` import of the test-only `library-plugin` world
-//! carries these JSON questions and answers; the host side hands a book's bytes over by handle, which
-//! [`ContractUpstream::open`] supplies.
-//!
-//! [`HelloUpstreams.kt`]: https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/services/plugin-host/src/test/kotlin/wordperch/plugin/host/wasm/HelloUpstreams.kt
+//! The contract's library as the library service a WebAssembly library provider asks. The `library-upstream` import
+//! of the test-only `library-plugin` world carries these JSON questions and answers; the host side hands a book's
+//! bytes over by handle, which [`ContractUpstream::open`] supplies.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 

@@ -1,7 +1,6 @@
-//! The reader's AI tasks and saved conversations (M8 slices 7a and 7b, Kotlin `intelligence/AiTaskRoutes.kt`): the
-//! task list, one task, its NDJSON stream and Stop; conversations listed, made, read, changed, deleted, stopped and
-//! sent a message; the chat's model menu and its favourites; the owner's background tasks. A paired TV has the
-//! reader's routes under `/api/v2/display`.
+//! The reader's AI tasks and saved conversations (M8 slices 7a and 7b): the task list, one task, its NDJSON stream and
+//! Stop; conversations listed, made, read, changed, deleted, stopped and sent a message; the chat's model menu and its
+//! favourites; the owner's background tasks. A paired TV has the reader's routes under `/api/v2/display`.
 //!
 //! The menu lists the reader's own AI accounts (slice 6's [`super::ai_accounts`]) with OpenRouter's public list, and a
 //! message is answered with the account it names, each model call one task through the gate ([`super::ask`],
@@ -148,7 +147,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
 }
 
 /// Whether a reader may have AI accounts of their own: the operator lists a provider, or the owner turned on readers'
-/// OpenCode (`ServerSettings.readerOpenCode`, a strict `true`). Kotlin's `AccountRoutes.routesFor` is empty otherwise.
+/// OpenCode (`ServerSettings.readerOpenCode`, a strict `true`). Otherwise they have no account routes.
 pub(super) async fn accounts_possible(api: &Arc<Api>) -> bool {
     if api.config.intelligence.ai_providers {
         return true;
@@ -176,7 +175,7 @@ pub(super) async fn accounts_possible(api: &Arc<Api>) -> bool {
     }
 }
 
-/// Whether the request accepts only NDJSON: Ktor's content negotiation then has no converter for a JSON reply.
+/// Whether the request accepts only NDJSON: content negotiation then has no type for a JSON reply.
 pub(super) fn ndjson_only(parts: &Parts) -> bool {
     let Some(accept) = parts.headers.get(header::ACCEPT).and_then(|v| v.to_str().ok()) else {
         return false;
@@ -192,7 +191,7 @@ pub(super) fn ndjson_only(parts: &Parts) -> bool {
         })
 }
 
-/// A JSON reply Ktor could not send to a request that accepts no JSON: `406 Not Acceptable`, empty, with the
+/// A JSON reply to a request that accepts no JSON: `406 Not Acceptable`, empty, with the
 /// headers the route set first. Streams and empty replies are unaffected.
 pub(super) fn refused_json(reply: Response) -> Response {
     let json = reply
@@ -209,7 +208,7 @@ pub(super) fn refused_json(reply: Response) -> Response {
     Response::from_parts(parts, Body::empty())
 }
 
-/// A reply the route made after `privateResponse()` gets those headers again, as Kotlin's `call.error` adds its own.
+/// A reply the route made after its reply was made private gets the private headers again.
 pub(super) fn again(stop: Stop) -> Stop {
     match stop {
         Stop::Reply(mut reply) => {
@@ -252,8 +251,7 @@ async fn on_threads<T: Send + 'static>(
         .unwrap_or_else(|_| Err(Error::Internal("the request's database work failed")))?)
 }
 
-/// `aiAccounts(reader)`: the choice ids of the accounts `reader` may pick, and their default model (read as Kotlin
-/// reads it).
+/// `aiAccounts(reader)`: the choice ids of the accounts `reader` may pick, and their default model.
 fn accounts(
     reader: String,
     ids: Vec<String>,
@@ -441,7 +439,7 @@ async fn models_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Re
 }
 
 /// OpenRouter's public model list for the menu (`AiModelCatalog.openRouter`), made the first time a menu needs it
-/// from `WORDPERCH_OPENROUTER_MODELS` (`router::catalogue`); an address Kotlin would refuse lists none.
+/// from `WORDPERCH_OPENROUTER_MODELS` (`router::catalogue`); an address the router refuses lists none.
 #[derive(Default)]
 pub(super) struct OpenRouterModels(std::sync::OnceLock<catalog::OpenRouterList>);
 
@@ -552,8 +550,8 @@ fn answers(api: Arc<Api>, token: Option<String>, display: bool) -> Answerer {
     })
 }
 
-/// A route's stop, as a conversation's answer shows it: a failure's own code, and anything Kotlin would have
-/// answered as the server's error.
+/// A route's stop, as a conversation's answer shows it: a failure's own code, and anything else as the server's
+/// error.
 fn failed(stop: Stop) -> Error {
     match stop {
         Stop::Fail(error) => error,
@@ -718,7 +716,7 @@ mod tests {
     }
 
     #[test]
-    fn routes_are_matched_as_ktor_matches_them() {
+    fn routes_are_matched_by_path_and_method() {
         let get = &Method::GET;
         assert!(matches!(
             route(get, "me/ai/tasks/events"),

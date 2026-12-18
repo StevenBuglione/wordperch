@@ -1,5 +1,5 @@
-//! The reader's Kavita reading lists and their own shelves with the libraries a smart shelf may name (Kotlin
-//! `Library.readingLists`, `readingList` and `shelves`). Kavita keeps the lists, read with the reader's own key.
+//! The reader's Kavita reading lists and their own shelves with the libraries a smart shelf may name.
+//! Kavita keeps the lists, read with the reader's own key.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -22,7 +22,7 @@ use super::browse::{ShelfBook, shelf_book};
 use super::catalog::{Reader, Upstream, library_failed, reader, with_upstream};
 use super::support::query as param;
 
-/// Kotlin's `takeIf { it.length in 1..max }` on a query parameter.
+/// A query parameter of 1 to `max` UTF-16 code units, else none.
 fn bounded(parts: &Parts, name: &str, max: usize) -> Option<String> {
     param(&parts.uri, name).filter(|v| (1..=max).contains(&utf16::utf16_len(v)))
 }
@@ -128,7 +128,7 @@ pub(super) async fn reading_list(api: &Arc<Api>, parts: &Parts, display: bool, i
     }
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;
-    // Kotlin reads the reader's view, then reaches Kavita again for the list.
+    // The reader's view is read first, then Kavita is reached again for the list.
     let view = with_upstream(api, &reader).await?;
     let upstream = with_upstream(api, &reader).await?;
     let list = lists_all(api, &reader, &upstream)

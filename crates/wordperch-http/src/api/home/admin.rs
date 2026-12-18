@@ -1,4 +1,4 @@
-//! The owner's Home controls (Kotlin `library/HomeRoutes.kt`): `GET` and `PUT /api/v2/admin/home`, and the owner's
+//! The owner's Home controls: `GET` and `PUT /api/v2/admin/home`, and the owner's
 //! dates.
 
 use std::sync::Arc;
@@ -13,7 +13,7 @@ use wordperch_library::home::editions;
 use super::super::Api;
 use super::super::account::{Call, Stop, library, ok, owner, trusted, untrusted};
 
-/// Kotlin's `sourceOwner`: a trusted origin, then the owner's session.
+/// The owner's source check: a trusted origin, then the owner's session.
 async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());

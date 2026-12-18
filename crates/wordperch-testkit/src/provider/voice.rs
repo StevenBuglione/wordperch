@@ -1,11 +1,11 @@
-//! What a live voice passes (#170, #202), ported from Kotlin `VoiceContracts.kt` (8 checks): [`RealtimeVoice`], four
-//! checks on top of every modality's seven, and [`ActionKit`], four for a provider that proposes reader actions.
+//! What a live voice passes (#170, #202, 8 checks): [`RealtimeVoice`], four checks on top of every modality's seven,
+//! and [`ActionKit`], four for a provider that proposes reader actions.
 //!
-//! The interface is Kotlin's `RealtimeVoiceProvider` with its `VoiceSession` and `VoiceEvent`, and core's
+//! The interface is [`RealtimeVoiceProvider`] with its [`VoiceSession`] and [`VoiceEvent`], and core's
 //! [`ActionGate`]. The server's Talk (`wordperch_intelligence::voice`) is not such a provider: it is the operator's
 //! ChatGPT voice through Codex App Server, whose realtime events name no turn, take no language, model or offered
 //! actions, and come from a scripted App Server transcript rather than from the speech a check plays, so the kit runs on
-//! the stand-ins ([`super::standin`]). Kotlin's server has no such provider either.
+//! the stand-ins ([`super::standin`]).
 
 #![allow(clippy::expect_used, reason = "the checks fail a test by panicking")]
 
@@ -21,7 +21,7 @@ use super::declaration::{CONVERSATION, action_tasks};
 use super::modality::{A, Invalid, Kind, ModalityProvider, ReaderChoice, Receipt, Subject, Supported, Unsupported};
 use super::{BoxFuture, Declaration, Failure, Modality, Problem, SecretWatch};
 
-/// Samples a second, 16-bit mono, both ways (Kotlin `VoiceAudio.SAMPLE_RATE`).
+/// Samples a second, 16-bit mono, both ways.
 pub const SAMPLE_RATE: usize = 24_000;
 
 /// An action proposed for the reader's finished `turn`. It names no place, book or text.
@@ -37,7 +37,7 @@ impl Debug for ProposedAction {
     }
 }
 
-/// What a conversation delivers (Kotlin `VoiceEvent`). `finished` is Kotlin's `final`, a Rust keyword.
+/// What a conversation delivers. `finished` marks a final piece (`final` is a Rust keyword).
 #[derive(Clone, PartialEq, Eq)]
 pub enum VoiceEvent {
     /// The reader's turn so far, or, finished, the whole of it.
@@ -89,7 +89,7 @@ impl VoiceEvent {
 /// Where a conversation's events go; it may be called from any task until the session ends.
 pub type Events = Arc<dyn Fn(VoiceEvent) + Send + Sync>;
 
-/// One conversation about a passage (Kotlin `VoiceRequest`).
+/// One conversation about a passage.
 #[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct VoiceRequest {
@@ -129,7 +129,7 @@ impl VoiceRequest {
     }
 }
 
-/// One open conversation (Kotlin `VoiceSession`).
+/// One open conversation.
 pub trait VoiceSession: Send + Sync {
     /// The reader's speech: 16-bit samples at [`SAMPLE_RATE`].
     fn audio<'a>(&'a self, pcm: &'a [u8]) -> BoxFuture<'a, ()>;
@@ -139,12 +139,12 @@ pub trait VoiceSession: Send + Sync {
     fn end(&self) -> BoxFuture<'_, Receipt>;
 }
 
-/// A live voice for the conversation (Kotlin `RealtimeVoiceProvider`).
+/// A live voice for the conversation.
 pub trait RealtimeVoiceProvider: ModalityProvider {
     fn open(&self, request: VoiceRequest, events: Events) -> BoxFuture<'_, Result<Box<dyn VoiceSession>, Failure>>;
 }
 
-/// Every event a conversation delivered, in order, with a way to wait for the one a check needs (Kotlin `Heard`).
+/// Every event a conversation delivered, in order, with a way to wait for the one a check needs.
 #[derive(Debug, Default)]
 pub struct Heard {
     events: Mutex<Vec<VoiceEvent>>,
@@ -206,8 +206,8 @@ impl Heard {
     }
 }
 
-/// The check core applies to every proposed action in one session (Kotlin `ActionGate`, #202): an action the provider
-/// declares and core offered, for a turn the reader finished, once for that turn.
+/// The check core applies to every proposed action in one session (#202): an action the provider declares and core
+/// offered, for a turn the reader finished, once for that turn.
 #[derive(Debug)]
 pub struct ActionGate {
     allowed: BTreeSet<String>,
@@ -248,7 +248,7 @@ impl ActionGate {
 pub const WORDS: &str = "Why did Mara leave the key with Jory?";
 static TURN: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[A-Za-z0-9._:-]{1,64}$").expect("pattern"));
 
-/// A live voice subject (Kotlin `RealtimeVoiceContract.Subject`).
+/// A live voice subject.
 pub trait VoiceSubject: Subject {
     fn provider(&self) -> &dyn RealtimeVoiceProvider;
     /// A synthetic passage to talk about.
@@ -259,7 +259,7 @@ pub trait VoiceSubject: Subject {
     fn live(&self) -> usize;
 }
 
-/// What a live voice provider passes (#170, #202; Kotlin `RealtimeVoiceContract`).
+/// What a live voice provider passes (#170, #202).
 #[derive(Debug)]
 pub struct RealtimeVoice;
 
@@ -463,14 +463,14 @@ pub async fn ending_closes_the_upstream_once_and_nothing_arrives_after(kit: &mut
     saw(kit.watch(), &Supported { receipt, said });
 }
 
-/// One conversation in which the subject plays the reader (Kotlin `ActionContract.Turns`).
+/// One conversation in which the subject plays the reader.
 pub trait Turns: Send + Sync {
     /// Plays one turn saying `words`, finished or cut short, and returns everything that came back for it.
     fn say<'a>(&'a self, words: &'a str, finished: bool) -> BoxFuture<'a, Vec<VoiceEvent>>;
     fn end(&self) -> BoxFuture<'_, ()>;
 }
 
-/// A provider that proposes reader actions, whatever carries its conversation (Kotlin `ActionContract.Subject`).
+/// A provider that proposes reader actions, whatever carries its conversation.
 pub trait ActionSubject: Send + Sync {
     fn declaration(&self) -> &Declaration;
     /// Opens a conversation for `reader` in which core offers `offered`.
@@ -489,8 +489,8 @@ pub trait ActionSubject: Send + Sync {
 /// Synthetic speech saying words, finished or cut short.
 pub type Speech = dyn Fn(&str, bool) -> Vec<u8> + Send + Sync;
 
-/// [`Turns`] over any live voice (Kotlin `VoiceTurns`): each turn is spoken and lasts until the voice's whole answer,
-/// or, cut short, until nothing more arrives.
+/// [`Turns`] over any live voice: each turn is spoken and lasts until the voice's whole answer, or, cut short, until
+/// nothing more arrives.
 pub struct VoiceTurns {
     session: Box<dyn VoiceSession>,
     heard: Arc<Heard>,
@@ -690,7 +690,7 @@ pub async fn an_action_core_did_not_offer_is_never_proposed(kit: &mut ActionKit)
     }
 }
 
-/// Runs the live voice kit (Kotlin `RealtimeVoiceContract`: 7 shared checks and 4 of its own, 11 in all) on subjects
+/// Runs the live voice kit (7 shared checks and 4 of its own, 11 in all) on subjects
 /// `$open` (an `async fn() -> Arc<dyn VoiceSubject>`) opens.
 #[macro_export]
 macro_rules! realtime_voice_contract {
@@ -704,7 +704,7 @@ macro_rules! realtime_voice_contract {
     };
 }
 
-/// Runs the action kit (Kotlin `ActionContract`, 4 checks) on subjects `$open` (an
+/// Runs the action kit (4 checks) on subjects `$open` (an
 /// `async fn() -> Arc<dyn ActionSubject>`) opens.
 #[macro_export]
 macro_rules! action_contract {
@@ -734,5 +734,5 @@ macro_rules! action_contract {
     };
 }
 
-/// The checks of Kotlin's `VoiceContracts.kt`: 4 for a live voice and 4 for actions.
+/// The voice checks: 4 for a live voice and 4 for actions.
 pub const CASES: usize = 8;

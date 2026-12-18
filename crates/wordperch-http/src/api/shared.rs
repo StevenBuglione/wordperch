@@ -1,11 +1,10 @@
-//! Shared reading between a reader's browser and their paired TV (Kotlin `sharedPlaybackRoutes` in
-//! `display/DisplayRoutes.kt`): the browser starts and stops a session on one of its TVs, and both sides read it, its
-//! text and send it numbered commands.
+//! Shared reading between a reader's browser and their paired TV: the browser starts and stops a session on one of its
+//! TVs, and both sides read it, its text and send it numbered commands.
 //!
 //! Every piece of a session lives in rows ([`wordperch_reading::shared`]). Its lease holds only under the boot it was
-//! written in (this start's boot ID), so none survives a restart. The session's book is checked as Kotlin's
-//! `withEdition` checks it, the TV's through the session of the phone that owns it; a borrowed book through the
-//! lender's access ([`super::book::checked_edition`]). Every refusal is answered before the reply is made private.
+//! written in (this start's boot ID), so none survives a restart. The session's book is checked as every edition route
+//! checks it, the TV's through the session of the phone that owns it; a borrowed book through the lender's access
+//! ([`super::book::checked_edition`]). Every refusal is answered before the reply is made private.
 
 use std::sync::Arc;
 
@@ -78,7 +77,8 @@ enum Side {
     Tv(Option<String>),
 }
 
-/// The library must be served (503), then the side's cookie is read as Kotlin passes it on.
+/// The library must be served (503), then the side's cookie is read: the reader's for the browser, the TV's for
+/// a TV.
 async fn side(api: &Arc<Api>, parts: &Parts, edition: Option<String>) -> Result<Side, Stop> {
     if let Some(edition) = edition {
         let token = token(api, parts, false).await?;
@@ -100,7 +100,7 @@ fn invalid() -> Stop {
     Stop::Fail(Error::Failure("invalid_shared_command"))
 }
 
-/// Kotlin's `withShared`: the session the side may use, then the reader whose session owns it (the browser's own,
+/// The shared session the side may use, then the reader whose session owns it (the browser's own,
 /// renewed; the phone's, for a TV), then the book's check and, in one transaction once that reader is still signed in,
 /// the session found again. `None` when there is none, or it changed meanwhile.
 async fn with_shared<T: Send + 'static>(
@@ -172,7 +172,7 @@ async fn text(api: &Arc<Api>, parts: &Parts, edition: Option<String>) -> Result<
     Ok(ok(&text.ok_or_else(missing)?))
 }
 
-/// `SharedCommand`, read as strictly as Kotlin's `Json` reads it.
+/// `SharedCommand`, read strictly (no unknown keys, nothing missing).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct CommandBody {

@@ -1,4 +1,4 @@
-//! Pairing a TV and the TV's session (Kotlin `display/DisplayRoutes.kt`).
+//! Pairing a TV and the TV's session.
 
 use std::sync::Arc;
 
@@ -29,7 +29,7 @@ fn untrusted(api: &Api, request: &Request) -> Option<Response> {
     (!api.trusted(origin(request).as_deref())).then(|| error(StatusCode::FORBIDDEN, "untrusted_origin"))
 }
 
-/// Kotlin's `displayId()`: a lower-case UUID, else 422 `invalid_display_request`.
+/// A TV's ID: a lower-case UUID, else 422 `invalid_display_request`.
 fn display_id(id: &str) -> Result<&str, Error> {
     let parts: Vec<_> = id.split('-').collect();
     let shaped = parts.iter().map(|p| p.len()).eq([8, 4, 4, 4, 12])
@@ -43,7 +43,7 @@ fn display_id(id: &str) -> Result<&str, Error> {
     }
 }
 
-/// A body of type `T` as Kotlin's `sourceRequest(…, "invalid_display_request")` reads it.
+/// A JSON body of type `T`: at most 2048 bytes of UTF-8, then 400 `invalid_display_request` when it doesn't read.
 async fn input<T: for<'de> Deserialize<'de>>(request: Request) -> Result<T, Response> {
     let bytes = body(request, 2048).await?;
     serde_json::from_str(text(&bytes)?).map_err(|_| error(StatusCode::BAD_REQUEST, "invalid_display_request"))
@@ -82,7 +82,7 @@ fn pairing_code(code: &str) -> Result<(), Error> {
     }
 }
 
-/// Kotlin's `setup?.active ?: throw ReaderFailure("reader_unavailable")`.
+/// The library must be served, else 503 `reader_unavailable`.
 async fn require_library(api: &Api) -> Result<(), Response> {
     if api.serves_library().await {
         Ok(())
@@ -91,7 +91,7 @@ async fn require_library(api: &Api) -> Result<(), Response> {
     }
 }
 
-/// Kotlin's `manageDisplays`: the reader the cookie signs in, still signed in the same way inside the write.
+/// Managing TVs: the reader the cookie signs in, still signed in the same way inside the write.
 async fn manage<T: Send + 'static>(
     api: &Arc<Api>,
     token: Option<String>,

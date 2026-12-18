@@ -14,7 +14,7 @@ pub(super) const SOCKETS: &[WebSocket] = &[WebSocket {
     binary: "24 kHz 16-bit mono PCM, both ways: the reader's speech, passed on only inside a listening window, and the voice's speech while replies are spoken.",
 }];
 
-/// Ktor's reply when the request's `Accept` takes no JSON: no body.
+/// The reply when the request's `Accept` takes no JSON: no body.
 const NOT_ACCEPTABLE: &str = "The request accepts no JSON";
 
 pub(super) const PATHS: &[PathItem] = &[

@@ -1,9 +1,9 @@
-//! Metadata routes (Kotlin `metadata/MetadataRoutes.kt`): a reader's metadata batches, jobs and schedules, the
-//! fields readers add to an edition and their bundles, and the owner's view of every job and of who curates.
+//! Metadata routes: a reader's metadata batches, jobs and schedules, the fields readers add to an edition and their
+//! bundles, and the owner's view of every job and of who curates.
 //!
-//! Making a batch or a schedule needs a reading provider. No plugin is one, so the registry's refusal is the answer,
-//! as Kotlin's empty registry gave it. A bundle is read as Kotlin's ZIP reader reads it, and a stored receipt kotlinx
-//! can't read is Kotlin's exception: a 500 with its message. A schedule's zone may be a region's, from the
+//! Making a batch or a schedule needs a reading provider. No plugin is one, so the empty registry's refusal is the
+//! answer. A bundle is read as Java's `ZipInputStream` reads a ZIP (`enrichments::import`), and a stored receipt the
+//! JSON reader can't read is the bare 500 with the reader's message. A schedule's zone may be a region's, from the
 //! system's time-zone database.
 //! Changes under `/metadata` and to an edition's fields need the Metadata permission first, and an import the Upload
 //! permission.
@@ -101,7 +101,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 }
 
 /// `editions/{edition}/enrichments`, and `PATCH …/enrichments/{field...}` with the field's key in one or more
-/// segments. A trailing slash is one more, empty segment, as Ktor reads it: `…/enrichments/` is the key `""` and
+/// segments. A trailing slash is one more, empty segment, as routing reads it: `…/enrichments/` is the key `""` and
 /// `…/enrichments/a/` is `a/`.
 fn field_route(method: &Method, local: &str) -> Option<Route> {
     let (edition, action) = local.strip_prefix("editions/")?.split_once('/')?;
@@ -222,7 +222,7 @@ async fn reader_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<R
             early(no_provider(api, token, batch.provider_id).await)
         }
         Route::NewSchedule => {
-            // Kotlin makes a schedule's reply private before it asks the registry, unlike a batch's.
+            // A schedule's reply is made private before the registry is asked, unlike a batch's.
             let schedule: metadata::NewSchedule = call.json(32_768, "invalid_metadata_schedule").await?;
             no_provider(api, token, schedule.provider_id).await
         }
@@ -240,8 +240,8 @@ async fn no_provider(api: &Arc<Api>, token: Option<String>, provider: Option<Str
     Err(Stop::Fail(metadata::no_provider(provider.as_deref())))
 }
 
-/// A schedule's answer, or Kotlin's to the exception a zone `ZoneId.of` refuses throws after the route made its reply
-/// private: 500 with the message.
+/// A schedule's answer, or, for a zone Java's `ZoneId.of` would refuse, the bare 500 with that refusal's message
+/// after the route made its reply private.
 fn zoned<T: serde::Serialize>(answer: Zoned<T>) -> Response {
     match answer {
         Zoned::Done(value) => ok(&value),
@@ -360,7 +360,8 @@ async fn curators(
         .await?)
 }
 
-/// Kotlin's `withEdition(token, edition) { db, user -> … }`.
+/// `block` on an edition the signed-in reader may open: the reader, then the edition, then `block` in its
+/// transaction.
 async fn on_edition<T: Send + 'static>(
     api: &Arc<Api>,
     token: Option<String>,

@@ -1,11 +1,11 @@
-//! The `/api/v2` routes, OPDS and `/mcp`, moved from Kotlin one group at a time.
+//! The `/api/v2` routes, OPDS and `/mcp`.
 //!
 //! [`Api::serve`] takes a request when it matches a route by method and path. A script's API key in
-//! `Authorization` is checked, refused and logged first, as Kotlin's `enforceApiKeys` does before any route
+//! `Authorization` is checked, refused and logged first, before any route
 //! ([`script_keys`]); a key the route allows goes on with the request, and any other `Authorization` is left alone
 //! for the route: OPDS under `{base}/opds` ([`opds`]) reads a reading-app password from a `Basic` one, and
 //! `{base}/mcp` ([`mcp`]) an agent or chat-turn token from a `Bearer` one. A request no route takes goes to
-//! [`Api::fallback`], which answers as Kotlin's routing did without a route. Every route of Kotlin's has a handler
+//! [`Api::fallback`], which answers a request no handled route takes. Every route of the route tree has a handler
 //! here, and a handler answers every request it takes (`fallback::tests`).
 
 // A request given back unanswered is moved once, so its size in `Err` costs nothing worth boxing.
@@ -88,22 +88,22 @@ pub struct ApiConfig {
     /// `WORDPERCH_BACKUP_DIR`, else `backups` in the state folder: where backup jobs write.
     pub backups: PathBuf,
     /// The origins writes must come from: `http://127.0.0.1:{local}`, `http://localhost:{local}` and
-    /// `WORDPERCH_PUBLIC_ORIGIN`, as Kotlin's `WebConfig.origins`.
+    /// `WORDPERCH_PUBLIC_ORIGIN`.
     pub origins: Vec<String>,
     /// What the environment says about sign-in: its identity provider, if any, and the callback address.
     pub identity: wordperch_accounts::identity::Environment,
     /// `WORDPERCH_KEY_FILE`: the installation key, read once the server serves a library.
     pub key_file: Option<PathBuf>,
-    /// `WORDPERCH_KAVITA_URL`: the first library when the database has none yet (Kotlin `LibrarySetup.initialOrigin`).
+    /// `WORDPERCH_KAVITA_URL`: the first library when the database has none yet.
     pub kavita_url: Option<String>,
     /// `WORDPERCH_KAVITA_CA_FILE`: the only CAs an `https` Kavita is trusted with.
     pub kavita_ca: Option<PathBuf>,
     /// `WORDPERCH_ALLOW_READER_ADMISSION=true`: any Kavita account may join without an invitation.
     pub admit_readers: bool,
     /// `WORDPERCH_CATALOG_PAGE_SIZE`, 1 to 100, else 30: how many series a page of the live listing asks Kavita for
-    /// before a reader's first sync (Kotlin `Library.pageSize`).
+    /// before a reader's first sync.
     pub catalog_page_size: u32,
-    /// This start's boot ID (Kotlin `BootId.current`). Reading leases (an evidence writer's, a shared session's) are
+    /// This start's boot ID. Reading leases (an evidence writer's, a shared session's) are
     /// live only under the boot they were written in, so none survives a restart.
     pub boot: String,
     /// How the server delivers push (`WORDPERCH_PUSH_*`), and how often the push round runs: every minute, or
@@ -123,7 +123,7 @@ pub struct ApiConfig {
 /// The plugin host's folder (M9).
 #[derive(Debug, Clone, Default)]
 pub struct Plugins {
-    /// `WORDPERCH_PLUGINS_DIR`, else `plugins` in the state folder, as Kotlin reads it.
+    /// `WORDPERCH_PLUGINS_DIR`, else `plugins` in the state folder.
     pub folder: PathBuf,
 }
 
@@ -147,11 +147,10 @@ pub struct Startup {
 
 impl Startup {
     /// Runs once the database is migrated and before the server listens: the library's start-up writes
-    /// ([`library_start`]), the AI task sweep, then the agent host with
-    /// its container sweep (`AgentRuntime::sweep`), which then starts the image updates and the proxies' supervision
-    /// as Kotlin's did.
+    /// ([`library_start`]), the AI task sweep, then the agent host with its container sweep (`AgentRuntime::sweep`),
+    /// which then starts the image updates and the proxies' supervision.
     pub async fn before_serving(config: &ApiConfig) -> Self {
-        // Kotlin's `LibrarySetup.load` built the `Library` (its key move and ISBN fill) before anything else started.
+        // The served library's key move and ISBN fill come before anything else starts.
         library_start::before_serving(config);
         let ai_swept = ai::sweep_before_start(&config.state);
         let agent_host = agents::before_serving(&config.state).await;
@@ -159,12 +158,12 @@ impl Startup {
     }
 }
 
-/// The routes Rust answers, and what they share.
+/// The routes, and what they share.
 #[derive(Debug)]
 pub struct Api {
     config: ApiConfig,
     base: String,
-    /// Kotlin's routing tree under `base`, for a request no route here takes ([`fallback`]).
+    /// The route tree under `base`, for a request no route here takes ([`fallback`]).
     routes: fallback::Tree,
     store: OnceLock<Arc<Store>>,
     /// `display-pairing`: 180 requests a minute for the whole installation.
@@ -184,17 +183,17 @@ pub struct Api {
     identity: sign_in::Identity,
     /// Whether this server has served the library readers sign in to ([`served`]): once it does, it always does.
     served: AtomicBool,
-    /// One-use links to a reader's export, five minutes each (Kotlin `exportTickets`, S11).
+    /// One-use links to a reader's export, five minutes each (S11).
     exports: export::Tickets,
-    /// Kotlin's `LibrarySetup.lock`: one change to the libraries at a time.
+    /// One change to the libraries at a time.
     library_setup: tokio::sync::Mutex<()>,
-    /// Kotlin's `Catalog.formatChecked`: the readers, by `connection/principal`, whose first request since the
+    /// The readers, by `connection/principal`, whose first request since the
     /// server started has checked for series read in an older way.
     format_checked: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
-    /// Kotlin's `accessWritten`: when this process last confirmed each reader's offline access to a book, by
+    /// When this process last confirmed each reader's offline access to a book, by
     /// `principal\nwork` (S9).
     access_written: std::sync::Mutex<std::collections::HashMap<String, i64>>,
-    /// Kotlin's `Library.writers`: each series' first writer for the live listing, by `connection/series`, with when
+    /// Each series' first writer for the live listing, by `connection/series`, with when
     /// it was read in milliseconds; kept six hours.
     live_writers: std::sync::Mutex<std::collections::HashMap<String, (i64, Option<String>)>>,
     /// Preparing books: the files fetched and verified, the originals kept, pages drawn and one-time links (M6).
@@ -290,7 +289,7 @@ enum Route {
 }
 
 impl Route {
-    /// Kotlin's `display-pairing` bucket covers the pairing routes, and a study ticket's state and cancel.
+    /// The `display-pairing` bucket covers the pairing routes, and a study ticket's state and cancel.
     const fn paired(&self) -> bool {
         match self {
             Self::StudyOps(route) => route.paired(),
@@ -305,14 +304,14 @@ impl Route {
         }
     }
 
-    /// Kotlin's `oidc-sign-in` bucket covers the provider's round trip and back-channel logout.
+    /// The `oidc-sign-in` bucket covers the provider's round trip and back-channel logout.
     const fn oidc(&self) -> bool {
         matches!(self, Self::OidcStart | Self::OidcCallback | Self::OidcLogout)
     }
 }
 
-/// Whether a route here takes `request`: the voice session only with its upgrade headers, without which Ktor's
-/// routing refuses it (400) before the route runs (see `fallback`).
+/// Whether a route here takes `request`: the voice session only with its upgrade headers, without which routing
+/// refuses it (400) before the route runs (see `fallback`).
 fn admits(route: &Route, request: &Request) -> bool {
     !matches!(route, Route::Voice(voice::Route::Live)) || fallback::upgrading(request.headers())
 }
@@ -334,7 +333,7 @@ fn intelligence(method: &Method, local: &str) -> Option<Route> {
         .or_else(|| study_ops::route(method, local).map(Route::StudyOps))
 }
 
-/// One path segment as Ktor's `{id}` gives it: non-empty and percent-decoded.
+/// One path segment as a `{id}` parameter reads it: non-empty and percent-decoded.
 fn segment(raw: &str) -> Option<String> {
     if raw.is_empty() || raw.contains('/') {
         return None;
@@ -392,7 +391,7 @@ impl Api {
     }
 
     /// A client for the Kavita at `base`, kept while the active library stays there; `None` when the CA bundle is
-    /// unusable (the server then serves no library either, as Kotlin served none).
+    /// unusable (the server then serves no library either).
     fn kavita(&self, base: &str) -> Option<wordperch_kavita::Kavita> {
         let mut cached = self.kavita.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some((at, client)) = cached.as_ref()
@@ -422,7 +421,7 @@ impl Api {
 
     /// Whether `request` names a route here that may answer it ([`admits`]), or one whose script key is checked
     /// first. `/mcp` is always looked at, to count it in the `agents` bucket. A path with a malformed escape is the
-    /// fallback's, which refuses it as Ktor did before routing.
+    /// fallback's, which refuses it before routing.
     pub(crate) fn owns(&self, request: &Request) -> bool {
         !support::malformed_escape(request.uri().path())
             && self.route(request.method(), request.uri().path()).is_some_and(|route| {
@@ -430,8 +429,8 @@ impl Api {
             })
     }
 
-    /// Kotlin's API-key check on a request Rust answers outside the routes here (health, the release and the web
-    /// reader's files): `ApiRoutes` lists none of them, so a script's key gets its refusal, logged when the key is
+    /// The API-key check on a request answered outside the routes here (health, the release and the web reader's
+    /// files): no key may call any of them, so a script's key gets its refusal, logged when the key is
     /// live. Any other request comes back as it was.
     pub(crate) async fn refuse_key(self: &Arc<Self>, request: Request) -> Result<Request, Response> {
         if !Self::keyed(&request) {
@@ -445,7 +444,7 @@ impl Api {
         script_keys::keyed(request.headers())
     }
 
-    /// The rate-limit bucket a route spends from, if any; `signing_in` for a Kavita sign-in Rust answers.
+    /// The rate-limit bucket a route spends from, if any; `signing_in` for a Kavita sign-in.
     fn bucket(&self, route: &Route, signing_in: bool) -> Option<&limit::Bucket> {
         if route.paired() {
             Some(&self.pairing)
@@ -462,7 +461,7 @@ impl Api {
         }
     }
 
-    /// The script-key check, then Ktor's refusal of a query it can't decode, which every route it finds gets before
+    /// The script-key check, then the refusal of a query that can't be decoded, which every route found gets before
     /// the route runs.
     async fn checked(self: &Arc<Self>, request: Request) -> Result<(Request, Option<script_keys::KeyUse>), Response> {
         let (request, key) = script_keys::check(self, request).await?;
@@ -484,7 +483,7 @@ impl Api {
             Err(refusal) => return Ok(refusal),
         };
         if request.extensions().get::<Respelled>().is_some() {
-            // Kotlin checks the path as sent before routing; the route then checks nothing more (`edition::permitted`).
+            // The path as sent is checked before routing; the route then checks nothing more (`edition::permitted`).
             let (parts, body) = request.into_parts();
             if let Err(refusal) = self.permitted(&parts).await {
                 return Ok(script_keys::logged(self, key, refusal));
@@ -695,12 +694,12 @@ impl Api {
         })
     }
 
-    /// Fences the study work of the reader session `token`, as Kotlin's own sign-out does.
+    /// Fences the study work of the reader session `token`, as a sign-out does.
     fn invalidate_study(&self, reader: &str, token: &str) {
         self.study.forget_session(reader, token);
     }
 
-    /// The cookie path Kotlin sets: the base path, or `/`.
+    /// The cookie path: the base path, or `/`.
     fn cookie_path(&self) -> &str {
         if self.base.is_empty() { "/" } else { &self.base }
     }

@@ -1,4 +1,4 @@
-//! A library provider over the contract's library, held in memory (Kotlin `InMemoryLibraryProvider`). It implements
+//! A library provider over the contract's library, held in memory. It implements
 //! every optional capability but annotations, so the kit's own branches run; the capabilities can be narrowed to see
 //! how a provider without one must fail, and its IDs can be text.
 

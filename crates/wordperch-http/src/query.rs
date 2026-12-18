@@ -1,8 +1,7 @@
-//! The query string as Ktor on Netty reads it: `NettyApplicationRequest.queryParameters`, which is Netty's
-//! `QueryStringDecoder` (UTF-8, at most 1024 parameters, `;` an ordinary character). Every name and value is
-//! percent-decoded with `+` as a space, bytes that aren't UTF-8 becoming U+FFFD as the JDK replaces them, and a name
-//! without `=` has the value `""`. An escape that isn't two hex digits fails the whole query, and Ktor then answers
-//! every route it found with [`refused`] before any of the route's own code runs.
+//! The query string, decoded by the rules of Netty's `QueryStringDecoder` (UTF-8, at most 1024 parameters, `;` an
+//! ordinary character). Every name and value is percent-decoded with `+` as a space, bytes that aren't UTF-8 becoming
+//! U+FFFD as the JDK replaces them, and a name without `=` has the value `""`. An escape that isn't two hex digits
+//! fails the whole query, and every route that matches answers [`refused`] before any of its own code runs.
 
 use axum::body::Body;
 use axum::http::{HeaderValue, StatusCode, Uri, header};
@@ -128,7 +127,7 @@ fn decode(text: &str) -> Result<String, Undecodable> {
     Ok(out)
 }
 
-/// Ktor's reply to a query it can't decode: `BadRequestException("Unable to decode query parameters")`.
+/// The reply to a query that can't be decoded: a plain-text 400, `Unable to decode query parameters`.
 pub(crate) fn refused() -> Response {
     let mut response = (StatusCode::BAD_REQUEST, Body::from("Unable to decode query parameters")).into_response();
     response.headers_mut().insert(

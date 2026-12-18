@@ -1,6 +1,6 @@
 //! A reader's agent as the official MCP client sees WordPerch's MCP server (#268): the `rmcp` client over streamable
 //! HTTP with the agent's bearer token. Use it to prove a Rust MCP endpoint works with a real client; byte-for-byte
-//! comparisons with Kotlin belong in the conformance suite instead, which speaks JSON-RPC by hand.
+//! checks belong in the conformance suite instead, which speaks JSON-RPC by hand.
 //!
 //! ```no_run
 //! # async fn demo() -> anyhow::Result<()> {

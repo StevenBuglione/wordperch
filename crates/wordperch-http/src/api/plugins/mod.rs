@@ -1,4 +1,4 @@
-//! The WebAssembly plugin host (M9, #269), and every route that reaches it (Kotlin `plugins/PluginRoutes.kt`, slice 6).
+//! The WebAssembly plugin host (M9, #269), and every route that reaches it.
 //!
 //! The host is built at start, once the database is migrated, from the plugins folder (`WORDPERCH_PLUGINS_DIR`, else
 //! `plugins` in the state folder), reconciled and then watched, with the owner's registries and the server's books
@@ -6,11 +6,11 @@
 //!
 //! The routes: Admin's plugins ([`admin`]) and registries, and readers' choices ([`registries`]); plugins' endpoints
 //! ([`endpoints`]); views and their actions ([`views`]); metadata suggestions ([`suggestions`]); and the reading
-//! providers plugins add ([`providers`], `GET /providers`). Each answers as Kotlin's does, refusals, private headers
-//! and their order included, and resolves its callers as Kotlin did: a script's key in `Authorization` is refused
-//! before any route (`script_keys`, as everywhere: no key may call a plugin route), a reader's key in the reader cookie
-//! acts as its reader ([`cookie_reader`]), and a borrowed book opens through the lender's access. When the host can't
-//! be built every plugin route answers an empty 404, as Kotlin had none without its own host.
+//! providers plugins add ([`providers`], `GET /providers`). Each has fixed refusals, private headers and their order,
+//! and resolves its callers the same way: a script's key in `Authorization` is refused before any route
+//! (`script_keys`, as everywhere: no key may call a plugin route), a reader's key in the reader cookie acts as its
+//! reader ([`cookie_reader`]), and a borrowed book opens through the lender's access. When the host can't be built
+//! every plugin route answers an empty 404.
 
 mod admin;
 mod endpoints;
@@ -69,7 +69,7 @@ impl Api {
         }
     }
 
-    /// Stops every plugin and the folder's watch, when the server stops (Kotlin's `host.close()`). At most ten
+    /// Stops every plugin and the folder's watch, when the server stops. At most ten
     /// seconds: a plugin still running then is dropped with the process.
     pub(crate) async fn close_plugins(&self) {
         if let Some(plugins) = self.plugins.0.get()
@@ -272,7 +272,8 @@ fn registry_route(method: &Method, rest: &str) -> Option<Route> {
     })
 }
 
-/// `{id}/api/{path...}` for the four methods Kotlin routes. Ktor's tail drops empty segments, and matches none.
+/// `{id}/api/{path...}` for the four methods plugins' endpoints take. The tail drops empty segments, and an empty
+/// tail matches none.
 fn endpoint_route(method: &Method, rest: &str) -> Option<Route> {
     if ![Method::GET, Method::POST, Method::PUT, Method::DELETE].contains(method) {
         return None;
@@ -318,11 +319,11 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
         Route::Suggestions(book) => suggestions::serve(api, &plugins, &call.parts, book).await,
         Route::Providers => providers::serve(api, &plugins, &call.parts).await,
     };
-    // Kotlin makes a reply private only once it is made; a failure before that (`StatusPages`) isn't.
+    // A reply is private only once it is made; a failure before that isn't.
     Ok(finish(Private::After, result))
 }
 
-/// Who a plugin request comes from (Kotlin `caller()`).
+/// Who a plugin request comes from.
 #[derive(Clone)]
 pub(super) enum Who {
     Owner,
@@ -356,7 +357,7 @@ impl Who {
     }
 }
 
-/// Kotlin's `caller()`: the owner cookie's owner, else a reader's session (or a reader's key in the cookie) or a TV's;
+/// The caller: the owner cookie's owner, else a reader's session (or a reader's key in the cookie) or a TV's;
 /// nobody gets 401 `sign_in_required`, as does any caller while no library is served.
 pub(super) async fn caller(api: &Arc<Api>, parts: &Parts) -> Result<Who, Stop> {
     if owner_signed_in(api, parts).await? {
@@ -380,7 +381,7 @@ pub(super) async fn caller(api: &Arc<Api>, parts: &Parts) -> Result<Who, Stop> {
     })
 }
 
-/// Kotlin's `active()` then the reader cookie, for the routes that take a reader's own cookie only: the library must
+/// The reader cookie, for the routes that take a reader's own cookie only: the library must
 /// be served (503 `reader_unavailable`).
 async fn reader_token(api: &Arc<Api>, parts: &Parts) -> Result<Option<String>, Stop> {
     if api.serves_library().await {
@@ -390,8 +391,8 @@ async fn reader_token(api: &Arc<Api>, parts: &Parts) -> Result<Option<String>, S
     }
 }
 
-/// Kotlin's `grant(token)` for a reader cookie: the reader's session, or a reader's script key in the cookie acting
-/// as its reader (`keyGrant`).
+/// The reader a reader cookie names: the reader's session, or a reader's script key in the cookie acting as its
+/// reader.
 async fn cookie_reader(api: &Arc<Api>, token: Option<String>) -> Result<Reader, Stop> {
     super::catalog::reader(api, token, false).await
 }
@@ -404,7 +405,7 @@ async fn owner_signed_in(api: &Arc<Api>, parts: &Parts) -> Result<bool, Stop> {
         .is_some())
 }
 
-/// Kotlin's `ownerOnly`: the owner cookie, else 403 `owner_required`.
+/// The owner cookie, else 403 `owner_required`.
 async fn owner_only(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     if owner_signed_in(api, parts).await? {
         Ok(())
@@ -413,7 +414,7 @@ async fn owner_only(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     }
 }
 
-/// Kotlin's `sourceOwner` for a browser: a trusted Origin, then the owner cookie. An owner's bearer key never gets
+/// An owner's change from a browser: a trusted Origin, then the owner cookie. An owner's bearer key never gets
 /// here: no key may call a plugin route (`script_keys`).
 async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     if !trusted(api, parts) {
@@ -422,14 +423,13 @@ async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     owner_only(api, parts).await
 }
 
-/// Kotlin's `trustedMutation` for a browser: a trusted Origin, else 403 `untrusted_origin`.
+/// A change from a browser: a trusted Origin, else 403 `untrusted_origin`.
 fn trusted_mutation(api: &Api, parts: &Parts) -> Result<(), Stop> {
     if trusted(api, parts) { Ok(()) } else { Err(untrusted()) }
 }
 
-/// Kotlin's `sourceRequest<T>(code, maximum)` in full: JSON only (415 `expected_json`), at most `maximum` bytes
-/// (413), UTF-8 (else Java's 500), then read as strictly as Kotlin's `Json` (no unknown keys, nothing missing), else
-/// 400 with `code`.
+/// A request body in full: JSON only (415 `expected_json`), at most `maximum` bytes (413), UTF-8 (else a plain-text
+/// 500 with the decoder's message), then read strictly (no unknown keys, nothing missing), else 400 with `code`.
 async fn source_request<T: DeserializeOwned>(call: &mut Call, code: &str, maximum: usize) -> Result<T, Stop> {
     let text = source_text(call, maximum).await?;
     serde_json::from_str(&text).map_err(|_| Stop::Reply(error(StatusCode::BAD_REQUEST, code)))
@@ -468,7 +468,7 @@ mod tests {
     }
 
     #[test]
-    fn every_plugin_route_is_kotlins_path() {
+    fn every_plugin_route_has_its_path() {
         let cases = [
             (Method::GET, "admin/plugins", "List"),
             (Method::POST, "admin/plugins", "Install"),

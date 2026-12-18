@@ -1,11 +1,10 @@
-//! What a downloaded original is and how it is read (Kotlin `prepareForGrant`'s middle): every format the server
-//! reads goes through [`Format`]. [`detect`] tells the format from the file itself, [`read`] makes the reading text,
-//! its blocks, the book's metadata and, for a book read page by page, its layout, and [`Format::reusable`] says
-//! whether an edition prepared from the same file may stand for it without reading it again.
+//! What a downloaded original is and how it is read: every format the server reads goes through [`Format`].
+//! [`detect`] tells the format from the file itself, [`read`] makes the reading text, its blocks, the book's metadata
+//! and, for a book read page by page, its layout, and [`Format::reusable`] says whether an edition prepared from the
+//! same file may stand for it without reading it again.
 //!
-//! Every format the Kotlin server read is read here: EPUB, PDF, a comic (CBZ, CB7, CBR, #125), and a KEPUB or FB2
-//! read through the EPUB made from it, kept in `converted/` (#126). A file that is none of them is read as an EPUB,
-//! as Kotlin reads it, and refused as one.
+//! The formats are EPUB, PDF, a comic (CBZ, CB7, CBR, #125), and a KEPUB or FB2 read through the EPUB made from it,
+//! kept in `converted/` (#126). A file that is none of them is read as an EPUB, and refused as one.
 
 use std::path::Path;
 
@@ -30,8 +29,8 @@ pub(super) enum Format {
     Comic(comic::Kind),
     /// A KEPUB or an FB2, read through the EPUB made from it (`wp-kepub-1`, `wp-fb2-1`).
     Ebook(ebooks::Format),
-    /// A book `Ebooks.format` refuses when it is prepared: a Kindle book's code, or `io` for a file Kotlin fails on
-    /// with an unexpected exception.
+    /// A book `ebooks::format` refuses when it is prepared: a Kindle book's code, or `io` for a file that can't be
+    /// read at all.
     Refused(&'static str),
 }
 
@@ -47,7 +46,7 @@ impl Format {
     }
 
     /// Whether an edition prepared from the same file stands for it as it is (`REUSABLE_TEXT_VERSIONS`): a format
-    /// read without pages. A PDF is read again each time, as Kotlin's is.
+    /// read without pages. A PDF is read again each time.
     pub(super) fn reusable(self) -> bool {
         REUSABLE_TEXT_VERSIONS.contains(&self.text_version())
     }
@@ -94,7 +93,7 @@ pub(super) fn kept(path: &Path) -> std::io::Result<Format> {
     })
 }
 
-/// A KEPUB's or FB2's failure as preparing it answers: Kotlin's code, or the server's own for an I/O failure.
+/// A KEPUB's or FB2's failure as preparing it answers: the format's code, or the server's own for an I/O failure.
 pub(super) fn ebook_failure(failure: &ebooks::Failure) -> Unread {
     match failure {
         ebooks::Failure::Io(why) => Unread::Internal(why.clone()),
@@ -213,7 +212,7 @@ pub(super) fn comic_failure(error: &comic::ComicError) -> Unread {
     }
 }
 
-/// A PDF's refusal as the reader is told it; anything the helper says that Kotlin never would is the server's own.
+/// A PDF's refusal as the reader is told it; any other code the helper gives is the server's own failure.
 pub(super) fn pdf_failure(error: &pdf::PdfError) -> Unread {
     match error.code() {
         "invalid_pdf" => Unread::Reader("invalid_pdf"),

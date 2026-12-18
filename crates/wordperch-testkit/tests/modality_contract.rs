@@ -1,4 +1,4 @@
-//! Each modality's stand-in passes its contract (Kotlin `ModalityStandInsTest`), so #104, #72 and live voice start from
+//! Each modality's stand-in passes its contract, so #104, #72 and live voice start from
 //! a provider that already does.
 
 use std::sync::Arc;

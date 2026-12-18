@@ -1,5 +1,4 @@
-//! Browsing the catalogue once the reader's first sync finished (Kotlin `Library.catalogShelf`, `catalogSeries`,
-//! `authorsFor`, `seriesDetailFor`, `authorDetailFor` and `previewShelf`): pages of books with their counts and
+//! Browsing the catalogue once the reader's first sync finished: pages of books with their counts and
 //! cursors, series and writers with where the reader is in each, one series or writer, and a smart shelf's preview.
 //!
 //! Before that sync finishes the reader's books, writers, series and searches are listed live from Kavita ([`live`]),
@@ -37,7 +36,7 @@ const MAX_ID: usize = 256 + 19;
 const CURSOR_SECONDS: i64 = 15 * 60;
 const DEFAULT_WPM: i64 = 250;
 
-/// A library's own ID as Kotlin's `ProviderIdSerializer` writes it: a plain number as a number.
+/// A library's own ID as the API writes it: a plain number as a number, anything else as a string.
 pub(super) fn provider_json<S: serde::Serializer>(id: &str, out: S) -> Result<S::Ok, S::Error> {
     serde::Serialize::serialize(&wordperch_accounts::permissions::provider_id(id), out)
 }
@@ -68,7 +67,7 @@ pub(super) struct Ask {
     wpm: Option<i64>,
 }
 
-/// Kotlin's `String.toIntOrNull`, digits of every script included.
+/// A signed 32-bit decimal integer, digits of every script included.
 fn int(text: &str) -> Option<i64> {
     wordperch_domain::java::number::to_int_or_null(text).map(i64::from)
 }
@@ -349,7 +348,7 @@ fn url_decoder() -> base64::engine::GeneralPurpose {
     )
 }
 
-/// Kotlin's `String.toLongOrNull`.
+/// A signed decimal 64-bit integer, digits of every script included.
 fn int_long(text: &str) -> Option<i64> {
     utf16::to_long(text)
 }
@@ -362,7 +361,7 @@ async fn ready(api: &Arc<Api>, reader: &Reader) -> Result<bool, Stop> {
         .await?)
 }
 
-/// `readerView`: Kavita reached, then whether the catalogue is ready, read again as Kotlin reads it.
+/// `readerView`: Kavita reached, then whether the catalogue is ready, read again after Kavita answers.
 pub(super) async fn view(api: &Arc<Api>, reader: &Reader) -> Result<(Upstream, View, bool), Stop> {
     let upstream = with_upstream(api, reader).await?;
     let view = upstream.view(&reader.connection);
@@ -475,8 +474,8 @@ async fn catalog_shelf(
     Ok(Some(Shelf { next_cursor, ..shelf }))
 }
 
-/// One page of the catalogue shelf, read as Kotlin reads it, with the cursor for the next: [size] books a page,
-/// as `WORDPERCH_CATALOG_PAGE_SIZE` sets Kotlin's `pageSize`.
+/// One page of the catalogue shelf, with the cursor for the next: [size] books a page, as
+/// `WORDPERCH_CATALOG_PAGE_SIZE` sets it.
 fn shelf_page(
     db: &Connection,
     reader: &Reader,
@@ -617,7 +616,7 @@ fn rows(
 }
 
 /// `shelfQuery`: the query narrowed to one of the reader's collections or smart shelves, or one shared with them.
-#[expect(clippy::too_many_arguments, reason = "Kotlin's arguments")]
+#[expect(clippy::too_many_arguments, reason = "every narrowing the query takes")]
 fn shelf_query(
     db: &Connection,
     principal: &str,
@@ -709,7 +708,7 @@ fn rules_query(
     }
 }
 
-/// Kotlin's `Set + Set`: each book once.
+/// Both lists' books in order, each book once.
 fn union(mut a: Vec<String>, b: Vec<String>) -> Vec<String> {
     for id in b {
         if !a.contains(&id) {
@@ -728,14 +727,20 @@ pub(super) fn missing(owned: &[Option<f64>], expected: Option<i32>) -> Vec<i64> 
         .copied()
         .filter(|n| n.is_finite() && *n >= 0.0)
         .collect();
-    #[expect(clippy::cast_possible_truncation, reason = "Kotlin's Double.toInt")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "whole numbers, saturating at i32's range"
+    )]
     let wholes: HashSet<i64> = numbers
         .iter()
         .filter(|n| *n % 1.0 == 0.0 && **n >= 1.0)
         .map(|n| *n as i32)
         .map(i64::from)
         .collect();
-    #[expect(clippy::cast_possible_truncation, reason = "Kotlin's Double.toInt")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a double truncated toward zero, saturating at i32's range"
+    )]
     let highest = numbers
         .iter()
         .copied()
@@ -763,7 +768,7 @@ fn in_series_order(mut rows: Vec<Book>) -> Vec<Book> {
     rows
 }
 
-/// The first of the most frequent, as Kotlin's `groupingBy { }.eachCount().maxByOrNull { it.value }` finds it.
+/// The most frequent item; on a tie, the one seen first.
 fn most<T: PartialEq + Clone>(items: impl IntoIterator<Item = T>) -> Option<T> {
     let mut counts: Vec<(T, usize)> = Vec::new();
     for item in items {
@@ -817,8 +822,8 @@ pub(super) fn series_groups(
     states: &HashMap<String, BookState>,
     matched: Option<&str>,
 ) -> rusqlite::Result<Vec<SeriesGroup>> {
-    // The order of the IDs asked for changes nothing: `series_of` keeps SQLite's, as Kotlin's `buildMap` does, so a
-    // tie for the current book goes the same way.
+    // The order of the IDs asked for changes nothing: `series_of` keeps SQLite's order, so a tie for the
+    // current book always goes the same way.
     let ids: Vec<String> = states.keys().cloned().collect();
     let of = query::series_of(db, connection, &ids)?;
     Ok(view
@@ -1331,7 +1336,7 @@ mod tests {
     }
 
     #[test]
-    fn keeps_kotlin_orders() {
+    fn ties_keep_the_first_order() {
         assert_eq!(most(["b", "a", "a", "b"]), Some("b"));
         assert_eq!(first_max([(1, 3), (2, 5), (3, 5)], |p| p.1), Some((2, 5)));
         assert_eq!(int("+42"), Some(42));

@@ -1,6 +1,6 @@
-//! The `wordperch` binary's own command lines (M10 slice S2a), run as a household runs them: only the state and
-//! assets folders set, no server setting and no Kotlin server. Each answer is Kotlin's: the same lines on standard
-//! output, the same reason on standard error and the same exit code.
+//! The `wordperch` binary's own command lines, run as a household runs them: only the state and assets folders set
+//! and no server setting. Each answer is pinned: the lines on standard output, the reason on standard error and the
+//! exit code.
 #![allow(clippy::unwrap_used, reason = "a failed step fails the test")]
 
 use std::fs;
@@ -17,8 +17,8 @@ struct Install {
     root: PathBuf,
 }
 
-/// What a command printed: exit code, standard output, and the last line of standard error (Kotlin's log lines
-/// come before it there).
+/// What a command printed: exit code, standard output, and the last line of standard error (any log lines come
+/// before it there).
 struct Ran {
     code: i32,
     out: String,
@@ -71,7 +71,7 @@ impl Install {
     }
 }
 
-/// An unknown command line answers Kotlin's usage and leaves the folders uncreated: a typo never makes or upgrades a
+/// An unknown command line answers the usage and leaves the folders uncreated: a typo never makes or upgrades a
 /// database (`database_backup.py`).
 #[test]
 fn an_unknown_command_line_is_refused_and_touches_nothing() {
@@ -146,7 +146,7 @@ fn claim_and_recover_print_a_code_for_the_state_they_fit() {
 }
 
 /// `backup create`, `verify` and `restore` print the same manifest as one JSON line; a restore is a new folder
-/// without the old server's codes; a destination that exists or a damaged snapshot is refused with Kotlin's reason.
+/// without the source's issued claim code; a destination that exists or a damaged snapshot is refused with its reason.
 #[test]
 fn backups_are_created_verified_and_restored() {
     let install = Install::new();
@@ -226,9 +226,8 @@ fn a_backup_with_originals_restores_them() {
     assert!(!install.root.join("missing").exists());
 }
 
-/// `backup export-since` and `import-writes` run here (M10 slice S2b), without the Kotlin server: an export reads a
-/// database it never creates or migrates, and an import migrates first, then reads the file. The round trip itself
-/// is `wordperch-store`'s `writes_since.rs` and `tests/integration/writes_since.py`.
+/// `backup export-since` and `import-writes` run here: an export reads a database it never creates or migrates, and
+/// an import migrates first, then reads the file. The round trip itself is `wordperch-store`'s `writes_since.rs`.
 #[test]
 fn writes_since_a_snapshot_run_here() {
     let install = Install::new();

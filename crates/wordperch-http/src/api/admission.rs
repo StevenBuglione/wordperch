@@ -1,6 +1,5 @@
-//! Admitting readers (Kotlin `SessionRoutes` `POST /auth/kavita`, `SetupRoutes` invitations and the setup
-//! checklist): a reader signs in with their Kavita account, the owner invites one, and setup tracks how far the
-//! household has come.
+//! Admitting readers (`POST /auth/kavita`, invitations and the setup checklist): a reader signs in with their Kavita
+//! account, the owner invites one, and setup tracks how far the household has come.
 
 use std::sync::Arc;
 
@@ -73,7 +72,7 @@ pub(super) async fn prepare(api: &Arc<Api>) -> Ready {
     }
 }
 
-/// `SignInRequest`, read strictly; anything that doesn't parse counts as no request at all, as in Kotlin.
+/// `SignInRequest`, read strictly; anything that doesn't parse counts as no request at all.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SignIn {
@@ -104,7 +103,7 @@ struct Credentials {
     invitation: Option<String>,
 }
 
-/// Reads the request's credentials, checking their shape in Kotlin's order.
+/// Reads the request's credentials, checking their shape in a fixed order.
 fn credentials(text: &str) -> Result<Credentials, Response> {
     let input: Option<SignIn> = serde_json::from_str(text).ok();
     let username = input
@@ -249,7 +248,7 @@ struct Invite {
     upstream_name: String,
 }
 
-/// `POST /api/v2/admin/reader-invitations`. The name is checked before who is asking, as in Kotlin.
+/// `POST /api/v2/admin/reader-invitations`. The name is checked before who is asking.
 pub(super) async fn invite(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
     if !api.trusted(request.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok())) {
         return Ok(error(StatusCode::FORBIDDEN, "untrusted_origin"));
@@ -304,7 +303,7 @@ pub(super) async fn setup_progress(api: &Arc<Api>, request: Request) -> Response
         return refused;
     }
     let progress = api.db(|store| store.write(|tx| household::progress(tx))).await;
-    // Kotlin made the reply private first, so a failure repeats those headers.
+    // The reply is made private first, so a failure repeats those headers.
     progress.map_or_else(|e| failure_after_private(&e), |p| private_json(StatusCode::OK, &p))
 }
 

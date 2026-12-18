@@ -1,8 +1,7 @@
-//! Preparing a book to read (Kotlin `Library.prepareForGrant`, M6): the reader may read and download it, its file is
-//! fetched from Kavita within the size limits and checked against its digest, read in its own format
-//! ([`format`]) and kept as the original, and its edition stored once per book, file and text version. Opening it
-//! then brings the reader's notes, bookmarks, place and confirmed reading over from the book's other editions
-//! ([`wordperch_reading::prepared`]).
+//! Preparing a book to read (M6): the reader may read and download it, its file is fetched from Kavita within the
+//! size limits and checked against its digest, read in its own format ([`format`]) and kept as the original, and its
+//! edition stored once per book, file and text version. Opening it then brings the reader's notes, bookmarks, place
+//! and confirmed reading over from the book's other editions ([`wordperch_reading::prepared`]).
 //!
 //! An EPUB already prepared from the same file needs no second reading: its edition stands, and for an hour while
 //! the catalogue's revision of its series is unchanged the file fetched then stands for the book too, checked again
@@ -681,7 +680,7 @@ pub(in crate::api) async fn evict(api: &Arc<Api>, keep: Option<&str>) {
 }
 
 /// Starts what comes with preparing: the `pdf_pages` runner, and once the server serves a library, an eviction that
-/// gives originals kept before the cap a row (as Kotlin's `Library` did at start).
+/// gives originals kept before the cap a row.
 pub(in crate::api) fn start(api: &Arc<Api>) {
     pages::spawn(api);
     let api = api.clone();

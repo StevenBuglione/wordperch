@@ -1,4 +1,4 @@
-//! Home's rows straight from Kavita (Kotlin `Library.home`'s two live branches): before the reader's first
+//! Home's rows straight from Kavita, in two cases: before the reader's first
 //! catalogue sync finishes, Kavita's newest 48 series with the series the reader has a place in and that page
 //! doesn't list in front; and for a search, the first 48 series Kavita's search finds. Either way each series' main
 //! writer comes from Kavita's metadata (`writersOf`).

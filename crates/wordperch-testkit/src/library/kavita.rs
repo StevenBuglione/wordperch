@@ -1,4 +1,4 @@
-//! Kavita 0.9.1.4's REST API over the contract's library, as far as WordPerch uses it (Kotlin `FakeKavita`). Like
+//! Kavita 0.9.1.4's REST API over the contract's library, as far as WordPerch uses it. Like
 //! Kavita, it answers each request only with what the calling key's account may see: its libraries, under its age
 //! limit, and downloads only with the Download role. It listens on 127.0.0.1 for as long as it lives.
 

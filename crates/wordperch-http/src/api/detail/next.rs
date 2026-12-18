@@ -1,7 +1,6 @@
-//! The issue after a book, for "Next issue" at the end of a comic (Kotlin `Library.nextIssue`, #125, #136): the next
-//! in the library's own series order, or, when the library keeps the book on its own, the next by the series and
-//! number its ComicInfo.xml gives. The whole issues missing between the two are named, unless the reader hides
-//! missing volumes.
+//! The issue after a book, for "Next issue" at the end of a comic (#125, #136): the next in the library's own series
+//! order, or, when the library keeps the book on its own, the next by the series and number its ComicInfo.xml gives.
+//! The whole issues missing between the two are named, unless the reader hides missing volumes.
 
 use std::sync::{Arc, LazyLock};
 
@@ -43,7 +42,7 @@ fn skipped(from: Option<f64>, to: Option<f64>, missing: &[i64]) -> Vec<i64> {
     }
     #[expect(
         clippy::cast_precision_loss,
-        reason = "Kotlin compares an Int with a Double as a Double"
+        reason = "an issue number is compared with a decimal as a double"
     )]
     let mut between: Vec<i64> = missing
         .iter()
@@ -66,7 +65,7 @@ fn series_order(numbers: &[Option<f64>]) -> Vec<usize> {
     order
 }
 
-/// Kotlin's `toDoubleOrNull` for the decimal numbers an issue is written with; `None` for anything else.
+/// A decimal number as an issue is written with it; `None` for anything else.
 fn decimal(text: &str) -> Option<f64> {
     static DECIMAL: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?[fFdD]?$").unwrap_or_else(|_| unreachable!())

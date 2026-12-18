@@ -1,23 +1,22 @@
-//! Ktor 3's route resolution over Kotlin's routing tree (`kotlin-routes.txt`, written and checked by Kotlin's
-//! `RouteTreeVectorsTest` and frozen at M10): which route a request reaches, and for a miss the status Ktor answers it
-//! with.
+//! Route resolution over the server's route tree (`routes.txt`, one selector per line, indented by depth, `*` after
+//! a node with a handler): which route a request reaches, and for a miss the status it is answered with.
 //!
-//! This follows `RoutingResolveContext`: each node's selector is evaluated at the segment it stands on; a route is
-//! found when a node with a handler ends on the last segment. A failing selector at the last segment is remembered
-//! when it is better than the one before (a higher quality, or deeper), but only below nodes whose quality is exactly
-//! 1 or -1, so a failure below a parameter, a tailcard or the static files never counts. The best remembered failure
-//! gives the status: a path's 404, a method's 405, a header's 400.
+//! Each node's selector is evaluated at the segment it stands on; a route is found when a node with a handler ends on
+//! the last segment. A failing selector at the last segment is remembered when it is better than the one before (a
+//! higher quality, or deeper), but only below nodes whose quality is exactly 1 or -1, so a failure below a parameter, a
+//! tailcard or the static files never counts. The best remembered failure gives the status: a path's 404, a method's
+//! 405, a header's 400.
 
 use axum::http::{HeaderMap, Method, StatusCode};
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 
-const KOTLIN_ROUTES: &str = include_str!("kotlin-routes.txt");
+const ROUTES: &str = include_str!("routes.txt");
 
 /// What a found route does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Answer {
-    /// A route Kotlin had: a handler here answers it, else the fallback answers Ktor's bare 500.
-    Kotlin,
+    /// A route of the API: a handler here answers it, else the fallback answers the bare 500.
+    Handled,
     /// `GET {base}` (and `{base}/`), `GET {base}/reader`: the redirect to `{base}/reader/`.
     Redirect,
     /// `GET /health/ready`.
@@ -26,11 +25,11 @@ pub(super) enum Answer {
     Static,
 }
 
-/// Where Ktor's routing leaves a request.
+/// Where routing leaves a request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Resolved {
     Found(Answer),
-    /// No route: Ktor answers this status with an empty body.
+    /// No route: this status, with an empty body.
     Missed(StatusCode),
 }
 
@@ -56,13 +55,13 @@ struct Node {
     children: Vec<usize>,
 }
 
-/// Kotlin's routing tree under one base path.
+/// The route tree under one base path.
 #[derive(Debug)]
 pub(crate) struct Tree {
     nodes: Vec<Node>,
 }
 
-/// A selector's quality in thousandths, as Ktor's `Double`s are exact at this scale: 1 is 1000.
+/// A selector's quality in thousandths, exact at this scale: 1 is 1000.
 type Quality = i32;
 
 const MIN: Quality = Quality::MIN;
@@ -98,7 +97,7 @@ struct Search {
 }
 
 impl Tree {
-    /// Kotlin's tree with its routes under `base` (`""` or `/wp`).
+    /// The tree with its routes under `base` (`""` or `/wp`).
     pub(crate) fn new(base: &str) -> Self {
         let mut nodes = vec![Node {
             selector: Selector::Root,
@@ -106,7 +105,7 @@ impl Tree {
             children: Vec::new(),
         }];
         let mut stack: Vec<(usize, String)> = vec![(0, String::new())];
-        for line in KOTLIN_ROUTES.lines().filter(|l| !l.trim().is_empty()) {
+        for line in ROUTES.lines().filter(|l| !l.trim().is_empty()) {
             let text = line.trim_start();
             let depth = (line.len() - text.len()) / 2 + 1;
             let (text, handled) = text.strip_suffix(" *").map_or((text, false), |t| (t, true));
@@ -126,8 +125,8 @@ impl Tree {
         tree
     }
 
-    /// Kotlin's `route(base.ifEmpty { "/" })`: the tree is written for `/`; under a base path that node is the base's
-    /// segments, and `get("/")` comes first under them.
+    /// The tree is written for `/`; under a base path that node is the base's segments, and the redirect's
+    /// `GET {base}/` comes first under them.
     fn rebase(&mut self, base: &str) {
         let segments: Vec<&str> = base.split('/').filter(|s| !s.is_empty()).collect();
         let Some((last, rest)) = segments.split_last() else {
@@ -161,8 +160,8 @@ impl Tree {
         self.nodes.len() - 1
     }
 
-    /// Where Ktor's routing takes `method path` with these headers. `path` must decode (see
-    /// `support::malformed_escape`): Ktor refuses one that doesn't before routing.
+    /// Where routing takes `method path` with these headers. `path` must decode (see
+    /// `support::malformed_escape`): one that doesn't is refused before routing.
     pub(super) fn resolve(&self, method: &Method, path: &str, headers: &HeaderMap) -> Resolved {
         let request = Request {
             method,
@@ -176,9 +175,9 @@ impl Tree {
             depth: 0,
         };
         self.handle(0, 0, &request, &mut Vec::new(), MIN, &mut search);
-        // A request two routes take is a Kotlin route whenever one is: a handler here answers it, as Kotlin's did.
+        // A request two routes take is an API route whenever one is: a handler here answers it.
         match search.found.first() {
-            Some(_) if search.found.contains(&Answer::Kotlin) => Resolved::Found(Answer::Kotlin),
+            Some(_) if search.found.contains(&Answer::Handled) => Resolved::Found(Answer::Handled),
             Some(&answer) => Resolved::Found(answer),
             None => Resolved::Missed(search.failed.map_or(StatusCode::NOT_FOUND, |(_, status)| status)),
         }
@@ -259,8 +258,9 @@ pub(super) fn segments(path: &str) -> Vec<String> {
     segments
 }
 
-/// `decodeURLPart`: each run of escapes decoded as `String(bytes, UTF_8)` decodes it, a bad sequence becoming U+FFFD
-/// as the JDK replaces it; everything else kept. (A `%` without two hex digits after it, which Ktor refuses, is kept.)
+/// A segment's escapes decoded: each run of escapes decoded as UTF-8, a bad sequence becoming U+FFFD as Java's
+/// `String(bytes, UTF_8)` replaces it; everything else kept. (A `%` without two hex digits after it, which is refused
+/// before routing, is kept.)
 pub(crate) fn decoded(segment: &str) -> String {
     let bytes = segment.as_bytes();
     let hex = |at: usize| bytes.get(at).and_then(|&b| char::from(b).to_digit(16));
@@ -301,7 +301,7 @@ const SEGMENT: &AsciiSet = &CONTROLS
     .add(b'|')
     .add(b'}');
 
-/// The path as Ktor's routing reads it, written plainly: its [`segments`] escaped again only where a segment must
+/// The path as routing reads it, written plainly: its [`segments`] escaped again only where a segment must
 /// be, joined with `/` (`/api/v2//me` and `/api/v2/m%65` are `/api/v2/me`; `/reader/` keeps its `/`).
 pub(super) fn plain(path: &str) -> String {
     let segments = segments(path);
@@ -371,13 +371,13 @@ fn thousandths(q: f64) -> Quality {
     (q.clamp(-1.0, 1.0) * 1000.0).round() as Quality
 }
 
-#[allow(clippy::expect_used, reason = "the tree Kotlin writes, which its tests read")]
+#[allow(clippy::expect_used, reason = "the checked-in route tree, which its tests read")]
 fn selector(text: &str) -> Selector {
     if let Some(method) = text.strip_prefix("(method:").and_then(|t| t.strip_suffix(')')) {
-        return Selector::Method(Method::from_bytes(method.as_bytes()).expect("Ktor writes a method"));
+        return Selector::Method(Method::from_bytes(method.as_bytes()).expect("the tree writes a method"));
     }
     if let Some(header) = text.strip_prefix("(header:").and_then(|t| t.strip_suffix(')')) {
-        let (name, value) = header.split_once(" = ").expect("Ktor writes `name = value`");
+        let (name, value) = header.split_once(" = ").expect("the tree writes `name = value`");
         return Selector::Header(name.to_owned(), value.to_owned());
     }
     match text {
@@ -399,7 +399,7 @@ fn answer(signature: &str) -> Answer {
         "/<slash>/(method:GET)" | "/<slash>/reader/(method:GET)" => Answer::Redirect,
         "/health/ready/(method:GET)" => Answer::Ready,
         _ if signature.starts_with("/<slash>/(static-content)/") => Answer::Static,
-        _ => Answer::Kotlin,
+        _ => Answer::Handled,
     }
 }
 

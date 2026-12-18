@@ -1,12 +1,10 @@
-//! The routes that open a book's file (Kotlin `content/CatalogRoutes.kt` `prepare`, `reading/ReadingRoutes.kt`
-//! `markup`, `image`, `pages`, `content-link` and `content`, and their paired-TV twins in
-//! `display/DisplayRoutes.kt`): preparing a book, a chapter's markup, a picture, a PDF's layout, pages and words,
-//! and the original itself, by the reader's session or a one-time link.
+//! The routes that open a book's file (`prepare`, `markup`, `image`, `pages`, `content-link` and `content`, and
+//! their paired-TV twins): preparing a book, a chapter's markup, a picture, a PDF's layout, pages and words, and the
+//! original itself, by the reader's session or a one-time link.
 //!
-//! Each refuses in Kotlin's order, with the private headers once or twice as Kotlin sends them. An edition whose
-//! pages only the Kotlin server read (`wp-pdf-text-1`) answers `edition_requires_prepare`, as Kotlin answered for
-//! this server's `wp-pdf-text-2`, so the reader prepares the book again and opens this server's own edition. A
-//! comic's `wp-comic-1` edition was read alike by both servers, and is served here.
+//! Each refuses in a fixed order, with the private headers once or twice. An edition whose PDF text is the older
+//! `wp-pdf-text-1`, which this server doesn't read, answers `edition_requires_prepare`, so the reader prepares the
+//! book again and opens a `wp-pdf-text-2` edition. A comic's `wp-comic-1` edition is served as it is.
 
 use std::sync::Arc;
 
@@ -217,8 +215,8 @@ fn readable(api: &Api, digest: &str, kind: Format) -> Result<std::path::PathBuf,
     Ok(target)
 }
 
-/// A chapter's markup as Ktor answers it: every field of every mark, a null for one it lacks
-/// (`ContentNegotiation`'s `json()` writes defaults and nulls), where the stored form leaves them out.
+/// A chapter's markup as the route answers it: every field of every mark, a null for one it lacks (the reply writes
+/// defaults and nulls), where the stored form leaves them out.
 #[derive(serde::Deserialize, serde::Serialize)]
 struct MarkupReply {
     href: String,
@@ -236,7 +234,7 @@ struct MarkReply {
     alt: Option<String>,
 }
 
-/// A book's layout as Ktor answers it (`PdfLayout`): a PDF's with `comic` false and no direction, series or
+/// A book's layout as the route answers it (`PdfLayout`): a PDF's with `comic` false and no direction, series or
 /// number, as nulls. The text, widths and pages are kept as written.
 #[derive(serde::Deserialize, serde::Serialize)]
 struct LayoutReply<'a> {
@@ -291,7 +289,7 @@ fn stored_markup(api: &Api, digest: &str, href: &str) -> Result<String, Unread> 
     }
 }
 
-/// A JSON body already written, private, as Ktor's `respond` sends one.
+/// A JSON body already written, sent private.
 fn json_body(body: String) -> Response {
     let mut reply = (StatusCode::OK, Body::from(body)).into_response();
     reply
@@ -334,7 +332,8 @@ async fn layout(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) -
     Ok(json_body(layout_reply(&layout.json).map_err(unread)?))
 }
 
-/// Kotlin's `toIntOrNull()` for a page or a width; anything else is `invalid_page_request`.
+/// A page or a width as a 32-bit integer (an optional sign, then decimal digits); anything else is
+/// `invalid_page_request`.
 fn number(raw: Option<&str>) -> Result<i32, Stop> {
     raw.and_then(|r| r.parse::<i32>().ok())
         .ok_or_else(|| refused("invalid_page_request"))

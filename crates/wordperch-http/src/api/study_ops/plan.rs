@@ -31,7 +31,7 @@ use crate::api::running;
 /// Where a stream's partial pages go as the reader's account writes (`emit`).
 pub(super) type Emit = tokio::sync::mpsc::UnboundedSender<StudyPage>;
 
-/// What a request will answer with: Kotlin's `StudyPlan`.
+/// What a request will answer with: its study plan.
 pub(super) struct Planned {
     /// The first page: the preview, `preparing` while the reader's account writes.
     pub(super) preview: StudyPage,
@@ -612,7 +612,7 @@ struct Read {
 
 /// The plan `finish` completes, sealed with everything it was made from (`key`, then `proof`), and the draft the
 /// reader's account wrote for exactly that before, if it is kept.
-#[allow(clippy::too_many_arguments, reason = "Kotlin's key seals each of them")]
+#[allow(clippy::too_many_arguments, reason = "the key seals each of them")]
 fn sealed(
     operations: &Operations,
     cache: &Cache,
@@ -801,8 +801,8 @@ pub(super) async fn start(
 }
 
 /// `ContractTasks.study` run on the reader's account, as one task through the gate.
-/// With `emit`, each grounded partial set the account reports (`progress`) is shown as it arrives, as Kotlin's `finish`
-/// does, while the set is still being written.
+/// With `emit`, each grounded partial set the account reports (`progress`) is shown as it arrives, while the set is
+/// still being written.
 async fn written(
     api: &Arc<Api>,
     check: &Check,
@@ -859,7 +859,7 @@ async fn written(
             biased;
             Some(partial) = partials.recv() => shown = show(api, check, work, &partial, shown, emit).await?,
             written = &mut run => {
-                // What the account reported before it finished is shown first, as it was as it arrived in Kotlin.
+                // What the account reported before it finished is shown first, in the order it arrived.
                 while let Ok(partial) = partials.try_recv() {
                     shown = show(api, check, work, &partial, shown, emit).await?;
                 }

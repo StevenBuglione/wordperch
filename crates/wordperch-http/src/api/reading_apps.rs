@@ -1,5 +1,4 @@
-//! Passwords for other reading apps (Kotlin `readingAppRoutes` in `library/ReadingApps.kt`): the reader lists, makes
-//! and revokes the passwords their OPDS apps sign in with.
+//! Passwords for other reading apps: the reader lists, makes and revokes the passwords their OPDS apps sign in with.
 
 use std::sync::Arc;
 
@@ -45,7 +44,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
 }
 
 /// The library, then the reader the cookie signs in (renewing their session): any refusal of theirs is
-/// `sign_in_required` (Kotlin's `principalOf`).
+/// `sign_in_required`.
 async fn principal(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
     let token = token(api, parts, false).await?;
     match super::catalog::reader(api, token, false).await {

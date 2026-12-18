@@ -1,7 +1,6 @@
-//! A kept original sent as Ktor sends a `LocalPathContent` under its `PartialContent` plugin with one range at most:
-//! the whole file with `Accept-Ranges: bytes`, or the one range asked for (several are merged into the one that
-//! covers them) as a 206 with its `Content-Range`, or a 416 when none of it is in the file. An `If-Range` that
-//! doesn't name the file's tag sends the whole file.
+//! A kept original sent with one range at most: the whole file with `Accept-Ranges: bytes`, or the one range asked
+//! for (several are merged into the one that covers them) as a 206 with its `Content-Range`, or a 416 when none of
+//! it is in the file. An `If-Range` that doesn't name the file's tag sends the whole file.
 
 use std::io::SeekFrom;
 use std::path::Path;
@@ -72,7 +71,7 @@ fn range(header: &str, size: u64) -> Option<Asked> {
     Some(merged.map_or(Asked::Outside, |(a, b)| Asked::Span(a, b)))
 }
 
-/// The reply: headers as Kotlin's route sets them, then the body.
+/// The reply: its headers, then the body.
 pub(in crate::api) async fn reply(parts: &Parts, file: &File<'_>) -> Result<Response, Stop> {
     let tag = format!("\"{}\"", file.tag);
     let asked = parts
@@ -141,7 +140,7 @@ mod tests {
     use super::{Asked, range};
 
     #[test]
-    fn ranges_are_read_as_ktor_reads_them() {
+    fn ranges_are_read_and_merged() {
         assert_eq!(range("bytes=0-9", 100), Some(Asked::Span(0, 9)));
         assert_eq!(range("bytes=90-", 100), Some(Asked::Span(90, 99)));
         assert_eq!(range("bytes=-10", 100), Some(Asked::Span(90, 99)));

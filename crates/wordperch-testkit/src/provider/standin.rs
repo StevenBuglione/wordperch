@@ -1,6 +1,6 @@
-//! Stand-in modality and voice providers (Kotlin `ModalityStandIns.kt` and `VoiceStandIns.kt`): the starting point
-//! for a real one, and what the modality and voice kits check themselves with. Each counts what reached its "engine",
-//! stalls when asked, and costs one millionth of a dollar per unit, refused before sending above the reader's bound.
+//! Stand-in modality and voice providers: the starting point for a real one, and what the modality and voice kits
+//! check themselves with. Each counts what reached its "engine", stalls when asked, and costs one millionth of a
+//! dollar per unit, refused before sending above the reader's bound.
 
 #![allow(clippy::expect_used, reason = "a poisoned lock is a failed test")]
 
@@ -26,7 +26,7 @@ use super::{
 /// The one model every stand-in declares.
 pub const MODEL: &str = "stand-in-1";
 
-/// What every stand-in shares (Kotlin `StandInModality`).
+/// What every stand-in shares.
 #[derive(Debug, Default)]
 pub struct StandIn {
     stall: AtomicBool,
@@ -139,7 +139,7 @@ impl Default for StandInSpeech {
 /// The start of a WAV file. The rest is silence: the stand-in makes no real sound.
 const WAV_HEADER: &[u8] = b"RIFF\0\0\0\0WAVE";
 
-/// Each run of non-whitespace in `text`, as a UTF-16 range (Kotlin `Regex("\\S+")`).
+/// Each run of non-whitespace in `text` (`\S+`), as a UTF-16 range.
 fn words(text: &str) -> Vec<(usize, usize)> {
     let mut found = Vec::new();
     let mut start = None;
@@ -324,8 +324,8 @@ impl ImageDescriptionProvider for StandInImageDescription {
 /// A tenth of a second of silence: what a voice detector hears as the reader pausing.
 pub const PAUSE: usize = SAMPLE_RATE / 10;
 
-/// The synthetic speech the voice stand-ins hear (Kotlin `SyntheticSpeech`, #202): one 16-bit sample per UTF-16 unit,
-/// then [`PAUSE`] silent samples when the reader finishes. It makes no sound and carries only the test's words.
+/// The synthetic speech the voice stand-ins hear (#202): one 16-bit sample per UTF-16 unit, then [`PAUSE`] silent
+/// samples when the reader finishes. It makes no sound and carries only the test's words.
 pub fn speech(words: &str, finished: bool) -> Vec<u8> {
     let pause = if finished { PAUSE } else { 0 };
     let samples = words.encode_utf16().map(|unit| unit.clamp(1, 0x7fff));
@@ -360,7 +360,7 @@ impl Default for StandInRealtimeVoice {
 }
 
 impl StandInRealtimeVoice {
-    /// With `actions` it is the stand-in that proposes them (Kotlin `StandInVoiceActions` with the bookmark).
+    /// With `actions` it is the stand-in that proposes them (the bookmark).
     pub fn new(actions: &[&str]) -> Self {
         let (id, label) = if actions.is_empty() {
             ("standin-voice", "Stand-in voice chat")

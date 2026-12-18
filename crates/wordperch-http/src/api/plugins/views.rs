@@ -1,5 +1,5 @@
-//! Plugin views and their actions (Kotlin `GET /api/v2/plugin-views` and `POST /api/v2/plugin-views/{id}/{view}/
-//! actions`, #107).
+//! Plugin views and their actions (`GET /api/v2/plugin-views` and `POST /api/v2/plugin-views/{id}/{view}/actions`,
+//! #107).
 //!
 //! A view is drawn for the caller from the plugin's tree, read and checked here (`wordperch_plugins::view`): a tree
 //! with problems never reaches a client, so a view is left out (and the reason logged) and an action that answers
@@ -27,7 +27,7 @@ use crate::api::Api;
 use crate::api::account::{Call, Stop};
 use crate::api::support::{error, private, private_json, query};
 
-/// Kotlin's `viewSlot`.
+/// The view slot `name` names, if it is one.
 fn slot(name: Option<&str>) -> Option<ViewSlot> {
     match name? {
         "home" => Some(ViewSlot::Home),
@@ -117,7 +117,7 @@ fn readable(running: &Running, book: Option<&BookQuery>) -> Option<BookQuery> {
     book.filter(|_| running.granted().contains(LIBRARY_READ)).cloned()
 }
 
-/// Kotlin's `viewBook`: the book a book's Details or the reader asks a view about, titled as the reader (or the
+/// The book a book's Details or the reader asks a view about, titled as the reader (or the
 /// reader behind a TV) sees it; `None` for other slots. The owner has no reader's view of a book.
 async fn view_book(
     api: &Arc<Api>,
@@ -148,7 +148,7 @@ async fn view_book(
     }))
 }
 
-/// `ViewActionInput`, read as strictly as Kotlin's `Json`; its slot is checked after.
+/// `ViewActionInput`, read strictly (no unknown keys, nothing missing); its slot is checked after.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ActionInput {
@@ -270,7 +270,7 @@ fn acted(running: &Running, view: &View, answer: Result<Option<String>, CallErro
     }
 }
 
-/// A refusal Kotlin makes after making the reply private, so `call.error` adds the headers again.
+/// A refusal made after the reply is private, so the private headers are added again.
 fn twice(mut reply: Response) -> Response {
     private(reply.headers_mut());
     reply

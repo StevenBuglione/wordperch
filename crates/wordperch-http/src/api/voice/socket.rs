@@ -1,6 +1,6 @@
-//! The voice socket's connection, as Kotlin's Ktor `WebSockets` runs it (`Main.kt`): a ping every 15 seconds that
-//! must be answered within 30 or the socket closes `1011 Ping timeout`; frames and messages of at most 64 KiB, a
-//! larger one closing it `1009 Frame is too big: N`; the server's frames unmasked and the client's taken either way.
+//! The voice socket's connection: a ping every 15 seconds that must be answered within 30 or the socket closes
+//! `1011 Ping timeout`; frames and messages of at most 64 KiB, a larger one closing it `1009 Frame is too big: N`;
+//! the server's frames unmasked and the client's taken either way.
 //!
 //! The session sees only the reader's text and binary frames ([`Incoming`]) and sends its own ([`Outgoing`]); pings,
 //! pongs and the closing handshake happen here.
@@ -15,12 +15,12 @@ use tokio::time::{Instant, sleep_until};
 use tokio_tungstenite::tungstenite::error::CapacityError;
 use wordperch_intelligence::voice::{Incoming, Outgoing, Socket};
 
-/// Ktor's `maxFrameSize`, which bounds a whole message too.
+/// The largest frame, which bounds a whole message too.
 pub(super) const MAX_FRAME: usize = 64 * 1024;
 /// How long the closing handshake may take once this side closed.
 const LINGER: Duration = Duration::from_secs(10);
 
-/// Ktor's `pingPeriodMillis` and `timeoutMillis`.
+/// How often a ping goes out, and how long its answer may take.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Timing {
     pub(super) period: Duration,
@@ -36,7 +36,7 @@ impl Default for Timing {
     }
 }
 
-/// The upgrade with Ktor's limits.
+/// The upgrade with the socket's limits.
 pub(super) fn limited(upgrade: WebSocketUpgrade) -> WebSocketUpgrade {
     upgrade
         .max_frame_size(MAX_FRAME)
@@ -193,7 +193,7 @@ async fn write(
     sink.send(Message::Close(Some(frame))).await.is_ok()
 }
 
-/// Ktor's ping payload: `[ping <64 hex digits> ping]`.
+/// A ping's payload: `[ping <64 hex digits> ping]`.
 fn payload() -> Vec<u8> {
     let mut random = [0_u8; 32];
     let _ = getrandom::fill(&mut random);
@@ -256,8 +256,8 @@ mod tests {
         }
     }
 
-    /// What Talk does where Kotlin's handler threw (an `offset` object, the library failing): the session returns
-    /// without a close, and the reader's socket ends without a close frame, as Ktor's did.
+    /// What Talk does where a session can't be opened (an `offset` object, the library failing): the session returns
+    /// without a close, and the reader's socket ends without a close frame.
     #[tokio::test]
     async fn a_session_that_ends_without_a_close_drops_the_connection() {
         let app = axum::Router::new().route(

@@ -1,8 +1,8 @@
-//! A book's metadata suggestions from plugins' metadata sources (Kotlin `GET /api/v2/books/{id}/suggestions`).
+//! A book's metadata suggestions from plugins' metadata sources (`GET /api/v2/books/{id}/suggestions`).
 //!
 //! The book must be one the reader may open. Each source of each plugin that may serve the reader is asked with the
 //! book's title, on the plugin's own instance, within `LOOKUP_TIMEOUT`; a source that fails or takes too long adds
-//! nothing. At most five candidates per source, in the source's order, each cut as Kotlin cuts them.
+//! nothing. At most five candidates per source, in the source's order, each cut to the limits [`fields`] sets.
 
 use std::sync::Arc;
 
@@ -57,7 +57,8 @@ pub(super) async fn serve(api: &Arc<Api>, plugins: &Plugins, parts: &Parts, book
     Ok(private_json(StatusCode::OK, &Suggestions { suggestions }))
 }
 
-/// Kotlin's `toOut`: the description cut to 4000 characters, at most 20 subjects, and a link only when it is https.
+/// A candidate's fields: the description cut to 4000 UTF-16 code units, at most 20 subjects, and a link only when
+/// it is https.
 fn fields(candidate: MetadataCandidate) -> SuggestionFields {
     SuggestionFields {
         reference: candidate.reference,

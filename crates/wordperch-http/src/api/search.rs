@@ -1,10 +1,9 @@
-//! `GET /api/v2/search` and its TV twin (Kotlin `CatalogRoutes.kt`, `DisplayRoutes.kt` and `Library.searchFor`):
-//! the books, series and writers of the reader's catalogue that match, the nearest spelling when nothing does, and
-//! the people and places met so far in the books they have started.
+//! `GET /api/v2/search` and its TV twin: the books, series and writers of the reader's catalogue that match, the
+//! nearest spelling when nothing does, and the people and places met so far in the books they have started.
 //!
 //! Before the reader's catalogue is ready, the books are Kavita's own search (M10 slice 4). Each started book's people
-//! are read as Kotlin reads them: from its catalogue entry and the reader's edition, else through the library, which
-//! may prepare the book first. A book that fails there adds no one, as Kotlin's `runCatching` leaves it out.
+//! are read from its catalogue entry and the reader's edition, else through the library, which may prepare the book
+//! first. A book that fails there adds no one.
 
 use std::cmp::Reverse;
 use std::sync::Arc;
@@ -76,7 +75,7 @@ pub(super) async fn search(api: &Arc<Api>, parts: &Parts, display: bool) -> Resu
 }
 
 /// `searchFor`: books, series and writers from the catalogue, the best book first, and the people met so far. A
-/// reading app's search ([`super::browse::app_search`]) reads it all too, as Kotlin's does, and keeps the books.
+/// reading app's search ([`super::browse::app_search`]) reads it all too, and keeps the books.
 pub(super) async fn search_for(api: &Arc<Api>, reader: &Reader, q: String) -> Result<Results, Stop> {
     if q.is_empty() {
         return Ok(Results::empty(q));

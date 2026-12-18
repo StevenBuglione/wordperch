@@ -1,11 +1,10 @@
-//! The reader's no-model Intelligence (M8 slice 1, Kotlin `assistant/AssistantRoutes.kt`, the TV's twins in
-//! `DisplayRoutes.kt`, `StudyOperationRoutes.kt`'s recap scopes and `AccountRoutes.kt`'s ask history): X-Ray's index
-//! and the chapter debrief, a book's recap scopes, the search of saved study notes, the assistant's rule-based turns
-//! and clearing what the reader asked. None of them runs a model.
+//! The reader's no-model Intelligence (M8 slice 1, with the TV's twins): X-Ray's index and the chapter debrief, a
+//! book's recap scopes, the search of saved study notes, the assistant's rule-based turns and clearing what the reader
+//! asked. None of them runs a model.
 //!
-//! Where Kotlin answers with an exception of its own, so does Rust (`Error::Unhandled`). Notes search quotes every
-//! word, so `OR`, `AND` and `NOT` are searched for rather than refused by FTS5 (#272).
-//! Clearing the ask history drops the reader's study memory first, as Kotlin's own clearing did.
+//! Some failures answer the bare 500 with the exception's message (`Error::Unhandled`). Notes search quotes every word,
+//! so `OR`, `AND` and `NOT` are searched for rather than refused by FTS5 (#272). Clearing the ask history drops the
+//! reader's study memory first.
 
 use std::sync::Arc;
 

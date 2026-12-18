@@ -1,4 +1,4 @@
-//! A complete stand-in provider (Kotlin `FakeProvider`): the starting point for a real one, and what the kit checks
+//! A complete stand-in provider: the starting point for a real one, and what the kit checks
 //! itself with. It answers Explain, Ask, X-Ray, Word and study sets from the passage's first sentence, keeps each
 //! reader's sign-in in memory and accepts one code. It declares its branding and two models, one of which runs only
 //! some tasks; declared with [`ModelSource::Account`], it lists them only for a reader who is signed in.

@@ -1,4 +1,4 @@
-//! Every route of Kotlin's tree has a handler here that takes the request: no request Kotlin routed reaches the
+//! Every route of the server's route tree has a handler here that takes the request: no routed request reaches the
 //! fallback's bare 500. Each route is tried with parameters and tails of several shapes, with and without a trailing
 //! slash, as [`Api::respell`] then gives them to the routes.
 #![allow(clippy::unwrap_used, reason = "a failed step fails the test")]
@@ -9,7 +9,7 @@ use axum::http::{HeaderValue, Method};
 
 use super::tree::{Answer, Resolved};
 
-/// One handled route of `kotlin-routes.txt`: its method, its path's pieces and the headers it selects on.
+/// One handled route of `routes.txt`: its method, its path's pieces and the headers it selects on.
 struct Leaf {
     method: Method,
     pieces: Vec<Piece>,
@@ -27,10 +27,7 @@ enum Piece {
 fn leaves() -> Vec<Leaf> {
     let mut stack: Vec<String> = Vec::new();
     let mut leaves = Vec::new();
-    for line in include_str!("kotlin-routes.txt")
-        .lines()
-        .filter(|l| !l.trim().is_empty())
-    {
+    for line in include_str!("routes.txt").lines().filter(|l| !l.trim().is_empty()) {
         let text = line.trim_start();
         let depth = (line.len() - text.len()) / 2;
         stack.truncate(depth);
@@ -117,7 +114,7 @@ fn fixed(path: &str) -> bool {
 }
 
 #[test]
-fn every_route_kotlin_had_is_answered_here() {
+fn every_route_in_the_tree_is_answered_here() {
     let dir = tempfile::tempdir().unwrap();
     let api = crate::api::served::tests::api(dir.path(), false, None);
     let mut unanswered = Vec::new();
@@ -130,7 +127,7 @@ fn every_route_kotlin_had_is_answered_here() {
             let request = api.respell(request.body(Body::empty()).unwrap());
             let (method, uri) = (request.method().clone(), request.uri().clone());
             let resolved = api.routes.resolve(&method, uri.path(), request.headers());
-            if resolved != Resolved::Found(Answer::Kotlin) || fixed(uri.path()) {
+            if resolved != Resolved::Found(Answer::Handled) || fixed(uri.path()) {
                 continue;
             }
             if !api.owns(&request) {

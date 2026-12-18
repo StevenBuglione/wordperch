@@ -1,13 +1,12 @@
-//! A book's cover and the sign-in wall (Kotlin `content/CatalogRoutes.kt` `GET /books/{id}/cover`,
-//! `display/DisplayRoutes.kt` `GET /display/covers/{id}` and `admin/AdminRoutes.kt` `GET /showcase` and
+//! A book's cover and the sign-in wall (`GET /books/{id}/cover`, `GET /display/covers/{id}`, `GET /showcase` and
 //! `GET /showcase/{slot}`).
 //!
 //! A cover is Kavita's own bytes and type, passed on unchanged once the reader may open the book ([`book_cover`]):
 //! nothing is resized, cached or given an `ETag`. Each cover a reader opens may go on the wall
 //! ([`wordperch_library::showcase`]), unless the owner turned the wall off.
 //!
-//! **One process writes the wall (N5-1).** Kotlin's `Showcase` kept its index in memory, so two writers could take
-//! the same slot or drop each other's entries; this server is the only writer.
+//! **One process writes the wall (N5-1).** Two writers could take the same slot or drop each other's entries; this
+//! server is the only writer.
 
 use std::sync::Arc;
 
@@ -193,7 +192,7 @@ async fn showcase(api: &Arc<Api>) -> Result<Response, Stop> {
 }
 
 /// `GET /showcase/{slot}`: one cover of the wall, cached for an hour, or 404 `book_not_found`. A file the wall lists
-/// but can't be read is Kotlin's uncaught exception: 500 with its message.
+/// but can't be read is the bare 500 with the exception's message.
 async fn showcase_cover(api: &Arc<Api>, slot: &str) -> Result<Response, Stop> {
     let wall = wall(api).await?;
     let (Some(wall), Some(slot)) = (wall, wordperch_domain::java::number::to_int_or_null(slot)) else {
@@ -211,7 +210,7 @@ async fn showcase_cover(api: &Arc<Api>, slot: &str) -> Result<Response, Stop> {
         Ok(None) => return Ok(error(StatusCode::NOT_FOUND, "book_not_found")),
         Err(message) => return Ok(internal(&message)),
     };
-    // Kotlin sets the cache headers before `ContentType.parse`, so its 500 for a malformed type carries them too.
+    // The cache headers are set before the type is parsed, so the 500 for a malformed type carries them too.
     let (status, body, kind) = match content_type(&kind) {
         Ok(Some(kind)) => (StatusCode::OK, Body::from(image), kind),
         Ok(None) => return Ok(internal("the cover's type can't be written")),
@@ -229,10 +228,10 @@ async fn showcase_cover(api: &Arc<Api>, slot: &str) -> Result<Response, Stop> {
     Ok(reply)
 }
 
-/// A type file's text as Ktor's `ContentType.parse` reads it and writes it back: blank is `*/*`, a `type/subtype`
-/// is trimmed, and a malformed one fails with its message. `Ok(None)` for one with parameters, a list or quotes,
-/// which no server writes and Rust doesn't parse, or with a character Netty can't write as it is: only a hand-edited
-/// file holds one, and it is answered as a failure of the server's own.
+/// A type file's text read as a content type and written back: blank is `*/*`, a `type/subtype` is trimmed, and a
+/// malformed one fails with its message. `Ok(None)` for one with parameters, a list or quotes, which no server writes
+/// and this one doesn't parse, or with a character a header can't hold as it is: only a hand-edited file holds one, and
+/// it is answered as a failure of the server's own.
 fn content_type(text: &str) -> Result<Option<HeaderValue>, String> {
     if let Some(known) = COVER_TYPES.into_iter().find(|t| *t == text) {
         return Ok(Some(HeaderValue::from_static(known)));
@@ -301,8 +300,8 @@ mod tests {
     }
 
     #[test]
-    fn reads_a_type_file_as_ktor_does() {
-        // Recorded from Kotlin's `GET /showcase/{slot}` (M10 slice S3c).
+    fn reads_a_type_file_as_a_content_type() {
+        // What `GET /showcase/{slot}` answers for each type file (M10 slice S3c).
         for (text, written) in [
             ("image/png", "image/png"),
             ("IMAGE/PNG", "IMAGE/PNG"),

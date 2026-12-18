@@ -1,5 +1,5 @@
-//! Installation-wide request limits, as Ktor's `RateLimit` plugin with `rateLimiter(limit, refillPeriod)` applies
-//! them: one bucket per name for every caller, filled whole at the first request after its window ends.
+//! Installation-wide request limits: a fixed limit per refill period, one bucket per name for every caller, filled
+//! whole at the first request after its window ends.
 //!
 //! The buckets live in this process's memory, so a restart fills them again; the limits guard against floods, not a
 //! count.
@@ -25,7 +25,7 @@ pub(crate) struct Bucket {
 pub(crate) enum Spend {
     /// Go ahead; the reply carries these headers.
     Allowed(HeaderMap),
-    /// Refused with Kotlin's 429.
+    /// Refused with the 429 `request_rate_limited`.
     Refused(Response),
 }
 
@@ -35,7 +35,7 @@ fn now_ms() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-/// Ktor's `formatHeaderSeconds`: milliseconds rounded up to whole seconds.
+/// A header's seconds: milliseconds rounded up to whole seconds.
 fn seconds(ms: i64) -> HeaderValue {
     HeaderValue::from((ms + 999) / 1000)
 }
@@ -61,7 +61,7 @@ impl Bucket {
         };
         if tokens == 0 {
             *state = Some((tokens, start));
-            // Ktor refuses with an empty 429 and Kotlin's status handler writes the body: private headers once.
+            // The 429 carries the JSON code and the private headers once.
             let mut reply = private_json(
                 StatusCode::TOO_MANY_REQUESTS,
                 &serde_json::json!({ "code": "request_rate_limited" }),
@@ -89,7 +89,7 @@ impl Bucket {
     }
 }
 
-/// Adds a bucket's headers to a reply, as Ktor's `appendIfAbsent` does.
+/// Adds a bucket's headers to a reply, keeping any the reply already has.
 pub(crate) fn with_headers(mut reply: Response, headers: &HeaderMap) -> Response {
     for (name, value) in headers {
         if !reply.headers().contains_key(name) {

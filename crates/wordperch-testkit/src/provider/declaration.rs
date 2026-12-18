@@ -1,9 +1,9 @@
-//! What a provider declares, as the provider contract checks it (Kotlin `ProviderDeclaration` and its parts in
-//! `plugins/api/…/Intelligence.kt`, with each `problems()` rule as Kotlin writes it).
+//! What a provider declares, as the provider contract checks it, with each `problems()` rule a declaration must
+//! pass.
 //!
 //! The server's own `wordperch_intelligence::providers::Declaration` keeps only what the routes show, because Rust
 //! registers no provider from a plugin. The contract needs the whole declaration, so it lives here: a provider's
-//! contract test restates its Kotlin `DECLARATION`, and the adapter checks the parts the server keeps agree.
+//! contract test restates its declaration, and the adapter checks the parts the server keeps agree.
 
 #![allow(clippy::expect_used, reason = "fixed patterns")]
 
@@ -46,7 +46,7 @@ pub const SPEECH: &str = "speech";
 pub const TRANSCRIPTION: &str = "transcription";
 pub const IMAGE_DESCRIPTION: &str = "image_description";
 pub const CONVERSATION: &str = "conversation";
-/// The modality tasks, in Kotlin's order (`TaskCapability.MODALITY_TASKS`).
+/// The modality tasks, in their fixed order.
 pub const MODALITY_TASKS: [&str; 4] = [SPEECH, TRANSCRIPTION, IMAGE_DESCRIPTION, CONVERSATION];
 /// Save a bookmark where the reader is, the one action core knows (`ActionCapability.BOOKMARK`).
 pub const BOOKMARK: &str = "bookmark";
@@ -650,7 +650,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn hosts_and_sites_read_as_kotlin_reads_them() {
+    fn hosts_and_sites_are_matched_by_domain() {
         let declaration = Declaration {
             id: "fake".into(),
             label: "Fake".into(),

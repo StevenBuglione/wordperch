@@ -1,15 +1,13 @@
-//! The server's runner for catalogue syncs (S7, S14, M10 slice 4; Kotlin `CatalogSyncKind`, `Catalog.runJob` and
-//! `Catalog.syncNow`). Readers' requests queue each reader's sync, and the owner lists and controls it in Admin → Jobs.
+//! The server's runner for catalogue syncs (S7, S14, M10 slice 4). Readers' requests queue each reader's sync, and the
+//! owner lists and controls it in Admin → Jobs.
 //!
-//! The runner takes every queued `catalog_sync` job, in the queue's order and eight at once, as Kotlin's kind does.
-//! A job for a library that isn't the one readers sign in to fails with `library_changed`, as Kotlin's does when no
-//! catalogue of its library is open: a replaced source's syncs, and those of a library beside the first, which this
-//! build never serves (`LibraryWiring.shared` is `NONE`, so Kotlin never opened their catalogues either).
+//! The runner takes every queued `catalog_sync` job, in the queue's order and eight at once. A job for a library that
+//! isn't the one readers sign in to fails with `library_changed`: a replaced source's syncs, and those of a library
+//! beside the first, which this build never serves.
 //!
-//! A run finds the reader's key the way Kotlin's resume does (`withUpstream` for a scheduled grant), then writes what
-//! Kotlin's sync wrote, statement by statement and transaction by transaction, telling Home to drop what it built
-//! from the catalogue after each one. A pause or cancel from the owner clears the run's token: the next progress
-//! report sees it, and the run stops as Kotlin's does.
+//! A run finds the reader's key as a scheduled grant ([`with_upstream`]), then writes the catalogue statement by
+//! statement and transaction by transaction, telling Home to drop what it built from the catalogue after each one. A
+//! pause or cancel from the owner clears the run's token: the next progress report sees it, and the run stops.
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -27,9 +25,9 @@ use zeroize::Zeroizing;
 use super::Api;
 
 const KIND: &str = "catalog_sync";
-/// Kotlin's lanes for the kind: several readers' syncs at once.
+/// The kind's lanes: several readers' syncs at once.
 const LANES: usize = 8;
-/// How often the runner looks for queued syncs. Kotlin's queue wakes on a submit; the runner is told nothing.
+/// How often the runner looks for queued syncs: it isn't told when one is queued.
 const POLL: Duration = Duration::from_secs(1);
 const STOPPED_BY_OWNER: &str = "cancelled";
 const KEY_REJECTED: &str = "upstream_key_rejected";
@@ -41,11 +39,11 @@ enum Stop {
     Failed(String),
     /// The owner paused or cancelled it, or it was replaced: it stops where it is.
     Superseded,
-    /// Anything else Kotlin's queue records as `unexpected_error`.
+    /// Anything else, which the queue records as `unexpected_error`.
     Unexpected,
 }
 
-/// What a sync stopped by: a library failure's code, or the name of the exception Kotlin would have thrown.
+/// What a sync stopped by: a library failure's code, or the name of the exception class the queue records.
 #[derive(Debug)]
 enum SyncStop {
     Superseded,
@@ -197,7 +195,7 @@ async fn run_job(api: &Arc<Api>, connection: &str, run: &Run) -> Result<(), Stop
 
 type Inputs = (Kavita, Zeroizing<String>, Vec<String>, bool);
 
-/// Finds the reader's key and libraries as Kotlin's resume does, mapping what goes wrong to the job's failure.
+/// Finds the reader's key and libraries as a scheduled grant, mapping what goes wrong to the job's failure.
 async fn resolve(api: &Arc<Api>, connection: &str, principal: &str) -> Result<Inputs, Stop> {
     match with_upstream(api, connection, principal).await {
         Ok(Some(inputs)) => Ok(inputs),
@@ -215,7 +213,7 @@ async fn resolve(api: &Arc<Api>, connection: &str, principal: &str) -> Result<In
     }
 }
 
-/// How reaching the library for a reader failed: Kotlin's `ReaderFailure`, `LibraryFailure` or anything else.
+/// How reaching the library for a reader failed: the reader's failure, the library's, or anything else.
 #[derive(Debug)]
 pub(super) enum Reach {
     Reader,
@@ -236,8 +234,7 @@ impl From<Error> for Reach {
 /// a reader whose key Kavita refused signed out. Returns the key, the sections of this library the reader may read
 /// and whether an age limit applies, or `None` when they may read none of its sections.
 ///
-/// Kotlin also refreshes the reader's other libraries' catalogues here; the runner leaves that to their next
-/// request.
+/// The reader's other libraries' catalogues aren't refreshed here; the runner leaves that to their next request.
 pub(super) async fn with_upstream(api: &Arc<Api>, connection: &str, principal: &str) -> Result<Option<Inputs>, Reach> {
     let aead = api.aead().ok_or(Reach::Reader)?;
     let (c, p) = (connection.to_owned(), principal.to_owned());
@@ -346,10 +343,7 @@ fn millis() -> i64 {
 }
 
 /// `Catalog.syncNow`: every series listed, those that changed read again six at a time, and what's gone removed.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "Kotlin's sync inputs, as the job resolved them"
-)]
+#[expect(clippy::too_many_arguments, reason = "the sync's inputs, as the job resolved them")]
 async fn sync_now(
     api: &Arc<Api>,
     kavita: &Kavita,
@@ -396,7 +390,7 @@ async fn sync_now(
         let now = now();
         sync::finish(tx, &p, &c, generation, restricted, &l, now)?;
         // The job ends in the same write: a request between the two would find the sync neither under way nor
-        // finished and queue another, which Kotlin's in-process `pending` prevented.
+        // finished and queue another.
         wordperch_jobs::finish(tx, &r, "done", None, now)?;
         Ok(())
     })

@@ -1,6 +1,5 @@
-//! Readers' automations (Kotlin `automation/AutomationRoutes.kt` and `AutomationService.kt`): adding, changing,
-//! testing and retrying them, their receipts, and the delivery round, every two seconds, to webhooks, Readwise and
-//! Markdown folders.
+//! Readers' automations: adding, changing, testing and retrying them, their receipts, and the delivery round, every two
+//! seconds, to webhooks, Readwise and Markdown folders.
 //!
 //! Plugin hooks follow the plugin host (M9 slice 7c): the list offers each running plugin's hooks, and the round
 //! sends to hooks too (`wordperch_notify::hooks`).
@@ -193,7 +192,7 @@ async fn change(api: &Arc<Api>, call: &mut Call, automation: String) -> Result<R
     Ok(ok(&changed))
 }
 
-/// Kotlin's delete answers without `privateResponse`, so its refusals aren't private either.
+/// Deleting answers without making the reply private, so its refusals aren't private either.
 async fn delete(api: &Arc<Api>, parts: &Parts, automation: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());

@@ -1,8 +1,8 @@
-//! The owner's readers (Kotlin `admin/AdminRoutes.kt` `GET /admin/overview` and `GET /admin/readers`, and
-//! `auth/SignInRoutes.kt`): a reader's permissions page, the owner's change to it, handing a reader back to the
+//! The owner's readers (`GET /admin/overview`, `GET /admin/readers` and each reader's routes): a reader's
+//! permissions page, the owner's change to it, handing a reader back to the
 //! provider's groups, the email a reader signs in with at the provider, and unlinking their provider account.
 //!
-//! Every route refuses in Kotlin's order. The owner's pages make their reply private only once the reader is known,
+//! Every route refuses in a fixed order. The owner's pages make their reply private only once the reader is known,
 //! so a reader missing then is refused with the private headers twice; every refusal before that carries them once.
 //! Permissions, groups and sign-in emails are read from the database on every request, so nothing here has a cache
 //! to clear.
@@ -21,7 +21,7 @@ use wordperch_accounts::upstream::{self, Linked};
 use wordperch_accounts::{Error, identity, now, oidc_sign_in, owner_readers, reader};
 use wordperch_api::types::PluginStatus;
 use wordperch_domain::utf16;
-// One library ID as Kotlin's `ProviderIdSerializer` reads it: a primitive's content, as written.
+// One library ID as the owner sends it: any JSON primitive's content, as written.
 use wordperch_domain::json::Literal as LibraryId;
 use wordperch_library::catalog::query;
 use wordperch_library::showcase::Showcase;
@@ -84,7 +84,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(Private::After, result))
 }
 
-/// What Admin's overview says (Kotlin `AdminOverview`, every field written).
+/// What Admin's overview says (every field written).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Overview {
@@ -154,7 +154,7 @@ async fn readers(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     Ok(ok(&readers))
 }
 
-/// Kotlin's `uuidFormat` check on the path's reader, refused as a reader not found.
+/// The path's reader must be a UUID, else it is refused as a reader not found.
 fn reader_id(id: &str) -> Result<(), Stop> {
     if wordperch_reading::remote::is_uuid(id) {
         Ok(())
@@ -163,7 +163,7 @@ fn reader_id(id: &str) -> Result<(), Stop> {
     }
 }
 
-/// Kotlin's `sourceOwner`, then the reader's ID: the owner's script key, or a trusted `Origin` and the owner's
+/// The owner, then the reader's ID: the owner's script key, or a trusted `Origin` and the owner's
 /// session. Any other key needs the `Origin` as a browser does.
 async fn source_owner(api: &Arc<Api>, parts: &Parts, id: &str) -> Result<(), Stop> {
     if !script_keys::owner_key(parts) {
@@ -194,7 +194,7 @@ const fn yes() -> bool {
     true
 }
 
-/// `ReaderPermissions` as the owner sends it: Kotlin's default `Json`, so unknown keys are refused.
+/// `ReaderPermissions` as the owner sends it: unknown keys are refused.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[expect(clippy::struct_excessive_bools, reason = "the wire format's own fields")]
@@ -351,7 +351,7 @@ struct Library {
     name: String,
 }
 
-/// The owner's view of one reader's permissions (Kotlin `ReaderPermissionsPage`, every field written).
+/// The owner's view of one reader's permissions (every field written).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Page {
@@ -367,7 +367,7 @@ struct Page {
     usage: wordperch_intelligence::usage::Summary,
 }
 
-/// What the page reads from the database: Kotlin's `permissionsPage` before it asks Kavita.
+/// What the permissions page reads from the database, before it asks Kavita.
 struct Facts {
     name: String,
     permissions: ReaderPermissions,
@@ -378,7 +378,7 @@ struct Facts {
     usage: wordperch_intelligence::usage::Summary,
 }
 
-/// Kotlin's `permissionsPage`, made after the reply is private: a reader missing now is refused with the private
+/// The permissions page, made after the reply is private: a reader missing now is refused with the private
 /// headers twice.
 async fn page(api: &Arc<Api>, id: String) -> Result<Response, Stop> {
     let reader = id.clone();
@@ -420,7 +420,7 @@ async fn page(api: &Arc<Api>, id: String) -> Result<Response, Stop> {
     }))
 }
 
-/// Kotlin's `kavitaLibrariesOf`: the libraries the reader's own Kavita account lists, by name in lower case, or
+/// The libraries the reader's own Kavita account lists, by name in lower case, or
 /// `None` when they can't be listed now (no library served, the reader not active, no key, Kavita refusing or
 /// unreachable, or another account behind the key). Production builds no library beside the first, so no other
 /// library's sections are added.
@@ -482,8 +482,8 @@ async fn kavita_libraries(api: &Arc<Api>, id: &str) -> Result<Option<Vec<Library
     Ok(Some(libraries.into_iter().map(|(_, l)| l).collect()))
 }
 
-/// The machine's load as Admin shows it (Kotlin `ServerHealth`): the JVM's `OperatingSystemMXBean` and the state
-/// folder's file store, read here from `/proc` and `statvfs`. Each value is `None` where it can't be read.
+/// The machine's load as Admin shows it: CPU and memory use from `/proc`, and the state folder's file store from
+/// `statvfs`. Each value is `None` where it can't be read.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Health {
@@ -573,7 +573,7 @@ mod tests {
         ));
         let unlink = format!("admin/readers/{READER}/sign-in/oidc");
         assert!(matches!(route(&Method::DELETE, &unlink), Some(Route::Unlink(_))));
-        // Any ID is the route's: a malformed one is refused as a reader not found, as Kotlin does.
+        // Any ID is the route's: a malformed one is refused as a reader not found.
         assert!(matches!(
             route(&Method::GET, "admin/readers/x/permissions"),
             Some(Route::Permissions(_))
@@ -588,14 +588,14 @@ mod tests {
     }
 
     #[test]
-    fn library_ids_are_read_as_kotlin_reads_them() {
+    fn library_ids_are_any_primitives_content() {
         let read = input(r#"{"libraries": [1, "2", true, null, 18446744073709551615, 1.50, -0, TRUE]}"#).unwrap();
         let ids: Vec<String> = read.libraries.unwrap().into_iter().map(|id| id.0).collect();
         assert_eq!(
             ids,
             ["1", "2", "true", "null", "18446744073709551615", "1.50", "-0", "TRUE"]
         );
-        // Refused as Kotlin refuses them: an object, an unknown key, a limit that isn't a whole number.
+        // Refused: an object, an unknown key, a limit that isn't a whole number.
         for body in [r#"{"libraries": [{}]}"#, r#"{"other": 1}"#, r#"{"dailyRequests": 1.0}"#] {
             assert!(input(body).is_err(), "{body}");
         }

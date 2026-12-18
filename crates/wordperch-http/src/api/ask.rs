@@ -1,6 +1,5 @@
-//! Ask, Word and X-Ray's person view (M8 slice 7b, Kotlin `AssistantRoutes.kt` and the TV's twins in
-//! `DisplayRoutes.kt`, `Library.ask`, `wordForReader` and `xrayPerson`), and the answers a conversation's Ask,
-//! Explain and Words modes write with them (`ThreadAnswers.kt`).
+//! Ask, Word and X-Ray's person view (M8 slice 7b, with the TV's twins), and the answers a conversation's Ask,
+//! Explain and Words modes write with them.
 //!
 //! A reader's own AI account writes the answer when they chose it, each model call one AI task through the gate
 //! ([`super::running`]); otherwise the answer is the book's own: the passages, the built views and the dictionary.
@@ -258,7 +257,7 @@ async fn answered(
     Ok(models::finish(pending, drafted, false)?)
 }
 
-/// A conversation's Ask (Kotlin's `strict`) on the reader's account: the whole answer is one task joining the
+/// A conversation's strict Ask on the reader's account: the whole answer is one task joining the
 /// conversation, the model's call within it. In prose where the account writes prose; a structured answer otherwise.
 async fn conversation(
     calls: &Calls,
@@ -303,7 +302,7 @@ async fn conversation(
 
 /// `Library.ask`: the question checked, the book's built view, or the passages' answer written by the reader's account
 /// when they chose one, and the question kept in the reader's Ask history. `link` is the conversation a strict answer
-/// (Kotlin's `strict`, the model's words or nothing) runs in.
+/// (the model's words or nothing) runs in.
 pub(super) async fn ask(
     api: &Arc<Api>,
     reader: &Reader,
@@ -400,9 +399,9 @@ async fn ask_route(api: &Arc<Api>, call: &mut Call, book: String, display: bool)
     Ok(ok(&ask(api, &reader, &book, input, None).await?))
 }
 
-/// `LocalDictionary.at(WORDPERCH_DICTIONARY)`: the operator's dictionary, read once. Kotlin reads it before the word's
-/// own checks. One that can't be read fails with Java's exception and is read again next time: bytes that aren't
-/// UTF-8 are `MalformedInputException` (`Input length = n`), a file that won't open names its path.
+/// `LocalDictionary.at(WORDPERCH_DICTIONARY)`: the operator's dictionary, read once, before the word's own checks. One
+/// that can't be read fails with the bare 500 and is read again next time: bytes that aren't UTF-8 are
+/// `MalformedInputException` (`Input length = n`), a file that won't open names its path.
 pub(super) fn dictionary() -> Result<Option<Arc<Dictionary>>, Stop> {
     static LOADED: Mutex<Option<HashMap<String, Option<Arc<Dictionary>>>>> = Mutex::new(None);
     let Some(path) = std::env::var("WORDPERCH_DICTIONARY")
@@ -650,7 +649,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn routes_are_matched_as_ktor_matches_them() {
+    fn routes_are_matched_by_path_and_method() {
         let post = &Method::POST;
         assert!(matches!(
             route(post, "books/b/ask"),

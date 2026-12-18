@@ -1,5 +1,6 @@
-# Ktor 3.6.2's file types (io.ktor.http.MimesKt rawMimes, ktor-http-jvm), read by crates/wordperch-http/src/mimes.rs as
-# Ktor reads them: each line a type, a comma and its extensions; blank lines and lines starting with # are skipped.
+# The server's file-type table, read by crates/wordperch-http/src/mimes.rs: each line a type, a comma and its
+# extensions separated by spaces; the first type listed for an extension wins; blank lines and lines starting with #
+# are skipped.
 
 application/acad,dwg
 application/andrew-inset,ez

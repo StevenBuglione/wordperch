@@ -1,19 +1,18 @@
-//! What Kotlin's `Library` wrote when it was built at start (M10 slice S8d), before anything listens: the Kavita keys
-//! servers before #91 sealed in `library_reader` move into each reader's vault (`moveKeysIntoVault`), then the first
+//! What the server writes for the served library at start, before anything listens: the Kavita keys servers before
+//! #91 sealed in `library_reader` move into each reader's vault (`moveKeysIntoVault`), then the first
 //! library's catalogue entries stored before #187 get their ISBN-13 (`Catalog.fillIsbn13`).
 //!
-//! Kotlin builds the `Library` only once `LibrarySetup.load` finds everything a served library needs (the rule in
-//! [`super::served`]): a first library, or `WORDPERCH_KAVITA_URL`; an address that parses; the installation key; and
-//! the CA bundle, when one is set. Without them it writes neither. Production builds no library beside the first
-//! (`SharedLibraries.NONE`), so only the first library's catalogue is filled. A library Kotlin opened later (the
-//! owner's setup, a replacement, a reload) is new or was already filled here, so the start is the one time that
-//! matters.
+//! Both run only when the server finds everything a served library needs (the rule in [`super::served`]): a first
+//! library, or `WORDPERCH_KAVITA_URL`; an address that parses; the installation key; and the CA bundle, when one is
+//! set. Without them it writes neither. Production serves no library beside the first, so only the first library's
+//! catalogue is filled. A library opened later (the owner's setup, a replacement, a reload) is new or was already
+//! filled here, so the start is the one time that matters.
 
 use wordperch_library::{catalog, source};
 
 use super::ApiConfig;
 
-/// Runs both steps in Kotlin's order, each in its own transaction. A failure is logged and leaves that step's rows
+/// Runs both steps, keys first, each in its own transaction. A failure is logged and leaves that step's rows
 /// as they were; the server still starts.
 pub(super) fn before_serving(config: &ApiConfig) {
     let file = config.state.join(wordperch_store::DATABASE_FILE);
@@ -46,9 +45,9 @@ pub(super) fn before_serving(config: &ApiConfig) {
     }
 }
 
-/// `LibrarySetup.load`'s checks, in its order: the installation key and the first library's connection when Kotlin
-/// would build the `Library`. The connection is `None` when only `WORDPERCH_KAVITA_URL` names the library: Kotlin
-/// makes it then, empty, and Rust does when first asked ([`super::Api::serves_library`]).
+/// The served library's checks, in order: the installation key and the first library's connection when the server
+/// serves a library. The connection is `None` when only `WORDPERCH_KAVITA_URL` names the library: the server makes
+/// it, empty, when first asked ([`super::Api::serves_library`]).
 fn served(
     config: &ApiConfig,
     store: &wordperch_store::Store,

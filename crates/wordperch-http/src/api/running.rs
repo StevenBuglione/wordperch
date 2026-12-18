@@ -1,5 +1,5 @@
 //! What a model call about one book runs with (M8 slice 7b, part 2): the account routes readers may use now, the
-//! task store, and the reader's library as the gate checks it (Kotlin `runLocal`'s `withBook` and evidence).
+//! task store, and the reader's library as the gate checks it (the book's access and its reading evidence).
 
 use std::future::Future;
 use std::pin::Pin;

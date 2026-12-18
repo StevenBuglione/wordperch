@@ -1,8 +1,7 @@
-//! A reader's place, reading evidence and chapters in an edition (Kotlin `reading/ReadingRoutes.kt` and
-//! `display/DisplayRoutes.kt`): the place a device opens at and its saves, with their preconditions and receipts; a
-//! recovery code that carries the place over a library's replacement; how far the reader's confirmed reading reaches
-//! and their ranges in a section; and the chapters they completed. Each but the recovery codes and the ranges has
-//! its paired-TV twin.
+//! A reader's place, reading evidence and chapters in an edition: the place a device opens at and its saves, with their
+//! preconditions and receipts; a recovery code that carries the place over a library's replacement; how far the
+//! reader's confirmed reading reaches and their ranges in a section; and the chapters they completed. Each but the
+//! recovery codes and the ranges has its paired-TV twin.
 //!
 //! Every route first checks the reader may read the edition's book ([`super::book`]). The evidence writer's lease and
 //! batches are [`super::writer`]'s, and shared reading with a TV is [`super::shared`]'s.
@@ -234,7 +233,7 @@ async fn tv_progress(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<R
     Ok(place.map_or_else(private_no_content, |place| ok(&Checkpoint::from(place))))
 }
 
-/// A progress save's body (`CheckpointRequest`), read as strictly as Kotlin's `Json` reads it.
+/// A progress save's body (`CheckpointRequest`), read strictly (no unknown keys, nothing missing).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SaveBody {
@@ -244,7 +243,7 @@ struct SaveBody {
     device: Option<String>,
 }
 
-/// A header's first value as Ktor reads it ([`super::support::header`]).
+/// A header's first value, each byte one ISO-8859-1 character ([`super::support::header`]).
 fn header_text(parts: &Parts, name: &str) -> Option<String> {
     super::support::header(&parts.headers, name)
 }
@@ -525,12 +524,12 @@ async fn reach(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) ->
     }))
 }
 
-/// The `href` query parameter as Ktor reads it.
+/// The `href` query parameter.
 pub(super) fn href(parts: &Parts) -> Option<String> {
     param(parts, "href")
 }
 
-/// The first query parameter `wanted` as Ktor reads it ([`crate::query`]).
+/// The first query parameter `wanted`, decoded ([`crate::query`]).
 pub(super) fn param(parts: &Parts, wanted: &str) -> Option<String> {
     super::support::query(&parts.uri, wanted)
 }

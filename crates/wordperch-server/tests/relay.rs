@@ -1,6 +1,5 @@
-//! `wordperch relay` as its callers see it (M10, #270): Kotlin's errors and exit status, and the replies Kotlin's relay
-//! wrote, byte for byte (recorded from the Kotlin distribution at 188f1375 in a network namespace with no route off
-//! the machine). Wake-ups reach only the APNs stand-in (`wordperch_testkit::apns`), never Apple.
+//! `wordperch relay` as its callers see it: its errors and exit status, and its replies, byte for byte. Wake-ups reach
+//! only the APNs stand-in (`wordperch_testkit::apns`), never Apple.
 
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
@@ -54,7 +53,7 @@ fn key_file() -> String {
 }
 
 #[test]
-fn settings_are_refused_with_kotlins_messages_in_its_order() {
+fn settings_are_refused_with_their_messages_in_order() {
     let file = key_file();
     let mut set = vec![("WORDPERCH_RELAY_APNS_KEY_FILE", file.as_str())];
     assert_eq!(
@@ -119,7 +118,7 @@ fn settings_are_refused_with_kotlins_messages_in_its_order() {
     assert_eq!(fails(&mut relay(&set)), failure("Address already in use"));
 }
 
-/// Only `relay` alone is the relay; any longer command line gets Kotlin's usage (slice S2a).
+/// Only `relay` alone is the relay; any longer command line gets the usage.
 #[test]
 fn only_relay_alone_runs_here() {
     let (status, stderr) = fails(relay(&[]).arg("now"));
@@ -197,7 +196,7 @@ fn empty(status: &str) -> String {
 }
 
 #[test]
-fn replies_are_kotlins_byte_for_byte() {
+fn replies_are_pinned_byte_for_byte() {
     let apple = Apple::start().unwrap();
     let relay = start(&apple);
     let port = relay.1;
@@ -290,7 +289,7 @@ fn wake_ups_reach_apns_over_http2() {
     assert_eq!(wake(format!(r#"{{"token":"{device}"}}"#)), empty("410 Gone"));
     apple.reply(503, "");
     assert_eq!(wake(format!(r#"{{"token":"{device}"}}"#)), empty("502 Bad Gateway"));
-    // kotlinx keeps a number as written, and the body is cut at 2,000 characters before it is read.
+    // A number is kept as written, and the body is cut at 2,000 characters before it is read.
     let digits = "1".repeat(64);
     assert_eq!(wake(format!(r#"{{"token":{digits}}}"#)), empty("202 Accepted"));
     let padded = format!(r#"{{"token":"{device}"}}{}garbage"#, " ".repeat(2_000));

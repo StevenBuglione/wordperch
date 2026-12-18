@@ -1,9 +1,8 @@
-//! How readers sign in, and the owner's sign-in settings (Kotlin `auth/SignInRoutes.kt`): `GET /api/v2/auth/methods`,
-//! `GET /api/v2/me/sign-in`, `DELETE /api/v2/me/sign-in/oidc` and `/api/v2/admin/sign-in` with its password and
-//! groups.
+//! How readers sign in, and the owner's sign-in settings: `GET /api/v2/auth/methods`, `GET /api/v2/me/sign-in`,
+//! `DELETE /api/v2/me/sign-in/oidc` and `/api/v2/admin/sign-in` with its password and groups.
 //!
 //! Every change to the settings bumps the client's generation (`identity_changed`), so the cached relying party is
-//! built again and never acts on the old settings, as Kotlin's `identity` invalidation reloaded its provider.
+//! built again and never acts on the old settings.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -29,13 +28,13 @@ pub(super) const READER_COOKIE: &str = "wordperch-reader";
 pub(crate) struct Identity {
     pub(super) key: OnceLock<Arc<Aead>>,
     client: Mutex<Option<(OidcSettings, u64, Arc<Client>)>>,
-    /// Bumped by every save or removal, so the next use builds a new client as Kotlin's `reload()` does.
+    /// Bumped by every save or removal, so the next use builds a new client.
     generation: AtomicU64,
 }
 
 impl Api {
-    /// The installation key while a library is served (Kotlin's `setup.active`, which seals and opens secrets),
-    /// `None` while none is or the key file can't be read.
+    /// The installation key, which seals and opens secrets, while a library is served; `None` while none is or the
+    /// key file can't be read.
     pub(super) async fn installation_key(&self) -> Option<Arc<Aead>> {
         if !self.serves_library().await {
             return None;
@@ -88,8 +87,8 @@ impl Api {
         self.identity.generation.fetch_add(1, Ordering::AcqRel);
     }
 
-    /// Kotlin's `principalOf` on the reader cookie: the reader it signs in (renewing the session as a read does,
-    /// or a reader's script key as its reader), `Ok(None)` for nobody.
+    /// The reader the reader cookie signs in (renewing the session as a read does, or a reader's script key as its
+    /// reader), `Ok(None)` for nobody.
     pub(super) async fn principal_of(
         self: &Arc<Self>,
         token: Option<String>,
@@ -125,7 +124,7 @@ fn origin(headers: &HeaderMap) -> Option<&str> {
     headers.get(header::ORIGIN).and_then(|v| v.to_str().ok())
 }
 
-/// Kotlin's `call.owner(ctx)` for a browser.
+/// The owner's session from a browser, else 403 `owner_required`.
 async fn owner(api: &Arc<Api>, headers: &HeaderMap) -> Result<(), Response> {
     match api
         .owner_signed_in(cookie(headers, OWNER_COOKIE).map(str::to_owned))
@@ -137,7 +136,7 @@ async fn owner(api: &Arc<Api>, headers: &HeaderMap) -> Result<(), Response> {
     }
 }
 
-/// Kotlin's `sourceOwner` for a browser: a trusted origin, then a live owner session.
+/// An owner's change from a browser: a trusted origin, then a live owner session.
 async fn source_owner(api: &Arc<Api>, headers: &HeaderMap) -> Result<(), Response> {
     if !api.trusted(origin(headers)) {
         return Err(error(StatusCode::FORBIDDEN, "untrusted_origin"));
@@ -154,7 +153,7 @@ async fn setup(api: &Arc<Api>, key: Option<Arc<Aead>>) -> Response {
     page.map_or_else(|e| failure(&e), |page| private_json(StatusCode::OK, &page))
 }
 
-/// The reader the cookie signs in for the `/me/sign-in` routes, or the reply Kotlin would give.
+/// The reader the cookie signs in for the `/me/sign-in` routes, or the refusal.
 async fn signed_in_reader(api: &Arc<Api>, headers: &HeaderMap) -> Result<String, Response> {
     if !api.serves_library().await {
         return Err(failure(&Error::Failure("reader_unavailable")));
@@ -246,7 +245,7 @@ pub(super) async fn admin(api: &Arc<Api>, request: Request) -> Response {
     setup(api, key).await
 }
 
-/// A request body Kotlin's `sourceRequest` reads into `T`, or its refusal.
+/// A request body read into `T`, or its refusal.
 async fn input<T: serde::de::DeserializeOwned>(request: Request, maximum: usize, code: &str) -> Result<T, Response> {
     let bytes = body(request, maximum).await?;
     serde_json::from_str(text(&bytes)?).map_err(|_| error(StatusCode::BAD_REQUEST, code))

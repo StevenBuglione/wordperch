@@ -1,4 +1,4 @@
-//! Each case is what Kotlin answered when asked (Ktor 3.6.2, the empty base path unless named).
+//! Each case is where the server's routing leaves a request (the empty base path unless named).
 
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 
@@ -19,7 +19,7 @@ fn check(tree: &Tree, cases: &[(&str, Resolved)]) {
     }
 }
 
-const KOTLIN: Resolved = Resolved::Found(Answer::Kotlin);
+const HANDLED: Resolved = Resolved::Found(Answer::Handled);
 const REDIRECT: Resolved = Resolved::Found(Answer::Redirect);
 const STATIC: Resolved = Resolved::Found(Answer::Static);
 const NOT_FOUND: Resolved = Resolved::Missed(StatusCode::NOT_FOUND);
@@ -27,7 +27,7 @@ const NOT_ALLOWED: Resolved = Resolved::Missed(StatusCode::METHOD_NOT_ALLOWED);
 const BAD: Resolved = Resolved::Missed(StatusCode::BAD_REQUEST);
 
 #[test]
-fn misses_get_404_or_405_as_ktor_chooses() {
+fn misses_get_404_or_405_by_the_best_failure() {
     check(
         &Tree::new(""),
         &[
@@ -68,7 +68,7 @@ fn misses_get_404_or_405_as_ktor_chooses() {
 }
 
 #[test]
-fn trailing_slashes_and_empty_segments_follow_ktor() {
+fn trailing_slashes_and_empty_segments_follow_the_routing_rules() {
     check(
         &Tree::new(""),
         &[
@@ -81,10 +81,10 @@ fn trailing_slashes_and_empty_segments_follow_ktor() {
             ("DELETE /api/v2/devices/", NOT_FOUND),
             ("GET /api/v2/me//", NOT_FOUND),
             ("GET /api/v2%2Fme", NOT_FOUND),
-            ("GET /api/v2/m%65", KOTLIN),
-            ("GET //api/v2/me", KOTLIN),
-            ("GET /api/v2//me", KOTLIN),
-            ("GET /opds/", KOTLIN),
+            ("GET /api/v2/m%65", HANDLED),
+            ("GET //api/v2/me", HANDLED),
+            ("GET /api/v2//me", HANDLED),
+            ("GET /opds/", HANDLED),
             ("GET /", REDIRECT),
             ("GET //", REDIRECT),
             ("GET ///", REDIRECT),
@@ -94,18 +94,18 @@ fn trailing_slashes_and_empty_segments_follow_ktor() {
 }
 
 #[test]
-fn routes_kotlin_has_are_found() {
+fn routes_in_the_tree_are_found() {
     check(
         &Tree::new(""),
         &[
-            ("GET /api/v2/me", KOTLIN),
-            ("PATCH /api/v2/editions/e/enrichments", KOTLIN),
-            ("PATCH /api/v2/editions/e/enrichments/a/b", KOTLIN),
-            ("GET /api/v2/plugins/x/api", KOTLIN),
-            ("GET /api/v2/plugins/x/api/a/b", KOTLIN),
-            ("DELETE /api/v2/plugins/x/api", KOTLIN),
-            ("POST /mcp", KOTLIN),
-            ("GET /health/live", KOTLIN),
+            ("GET /api/v2/me", HANDLED),
+            ("PATCH /api/v2/editions/e/enrichments", HANDLED),
+            ("PATCH /api/v2/editions/e/enrichments/a/b", HANDLED),
+            ("GET /api/v2/plugins/x/api", HANDLED),
+            ("GET /api/v2/plugins/x/api/a/b", HANDLED),
+            ("DELETE /api/v2/plugins/x/api", HANDLED),
+            ("POST /mcp", HANDLED),
+            ("GET /health/live", HANDLED),
             ("GET /health/ready", Resolved::Found(Answer::Ready)),
             ("GET /reader/", STATIC),
             ("GET /reader/missing.js", STATIC),
@@ -126,7 +126,7 @@ fn the_voice_session_needs_its_upgrade_headers() {
         BAD
     );
     let both = [("connection", "keep-alive, Upgrade"), ("upgrade", "WebSocket")];
-    assert_eq!(resolve(&tree, live, &both), KOTLIN);
+    assert_eq!(resolve(&tree, live, &both), HANDLED);
     assert_eq!(resolve(&tree, "POST /api/v2/me/voice/live", &both), NOT_ALLOWED);
     assert_eq!(resolve(&tree, "HEAD /api/v2/me/voice/live", &[]), NOT_ALLOWED);
     assert_eq!(resolve(&tree, "GET /api/v2/me/voice/live/", &both), NOT_FOUND);
@@ -141,7 +141,7 @@ fn a_base_path_moves_the_routes_below_it() {
             ("GET /wp/", REDIRECT),
             ("GET /wp/reader", REDIRECT),
             ("GET /wp/reader/x.js", STATIC),
-            ("GET /wp/api/v2/me", KOTLIN),
+            ("GET /wp/api/v2/me", HANDLED),
             ("GET /api/v2/me", NOT_FOUND),
             ("GET /", NOT_FOUND),
             ("GET /reader", NOT_FOUND),
@@ -153,13 +153,13 @@ fn a_base_path_moves_the_routes_below_it() {
         &Tree::new("/a/b"),
         &[
             ("GET /a/b/", REDIRECT),
-            ("GET /a/b/api/v2/me", KOTLIN),
+            ("GET /a/b/api/v2/me", HANDLED),
             ("GET /a/api/v2/me", NOT_FOUND),
         ],
     );
 }
 
-/// Every operation in the contract is a route in Kotlin's tree, so none is ever answered as a miss.
+/// Every operation in the contract is a route in the tree, so none is ever answered as a miss.
 #[test]
 fn every_contract_operation_is_found() {
     let tree = Tree::new("");
@@ -176,21 +176,21 @@ fn every_contract_operation_is_found() {
                 operation.method.key().to_ascii_uppercase(),
                 concrete(item.path)
             );
-            assert_eq!(resolve(&tree, &request, &[]), KOTLIN, "{request}");
+            assert_eq!(resolve(&tree, &request, &[]), HANDLED, "{request}");
         }
     }
     let both = [("connection", "Upgrade"), ("upgrade", "websocket")];
     for socket in wordperch_api::operations::websockets() {
         assert_eq!(
             resolve(&tree, &format!("GET {}", concrete(socket.path)), &both),
-            KOTLIN,
+            HANDLED,
             "{}",
             socket.path
         );
     }
 }
 
-/// Ktor routes `/api/v2//me`, `//api/v2/me` and `/api/v2/m%65` as `/api/v2/me` (recorded from Kotlin, M10 slice S8c);
+/// Routing reads `/api/v2//me`, `//api/v2/me` and `/api/v2/m%65` as `/api/v2/me`;
 /// a decoded `/` or `%` stays escaped, so a route's parameter reads back the same.
 #[test]
 fn plain_paths_are_what_routing_reads() {

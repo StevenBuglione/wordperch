@@ -1,9 +1,9 @@
-//! OPDS for other reading apps (Kotlin `opds/Opds.kt`, #129): Atom feeds of one reader's library under
+//! OPDS for other reading apps (#129): Atom feeds of one reader's library under
 //! `{base}/opds/`, signed in with a reading-app password from Settings, and each book's cover and EPUB.
 //!
-//! **The `Authorization` header.** Only the first one is read, as Ktor's `headers[…]` reads it: a reading-app
+//! **The `Authorization` header.** Only the first one is read: a reading-app
 //! password in a `Basic` value. Anything else (none, another scheme, a `Bearer` value that isn't a script's key, a
-//! value that isn't ASCII) gets the 401 that asks for one, as Kotlin's `app()` answered it. A script's key was refused
+//! value that isn't ASCII) gets the 401 that asks for one. A script's key was refused
 //! before (the API-key check runs on every path, and no key's scope lists OPDS). The password is checked as
 //! `ReadingApps.authenticate` checks it: the login of an unrevoked password whose reader is active in this library,
 //! the secret's SHA-256 compared in constant time (an unknown login spends the same work), and its last use noted at
@@ -16,8 +16,8 @@
 //! their own screens: their shelves (and any page a `live.` cursor continues), series, writers and searches.
 //!
 //! **Borrowed books and search.** A book the reader borrowed is read through the lender's access (`super::book`).
-//! Search lists only the matching books (`SearchResults.books`): the series, writers, spelling and people Kotlin
-//! works out beside them are never shown in a feed, so Rust doesn't read them.
+//! Search lists only the matching books (`SearchResults.books`): the series, writers, spelling and people a search
+//! works out beside them are never shown in a feed, so they aren't read.
 
 use std::sync::Arc;
 
@@ -62,7 +62,7 @@ pub(super) enum Route {
     File(String),
 }
 
-/// `local` is the path after the base path; `None` for anything Kotlin's routing doesn't match here.
+/// `local` is the path after the base path; `None` for anything the OPDS routes don't match.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     if method != Method::GET {
         return None;
@@ -505,34 +505,34 @@ mod tests {
     use super::*;
 
     #[test]
-    fn routes_match_kotlins() {
+    fn routes_match_the_opds_paths() {
         let get = |path: &str| route(&Method::GET, path).map(|r| format!("{r:?}"));
         assert_eq!(get("/opds").as_deref(), Some("Redirect"));
         assert_eq!(get("/opds/").as_deref(), Some("Root"));
         assert_eq!(get("/opds/series/a%20b").as_deref(), Some("SeriesBooks(\"a b\")"));
         assert_eq!(get("/opds/books/x/file").as_deref(), Some("File(\"x\")"));
-        for kotlins in [
+        for other in [
             "/opdsx",
             "/opds/reading/",
             "/opds/series/",
             "/opds/books/x/y",
             "/opds/books/%FF/cover",
         ] {
-            assert!(get(kotlins).is_none(), "{kotlins}");
+            assert!(get(other).is_none(), "{other}");
         }
         assert!(route(&Method::HEAD, "/opds/").is_none());
     }
 
-    /// The download's `Content-Disposition`, as Kotlin wrote it for each title in the OPDS vectors.
+    /// The download's `Content-Disposition` for each title in the OPDS vectors.
     #[test]
-    fn downloads_are_named_as_kotlin_names_them() {
+    fn downloads_are_named_as_the_vectors_name_them() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/opds/vectors.json");
         let vectors: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         for case in vectors["fileNames"].as_array().unwrap() {
             let name = wordperch_opds::file_name(case["title"].as_str().unwrap());
             let written = super::super::export::disposition(&name).unwrap();
             let expected = case["contentDisposition"].as_str().unwrap();
-            // Netty writes a header's characters as Latin-1 bytes.
+            // A header's characters go out as Latin-1 bytes.
             let bytes: Vec<u8> = expected
                 .chars()
                 .map(|c| u8::try_from(u32::from(c)).unwrap_or(b'?'))

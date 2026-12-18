@@ -1,5 +1,5 @@
-//! Kotlin's `requiredPermission`: the permission a request needs beyond being signed in, by method and path below the
-//! base path. Its routes check these themselves in Rust (`edition::permitted`); a path no route takes is checked here.
+//! The permission a request needs beyond being signed in, by method and path below the
+//! base path. Its routes check these themselves (`edition::permitted`); a path no route takes is checked here.
 
 use std::sync::LazyLock;
 
@@ -27,7 +27,7 @@ static PATTERNS: LazyLock<Patterns> = LazyLock::new(|| {
     Patterns {
         enrichments: anchored("/api/v2/editions/[^/]+/enrichments(/.*)?"),
         book_intelligence: anchored("/api/v2/me/books/[^/]+/intelligence"),
-        // The voice bookmarks and the study prompt were retired (M10 slice S5h), from Kotlin's patterns too.
+        // The voice bookmarks and the study prompt are retired and need nothing here.
         book_ai: anchored("/api/v2/(display/)?books/[^/]+/(ask|study|read-to-place|xray/person)"),
         study_ai: anchored("/api/v2/editions/[^/]+/(study-notes|study-jobs)(/.*)?"),
         publication_export: anchored("/api/v2/editions/[^/]+/publication/export"),
@@ -94,7 +94,7 @@ mod tests {
     }
 
     #[test]
-    fn paths_need_what_kotlin_says() {
+    fn paths_need_their_permissions() {
         let cases = [
             (Method::POST, "/api/v2/me/import", Some("upload")),
             (Method::POST, "/api/v2/metadata/exports", None),

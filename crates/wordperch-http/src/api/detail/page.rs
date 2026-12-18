@@ -1,6 +1,5 @@
-//! A book's page (Kotlin `Library.bookDetail` with `loadBookDetail`, `cinemaBook` and `aboutOf` from
-//! `display/DisplayCinema.kt`): the book with where the reader is in it, its sections, enrichments and notes, what the
-//! library says about it and the series it is part of. A book nobody prepared yet is prepared first, as a nicety.
+//! A book's page: the book with where the reader is in it, its sections, enrichments and notes, what the library says
+//! about it and the series it is part of. A book nobody prepared yet is prepared first, as a nicety.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -526,7 +525,7 @@ fn sections(
     let mut chapter = 0;
     let mut out = Vec::new();
     for (index, section) in states::section_words(db, edition)?.into_iter().enumerate() {
-        #[expect(clippy::cast_possible_truncation, reason = "Kotlin's Long.toInt")]
+        #[expect(clippy::cast_possible_truncation, reason = "a count's low 32 bits, wrapping")]
         let (length, words) = (section.length as i32, section.words as i32);
         let number = (i64::from(length) >= states::CHAPTER_MIN_CHARS).then(|| {
             chapter += 1;

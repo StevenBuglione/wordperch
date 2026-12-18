@@ -1,19 +1,17 @@
-//! Whether this server serves the library readers sign in to: Kotlin's `LibrarySetup.active != null`, decided by
-//! Rust's own rule (M10 slice 4).
+//! Whether this server serves the library readers sign in to (M10 slice 4).
 //!
-//! Kotlin opens the first library at start (`LibrarySetup.load`), when the owner connects one (`configure`), when a
-//! replacement is activated (`replace`) and when the libraries are reloaded (`reload`). Each time it needs the same
-//! things, and serves the library once they all hold:
+//! The library may start being served at start, when the owner connects one, when a replacement is activated and
+//! when the libraries are reloaded. Each time it needs the same things, and is served once they all hold:
 //!
-//! - a first library in the database, or else `WORDPERCH_KAVITA_URL`, which `load` makes the first library;
-//! - its address passing `Kavita.parse` (HTTP only with `WORDPERCH_ALLOW_PRIVATE_HTTP=true`);
+//! - a first library in the database, or else `WORDPERCH_KAVITA_URL`, which becomes the first library;
+//! - its address passing `source::origin` (HTTP only with `WORDPERCH_ALLOW_PRIVATE_HTTP=true`);
 //! - the installation key loading from `WORDPERCH_KEY_FILE`;
 //! - for HTTPS, the CA bundle in `WORDPERCH_KAVITA_CA_FILE` loading, when one is set.
 //!
-//! Kotlin never stops serving a library once it does (`active` is only ever replaced), so a yes is kept for the life
-//! of the process. A no is asked again each time, which also covers the moments Kotlin opens the library later: the
-//! owner's setup, a replacement and a reload all leave these conditions holding. The one difference: a key file or
-//! CA bundle fixed while the server runs is used at once, where Kotlin waits for its next start or reload.
+//! The server never stops serving a library once it does (a served library is only ever replaced), so a yes is kept
+//! for the life of the process. A no is asked again each time, which also covers the moments the library is opened
+//! later: the owner's setup, a replacement and a reload all leave these conditions holding. A key file or CA bundle
+//! fixed while the server runs is used at once.
 
 use std::sync::atomic::Ordering;
 
@@ -23,15 +21,15 @@ use wordperch_library::source;
 use super::Api;
 use super::account::Stop;
 
-/// Kotlin's reply when a route needs the library and none is served: 503 `reader_unavailable`. A served library has
+/// The reply when a route needs the library and none is served: 503 `reader_unavailable`. A served library has
 /// the installation key and its Kavita client, so a route that finds either missing answers this.
 pub(super) fn unavailable() -> Stop {
     Stop::Fail(Error::Failure("reader_unavailable"))
 }
 
 impl Api {
-    /// Whether this server serves the library readers sign in to (Kotlin `setup.active != null`), by the rule above.
-    /// Made the first library from `WORDPERCH_KAVITA_URL` when there is none, as Kotlin's start does.
+    /// Whether this server serves the library readers sign in to, by the rule above. Makes the first library from
+    /// `WORDPERCH_KAVITA_URL` when there is none.
     pub(crate) async fn serves_library(&self) -> bool {
         if self.served.load(Ordering::Acquire) {
             return true;
@@ -43,7 +41,7 @@ impl Api {
         served
     }
 
-    /// `LibrarySetup.load`'s checks, in its order, and its write of the first library when every check holds.
+    /// The checks above, in their order, and the write of the first library when every check holds.
     async fn opens_library(&self) -> bool {
         let Ok(store) = self.store() else { return false };
         let read = store.clone();
@@ -138,7 +136,7 @@ pub(super) mod tests {
         query.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
     }
 
-    /// Kotlin's `load`: `WORDPERCH_KAVITA_URL` becomes the first library only once the key loads, and a served library
+    /// `WORDPERCH_KAVITA_URL` becomes the first library only once the key loads, and a served library
     /// stays served.
     #[tokio::test]
     async fn the_environments_library_is_served_once_the_key_loads() {
@@ -153,14 +151,14 @@ pub(super) mod tests {
         assert!(api.serves_library().await);
         assert_eq!(sources(&db), ["https://kavita.test"]);
         std::fs::remove_file(dir.path().join("key")).unwrap();
-        assert!(api.serves_library().await, "Kotlin never stops serving a library");
+        assert!(api.serves_library().await, "a served library stays served");
         assert_eq!(sources(&db).len(), 1);
     }
 
-    /// A stored address Kotlin's `Kavita.parse` refuses (HTTP without `WORDPERCH_ALLOW_PRIVATE_HTTP`) serves nothing,
+    /// A stored address `source::origin` refuses (HTTP without `WORDPERCH_ALLOW_PRIVATE_HTTP`) serves nothing,
     /// whatever the environment names.
     #[tokio::test]
-    async fn a_stored_address_kotlin_refuses_serves_nothing() {
+    async fn a_stored_address_the_parser_refuses_serves_nothing() {
         let dir = tempfile::tempdir().unwrap();
         let db = migrated(dir.path());
         db.execute_batch(
@@ -172,7 +170,7 @@ pub(super) mod tests {
         assert_eq!(sources(&db), ["http://kavita.test"]);
     }
 
-    /// The library's start-up writes (`library_start`) run only when Kotlin would build the `Library`: with the key,
+    /// The library's start-up writes (`library_start`) run only when the library can be served: with the key,
     /// a legacy Kavita key moves into the vault and the first library's ISBNs are filled; without it nothing changes.
     #[test]
     fn the_start_up_writes_wait_for_a_served_library() {
@@ -217,7 +215,7 @@ pub(super) mod tests {
         )
         .unwrap();
         super::super::library_start::before_serving(&keyless.config);
-        assert_eq!(state(&db), (None, 0), "no key: Kotlin builds no Library");
+        assert_eq!(state(&db), (None, 0), "no key: the library is not served");
         keyset.write_new(&key_file).unwrap();
         super::super::library_start::before_serving(&api(dir.path(), true, None).config);
         assert_eq!(state(&db), (Some("9780306406157".to_owned()), 1));

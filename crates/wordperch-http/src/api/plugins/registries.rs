@@ -1,8 +1,8 @@
-//! The owner's signed plugin registries (#95) and readers' choices of registry plugins (Kotlin
-//! `route("/api/v2/admin/plugin-registries")` and `route("/api/v2/me/plugins")`), over slice 3's
+//! The owner's signed plugin registries (#95) and readers' choices of registry plugins
+//! (`/api/v2/admin/plugin-registries` and `/api/v2/me/plugins`), over slice 3's
 //! [`Registries`](wordperch_plugins::registry::Registries).
 //!
-//! Every refusal is Kotlin's `RegistryFailure`: its status with `{"code","detail"}`, private.
+//! Every refusal is a registry failure: its status with `{"code","detail"}`, private.
 
 use std::sync::Arc;
 
@@ -21,7 +21,7 @@ use crate::api::Api;
 use crate::api::account::{Call, Stop};
 use crate::api::support::{cookie, error, failure, private, private_json};
 
-/// A registry refusal as Kotlin's `registry { }` answers it; the database as `StatusPages` does.
+/// A registry refusal as the registry routes answer it; a database failure as every route answers one.
 pub(super) fn refused(error: registry::Error) -> Stop {
     match error {
         registry::Error::Refused(Failure { code, status, detail }) => Stop::Reply(private_json(
@@ -88,7 +88,7 @@ pub(super) async fn install(api: &Arc<Api>, plugins: &Plugins, call: &mut Call, 
     Ok(answer(StatusCode::CREATED, &installed))
 }
 
-/// Kotlin's `signedInReader`: the reader's own session or a reader's key in their cookie (not a TV's, not the
+/// The signed-in reader: the reader's own session or a reader's key in their cookie (not a TV's, not the
 /// owner's), else 401 `sign_in_required`.
 async fn signed_in_reader(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);

@@ -1,17 +1,16 @@
-//! A reader's data taken away or put back (M10 S5e; Kotlin `library/AccountRoutes.kt`, `Library.forgetBook`,
-//! `deleteProfile` and `importArchive`): `DELETE /me/books/{id}` forgets one book's private reading data,
+//! A reader's data taken away or put back: `DELETE /me/books/{id}` forgets one book's private reading data,
 //! `DELETE /me` deletes the reader's WordPerch profile and signs them out everywhere, and `POST /me/import` puts back
 //! an export's `wordperch.json`.
 //!
-//! Both deletes end the study work kept in memory first, as Kotlin's `clearStudyMemory` did: the tickets and drafts,
-//! with the unfinished `ai_operation` rows of the tickets that ended. Then the rows go in one transaction, once the
-//! reader is still signed in the same way. Nothing else of the reader's is held in memory: their AI tasks,
-//! conversations, voice sessions and plugin instances write through rows Kotlin's deletes took away too, as before.
+//! Both deletes end the study work kept in memory first: the tickets and drafts, with the unfinished `ai_operation`
+//! rows of the tickets that ended. Then the rows go in one transaction, once the reader is still signed in the same
+//! way. Nothing else of the reader's is held in memory: their AI tasks,
+//! conversations, voice sessions and plugin instances write through rows the deletes take away too.
 //!
 //! An import reads the upload's text, asks the library which of the archive's books the reader may open, prepares the
-//! ones with places that have no reading copy yet, and writes everything in one transaction. The upload is read as
-//! Kotlin reads it (`restore::unpack` and `parse`): a ZIP Java's reader throws on gets Kotlin's 500 with the
-//! exception's message, and JSON kotlinx refuses `invalid_archive`, before anything is written. A book another reader
+//! ones with places that have no reading copy yet, and writes everything in one transaction. The upload is read by
+//! `restore::unpack` and `parse`: a broken ZIP gets a plain-text 500 with the message Java's `ZipInputStream` gives
+//! for it, and JSON the lenient reader refuses `invalid_archive`, before anything is written. A book another reader
 //! lent this one counts as one they may open, as `withBook` has it.
 
 use std::collections::{HashMap, HashSet};
@@ -156,7 +155,7 @@ async fn import(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
         Unpacked::Missing => return Err(Stop::Fail(Error::Failure("invalid_archive"))),
         Unpacked::Thrown(Some(message)) => return Err(Stop::Fail(Error::Unhandled(message))),
         Unpacked::Thrown(None) => {
-            // An exception without a message: Ktor's 500 has no body at all.
+            // An exception without a message: the bare 500, with no body at all.
             let mut reply = StatusCode::INTERNAL_SERVER_ERROR.into_response();
             super::support::private(reply.headers_mut());
             return Err(Stop::Reply(reply));

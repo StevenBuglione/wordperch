@@ -1,4 +1,4 @@
-//! The library provider contract kit (#269, Kotlin `plugins/testing/library-contract`): the synthetic library every
+//! The library provider contract kit (#269): the synthetic library every
 //! provider is tested against ([`data`]), the 19 checks every provider passes ([`contract`], run with
 //! [`crate::library_contract!`]), and what serves the library to a provider under test: a stand-in Kavita on loopback
 //! ([`FakeKavita`]), the library service a WebAssembly provider asks ([`ContractUpstream`]) and a provider that holds

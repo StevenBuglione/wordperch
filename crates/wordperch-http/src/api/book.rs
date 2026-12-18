@@ -1,5 +1,4 @@
-//! A reader's access to one book, the check every per-book route makes first (Kotlin `Library.withCheckedEdition`,
-//! `withReadableBook`, `withBook`, `ownBook` and `ownCopy`, the "KB pipeline").
+//! A reader's access to one book, the check every per-book route makes first (the "KB pipeline").
 //!
 //! For an edition: the edition's book, then the reader's loans (past-due ones end), the book's copy in the active
 //! library and its catalogue row, then Kavita: the reader's account and libraries together with the copy's series
@@ -9,17 +8,16 @@
 //! the last 30 days stays readable ([`offline_title`]). The route's own work then runs in one transaction once the
 //! reader is still signed in the same way ([`in_edition`]).
 //!
-//! Without an edition, [`with_book`] is Kotlin's plain `withBook`: the reader may open the book through the active
-//! library, with no download check, no offline confirmation and no reading on while Kavita is down. [`book_cover`] is
-//! the same check with the cover as its action, asked of Kavita before the closing `stillCurrent`.
+//! Without an edition, [`with_book`] is the plain check: the reader may open the book through the active library, with
+//! no download check, no offline confirmation and no reading on while Kavita is down. [`book_cover`] is the same check
+//! with the cover as its action, asked of Kavita before the closing check that the session is still current.
 //!
 //! Every path reads a book another reader lent this one through the lender's access (`withLoan`, #100, M10 slice 4):
 //! the borrower's age limit applies, then the lender's own access to the book; a lender who can no longer open or
 //! download it ends the loan, and the closing checks are the lender's, then the borrower's ([`book_copy`],
 //! [`closed`]); routes whose action asks Kavita more take [`book_copy`] and close with [`closed`] themselves (M10 S8b).
-//! [`opens_own`] is `opensOwn`, which lending asks of both readers. Kotlin's `ownBook` also tries the copies in other
-//! libraries (#187), but its build opens none (`LibraryWiring.shared` is `NONE`), so only the active library's copy is
-//! read here.
+//! [`opens_own`] is the check lending asks of both readers. Copies in other libraries (#187) aren't served, so only the
+//! active library's copy is read here.
 
 use std::sync::Arc;
 
@@ -59,7 +57,7 @@ pub(super) fn hidden() -> Stop {
     refused("book_not_found")
 }
 
-/// Kotlin's `withCheckedEdition` up to its action: whether the reader of `reader` may read `edition`'s book now, or
+/// The edition check up to its action: whether the reader of `reader` may read `edition`'s book now, or
 /// may still while Kavita is down. With `live`, Kavita's own reader's place in the book is read in the same check.
 pub(super) async fn checked_edition(
     api: &Arc<Api>,
@@ -84,7 +82,7 @@ pub(super) async fn checked_edition(
     }
 }
 
-/// Kotlin's `withEdition` action: `block` on one transaction, once the reader is still signed in the same way.
+/// The edition check's action: `block` on one transaction, once the reader is still signed in the same way.
 pub(super) async fn in_edition<T: Send + 'static>(
     api: &Arc<Api>,
     reader: &Reader,
@@ -109,7 +107,7 @@ pub(super) async fn in_edition<T: Send + 'static>(
         .await?)
 }
 
-/// Kotlin's `withBook` with no action: the reader may open the book, their own or one lent to them.
+/// The book check with no action: the reader may open the book, their own or one lent to them.
 pub(super) async fn with_book(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(), Stop> {
     any_copy(api, reader, book).await.map(|_| ())
 }
@@ -126,7 +124,7 @@ pub(super) async fn series_name(api: &Arc<Api>, reader: &Reader, book: &str) -> 
     any_copy(api, reader, book).await.map(|own| own.series.name)
 }
 
-/// Kotlin's `withBook` up to an action that asks nothing more of the library, with its closing checks.
+/// The book check up to an action that asks nothing more of the library, with its closing checks.
 pub(super) async fn any_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Own, Stop> {
     let (own, loan) = book_copy(api, reader, book).await?;
     closed(api, reader, loan.as_ref(), Ok(own)).await
@@ -246,10 +244,10 @@ impl Own {
 /// A series' books in reading order, asked for alongside the reader's account when the caller will need them.
 pub(super) type Order = Option<Result<Vec<String>, Failure>>;
 
-/// Kotlin's `withBook` with the cover as its action (`cover`, `displayCover`): the book's own cover when it is one of
-/// several in its series, else the series' cover, asked once the reader may open the book (a lent one with the
-/// lender's account). Kavita refusing the
-/// reader's key signs them out; a cover Kavita doesn't have hides the book, as `ownCopy` takes `upstream_not_found`.
+/// The book check with the cover as its action (the reader's and the TV's): the book's own cover when it is one of
+/// several in its series, else the series' cover, asked once the reader may open the book (a lent one with the lender's
+/// account). Kavita refusing the reader's key signs them out; a cover Kavita doesn't have hides the book, as `ownCopy`
+/// takes `upstream_not_found`.
 pub(super) async fn book_cover(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<wordperch_kavita::Cover, Stop> {
     let (
         Own {
@@ -362,7 +360,7 @@ async fn live_place(api: &Arc<Api>, upstream: &Upstream, connection: &str, book:
 }
 
 /// `rememberAccess`: the library confirmed the reader may read `work`; written at most every ten minutes per reader
-/// and book by this process, as Kotlin's own memory did (S9).
+/// and book by this process, remembered in its memory (S9).
 pub(super) async fn remember(api: &Arc<Api>, principal: &str, work: &str, title: &str) -> Result<(), Stop> {
     let now = now();
     let key = format!("{principal}\n{work}");

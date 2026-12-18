@@ -1,7 +1,6 @@
-//! A reader's library before their first catalogue sync finishes (Kotlin `liveShelf`, `kavitaShelf`, and the live
-//! halves of `authorsFor`, `seriesFor` and `searchFor`): Kavita's own lists, newest first, with what Kavita can
-//! filter. A page that continues one carries a `live.` cursor, so the list stays on Kavita's pages even once the
-//! sync finishes. A series listed here gets its WordPerch ID now, as Kotlin gives it one.
+//! A reader's library before their first catalogue sync finishes: Kavita's own lists, newest first, with what Kavita
+//! can filter. A page that continues one carries a `live.` cursor, so the list stays on Kavita's pages even once the
+//! sync finishes. A series listed here gets its WordPerch ID now.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -178,7 +177,7 @@ struct Listed {
     total: Option<i32>,
 }
 
-/// The page Kotlin asks Kavita for, or the library contract's code for what went wrong.
+/// The page asked of Kavita, or the library contract's code for what went wrong.
 async fn listed(upstream: &Upstream, ask: &Ask, page: i64, size: u32) -> Result<Listed, &'static str> {
     let theirs = |row: &SeriesRef| upstream.libraries.iter().any(|(id, _)| *id == row.section);
     if upstream.libraries.is_empty() {

@@ -1,10 +1,9 @@
-//! Talk on a reader's own device (#170, M8 slice 8, Kotlin `providers/VoiceRoutes.kt`): `GET /api/v2/me/voice` says
-//! whether this reader may talk and why not, and `/api/v2/me/voice/live` is the session itself, a WebSocket from a
-//! trusted origin, with the operator's ChatGPT voice through Codex App Server in the sandbox.
+//! Talk on a reader's own device (#170, M8 slice 8): `GET /api/v2/me/voice` says whether this reader may talk and why
+//! not, and `/api/v2/me/voice/live` is the session itself, a WebSocket from a trusted origin, with the operator's
+//! ChatGPT voice through Codex App Server in the sandbox.
 //!
-//! Every session is answered here (S9): a lent book opens through the lender's access, and a case Kotlin's handler
-//! threw on (an `offset` that is an object or a list, the library failing, a passage outside its text) drops the
-//! connection without a close, as Kotlin's did.
+//! A lent book opens through the lender's access. A session that can't be opened (an `offset` that is an object or a
+//! list, the library failing, a passage outside its text) drops the connection without a close.
 
 mod socket;
 
@@ -92,9 +91,9 @@ struct Connection {
     served: bool,
 }
 
-/// The upgrade. A reader's script key in the cookie acts as its reader. Routing let only a request with Ktor's upgrade
+/// The upgrade. A reader's script key in the cookie acts as its reader. Routing lets only a request with upgrade
 /// headers here; one without the rest of a WebSocket handshake (`Sec-WebSocket-Key`, version 13), which no client
-/// leaves out, gets axum's refusal where Ktor would have upgraded anyway.
+/// leaves out, gets axum's refusal.
 async fn live(api: &Arc<Api>, mut call: Call) -> Response {
     let token = cookie(&call.parts.headers, READER_COOKIE).map(str::to_owned);
     let served = api.serves_library().await;
@@ -141,7 +140,7 @@ async fn session(api: &Arc<Api>, connection: Connection, socket: &mut Socket) {
     let open = match voice::opening(text) {
         Opening::Open(open) => open,
         Opening::Denied(code, words) => return deny(socket, code, words).await,
-        // Kotlin's handler threw: the connection goes without a close.
+        // An opening that can't be read: the connection goes without a close.
         Opening::Dropped => return,
     };
     let (title, passage) = match fence(api, token, &open).await {
@@ -210,10 +209,10 @@ async fn admitted(
 
 /// Why the fence turned a passage away.
 enum Fence {
-    /// Kotlin's `ReaderFailure`, which the session is denied with.
+    /// A reader's failure, which the session is denied with.
     Denied(&'static str),
-    /// What Kotlin's `voicePassage` threw other than a `ReaderFailure` (the library failing, the server's own
-    /// failure): its handler ended without a close.
+    /// Any other failure finding the passage (the library failing, the server's own failure): the session ends
+    /// without a close.
     Thrown,
 }
 

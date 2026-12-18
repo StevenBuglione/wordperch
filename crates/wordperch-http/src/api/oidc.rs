@@ -1,6 +1,6 @@
-//! Signing in through the owner's identity provider (Kotlin `auth/SignInRoutes.kt`): the browser's round trip
+//! Signing in through the owner's identity provider: the browser's round trip
 //! (`GET /api/v2/auth/oidc/start` and `/callback`), the provider's back-channel logout, and the one-minute round
-//! that asks the provider whether each sign-in still stands (Kotlin `ProviderSessions.round`).
+//! that asks the provider whether each sign-in still stands.
 //!
 //! The round runs in this process only: a rotated refresh token spent twice reads as the provider refusing it, which
 //! would sign people out.
@@ -28,7 +28,7 @@ fn binding_path(api: &Api) -> String {
     format!("{}/api/v2/auth/oidc", api.base)
 }
 
-/// Ends a browser sign-in on the reader app with a short result code, never a token (Kotlin's `finish`).
+/// Ends a browser sign-in on the reader app with a short result code, never a token.
 fn finish(api: &Api, result: &str, cookies: &[HeaderValue]) -> Response {
     let mut reply = StatusCode::FOUND.into_response();
     let headers = reply.headers_mut();
@@ -42,7 +42,7 @@ fn finish(api: &Api, result: &str, cookies: &[HeaderValue]) -> Response {
     reply
 }
 
-/// A failure answered after the callback cleared the binding cookie: Kotlin's appended cookie stays on it.
+/// A failure answered after the callback cleared the binding cookie: the clearing cookie stays on it.
 fn failure_with(e: &Error, cookies: &[HeaderValue]) -> Response {
     let mut reply = failure(e);
     for cookie in cookies {
@@ -51,7 +51,7 @@ fn failure_with(e: &Error, cookies: &[HeaderValue]) -> Response {
     reply
 }
 
-/// The reader the cookie signs in, who is linking an account, or their refusal as Kotlin answers it.
+/// The reader the cookie signs in, who is linking an account, or the refusal.
 async fn linking_reader(api: &Arc<Api>, headers: &HeaderMap) -> Result<String, Response> {
     if !api.serves_library().await {
         return Err(finish(api, "sign_in_required", &[]));
@@ -156,7 +156,7 @@ pub(super) async fn start(api: &Arc<Api>, request: Request) -> Response {
 }
 
 /// `GET /api/v2/auth/oidc/callback`: where the provider returns the browser.
-#[expect(clippy::too_many_lines, reason = "Kotlin's callback, step for step")]
+#[expect(clippy::too_many_lines, reason = "the callback's steps in order, in one place")]
 pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Response {
     let key = api.installation_key().await;
     let client = match api.provider(key.clone()).await {
@@ -339,7 +339,7 @@ pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Response {
     finish(api, result, &cookies)
 }
 
-/// Ktor's `contentType().match(FormUrlEncoded)`: the type and subtype, parameters ignored.
+/// Whether the body is `application/x-www-form-urlencoded`: the type and subtype, parameters ignored.
 fn is_form(request: &Request) -> bool {
     request
         .headers()
@@ -349,7 +349,7 @@ fn is_form(request: &Request) -> bool {
         .is_some_and(|t| t.trim().eq_ignore_ascii_case("application/x-www-form-urlencoded"))
 }
 
-/// Ktor's `decodeURLQueryComponent`: `+` is a space, and a `%` must start two hex digits.
+/// A form component decoded: `+` is a space, and a `%` must start two hex digits.
 fn decode_component(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -369,7 +369,7 @@ fn decode_component(text: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&out).into_owned())
 }
 
-/// The one `logout_token` in a form body (Ktor's `parseQueryString(...).getAll(...)?.singleOrNull()`).
+/// The one `logout_token` in a form body: none when it is missing or given more than once.
 fn logout_token(body: &[u8]) -> Option<String> {
     let text = std::str::from_utf8(body).ok()?;
     let mut found = Vec::new();
@@ -382,7 +382,7 @@ fn logout_token(body: &[u8]) -> Option<String> {
     (found.len() == 1).then(|| found.remove(0))
 }
 
-/// Kotlin set `Cache-Control: no-store` before anything else, so its error replies carry it twice.
+/// `Cache-Control: no-store` is set before anything else, so the error replies carry it twice.
 fn logout_error(status: StatusCode, code: &str) -> Response {
     let mut reply = error(status, code);
     reply
@@ -454,7 +454,7 @@ pub(crate) fn spawn_rounds(api: &Arc<Api>) {
     });
 }
 
-/// One round (Kotlin's `ProviderSessions.round`): ends sign-ins the provider hasn't confirmed in time, then asks the
+/// One round: ends sign-ins the provider hasn't confirmed in time, then asks the
 /// provider about up to 50 that are due a check.
 async fn round(api: &Arc<Api>) -> wordperch_accounts::Result<()> {
     let key = api.installation_key().await;

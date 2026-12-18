@@ -1,5 +1,5 @@
-//! A TV opens a book (Kotlin `Library.openDisplayBook`): the book prepared for the reader behind the TV, then the
-//! section to start in with its text, at the place saved most recently here or in Kavita's own reader.
+//! A TV opens a book: the book prepared for the reader behind the TV, then the section to start in with its text, at
+//! the place saved most recently here or in Kavita's own reader.
 
 use std::sync::Arc;
 
@@ -78,7 +78,8 @@ async fn live(api: &Arc<Api>, reader: &Reader, book: &str) -> Option<ProgressLoc
     })
 }
 
-/// The first creator in an edition's metadata, as Kotlin reads a `JsonPrimitive`'s content.
+/// The first creator in an edition's metadata, as a JSON primitive's content: a string as it is, any other primitive
+/// as JSON writes it.
 fn creator(fields: &str) -> Option<String> {
     let value: serde_json::Value = serde_json::from_str(fields).ok()?;
     match value.get("creators")?.as_array()?.first()? {

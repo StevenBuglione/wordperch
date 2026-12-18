@@ -1,4 +1,4 @@
-//! What every library provider must do (Kotlin `LibraryProviderContract`, 19 checks), against the contract's library.
+//! What every library provider must do (19 checks), against the contract's library.
 //! A provider's test runs them all with [`crate::library_contract!`], given a [`Subject`] serving that library directly
 //! or through a stand-in of its upstream. Optional operations are checked when the provider declares their capability,
 //! and must fail with `upstream_unsupported` when it doesn't.

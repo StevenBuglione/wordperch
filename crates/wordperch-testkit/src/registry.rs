@@ -1,10 +1,10 @@
 //! A stand-in plugin registry on loopback HTTP (#269), for the plugin host's registry tests and the server's routes.
 //!
-//! It serves an index in the `wordperch-registry-1` format at `/index.json` and each package at `/packages/<n>`, as
-//! the Kotlin `PluginRegistryTest`'s stand-in does. Its ed25519 key is made fresh for each stand-in and never written
-//! anywhere; [`Registry::public_key`] is what an owner would paste. Each [`Entry`] can be made to fail one way: signed
-//! by another key, a flipped signature, no signature, tampered bytes, a redirect, or a missing package. The index itself
-//! can be replaced with any bytes for the index refusals. Only code under test reaches it: it listens on 127.0.0.1, and
+//! It serves an index in the `wordperch-registry-1` format at `/index.json` and each package at `/packages/<n>`. Its
+//! ed25519 key is made fresh for each stand-in and never written anywhere; [`Registry::public_key`] is what an owner
+//! would paste. Each [`Entry`] can be made to fail one way: signed by another key, a flipped signature, no signature,
+//! tampered bytes, a redirect, or a missing package. The index itself can be replaced with any bytes for the index
+//! refusals. Only code under test reaches it: it listens on 127.0.0.1, and
 //! the plugin host must be told to allow loopback HTTP, which only a test can do.
 //!
 //! ```no_run
@@ -22,7 +22,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-/// The signed message's prefix, `PluginSignatures.DOMAIN` in Kotlin.
+/// The signed message's prefix, which every plugin signature covers.
 pub const DOMAIN: &str = "wordperch-plugin-package-v1:";
 
 /// How an entry's signature is made.
@@ -432,7 +432,7 @@ mod tests {
         assert_eq!(base64(b"f"), "Zg==");
         assert_eq!(base64(b"fo"), "Zm8=");
         assert_eq!(base64(b"foobar"), "Zm9vYmFy");
-        // RFC 8032's first test key, whose id Kotlin wrote in tests/fixtures/crypto/plugin-signatures.json.
+        // RFC 8032's first test key, whose id tests/fixtures/crypto/plugin-signatures.json records.
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../tests/fixtures/crypto/plugin-signatures.json"

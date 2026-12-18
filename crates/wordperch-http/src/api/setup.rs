@@ -1,4 +1,4 @@
-//! Setup status and the owner's claim (Kotlin `install/SetupRoutes.kt`).
+//! Setup status and the owner's claim.
 
 use std::sync::Arc;
 

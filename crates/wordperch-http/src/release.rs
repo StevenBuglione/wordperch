@@ -1,5 +1,5 @@
-//! What this server runs (`/api/v2/release`) and Release Please's changelog as a page (`/release-notes`), written
-//! exactly as Kotlin's `release/ReleaseRoutes.kt` writes them.
+//! What this server runs (`/api/v2/release`) and Release Please's changelog as a page (`/release-notes`), each
+//! written byte for byte in a fixed form.
 
 use std::fmt::Write as _;
 use std::sync::LazyLock;
@@ -20,7 +20,7 @@ pub struct Release {
 }
 
 impl Release {
-    /// `{"version":"0.1.0","build":0}`, with Kotlin's key order.
+    /// `{"version":"0.1.0","build":0}`, in that key order.
     pub fn json(&self) -> String {
         serde_json::json!({ "version": self.version, "build": self.build }).to_string()
     }
@@ -131,7 +131,7 @@ pub(crate) fn render(markdown: &str) -> String {
     out
 }
 
-/// Kotlin's `lineSequence()`: lines split at `\r\n`, `\n` or `\r`.
+/// Lines split at `\r\n`, `\n` or `\r`.
 fn lines(text: &str) -> impl Iterator<Item = &str> {
     text.split("\r\n").flat_map(|part| part.split(['\n', '\r']))
 }

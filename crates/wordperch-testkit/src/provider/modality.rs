@@ -1,12 +1,11 @@
-//! What every modality provider passes (#71), ported from Kotlin `ModalityContracts.kt` (13 checks): the seven any
-//! modality passes, whatever it takes in, and two more each for speech ([`Speech`]), transcription ([`Transcription`])
-//! and image description ([`ImageDescriptions`]). Live voice adds its own in [`super::voice`].
+//! What every modality provider passes (#71, 13 checks): the seven any modality passes, whatever it takes in, and two
+//! more each for speech ([`Speech`]), transcription ([`Transcription`]) and image description ([`ImageDescriptions`]).
+//! Live voice adds its own in [`super::voice`].
 //!
-//! The provider interfaces are Kotlin's `Modalities.kt` (`SpeechProvider`, `TranscriptionProvider`,
-//! `ImageDescriptionProvider`), since the server has no such interface of its own: no server provider, Kotlin or Rust,
-//! speaks, transcribes or describes figures, so the kits run on their stand-ins ([`super::standin`]). Requests check what
-//! Kotlin's `init` blocks require when they are made, and refuse with [`Invalid`]. A result's [`Receipt`] is Kotlin's
-//! `Usage`: the server's own `Usage` plus the hosts the request reached.
+//! The provider interfaces ([`SpeechProvider`], [`TranscriptionProvider`], [`ImageDescriptionProvider`]) live here,
+//! since the server has no such interface of its own: no server provider speaks, transcribes or describes figures, so
+//! the kits run on their stand-ins ([`super::standin`]). Requests check what they require when they are made, and
+//! refuse with [`Invalid`]. A result's [`Receipt`] is the server's own `Usage` plus the hosts the request reached.
 
 #![allow(clippy::expect_used, reason = "the checks fail a test by panicking")]
 
@@ -20,19 +19,19 @@ use wordperch_intelligence::providers::task::Citation;
 use super::declaration::{IMAGE_DESCRIPTION, SPEECH, TRANSCRIPTION, modality_io};
 use super::{Accounts, BoxFuture, Declaration, Failure, Modality, ModelInfo, Problem, SecretWatch, Usage};
 
-/// What a request costs and where it went (Kotlin `Usage` with its `destinations`).
+/// What a request costs and where it went.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Receipt {
     pub usage: Usage,
     pub destinations: Vec<String>,
 }
 
-/// A request Kotlin's `init` would refuse.
+/// A request that breaks what its kind requires, refused when it is made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Invalid(pub &'static str);
 
-/// The reader's own choice of a modality on a surface, such as their voice for dictation (Kotlin `ReaderChoice`). Only
-/// such a choice sends audio or an image; text needs none.
+/// The reader's own choice of a modality on a surface, such as their voice for dictation. Only such a choice sends
+/// audio or an image; text needs none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ReaderChoice {
@@ -61,7 +60,7 @@ fn bound(max_cost: Option<i64>) -> Result<(), Invalid> {
     }
 }
 
-/// What every modality provider is (Kotlin `ModalityProvider`).
+/// What every modality provider is.
 pub trait ModalityProvider: Send + Sync {
     fn declaration(&self) -> &Declaration;
     fn accounts(&self) -> Option<&dyn Accounts> {
@@ -87,13 +86,13 @@ pub struct Voice {
     pub languages: Vec<String>,
 }
 
-/// Reads one segment aloud for Listen (#104; Kotlin `SpeechProvider`).
+/// Reads one segment aloud for Listen (#104).
 pub trait SpeechProvider: ModalityProvider {
     fn voices(&self) -> &[Voice];
     fn speak(&self, request: SpeechRequest) -> BoxFuture<'_, Result<SpeechResult, Failure>>;
 }
 
-/// One segment to read (Kotlin `SpeechRequest`).
+/// One segment to read.
 #[derive(Clone, PartialEq)]
 #[non_exhaustive]
 pub struct SpeechRequest {
@@ -145,7 +144,7 @@ impl SpeechRequest {
     }
 }
 
-/// Where one word of a segment is said: its UTF-16 range in the text, as Kotlin indexes it, and its time in the audio.
+/// Where one word of a segment is said: its UTF-16 range in the text, and its time in the audio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WordTiming {
     pub start: usize,
@@ -169,7 +168,7 @@ impl Debug for SpeechResult {
     }
 }
 
-/// Turns the reader's recording into text for dictation (Kotlin `TranscriptionProvider`).
+/// Turns the reader's recording into text for dictation.
 pub trait TranscriptionProvider: ModalityProvider {
     /// The audio types it takes.
     fn media_types(&self) -> &[String];
@@ -230,7 +229,7 @@ impl Debug for TranscriptionResult {
     }
 }
 
-/// Describes a figure the reader chose (#72; Kotlin `ImageDescriptionProvider`).
+/// Describes a figure the reader chose (#72).
 pub trait ImageDescriptionProvider: ModalityProvider {
     fn media_types(&self) -> &[String];
     fn max_image_bytes(&self) -> usize;
@@ -297,7 +296,7 @@ impl Debug for ImageDescription {
     }
 }
 
-/// What every modality subject gives the kit (Kotlin `ModalityContract.Subject`).
+/// What every modality subject gives the kit.
 pub trait Subject: Send + Sync {
     /// How many requests reached the stand-in since the subject opened.
     fn sent(&self) -> usize;
@@ -325,7 +324,7 @@ pub struct Supported {
 /// A request the provider must refuse as unsupported before anything is sent, and what is wrong with it.
 pub type Unsupported<'a> = (&'static str, BoxFuture<'a, Result<(), Failure>>);
 
-/// What one kind of modality provider adds to the shared checks (Kotlin's abstract members of `ModalityContract`).
+/// What one kind of modality provider adds to the shared checks.
 pub trait Kind: Send + Sync + 'static {
     type Subject: ?Sized + Subject;
     /// The modality task this kind of provider declares.
@@ -560,13 +559,13 @@ pub const AUDIO: [&str; 7] = [
     "audio/webm",
 ];
 
-/// A speech subject: a provider and a synthetic segment to read (Kotlin `SpeechContract.Subject`).
+/// A speech subject: a provider and a synthetic segment to read.
 pub trait SpeechSubject: Subject {
     fn provider(&self) -> &dyn SpeechProvider;
     fn text(&self) -> &str;
 }
 
-/// What a speech provider for Listen passes (#104; Kotlin `SpeechContract`).
+/// What a speech provider for Listen passes (#104).
 #[derive(Debug)]
 pub struct Speech;
 
@@ -686,7 +685,7 @@ pub async fn a_segment_comes_back_as_audio_with_its_words_placed(kit: &mut Kit<S
     }
 }
 
-/// A transcription subject: a synthetic recording and the words it says (Kotlin `TranscriptionContract.Subject`).
+/// A transcription subject: a synthetic recording and the words it says.
 pub trait TranscriptionSubject: Subject {
     fn provider(&self) -> &dyn TranscriptionProvider;
     fn audio(&self) -> Vec<u8>;
@@ -694,7 +693,7 @@ pub trait TranscriptionSubject: Subject {
     fn words(&self) -> &str;
 }
 
-/// What a transcription provider for dictation passes (Kotlin `TranscriptionContract`).
+/// What a transcription provider for dictation passes.
 #[derive(Debug)]
 pub struct Transcription;
 
@@ -764,7 +763,7 @@ pub async fn only_the_readers_own_choice_of_voice_sends_audio(kit: &mut Kit<Tran
     assert!(ReaderChoice::new(Modality::Text, "dictation").is_err());
 }
 
-/// An image description subject: a synthetic figure and its approved context (Kotlin `ImageDescriptionContract.Subject`).
+/// An image description subject: a synthetic figure and its approved context.
 pub trait ImageSubject: Subject {
     fn provider(&self) -> &dyn ImageDescriptionProvider;
     fn image(&self) -> Vec<u8>;
@@ -772,7 +771,7 @@ pub trait ImageSubject: Subject {
     fn context(&self) -> Vec<String>;
 }
 
-/// What an image description provider for figures passes (#72; Kotlin `ImageDescriptionContract`).
+/// What an image description provider for figures passes (#72).
 #[derive(Debug)]
 pub struct ImageDescriptions;
 
@@ -896,7 +895,7 @@ macro_rules! modality_contract {
     };
 }
 
-/// Runs the speech kit (Kotlin `SpeechContract`, 9 checks) on subjects `$open` opens.
+/// Runs the speech kit (9 checks) on subjects `$open` opens.
 #[macro_export]
 macro_rules! speech_contract {
     ($open:path) => {
@@ -907,7 +906,7 @@ macro_rules! speech_contract {
     };
 }
 
-/// Runs the transcription kit (Kotlin `TranscriptionContract`, 9 checks) on subjects `$open` opens.
+/// Runs the transcription kit (9 checks) on subjects `$open` opens.
 #[macro_export]
 macro_rules! transcription_contract {
     ($open:path) => {
@@ -918,7 +917,7 @@ macro_rules! transcription_contract {
     };
 }
 
-/// Runs the image description kit (Kotlin `ImageDescriptionContract`, 9 checks) on subjects `$open` opens.
+/// Runs the image description kit (9 checks) on subjects `$open` opens.
 #[macro_export]
 macro_rules! image_description_contract {
     ($open:path) => {
@@ -929,5 +928,5 @@ macro_rules! image_description_contract {
     };
 }
 
-/// The checks of Kotlin's `ModalityContracts.kt`: 7 shared, and 2 each for speech, transcription and figures.
+/// The modality checks: 7 shared, and 2 each for speech, transcription and figures.
 pub const CASES: usize = 13;

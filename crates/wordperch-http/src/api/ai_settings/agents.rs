@@ -1,4 +1,4 @@
-//! Settings → AI agents: a reader's own MCP tokens (Kotlin `library/AgentTokens.kt`'s routes). Reader sessions only.
+//! Settings → AI agents: a reader's own MCP tokens. Reader sessions only.
 //! Making a token or letting one make changes needs the Intelligence permission; revoking one never does.
 
 use std::sync::Arc;

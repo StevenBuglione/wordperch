@@ -1,4 +1,4 @@
-//! `/me`, signing out and the server's capabilities (Kotlin `library/SessionRoutes.kt`).
+//! `/me`, signing out and the server's capabilities.
 
 use std::sync::Arc;
 
@@ -15,7 +15,7 @@ enum Me {
     Reader(reader::Profile),
     Owner(String),
     Nobody,
-    /// The reader cookie didn't sign anyone in. Kotlin had made the reply private before, so the headers repeat.
+    /// The reader cookie didn't sign anyone in. The reply was made private before, so the headers repeat.
     ReaderFailed(wordperch_accounts::Error),
 }
 
@@ -64,7 +64,7 @@ pub(super) async fn logout(api: &Arc<Api>, request: Request) -> Response {
     if let Some(token) = token
         && api.serves_library().await
     {
-        // Signing out also fences the study work the session started (`invalidate_study`), as Kotlin's did.
+        // Signing out also fences the study work the session started (`invalidate_study`).
         let signed_out = token.clone();
         let ended = api
             .db(move |store| store.write(|tx| reader::sign_out(tx, &signed_out)))
@@ -94,7 +94,7 @@ pub(super) async fn logout(api: &Arc<Api>, request: Request) -> Response {
 pub(super) async fn capabilities(api: &Arc<Api>, request: Request) -> Response {
     let display = query(request.uri(), "displayMajor");
     if display.is_some_and(|major| major != "2") {
-        // Kotlin made the reply private before it threw.
+        // The reply is private before this refusal, so the headers repeat.
         return failure_after_private(&wordperch_accounts::Error::Failure("display_client_incompatible"));
     }
     let served = api.serves_library().await;
@@ -104,8 +104,7 @@ pub(super) async fn capabilities(api: &Arc<Api>, request: Request) -> Response {
     )
 }
 
-/// The reader `token` signs in, with their permissions, renewing the session when it's due (Kotlin
-/// `Library.profile`).
+/// The reader `token` signs in, with their permissions, renewing the session when it's due.
 pub(super) fn reader_profile(store: &Store, token: &str, now: i64) -> wordperch_accounts::Result<reader::Profile> {
     let (grant, permissions) = store.read(|db| -> wordperch_accounts::Result<_> {
         let connection =

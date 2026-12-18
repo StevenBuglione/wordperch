@@ -1,4 +1,4 @@
-//! Plugins' own HTTP endpoints, `/api/v2/plugins/{id}/api/{path...}` (Kotlin `endpoint()`).
+//! Plugins' own HTTP endpoints, `/api/v2/plugins/{id}/api/{path...}`.
 //!
 //! The caller is the owner, a reader or a TV acting as its reader (D4); writes need a trusted Origin. Only a plugin
 //! that may serve the caller (`gate`) is matched, by method and declared path (`matchPath`). An owner-only endpoint
@@ -98,7 +98,7 @@ async fn json_body(call: &mut Call) -> Result<String, Stop> {
 }
 
 /// The plugin's answer: its status, and its JSON body when it gave one. A body that isn't JSON is the plugin's
-/// failure, which Kotlin's typed API couldn't produce.
+/// failure.
 fn respond(id: &str, status: u16, body: Option<&str>) -> Response {
     let status = StatusCode::from_u16(status.clamp(200, 599)).unwrap_or(StatusCode::OK);
     let Some(body) = body else {
@@ -115,7 +115,7 @@ fn respond(id: &str, status: u16, body: Option<&str>) -> Response {
     }
 }
 
-/// Kotlin's `matchPath`: request segments against a declared path such as `notes/{id}`, the placeholders' values
+/// Request segments against a declared path such as `notes/{id}`, the placeholders' values
 /// in order.
 pub(super) fn match_path(pattern: &str, segments: &[String]) -> Option<Vec<(String, String)>> {
     let parts: Vec<&str> = pattern.split('/').collect();
@@ -136,7 +136,7 @@ pub(super) fn match_path(pattern: &str, segments: &[String]) -> Option<Vec<(Stri
     Some(values)
 }
 
-/// The query as Ktor's `queryParameters` gives it: each name once, in the order first seen, with all its values,
+/// The query's parameters: each name once, in the order first seen, with all its values,
 /// percent-decoded and `+` read as a space.
 pub(super) fn query(raw: &str) -> Vec<(String, Vec<String>)> {
     crate::query::Query::parse(raw).map_or_default(|q| q.entries().to_vec())
@@ -151,7 +151,7 @@ mod tests {
     }
 
     #[test]
-    fn paths_match_as_kotlins_match_path() {
+    fn paths_match_declared_paths() {
         assert_eq!(
             match_path("hello/{name}", &segments("hello/Ada")),
             Some(vec![("name".into(), "Ada".into())])

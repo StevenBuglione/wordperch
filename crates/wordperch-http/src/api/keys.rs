@@ -1,4 +1,4 @@
-//! Managing scripts' API keys (Kotlin `keys/ApiKeyRoutes.kt`). Listing a reader's keys needs their Kavita
+//! Managing scripts' API keys. Listing a reader's keys needs their Kavita
 //! libraries, so `GET /api/v2/me/keys` lives with the catalogue reads in `catalog.rs`.
 
 use std::sync::Arc;
@@ -19,7 +19,7 @@ fn origin(request: &Request) -> Option<&str> {
     request.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok())
 }
 
-/// Kotlin's `keyId`: at most 64 characters, else 404 `api_key_not_found`.
+/// A key's ID: at most 64 UTF-16 code units, else 404 `api_key_not_found`.
 fn key_id(id: &str) -> Result<(), Response> {
     if utf16::utf16_len(id) <= 64 {
         Ok(())
@@ -28,7 +28,7 @@ fn key_id(id: &str) -> Result<(), Response> {
     }
 }
 
-/// Kotlin's `sourceOwner` for a browser: a trusted origin, then a live owner session.
+/// The owner's source check for a browser: a trusted origin, then a live owner session.
 async fn source_owner(api: &Arc<Api>, trusted: bool, token: Option<String>) -> Result<(), Response> {
     if !trusted {
         return Err(error(StatusCode::FORBIDDEN, "untrusted_origin"));
@@ -44,7 +44,7 @@ fn reader_token(request: &Request) -> Option<String> {
     cookie(request.headers(), READER_COOKIE).map(str::to_owned)
 }
 
-/// Kotlin's `owner(ctx)`: a live owner session, else 403 `owner_required`.
+/// A live owner session, else 403 `owner_required`.
 pub(super) async fn owner_session(api: &Arc<Api>, token: Option<String>) -> Result<(), Response> {
     let found = api
         .db(move |store| store.read(|db| owner::for_session(db, token.as_deref(), wordperch_accounts::now())))
@@ -56,7 +56,7 @@ pub(super) async fn owner_session(api: &Arc<Api>, token: Option<String>) -> Resu
     }
 }
 
-/// Kotlin's `reader()` on the key routes: the reader the cookie signs in (a reader's key in it acts as its reader).
+/// The reader on the key routes: the reader the cookie signs in (a reader's key in it acts as its reader).
 async fn signed_in_reader(api: &Arc<Api>, token: Option<String>) -> Result<String, Response> {
     if !api.serves_library().await {
         return Err(failure(&Error::Failure("reader_unavailable")));
@@ -92,7 +92,7 @@ async fn create(api: &Arc<Api>, principal: Option<String>, input: keys::Input) -
     let created = api
         .db(move |store| store.write(|tx| keys::create(tx, principal.as_deref(), &input, wordperch_accounts::now())))
         .await;
-    // Kotlin made the reply private before creating the key, so a failure repeats those headers.
+    // The reply was made private before the key was created, so a failure repeats those headers.
     created.map_or_else(
         |e| failure_after_private(&e),
         |created| private_json(StatusCode::CREATED, &created),
@@ -103,7 +103,7 @@ async fn revoke(api: &Arc<Api>, principal: Option<String>, id: String) -> Respon
     let done = api
         .db(move |store| store.write(|tx| keys::revoke(tx, principal.as_deref(), &id, wordperch_accounts::now())))
         .await;
-    // Kotlin answers a revocation with a bare 204.
+    // A revocation is answered with a bare 204.
     done.map_or_else(|e| failure(&e), |()| StatusCode::NO_CONTENT.into_response())
 }
 
