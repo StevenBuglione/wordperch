@@ -59,7 +59,7 @@ class VoiceSocket internal constructor(private val socket: DefaultClientWebSocke
     }
 
     override suspend fun listen() = command("listen")
-    override suspend fun audio(pcm: ByteArray) = socket.send(Frame.Binary(true, pcm))
+    override suspend fun audio(pcm: ByteArray) = send(Frame.Binary(true, pcm))
     override suspend fun text(question: String) = command("text") { put("text", question) }
     override suspend fun cancel() = command("cancel")
     override suspend fun replies(spoken: Boolean) = command("replies") { put("mode", if (spoken) "spoken" else "text") }
@@ -77,7 +77,20 @@ class VoiceSocket internal constructor(private val socket: DefaultClientWebSocke
     }
 
     private suspend fun command(type: String, more: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit = {}) =
-        socket.send(Frame.Text(buildJsonObject { put("type", type); more() }.toString()))
+        send(Frame.Text(buildJsonObject { put("type", type); more() }.toString()))
+
+    /**
+     * Sends [frame], or drops it when the server has already closed the session: a refused session is denied and
+     * closed at once, and [next] still hands over what the server sent. Cancelling the caller still cancels.
+     */
+    private suspend fun send(frame: Frame) {
+        try {
+            socket.send(frame)
+        } catch (_: kotlinx.coroutines.channels.ClosedSendChannelException) {
+        } catch (gone: kotlinx.coroutines.CancellationException) {
+            if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == false) throw gone
+        }
+    }
 
     internal companion object {
         fun parse(text: String): VoiceFrame? {
