@@ -751,7 +751,10 @@ impl Handle {
         lock(&self.state).cancellable = cancellable;
     }
 
-    fn set_running(&self, running: bool) {
+    /// Whether work runs for the task now, so Stop signals it ([`Handle::stop_signal`]) rather than ending the task
+    /// at once: [`Tasks::run`] sets it around its work, and a caller that runs its own loop (Talk) sets it itself, as
+    /// Kotlin's `Handle.job`.
+    pub fn set_running(&self, running: bool) {
         lock(&self.state).running = running;
     }
 

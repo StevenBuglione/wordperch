@@ -863,7 +863,7 @@ No route moves in slice 0. It gives the later slices what they compare against a
   Kotlin's order of checks holds: `Origin`, then the signer (`ai_sign_in_on_tv` for a TV, `sign_in_required`), then the provider (`ai_provider_not_found`), then a flow of 16 to 128 characters, then the body (415, 413, and Kotlin's own 400 for a body that isn't a code). The private headers are the same. They are answered only with `WORDPERCH_RUST_INTELLIGENCE=on` and no `WORDPERCH_LOCAL_OLLAMA_MODEL`. The accounts are made on first use. The owner's readers' OpenCode entry is rebuilt when the owner's choice changes, which ends a sign-in under way, as Kotlin's `refreshAccounts` does.
 - **Not ported**, as the lead decided: the in-process OpenRouter run (the lab's), OpenAI keys, device-code accounts (`DeviceCode.kt`, S25), Antigravity, OpenCode's tools container and the Claude lab's transcript hook. Two parts are left to later slices:
   - **S7b (model-running features):** `AccountRoute`'s Explain-only wrapping, the model menu's account entries and `run_local` over `ReaderProviders::run`.
-  - **S8:** Codex's voice (`CodexRealtime`, `CodexVoiceSession`).
+  - **S8:** Codex's voice (`CodexRealtime`, `CodexVoiceSession`), now in slice 8.
 - **Shared state.** With the switch on, sign-ins and handoffs (S24) are Rust's alone. Runs stay in Kotlin until S7b, so a reader's Claude volume can have a Rust sign-in or sign-out and a Kotlin Explain at once, each under its own process's lock (S26). Codex's write-back is a compare-and-swap on the vault, so it holds across processes. Never turn the switch on with a household engine before S9.
 - **API for S7b and S8.**
 
@@ -945,6 +945,63 @@ No route moves in slice 0. It gives the later slices what they compare against a
   | Kotlin child stopped with `SIGSTOP` | With the setting on, the front door answers the task list, one task, the conversations, the menu and the stream's snapshot at once; off, each waits on Kotlin |
   | `TaskStreamVectorsTest`, `CatalogVectorsTest`, `AiTaskTest`, `AiThreadTest`, `OpenRouterModelsTest`, `FrontDoorTest`, `ContractCoverageTest` locally and on venus | Pass |
   | `tools/dev/rust-gate`, `fixture-parity` | Pass |
+
+#### Talk, built dark (slice 8)
+
+- **Built dark.** With `WORDPERCH_RUST_INTELLIGENCE=on` and no `WORDPERCH_LOCAL_OLLAMA_MODEL`, the front door answers `GET /api/v2/me/voice` and makes the upgrade of `/api/v2/me/voice/live` itself (`crates/wordperch-http/src/api/voice/`). Unset or `off`, both go to Kotlin as before, and the upgrade is joined to Kotlin's byte for byte. A request with `Authorization`, an API key in the reader's cookie, a library Kotlin couldn't be asked about and a request that isn't an upgrade Rust can make are Kotlin's too.
+- **The socket.** It isn't in the contract's paths, as M1 decided for realtime channels. It is described by `voiceLive` in `x-wordperch-websockets` (`wordperch_api::operations::me::SOCKETS`), with the client's and the server's messages as schemas, and is unchanged. axum's `ws` (tokio-tungstenite, no TLS) runs it with Ktor's settings from `Main.kt`:
+  - a ping every 15 s carrying `[ping <64 hex digits> ping]`; with no matching pong within 30 s, the socket closes `1011 Ping timeout`;
+  - frames and messages of at most 64 KiB, a larger one closing it `1009 Frame is too big: N`;
+  - the server's frames unmasked, the client's taken masked or not.
+
+  The session runs Kotlin's order. It closes `1008 untrusted_origin` before reading anything from another site, then sends `denied` and closes `1008` with the code: for no cookie, library or voice, a session that no longer signs in, or a refusal (`codex_operator_only`, `codex_voice_off`). Then come the first frame within 10 s (`invalid_question`), the passage, the receipt, the voice and the task.
+- **The passage fence** (`voice::passage`, Kotlin `voicePassage`): the reader signs in again, the place must be an `href` of 1 to 512 characters and an offset of 0 to 50,000,000, and the book's title comes from `withBook`. Refused next: a book kept private from AI (`book_private`), one with no edition (`book_not_prepared`), and a place outside the passages `read_scope` gives at the reader's confirmed reach (`passage_out_of_reach`). The voice gets that passage with up to two before it, the last 4,000 UTF-16 units.
+- **Codex App Server** (`providers::codex::realtime`, Kotlin `CodexRealtime`): the same JSON-RPC lines over standard input and output of `codex -c cli_auth_credentials_store="file" -c web_search="disabled" -c features.shell_tool=false app-server --listen stdio://`. It runs as one Codex step through slice 6's `CodexProvider::step` (`CodexProvider::voice`), in a container through `wordperch-agents`, with the reader's step lock held until the session closes.
+  - The steps: `initialize`, then `account/read`, which must be a ChatGPT sign-in (`signed_out` or `account` otherwise), then an ephemeral read-only `thread/start` with no tools, then `thread/realtime/start` (v3, audio out, the passage as its only context, client-managed handoffs), then 30 s for `started`.
+  - Speech goes in as `appendAudio` (2 to 24,000 bytes, even), a typed question as `appendText`. Transcripts, 24 kHz mono speech and `closed` or `error` come back.
+  - A refused sign-in marks the reader's slot `needs_relink`. Closing stops the session, closes App Server's input, gives it 10 s and writes any refresh back by compare-and-swap.
+- **The session, its task and its receipt** (`voice::session::talk`, Kotlin `VoiceSocket`):
+  - The receipt is `voice`, `ChatGPT voice`, `codex`, `allowance`. A limit refuses with "You've reached your AI limit for now.". A voice that doesn't start is refused (`signed_out`) or withdrawn (`codex_voice_unavailable`).
+  - The task is a Talk task with the voice's provider (`account:codex`, `CG`, your plan, sent to OpenAI). Activity's Stop ends the session (`Handle::set_running`, now public).
+  - The loop has Kotlin's whole-second timers: 30 s listening windows, 180 s idle and 900 s at most. While listening is off or muted, speech and answers are dropped.
+  - The end: `ended` with the reason and seconds, then `1000 ended`. The task ends done, stopped or failed with `codex_voice_dropped`, and the receipt completes.
+- **What stays Kotlin's after the first frame.** A session about a lent book, one whose passage Kotlin's own exception refuses (`LibraryFailure`, a block outside its text) and an opening whose `offset` is an object or a list are opened again on Kotlin (`relay`). Rust replays the reader's headers and first frame over a loopback WebSocket, then passes frames both ways, Kotlin's close included. Nothing has been sent to the reader by then.
+- **Known differences (R14).**
+  - A close the reader starts is answered by tungstenite with their own code and no reason, where Ktor answers its reason or `1000 OK`.
+  - A fragmented message over 64 KiB is closed `Frame is too big: N`, without Ktor's `. Max size is 65536`.
+  - A failure of the server's own (the database, a task that can't start) closes `1011` with no reason, where Kotlin's handler would throw.
+
+  Browsers never fragment, and none of these reaches a reader's screen.
+- **Tests on stand-ins only.** No program, engine, account or OpenAI host was used.
+  - `crates/wordperch-intelligence/tests/voice.rs` runs the session on the fake engine with scripted App Server transcripts:
+    - a spoken question heard, answered and played, the packets App Server reads, the receipt, the task and no volume left;
+    - speech outside a window, cancel and a typed question;
+    - a revoked sign-in that drops the session and marks the slot;
+    - Activity's Stop;
+    - a listening window that closes unheard, and an idle end;
+    - a signed-out and an API-key account refused before anything is sent;
+    - the refusals, and the fence on the real schema.
+  - `api/voice/socket.rs` drives the socket over loopback with a tungstenite client: the pings, an unanswered one, and a frame over 64 KiB.
+- **Conformance.** `suite/voice.rs`, after the AI accounts. No comparison lists Codex, so no reader has a voice there.
+  - `GET /me/voice`: a reader is told `codex_voice_unavailable`. Then come the signed-out, forged and TV refusals and an API key.
+  - The socket: another site's page and none closed `1008 untrusted_origin`. Nobody, a forged cookie, a TV and a reader without a voice, each with an opening frame, get `denied` and `1008`. An API key's upgrade goes to Kotlin, which refuses it `401`. A plain `GET` (Ktor's `400`) isn't compared, because the contract doesn't declare it.
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | The workspace (`nextest --workspace`) | 483 passed; Talk's 8 session tests, 2 socket tests and 4 unit tests among them |
+  | Kotlin alone (`--server kotlin --oidc`) | The two new scenarios pass on Kotlin, 0 contract problems |
+  | `--compare kotlin,rust --oidc`, `WORDPERCH_RUST_INTELLIGENCE=on` | 3,994 exchanges, 0 differences, 0 contract problems; fresh pair 28 exchanges, 0 differences |
+  | The same with it off | 3,994 exchanges, 0 differences, 0 contract problems; fresh pair 0 differences |
+  | Kotlin child stopped with `SIGSTOP`, switch on | `GET /me/voice` answered in 12 ms; the socket's `denied` and `1008`, and another site's `1008 untrusted_origin`, at once |
+  | `tools/dev/rust-gate check` | Pass |
+
+- **For S9.**
+  - Turn the switch on together with `intelligence-runs`, so Kotlin's voice (`ctx.codexVoice`) no longer runs agents beside Rust's. The Codex step lock (S26) is per process: a Kotlin Explain and a Rust voice could otherwise share one reader's volume.
+  - The relay stays for lent books until loans' `withBook` moves.
+  - Rust's sweep at start ends a Talk task the last run left running, as Kotlin's does.
+  - A voice receipt left `started` by a crash stays as Kotlin leaves it.
+
 
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 

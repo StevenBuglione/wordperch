@@ -52,6 +52,7 @@ mod sign_in;
 mod study;
 pub(crate) mod support;
 mod tv;
+mod voice;
 mod writer;
 
 use std::path::PathBuf;
@@ -219,6 +220,7 @@ enum Route {
     Assistant(assistant::Route),
     Ai(ai::Route),
     AiAccounts(ai_accounts::Route),
+    Voice(voice::Route),
     AiSettings(ai_settings::Route),
     Agents(agents::Route),
 }
@@ -254,11 +256,13 @@ fn admits(route: &Route, request: &Request) -> bool {
     }
 }
 
-/// Intelligence's routes Rust answers once it runs Intelligence: tasks and conversations, then readers' accounts.
+/// Intelligence's routes Rust answers once it runs Intelligence: tasks and conversations, readers' accounts, then
+/// Talk.
 fn intelligence(method: &Method, local: &str) -> Option<Route> {
     ai::route(method, local)
         .map(Route::Ai)
         .or_else(|| ai_accounts::route(method, local).map(Route::AiAccounts))
+        .or_else(|| voice::route(method, local).map(Route::Voice))
 }
 
 /// One path segment as Ktor's `{id}` gives it: non-empty and percent-decoded.
@@ -467,6 +471,7 @@ impl Api {
             Route::Assistant(route) => assistant::serve(self, request, route).await,
             Route::Ai(route) => ai::serve(self, request, route).await,
             Route::AiAccounts(route) => ai_accounts::serve(self, request, route).await,
+            Route::Voice(route) => voice::serve(self, request, route).await,
             Route::AiSettings(route) => ai_settings::serve(self, request, route).await,
             Route::Agents(route) => agents::serve(self, request, route).await,
         }?;

@@ -10,9 +10,9 @@
 //! Nothing here has run against `OpenAI`. The device sign-in's printed form, the shape of `auth.json` and Codex's
 //! wording for a refused token come from `OpenAI`'s documentation and must be confirmed by a live sandboxed run.
 //!
-//! The operator's live voice (#170, Kotlin `CodexProvider.voice`, `CodexRealtime`, `CodexVoiceSession`) is slice 8's:
-//! it opens one [`Step`] with [`CodexProvider::step`] and App Server's arguments, talks to the process it holds, and
-//! ends with [`Step::close`], which writes any refresh back by the same rules.
+//! The operator's live voice (#170, Kotlin `CodexProvider.voice`, `CodexRealtime`, `CodexVoiceSession`, slice 8)
+//! opens one [`Step`] with App Server's arguments ([`realtime`]), talks to the process it holds, and ends with
+//! [`Step::close`], which writes any refresh back by the same rules ([`CodexProvider::voice`]).
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -35,8 +35,10 @@ use crate::gate::Usage;
 
 mod containers;
 mod image;
+pub mod realtime;
 mod stream;
 mod vault;
+mod voice;
 
 pub use containers::{CodexContainers, environment, explain_arguments, login_arguments, prompt, schema};
 pub use image::{archive_layout, layout, plan, qualification, unpack};
@@ -45,6 +47,7 @@ pub use stream::{
     passage_answer, prompt as device_prompt, refusal, setting_off, valid_passage,
 };
 pub use vault::{AeadFn, Vault};
+pub use voice::VoiceSession;
 
 pub const PROVIDER: &str = "codex";
 pub const VERSION: &str = "0.177.4";

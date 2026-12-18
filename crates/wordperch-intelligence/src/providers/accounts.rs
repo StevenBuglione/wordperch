@@ -91,6 +91,12 @@ pub fn allowed(db: &rusqlite::Connection, id: &str) -> wordperch_accounts::Resul
 /// The entries the environment lists, in its order. A provider whose settings are wrong stays off with its reason,
 /// and the others still run.
 pub fn from_environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Vec<Entry> {
+    environment(env, wiring).0
+}
+
+/// [`from_environment`], with the Codex provider its entry runs when the environment lists Codex: the operator's
+/// voice uses the same one, so the plan and the voice share each reader's single step (Kotlin `voice`).
+fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> (Vec<Entry>, Option<CodexProvider>) {
     let named: Vec<String> = env("WORDPERCH_AI_PROVIDERS")
         .unwrap_or_default()
         .split(',')
@@ -109,6 +115,7 @@ pub fn from_environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -
         }
     }
     let mut entries = Vec::new();
+    let mut voice = None;
     for id in &listed {
         match id.as_str() {
             "openrouter" => match RouterRoute::from_env(env) {
@@ -116,7 +123,11 @@ pub fn from_environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -
                 Err(reason) => off(id, &reason),
             },
             "claude" => entries.push(claude(wiring)),
-            "codex" => entries.push(codex(wiring)),
+            "codex" => {
+                let (entry, provider) = codex_entry(wiring);
+                entries.push(entry);
+                voice = Some(provider);
+            }
             "openai" => off(
                 id,
                 "WORDPERCH_AI_PROVIDERS can't include openai yet. OpenAI API keys run only once their route \
@@ -125,7 +136,7 @@ pub fn from_environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -
             other => off(other, &format!("WORDPERCH_AI_PROVIDERS: unknown provider {other}.")),
         }
     }
-    entries
+    (entries, voice)
 }
 
 fn off(provider: &str, reason: &str) {
@@ -146,6 +157,11 @@ pub fn claude(wiring: &Wiring) -> Entry {
 
 /// The operator's own ChatGPT plan through Codex (#170), for the reader the owner's switch names.
 pub fn codex(wiring: &Wiring) -> Entry {
+    codex_entry(wiring).0
+}
+
+/// [`codex`], with the provider it runs.
+fn codex_entry(wiring: &Wiring) -> (Entry, CodexProvider) {
     let vault = Vault::new(Arc::clone(&wiring.store), Arc::clone(&wiring.aead));
     let provider = CodexProvider::new(wiring.hosting.clone(), vault, None, super::codex::Times::default());
     let store = Arc::clone(&wiring.store);
@@ -157,12 +173,13 @@ pub fn codex(wiring: &Wiring) -> Entry {
             .is_some_and(|o| o == reader)
     });
     let check = Arc::clone(&operator);
-    let connections = ReaderProviders::new(Arc::new(provider), Identity::ChatGpt).operator(operator);
-    Entry {
+    let connections = ReaderProviders::new(Arc::new(provider.clone()), Identity::ChatGpt).operator(operator);
+    let entry = Entry {
         slot: Some(vault::CODEX),
         not_for: Arc::new(move |reader: &str| (!check(reader)).then_some(CODEX_NOT_FOR_YOU)),
         ..entry("codex", "ChatGPT", "auth.openai.com", connections, "device_code")
-    }
+    };
+    (entry, provider)
 }
 
 fn entry(
@@ -379,6 +396,7 @@ pub struct Accounts {
     listed: Vec<Entry>,
     lists_openrouter: bool,
     owner: Mutex<Option<(ReaderOpenCode, Vec<Entry>)>>,
+    voice: Option<CodexProvider>,
 }
 
 impl std::fmt::Debug for Accounts {
@@ -389,14 +407,21 @@ impl std::fmt::Debug for Accounts {
 
 impl Accounts {
     pub fn new(env: &dyn Fn(&str) -> Option<String>, wiring: Wiring) -> Self {
-        let listed = from_environment(env, &wiring);
+        let (listed, voice) = environment(env, &wiring);
         let lists_openrouter = listed.iter().any(|e| e.id == "openrouter");
         Self {
             wiring,
             listed,
             lists_openrouter,
             owner: Mutex::new(None),
+            voice,
         }
+    }
+
+    /// The operator's ChatGPT voice through Codex (#170), when the environment lists Codex: the provider of its
+    /// entry, so the plan and the voice share each reader's single step.
+    pub fn voice(&self) -> Option<&CodexProvider> {
+        self.voice.as_ref()
     }
 
     /// Every entry the operator or owner lists, allowed now or not.

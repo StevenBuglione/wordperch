@@ -44,6 +44,7 @@ mod stored;
 mod study;
 mod tv;
 mod vault;
+mod voice;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
@@ -251,6 +252,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(ai_tasks::scenarios());
     all.extend(agents::scenarios());
     all.extend(ai_accounts::scenarios());
+    all.extend(voice::scenarios());
     all.extend(metadata::scenarios());
     all.extend(opds::scenarios());
     all.extend(assistant::scenarios());

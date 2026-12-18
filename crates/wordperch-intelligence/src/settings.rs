@@ -117,6 +117,14 @@ pub fn codex_operator(db: &Connection) -> Result<Option<String>> {
     value(db, CODEX_OPERATOR)
 }
 
+/// The operator, while the owner also has their ChatGPT voice through Codex on (#170); otherwise `None`.
+pub fn codex_voice(db: &Connection) -> Result<Option<String>> {
+    let Some(operator) = codex_operator(db)? else {
+        return Ok(None);
+    };
+    Ok((strict_bool(value(db, CODEX_VOICE)?) == Some(true)).then_some(operator))
+}
+
 /// The owner's choice for readers' own OpenCode: off, on the default free model, on a fresh server.
 pub fn reader_open_code(db: &Connection) -> Result<ReaderOpenCode> {
     Ok(ReaderOpenCode {

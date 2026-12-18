@@ -6,7 +6,7 @@
 //! ([`threads`]), the chat's model menu ([`catalog`]), the reader's model settings ([`preferences`]) and the checks
 //! and receipt of every model call ([`gate`]). Slice 2 adds the settings and accounts that run nothing: receipts and
 //! totals ([`usage`], [`generation`]), consents ([`consents`]), agent tokens ([`agent_tokens`]) and the owner's
-//! choices ([`settings`]).
+//! choices ([`settings`]). Slice 8 adds Talk, the operator's ChatGPT voice about one passage ([`voice`]).
 
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
@@ -24,3 +24,4 @@ pub mod settings;
 pub mod tasks;
 pub mod threads;
 pub mod usage;
+pub mod voice;

@@ -72,7 +72,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 #[derive(Debug, Default)]
 pub(super) struct Held(tokio::sync::OnceCell<Arc<Accounts>>);
 
-async fn accounts(api: &Arc<Api>) -> Result<Arc<Accounts>, Stop> {
+pub(super) async fn accounts(api: &Arc<Api>) -> Result<Arc<Accounts>, Stop> {
     let held = api
         .ai_accounts
         .0
@@ -129,7 +129,7 @@ fn surface(parts: &Parts) -> Surface {
 }
 
 /// The reader behind `token` (a reader's session, or with `display` the TV's).
-async fn reader(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<String, Stop> {
+pub(super) async fn reader(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<String, Stop> {
     let token = token(api, parts, display).await?;
     let grant = api
         .db(move |store| accounts::signed_in(store, token.as_deref(), display, now()))

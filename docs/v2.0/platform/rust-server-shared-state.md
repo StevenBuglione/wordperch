@@ -155,6 +155,8 @@ The OpenUI parser (`wordperch-openui`, slice 4) keeps nothing: `ReadingUi`'s cat
 
 The agent runtime (`wordperch-agents`, slice 5) is S28's other half, and stays dark until slice 9. With `WORDPERCH_RUST_INTELLIGENCE=on` the front door builds its own host beside the Kotlin child's: its run log, update results and proxies are its own and in memory (S28), so the owner's view shows only what Rust did. Both read the same engine, `agent-volume.key` and `agent-images.json`; Rust's update plans wait and only read images until slice 6, its proxies start only when a Rust run asks, and a rollback through Rust rewrites the ledger under its own lock, which Kotlin reads at its next use. Neither server sweeps containers. Slice 9 moves S28 whole: it sets `intelligence-runs` before the front door's host does anything, and only then may Rust's `AgentRuntime::sweep` run, once, before the Kotlin child starts.
 
+Talk (slice 8) keeps its state per socket: the listening window, mute, the reply mode and the timers live only while the socket does, in the process that holds it, as in Kotlin (`VoiceRoutes.kt:156-161`). Its rows are shared: the `ai_operation` receipt is written in one transaction with the limits and settled at the end, and the Talk task is an `ai_task` row. A session's App Server is one Codex step, so it takes the reader's S26 lock in the process that runs it. With the switch on, a Rust session and a Kotlin Explain each hold their own process's lock, and Codex's compare-and-swap write-back keeps the vault right, but both can use the reader's volume at once until slice 9 moves runs. A session Rust opens again on Kotlin (a lent book) is Kotlin's whole, its task and receipt included.
+
 Readers' AI accounts (slice 6) move S24 whole with `WORDPERCH_RUST_INTELLIGENCE=on`: every sign-in, handoff, progress and sign-out route is the front door's, so a sign-in or QR reference never crosses processes. The front door rebuilds readers' OpenCode entry when `ai.reader_opencode` changes (S19), as Kotlin's hook does. Runs stay Kotlin's until slice 7b, and each process holds its own S26 locks: a Rust sign-in or sign-out and a Kotlin Explain can use one reader's Claude volume at once. Codex writes a refreshed sign-in back by compare-and-swap on the vault row, which holds across processes. Device-code refresh (S25) isn't ported, because nothing constructs it. Keep the switch off with a household engine until slice 9 moves S26 and S28 together.
 
 ### Plugins (M9)
@@ -181,7 +183,7 @@ These need no hook, but the Rust port must know about them:
   - model reviews (`providers/ModelReviews.kt:34`);
   - the APNs provider token (`push/Relay.kt:42`);
   - the local model gate (`providers/OllamaProvider.kt:82`);
-  - per-socket voice state (`providers/VoiceRoutes.kt:156-161`, `plugins/api/src/main/kotlin/wordperch/plugin/api/Actions.kt:20-21`).
+  - per-socket voice state (`providers/VoiceRoutes.kt:156-161`, `plugins/api/src/main/kotlin/wordperch/plugin/api/Actions.kt:20-21`); Rust's `voice::session::Live` since M8 slice 8, likewise per socket.
 
 ## Recommended order and hooks
 
