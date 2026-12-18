@@ -174,7 +174,7 @@ async fn signed(api: &Arc<Api>, token: Option<String>, display: bool) -> Result<
 /// A query value the route takes: not blank and at most 512 UTF-16 units, else `invalid_markup`, refused before the
 /// reply is private.
 fn bounded(parts: &Parts, name: &str) -> Result<String, Stop> {
-    param(parts, name)?
+    param(parts, name)
         .filter(|v| !kotlin::is_blank(v) && kotlin::utf16_len(v) <= 512)
         .ok_or_else(|| Stop::Reply(crate::api::support::failure(&Error::Failure("invalid_markup"))))
 }
@@ -350,7 +350,7 @@ async fn page_image(
 ) -> Result<Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let page = number(Some(page))?;
-    let width = number(param(parts, "width")?.as_deref())?;
+    let width = number(param(parts, "width").as_deref())?;
     let width = u32::try_from(width)
         .ok()
         .filter(|w| pdf::PAGE_WIDTHS.contains(w))
@@ -604,7 +604,7 @@ async fn content(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Respo
         Stop::Fail(e) => Stop::Reply(crate::api::support::failure(&e)),
         other => other,
     })?;
-    let ticket = param(parts, "ticket")?.filter(|t| kotlin::utf16_len(t) == 43);
+    let ticket = param(parts, "ticket").filter(|t| kotlin::utf16_len(t) == 43);
     let original = if let Some(ticket) = ticket {
         let taken = lock(&api.prepare.tickets).remove(&ticket);
         let (reader, wanted, expires) = taken.ok_or(Stop::Forward)?;

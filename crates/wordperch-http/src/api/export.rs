@@ -65,7 +65,7 @@ async fn make_link(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
         .and_then(|v| v.parse::<i64>().ok())
         .unwrap_or(0);
     let options: Options = if length > 0 {
-        call.json(2_000).await?
+        call.json(2_000, "invalid_export").await?
     } else {
         Options::default()
     };

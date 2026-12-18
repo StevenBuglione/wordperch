@@ -242,13 +242,9 @@ struct SaveBody {
     device: Option<String>,
 }
 
-/// A header's first value as text; `Err` for one that isn't, which Ktor reads in its own way.
-fn header_text<'a>(parts: &'a Parts, name: &str) -> Result<Option<&'a str>, Stop> {
-    parts
-        .headers
-        .get(name)
-        .map(|v| v.to_str().map_err(|_| Stop::Forward))
-        .transpose()
+/// A header's first value as Ktor reads it ([`super::support::header`]).
+fn header_text(parts: &Parts, name: &str) -> Option<String> {
+    super::support::header(&parts.headers, name)
 }
 
 /// `PUT /editions/{edition}/progress`: saves the reader's place once the device's revision is still current, with a
@@ -258,13 +254,13 @@ async fn save_progress(api: &Arc<Api>, call: &mut Call, edition: String) -> Resu
         return Err(untrusted());
     }
     library(api).await?;
-    let operation = header_text(&call.parts, "Idempotency-Key")?;
-    let principal = header_text(&call.parts, "WordPerch-Reader")?;
+    let operation = header_text(&call.parts, "Idempotency-Key");
+    let principal = header_text(&call.parts, "WordPerch-Reader");
     let expected = rules::preconditions(
-        header_text(&call.parts, header::IF_MATCH.as_str())?,
-        header_text(&call.parts, header::IF_NONE_MATCH.as_str())?,
-        operation,
-        principal,
+        header_text(&call.parts, header::IF_MATCH.as_str()).as_deref(),
+        header_text(&call.parts, header::IF_NONE_MATCH.as_str()).as_deref(),
+        operation.as_deref(),
+        principal.as_deref(),
     );
     let (Some(expected), Some(operation), Some(principal)) = (expected, operation, principal) else {
         return Err(Stop::Reply(error(
@@ -272,8 +268,7 @@ async fn save_progress(api: &Arc<Api>, call: &mut Call, edition: String) -> Resu
             "checkpoint_preconditions",
         )));
     };
-    let (operation, principal) = (operation.to_owned(), principal.to_owned());
-    let body: SaveBody = call.json(2048).await?;
+    let body: SaveBody = call.json(2048, "invalid_checkpoint").await?;
     let reader = signed_in(api, &call.parts, false, false).await?;
     if reader.grant.id != principal {
         return Err(Stop::Fail(Error::Failure("checkpoint_reader_changed")));
@@ -349,7 +344,7 @@ async fn save_tv_progress(api: &Arc<Api>, call: &mut Call, edition: String) -> R
         return Err(untrusted());
     }
     let token = token(api, &call.parts, true).await?;
-    let save: TvSave = call.json(2048).await?;
+    let save: TvSave = call.json(2048, "invalid_display_request").await?;
     let reader = reader(api, token, true).await?;
     let device = reader.device.clone();
     checked_edition(api, &reader, &edition, false).await?;
@@ -412,7 +407,7 @@ async fn recovery(api: &Arc<Api>, call: &mut Call, step: Step, edition: String) 
     let code = match step {
         Step::Export => None,
         Step::Preview | Step::Restore => {
-            let body: RecoveryBody = call.json(2048).await?;
+            let body: RecoveryBody = call.json(2048, "invalid_checkpoint_recovery").await?;
             if !wordperch_accounts::token_shaped(&body.code) {
                 return early(Err(Stop::Fail(Error::Failure("invalid_checkpoint_recovery"))));
             }
@@ -498,7 +493,7 @@ async fn complete(api: &Arc<Api>, call: &mut Call, display: bool, edition: Strin
         return Err(untrusted());
     }
     let token = early(token(api, &call.parts, display).await)?;
-    let body: CompleteBody = call.json(2048).await?;
+    let body: CompleteBody = call.json(2048, "invalid_completion").await?;
     let reader = reader(api, token, display).await?;
     checked_edition(api, &reader, &edition, false).await?;
     let mode = if display { "tv".to_owned() } else { body.mode };
@@ -528,33 +523,14 @@ async fn reach(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) ->
     }))
 }
 
-/// The `href` query parameter as Ktor reads it; a query it would read in its own way goes to Kotlin.
-pub(super) fn href(parts: &Parts) -> Result<Option<String>, Stop> {
+/// The `href` query parameter as Ktor reads it.
+pub(super) fn href(parts: &Parts) -> Option<String> {
     param(parts, "href")
 }
 
-/// The first query parameter `wanted` as Ktor reads it; a query it would read in its own way goes to Kotlin.
-pub(super) fn param(parts: &Parts, wanted: &str) -> Result<Option<String>, Stop> {
-    let mut found = None;
-    for pair in parts
-        .uri
-        .query()
-        .unwrap_or_default()
-        .split('&')
-        .filter(|p| !p.is_empty())
-    {
-        let (name, value) = pair.split_once('=').ok_or(Stop::Forward)?;
-        let decode = |raw: &str| {
-            percent_encoding::percent_decode_str(&raw.replace('+', " "))
-                .decode_utf8()
-                .map(std::borrow::Cow::into_owned)
-                .map_err(|_| Stop::Forward)
-        };
-        if decode(name)? == wanted && found.is_none() {
-            found = Some(decode(value)?);
-        }
-    }
-    Ok(found)
+/// The first query parameter `wanted` as Ktor reads it ([`crate::query`]).
+pub(super) fn param(parts: &Parts, wanted: &str) -> Option<String> {
+    super::support::query(&parts.uri, wanted)
 }
 
 #[derive(Serialize)]
@@ -572,7 +548,7 @@ struct Range {
 /// `GET /editions/{edition}/read-ranges?href=`: the reader's confirmed ranges in one section (`getReadingEvidence`).
 async fn ranges(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     early(library(api).await)?;
-    let href = href(parts)?
+    let href = href(parts)
         .filter(|h| (1..=1024).contains(&kotlin::utf16_len(h)))
         .ok_or(Stop::Fail(Error::Failure("invalid_anchor")));
     let href = early(href)?;

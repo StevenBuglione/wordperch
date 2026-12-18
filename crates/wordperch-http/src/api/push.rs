@@ -84,7 +84,7 @@ async fn save(api: &Arc<Api>, call: &mut Call, device: String) -> Result<Respons
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
-    let input: DeviceInput = call.json(4_000).await?;
+    let input: DeviceInput = call.json(4_000, "invalid_push_device").await?;
     let token = token(api, &call.parts, false).await?;
     let options = &api.config.push;
     if input.transport != "relay" {

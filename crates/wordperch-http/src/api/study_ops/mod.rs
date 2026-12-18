@@ -183,7 +183,7 @@ async fn private_request<T: serde::de::DeserializeOwned>(
     maximum: usize,
 ) -> Result<T, Stop> {
     super::ai::trust(api, &call.parts)?;
-    call.json(maximum).await.map_err(super::ai::again)
+    call.json(maximum, "invalid_question").await.map_err(super::ai::again)
 }
 
 /// `grant(token)` or `displayGrant(token)`: the library, the cookie and the reader signed in with it.
@@ -376,7 +376,7 @@ async fn study(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> 
         return Err(untrusted());
     }
     let token = early(token(api, &call.parts, display).await)?;
-    let input: StudyRequest = call.json(4096).await?;
+    let input: StudyRequest = call.json(4096, "invalid_question").await?;
     let reader = reader(api, token, display).await?;
     if input.compare_to.is_some() {
         return Err(stale());

@@ -217,18 +217,12 @@ pub fn matching(db: &Connection, principal: &str, filter: &Filter) -> rusqlite::
 /// A cursor from the page before: `<createdAt>.<id>`.
 fn cursor(text: &str) -> Result<(i64, String)> {
     let (at, id) = text.split_once('.').unwrap_or((text, ""));
-    let at = kotlin::to_long(at).map_err(|_| Error::Internal("unreadable cursor"))?;
-    match at {
+    match kotlin::to_long(at) {
         Some(at) if (1..=64).contains(&kotlin::utf16_len(id)) && kotlin::utf16_len(text) <= 96 => {
             Ok((at, id.to_owned()))
         }
         _ => Err(Error::Failure("invalid_highlight_query")),
     }
-}
-
-/// Whether a cursor is one Rust reads as Kotlin does (its number is ASCII).
-pub fn cursor_readable(text: &str) -> bool {
-    text.split_once('.').map_or(text, |(at, _)| at).is_ascii()
 }
 
 /// A page of `filter`'s highlights after `after` (a cursor from the page before), with the filters' books and tags on

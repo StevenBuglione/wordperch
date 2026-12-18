@@ -95,7 +95,7 @@ pub fn cap(text: &str, limit: usize) -> String {
 pub fn answer(status: u16, retry_after: Option<&str>, who: &str) -> Outcome {
     let after = retry_after
         .map(kotlin::trim)
-        .and_then(|t| kotlin::to_long(t).ok().flatten())
+        .and_then(kotlin::to_long)
         .filter(|s| *s >= 0);
     match status {
         200..=299 => Outcome::Delivered(Some(format!("{who} answered {status}."))),

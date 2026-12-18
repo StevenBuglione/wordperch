@@ -133,7 +133,7 @@ struct WorkPair {
 
 async fn decide(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
-    let pair: WorkPair = call.json(2_048).await?;
+    let pair: WorkPair = call.json(2_048, "invalid_decision").await?;
     let fits = |id: &str| (1..=128).contains(&kotlin::utf16_len(id));
     if pair.a == pair.b || !fits(&pair.a) || !fits(&pair.b) {
         return Err(Stop::Fail(Error::Failure("invalid_decision")));
@@ -181,7 +181,7 @@ struct NewLibrary {
 /// or place, or else the kind (all 422 `invalid_library`).
 async fn add_library(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
-    let _: NewLibrary = call.json(8_192).await?;
+    let _: NewLibrary = call.json(8_192, "invalid_library").await?;
     Err(Stop::Fail(Error::Failure("invalid_library")))
 }
 
@@ -202,13 +202,13 @@ struct LibraryChange {
 
 async fn order_libraries(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
-    let order: LibraryOrder = call.json(65_536).await?;
+    let order: LibraryOrder = call.json(65_536, "invalid_library").await?;
     change_members(api, move |tx, now| members::order(tx, &order.ids, now)).await
 }
 
 async fn change_library(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
-    let change: LibraryChange = call.json(2_048).await?;
+    let change: LibraryChange = call.json(2_048, "invalid_library").await?;
     change_members(api, move |tx, now| {
         members::change(tx, &id, change.enabled, change.reader_accounts, now)
     })

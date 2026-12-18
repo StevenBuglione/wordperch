@@ -7,9 +7,13 @@
 //! - [`civil`] and [`epoch_day`] convert epoch days as `LocalDate` does.
 //! - [`string_hash`] and [`hash_set_order`] are `String.hashCode` and the order a `HashSet` of strings iterates in.
 //! - [`name_uuid`] is `UUID.nameUUIDFromBytes`: an MD5 name-based (version 3) UUID.
+//! - [`number`] reads numbers as `Double.parseDouble` and Kotlin's `toIntOrNull` do, and [`utf8`] decodes bytes as
+//!   the JDK does when it replaces or reports what isn't UTF-8.
 
 mod bignum;
 pub mod float;
+pub mod number;
+pub mod utf8;
 mod zone;
 
 pub use zone::{Refusal, Zone, offset, system_offset, zone, zone_of};

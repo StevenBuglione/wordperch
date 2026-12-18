@@ -104,7 +104,7 @@ async fn share(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Respo
         return Err(untrusted());
     }
     let token = token(api, &call.parts, false).await?;
-    let body: ShareBody = call.json(2048).await?;
+    let body: ShareBody = call.json(2048, "invalid_display_request").await?;
     if !is_uuid(&body.device_id) || !href_fits(&body.href) {
         return Err(invalid());
     }
@@ -131,7 +131,7 @@ async fn move_word(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<R
         return Err(untrusted());
     }
     let token = token(api, &call.parts, false).await?;
-    let body: MoveBody = call.json(2048).await?;
+    let body: MoveBody = call.json(2048, "invalid_display_request").await?;
     let ids = [&body.device_id, &body.epoch, &body.operation_id];
     if !ids.iter().all(|id| is_uuid(id)) || !href_fits(&body.href) || body.revision < 1 {
         return Err(invalid());
@@ -258,7 +258,7 @@ async fn report(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
         return Err(untrusted());
     }
     let token = early(token(api, &call.parts, true).await)?;
-    let body: ReportBody = call.json(2048).await?;
+    let body: ReportBody = call.json(2048, "invalid_display_request").await?;
     let reader = reader(api, token, true).await?;
     let device = reader
         .device
@@ -301,7 +301,7 @@ async fn ask(api: &Arc<Api>, call: &mut Call, device: String) -> Result<Response
         return Err(untrusted());
     }
     let token = token(api, &call.parts, false).await?;
-    let body: RequestBody = call.json(2048).await?;
+    let body: RequestBody = call.json(2048, "invalid_display_request").await?;
     // `displayId()` is an argument of the call, read before the reader.
     if !is_uuid(&device) {
         return Err(invalid());

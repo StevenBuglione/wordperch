@@ -76,7 +76,7 @@ async fn create(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
         return Err(untrusted());
     }
     let principal = early(principal(api, &call.parts).await)?;
-    let input: Input = call.json(1_000).await?;
+    let input: Input = call.json(1_000, "invalid_reading_app").await?;
     let created = api
         .db(move |store| {
             store.write(|tx| reading_apps::create(tx, &principal, &input.label, wordperch_accounts::now()))

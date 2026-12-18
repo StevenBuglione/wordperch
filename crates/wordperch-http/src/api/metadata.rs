@@ -238,7 +238,7 @@ async fn schedule_route(
         }
         Route::ChangeSchedule(id) => {
             checked(&id, "metadata_schedule_not_found")?;
-            let change: metadata::Update = call.json(2048).await?;
+            let change: metadata::Update = call.json(2048, "invalid_metadata_schedule").await?;
             Ok(zoned(
                 act(api, token, false, true, move |db, g, now| {
                     metadata::update(db, &g.id, &id, &change, now)
@@ -293,7 +293,7 @@ async fn owner_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<Re
         Route::SetCurator(id) => {
             served(api).await?;
             checked(&id, "provider_reader_not_found")?;
-            let change: grants::CuratorChange = call.json(2048).await?;
+            let change: grants::CuratorChange = call.json(2048, "invalid_enrichment_edit").await?;
             Ok(ok(&curators(api, cookie, Some((id, change.curator))).await?.pop()))
         }
         _ => Err(Stop::Forward),
@@ -353,7 +353,7 @@ async fn fields_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<R
                 return Err(untrusted());
             }
             let token = early(token(api, &call.parts, false).await)?;
-            let edit: enrichments::Edit = call.json(16_384).await?;
+            let edit: enrichments::Edit = call.json(16_384, "invalid_enrichment_edit").await?;
             if !is_uuid(&edit.operation_id) {
                 return early(Err(refused("invalid_enrichment_edit")));
             }
@@ -373,7 +373,7 @@ async fn export(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
         return Err(untrusted());
     }
     let token = token(api, &call.parts, false).await?;
-    let request: enrichments::Export = call.json(2048).await?;
+    let request: enrichments::Export = call.json(2048, "invalid_enrichment_export").await?;
     let edition = request.edition_id.clone();
     let zip = on_edition(api, token, edition, move |db, user, _, _| {
         enrichments::export(db, user, &request)
@@ -401,15 +401,9 @@ async fn import(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
         return Err(untrusted());
     }
     let token = early(token(api, &call.parts, false).await)?;
-    let audience = super::reading::param(&call.parts, "audience")?.unwrap_or_else(|| "private".into());
-    let dry_run = super::reading::param(&call.parts, "dryRun")?.as_deref() != Some("false");
-    let operation = call
-        .parts
-        .headers
-        .get("idempotency-key")
-        .map(|v| v.to_str().map(str::to_owned).map_err(|_| Stop::Forward))
-        .transpose()?
-        .filter(|k| is_uuid(k));
+    let audience = super::reading::param(&call.parts, "audience").unwrap_or_else(|| "private".into());
+    let dry_run = super::reading::param(&call.parts, "dryRun").as_deref() != Some("false");
+    let operation = super::support::header(&call.parts.headers, "idempotency-key").filter(|k| is_uuid(k));
     let bundle = match axum::body::to_bytes(std::mem::take(&mut call.body), MAX_BUNDLE + 1).await {
         Ok(bytes) if !bytes.is_empty() && bytes.len() <= MAX_BUNDLE => bytes,
         _ => return early(Err(refused("invalid_enrichment_import"))),

@@ -147,7 +147,7 @@ async fn create(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
         return Err(untrusted());
     }
     let reader = principal(api, &call.parts).await?;
-    let input: Input = call.json(4_000).await?;
+    let input: Input = call.json(4_000, "invalid_automation").await?;
     if input.target == HOOK && !api.config.runs_plugins() {
         return Err(Stop::Forward);
     }
@@ -189,7 +189,7 @@ async fn change(api: &Arc<Api>, call: &mut Call, automation: String) -> Result<R
         return Err(untrusted());
     }
     let reader = principal(api, &call.parts).await?;
-    let change: Change = call.json(1_000).await?;
+    let change: Change = call.json(1_000, "invalid_automation").await?;
     id(&automation)?;
     let plugins = api.config.runs_plugins();
     let hooks = hook_targets(api, &reader).await.map_err(privately)?;

@@ -26,6 +26,7 @@ use workspace_hack as _;
 
 pub mod api;
 mod proxy;
+mod query;
 mod reader;
 mod release;
 
@@ -154,6 +155,10 @@ async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
         _ => request,
     };
     if fixed && (state.api.is_some() || !authorized) {
+        // Ktor refuses a query it can't decode on every route it finds, before the route runs.
+        if query::Query::of(request.uri()).is_err() {
+            return query::refused();
+        }
         let path = request.uri().path();
         if path == "/health/live" {
             return json(StatusCode::OK, r#"{"status":"ok"}"#.to_owned());

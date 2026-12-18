@@ -519,13 +519,23 @@ impl Api {
         }
     }
 
+    /// The script-key check, then Ktor's refusal of a query it can't decode, which every route it finds gets before
+    /// the route runs.
+    async fn checked(self: &Arc<Self>, request: Request) -> Result<(Request, Option<script_keys::KeyUse>), Response> {
+        let (request, key) = script_keys::check(self, request).await?;
+        if crate::query::Query::of(request.uri()).is_err() {
+            return Err(script_keys::logged(self, key, crate::query::refused()));
+        }
+        Ok((request, key))
+    }
+
     /// Answers `request` if it names a route Rust has taken over, or gives it back for Kotlin.
     #[allow(clippy::too_many_lines, reason = "the route table: one arm per route")]
     pub(crate) async fn serve(self: &Arc<Self>, request: Request) -> Result<Response, Request> {
         let Some(route) = self.route(request.method(), request.uri().path()) else {
             return Err(request);
         };
-        let (mut request, key) = match script_keys::check(self, request).await {
+        let (mut request, key) = match self.checked(request).await {
             Ok(checked) => checked,
             Err(refusal) => return Ok(refusal),
         };

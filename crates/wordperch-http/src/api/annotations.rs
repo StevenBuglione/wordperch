@@ -207,45 +207,30 @@ enum Number {
     Is(i64),
 }
 
-/// A request's query parameters as Ktor reads them: decoded (`+` is a space in values), a name without `=` has no
-/// value, the first value counts. A query Rust can't decode as Ktor does goes to Kotlin.
-struct Query(Vec<(String, String)>);
+/// A request's query parameters as Ktor reads them ([`crate::query`]).
+struct Query(crate::query::Query);
 
 impl Query {
-    fn of(parts: &Parts) -> Result<Self, Stop> {
-        let decode = |raw: &str| {
-            percent_encoding::percent_decode_str(raw)
-                .decode_utf8()
-                .map(std::borrow::Cow::into_owned)
-                .map_err(|_| Stop::Forward)
-        };
-        let mut out = Vec::new();
-        for pair in parts.uri.query().unwrap_or_default().split('&') {
-            let Some((name, value)) = pair.split_once('=') else {
-                continue;
-            };
-            out.push((decode(name)?, decode(&value.replace('+', " "))?));
-        }
-        Ok(Self(out))
+    fn of(parts: &Parts) -> Self {
+        Self(crate::query::Query::of(&parts.uri).unwrap_or_default())
     }
 
     fn get(&self, name: &str) -> Option<&str> {
-        self.0.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
+        self.0.get(name)
     }
 
-    /// A number as Kotlin's `toLongOrNull` reads it; digits of other scripts go to Kotlin.
-    fn number(&self, name: &str) -> Result<Number, Stop> {
-        Ok(match self.get(name).map(kotlin::to_long) {
+    /// A number as Kotlin's `toLongOrNull` reads it.
+    fn number(&self, name: &str) -> Number {
+        match self.get(name).map(kotlin::to_long) {
             None => Number::Absent,
-            Some(Err(_)) => return Err(Stop::Forward),
-            Some(Ok(None)) => Number::Invalid,
-            Some(Ok(Some(n))) => Number::Is(n),
-        })
+            Some(None) => Number::Invalid,
+            Some(Some(n)) => Number::Is(n),
+        }
     }
 
     /// Kotlin's `highlightFilter`: `from` and `to` must be numbers (422).
     fn filter(&self) -> Result<Filter, Stop> {
-        let seconds = |name| match self.number(name)? {
+        let seconds = |name| match self.number(name) {
             Number::Invalid => Err(Stop::Fail(Error::Failure("invalid_highlight_query"))),
             Number::Is(n) => Ok(Some(n)),
             Number::Absent => Ok(None),
@@ -272,7 +257,7 @@ struct NoteChange {
 async fn change_note(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
     write_allowed(api, &call.parts).await?;
     path_id(&id, "note_not_found")?;
-    let change: NoteChange = call.json(16_000).await?;
+    let change: NoteChange = call.json(16_000, "invalid_note").await?;
     let token = token(api, &call.parts, false).await?;
     let gate = Gate {
         expected: expected(&call.parts, "X-WordPerch-Reader"),
@@ -321,7 +306,7 @@ struct Restore {
 async fn restore_note(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
     write_allowed(api, &call.parts).await?;
     path_id(&id, "note_not_found")?;
-    let restore: Restore = call.json(1_000).await?;
+    let restore: Restore = call.json(1_000, "invalid_note").await?;
     let token = token(api, &call.parts, false).await?;
     let note = act(api, token, false, Gate::default(), true, move |db, g, now| {
         notes::restore(db, &g.id, &id, restore.revision, restore.expected_revision, now)
@@ -344,7 +329,7 @@ async fn leave_note(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Respons
 async fn place_note(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
     write_allowed(api, &call.parts).await?;
     path_id(&id, "note_not_found")?;
-    let place: notes::Place = call.json(2_000).await?;
+    let place: notes::Place = call.json(2_000, "invalid_note").await?;
     let token = token(api, &call.parts, false).await?;
     let note = act(api, token, false, Gate::default(), true, move |db, g, now| {
         let book = notes::book_of(db, &id)?;
@@ -357,7 +342,7 @@ async fn place_note(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Respo
 
 async fn accept(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     write_allowed(api, &call.parts).await?;
-    let request: suggestions::Accept = call.json(16_000).await?;
+    let request: suggestions::Accept = call.json(16_000, "invalid_note").await?;
     let token = token(api, &call.parts, false).await?;
     let accepted = act(api, token, false, Gate::default(), true, move |db, g, now| {
         suggestions::accept(db, &g.id, &request, now)
@@ -391,9 +376,9 @@ async fn discard_draft(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Resp
 /// The notebook, a page at a time: `before` and `afterId` come together, from the last entry of the page before.
 async fn notebook(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     early(library(api).await)?;
-    let query = Query::of(parts)?;
+    let query = Query::of(parts);
     let before = query.get("before");
-    let number = query.number("before")?;
+    let number = query.number("before");
     let after = query.get("afterId").map(str::to_owned);
     let refused = before.is_some() != after.is_some()
         || number == Number::Invalid
@@ -427,7 +412,7 @@ async fn notebook(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Respon
 
 async fn grade(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Response, Stop> {
     write_allowed(api, &call.parts).await?;
-    let grade: notebook::Grade = call.json(512).await?;
+    let grade: notebook::Grade = call.json(512, "invalid_card_grade").await?;
     let header = if display {
         "X-WordPerch-Display"
     } else {
@@ -447,11 +432,8 @@ async fn grade(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Respons
 
 async fn highlights(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     early(library(api).await)?;
-    let query = Query::of(parts)?;
+    let query = Query::of(parts);
     let cursor = query.get("cursor").map(str::to_owned);
-    if cursor.as_deref().is_some_and(|c| !highlights::cursor_readable(c)) {
-        return Err(Stop::Forward);
-    }
     let filter = query.filter()?;
     let token = token(api, parts, display).await?;
     let checked = filter.checked();
@@ -485,7 +467,7 @@ struct ExportLink {
 
 async fn export_link(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     write_allowed(api, &call.parts).await?;
-    let request: ExportRequest = call.json(2_000).await?;
+    let request: ExportRequest = call.json(2_000, "invalid_export").await?;
     let checked = request.checked()?;
     let token = token(api, &call.parts, false).await?;
     // Only the reader: Kotlin's link doesn't check the session is still current.
@@ -510,7 +492,7 @@ async fn export_link(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> 
 /// The export file, by a one-use link or for the signed-in reader with the filter in the query.
 async fn export(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     early(library(api).await)?;
-    let query = Query::of(parts)?;
+    let query = Query::of(parts);
     let ticket = query.get("ticket").filter(|t| kotlin::utf16_len(t) == 43);
     let (bytes, name) = if let Some(ticket) = ticket {
         let (principal, expires, request) = tickets().remove(ticket).ok_or(Stop::Forward)?;

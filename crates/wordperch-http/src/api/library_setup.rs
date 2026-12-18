@@ -179,7 +179,7 @@ async fn connect(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
         return Err(untrusted());
     }
     owner(api, &call.parts).await?;
-    let input: Configuration = call.json(2_048).await?;
+    let input: Configuration = call.json(2_048, "invalid_library_configuration").await?;
     let key = checked(&input)?;
     // Whether a library is served decides whether Kotlin must build one; asked before anything changes.
     let served = api.serves_library().await;
@@ -219,7 +219,7 @@ async fn connect(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
 /// of the replacement for ten minutes.
 async fn preview(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     let token = source_owner(api, &call.parts).await?;
-    let input: Configuration = call.json(2_048).await?;
+    let input: Configuration = call.json(2_048, "invalid_library_configuration").await?;
     let key = checked(&input)?;
     let _setup = api.library_setup.lock().await;
     let base = parsed(api, &input.origin)?;
@@ -256,7 +256,7 @@ fn uuid_shaped(id: &str) -> bool {
 /// then replaces the source and signs everyone out of the old one.
 async fn activate(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     let token = source_owner(api, &call.parts).await?;
-    let input: Replacement = call.json(2_048).await?;
+    let input: Replacement = call.json(2_048, "invalid_library_configuration").await?;
     let key = kotlin::trim(&input.auth_key).to_owned();
     if !uuid_shaped(&input.review_id) || !wordperch_kavita::is_key(&key) {
         return Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, "invalid_source_review"));

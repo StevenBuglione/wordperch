@@ -79,7 +79,7 @@ async fn intelligence_state(
 pub(super) async fn show(api: &Arc<Api>, parts: &Parts, display: bool) -> (Private, Result<Response, Stop>) {
     let shown = async {
         early(token(api, parts, false).await)?;
-        let book = early(param(parts, "book"))?;
+        let book = param(parts, "book");
         intelligence_state(api, parts, display, book, None).await
     };
     (Private::Before, shown.await)
@@ -93,10 +93,13 @@ pub(super) async fn change(api: &Arc<Api>, call: &mut Call) -> (Private, Result<
             return Err(untrusted());
         }
         early(token(api, &call.parts, false).await)?;
-        let change: Change = call.json(4096).await?;
+        let change: Change = call.json(4096, "invalid_preferences").await?;
         if change.settings.tasks.values().any(|v| !v.is_string()) {
             // Kotlin reads a task's model as a string: anything else fails its reader.
-            return Err(Stop::Forward);
+            return Err(Stop::Reply(crate::api::support::error(
+                axum::http::StatusCode::BAD_REQUEST,
+                "invalid_preferences",
+            )));
         }
         intelligence_state(api, &call.parts, false, None, Some(change)).await
     };

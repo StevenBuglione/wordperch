@@ -189,9 +189,10 @@ impl Call {
         Request::from_parts(self.parts, self.body)
     }
 
-    /// Kotlin's `sourceRequest`: JSON only (415), at most `maximum` bytes (413). A body that isn't UTF-8 or doesn't
-    /// parse goes to Kotlin, whose JSON reader and its 400 or 500 replies are the reference.
-    pub(super) async fn json<T: DeserializeOwned>(&mut self, maximum: usize) -> Result<T, Stop> {
+    /// Kotlin's `sourceRequest(code, maximum)`: JSON only (415), at most `maximum` bytes (413), UTF-8 (else the 500
+    /// its uncaught `MalformedInputException` gives), and read as kotlinx reads it ([`wordperch_domain::kotlinx`]),
+    /// else 400 with `code`.
+    pub(super) async fn json<T: DeserializeOwned>(&mut self, maximum: usize, code: &str) -> Result<T, Stop> {
         if !is_json(&self.parts.headers) {
             return Err(Stop::Reply(error(StatusCode::UNSUPPORTED_MEDIA_TYPE, "expected_json")));
         }
@@ -200,8 +201,8 @@ impl Call {
             _ => return Err(Stop::Reply(error(StatusCode::PAYLOAD_TOO_LARGE, "request_too_large"))),
         };
         self.body = Body::from(bytes.clone());
-        let text = std::str::from_utf8(&bytes).map_err(|_| Stop::Forward)?;
-        serde_json::from_str(text).map_err(|_| Stop::Forward)
+        let text = super::support::text(&bytes).map_err(Stop::Reply)?;
+        wordperch_domain::kotlinx::from_str(text).map_err(|_| Stop::Reply(error(StatusCode::BAD_REQUEST, code)))
     }
 }
 
@@ -386,7 +387,7 @@ async fn change_preferences(api: &Arc<Api>, call: &mut Call, display: bool) -> R
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
-    let change: account::Change = call.json(8_000).await?;
+    let change: account::Change = call.json(8_000, "invalid_preferences").await?;
     let token = token(api, &call.parts, display).await?;
     let values = change.values.0;
     let changed = act(api, token, display, true, move |db, g, now| {
@@ -399,10 +400,6 @@ async fn change_preferences(api: &Arc<Api>, call: &mut Call, display: bool) -> R
 /// Statistics in the reader's zone, an offset or a region from the system's time-zone database.
 async fn reading_stats(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let zone = super::support::query(&parts.uri, "zone");
-    // Ktor decodes a query its own way; one Rust can't decode goes to Kotlin.
-    if zone.is_none() && parts.uri.query().is_some_and(|q| q.contains('%')) {
-        return Err(Stop::Forward);
-    }
     let zone = wordperch_domain::java::zone(zone.as_deref());
     let token = token(api, parts, display).await?;
     let now_millis = std::time::SystemTime::now()
@@ -419,7 +416,7 @@ async fn set_goals(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
-    let change: stats::GoalsChange = call.json(1_000).await?;
+    let change: stats::GoalsChange = call.json(1_000, "invalid_goals").await?;
     let token = token(api, &call.parts, false).await?;
     let goals = act(api, token, false, true, move |db, g, now| {
         stats::set_goals(db, &g.id, &change, now)
@@ -481,7 +478,7 @@ async fn add_checked_font(api: &Arc<Api>, call: &mut Call) -> Result<Response, S
         .await
         .ok_or_else(too_large)?;
     call.body = Body::from(bytes.clone());
-    let name = font_name(&call.parts)?;
+    let name = font_name(&call.parts);
     let token = token(api, &call.parts, false).await?;
     let now = wordperch_accounts::now();
     let signed_in = token.clone();
@@ -531,16 +528,9 @@ pub(super) async fn drain(mut body: Body, mut left: usize) {
     }
 }
 
-/// The `name` query parameter as Ktor reads it, or `Forward` for a query Ktor would refuse or decode its own way: a
-/// malformed escape, bytes that aren't UTF-8, or more than the 1,000 parameters Ktor reads.
-fn font_name(parts: &Parts) -> Result<String, Stop> {
-    let Some(query) = parts.uri.query() else {
-        return Ok(String::new());
-    };
-    if super::support::undecodable(query) || query.split('&').count() > 1_000 {
-        return Err(Stop::Forward);
-    }
-    Ok(super::support::query(&parts.uri, "name").map_or_else(String::new, std::borrow::Cow::into_owned))
+/// The `name` query parameter as Ktor reads it.
+fn font_name(parts: &Parts) -> String {
+    super::support::query(&parts.uri, "name").unwrap_or_default()
 }
 
 async fn rename_font(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
@@ -549,7 +539,7 @@ async fn rename_font(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Resp
     }
     // Kotlin checks the ID before it reads the body, so this refusal comes before the reply is private.
     early(id_in(&id, 8..=64, "font_not_found"))?;
-    let change: fonts::Rename = call.json(1_000).await?;
+    let change: fonts::Rename = call.json(1_000, "invalid_font_name").await?;
     let token = token(api, &call.parts, false).await?;
     if !change.valid() {
         return Err(Stop::Fail(Error::Failure("invalid_font_name")));
@@ -597,7 +587,7 @@ async fn up_next(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Respo
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
-    let order: marks::UpNextOrder = call.json(8_000).await?;
+    let order: marks::UpNextOrder = call.json(8_000, "invalid_preferences").await?;
     let token = token(api, &call.parts, display).await?;
     if !order.valid() {
         return Err(Stop::Fail(Error::Failure("invalid_preferences")));
@@ -663,7 +653,7 @@ async fn link_library(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop>
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
-    let input: Credential = call.json(8_192 + 512).await?;
+    let input: Credential = call.json(8_192 + 512, "invalid_credential").await?;
     if kotlin::utf16_len(kotlin::trim(&input.secret)) < 8 {
         return Err(Stop::Fail(Error::Failure("invalid_credential")));
     }
@@ -697,7 +687,7 @@ async fn create_shelf(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop>
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
-    let input: shelves::Input = call.json(20_000).await?;
+    let input: shelves::Input = call.json(20_000, "invalid_shelf").await?;
     let token = token(api, &call.parts, false).await?;
     let shelf = act(api, token, false, true, move |db, g, now| {
         shelves::create(db, &g.id, &input, now)
@@ -710,7 +700,7 @@ async fn order_shelves(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
-    let order: shelves::Order = call.json(20_000).await?;
+    let order: shelves::Order = call.json(20_000, "invalid_shelf_order").await?;
     let token = token(api, &call.parts, false).await?;
     act(api, token, false, true, move |db, g, _| {
         shelves::order(db, &g.id, &order)
@@ -724,7 +714,7 @@ async fn update_shelf(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Res
         return Err(untrusted());
     }
     shelf_id(&id)?;
-    let input: shelves::Input = call.json(20_000).await?;
+    let input: shelves::Input = call.json(20_000, "invalid_shelf").await?;
     let token = token(api, &call.parts, false).await?;
     let shelf = act(api, token, false, true, move |db, g, now| {
         shelves::update(db, &g.id, &id, &input, now)
@@ -748,7 +738,7 @@ async fn change_shelf_books(api: &Arc<Api>, call: &mut Call, id: String) -> Resu
         return Err(untrusted());
     }
     shelf_id(&id)?;
-    let change: shelves::BooksChange = call.json(200_000).await?;
+    let change: shelves::BooksChange = call.json(200_000, "invalid_shelf").await?;
     let token = token(api, &call.parts, false).await?;
     let shelf = act(api, token, false, true, move |db, g, now| {
         shelves::change_books(db, &g.id, &id, &change, now)
@@ -762,7 +752,7 @@ async fn order_shelf_books(api: &Arc<Api>, call: &mut Call, id: String) -> Resul
         return Err(untrusted());
     }
     shelf_id(&id)?;
-    let order: shelves::Order = call.json(1_100_000).await?;
+    let order: shelves::Order = call.json(1_100_000, "invalid_shelf_order").await?;
     let token = token(api, &call.parts, false).await?;
     act(api, token, false, true, move |db, g, now| {
         shelves::order_books(db, &g.id, &id, &order, now)
@@ -815,7 +805,7 @@ async fn source_owner(api: &Arc<Api>, parts: &Parts, id: &str) -> Result<(), Sto
 
 async fn mark_feedback(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
     source_owner(api, &call.parts, &id).await?;
-    let change: feedback::Change = call.json(2_048).await?;
+    let change: feedback::Change = call.json(2_048, "invalid_feedback").await?;
     library(api).await?;
     api.db(move |store| store.write(|tx| feedback::mark(tx, &id, &change.state, wordperch_accounts::now())))
         .await?;
@@ -824,7 +814,7 @@ async fn mark_feedback(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Re
 
 async fn reply_feedback(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
     source_owner(api, &call.parts, &id).await?;
-    let reply: feedback::Reply = call.json(2_048).await?;
+    let reply: feedback::Reply = call.json(2_048, "invalid_feedback").await?;
     library(api).await?;
     api.db(move |store| {
         store.write(|tx| feedback::reply(tx, &id, &reply.body, reply.up_to_chapter, wordperch_accounts::now()))

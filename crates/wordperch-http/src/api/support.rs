@@ -131,7 +131,7 @@ pub(crate) async fn body(request: Request, maximum: usize) -> Result<Vec<u8>, Re
 /// UTF-8 text as Kotlin's `decodeToString(throwOnInvalidSequence = true)` reads it; invalid input fails the request
 /// with Java's `MalformedInputException` message.
 pub(crate) fn text(bytes: &[u8]) -> Result<&str, Response> {
-    std::str::from_utf8(bytes).map_err(|e| internal(&format!("Input length = {}", e.error_len().unwrap_or(1))))
+    wordperch_domain::java::utf8::strict(bytes).map_err(|length| internal(&format!("Input length = {length}")))
 }
 
 /// A cookie as Ktor 3 writes it.
@@ -176,13 +176,6 @@ pub(crate) fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> 
         .map(|(_, value)| value.trim_matches('"'))
 }
 
-/// Whether Rust leaves a request with this query to Kotlin: an escape that isn't `%` and two hex digits, which Ktor
-/// refuses when a route reads the query ("Unable to decode query parameters", 400), or escapes that aren't UTF-8,
-/// which Ktor decodes its own way (`%C3` is a replacement character).
-pub(crate) fn undecodable(query: &str) -> bool {
-    malformed_escape(query) || percent_encoding::percent_decode_str(query).decode_utf8().is_err()
-}
-
 /// Whether `text` has a `%` not followed by two hex digits. In a path Ktor refuses it before routing ("Url decode
 /// failed for …", 400), whatever the route.
 pub(crate) fn malformed_escape(text: &str) -> bool {
@@ -195,21 +188,18 @@ pub(crate) fn malformed_escape(text: &str) -> bool {
     })
 }
 
-/// The first value of a query parameter, percent-decoded.
-pub(crate) fn query<'a>(uri: &'a axum::http::Uri, name: &str) -> Option<std::borrow::Cow<'a, str>> {
-    uri.query()?
-        .split('&')
-        .filter_map(|pair| pair.split_once('=').or(Some((pair, ""))))
-        .find_map(|(key, value)| {
-            (percent_encoding::percent_decode_str(key).decode_utf8().ok()? == name)
-                .then(|| {
-                    percent_encoding::percent_decode_str(&value.replace('+', " "))
-                        .decode_utf8()
-                        .ok()
-                        .map(|v| std::borrow::Cow::Owned(v.into_owned()))
-                })
-                .flatten()
-        })
+/// A request header as Ktor's `request.header(name)` reads it on Netty: the first value, each byte one ISO-8859-1
+/// character.
+pub(crate) fn header(headers: &HeaderMap, name: impl axum::http::header::AsHeaderName) -> Option<String> {
+    headers
+        .get(name)
+        .map(|v| v.as_bytes().iter().map(|&b| char::from(b)).collect())
+}
+
+/// The first value of a query parameter, as Ktor's `call.parameters[name]` reads it (see [`crate::query`]); `None`
+/// too for a query Ktor can't decode, which never reaches a route.
+pub(crate) fn query(uri: &axum::http::Uri, name: &str) -> Option<String> {
+    crate::query::Query::of(uri).ok()?.get(name).map(str::to_owned)
 }
 
 #[cfg(test)]
@@ -217,12 +207,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_malformed_escape_or_bytes_that_are_not_utf8_go_to_kotlin() {
-        for refused in ["q=%ZZ", "q=%", "q=a%2", "q=%C3", "%zz=1"] {
-            assert!(undecodable(refused), "{refused}");
+    fn a_malformed_escape_is_found() {
+        for malformed in ["/a%ZZ", "/%", "/a%2"] {
+            assert!(malformed_escape(malformed), "{malformed}");
         }
-        for read in ["", "q=a+b", "q=%C3%A9", "q=%2f%2F", "a=1&b=%20"] {
-            assert!(!undecodable(read), "{read}");
+        for read in ["", "/a+b", "/%C3%A9", "/%C3"] {
+            assert!(!malformed_escape(read), "{read}");
         }
     }
 

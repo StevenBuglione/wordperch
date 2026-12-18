@@ -79,7 +79,7 @@ async fn change_settings(api: &Arc<Api>, call: &mut Call) -> Result<Response, St
         return Err(untrusted());
     }
     owner(api, &call.parts).await?;
-    let body: Change = super::object(call, 2048, &["readerOpenCode"]).await?;
+    let body: Change = super::object(call, 2048, "invalid_settings").await?;
     if body.reader_open_code.is_some() && api.config.ai.providers.openrouter.is_some() {
         return Err(conflict("reader_keys_fixed"));
     }

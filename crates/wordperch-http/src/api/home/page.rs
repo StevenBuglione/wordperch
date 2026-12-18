@@ -63,13 +63,10 @@ impl Ask {
     }
 }
 
-/// A query parameter as `toIntOrNull()` reads it; digits of other scripts go to Kotlin.
-fn int(parts: &Parts, name: &str) -> Result<Option<i64>, Stop> {
-    let Some(value) = param(&parts.uri, name) else {
-        return Ok(None);
-    };
-    let number = kotlin::to_long(&value).map_err(|_| Stop::Forward)?;
-    Ok(number.and_then(|n| i32::try_from(n).ok()).map(i64::from))
+/// A query parameter as `toIntOrNull()` reads it, digits of every script included.
+fn int(parts: &Parts, name: &str) -> Option<i64> {
+    let value = param(&parts.uri, name)?;
+    wordperch_domain::java::number::to_int_or_null(&value).map(i64::from)
 }
 
 /// Hands Home to Kotlin, whose `refresh` checks the catalogue's format for this reader as it reaches Kavita.
@@ -95,7 +92,7 @@ pub(super) async fn home(api: &Arc<Api>, parts: &Parts, display: bool) -> Result
     if !query.is_empty() {
         return Err(Stop::Forward);
     }
-    let (wpm, offset) = (int(parts, "wpm")?, int(parts, "utcOffset")?);
+    let (wpm, offset) = (int(parts, "wpm"), int(parts, "utcOffset"));
     let reader = reader(api, token, display).await?;
     if !ready(api, &reader).await? {
         return Err(forward(api, &reader));

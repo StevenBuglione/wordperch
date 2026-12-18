@@ -284,13 +284,13 @@ struct Code {
     code: String,
 }
 
-/// `POST /me/ai/{provider}/sign-in/{flow}`. A body that isn't a code goes to Kotlin, whose 400 is the reference.
+/// `POST /me/ai/{provider}/sign-in/{flow}`.
 async fn complete(api: &Arc<Api>, call: &mut Call, provider: &str, flow: &str) -> Result<Response, Stop> {
     guarded(trusted(api, &call.parts))?;
     let (reader, surface) = signer(api, &call.parts).await?;
     let entry = entry(api, provider).await?;
     id_in(flow, 16..=128, code(entry.id, "sign_in_invalid"))?;
-    let input: Code = call.json(4096).await?;
+    let input: Code = call.json(4096, &format!("{}_sign_in_code_format", entry.id)).await?;
     let status: AccountStatus = entry.connections.complete(&reader, surface, flow, &input.code).await?;
     Ok(ok(&Account {
         provider: entry.id,
@@ -348,7 +348,7 @@ async fn redeem(api: &Arc<Api>, call: &mut Call, provider: &str) -> Result<Respo
     guarded(trusted(api, &call.parts))?;
     let (reader, surface) = signer(api, &call.parts).await?;
     let entry = entry(api, provider).await?;
-    let input: Redeem = call.json(512).await?;
+    let input: Redeem = call.json(512, &format!("{}_handoff_invalid", entry.id)).await?;
     let pending = entry.connections.redeem(&reader, surface, &input.reference).await?;
     Ok(ok(&Started::from(pending)))
 }

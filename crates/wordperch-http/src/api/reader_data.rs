@@ -146,7 +146,7 @@ async fn import(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
         .headers
         .get(header::CONTENT_LENGTH)
         .and_then(|v| v.to_str().ok())
-        .and_then(|v| kotlin::to_long(v).ok().flatten());
+        .and_then(kotlin::to_long);
     if length.is_some_and(|n| n > 32 << 20) {
         drain(std::mem::take(&mut call.body), DRAIN).await;
         return Err(invalid());

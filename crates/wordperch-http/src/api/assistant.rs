@@ -88,13 +88,9 @@ fn refused(code: &'static str) -> Stop {
     Stop::Fail(Error::Failure(code))
 }
 
-/// `toIntOrNull()` on a query parameter; digits of other scripts go to Kotlin.
-fn int_param(parts: &Parts, name: &str) -> Result<Option<i32>, Stop> {
-    let Some(value) = param(parts, name)? else {
-        return Ok(None);
-    };
-    let number = kotlin::to_long(&value).map_err(|_| Stop::Forward)?;
-    Ok(number.and_then(|n| i32::try_from(n).ok()))
+/// `toIntOrNull()` on a query parameter.
+fn int_param(parts: &Parts, name: &str) -> Option<i32> {
+    param(parts, name).and_then(|v| wordperch_domain::java::number::to_int_or_null(&v))
 }
 
 /// The route's `active()` check, then a TV's cookie, both before the reply is private. A reader's cookie is read
@@ -140,9 +136,9 @@ async fn read_scope(api: &Arc<Api>, token: Option<String>, display: bool, book: 
 /// whether the reader's saved place is ahead of what they've read.
 async fn xray_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool) -> Result<Response, Stop> {
     let token = early_token(api, parts, display).await?;
-    let which = param(parts, "scope")?.unwrap_or_else(|| "book".to_owned());
-    let href = param(parts, "href")?;
-    let (from, to) = (int_param(parts, "from")?, int_param(parts, "to")?);
+    let which = param(parts, "scope").unwrap_or_else(|| "book".to_owned());
+    let href = param(parts, "href");
+    let (from, to) = (int_param(parts, "from"), int_param(parts, "to"));
     if href.as_deref().is_some_and(|h| kotlin::utf16_len(h) > 512) {
         return Err(refused("invalid_xray"));
     }
@@ -158,7 +154,7 @@ async fn xray_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool) 
 /// `GET /books/{id}/debrief?chapter=` and its TV twin: the chapter's moments, as far as the reader has read.
 async fn debrief_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool) -> Result<Response, Stop> {
     let token = early_token(api, parts, display).await?;
-    let chapter = early(int_param(parts, "chapter")?.ok_or(refused("invalid_xray")))?;
+    let chapter = early(int_param(parts, "chapter").ok_or(refused("invalid_xray")))?;
     if !(1..=2000).contains(&chapter) {
         return Err(refused("invalid_xray"));
     }
@@ -178,7 +174,7 @@ async fn recap_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool)
 /// `GET /notes/search?q=`: the reader's saved study notes that match, inside what they've read.
 async fn search_route(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     let token = early_token(api, parts, false).await?;
-    let query = kotlin::trim(&param(parts, "q")?.unwrap_or_default()).to_owned();
+    let query = kotlin::trim(&param(parts, "q").unwrap_or_default()).to_owned();
     if kotlin::utf16_len(&query) > 200 {
         return early(Err(refused("invalid_assistant_turn")));
     }
@@ -198,7 +194,7 @@ async fn turn_route(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
         return Err(untrusted());
     }
     let token = early_token(api, &call.parts, false).await?;
-    let request: TurnRequest = call.json(16_384).await?;
+    let request: TurnRequest = call.json(16_384, "invalid_assistant_turn").await?;
     let reader = reader(api, token, false).await?;
     let response = if let Some(edition) = request.edition_id.clone() {
         checked_edition(api, &reader, &edition, false).await?;

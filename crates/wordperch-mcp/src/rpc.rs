@@ -84,6 +84,14 @@ pub fn same_site(origin: &str, host: Option<&str>) -> Option<bool> {
     {
         return Some(false);
     }
+    // A header Ktor reads as ISO-8859-1: `java.net.URI` refuses a C1 control or a no-break space anywhere, and a
+    // host outside ASCII is a registry authority without a host. The host is null either way.
+    let authority = origin
+        .split_once("//")
+        .map_or("", |(_, rest)| rest.split(['/', '?', '#']).next().unwrap_or(""));
+    if origin.chars().any(|c| ('\u{80}'..='\u{a0}').contains(&c)) || !authority.is_ascii() {
+        return Some(false);
+    }
     let (scheme, rest) = origin.split_once("://")?;
     let mut scheme_chars = scheme.chars();
     if !scheme_chars.next().is_some_and(|c| c.is_ascii_alphabetic())

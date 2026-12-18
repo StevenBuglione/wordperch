@@ -522,7 +522,7 @@ fn model(o: &serde_json::Map<String, Value>) -> Option<Model> {
     let name = content(o.get("name")).unwrap_or_else(|| id.clone());
     let name = kotlin::take(kotlin::trim(name.strip_suffix("(free)").unwrap_or(&name)), 80).into_owned();
     let context = content(o.get("context_length"))
-        .and_then(|c| kotlin::to_long(&c).ok().flatten())
+        .and_then(|c| kotlin::to_long(&c))
         .and_then(|c| i32::try_from(c).ok())
         .filter(|c| *c > 0);
     let has = |list: &[String], what: &str| list.iter().any(|p| p == what);

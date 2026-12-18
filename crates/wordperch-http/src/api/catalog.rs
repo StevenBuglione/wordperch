@@ -549,12 +549,7 @@ struct Suggestions {
 /// it to one.
 async fn note_suggestions(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     let token = early(token(api, parts, false).await)?;
-    let book = super::support::query(&parts.uri, "book");
-    if book.is_none() && parts.uri.query().is_some_and(|q| q.contains('%')) {
-        return Err(Stop::Forward);
-    }
-    let book = book
-        .map(std::borrow::Cow::into_owned)
+    let book = super::support::query(&parts.uri, "book")
         .filter(|b| (1..=64).contains(&wordperch_domain::kotlin::utf16_len(b)));
     let reader = reader(api, token, false).await?;
     let upstream = with_upstream(api, &reader).await?;

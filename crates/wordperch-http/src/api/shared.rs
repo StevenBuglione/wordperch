@@ -172,7 +172,7 @@ async fn read(api: &Arc<Api>, parts: &Parts, edition: Option<String>) -> Result<
 /// `GET …/text?href=`: the text of the session's current section.
 async fn text(api: &Arc<Api>, parts: &Parts, edition: Option<String>) -> Result<Response, Stop> {
     let side = side(api, parts, edition).await?;
-    let href = href(parts)?.filter(|h| href_fits(h)).ok_or_else(invalid)?;
+    let href = href(parts).filter(|h| href_fits(h)).ok_or_else(invalid)?;
     let text = with_shared(api, side, move |db, _, access, _| sessions::text(db, access, &href)).await?;
     Ok(ok(&text.ok_or_else(missing)?))
 }
@@ -200,7 +200,7 @@ async fn command(api: &Arc<Api>, call: &mut Call, edition: Option<String>) -> Re
     }
     let actor = if edition.is_some() { "web" } else { "tv" };
     let side = side(api, &call.parts, edition).await?;
-    let body: CommandBody = call.json(2048).await?;
+    let body: CommandBody = call.json(2048, "invalid_shared_command").await?;
     let command = Command {
         epoch: body.epoch,
         revision: body.revision,
@@ -237,7 +237,7 @@ async fn start(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Respo
         return Err(untrusted());
     }
     let token = token(api, &call.parts, false).await?;
-    let body: StartBody = call.json(2048).await?;
+    let body: StartBody = call.json(2048, "invalid_shared_command").await?;
     if !is_uuid(&body.device_id) || !href_fits(&body.href) || !(60..=2400).contains(&body.wpm) {
         return Err(invalid());
     }

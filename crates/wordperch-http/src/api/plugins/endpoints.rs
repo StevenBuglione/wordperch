@@ -139,21 +139,7 @@ pub(super) fn match_path(pattern: &str, segments: &[String]) -> Option<Vec<(Stri
 /// The query as Ktor's `queryParameters` gives it: each name once, in the order first seen, with all its values,
 /// percent-decoded and `+` read as a space.
 pub(super) fn query(raw: &str) -> Vec<(String, Vec<String>)> {
-    let decode = |text: &str| {
-        percent_encoding::percent_decode_str(&text.replace('+', " "))
-            .decode_utf8_lossy()
-            .into_owned()
-    };
-    let mut out: Vec<(String, Vec<String>)> = Vec::new();
-    for pair in raw.split('&').filter(|pair| !pair.is_empty()) {
-        let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
-        let (name, value) = (decode(name), decode(value));
-        match out.iter_mut().find(|(key, _)| *key == name) {
-            Some((_, values)) => values.push(value),
-            None => out.push((name, vec![value])),
-        }
-    }
-    out
+    crate::query::Query::parse(raw).map_or_default(|q| q.entries().to_vec())
 }
 
 #[cfg(test)]

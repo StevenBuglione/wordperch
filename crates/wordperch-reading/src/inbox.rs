@@ -91,7 +91,7 @@ pub fn inbox(db: &Connection, principal: &str, now: i64, visible: &mut Visible<'
         )
         .optional()?
         .flatten()
-        .and_then(|v| kotlin::to_long(&v).ok().flatten())
+        .and_then(|v| kotlin::to_long(&v))
         .unwrap_or(0);
     let mut news = News {
         db,

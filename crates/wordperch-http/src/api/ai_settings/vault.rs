@@ -87,7 +87,7 @@ pub(super) async fn link(api: &Arc<Api>, call: &mut Call, kind: &str, provider: 
         let slot = vault::fixed(kind, provider)
             .filter(|s| s.reader_linked)
             .ok_or(Stop::Fail(Error::Failure("credential_slot_not_found")))?;
-        let input: Input = super::object(call, MAX_BODY, &[]).await?;
+        let input: Input = super::object(call, MAX_BODY, "invalid_credential").await?;
         let (secret, label) = (zeroize::Zeroizing::new(input.secret), input.label);
         if kotlin::utf16_len(kotlin::trim(&secret)) < MIN_SECRET {
             return Err(Stop::Fail(Error::Failure("invalid_credential")));

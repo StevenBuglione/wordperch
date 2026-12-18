@@ -24,17 +24,7 @@ use super::support::query as param;
 
 /// Kotlin's `takeIf { it.length in 1..max }` on a query parameter.
 fn bounded(parts: &Parts, name: &str, max: usize) -> Option<String> {
-    param(&parts.uri, name)
-        .map(std::borrow::Cow::into_owned)
-        .filter(|v| (1..=max).contains(&kotlin::utf16_len(v)))
-}
-
-/// The query was one Rust can't read as Ktor does: Kotlin answers.
-fn readable(parts: &Parts) -> Result<(), Stop> {
-    match parts.uri.query() {
-        Some(q) if super::support::undecodable(q) => Err(Stop::Forward),
-        _ => Ok(()),
-    }
+    param(&parts.uri, name).filter(|v| (1..=max).contains(&kotlin::utf16_len(v)))
 }
 
 /// `ReadingListItem.isBook`: the same series and, for a book in a series of several, the same chapter.
@@ -80,7 +70,6 @@ struct Summary {
 
 /// `GET /api/v2/me/lists` and its TV twin: with `book`, whether each list holds it.
 pub(super) async fn reading_lists(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
-    readable(parts)?;
     let book = bounded(parts, "book", 64);
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;
@@ -214,7 +203,6 @@ struct ReaderShelves {
 
 /// `GET /api/v2/me/shelves` and its TV twin: the reader's shelves, then the libraries a smart shelf may name.
 pub(super) async fn my_shelves(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
-    readable(parts)?;
     let book = bounded(parts, "book", 200);
     let token = token(api, parts, display).await?;
     let listed = act(api, token.clone(), display, false, move |db, g, _| {

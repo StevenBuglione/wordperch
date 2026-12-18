@@ -349,14 +349,12 @@ async fn events_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Re
 /// `GET …/ai/threads?book=&mode=&q=&archived=`.
 async fn threads_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let (reader, _) = early_reader(api, parts, display).await?;
-    let filter = early((|| {
-        Ok(Filter {
-            book: param(parts, "book")?,
-            mode: param(parts, "mode")?,
-            q: param(parts, "q")?,
-            archived: param(parts, "archived")?.as_deref() == Some("true"),
-        })
-    })())?;
+    let filter = Filter {
+        book: param(parts, "book"),
+        mode: param(parts, "mode"),
+        q: param(parts, "q"),
+        archived: param(parts, "archived").as_deref() == Some("true"),
+    };
     let ids = account_ids(api, &reader).await?;
     let list = on_threads(api, move |t| {
         t.tasks()
@@ -371,7 +369,7 @@ async fn threads_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<R
 async fn create_route(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Response, Stop> {
     trust(api, &call.parts)?;
     let (reader, token) = reader_id(api, &call.parts, display).await?;
-    let input: NewThread = call.json(4096).await.map_err(again)?;
+    let input: NewThread = call.json(4096, "invalid_ai_thread").await.map_err(again)?;
     let title = match &input.book {
         Some(book) => {
             let opened = super::catalog::reader(api, token, display).await?;
@@ -475,7 +473,7 @@ impl OpenRouterModels {
 async fn favorites_route(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Response, Stop> {
     trust(api, &call.parts)?;
     let (reader, _) = reader_id(api, &call.parts, display).await?;
-    let input: Favorites = call.json(16_384).await.map_err(again)?;
+    let input: Favorites = call.json(16_384, "invalid_preferences").await.map_err(again)?;
     let favorites = input.favorites.clone();
     on_threads(api, move |t| t.favor(&reader, &favorites)).await?;
     Ok(reply(&input))
@@ -499,7 +497,7 @@ async fn thread_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) 
 async fn change_route(api: &Arc<Api>, call: &mut Call, id: String, display: bool) -> Result<Response, Stop> {
     trust(api, &call.parts)?;
     let (reader, _) = reader_id(api, &call.parts, display).await?;
-    let input: ThreadChange = call.json(4096).await.map_err(again)?;
+    let input: ThreadChange = call.json(4096, "invalid_ai_thread").await.map_err(again)?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
     let ids = account_ids(api, &reader).await?;
     let thread = on_threads(api, move |t| {
@@ -542,7 +540,7 @@ async fn stop_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) ->
 async fn send_route(api: &Arc<Api>, call: &mut Call, id: String, display: bool) -> Result<Response, Stop> {
     trust(api, &call.parts)?;
     let (reader, token) = reader_id(api, &call.parts, display).await?;
-    let input: Outgoing = call.json(16_384).await.map_err(again)?;
+    let input: Outgoing = call.json(16_384, "invalid_question").await.map_err(again)?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
     let answerer = answers(api.clone(), token, display);
     let ids = account_ids(api, &reader).await?;

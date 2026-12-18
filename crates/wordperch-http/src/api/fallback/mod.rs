@@ -37,7 +37,7 @@ impl Api {
         } else {
             Some(self.routes.resolve(request.method(), path, request.headers()))
         };
-        let query = request.uri().query().is_some_and(support::undecodable);
+        let query = crate::query::Query::of(request.uri()).is_err();
         match resolved {
             Some(Resolved::Found(Answer::Kotlin)) => return Err(request),
             Some(Resolved::Found(Answer::Static)) if !query && self.kotlin_serves(reader, path) => return Err(request),
@@ -57,9 +57,7 @@ impl Api {
             Ok(()) => match resolved {
                 None => undecodable_path(&parts),
                 Some(Resolved::Missed(status)) => status.into_response(),
-                Some(Resolved::Found(_)) if query => {
-                    plain(StatusCode::BAD_REQUEST, "Unable to decode query parameters")
-                }
+                Some(Resolved::Found(_)) if query => crate::query::refused(),
                 Some(Resolved::Found(Answer::Redirect)) => redirect(&self.base),
                 Some(Resolved::Found(Answer::Ready)) => self.ready().await,
                 Some(Resolved::Found(_)) => StatusCode::NOT_FOUND.into_response(),

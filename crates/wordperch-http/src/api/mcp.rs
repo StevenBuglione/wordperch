@@ -129,20 +129,20 @@ struct Headers {
 }
 
 impl Headers {
+    /// `request.header(name)` for each (the first value, as ISO-8859-1); `Authorization` only once and in ASCII,
+    /// as the key check before routing admits it.
     fn read(headers: &HeaderMap) -> Option<Self> {
-        let one = |name: &HeaderName| -> Option<Option<String>> {
-            let mut values = headers.get_all(name).iter();
-            match (values.next(), values.next()) {
-                (None, _) => Some(None),
-                (Some(v), None) => v.to_str().ok().map(|v| Some(v.to_owned())),
-                _ => None,
-            }
+        let mut authorization = headers.get_all(header::AUTHORIZATION).iter();
+        let authorization = match (authorization.next(), authorization.next()) {
+            (None, _) => None,
+            (Some(v), None) => Some(v.to_str().ok()?.to_owned()),
+            _ => return None,
         };
         Some(Self {
-            origin: one(&header::ORIGIN)?,
-            host: one(&header::HOST)?,
-            version: one(&MCP_PROTOCOL_VERSION)?,
-            authorization: one(&header::AUTHORIZATION)?,
+            origin: super::support::header(headers, header::ORIGIN),
+            host: super::support::header(headers, header::HOST),
+            version: super::support::header(headers, &MCP_PROTOCOL_VERSION),
+            authorization,
         })
     }
 }

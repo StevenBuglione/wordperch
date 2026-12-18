@@ -52,10 +52,8 @@ pub(super) async fn list(api: &Arc<Api>, plugins: &Plugins, parts: &Parts) -> Re
         )));
     };
     let who = caller(api, parts).await?;
-    let book_id = query(&parts.uri, "book").map(std::borrow::Cow::into_owned);
-    let href = query(&parts.uri, "href")
-        .map(std::borrow::Cow::into_owned)
-        .filter(|h| slot == ViewSlot::Reader && utf16_len(h) <= 512);
+    let book_id = query(&parts.uri, "book");
+    let href = query(&parts.uri, "href").filter(|h| slot == ViewSlot::Reader && utf16_len(h) <= 512);
     let book = view_book(api, plugins, slot, &who, book_id.as_deref()).await?;
     let gate = who.gate(plugins).await?;
     let mut views = Vec::new();

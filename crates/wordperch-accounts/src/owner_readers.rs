@@ -25,8 +25,8 @@ pub struct Counts {
     /// The active library's address, if there is one.
     pub origin: Option<String>,
     /// The catalogue size the last time a reader opened the whole library, as `ServerSettings.catalogTotal` reads
-    /// it; `Err` holds text Kotlin would read with digits of another script.
-    pub books: std::result::Result<Option<i32>, String>,
+    /// it (`toIntOrNull`, digits of every script included).
+    pub books: Option<i32>,
     /// Active readers of the active library.
     pub readers: i64,
     /// Paired TVs that haven't expired, of every library.
@@ -54,13 +54,7 @@ pub fn counts(db: &Connection, now: i64) -> Result<Counts> {
             |row| row.get(0),
         )
         .optional()?;
-    let books = match total {
-        None => Ok(None),
-        Some(text) => match wordperch_domain::kotlin::to_long(&text) {
-            Ok(value) => Ok(value.and_then(|v| i32::try_from(v).ok())),
-            Err(_) => Err(text),
-        },
-    };
+    let books = total.and_then(|text| wordperch_domain::java::number::to_int_or_null(&text));
     Ok(Counts {
         origin: source.map(|(_, origin)| origin),
         books,

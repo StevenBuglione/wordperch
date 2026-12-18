@@ -59,7 +59,7 @@ pub(super) async fn create(api: &Arc<Api>, call: &mut Call) -> Answer {
             return Err(untrusted());
         }
         let principal = early(principal(api, &call.parts).await)?;
-        let input: Input = super::object(call, 1000, &[]).await?;
+        let input: Input = super::object(call, 1000, "invalid_agent_token").await?;
         let created = api
             .db(move |store| {
                 store.write(|tx| agent_tokens::create(tx, &principal, &input.label, input.allow_changes, now()))
@@ -79,7 +79,7 @@ pub(super) async fn change(api: &Arc<Api>, call: &mut Call, id: String) -> Answe
         }
         let principal = early(principal(api, &call.parts).await)?;
         token_id(&id)?;
-        let change: Change = super::object(call, 200, &[]).await?;
+        let change: Change = super::object(call, 200, "invalid_agent_token").await?;
         let token = api
             .db(move |store| store.write(|tx| agent_tokens::allow_changes(tx, &principal, &id, change.allow_changes)))
             .await?;

@@ -19,7 +19,6 @@ use axum::http::Method;
 use axum::response::Response;
 
 use serde::de::DeserializeOwned;
-use serde_json::Value;
 
 use super::Api;
 use super::account::{Call, Stop, finish};
@@ -117,17 +116,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     finish(call, private, result)
 }
 
-/// A body read as `T` only when it is a JSON object, and each of `nested` in it an object or null: serde also reads a
-/// struct from an array, which Kotlin's reader refuses, so Kotlin answers that.
-async fn object<T: DeserializeOwned>(call: &mut Call, maximum: usize, nested: &[&str]) -> Result<T, Stop> {
-    let value: Value = call.json(maximum).await?;
-    let objects = value.as_object().is_some_and(|fields| {
-        nested
-            .iter()
-            .all(|name| fields.get(*name).is_none_or(|v| v.is_object() || v.is_null()))
-    });
-    if !objects {
-        return Err(Stop::Forward);
-    }
-    call.json(maximum).await
+/// A body read as `T`, refused with `code`.
+async fn object<T: DeserializeOwned>(call: &mut Call, maximum: usize, code: &str) -> Result<T, Stop> {
+    call.json(maximum, code).await
 }

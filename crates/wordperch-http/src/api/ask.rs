@@ -150,12 +150,13 @@ async fn write_request<T: serde::de::DeserializeOwned>(
     api: &Arc<Api>,
     call: &mut Call,
     display: bool,
+    code: &str,
 ) -> Result<(Option<String>, T), Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
     let token = early(token(api, &call.parts, display).await)?;
-    let input = call.json(4096).await?;
+    let input = call.json(4096, code).await?;
     Ok((token, input))
 }
 
@@ -400,7 +401,7 @@ pub(super) async fn ask(
 /// `POST /books/{id}/ask` and its TV twin.
 async fn ask_route(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
     permitted(api, &call.parts, |p| p.intelligence).await?;
-    let (token, input): (_, AskInput) = write_request(api, call, display).await?;
+    let (token, input): (_, AskInput) = write_request(api, call, display, "invalid_question").await?;
     let reader = reader(api, token, display).await?;
     Ok(ok(&ask(api, &reader, &book, input, None).await?))
 }
@@ -516,7 +517,7 @@ pub(super) async fn word(
 
 /// `POST /books/{id}/word`: Define and Translate a word the reader picked.
 async fn word_route(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Response, Stop> {
-    let (token, input): (_, WordRequest) = write_request(api, call, false).await?;
+    let (token, input): (_, WordRequest) = write_request(api, call, false, "invalid_word").await?;
     let dictionary = dictionary()?;
     let reader = reader(api, token, false).await?;
     Ok(ok(&word(api, &reader, &book, input, dictionary, None).await?))
@@ -635,14 +636,14 @@ async fn described(
 async fn person_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool) -> Result<Response, Stop> {
     permitted(api, parts, |p| p.intelligence).await?;
     let token = early(token(api, parts, display).await)?;
-    let name = param(parts, "name")?.unwrap_or_default();
+    let name = param(parts, "name").unwrap_or_default();
     Ok(ok(&person(api, token, display, &book, &name, None).await?))
 }
 
 /// `POST /books/{id}/xray/person` and its TV twin: the person described, as the view offered.
 async fn describe_route(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
     permitted(api, &call.parts, |p| p.intelligence).await?;
-    let (token, input): (_, Description) = write_request(api, call, display).await?;
+    let (token, input): (_, Description) = write_request(api, call, display, "invalid_xray").await?;
     if !wordperch_study::is_uuid(&input.operation_id) {
         return Err(refused("invalid_xray"));
     }

@@ -101,7 +101,7 @@ pub(super) async fn logout(api: &Arc<Api>, request: Request) -> Result<Response,
 
 /// `GET /api/v2/capabilities`.
 pub(super) async fn capabilities(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
-    let display = query(request.uri(), "displayMajor").map(std::borrow::Cow::into_owned);
+    let display = query(request.uri(), "displayMajor");
     if display.is_some_and(|major| major != "2") {
         // Kotlin made the reply private before it threw.
         return Ok(failure_after_private(&wordperch_accounts::Error::Failure(

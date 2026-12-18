@@ -130,21 +130,9 @@ pub fn lines(text: &str) -> Vec<&str> {
     out
 }
 
-/// Text with characters outside ASCII, which Rust doesn't read as a number the way Kotlin does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct NotAscii;
-
-/// What `String.toLongOrNull()` makes of ASCII text: `Ok(None)` when it isn't a number. Text with other characters
-/// is `Err`: Kotlin also reads digits of other scripts, so the caller leaves such input to Kotlin.
-pub fn to_long(text: &str) -> Result<Option<i64>, NotAscii> {
-    if !text.is_ascii() {
-        return Err(NotAscii);
-    }
-    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
-    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-        return Ok(None);
-    }
-    Ok(text.strip_prefix('+').unwrap_or(text).parse().ok())
+/// `String.toLongOrNull()`, digits of other scripts included ([`crate::java::number::to_long_or_null`]).
+pub fn to_long(text: &str) -> Option<i64> {
+    crate::java::number::to_long_or_null(text)
 }
 
 #[cfg(test)]
@@ -170,10 +158,10 @@ mod tests {
         assert_eq!(substring("ab", 1, 3), None);
         assert_eq!(compare("\u{FF61}", "😀"), std::cmp::Ordering::Greater);
         assert_eq!(lines("a\r\nb\rc\n"), ["a", "b", "c", ""]);
-        assert_eq!(to_long("+12"), Ok(Some(12)));
-        assert_eq!(to_long("-"), Ok(None));
-        assert_eq!(to_long("9223372036854775808"), Ok(None));
-        assert_eq!(to_long("1 "), Ok(None));
-        assert_eq!(to_long("١"), Err(NotAscii));
+        assert_eq!(to_long("+12"), Some(12));
+        assert_eq!(to_long("-"), None);
+        assert_eq!(to_long("9223372036854775808"), None);
+        assert_eq!(to_long("1 "), None);
+        assert_eq!(to_long("١"), Some(1));
     }
 }

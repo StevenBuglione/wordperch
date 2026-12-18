@@ -50,7 +50,7 @@ async fn change_privacy(api: &Arc<Api>, call: &mut Call, book: String) -> Result
         return Err(untrusted());
     }
     let token = early(token(api, &call.parts, false).await)?;
-    let change: Privacy = super::object(call, 1024, &[]).await?;
+    let change: Privacy = super::object(call, 1024, "invalid_preferences").await?;
     let who = reader(api, token.clone(), false).await?;
     same_reader(expected(&call.parts).as_deref(), &who.grant.id)?;
     with_book(api, &who, &book).await?;
@@ -228,7 +228,7 @@ pub(super) async fn resolve(api: &Arc<Api>, call: &mut Call, id: String) -> Answ
         }
         let token = early(token(api, &call.parts, false).await)?;
         early(id_in(&id, 1..=64, "intelligence_receipt_not_found"))?;
-        let change: Resolution = super::object(call, 256, &[]).await?;
+        let change: Resolution = super::object(call, 256, "invalid_preferences").await?;
         let expected = expected(&call.parts);
         let receipt = act(api, token, false, true, move |db, g, _| {
             same_reader(expected.as_deref(), &g.id)?;
@@ -274,7 +274,7 @@ pub(super) async fn consent(api: &Arc<Api>, call: &mut Call, provider: String) -
                 Ok(ok(&terms))
             }
             Method::PUT => {
-                let change: consents::Change = super::object(call, 1024, &[]).await?;
+                let change: consents::Change = super::object(call, 1024, "intelligence_spend_invalid").await?;
                 let consent = api
                     .db(move |store| store.write(|tx| consents::accept(tx, &reader, &provider, &change, now())))
                     .await?;

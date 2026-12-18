@@ -21,6 +21,8 @@ use wordperch_accounts::upstream::{self, Linked};
 use wordperch_accounts::{Error, identity, now, oidc_sign_in, owner_readers, reader};
 use wordperch_api::types::PluginStatus;
 use wordperch_domain::kotlin;
+// One library ID as Kotlin's `ProviderIdSerializer` reads it: a primitive's content, as written.
+use wordperch_domain::kotlinx::Literal as LibraryId;
 use wordperch_library::catalog::query;
 use wordperch_library::showcase::Showcase;
 
@@ -108,7 +110,7 @@ async fn overview(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     let counts = api
         .db(|store| store.read(|db| owner_readers::counts(db, now())))
         .await?;
-    let books = counts.books.map_err(|_| Stop::Forward)?;
+    let books = counts.books;
     let (plugins, plugins_waiting) = match api.plugin_host().await {
         None => (0, 0),
         Some(host) => {
@@ -191,22 +193,6 @@ async fn permissions(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Respon
     page(api, id).await
 }
 
-/// One library ID as Kotlin's `ProviderIdSerializer` reads it: a primitive's content. A number that isn't a whole
-/// one, whose text serde doesn't keep, is left to Kotlin with the rest of the body.
-struct LibraryId(String);
-
-impl<'de> Deserialize<'de> for LibraryId {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        match Value::deserialize(deserializer)? {
-            Value::String(text) => Ok(Self(text)),
-            Value::Number(n) if n.is_i64() || n.is_u64() => Ok(Self(n.to_string())),
-            Value::Bool(b) => Ok(Self(b.to_string())),
-            Value::Null => Ok(Self("null".into())),
-            _ => Err(serde::de::Error::custom("ID expected")),
-        }
-    }
-}
-
 const fn yes() -> bool {
     true
 }
@@ -270,7 +256,7 @@ impl PermissionsInput {
 /// `PUT /admin/readers/{id}/permissions`: the owner's own choice, kept as theirs.
 async fn change_permissions(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
     source_owner(api, &call.parts, &id).await?;
-    let input: PermissionsInput = call.json(16_384).await?;
+    let input: PermissionsInput = call.json(16_384, "invalid_permissions").await?;
     if !input.valid() {
         return Err(Stop::Reply(error(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -324,7 +310,7 @@ struct EmailInput {
 /// clears it.
 async fn sign_in_email(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
     source_owner(api, &call.parts, &id).await?;
-    let input: EmailInput = call.json(1_024).await?;
+    let input: EmailInput = call.json(1_024, "invalid_email").await?;
     let email = match input.email.filter(|e| !kotlin::is_blank(e)) {
         None => None,
         Some(raw) => Some(
@@ -598,23 +584,20 @@ mod tests {
         assert!(route(&Method::PUT, "admin/overview").is_none());
     }
 
-    fn input(body: &str) -> Result<PermissionsInput, serde_json::Error> {
-        serde_json::from_str(body)
+    fn input(body: &str) -> Result<PermissionsInput, wordperch_domain::kotlinx::Error> {
+        wordperch_domain::kotlinx::from_str(body)
     }
 
     #[test]
     fn library_ids_are_read_as_kotlin_reads_them() {
-        let read = input(r#"{"libraries": [1, "2", true, null, 18446744073709551615]}"#).unwrap();
+        let read = input(r#"{"libraries": [1, "2", true, null, 18446744073709551615, 1.50, -0, TRUE]}"#).unwrap();
         let ids: Vec<String> = read.libraries.unwrap().into_iter().map(|id| id.0).collect();
-        assert_eq!(ids, ["1", "2", "true", "null", "18446744073709551615"]);
-        // Left to Kotlin: a fraction, `-0`, an object, an unknown key, a limit that isn't a whole number.
-        for body in [
-            r#"{"libraries": [1.5]}"#,
-            r#"{"libraries": [-0]}"#,
-            r#"{"libraries": [{}]}"#,
-            r#"{"other": 1}"#,
-            r#"{"dailyRequests": 1.0}"#,
-        ] {
+        assert_eq!(
+            ids,
+            ["1", "2", "true", "null", "18446744073709551615", "1.50", "-0", "TRUE"]
+        );
+        // Refused as Kotlin refuses them: an object, an unknown key, a limit that isn't a whole number.
+        for body in [r#"{"libraries": [{}]}"#, r#"{"other": 1}"#, r#"{"dailyRequests": 1.0}"#] {
             assert!(input(body).is_err(), "{body}");
         }
     }

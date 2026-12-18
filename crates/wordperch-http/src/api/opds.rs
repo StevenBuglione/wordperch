@@ -132,9 +132,6 @@ fn redirect(api: &Api) -> Response {
 /// `app()`, then the route.
 async fn answer(api: &Arc<Api>, parts: &Parts, route: Route) -> Result<Response, Stop> {
     library(api).await?;
-    if !plain_query(&parts.uri) {
-        return Err(Stop::Forward);
-    }
     let cursor = param(parts, "cursor").filter(|c| kotlin::utf16_len(c) <= MAX_CURSOR);
     let access = authenticate(api, parts).await?;
     let principal = access.principal.as_str();
@@ -152,18 +149,8 @@ async fn answer(api: &Arc<Api>, parts: &Parts, route: Route) -> Result<Response,
     }
 }
 
-/// Whether every escape in the query is one Ktor decodes to UTF-8; a query it would refuse is Kotlin's to answer.
-fn plain_query(uri: &axum::http::Uri) -> bool {
-    let Some(query) = uri.query() else { return true };
-    let bytes = query.as_bytes();
-    let escapes = bytes.iter().enumerate().filter(|(_, b)| **b == b'%').all(|(i, _)| {
-        bytes.get(i + 1).is_some_and(u8::is_ascii_hexdigit) && bytes.get(i + 2).is_some_and(u8::is_ascii_hexdigit)
-    });
-    escapes && percent_encoding::percent_decode_str(query).decode_utf8().is_ok()
-}
-
 fn param(parts: &Parts, name: &str) -> Option<String> {
-    super::support::query(&parts.uri, name).map(std::borrow::Cow::into_owned)
+    super::support::query(&parts.uri, name)
 }
 
 /// The reader an app password proves (`AppAccess`).
@@ -586,15 +573,5 @@ mod tests {
                 .collect();
             assert_eq!(written.as_bytes(), bytes.as_slice(), "{case}");
         }
-    }
-
-    #[test]
-    fn queries_ktor_refuses_go_to_kotlin() {
-        let plain = |q: &str| plain_query(&format!("/opds/search?{q}").parse().unwrap());
-        assert!(plain("q=a%20b+c"));
-        assert!(plain("q=%C3%A9"));
-        assert!(!plain("q=%zz"));
-        assert!(!plain("q=%2"));
-        assert!(!plain("q=%FF"));
     }
 }

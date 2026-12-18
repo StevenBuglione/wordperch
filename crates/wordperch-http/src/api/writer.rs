@@ -118,7 +118,7 @@ struct Writer {
 /// place's revision now, whatever it sent.
 async fn start(api: &Arc<Api>, call: &mut Call, display: bool, edition: String) -> Result<Response, Stop> {
     let token = cookie(api, &call.parts, display).await?;
-    let body: StartBody = call.json(2048).await?;
+    let body: StartBody = call.json(2048, "invalid_reading_batch").await?;
     if !href_fits(&body.href) || (!display && body.base_revision < 0) {
         return early(Err(invalid()));
     }
@@ -172,7 +172,7 @@ struct Ack {
 /// `POST …/read-ranges`: the next batch of the device's lease.
 async fn batch(api: &Arc<Api>, call: &mut Call, display: bool, edition: String) -> Result<Response, Stop> {
     let token = cookie(api, &call.parts, display).await?;
-    let body: BatchBody = call.json(2048).await?;
+    let body: BatchBody = call.json(2048, "invalid_reading_batch").await?;
     if !is_uuid(&body.epoch) || !is_uuid(&body.operation_id) || body.sequence <= 0 {
         return early(Err(invalid()));
     }

@@ -445,7 +445,7 @@ impl Wire for Scope {
 
 /// `AiContext`: what the reader attached to a question.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Context {
     pub kind: String,
     pub label: String,

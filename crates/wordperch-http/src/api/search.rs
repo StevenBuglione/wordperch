@@ -62,10 +62,6 @@ impl Results {
 /// `GET /api/v2/search` and `GET /api/v2/display/search`: the library served and a TV's cookie, then the query
 /// (a reader's too long one is `invalid_catalog_query`, a TV's `invalid_catalog_cursor`), then the search.
 pub(super) async fn search(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
-    let raw = parts.uri.query().unwrap_or_default();
-    if super::support::undecodable(raw) {
-        return Err(Stop::Forward);
-    }
     let token = early(token(api, parts, display).await)?;
     let query = kotlin::trim(&param(&parts.uri, "query").unwrap_or_default()).to_owned();
     if kotlin::utf16_len(&query) > MAX_QUERY {

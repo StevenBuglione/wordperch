@@ -135,7 +135,7 @@ pub fn reader_open_code(db: &Connection) -> Result<ReaderOpenCode> {
 }
 
 fn offline_cache_gb(db: &Connection) -> Result<i64> {
-    let chosen = value(db, OFFLINE_CACHE)?.and_then(|v| kotlin::to_long(&v).ok().flatten());
+    let chosen = value(db, OFFLINE_CACHE)?.and_then(|v| kotlin::to_long(&v));
     Ok(chosen
         .filter(|gb| OFFLINE_CACHE_CHOICES.contains(gb))
         .unwrap_or(DEFAULT_OFFLINE_CACHE_GB))

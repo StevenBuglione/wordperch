@@ -194,12 +194,13 @@ async fn write_request<T: serde::de::DeserializeOwned>(
     call: &mut Call,
     display: bool,
     maximum: usize,
+    code: &str,
 ) -> Result<(Option<String>, T), Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
     let token = early(token(api, &call.parts, display).await)?;
-    let input = call.json(maximum).await?;
+    let input = call.json(maximum, code).await?;
     Ok((token, input))
 }
 
@@ -228,7 +229,7 @@ fn placed(db: &Connection, edition: &str, input: &notes::Input) -> wordperch_acc
 
 /// `POST /books/{id}/notes` and its TV twin: a highlight, with the reader's words if any.
 async fn add_note(api: &Arc<Api>, call: &mut Call, display: bool, book: String) -> Result<Response, Stop> {
-    let (token, input): (_, notes::Input) = write_request(api, call, display, 16_000).await?;
+    let (token, input): (_, notes::Input) = write_request(api, call, display, 16_000, "invalid_note").await?;
     notes::validate(&input)?;
     let reader = reader(api, token, display).await?;
     if !display
@@ -249,7 +250,7 @@ async fn add_note(api: &Arc<Api>, call: &mut Call, display: bool, book: String) 
 
 /// `POST /display/books/{id}/note-drafts`: a note the TV heard, kept for the reader to finish on another device.
 async fn add_draft(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Response, Stop> {
-    let (token, input): (_, notes::Input) = write_request(api, call, true, 16_000).await?;
+    let (token, input): (_, notes::Input) = write_request(api, call, true, 16_000, "invalid_note").await?;
     notes::validate(&input)?;
     if input.id.is_none() {
         return Err(refused("invalid_note"));
@@ -276,7 +277,7 @@ async fn add_draft(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Resp
 
 /// `POST /books/{id}/bookmarks` and its TV twin: a place in the book's own text, or how far down a scanned page.
 async fn add_bookmark(api: &Arc<Api>, call: &mut Call, display: bool, book: String) -> Result<Response, Stop> {
-    let (token, input): (_, bookmarks::Input) = write_request(api, call, display, 4_000).await?;
+    let (token, input): (_, bookmarks::Input) = write_request(api, call, display, 4_000, "invalid_bookmark").await?;
     bookmarks::validate(&input)?;
     let reader = reader(api, token, display).await?;
     with_book(api, &reader, &book).await?;
@@ -405,7 +406,7 @@ struct LendInput {
 /// `POST /books/{id}/loans`: the lender opens the book through their own access; the borrower is a reader here who
 /// can't, and the book is within their age limit.
 async fn lend(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Response, Stop> {
-    let (token, input): (_, LendInput) = write_request(api, call, false, 1_000).await?;
+    let (token, input): (_, LendInput) = write_request(api, call, false, 1_000, "invalid_loan").await?;
     let borrower = input.borrower;
     early(id_in(&borrower, 1..=64, "invalid_loan"))?;
     if !api.db(|store| store.read(|db| Ok(lending_on(db)?))).await? {
@@ -455,7 +456,7 @@ async fn mark(api: &Arc<Api>, call: &mut Call, display: bool, book: String) -> R
         return Err(untrusted());
     }
     early(id_in(&book, 1..=64, "book_not_found"))?;
-    let change: marks::Change = call.json(1_000).await?;
+    let change: marks::Change = call.json(1_000, "invalid_preferences").await?;
     let token = token(api, &call.parts, display).await?;
     if !display {
         let reader = reader(api, token.clone(), false).await?;
@@ -491,7 +492,7 @@ async fn change_finish(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
-    let change: stats::FinishChange = call.json(1_000).await?;
+    let change: stats::FinishChange = call.json(1_000, "invalid_finish").await?;
     let token = token(api, &call.parts, false).await?;
     if !change.valid() {
         return Err(refused("invalid_finish"));
@@ -513,7 +514,7 @@ async fn send_feedback(api: &Arc<Api>, call: &mut Call, display: bool) -> Result
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
-    let input: feedback::Input = call.json(16_000).await?;
+    let input: feedback::Input = call.json(16_000, "invalid_feedback").await?;
     let token = token(api, &call.parts, display).await?;
     if let Some(book) = &input.book_id {
         let reader = reader(api, token.clone(), display).await?;
@@ -533,20 +534,9 @@ async fn send_feedback(api: &Arc<Api>, call: &mut Call, display: bool) -> Result
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct ListAdd {
     #[serde(default)]
-    list_id: Option<serde_json::Value>,
+    list_id: Option<wordperch_domain::kotlinx::Literal>,
     #[serde(default)]
     title: Option<String>,
-}
-
-/// A `ProviderId`'s content; a number Rust might write differently from how it was sent goes to Kotlin.
-fn provider_content(value: serde_json::Value) -> Result<Option<String>, Stop> {
-    Ok(match value {
-        serde_json::Value::Null => None,
-        serde_json::Value::String(s) => Some(s),
-        serde_json::Value::Bool(b) => Some(b.to_string()),
-        serde_json::Value::Number(n) if n.is_u64() => Some(n.to_string()),
-        _ => return Err(Stop::Forward),
-    })
 }
 
 /// Kavita refused: `withUpstream`'s own handling, a rejected key unlinking the reader.
@@ -564,8 +554,8 @@ async fn add_to_list(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Re
         return Err(untrusted());
     }
     early(id_in(&book, 1..=64, "book_not_found"))?;
-    let input: ListAdd = call.json(1_000).await?;
-    let list_id = input.list_id.map(provider_content).transpose()?.flatten();
+    let input: ListAdd = call.json(1_000, "invalid_list").await?;
+    let list_id = input.list_id.map(|id| id.0);
     let token = token(api, &call.parts, false).await?;
     let reader = reader(api, token.clone(), false).await?;
     let title = input

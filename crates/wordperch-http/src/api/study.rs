@@ -103,7 +103,7 @@ async fn models(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
 }
 
 /// The `model` query parameter, which names a local model that isn't there when given.
-fn model(parts: &Parts) -> Result<Option<String>, Stop> {
+fn model(parts: &Parts) -> Option<String> {
     super::reading::param(parts, "model")
 }
 
@@ -112,7 +112,7 @@ fn model(parts: &Parts) -> Result<Option<String>, Stop> {
 async fn grants(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
     super::account::early(library(api).await)?;
-    match model(parts)? {
+    match model(parts) {
         Some(_) => Err(Stop::Fail(Error::Failure("provider_not_found"))),
         None => Ok(ok(&[(); 0])),
     }
@@ -125,7 +125,7 @@ async fn change_grant(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     }
     owner(api, parts).await?;
     library(api).await?;
-    Err(Stop::Fail(Error::Failure(match model(parts)? {
+    Err(Stop::Fail(Error::Failure(match model(parts) {
         Some(_) => "provider_not_found",
         None => "local_provider_unavailable",
     })))
@@ -177,7 +177,7 @@ async fn edition_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<
             Ok(ok(&found))
         }
         Route::SaveNote(edition) => {
-            let body: SaveBody = call.json(2048).await?;
+            let body: SaveBody = call.json(2048, "invalid_reading_batch").await?;
             if !is_uuid(&body.job_id) {
                 return Err(refused("invalid_reading_batch"));
             }
@@ -196,7 +196,7 @@ async fn edition_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<
             Ok(ok(&history))
         }
         Route::Revise { edition, note } => {
-            let change: notes::Change = call.json(12_000).await?;
+            let change: notes::Change = call.json(12_000, "invalid_study_note_change").await?;
             if !change.valid() {
                 return Err(refused("invalid_study_note_change"));
             }
@@ -223,7 +223,7 @@ async fn edition_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<
 async fn jobs_route(api: &Arc<Api>, parts: &Parts, token: Option<String>, route: Route) -> Result<Response, Stop> {
     match route {
         Route::LatestJob(edition) => {
-            let wanted = href(parts)?
+            let wanted = href(parts)
                 .filter(|h| (1..=1024).contains(&wordperch_domain::kotlin::utf16_len(h)))
                 .ok_or(refused("invalid_anchor"))?;
             let latest = on_edition(api, token, edition, move |db, user, e, now| {

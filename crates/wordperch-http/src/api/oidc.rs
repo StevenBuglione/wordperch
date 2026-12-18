@@ -80,7 +80,7 @@ pub(super) async fn start(api: &Arc<Api>, request: Request) -> Result<Response, 
         Ok(None) => return Ok(error(StatusCode::NOT_FOUND, "oidc_not_configured")),
         Err(e) => return Ok(failure(&e)),
     };
-    let intent = query(request.uri(), "intent").map_or_else(|| "sign-in".to_owned(), std::borrow::Cow::into_owned);
+    let intent = query(request.uri(), "intent").unwrap_or_else(|| "sign-in".to_owned());
     let link = match intent.as_str() {
         "sign-in" => false,
         "link" => true,
@@ -189,10 +189,7 @@ pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Result<Respons
     .header();
     let mut cookies = vec![clear];
     let uri = request.uri();
-    let Some(state) = query(uri, "state")
-        .filter(|s| token_shaped(s))
-        .map(std::borrow::Cow::into_owned)
-    else {
+    let Some(state) = query(uri, "state").filter(|s| token_shaped(s)) else {
         return Ok(finish(api, "oidc_state_invalid", &cookies));
     };
     let pending = api

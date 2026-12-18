@@ -66,22 +66,15 @@ pub(super) struct Ask {
     wpm: Option<i64>,
 }
 
-/// Kotlin's `String.toIntOrNull`.
+/// Kotlin's `String.toIntOrNull`, digits of every script included.
 fn int(text: &str) -> Option<i64> {
-    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
-    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    text.parse::<i32>().ok().map(i64::from)
+    wordperch_domain::java::number::to_int_or_null(text).map(i64::from)
 }
 
-/// `shelfAsk`, or `Err` with whether the query was one Rust can't read the way Ktor does.
-fn shelf_ask(parts: &Parts) -> Result<Option<Ask>, Stop> {
+/// `shelfAsk`.
+fn shelf_ask(parts: &Parts) -> Option<Ask> {
     let uri = &parts.uri;
-    if uri.query().is_some_and(super::support::undecodable) {
-        return Err(Stop::Forward);
-    }
-    let get = |name: &str| param(uri, name).map(std::borrow::Cow::into_owned);
+    let get = |name: &str| param(uri, name);
     let query = kotlin::trim(&get("query").unwrap_or_default()).to_owned();
     let id = |name: &str| match get(name) {
         None => Ok(None),
@@ -89,7 +82,7 @@ fn shelf_ask(parts: &Parts) -> Result<Option<Ask>, Stop> {
         Some(_) => Err(()),
     };
     let (Ok(author), Ok(series)) = (id("author"), id("series")) else {
-        return Ok(None);
+        return None;
     };
     let status = get("status").unwrap_or_else(|| "all".into());
     let shelf = match get("shelf") {
@@ -101,17 +94,14 @@ fn shelf_ask(parts: &Parts) -> Result<Option<Ask>, Stop> {
                     .iter()
                     .all(|&u| kotlin::unit_is_letter_or_digit(u) || u == u16::from(b'-') || u == u16::from(b'_'));
             if !fits {
-                return Ok(None);
+                return None;
             }
             Some(id)
         }
     };
     let wpm = match get("wpm") {
         None => None,
-        Some(w) => match int(&w).filter(|w| (60..=2400).contains(w)) {
-            Some(w) => Some(w),
-            None => return Ok(None),
-        },
+        Some(w) => Some(int(&w).filter(|w| (60..=2400).contains(w))?),
     };
     let sorts: &[&str] = if shelf.is_some() {
         &["added", "title", "author", "shelf"]
@@ -123,9 +113,9 @@ fn shelf_ask(parts: &Parts) -> Result<Option<Ask>, Stop> {
         || !["all", "reading", "unread", "finished"].contains(&status.as_str())
         || !sorts.contains(&sort.as_str())
     {
-        return Ok(None);
+        return None;
     }
-    Ok(Some(Ask {
+    Some(Ask {
         query,
         author,
         series,
@@ -133,7 +123,7 @@ fn shelf_ask(parts: &Parts) -> Result<Option<Ask>, Stop> {
         sort,
         shelf,
         wpm,
-    }))
+    })
 }
 
 impl Ask {
@@ -359,11 +349,7 @@ fn url_decoder() -> base64::engine::GeneralPurpose {
 
 /// Kotlin's `String.toLongOrNull`.
 fn int_long(text: &str) -> Option<i64> {
-    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
-    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    text.parse().ok()
+    kotlin::to_long(text)
 }
 
 /// Whether the reader's catalogue is ready (`Catalog.ready`).
@@ -401,8 +387,8 @@ pub(super) async fn books(api: &Arc<Api>, parts: &Parts, display: bool) -> Resul
     } else {
         None
     };
-    let cursor = param(&parts.uri, "cursor").map(std::borrow::Cow::into_owned);
-    let ask = shelf_ask(parts)?;
+    let cursor = param(&parts.uri, "cursor");
+    let ask = shelf_ask(parts);
     let Some(ask) = ask.filter(|_| cursor.as_ref().is_none_or(|c| kotlin::utf16_len(c) <= MAX_CURSOR)) else {
         return Err(Stop::Reply(error(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -1256,7 +1242,7 @@ pub(super) async fn preview(api: &Arc<Api>, call: &mut super::account::Call) -> 
     if !super::account::trusted(api, &call.parts) {
         return Err(super::account::untrusted());
     }
-    let rules: shelves::Rules = call.json(20_000).await?;
+    let rules: shelves::Rules = call.json(20_000, "invalid_shelf").await?;
     let wpm = param(&call.parts.uri, "wpm").and_then(|w| int(&w));
     let token = token(api, &call.parts, false).await?;
     if !rules.valid() {
@@ -1349,6 +1335,7 @@ mod tests {
         assert_eq!(int("+42"), Some(42));
         assert_eq!(int("2147483648"), None);
         assert_eq!(int("4 2"), None);
+        assert_eq!(int("٤٢"), Some(42));
         assert!(provider_id("2"));
         assert!(!provider_id("a\u{1}b"));
         assert!(!provider_id(&"x".repeat(276)));
