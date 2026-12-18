@@ -1589,6 +1589,32 @@ The front door runs plugins by default. `WORDPERCH_RUST_PLUGINS` is on unless it
   | SIGSTOP spot check (Kotlin child stopped) | `search` answered 200 in 1 to 4 ms for a title, a name, nothing and an empty query, 422 for 101 letters; `display/search` 401 without a TV, in under 1 ms |
   | `tools/dev/rust-gate check` | Pass in 304 s: format, boundaries, contract, Dart client, clippy, 923 tests, doctests, dependencies, guests, plugin kit, workspace-hack |
 
+#### A book's page, its next issue and a TV's open (slice S5c)
+
+The front door answers a book's own routes, as Kotlin's `Library` does (`crates/wordperch-http/src/api/detail/`):
+
+- **Routes.** `GET books/{id}` (the book as a shelf lists it), `GET books/{id}/detail` and the TV's `GET display/books/{id}/detail` (`bookDetail`), `GET books/{id}/next-issue` and the TV's twin (`nextIssue`), the TV's `POST display/books/{id}/open` (`openDisplayBook`), and `POST books/{id}/read-to-place` and the TV's twin (`countReadToPlace`). Each refuses in Kotlin's order: Intelligence's permission first for read-to-place, then the origin, the session, the book. None is rate-limited, as in Kotlin.
+- **Prepare called directly.** A book's page prepares a book not yet prepared when the reader can read it, and a TV's open always does, through `api::prepare::prepare`, no longer through Kotlin's call to `/internal/prepare`. A page swallows a failed preparation, as Kotlin's does; an open returns it.
+- **The page.** The catalogue's facts (the series' books when it has more than one, from Kavita, sorted as a series), what the library says about the book or its series, the reader's place (chapter, minutes and words left, from `wordperch_library::catalog::states::position`), Kavita's newer progress, an open loan the reader borrowed, sections with their study and reader notes and words, and the book's last 24 study notes.
+- **Next issue.** A series in the catalogue gives the next book by number, then position, with the numbers missing between (none for a reader who hides missing volumes). A book alone in its library is followed by its `ComicInfo.xml`: the series and number read from the copy WordPerch prepared (`prepare::comic_issue`), then Kavita's books with that series' name.
+- **A TV's open.** The place joins the reader's checkpoint and Kavita's live progress, whichever is newer (`wordperch_reading::position::opening_place`); a section's offset is clamped to its text.
+- **Read to place.** Every section before the reader's checkpoint, and the checkpoint's own up to its offset, is saved as read (`wordperch_reading::evidence::count_read_to_place`), answering the reader's confirmed reach.
+- **MCP.** `get_book` and `get_reading_position` are Rust's: both build the book from the reader's page (`agentBook`), with read sections hidden for a book kept private from AI. No MCP tool goes to Kotlin for a book any more.
+- **Lent copies.** A book another reader lent goes to Kotlin before anything is written for it, on every route here and both tools, until the lending slice (S4) ports the lender's access.
+- **Tests.** `api::detail` unit tests: issue numbers as ComicInfo writes them, the numbers skipped between two issues, numbered books first, and how enrichments are titled and sorted. Conformance (`suite/detail.rs`), for the second reader and their TV on the stand-in's Archive: a series with a missing volume and a lone book, each route's refusals in order, the next issue with the missing volume shown and hidden, a TV's open, Intelligence turned off, and the first reader's prepared book on both. The comic scenarios ask the next issue and a TV's open of each comic, and the MCP reading scenario checks both tools' results and refusals.
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | `wordperch-http`, `wordperch-library`, `wordperch-reading`, `wordperch-conformance` | 127 tests pass, the four `api::detail` tests among them |
+  | `--compare kotlin,rust --oidc` (`tools/dev/rust-gate conformance`) | 4,556 exchanges, 0 differences, 0 contract problems; fresh pair 28 exchanges, 0 differences. Rebased on search (S5b): 4,656 exchanges, 0 differences, 0 contract problems |
+  | The same with `WORDPERCH_RUST_ROUTES=off` | 4,556 exchanges, 0 differences, 0 contract problems; fresh pair 28 exchanges, 0 differences |
+  | Kotlin alone (`--server kotlin --oidc`) | 192 of 192 scenarios, 4,556 exchanges, fresh install 2 of 2, 0 contract problems |
+  | Kotlin child stopped with `SIGSTOP` | `books/{id}`, both pages, both next issues, both read-to-places (`409`, no saved place) and the TV's open answered in 1 to 8 ms |
+  | `tools/dev/rust-gate check` | Pass in 663 s: 921 tests |
+
+  The first comparison differed only in `X-RateLimit-Remaining` on 21 pairing requests, in scenarios after the S5c ones: the first server's pairing window had ended before a paced scenario, the second's, started later, had not. `Context::pace` now makes the second server wait for its own window to end whenever the first starts a new one.
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |

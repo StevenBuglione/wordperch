@@ -183,6 +183,8 @@ The cut-over (slice 10) adds no state in memory. The plugin routes now check a s
 
 `wordperch agents check` (M10 slice S2d) keeps nothing either. As in Kotlin, it builds a host of its own for one run: its proxies use random keys and are removed at the end, and its image ledger is a temporary folder, deleted afterwards. It never reads or writes the server's `agent-images.json`. Like Kotlin's check, building an image prunes that program's other images on the engine, so it belongs before a release starts its server, as the household update runs it.
 
+A book's page, its next issue, a TV's open and read-to-place (M10 slice S5c) keep nothing in memory. They read the catalogue, the reader's checkpoint, saved ranges, notes and loans from their rows, ask Kavita for the series' books and live progress, and write only what Kotlin's routes write: the prepared edition (through Rust's own prepare, no longer `/internal/prepare`) and the saved ranges of a count up to the reader's place, in one short transaction each.
+
 The plugin SDK (slice 1) runs inside a plugin or in a plugin's own tests. It keeps nothing in the server, and its test host's state belongs to one test.
 
 The test plugins' WebAssembly twins (slice 4) keep state where their JARs did: storage rows, and view-lab's counts in memory, here in each reader's instance rather than one map, so a count is lost when the host stops that instance as the JAR's were when it unloaded.
