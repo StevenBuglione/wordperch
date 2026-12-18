@@ -146,12 +146,22 @@ internal class CodexProvider(
         val containers = withContext(Dispatchers.IO) { pinned() }
         val step = claim(reader)
         val ended = AtomicBoolean()
+        val released = java.util.concurrent.CountDownLatch(1)
         var process: Process? = null
+        // Cancelling and the finishing sign-in both end it: whichever comes second waits until the reader is free, so a
+        // reader who cancels can start again at once.
         fun end() {
-            if (!ended.compareAndSet(false, true)) return
-            process?.destroy()
-            runCatching { containers.removeVolume(reader) }
-            step.unlock()
+            if (!ended.compareAndSet(false, true)) {
+                released.await(30, TimeUnit.SECONDS)
+                return
+            }
+            try {
+                process?.destroy()
+                runCatching { containers.removeVolume(reader) }
+            } finally {
+                step.unlock()
+                released.countDown()
+            }
         }
         val output = StringBuffer()
         val readers = java.util.concurrent.CopyOnWriteArrayList<Thread>()
