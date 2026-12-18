@@ -2086,6 +2086,15 @@ Slice S8 removes the Kotlin child. First it found what still reaches it, then po
   | Rebased on S3c: `rust-gate check`, then the comparison | Check passes in 182 s: 1,063 tests. Comparison: 5,182 exchanges, 0 differences, 0 contract problems; fresh 28, 0, 0. The run stopped Home's escaped searches at `%C3%96lberg`, whose expected count was wrong (both servers find Kavita's Ölberg); the rest of those searches run first in the coordinator's combined run |
 
 - **The child removed.** With the recorder seeing nothing but Rust's own calls on it, the `wordperch` binary serves alone. The supervisor (`kotlin.rs`), the pass-through (`proxy.rs`), the internal routes and every invalidation call to Kotlin are gone, and so are `WORDPERCH_KOTLIN_SERVER`, `WORDPERCH_RUST_ROUTES`, `WORDPERCH_RUST_INTELLIGENCE`, `WORDPERCH_RUST_PLUGINS` and the catalogue-sync switch. The server migrates the database, sweeps AI tasks and agent containers, then listens; its loops (the minute sweep included) start then, not at Kotlin's first answer. Each start has its own random boot ID. A request a handler still hands back where Kotlin's routing had a route (`Answer::Kotlin`) gets Ktor's bare 500 and a warning naming its method and path, as an exception no Kotlin handler took did: the one known case is notes-search syntax SQLite refuses (#272). `tests/integration` starts Rust alone, the checks that stopped the child are gone, and `tools/release/preview --server rust` releases the Rust server with no Kotlin server beside it (earlier releases keep theirs for a rollback). The Kotlin-against-Rust comparison still runs against the archived Kotlin server, which is S9's rehearsal.
+- **Results of the removal.**
+
+  | Check | Result |
+  | --- | --- |
+  | Audit, forward mode, on the combined S8 branch (fbd07cb2) | The recorder saw only Rust's own `POST /internal/invalidate` (719) across conformance (234 of 234) and 59 integration scripts |
+  | Workspace clippy, `fmt`, boundaries, contract, Dart, SQL, `deny`, `hakari`; unit tests of the touched crates | Clean; 288 tests pass |
+  | `conformance.py --server rust --oidc`, Rust alone, no JDK | 234 of 234 scenarios, 5,289 exchanges, 0 contract problems; fresh 2 of 2 |
+  | The 56 integration scripts on Rust alone (no JDK, except `kotlin_reopen`, `database_backup` and `writes_since`, which also run the archived Kotlin server) | All pass. Four needed a second run: two browser time-outs under load, a Dart probe without `pub get` in the worktree, and `offhost_restore`'s host facts, fixed to allow a host without Java |
+  | `tools/release/preview`'s rehearsal against a synthetic Preview folder | A good build restores, migrates, serves and stops, leaving nothing; a build whose server exits switches nothing |
 
 #### The last edge cases (slice S8c)
 
