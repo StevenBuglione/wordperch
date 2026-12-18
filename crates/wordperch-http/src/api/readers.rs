@@ -20,9 +20,9 @@ use wordperch_accounts::permissions::{self, ReaderPermissions, Stored};
 use wordperch_accounts::upstream::{self, Linked};
 use wordperch_accounts::{Error, identity, now, oidc_sign_in, owner_readers, reader};
 use wordperch_api::types::PluginStatus;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 // One library ID as Kotlin's `ProviderIdSerializer` reads it: a primitive's content, as written.
-use wordperch_domain::kotlinx::Literal as LibraryId;
+use wordperch_domain::json::Literal as LibraryId;
 use wordperch_library::catalog::query;
 use wordperch_library::showcase::Showcase;
 
@@ -223,7 +223,7 @@ impl PermissionsInput {
     /// The route's own check: at most 1,000 libraries, each `providerIdParam`, and `limitsValid()`.
     fn valid(&self) -> bool {
         let id = |id: &LibraryId| {
-            !id.0.is_empty() && kotlin::utf16_len(&id.0) <= MAX_LIBRARY_ID && !id.0.chars().any(kotlin::is_iso_control)
+            !id.0.is_empty() && utf16::utf16_len(&id.0) <= MAX_LIBRARY_ID && !id.0.chars().any(utf16::is_iso_control)
         };
         let libraries = self
             .libraries
@@ -308,7 +308,7 @@ struct EmailInput {
 async fn sign_in_email(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
     source_owner(api, &call.parts, &id).await?;
     let input: EmailInput = call.json(1_024, "invalid_email").await?;
-    let email = match input.email.filter(|e| !kotlin::is_blank(e)) {
+    let email = match input.email.filter(|e| !utf16::is_blank(e)) {
         None => None,
         Some(raw) => Some(
             identity::normal_email(&raw)
@@ -391,7 +391,7 @@ async fn page(api: &Arc<Api>, id: String) -> Result<Response, Stop> {
                 let email = owner_readers::sign_in_email(db, &reader)?;
                 let set_by = permissions::set_by(db, &reader)?;
                 let mut groups = owner_readers::last_groups(db, &reader)?;
-                groups.sort_by(|a, b| kotlin::compare(a, b));
+                groups.sort_by(|a, b| utf16::compare(a, b));
                 Ok(Facts {
                     name,
                     permissions: permissions::read(db, &reader)?,
@@ -467,7 +467,7 @@ async fn kavita_libraries(api: &Arc<Api>, id: &str) -> Result<Option<Vec<Library
         return Ok(None);
     };
     let upstream_id =
-        |id: &str| !id.is_empty() && kotlin::utf16_len(id) <= 256 && !id.chars().any(kotlin::is_iso_control);
+        |id: &str| !id.is_empty() && utf16::utf16_len(id) <= 256 && !id.chars().any(utf16::is_iso_control);
     if !sections.iter().all(|s| upstream_id(&s.id)) {
         return Ok(None);
     }
@@ -478,7 +478,7 @@ async fn kavita_libraries(api: &Arc<Api>, id: &str) -> Result<Option<Vec<Library
             (s.name.to_lowercase(), Library { id, name: s.name })
         })
         .collect();
-    libraries.sort_by(|a, b| kotlin::compare(&a.0, &b.0));
+    libraries.sort_by(|a, b| utf16::compare(&a.0, &b.0));
     Ok(Some(libraries.into_iter().map(|(_, l)| l).collect()))
 }
 
@@ -583,8 +583,8 @@ mod tests {
         assert!(route(&Method::PUT, "admin/overview").is_none());
     }
 
-    fn input(body: &str) -> Result<PermissionsInput, wordperch_domain::kotlinx::Error> {
-        wordperch_domain::kotlinx::from_str(body)
+    fn input(body: &str) -> Result<PermissionsInput, wordperch_domain::json::Error> {
+        wordperch_domain::json::from_str(body)
     }
 
     #[test]

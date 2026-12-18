@@ -4,7 +4,7 @@
 //! section, or the paragraph its scroll anchor names. Pinned by `tests/fixtures/reading-rules/kavita-place.json`.
 
 use super::is_regex_space;
-use crate::{java, kotlin};
+use crate::{java, utf16};
 
 /// A place in an edition (`ReadPlace`): `at` is when it was saved, in Unix seconds (0 when unknown); `whole` marks a
 /// book Kavita has as finished.
@@ -48,7 +48,7 @@ pub struct ProgressLocator {
 /// `kavitaTime`: Kavita's dates come with or without a zone, and without one they are UTC. An ISO instant, else a
 /// local date and time, as Unix seconds; 0 when blank or not a date. Both parsers ignore case (`t`, `z`).
 pub fn kavita_time(value: Option<&str>) -> i64 {
-    let Some(value) = value.filter(|v| !kotlin::is_blank(v)) else {
+    let Some(value) = value.filter(|v| !utf16::is_blank(v)) else {
         return 0;
     };
     instant(value)
@@ -211,7 +211,7 @@ pub fn furthest_place(hrefs: &[String], ours: Option<ReadPlace>, theirs: Option<
 
 /// The paragraph number a Kavita scroll anchor ends with (`\[(\d+)]\s*$`), as `toIntOrNull` reads it.
 fn anchor_number(scroll_id: &str) -> Option<i32> {
-    let text = kotlin::trim(scroll_id);
+    let text = utf16::trim(scroll_id);
     // Java's `$` also matches before one line terminator at the very end; `trim` leaves only NEL as one.
     let text = text.strip_suffix('\u{85}').unwrap_or(text);
     let text = text.trim_end_matches(|c: char| u16::try_from(u32::from(c)).is_ok_and(is_regex_space));
@@ -233,9 +233,9 @@ pub fn anchor_offset(text: &str, scroll_id: Option<&str>) -> i32 {
     let mut starts = Vec::new();
     let mut at: i64 = 0;
     for part in text.split("\n\n") {
-        let length = i64::try_from(kotlin::utf16_len(part)).unwrap_or(i64::MAX);
-        if !kotlin::is_blank(part) {
-            let indent = kotlin::utf16_len(part) - kotlin::utf16_len(part.trim_start_matches(kotlin::is_whitespace));
+        let length = i64::try_from(utf16::utf16_len(part)).unwrap_or(i64::MAX);
+        if !utf16::is_blank(part) {
+            let indent = utf16::utf16_len(part) - utf16::utf16_len(part.trim_start_matches(utf16::is_whitespace));
             starts.push(at + i64::try_from(indent).unwrap_or(0));
         }
         at += length + 2;
@@ -270,7 +270,7 @@ pub fn kavita_place_from<E>(
     let Some(place) = kavita_place(hrefs, progress.as_ref()) else {
         return Ok(None);
     };
-    let anchor = live.and_then(|l| l.anchor.as_deref()).filter(|a| !kotlin::is_blank(a));
+    let anchor = live.and_then(|l| l.anchor.as_deref()).filter(|a| !utf16::is_blank(a));
     let on_page = live.and_then(|l| l.section) == progress.as_ref().map(|p| p.pages_read);
     let (Some(anchor), false, true) = (anchor, place.whole, on_page) else {
         return Ok(Some(place));

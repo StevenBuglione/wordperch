@@ -203,8 +203,8 @@ pub fn write(db: &Connection, principal: &str, permissions: &Stored, now: i64, s
         l.len() <= 1000
             && l.iter().all(|id| {
                 !id.is_empty()
-                    && wordperch_domain::kotlin::utf16_len(id) <= MAX_LIBRARY_ID
-                    && !id.chars().any(wordperch_domain::kotlin::is_iso_control)
+                    && wordperch_domain::utf16::utf16_len(id) <= MAX_LIBRARY_ID
+                    && !id.chars().any(wordperch_domain::utf16::is_iso_control)
             })
     });
     let limit = |v: Option<i64>| v.is_none_or(|v| (1..=MAX_REQUESTS).contains(&v));

@@ -47,7 +47,7 @@ pub fn key_id(raw: &[u8]) -> String {
 /// A key as the owner pastes it: 32 bytes in base64, trimmed as Kotlin trims. `None` when it isn't one
 /// (`PluginSignatures.decodeKey`).
 pub fn decode_key(text: &str) -> Option<[u8; KEY_BYTES]> {
-    decode_base64(wordperch_domain::kotlin::trim(text))?.try_into().ok()
+    decode_base64(wordperch_domain::utf16::trim(text))?.try_into().ok()
 }
 
 /// Base64 as Java's basic decoder reads it, or `None`.

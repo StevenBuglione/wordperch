@@ -5,7 +5,7 @@
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use crate::jobs;
 
@@ -57,7 +57,7 @@ impl Change {
             && self
                 .reflection
                 .as_deref()
-                .is_none_or(|r| kotlin::utf16_len(r) <= 1800 && !r.contains('\0'))
+                .is_none_or(|r| utf16::utf16_len(r) <= 1800 && !r.contains('\0'))
     }
 }
 
@@ -203,7 +203,7 @@ pub fn change(db: &Connection, reader: &str, edition: &str, id: &str, change: &C
         return Err(Error::Failure("study_note_changed"));
     }
     let value = match change.restore_revision {
-        None => kotlin::trim(change.reflection.as_deref().unwrap_or_default()).to_owned(),
+        None => utf16::trim(change.reflection.as_deref().unwrap_or_default()).to_owned(),
         Some(1) => original_reflection(db, id)?,
         Some(n) if (2..current.revision).contains(&n) => db
             .query_row(
@@ -262,7 +262,7 @@ pub fn markdown(note: &Note) -> String {
         "---\nwordperch_id: {}\nwordperch_revision: {}\n---\n\n# Study note\n\n{}\n\n",
         note.id, note.revision, note.question
     );
-    for line in kotlin::lines(&note.quote) {
+    for line in utf16::lines(&note.quote) {
         out.push_str("> ");
         out.push_str(line);
         out.push('\n');

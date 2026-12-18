@@ -192,7 +192,7 @@ async fn prepare(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -
         || input
             .choice
             .as_deref()
-            .is_some_and(|c| wordperch_domain::kotlin::utf16_len(c) > 256);
+            .is_some_and(|c| wordperch_domain::utf16::utf16_len(c) > 256);
     if invalid {
         return Err(Stop::Fail(Error::Failure("invalid_question")));
     }

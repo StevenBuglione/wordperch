@@ -8,8 +8,8 @@
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
 use wordperch_domain::reading::anchor::valid_offsets;
+use wordperch_domain::utf16;
 
 /// How long an attachment lasts after the phone last moved it.
 const SESSION_SECONDS: i64 = 15 * 60;
@@ -257,7 +257,7 @@ pub fn word(db: &Connection, edition: &str, href: &str, offset: i32) -> Result<S
 }
 
 fn whitespace(unit: u16) -> bool {
-    char::from_u32(u32::from(unit)).is_some_and(kotlin::is_whitespace)
+    char::from_u32(u32::from(unit)).is_some_and(utf16::is_whitespace)
 }
 
 fn word_in(text: &[u16], offset: i32) -> Option<String> {
@@ -272,7 +272,7 @@ fn word_in(text: &[u16], offset: i32) -> Option<String> {
     let first = run.iter().position(|&u| !whitespace(u)).unwrap_or(run.len());
     let rest = &run[first..];
     let length = rest.iter().position(|&u| whitespace(u)).unwrap_or(rest.len());
-    Some(kotlin::from_units(&rest[..length]))
+    Some(utf16::from_units(&rest[..length]))
 }
 
 #[cfg(test)]

@@ -16,7 +16,7 @@ use axum::response::Response;
 use wordperch_accounts::reader as accounts;
 use wordperch_accounts::{Error, now};
 use wordperch_domain::intelligence::{debrief, scope::Scope, xray};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_intelligence::assistant::{self as intelligence, TurnRequest};
 
 use super::Api;
@@ -130,7 +130,7 @@ async fn xray_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool) 
     let which = param(parts, "scope").unwrap_or_else(|| "book".to_owned());
     let href = param(parts, "href");
     let (from, to) = (int_param(parts, "from"), int_param(parts, "to"));
-    if href.as_deref().is_some_and(|h| kotlin::utf16_len(h) > 512) {
+    if href.as_deref().is_some_and(|h| utf16::utf16_len(h) > 512) {
         return Err(refused("invalid_xray"));
     }
     let (reader, scope) = read_scope(api, token, display, &book).await?;
@@ -165,8 +165,8 @@ async fn recap_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool)
 /// `GET /notes/search?q=`: the reader's saved study notes that match, inside what they've read.
 async fn search_route(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     let token = early_token(api, parts, false).await?;
-    let query = kotlin::trim(&param(parts, "q").unwrap_or_default()).to_owned();
-    if kotlin::utf16_len(&query) > 200 {
+    let query = utf16::trim(&param(parts, "q").unwrap_or_default()).to_owned();
+    if utf16::utf16_len(&query) > 200 {
         return early(Err(refused("invalid_assistant_turn")));
     }
     let reader = reader(api, token, false).await?;

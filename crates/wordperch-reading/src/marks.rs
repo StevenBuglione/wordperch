@@ -31,7 +31,7 @@ impl UpNextOrder {
             && self
                 .books
                 .iter()
-                .all(|b| (1..=64).contains(&wordperch_domain::kotlin::utf16_len(b)))
+                .all(|b| (1..=64).contains(&wordperch_domain::utf16::utf16_len(b)))
     }
 }
 

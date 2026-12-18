@@ -224,7 +224,7 @@ async fn jobs_route(api: &Arc<Api>, parts: &Parts, token: Option<String>, route:
     match route {
         Route::LatestJob(edition) => {
             let wanted = href(parts)
-                .filter(|h| (1..=1024).contains(&wordperch_domain::kotlin::utf16_len(h)))
+                .filter(|h| (1..=1024).contains(&wordperch_domain::utf16::utf16_len(h)))
                 .ok_or(refused("invalid_anchor"))?;
             let latest = on_edition(api, token, edition, move |db, user, e, now| {
                 jobs::latest(db, user, e, &wanted, now)

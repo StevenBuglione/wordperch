@@ -15,7 +15,7 @@ use axum::response::{IntoResponse as _, Response};
 use wordperch_accounts::oidc::{Client, Refresh};
 use wordperch_accounts::{Error, oidc_sign_in, owner, provider_sessions, reader, token_shaped};
 use wordperch_crypto::aad;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use super::Api;
 use super::sign_in::{OWNER_COOKIE, READER_COOKIE};
@@ -200,7 +200,7 @@ pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Response {
         };
         return finish(api, result, &cookies);
     }
-    let Some(code) = query(uri, "code").filter(|c| !c.is_empty() && kotlin::utf16_len(c) <= 2048) else {
+    let Some(code) = query(uri, "code").filter(|c| !c.is_empty() && utf16::utf16_len(c) <= 2048) else {
         return finish(api, "oidc_failed", &cookies);
     };
     let identity = match client

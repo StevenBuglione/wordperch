@@ -335,12 +335,12 @@ impl Live {
             }
             Some("text") => {
                 let question = string(&message, "text")?;
-                let question = wordperch_domain::kotlin::trim(&question);
+                let question = wordperch_domain::utf16::trim(&question);
                 if !question.is_empty() {
                     self.muted = false;
                     self.listening_until = 0;
                     *idle_until = now() + self.limits.idle;
-                    session.text(&wordperch_domain::kotlin::take(question, MAX_TEXT)).await;
+                    session.text(&wordperch_domain::utf16::take(question, MAX_TEXT)).await;
                 }
             }
             Some("cancel") => {

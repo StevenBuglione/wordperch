@@ -7,7 +7,7 @@
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_intelligence::providers::task::Citation;
 
 use super::declaration::{CONVERSATION, IMAGE_DESCRIPTION, SPEECH, TRANSCRIPTION};
@@ -145,7 +145,7 @@ fn words(text: &str) -> Vec<(usize, usize)> {
     let mut start = None;
     let mut at = 0;
     for c in text.chars() {
-        match (kotlin::is_whitespace(c), start) {
+        match (utf16::is_whitespace(c), start) {
             (true, Some(from)) => {
                 found.push((from, at));
                 start = None;
@@ -180,7 +180,7 @@ impl SpeechProvider for StandInSpeech {
             if !voice.languages.contains(&request.language) {
                 return Err(unsupported("language"));
             }
-            let length = kotlin::utf16_len(&request.text);
+            let length = utf16::utf16_len(&request.text);
             if length > MAX_SEGMENT {
                 return Err(unsupported("segment too long"));
             }
@@ -437,7 +437,7 @@ impl Session {
 
     /// The reader finished a turn: the whole line, any action it asks for, and the answer in pieces and whole.
     fn finish(&self, state: &mut State) {
-        let line = kotlin::trim(&state.words).to_owned();
+        let line = utf16::trim(&state.words).to_owned();
         let turn = Self::turn(state);
         state.turns += 1;
         state.words.clear();
@@ -458,7 +458,7 @@ impl Session {
             "Done.".to_owned()
         } else {
             let first = self.request.passage.split('.').next().unwrap_or_default();
-            format!("In the passage: {}.", kotlin::trim(first))
+            format!("In the passage: {}.", utf16::trim(first))
         };
         let pieces: Vec<&str> = answer.split(' ').collect();
         for end in 1..pieces.len() {
@@ -514,7 +514,7 @@ impl VoiceSession for Session {
 
     fn text<'a>(&'a self, words: &'a str) -> BoxFuture<'a, ()> {
         let mut state = self.state.lock().expect("session");
-        if !state.ended && !kotlin::is_blank(words) {
+        if !state.ended && !utf16::is_blank(words) {
             words.clone_into(&mut state.words);
             self.finish(&mut state);
         }

@@ -5,7 +5,7 @@
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_accounts::Result;
 use wordperch_crypto::tokens::{AGENT_TOKEN_PREFIX, TURN_TOKEN_PREFIX, verifier, verifier_matches};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 /// A reader proven by one of their agent tokens (`AgentAccess`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,10 +32,10 @@ fn shaped(secret: &str, prefix: &str) -> bool {
 /// The token in a `Bearer` `Authorization` value when it is `prefix`'s in form (`bearer`): at most 200 characters,
 /// `Bearer ` in any case, then the token, trimmed.
 fn bearer<'a>(header: &'a str, prefix: &str) -> Option<&'a str> {
-    if kotlin::utf16_len(header) > 200 || !header.get(..7).is_some_and(|b| b.eq_ignore_ascii_case("Bearer ")) {
+    if utf16::utf16_len(header) > 200 || !header.get(..7).is_some_and(|b| b.eq_ignore_ascii_case("Bearer ")) {
         return None;
     }
-    Some(kotlin::trim(&header[7..])).filter(|t| shaped(t, prefix))
+    Some(utf16::trim(&header[7..])).filter(|t| shaped(t, prefix))
 }
 
 /// `AgentTokens.bearer`.
@@ -112,7 +112,7 @@ pub fn log(
             access.token,
             tool,
             book,
-            kotlin::take(summary, 300),
+            utf16::take(summary, 300),
             chars,
             now
         ],

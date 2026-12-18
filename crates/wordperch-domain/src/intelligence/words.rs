@@ -21,7 +21,7 @@ use super::text::{
     cp_at, index_of, index_of_any, int, is_letter, last_index_of_any, lower, squeeze, string, take, trim, trim_by,
     trim_end, u,
 };
-use crate::kotlin;
+use crate::utf16;
 
 /// `WordMoment`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -104,7 +104,7 @@ pub const LANGUAGES: [(&str, &str); 15] = [
 /// `cleanWord`: the word without quotes or punctuation, or `None` when it isn't one.
 pub fn clean_word(raw: &str) -> Option<String> {
     let units = u(raw);
-    let w = trim_by(trim(&units), |c| !kotlin::unit_is_letter(c));
+    let w = trim_by(trim(&units), |c| !utf16::unit_is_letter(c));
     if w.is_empty() || w.len() > 48 {
         return None;
     }
@@ -145,16 +145,16 @@ impl Dictionary {
     /// The file's entries; `#` lines and blank lines are skipped, the first entry for a word kept.
     pub fn read(text: &str) -> Self {
         let mut entries = HashMap::new();
-        for line in kotlin::lines(text) {
-            if kotlin::is_blank(line) || line.starts_with('#') {
+        for line in utf16::lines(text) {
+            if utf16::is_blank(line) || line.starts_with('#') {
                 continue;
             }
             let parts: Vec<&str> = line.splitn(3, '\t').collect();
-            if parts.len() == 3 && !kotlin::is_blank(parts[0]) && !kotlin::is_blank(parts[2]) {
-                let definition = kotlin::take(kotlin::trim(parts[2]), 400).into_owned();
+            if parts.len() == 3 && !utf16::is_blank(parts[0]) && !utf16::is_blank(parts[2]) {
+                let definition = utf16::take(utf16::trim(parts[2]), 400).into_owned();
                 entries
-                    .entry(kotlin::trim(parts[0]).to_lowercase())
-                    .or_insert((kotlin::trim(parts[1]).to_owned(), definition));
+                    .entry(utf16::trim(parts[0]).to_lowercase())
+                    .or_insert((utf16::trim(parts[1]).to_owned(), definition));
             }
         }
         Self { entries }
@@ -289,8 +289,8 @@ fn word_at(text: &[u16], at: usize) -> Option<((usize, usize), (usize, usize))> 
         return None;
     }
     let i = at.min(text.len() - 1);
-    let in_word = |c: u16| kotlin::unit_is_letter_or_digit(c) || c == 0x27 || c == 0x2019 || c == 0x2D;
-    let letter = |c: u16| kotlin::unit_is_letter(c);
+    let in_word = |c: u16| utf16::unit_is_letter_or_digit(c) || c == 0x27 || c == 0x2019 || c == 0x2D;
+    let letter = |c: u16| utf16::unit_is_letter(c);
     if !letter(text[i]) {
         return None;
     }
@@ -320,7 +320,7 @@ fn confirmed_sentence(scope: &Scope, edition: Option<&str>, input: &WordInput, w
     scope.up_to?;
     let w = u(word);
     let Some(at) = &input.location else {
-        let hint = input.sentence.as_deref().map(kotlin::trim).filter(|h| !h.is_empty());
+        let hint = input.sentence.as_deref().map(utf16::trim).filter(|h| !h.is_empty());
         let Some(hint) = hint else { return Some(word.to_owned()) };
         let hint = u(hint);
         if hint.len() > 400 {
@@ -438,7 +438,7 @@ impl Lookup {
         let mut ask_define = false;
         if input.define {
             if let Some((pos, definition)) = dictionary.and_then(|d| d.look_up(&word)) {
-                out.part_of_speech = Some(pos.clone()).filter(|p| !kotlin::is_blank(p));
+                out.part_of_speech = Some(pos.clone()).filter(|p| !utf16::is_blank(p));
                 out.definition = Some(definition.clone());
                 out.defined_by = Some("dictionary".into());
             } else if !model {

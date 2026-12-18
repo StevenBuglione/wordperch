@@ -10,13 +10,13 @@ use super::super::text::{
     trim_end, trim_end_by, u, unit_is_control, words,
 };
 use super::terms::{ask_subjects, ask_terms, bounded, is_stopword, is_weak, runs, whole_word};
-use crate::kotlin;
+use crate::utf16;
 
 /// `compareBy({ it.chapter }, { it.href }, { it.start })`.
 pub(crate) fn reading_order(a: &Passage, b: &Passage) -> std::cmp::Ordering {
     a.chapter
         .cmp(&b.chapter)
-        .then_with(|| kotlin::compare(&a.href, &b.href))
+        .then_with(|| utf16::compare(&a.href, &b.href))
         .then(a.start.cmp(&b.start))
 }
 
@@ -49,7 +49,7 @@ pub fn ask_passages(scope: &Scope, question: &str, limit: usize, within: Option<
     let primary_whole = primary.map(|p| whole_word(p, false));
     let primary_words: Vec<Regex> = primary.map_or_else(Vec::new, |p| {
         p.split(' ')
-            .filter(|w| kotlin::utf16_len(w) >= 3)
+            .filter(|w| utf16::utf16_len(w) >= 3)
             .map(|w| whole_word(w, false))
             .collect()
     });
@@ -289,7 +289,7 @@ pub(crate) fn ends_in_fragment(line: &[u16], source: &[u16]) -> bool {
         .rposition(|&c| c == u16::from(b' '))
         .map_or(end, |i| &end[i + 1..]);
     let last = lower(after);
-    if last.len() > 3 || last.is_empty() || last.iter().any(|&c| !kotlin::unit_is_letter(c)) {
+    if last.len() > 3 || last.is_empty() || last.iter().any(|&c| !utf16::unit_is_letter(c)) {
         return false;
     }
     if COMMON.iter().any(|w| w.encode_utf16().eq(last.iter().copied())) {

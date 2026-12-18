@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 pub const MAX_ACTIVE: i64 = 10;
 const RECENT: i64 = 10;
@@ -118,8 +118,8 @@ fn listed(db: &Connection, principal: &str, id: &str) -> Result<Token> {
 
 /// `AgentTokens.create`: a label of 1 to 60 characters with no control characters, at most ten unrevoked tokens.
 pub fn create(db: &Connection, principal: &str, label: &str, allow_changes: bool, now: i64) -> Result<Created> {
-    let name = kotlin::trim(label);
-    if name.is_empty() || kotlin::utf16_len(name) > 60 || name.chars().any(kotlin::is_iso_control) {
+    let name = utf16::trim(label);
+    if name.is_empty() || utf16::utf16_len(name) > 60 || name.chars().any(utf16::is_iso_control) {
         return Err(Error::Failure("invalid_agent_token"));
     }
     let active: i64 = db.query_row(

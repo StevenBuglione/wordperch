@@ -8,7 +8,7 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, kavita, now, reader as accounts, upstream, vault};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use crate::api::Api;
 use crate::api::account::{Call, Private, Stop, early, id_in, no_content, ok, token, trusted, untrusted};
@@ -89,11 +89,11 @@ pub(super) async fn link(api: &Arc<Api>, call: &mut Call, kind: &str, provider: 
             .ok_or(Stop::Fail(Error::Failure("credential_slot_not_found")))?;
         let input: Input = super::object(call, MAX_BODY, "invalid_credential").await?;
         let (secret, label) = (zeroize::Zeroizing::new(input.secret), input.label);
-        if kotlin::utf16_len(kotlin::trim(&secret)) < MIN_SECRET {
+        if utf16::utf16_len(utf16::trim(&secret)) < MIN_SECRET {
             return Err(Stop::Fail(Error::Failure("invalid_credential")));
         }
         if slot == vault::KAVITA {
-            let key = zeroize::Zeroizing::new(kotlin::trim(&secret).to_owned());
+            let key = zeroize::Zeroizing::new(utf16::trim(&secret).to_owned());
             return Ok(ok(&relink_kavita(api, &call.parts, key).await?));
         }
         vault::checked(slot, &secret, label.as_deref())?;

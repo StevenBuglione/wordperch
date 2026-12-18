@@ -4,7 +4,7 @@
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 /// Bookmarks one reader may keep in one book.
 const MAX_PER_BOOK: i64 = 500;
@@ -50,10 +50,10 @@ fn read(r: &Row<'_>) -> rusqlite::Result<Bookmark> {
 
 /// A section named in 1 to 1,024 units, a place in it, and an excerpt of at most 400 with no NUL.
 pub fn validate(input: &Input) -> Result<()> {
-    let ok = (1..=1024).contains(&kotlin::utf16_len(&input.href))
+    let ok = (1..=1024).contains(&utf16::utf16_len(&input.href))
         && input.offset >= 0
-        && !kotlin::is_blank(&input.excerpt)
-        && kotlin::utf16_len(&input.excerpt) <= 400
+        && !utf16::is_blank(&input.excerpt)
+        && utf16::utf16_len(&input.excerpt) <= 400
         && !input.excerpt.contains('\0');
     if ok {
         Ok(())
@@ -129,7 +129,7 @@ pub fn insert(
         return Err(Error::Failure("too_many_bookmarks"));
     }
     let id = wordperch_accounts::uuid()?;
-    let excerpt = kotlin::trim(&one_line(&input.excerpt)).to_owned();
+    let excerpt = utf16::trim(&one_line(&input.excerpt)).to_owned();
     db.execute(
         "INSERT INTO reader_bookmark(id, principal_id, book_id, edition_id, href, utf16_offset, excerpt, chapter, created_at) VALUES(?,?,?,?,?,?,?,?,?)",
         params![id, principal, book, edition, input.href, input.offset, excerpt, chapter, now],

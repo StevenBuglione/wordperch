@@ -11,7 +11,7 @@ use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use crate::notes::{self, Note};
 
@@ -191,7 +191,7 @@ impl Entry {
             chapter: chapter.unwrap_or_else(|| n.href.clone()),
             book_title,
             created_at: n.updated_at,
-            kind: if kotlin::is_blank(&n.body) { "highlight" } else { "note" },
+            kind: if utf16::is_blank(&n.body) { "highlight" } else { "note" },
             href: n.placement.is_none().then(|| format!("{}#{}", n.href, n.start)),
             revision: Some(n.revision),
             review,
@@ -225,7 +225,7 @@ pub fn forms() -> serde_json::Value {
 /// `text`, or `fallback` when it is empty, cut to 80 UTF-16 units as a title.
 fn title(text: &str, fallback: &str) -> String {
     let text = if text.is_empty() { fallback } else { text };
-    kotlin::take(text, 80).into_owned()
+    utf16::take(text, 80).into_owned()
 }
 
 /// The `title` of an edition's metadata, as Kotlin's `jsonPrimitive.content` reads it: a string's text, any other
@@ -245,7 +245,7 @@ fn body(text: String, full: bool) -> String {
     if full {
         text
     } else {
-        kotlin::take(&text, 360).into_owned()
+        utf16::take(&text, 360).into_owned()
     }
 }
 
@@ -258,9 +258,9 @@ fn study_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: b
          ORDER BY n.created_at DESC, n.id LIMIT ?",
     )?
     .query_map(params![principal, before, before, after, limit], |r| {
-        let body = kotlin::trim(&r.get::<_, String>(2)?).to_owned();
-        let first = kotlin::lines(&body).first().map_or("", |l| kotlin::trim(l));
-        let first = kotlin::trim(first.strip_prefix('#').unwrap_or(first));
+        let body = utf16::trim(&r.get::<_, String>(2)?).to_owned();
+        let first = utf16::lines(&body).first().map_or("", |l| utf16::trim(l));
+        let first = utf16::trim(first.strip_prefix('#').unwrap_or(first));
         let fields: String = r.get(4)?;
         let book = (!fields.is_empty()).then(|| metadata_title(&fields)).flatten();
         Ok(Entry::study(
@@ -284,16 +284,16 @@ fn vault_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: b
     )?
     .query_map(params![principal, before, before, after, limit], |r| {
         let path: String = r.get(1)?;
-        let markdown = kotlin::trim(&r.get::<_, String>(2)?).to_owned();
-        let heading = kotlin::lines(&markdown)
+        let markdown = utf16::trim(&r.get::<_, String>(2)?).to_owned();
+        let heading = utf16::lines(&markdown)
             .into_iter()
-            .find(|l| kotlin::trim(l).starts_with('#'))
+            .find(|l| utf16::trim(l).starts_with('#'))
             .map_or_else(
                 || {
                     let name = path.rsplit('/').next().unwrap_or(&path);
                     name.strip_suffix(".md").unwrap_or(name).to_owned()
                 },
-                |l| kotlin::trim(kotlin::trim(l).trim_start_matches('#')).to_owned(),
+                |l| utf16::trim(utf16::trim(l).trim_start_matches('#')).to_owned(),
             );
         Ok(Entry::study(
             r.get(0)?,
@@ -390,7 +390,7 @@ fn collect(db: &Connection, principal: &str, page: (i64, i64, &str), full: Optio
     out.sort_by(|a, b| {
         b.created_at
             .cmp(&a.created_at)
-            .then_with(|| kotlin::compare(&a.id, &b.id))
+            .then_with(|| utf16::compare(&a.id, &b.id))
     });
     out.truncate(usize::try_from(limit).unwrap_or(0));
     Ok(out)

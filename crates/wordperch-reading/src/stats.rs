@@ -382,7 +382,7 @@ pub struct FinishChange {
 impl FinishChange {
     /// A book ID of 1 to 200 units, and a finish to change.
     pub fn valid(&self) -> bool {
-        (1..=200).contains(&wordperch_domain::kotlin::utf16_len(&self.book_id))
+        (1..=200).contains(&wordperch_domain::utf16::utf16_len(&self.book_id))
             && (self.at.is_some() || self.to.is_some())
     }
 }

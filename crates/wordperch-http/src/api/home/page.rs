@@ -8,8 +8,8 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use rusqlite::{Connection, OptionalExtension as _};
 use wordperch_accounts::{Error, now, reader as readers};
-use wordperch_domain::kotlin;
 use wordperch_domain::reading::kavita::{KavitaProgress, kavita_place, kavita_time};
+use wordperch_domain::utf16;
 use wordperch_library::catalog::query::{self, View};
 use wordperch_library::catalog::sync;
 use wordperch_library::home::books::{self, Series};
@@ -101,8 +101,8 @@ const MAX_QUERY: usize = 100;
 /// `GET /api/v2/home` and `GET /api/v2/display/home`. A reader's search too long is refused before anything else (a
 /// query Netty can't decode is refused before any route); a TV's is never too long.
 pub(super) async fn home(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
-    let query = kotlin::trim(&param(&parts.uri, "query").unwrap_or_default()).to_owned();
-    if !display && kotlin::utf16_len(&query) > MAX_QUERY {
+    let query = utf16::trim(&param(&parts.uri, "query").unwrap_or_default()).to_owned();
+    if !display && utf16::utf16_len(&query) > MAX_QUERY {
         return Err(Stop::Reply(error(
             StatusCode::UNPROCESSABLE_ENTITY,
             "invalid_catalog_query",
@@ -389,7 +389,7 @@ fn listed(
             None => None,
         };
         let title = known
-            .filter(|t| !kotlin::is_blank(t))
+            .filter(|t| !utf16::is_blank(t))
             .unwrap_or_else(|| row.name.clone());
         let library = ask.library(&row.library_id).unwrap_or_default();
         let mut book = Book::cinema(id, &title, library, summaries.get(id), ask.cover(id));
@@ -430,7 +430,7 @@ fn in_progress(tx: &Connection, ask: &Ask, every: &[books::Book]) -> wordperch_a
         .collect();
     elsewhere.sort_by(|a, b| {
         let at = |p: &KavitaProgress| p.last_read_at.clone().unwrap_or_default();
-        kotlin::compare(&at(&b.1), &at(&a.1))
+        utf16::compare(&at(&b.1), &at(&a.1))
     });
     let mut kavita_only = Vec::new();
     for (id, p) in elsewhere {
@@ -687,8 +687,8 @@ fn catch_up(tx: &Connection, principal: &str, book: &Book) -> wordperch_accounts
     let own = notes::for_book(tx, principal, &book.id)?;
     let count = study.len() + own.len();
     let line = if let Some(content) = study.first() {
-        let raw = kotlin::trim(content);
-        let body = kotlin::take(raw, 480);
+        let raw = utf16::trim(content);
+        let body = utf16::take(raw, 480);
         Some(last_line(&body).unwrap_or_else(|| study_title(raw)))
     } else {
         own.first()
@@ -710,18 +710,18 @@ fn catch_up(tx: &Connection, principal: &str, book: &Book) -> wordperch_accounts
 }
 
 fn last_line(body: &str) -> Option<String> {
-    kotlin::lines(body)
+    utf16::lines(body)
         .into_iter()
         .rev()
-        .find(|l| !kotlin::is_blank(l))
+        .find(|l| !utf16::is_blank(l))
         .map(str::to_owned)
 }
 
 /// A study note's title: its first line without a heading's `#`, else "Study note", cut to 80.
 fn study_title(body: &str) -> String {
-    let first = kotlin::lines(body).first().map_or("", |l| kotlin::trim(l));
-    let first = kotlin::trim(first.strip_prefix('#').unwrap_or(first));
-    kotlin::take(if first.is_empty() { "Study note" } else { first }, 80).into_owned()
+    let first = utf16::lines(body).first().map_or("", |l| utf16::trim(l));
+    let first = utf16::trim(first.strip_prefix('#').unwrap_or(first));
+    utf16::take(if first.is_empty() { "Study note" } else { first }, 80).into_owned()
 }
 
 /// The Borrowed row, then each curated row with its books as Home shows them.

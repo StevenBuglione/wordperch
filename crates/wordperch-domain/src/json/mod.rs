@@ -143,7 +143,7 @@ fn single(mut chars: impl Iterator<Item = char>) -> Option<char> {
 }
 
 /// The name that asks [`de::Decoder`] for a primitive's content.
-const LITERAL: &str = "$wordperch::kotlinx::Literal";
+const LITERAL: &str = "$wordperch::json::Literal";
 
 /// A `JsonPrimitive`'s content, as a serializer that reads `decodeJsonElement()` takes it (`ProviderIdSerializer`):
 /// a string's text, any other primitive as written (`1.50`, `TRUE`, `hello`), `"null"` for a bare `null`. An array or
@@ -228,7 +228,7 @@ impl<'de, V: serde::Deserialize<'de>> serde::Deserialize<'de> for Entries<V> {
 
 /// Text from UTF-16 code units as the JVM writes it out: half a surrogate pair becomes `?`.
 fn text(units: &[u16]) -> String {
-    crate::kotlin::from_units(units)
+    crate::utf16::from_units(units)
 }
 
 /// Standard JSON's number grammar.

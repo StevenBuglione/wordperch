@@ -10,7 +10,7 @@ use super::patterns::{
     word,
 };
 use super::{Challenge, EXPLANATORY, StudyPage};
-use crate::kotlin;
+use crate::utf16;
 
 const GAP: &str = "_____";
 const PART_CHARS: usize = 420;
@@ -137,7 +137,7 @@ fn schema(page: &StudyPage) -> bool {
     }
     !page.blocks.iter().any(|b| {
         b.ai && (EXPLANATORY.contains(&b.kind.as_str()) || b.kind == "Detail" || b.kind == "Question")
-            && kotlin::is_blank(&b.text)
+            && utf16::is_blank(&b.text)
     })
 }
 
@@ -152,7 +152,7 @@ fn citations(page: &StudyPage) -> bool {
     }
     let focus = page.sources.len() - 1;
     !page.blocks.iter().any(|b| {
-        (b.kind == "Evidence" && !kotlin::is_blank(&b.text) && b.text != page.sources[b.sources[0]].quote)
+        (b.kind == "Evidence" && !utf16::is_blank(&b.text) && b.text != page.sources[b.sources[0]].quote)
             || (page.mode == "explain" && b.ai && b.sources != [focus])
             || (b.ai && EXPLANATORY.contains(&b.kind.as_str()) && b.sources.len() != 1)
     })
@@ -239,10 +239,10 @@ fn budget(page: &StudyPage) -> bool {
         let ask = quoted().replace(&prompt, |_| Vec::new());
         prompt.len() <= QUESTION_CHARS
             && words(&ask).len() <= QUESTION_WORDS
-            && kotlin::utf16_len(&q.why) <= WHY_CHARS
+            && utf16::utf16_len(&q.why) <= WHY_CHARS
             && q.options
                 .iter()
-                .all(|o| kotlin::utf16_len(o) <= OPTION_CHARS && !kotlin::is_blank(o))
+                .all(|o| utf16::utf16_len(o) <= OPTION_CHARS && !utf16::is_blank(o))
     })
 }
 
@@ -322,7 +322,7 @@ fn answerable(page: &StudyPage, q: &Challenge) -> bool {
     match q.kind.as_str() {
         "Recall" | "Cause" | "Motivation" => right.first().is_some_and(|r| {
             let n = normal(&u(r));
-            !kotlin::is_blank(r) && index_of(&quote, trim_end_by(&n, |c| c == 0x2E)).is_some()
+            !utf16::is_blank(r) && index_of(&quote, trim_end_by(&n, |c| c == 0x2E)).is_some()
         }),
         "Cloze" | "Choice" => {
             let gap = u(GAP);

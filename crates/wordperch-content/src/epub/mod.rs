@@ -15,7 +15,7 @@ mod package;
 use std::path::Path;
 
 use serde::Serialize;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use crate::zip::{Entry, ZipFile};
 
@@ -203,5 +203,5 @@ pub(crate) fn safe_path(path: &str) -> bool {
 
 /// Kotlin's text as stored: UTF-16 units written out, an unpaired surrogate as `?`.
 pub(crate) fn stored(units: &[u16]) -> String {
-    kotlin::from_units(units)
+    utf16::from_units(units)
 }

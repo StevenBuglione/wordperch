@@ -13,7 +13,7 @@ use super::super::text::{contains, lower, string, u};
 use super::AskNote;
 use super::plan::{QuizItem, plan_quiz, plan_reading};
 use super::terms::{ask_subjects, chapters_label};
-use crate::kotlin;
+use crate::utf16;
 
 /// `AskTab`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -121,7 +121,7 @@ pub fn name_stats(scope: &Scope) -> Vec<NameStat> {
             }
         })
         .collect();
-    out.sort_by(|a, b| b.total.cmp(&a.total).then_with(|| kotlin::compare(&a.name, &b.name)));
+    out.sort_by(|a, b| b.total.cmp(&a.total).then_with(|| utf16::compare(&a.name, &b.name)));
     out
 }
 

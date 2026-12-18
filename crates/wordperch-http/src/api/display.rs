@@ -7,7 +7,7 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use serde::Deserialize;
 use wordperch_accounts::{Error, display, reader, token_shaped};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use super::Api;
 use super::support::{Cookie, body, cookie, error, failure, private, private_json, text};
@@ -136,8 +136,8 @@ pub(super) async fn create(api: &Arc<Api>, request: Request) -> Response {
     if input.api_major.is_some_and(|major| major != 2) {
         return failure(&Error::Failure("display_client_incompatible"));
     }
-    let name = kotlin::trim(&input.name).to_owned();
-    if !(1..=64).contains(&kotlin::utf16_len(&name)) || name.chars().any(kotlin::is_iso_control) {
+    let name = utf16::trim(&input.name).to_owned();
+    if !(1..=64).contains(&utf16::utf16_len(&name)) || name.chars().any(utf16::is_iso_control) {
         return failure(&Error::Failure("invalid_display_request"));
     }
     let code = api

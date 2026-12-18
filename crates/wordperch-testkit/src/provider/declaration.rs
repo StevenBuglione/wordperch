@@ -10,7 +10,7 @@
 use std::sync::LazyLock;
 
 use regex::Regex;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 fn pattern(text: &str) -> Regex {
     Regex::new(&format!("^(?:{text})$")).expect("pattern")
@@ -193,7 +193,7 @@ impl Disclosure {
         ];
         for (name, text) in fields {
             if let Some(text) = text
-                && (kotlin::is_blank(text) || kotlin::utf16_len(text) > 400)
+                && (utf16::is_blank(text) || utf16::utf16_len(text) > 400)
             {
                 out.push(format!("{name} must be 1 to 400 characters"));
             }
@@ -379,8 +379,8 @@ impl Branding {
             if declaration.execution != Execution::Harness {
                 out.push("only a harness carries requests through another program".to_owned());
             }
-            if kotlin::is_blank(via)
-                || kotlin::utf16_len(via) > 40
+            if utf16::is_blank(via)
+                || utf16::utf16_len(via) > 40
                 || via.to_lowercase() == declaration.label.to_lowercase()
             {
                 out.push("via must name another program".to_owned());
@@ -428,7 +428,7 @@ impl ModelInfo {
         if !MODEL.is_match(&self.id) {
             out.push(format!("model id '{}' is invalid", self.id));
         }
-        if kotlin::is_blank(&self.label) || kotlin::utf16_len(&self.label) > 60 {
+        if utf16::is_blank(&self.label) || utf16::utf16_len(&self.label) > 60 {
             out.push("model label must be 1 to 60 characters".to_owned());
         }
         for task in &self.tasks {
@@ -574,7 +574,7 @@ impl Declaration {
         if !ID.is_match(&self.id) {
             out.push("id must be a lowercase word, such as openrouter".to_owned());
         }
-        if kotlin::is_blank(&self.label) || kotlin::utf16_len(&self.label) > 40 {
+        if utf16::is_blank(&self.label) || utf16::utf16_len(&self.label) > 40 {
             out.push("label must be 1 to 40 characters".to_owned());
         }
         if !WORD.is_match(&self.recipient) {

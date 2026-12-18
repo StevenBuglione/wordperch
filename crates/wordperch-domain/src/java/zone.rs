@@ -13,7 +13,7 @@ use jiff::Timestamp;
 use jiff::tz::{AmbiguousOffset, TimeZone};
 
 use super::{civil, day_of, day_of_week, epoch_day, local_date, offset_id};
-use crate::kotlin;
+use crate::utf16;
 
 /// Names the JDK's database doesn't hold, though the system's does.
 const NOT_IN_JDK: [&str; 7] = ["EST", "HST", "MST", "ROC", "Factory", "posixrules", "localtime"];
@@ -66,7 +66,7 @@ impl Refusal {
 /// not a zone at all is UTC (`Z`).
 pub fn zone(name: Option<&str>) -> Zone {
     let Some(name) = name else { return Zone::utc() };
-    if name.chars().all(kotlin::is_whitespace) || kotlin::utf16_len(name) > 64 {
+    if name.chars().all(utf16::is_whitespace) || utf16::utf16_len(name) > 64 {
         return Zone::utc();
     }
     zone_of(name).unwrap_or_else(|_| Zone::utc())
@@ -74,7 +74,7 @@ pub fn zone(name: Option<&str>) -> Zone {
 
 /// `ZoneId.of(name)`.
 pub fn zone_of(name: &str) -> Result<Zone, Refusal> {
-    if kotlin::utf16_len(name) <= 1 || name.starts_with('+') || name.starts_with('-') {
+    if utf16::utf16_len(name) <= 1 || name.starts_with('+') || name.starts_with('-') {
         return offset(name).map(Zone::offset).map_err(Refusal::Invalid);
     }
     if name.starts_with("UTC") || name.starts_with("GMT") {

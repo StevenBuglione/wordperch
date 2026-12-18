@@ -9,7 +9,7 @@ use super::names::{Hit, NameIndex};
 use super::scope::{Passage, Scope};
 use super::text::{index_of, int, string, take, trim, trim_end};
 use super::xray::tally;
-use crate::kotlin;
+use crate::utf16;
 
 /// `DebriefMoment`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -153,17 +153,17 @@ pub fn chapter_debrief(scope: &Scope, chapter: i32) -> ChapterDebrief {
     }
     let mut mine: Vec<&super::scope::Note> = scope.notes.iter().filter(|n| n.chapter == Some(chapter)).collect();
     let noted = int(mine.len());
-    mine.sort_by_key(|n| std::cmp::Reverse(kotlin::utf16_len(&n.body)));
+    mine.sort_by_key(|n| std::cmp::Reverse(utf16::utf16_len(&n.body)));
     for n in mine.into_iter().take(2) {
-        let title = if kotlin::is_blank(&n.body) {
+        let title = if utf16::is_blank(&n.body) {
             "You highlighted this".to_owned()
         } else {
-            format!("You wrote: {}", kotlin::take(&n.body, 80))
+            format!("You wrote: {}", utf16::take(&n.body, 80))
         };
         moments.push(DebriefMoment {
             kind: "note",
             title,
-            quote: kotlin::take(&n.quote, 200).into_owned(),
+            quote: utf16::take(&n.quote, 200).into_owned(),
             href: n.href.clone(),
             start: n.start,
             end: n.end,

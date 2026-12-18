@@ -18,7 +18,7 @@ use hyper::client::conn::http2::SendRequest;
 use ring::rand::SystemRandom;
 use ring::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair};
 use wordperch_crypto::webpush::b64;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 /// Apple's production service.
 pub const PRODUCTION: &str = "https://api.push.apple.com/";
@@ -129,7 +129,7 @@ impl Apns {
             .header("apns-push-type", "background")
             .header("apns-priority", "5")
             .header("apns-topic", &self.topic)
-            .header("apns-collapse-id", kotlin::take(collapse, 64).as_ref())
+            .header("apns-collapse-id", utf16::take(collapse, 64).as_ref())
             .header("apns-expiration", (now + EXPIRES_SECONDS).to_string())
             .body(Full::new(Bytes::from_static(br#"{"aps":{"content-available":1}}"#)));
         let Ok(request) = request else {
@@ -259,11 +259,11 @@ pub fn read_key(file: &Path) -> Result<EcdsaKeyPair, String> {
         let length = e.error_len().unwrap_or(bytes.len() - e.valid_up_to());
         format!("Input length = {length}")
     })?;
-    let body: String = kotlin::lines(text)
+    let body: String = utf16::lines(text)
         .into_iter()
         .filter(|line| !line.starts_with("-----"))
         .collect();
-    let der = java_base64(kotlin::trim(&body))?;
+    let der = java_base64(utf16::trim(&body))?;
     EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_FIXED_SIGNING, &der, &SystemRandom::new())
         .map_err(|_| "java.security.InvalidKeyException: invalid key format".to_owned())
 }

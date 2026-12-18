@@ -2,7 +2,7 @@
 //! two characters, never inside a surrogate pair. Pinned by `tests/fixtures/reading.json` `anchors` and `invalidOffsets`.
 
 use super::{at, units};
-use crate::kotlin;
+use crate::utf16;
 
 /// `validOffsets`: `start..end` is a half-open range in `text` whose ends both fall between characters.
 pub fn valid_offsets(text: &[u16], start: i32, end: i32) -> bool {
@@ -32,5 +32,5 @@ pub fn anchor_quote(text: &str, start: f64, end: f64) -> Option<String> {
     }
     let text = units(text);
     let (from, to) = (to_int(start), to_int(end));
-    valid_offsets(&text, from, to).then(|| kotlin::from_units(&text[at(from)..at(to)]))
+    valid_offsets(&text, from, to).then(|| utf16::from_units(&text[at(from)..at(to)]))
 }

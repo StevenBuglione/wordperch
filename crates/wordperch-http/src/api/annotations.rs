@@ -19,7 +19,7 @@ use rusqlite::{Connection, OptionalExtension as _};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::Error;
 use wordperch_accounts::reader::{self, Grant};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_library::highlights::{self, ExportRequest, Filter};
 use wordperch_library::{bookmarks, loans, notebook, notes, suggestions};
 
@@ -221,7 +221,7 @@ impl Query {
 
     /// A number as Kotlin's `toLongOrNull` reads it.
     fn number(&self, name: &str) -> Number {
-        match self.get(name).map(kotlin::to_long) {
+        match self.get(name).map(utf16::to_long) {
             None => Number::Absent,
             Some(None) => Number::Invalid,
             Some(Some(n)) => Number::Is(n),
@@ -384,7 +384,7 @@ async fn notebook(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Respon
         || number == Number::Invalid
         || after
             .as_deref()
-            .is_some_and(|a| !(1..=256).contains(&kotlin::utf16_len(a)));
+            .is_some_and(|a| !(1..=256).contains(&utf16::utf16_len(a)));
     let gate = Gate {
         refusal: refused.then_some("invalid_catalog_query"),
         ..Gate::default()
@@ -493,7 +493,7 @@ async fn export_link(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> 
 async fn export(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     early(library(api).await)?;
     let query = Query::of(parts);
-    let ticket = query.get("ticket").filter(|t| kotlin::utf16_len(t) == 43);
+    let ticket = query.get("ticket").filter(|t| utf16::utf16_len(t) == 43);
     let (bytes, name) = if let Some(ticket) = ticket {
         let (principal, expires, request) = tickets()
             .remove(ticket)

@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use roxmltree::Node;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use super::chapter::{self, Chapter, Mark};
 use super::{Book, Failure, Markup, Publication, Resource, invalid, safe_path, stored};
@@ -95,8 +95,8 @@ fn metadata(doc: &Xml<'_, '_>) -> Metadata {
         let mut values: Vec<String> = Vec::new();
         for node in doc.elements_by_tag_name_ns(DC_NS, name).take(64) {
             let value = collapse_whitespace(&doc.text_content(node));
-            let length = kotlin::utf16_len(&value);
-            if (1..=256).contains(&length) && !value.chars().any(kotlin::is_iso_control) && !values.contains(&value) {
+            let length = utf16::utf16_len(&value);
+            if (1..=256).contains(&length) && !value.chars().any(utf16::is_iso_control) && !values.contains(&value) {
                 values.push(value);
             }
         }
@@ -209,7 +209,7 @@ impl Book {
             let text = stored(&self.chapter(&archive_path, false)?.text);
             resources.push(Resource {
                 href,
-                utf16_length: kotlin::utf16_len(&text),
+                utf16_length: utf16::utf16_len(&text),
                 text_sha256: hex(&Sha256::digest(text.as_bytes())),
                 text,
             });

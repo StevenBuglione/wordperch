@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 use base64::Engine as _;
 use regex::Regex;
 use serde_json::{Map, Value};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use super::{ClaudeFailure, ClaudeModel, ClaudeProblem};
 use crate::providers::codex::{Answer, passage_answer};
@@ -71,7 +71,7 @@ pub fn answer(
     working_directory: &str,
 ) -> Result<Answer, ClaudeFailure> {
     let mut state = Events::default();
-    for line in kotlin::lines(stream).into_iter().filter(|l| !kotlin::is_blank(l)) {
+    for line in utf16::lines(stream).into_iter().filter(|l| !utf16::is_blank(l)) {
         if state.answer.is_some() {
             return Err(fail(ClaudeProblem::Response));
         }
@@ -137,7 +137,7 @@ impl Events {
                     return Err(fail(ClaudeProblem::Response));
                 }
                 isolated(event, version, working_directory)?;
-                let session = text(event, "session_id").filter(|s| !kotlin::is_blank(s));
+                let session = text(event, "session_id").filter(|s| !utf16::is_blank(s));
                 self.session = Some(session.ok_or_else(|| fail(ClaudeProblem::Response))?.to_owned());
                 let actual = text(event, "model");
                 if !actual.is_some_and(|a| a.starts_with("claude-") && a.contains(model.family())) {
@@ -272,24 +272,24 @@ fn isolated(init: &Map<String, Value>, version: &str, working_directory: &str) -
 /// Claude's page shows one line of printable ASCII, such as `code#state`. Spaces, control characters and anything
 /// longer never reach the process, so the code cannot add a second line.
 pub fn valid_code(code: &str) -> bool {
-    (8..=2048).contains(&kotlin::utf16_len(code)) && code.chars().all(|c| ('\u{21}'..='\u{7e}').contains(&c))
+    (8..=2048).contains(&utf16::utf16_len(code)) && code.chars().all(|c| ('\u{21}'..='\u{7e}').contains(&c))
 }
 
 /// What a reader pasted, minus what a terminal or clipboard adds around it: surrounding whitespace and the
 /// bracketed-paste markers. Inner characters are kept, so a damaged code is still refused.
 pub fn clean_code(pasted: &str) -> String {
-    kotlin::trim(&pasted.replace("\u{1b}[200~", "").replace("\u{1b}[201~", "")).to_owned()
+    utf16::trim(&pasted.replace("\u{1b}[200~", "").replace("\u{1b}[201~", "")).to_owned()
 }
 
 /// The shape of a refused code, for the reader to fix it. Never its characters.
 pub fn describe_code(code: &str) -> String {
-    let mut parts = vec![format!("{} characters", kotlin::utf16_len(code))];
-    if code.chars().any(kotlin::is_iso_control) {
+    let mut parts = vec![format!("{} characters", utf16::utf16_len(code))];
+    if code.chars().any(utf16::is_iso_control) {
         parts.push("control characters, perhaps from Ctrl+V in a terminal".to_owned());
     }
     if code
         .chars()
-        .any(|c| kotlin::is_whitespace(c) && !kotlin::is_iso_control(c))
+        .any(|c| utf16::is_whitespace(c) && !utf16::is_iso_control(c))
     {
         parts.push("spaces".to_owned());
     }
@@ -305,11 +305,11 @@ pub fn valid_authorize_url(text: &str) -> bool {
     let Some(query) = text.strip_prefix("https://claude.ai/oauth/authorize?") else {
         return false;
     };
-    kotlin::utf16_len(text) <= 4096
+    utf16::utf16_len(text) <= 4096
         && !query.is_empty()
         && !text
             .chars()
-            .any(|c| kotlin::is_whitespace(c) || kotlin::is_iso_control(c))
+            .any(|c| utf16::is_whitespace(c) || utf16::is_iso_control(c))
         && uri_query(query)
 }
 
@@ -343,8 +343,8 @@ pub fn redact(raw: &str) -> String {
     let line = ESCAPES.replace_all(raw, "");
     let line = ADDRESSES.replace_all(&line, "…");
     let line = TOKENS.replace_all(&line, "…");
-    let kept: String = line.chars().filter(|c| !kotlin::is_iso_control(*c)).collect();
-    kotlin::take(kotlin::trim(&kept), 240).into_owned()
+    let kept: String = line.chars().filter(|c| !utf16::is_iso_control(*c)).collect();
+    utf16::take(utf16::trim(&kept), 240).into_owned()
 }
 
 /// A changed sign-in file the launcher reported from a read-only run: the SHA-256 of the file the run started from,
@@ -407,7 +407,7 @@ impl CredentialsReport {
 /// `scopes` may be a list of names, and `subscriptionType` and `rateLimitTier` may be text or null. Anything else is
 /// refused, so nothing but a sign-in can reach the reader's volume (`ClaudeCredentials.expected`).
 pub fn expected(text: &str) -> bool {
-    if kotlin::utf16_len(text) > CREDENTIALS_LIMIT {
+    if utf16::utf16_len(text) > CREDENTIALS_LIMIT {
         return false;
     }
     let Ok(Value::Object(root)) = serde_json::from_str::<Value>(text) else {
@@ -427,13 +427,13 @@ pub fn expected(text: &str) -> bool {
     }
     oauth.iter().all(|(key, value)| match (key.as_str(), value) {
         ("accessToken" | "refreshToken", Value::String(s)) => {
-            (1..=8192).contains(&kotlin::utf16_len(s)) && !s.chars().any(kotlin::is_iso_control)
+            (1..=8192).contains(&utf16::utf16_len(s)) && !s.chars().any(utf16::is_iso_control)
         }
         ("expiresAt", Value::Number(_)) | ("subscriptionType" | "rateLimitTier", Value::Null) => true,
         ("scopes", Value::Array(list)) => {
             list.len() <= 32 && list.iter().all(|s| s.as_str().is_some_and(|s| SCOPE.is_match(s)))
         }
-        ("subscriptionType" | "rateLimitTier", Value::String(s)) => kotlin::utf16_len(s) <= 64,
+        ("subscriptionType" | "rateLimitTier", Value::String(s)) => utf16::utf16_len(s) <= 64,
         _ => false,
     })
 }

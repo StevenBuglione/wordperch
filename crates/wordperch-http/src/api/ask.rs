@@ -20,7 +20,7 @@ use wordperch_domain::intelligence::ask::{self as asking, AskAnswer, Asked};
 use wordperch_domain::intelligence::scope::Scope;
 use wordperch_domain::intelligence::words::{Dictionary, Lookup, WordInput, WordLocation, WordLookup};
 use wordperch_domain::intelligence::xray;
-use wordperch_domain::{kotlin, thrown};
+use wordperch_domain::{thrown, utf16};
 use wordperch_intelligence::assistant as intelligence;
 use wordperch_intelligence::assistant::models::{self, Choice};
 use wordperch_intelligence::assistant::offer::{self, Bound, Offer};
@@ -311,23 +311,23 @@ pub(super) async fn ask(
     input: AskInput,
     link: Option<&Link>,
 ) -> Result<AskAnswer, Stop> {
-    let question = kotlin::trim(&input.question).to_owned();
+    let question = utf16::trim(&input.question).to_owned();
     let previous = input
         .previous
         .as_deref()
-        .map(kotlin::trim)
+        .map(utf16::trim)
         .filter(|p| !p.is_empty())
         .map(str::to_owned);
-    let control = |text: &str| text.chars().any(kotlin::is_iso_control);
+    let control = |text: &str| text.chars().any(utf16::is_iso_control);
     if input
         .note_id
         .as_deref()
-        .is_some_and(|n| !(1..=256).contains(&kotlin::utf16_len(n)))
-        || !(2..=300).contains(&kotlin::utf16_len(&question))
+        .is_some_and(|n| !(1..=256).contains(&utf16::utf16_len(n)))
+        || !(2..=300).contains(&utf16::utf16_len(&question))
         || control(&question)
         || previous
             .as_deref()
-            .is_some_and(|p| kotlin::utf16_len(p) > 300 || control(p))
+            .is_some_and(|p| utf16::utf16_len(p) > 300 || control(p))
     {
         return Err(refused("invalid_question"));
     }
@@ -407,7 +407,7 @@ pub(super) fn dictionary() -> Result<Option<Arc<Dictionary>>, Stop> {
     static LOADED: Mutex<Option<HashMap<String, Option<Arc<Dictionary>>>>> = Mutex::new(None);
     let Some(path) = std::env::var("WORDPERCH_DICTIONARY")
         .ok()
-        .filter(|p| !kotlin::is_blank(p))
+        .filter(|p| !utf16::is_blank(p))
     else {
         return Ok(None);
     };
@@ -442,8 +442,8 @@ pub(super) async fn word(
     dictionary: Option<Arc<Dictionary>>,
     link: Option<&Link>,
 ) -> Result<WordLookup, Stop> {
-    let length = |text: &Option<String>| text.as_deref().map_or(0, kotlin::utf16_len);
-    if kotlin::utf16_len(&input.word) > 80
+    let length = |text: &Option<String>| text.as_deref().map_or(0, utf16::utf16_len);
+    if utf16::utf16_len(&input.word) > 80
         || length(&input.sentence) > 2000
         || length(&input.translate_to) > 8
         || input
@@ -528,8 +528,8 @@ async fn person(
     name: &str,
     describe: Option<Description>,
 ) -> Result<Value, Stop> {
-    let clean = kotlin::trim(name).to_owned();
-    if !(2..=80).contains(&kotlin::utf16_len(&clean)) || clean.chars().any(kotlin::is_iso_control) {
+    let clean = utf16::trim(name).to_owned();
+    if !(2..=80).contains(&utf16::utf16_len(&clean)) || clean.chars().any(utf16::is_iso_control) {
         return Err(refused("invalid_xray"));
     }
     let reader = reader(api, token, display).await?;

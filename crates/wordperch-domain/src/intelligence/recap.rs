@@ -9,7 +9,7 @@ use super::names::NameIndex;
 use super::scope::Scope;
 use super::text::{ascii_ci_at, cp_at, dollar, is_letter, is_number, is_space, skip_spaces, string, trim};
 use super::xray::tally;
-use crate::kotlin;
+use crate::utf16;
 
 /// A pause longer than this between two completed chapters starts a new sitting.
 pub const SITTING_GAP_SECONDS: i64 = 6 * 60 * 60;
@@ -128,7 +128,7 @@ pub fn recap_scopes(scope: &Scope, completions: &[(String, i64)]) -> RecapScopes
             .filter(|h| index.kind(&h.name) != "place")
             .map(|h| h.name.as_str()),
     );
-    people.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| kotlin::compare(a.0, b.0)));
+    people.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| utf16::compare(a.0, b.0)));
     let title = chapter_title(scope, up_to);
     RecapScopes {
         up_to: Some(up_to),

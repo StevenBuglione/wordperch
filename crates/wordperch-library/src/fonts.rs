@@ -6,7 +6,7 @@ use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
 use wordperch_content::fonts::Checked;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 pub const MAX_FILE_BYTES: i64 = 10 * 1024 * 1024;
 pub const MAX_FONTS: i32 = 40;
@@ -50,8 +50,8 @@ pub struct Rename {
 impl Rename {
     /// Trimmed, 1 to 80 characters, no control characters.
     pub fn valid(&self) -> bool {
-        (1..=80).contains(&kotlin::utf16_len(kotlin::trim(&self.family)))
-            && !self.family.chars().any(kotlin::is_iso_control)
+        (1..=80).contains(&utf16::utf16_len(utf16::trim(&self.family)))
+            && !self.family.chars().any(utf16::is_iso_control)
     }
 }
 
@@ -115,7 +115,7 @@ pub fn rename(db: &Connection, principal: &str, id: &str, family: &str) -> Resul
         .ok_or(Error::Failure("font_not_found"))?;
     db.execute(
         "UPDATE reader_font SET family=? WHERE principal_id=? AND family=?",
-        params![kotlin::trim(family), principal, current.family],
+        params![utf16::trim(family), principal, current.family],
     )?;
     Ok(list(db, principal)?)
 }
@@ -139,7 +139,7 @@ pub fn add(db: &Connection, principal: &str, file_name: &str, font: &Checked, no
     }
     let id = crate::random_id("font-")?;
     let name = file_name.replace(|c: char| c.is_ascii_control() || c == '/' || c == '\\', "");
-    let name = kotlin::take(kotlin::trim(&name), 200);
+    let name = utf16::take(utf16::trim(&name), 200);
     let name = if name.is_empty() { "font" } else { &name };
     db.execute(
         "INSERT INTO reader_font(id, principal_id, family, style, weight, italic, variable, format, file_name, scripts, \

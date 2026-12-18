@@ -9,7 +9,7 @@ use regex::Regex;
 use rusqlite::OptionalExtension as _;
 use serde::Serialize;
 use wordperch_accounts::Error;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_library::catalog::query::{Book, Query};
 use wordperch_library::catalog::states;
 
@@ -79,8 +79,8 @@ fn decimal(text: &str) -> Option<f64> {
 
 /// `issueNumber`: an issue number as `ComicInfo.xml` writes it, "2", "002", "2.5" or "#2"; `None` for "Annual".
 fn issue_number(text: Option<&str>) -> Option<f64> {
-    let text = kotlin::trim(text?);
-    decimal(kotlin::trim(text.strip_prefix('#').unwrap_or(text))).filter(|n| n.is_finite())
+    let text = utf16::trim(text?);
+    decimal(utf16::trim(text.strip_prefix('#').unwrap_or(text))).filter(|n| n.is_finite())
 }
 
 /// `comicIssueNumber`: where `book` falls in `series` when its library doesn't say: its number, if its series or
@@ -90,16 +90,16 @@ fn comic_issue_number(book: &Book, series: &str) -> Option<f64> {
         Regex::new(r"(?i)^[ \t\n\x0B\x0C\r]*(?:#|no\.?|vol\.?|issue)?[ \t\n\x0B\x0C\r]*([0-9]+(?:\.[0-9]+)?)")
             .unwrap_or_else(|_| unreachable!())
     });
-    let name = kotlin::trim(series).to_lowercase();
+    let name = utf16::trim(series).to_lowercase();
     let in_series = book
         .series_name
         .as_deref()
-        .is_some_and(|s| kotlin::trim(s).to_lowercase() == name);
-    let title = kotlin::trim(&book.title);
+        .is_some_and(|s| utf16::trim(s).to_lowercase() == name);
+    let title = utf16::trim(&book.title);
     let rest = title
         .to_lowercase()
         .starts_with(&name)
-        .then(|| kotlin::substring(title, kotlin::utf16_len(&name), kotlin::utf16_len(title)))
+        .then(|| utf16::substring(title, utf16::utf16_len(&name), utf16::utf16_len(title)))
         .flatten();
     if !in_series && rest.is_none() {
         return None;

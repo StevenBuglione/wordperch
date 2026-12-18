@@ -15,7 +15,7 @@ use workspace_hack as _;
 use std::fmt::Write as _;
 
 use base64::Engine as _;
-use wordperch_domain::{java, kotlin};
+use wordperch_domain::{java, utf16};
 
 pub const ATOM: &str = "http://www.w3.org/2005/Atom";
 pub const OPDS: &str = "http://opds-spec.org/2010/catalog";
@@ -299,14 +299,14 @@ pub fn file_name(title: &str) -> String {
     let units: Vec<u16> = title
         .encode_utf16()
         .map(|u| {
-            let kept = kotlin::unit_is_letter_or_digit(u) || char::from_u32(u.into()).is_some_and(|c| KEPT.contains(c));
+            let kept = utf16::unit_is_letter_or_digit(u) || char::from_u32(u.into()).is_some_and(|c| KEPT.contains(c));
             if kept { u } else { u16::from(b'_') }
         })
         .collect();
     // Every unit left is a character of its own: a surrogate is never a letter or digit, so it became `_`.
-    let name = kotlin::from_units(&units);
+    let name = utf16::from_units(&units);
     let trimmed = name.trim_matches([' ', '.']);
-    let cut = kotlin::take(trimmed, 120);
+    let cut = utf16::take(trimmed, 120);
     let name = if cut.is_empty() { "book" } else { cut.as_ref() };
     format!("{name}.epub")
 }
@@ -315,15 +315,15 @@ pub fn file_name(title: &str) -> String {
 /// (`ReadingApps.basic`): `wp-` and ten characters of the password alphabet, and five groups of five.
 pub fn basic(header: Option<&str>) -> Option<(String, String)> {
     let header = header?;
-    if kotlin::utf16_len(header) > 300 || !starts_with_ignore_case(header, "Basic ") {
+    if utf16::utf16_len(header) > 300 || !starts_with_ignore_case(header, "Basic ") {
         return None;
     }
-    let encoded = kotlin::trim(&header[6..]);
+    let encoded = utf16::trim(&header[6..]);
     let bytes = java_base64(encoded)?;
     let decoded = String::from_utf8(bytes).ok()?;
     let (login, secret) = decoded.split_once(':')?;
-    let login = kotlin::trim(login).to_lowercase();
-    let secret = kotlin::trim(secret).to_lowercase();
+    let login = utf16::trim(login).to_lowercase();
+    let secret = utf16::trim(secret).to_lowercase();
     (is_login(&login) && is_secret(&secret)).then_some((login, secret))
 }
 

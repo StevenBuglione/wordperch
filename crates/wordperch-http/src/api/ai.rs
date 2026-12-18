@@ -19,7 +19,7 @@ use axum::response::{IntoResponse, Response};
 use rusqlite::OptionalExtension as _;
 use tokio::io::AsyncWriteExt as _;
 use wordperch_accounts::Error;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_intelligence::assistant::answers;
 use wordperch_intelligence::catalog::{self, Favorites};
 use wordperch_intelligence::openrouter;
@@ -594,10 +594,10 @@ async fn thread_answer(
                 .message
                 .context
                 .iter()
-                .find_map(|c| c.quote.as_deref().filter(|q| !kotlin::is_blank(q)));
+                .find_map(|c| c.quote.as_deref().filter(|q| !utf16::is_blank(q)));
             let input = super::ask::AskInput {
                 question: answers::explained(&text, quote),
-                previous: previous.map(|p| kotlin::take(&p, 300).into_owned()),
+                previous: previous.map(|p| utf16::take(&p, 300).into_owned()),
                 note_id: None,
                 choice,
                 operation_id: Some(question.operation.clone()),

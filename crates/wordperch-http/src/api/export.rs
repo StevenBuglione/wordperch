@@ -13,7 +13,7 @@ use axum::response::{IntoResponse as _, Response};
 use rusqlite::OptionalExtension as _;
 use serde_json::json;
 use wordperch_accounts::Error;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_reading::export::{self, Options};
 
 use super::Api;
@@ -84,7 +84,7 @@ pub(super) async fn download(api: &Arc<Api>, call: &mut Call) -> (Private, Resul
 }
 
 async fn export_file(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
-    let ticket = query(&call.parts.uri, "ticket").filter(|t| kotlin::utf16_len(t) == 43);
+    let ticket = query(&call.parts.uri, "ticket").filter(|t| utf16::utf16_len(t) == 43);
     let file = if let Some(ticket) = ticket {
         by_ticket(api, &ticket).await?
     } else {

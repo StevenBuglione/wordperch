@@ -180,7 +180,7 @@ impl Realtime {
             .and_then(|t| t.get("thread"))
             .and_then(Value::as_object)
             .and_then(|t| primitive(t.get("id")))
-            .filter(|id| (1..=128).contains(&wordperch_domain::kotlin::utf16_len(id)))
+            .filter(|id| (1..=128).contains(&wordperch_domain::utf16::utf16_len(id)))
             .ok_or_else(|| CodexFailure::new(CodexProblem::Failed, "App Server returned no thread"))?;
         *lock(&self.shared.thread) = Some(id.clone());
         let context = format!("The reader is reading {title}. The passage on their screen:\n\n{passage}");
@@ -216,7 +216,7 @@ impl Realtime {
     /// A typed question, as the reader's own turn.
     pub async fn text(&self, question: &str) {
         let Some(id) = self.thread() else { return };
-        let question = wordperch_domain::kotlin::take(question, MAX_TEXT);
+        let question = wordperch_domain::utf16::take(question, MAX_TEXT);
         let params = json!({"threadId": id, "text": question, "role": "user"});
         self.notice(&format!("{PREFIX}appendText"), params).await;
     }
@@ -292,7 +292,7 @@ impl Shared {
         let mut lines = Lines::bounded(stdout, 4 * MAX_LINE);
         loop {
             match lines.next().await {
-                Ok(Some(line)) if wordperch_domain::kotlin::utf16_len(&line) > MAX_LINE => {
+                Ok(Some(line)) if wordperch_domain::utf16::utf16_len(&line) > MAX_LINE => {
                     return self.fail(CodexFailure::new(
                         CodexProblem::Failed,
                         "App Server sent an oversized message",

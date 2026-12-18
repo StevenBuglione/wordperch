@@ -15,7 +15,7 @@ use axum::response::Response;
 use serde::Serialize;
 use wordperch_accounts::{Error, now, reader as accounts};
 use wordperch_domain::intelligence::xray::{PersonResult, people_matching};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_intelligence::assistant as intelligence;
 use wordperch_library::catalog::query::{self, Query, View, fts_query};
 use wordperch_library::catalog::{search, states};
@@ -63,8 +63,8 @@ impl Results {
 /// (a reader's too long one is `invalid_catalog_query`, a TV's `invalid_catalog_cursor`), then the search.
 pub(super) async fn search(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let token = early(token(api, parts, display).await)?;
-    let query = kotlin::trim(&param(&parts.uri, "query").unwrap_or_default()).to_owned();
-    if kotlin::utf16_len(&query) > MAX_QUERY {
+    let query = utf16::trim(&param(&parts.uri, "query").unwrap_or_default()).to_owned();
+    if utf16::utf16_len(&query) > MAX_QUERY {
         return Err(Stop::Reply(if display {
             failure(&Error::Failure("invalid_catalog_cursor"))
         } else {
@@ -146,7 +146,7 @@ fn catalog_results(
         })
         .collect();
     // Nothing matched: offer the nearest spelling among what this reader can see.
-    let suggestion = if books.is_empty() && series.is_empty() && authors.is_empty() && kotlin::utf16_len(&q) >= 3 {
+    let suggestion = if books.is_empty() && series.is_empty() && authors.is_empty() && utf16::utf16_len(&q) >= 3 {
         search::nearest_spelling(&q, &view.names(db)?)
     } else {
         None
@@ -174,7 +174,7 @@ async fn people_named(
     mut started: Vec<String>,
     view: &View,
 ) -> Result<Vec<PersonResult>, Stop> {
-    if kotlin::utf16_len(q) < 3 {
+    if utf16::utf16_len(q) < 3 {
         return Ok(Vec::new());
     }
     started.truncate(STARTED);

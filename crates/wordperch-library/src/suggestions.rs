@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::{java, kotlin};
+use wordperch_domain::{java, utf16};
 
 use crate::notes::{self, Absorbed, Note};
 
@@ -95,7 +95,7 @@ fn studied(body: &str) -> bool {
 /// trailing `-` and `_` dropped, and at least one letter. Lower-cased, in the order written, each once.
 pub fn tags(body: &str) -> Vec<String> {
     let units: Vec<u16> = body.encode_utf16().collect();
-    let word = |u: u16| kotlin::unit_is_letter_or_digit(u) || u == u16::from(b'_') || u == u16::from(b'-');
+    let word = |u: u16| utf16::unit_is_letter_or_digit(u) || u == u16::from(b'_') || u == u16::from(b'-');
     let mut found: Vec<String> = Vec::new();
     let mut i = 0;
     while i < units.len() {
@@ -110,8 +110,8 @@ pub fn tags(body: &str) -> Vec<String> {
                 end -= 1;
             }
             let tag = &units[i + 1..end];
-            if tag.iter().any(|&u| kotlin::unit_is_letter(u)) {
-                let tag = kotlin::from_units(tag).to_lowercase();
+            if tag.iter().any(|&u| utf16::unit_is_letter(u)) {
+                let tag = utf16::from_units(tag).to_lowercase();
                 if !found.contains(&tag) {
                     found.push(tag);
                 }
@@ -125,7 +125,7 @@ pub fn tags(body: &str) -> Vec<String> {
 }
 
 fn letter_or_number(c: char) -> bool {
-    kotlin::is_letter(c) || kotlin::is_number(c)
+    utf16::is_letter(c) || utf16::is_number(c)
 }
 
 /// `body` with each `#` tag (`#[\p{L}\p{N}_-]+`) replaced by a space.
@@ -248,15 +248,15 @@ fn merges(
                 let text = section.as_deref().unwrap_or_default();
                 let between = usize::try_from(a.end).ok().zip(usize::try_from(b.start).ok());
                 let touching = between.is_some_and(|(from, to)| {
-                    to <= text.len() && !text[from..to].iter().any(|&u| kotlin::unit_is_letter_or_digit(u))
+                    to <= text.len() && !text[from..to].iter().any(|&u| utf16::unit_is_letter_or_digit(u))
                 });
                 if !touching {
                     continue;
                 }
             }
-            if !kotlin::is_blank(&a.body)
-                && !kotlin::is_blank(&b.body)
-                && kotlin::utf16_len(&a.body) + kotlin::utf16_len(&b.body) > 7800
+            if !utf16::is_blank(&a.body)
+                && !utf16::is_blank(&b.body)
+                && utf16::utf16_len(&a.body) + utf16::utf16_len(&b.body) > 7800
             {
                 continue;
             }
@@ -375,17 +375,17 @@ fn tagging(principal: &str, all: &[(Note, String)], used: &HashSet<String>, out:
 fn merged(db: &Connection, a: &Note, b: &Note, edition: &str) -> rusqlite::Result<Note> {
     let (start, end) = (a.start.min(b.start), a.end.max(b.end));
     let passage = notes::section(db, edition, &a.href)?.and_then(|text| {
-        let units = kotlin::utf16_len(&text);
+        let units = utf16::utf16_len(&text);
         let (from, to) = (usize::try_from(start).ok()?, usize::try_from(end).ok()?);
         (to <= units)
-            .then(|| kotlin::substring(&text, from, to))
+            .then(|| utf16::substring(&text, from, to))
             .flatten()
-            .map(|p| kotlin::take(kotlin::trim(&p), 4000).into_owned())
+            .map(|p| utf16::take(utf16::trim(&p), 4000).into_owned())
     });
     let quote = passage.unwrap_or_else(|| format!("{} {}", a.quote, b.quote));
     let body = [&a.body, &b.body]
         .into_iter()
-        .filter(|b| !kotlin::is_blank(b))
+        .filter(|b| !utf16::is_blank(b))
         .map(String::as_str)
         .collect::<Vec<_>>()
         .join("\n\n");
@@ -400,10 +400,10 @@ fn merged(db: &Connection, a: &Note, b: &Note, edition: &str) -> rusqlite::Resul
 
 /// The note with `tag` added at the end of its words.
 fn tagged(note: &Note, tag: &str) -> Note {
-    let space = if kotlin::is_blank(&note.body) { "" } else { " " };
-    let body = format!("{}{space}#{tag}", note.body.trim_end_matches(kotlin::is_whitespace));
+    let space = if utf16::is_blank(&note.body) { "" } else { " " };
+    let body = format!("{}{space}#{tag}", note.body.trim_end_matches(utf16::is_whitespace));
     Note {
-        body: kotlin::trim(&body).to_owned(),
+        body: utf16::trim(&body).to_owned(),
         ..note.clone()
     }
 }

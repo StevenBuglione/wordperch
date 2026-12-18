@@ -12,7 +12,7 @@ use super::patterns::{
     subject_word, time_words, transfer, uncertain,
 };
 use super::{Challenge, StudyBlock, StudyDraft, StudyLine, StudyPage, StudyRecord, StudyRequest, StudySource};
-use crate::kotlin;
+use crate::utf16;
 
 /// `ReadingUi.compose`: the order a study page's blocks and questions are laid out in, given their kinds, or `None`
 /// when it refuses them.
@@ -169,7 +169,7 @@ fn quoted_detail(suggestion: &str, quote: &str) -> Option<String> {
     if direction().contains(&q) {
         return None;
     }
-    let trimmed = u(kotlin::trim(suggestion));
+    let trimmed = u(utf16::trim(suggestion));
     let words = split(super::patterns::spaces_run(), take(&trimmed, 148), 0);
     if words.len() == 1 {
         let term = trim_by(&words[0], quote_marks);
@@ -198,7 +198,7 @@ fn quoted_detail(suggestion: &str, quote: &str) -> Option<String> {
             if !(4..=100).contains(&needle.len())
                 || needle.len() >= end
                 || terms.len() < 2
-                || !terms.iter().any(|t| kotlin::utf16_len(t) >= 4 && t != "chapter")
+                || !terms.iter().any(|t| utf16::utf16_len(t) >= 4 && t != "chapter")
             {
                 continue;
             }
@@ -214,7 +214,7 @@ fn quoted_detail(suggestion: &str, quote: &str) -> Option<String> {
             };
             let edge = |at: Option<usize>| {
                 at.and_then(|a| q.get(a))
-                    .is_some_and(|&c| kotlin::unit_is_letter_or_digit(c))
+                    .is_some_and(|&c| utf16::unit_is_letter_or_digit(c))
             };
             if edge(i.checked_sub(1)) || edge(Some(i + needle.len())) {
                 continue;
@@ -263,7 +263,7 @@ pub fn build_study_page(
             .filter(|line| {
                 sources
                     .get(line.source)
-                    .is_none_or(|r| !supported_study_text(kotlin::trim(&line.point), &r.quote))
+                    .is_none_or(|r| !supported_study_text(utf16::trim(&line.point), &r.quote))
             })
             .count()
     } else {
@@ -287,16 +287,16 @@ fn approved_lines(request: &StudyRequest, sources: &[StudySource], items: &[Stud
         }
         let Some(r) = sources.get(line.source) else { continue };
         let ok = if quiz {
-            supported_study_text(kotlin::trim(&line.prompt), &r.quote)
+            supported_study_text(utf16::trim(&line.prompt), &r.quote)
         } else {
             let point = u(&line.point);
             let stripped = trim_end_by(trim(&point), |c| matches!(c, 0x2E | 0x21 | 0x3F));
-            !kotlin::is_blank(&line.point)
+            !utf16::is_blank(&line.point)
                 && super::super::text::trim_end(&point).last() != Some(&u16::from(b'?'))
                 && !contains_ignoring_case(&u(&r.quote), stripped)
-                && supported_study_text(kotlin::trim(&line.point), &r.quote)
+                && supported_study_text(utf16::trim(&line.point), &r.quote)
         };
-        let key = lower(&u(kotlin::trim(if quiz { &line.prompt } else { &line.point })));
+        let key = lower(&u(utf16::trim(if quiz { &line.prompt } else { &line.point })));
         if ok && !seen.contains(&key) {
             seen.push(key);
             candidates.push(line);
@@ -336,7 +336,7 @@ fn written_questions(sources: &[StudySource], lines: &[StudyLine]) -> Vec<Challe
     let mut out = Vec::new();
     for line in lines {
         let source = &sources[line.source];
-        let question = u(kotlin::trim(&line.prompt));
+        let question = u(utf16::trim(&line.prompt));
         if !(8..=190).contains(&question.len())
             || question.last() != Some(&u16::from(b'?'))
             || !supported_study_text(&string(&question), &source.quote)
@@ -344,7 +344,7 @@ fn written_questions(sources: &[StudySource], lines: &[StudyLine]) -> Vec<Challe
             continue;
         }
         let quote = u(&source.quote);
-        let answer = u(kotlin::trim(&line.answer));
+        let answer = u(utf16::trim(&line.answer));
         let support = trim_by(&answer, |c| matches!(c, 0x201C | 0x201D | 0x22 | 0x2E | 0x20));
         if support.len() < 2 {
             continue;
@@ -409,12 +409,7 @@ fn cards(
         } else {
             "Recap"
         };
-        cards.push(StudyBlock::new(
-            kind,
-            vec![item.source],
-            kotlin::trim(&item.point),
-            true,
-        ));
+        cards.push(StudyBlock::new(kind, vec![item.source], utf16::trim(&item.point), true));
     }
     if explain && cards.is_empty() {
         let detail = items
@@ -474,8 +469,7 @@ fn supporting(
         item.prompt.ends_with('?')
             && supported_study_text(&item.prompt, quote)
             && (!explain
-                || (!kotlin::is_blank(&item.answer)
-                    && contains_ignoring_case(&u(quote), &u(kotlin::trim(&item.answer)))))
+                || (!utf16::is_blank(&item.answer) && contains_ignoring_case(&u(quote), &u(utf16::trim(&item.answer)))))
     });
     if let Some(prompt) = prompt {
         cards.push(StudyBlock::new("Question", vec![prompt.source], &prompt.prompt, true));

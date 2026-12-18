@@ -59,7 +59,7 @@ impl Choice {
         let Some(picked) = picked.filter(|p| {
             route.chooses_model
                 && *p != route.model
-                && wordperch_domain::kotlin::utf16_len(p) <= 200
+                && wordperch_domain::utf16::utf16_len(p) <= 200
                 && route.accepts(reader, p)
         }) else {
             return self;

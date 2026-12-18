@@ -4,7 +4,7 @@
 use rusqlite::Connection;
 use serde::Serialize;
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_reading::evidence;
 use wordperch_study::notes;
 
@@ -31,7 +31,7 @@ pub struct NoteSearchHit {
 /// and digits, never a quote, so quoting it is all FTS5 needs.
 fn match_expression(query: &str) -> Option<String> {
     let mut tokens: Vec<String> = Vec::new();
-    for run in kotlin::trim(query).split(|c: char| !c.is_ascii_alphanumeric()) {
+    for run in utf16::trim(query).split(|c: char| !c.is_ascii_alphanumeric()) {
         let token = format!("\"{run}\"*");
         if run.len() >= 2 && !tokens.contains(&token) {
             tokens.push(token);

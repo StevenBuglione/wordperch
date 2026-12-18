@@ -180,7 +180,7 @@ async fn section(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Respo
     let token = early(token(api, parts, true).await)?;
     let wanted = early(
         href(parts)
-            .filter(|h| !wordperch_domain::kotlin::is_blank(h))
+            .filter(|h| !wordperch_domain::utf16::is_blank(h))
             .ok_or(Stop::Fail(Error::Failure("invalid_display_request"))),
     )?;
     let reader = super::catalog::reader(api, token, true).await?;

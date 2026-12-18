@@ -11,9 +11,9 @@ use std::collections::HashSet;
 use rusqlite::{Connection, OptionalExtension as _};
 use serde::Serialize;
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
 use wordperch_domain::reading::ConfirmedRange;
 use wordperch_domain::reading::reach::{ConfirmedReach, EvidenceSection};
+use wordperch_domain::utf16;
 use wordperch_library::catalog::title;
 use wordperch_library::inbox::SEEN;
 use wordperch_library::notes;
@@ -91,7 +91,7 @@ pub fn inbox(db: &Connection, principal: &str, now: i64, visible: &mut Visible<'
         )
         .optional()?
         .flatten()
-        .and_then(|v| kotlin::to_long(&v))
+        .and_then(|v| utf16::to_long(&v))
         .unwrap_or(0);
     let mut news = News {
         db,
@@ -268,7 +268,7 @@ fn answers(news: &mut News<'_, '_>) -> Result<()> {
             format!("admin-{id}"),
             "admin",
             title,
-            format!("\u{201c}{}\u{201d}", kotlin::take(&body, 120)),
+            format!("\u{201c}{}\u{201d}", utf16::take(&body, 120)),
             None,
             at,
         );
@@ -381,10 +381,10 @@ fn drafts(news: &mut News<'_, '_>) -> Result<()> {
         }
         let chapter = d.chapter.map_or_else(String::new, |c| format!("Chapter {c} of "));
         let place = format!("{chapter}{}", title(news.db, &d.book_id)?);
-        let body = if kotlin::is_blank(&d.body) {
+        let body = if utf16::is_blank(&d.body) {
             format!("A note at {place}, still to write.")
         } else {
-            format!("\u{201c}{}\u{201d}, at {place}.", kotlin::take(&d.body, 160))
+            format!("\u{201c}{}\u{201d}, at {place}.", utf16::take(&d.body, 160))
         };
         let from = d.from_device.as_deref().unwrap_or("another device");
         news.add(
@@ -425,7 +425,7 @@ pub fn chapters(db: &Connection, principal: &str, book: &str) -> Result<Option<(
         .prepare("SELECT href, text FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
         .query_map([&edition], |r| {
             let text: Option<String> = r.get(1)?;
-            Ok((r.get(0)?, text.map_or(0, |t| kotlin::utf16_len(&t))))
+            Ok((r.get(0)?, text.map_or(0, |t| utf16::utf16_len(&t))))
         })?
         .collect::<rusqlite::Result<_>>()?;
     let read = reach.place().and_then(|p| up_to(&sections, &p.href)).unwrap_or(0);

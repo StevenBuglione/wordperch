@@ -103,7 +103,7 @@ async fn principal(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
 
 /// The route's `id()`: at most 64 characters, or as missing as an automation that never existed.
 fn id(id: &str) -> Result<(), Stop> {
-    if wordperch_domain::kotlin::utf16_len(id) <= 64 {
+    if wordperch_domain::utf16::utf16_len(id) <= 64 {
         Ok(())
     } else {
         Err(Stop::Reply(failure_after_private(&Error::Failure(
@@ -199,7 +199,7 @@ async fn delete(api: &Arc<Api>, parts: &Parts, automation: String) -> Result<Res
         return Err(untrusted());
     }
     let reader = principal(api, parts).await?;
-    if wordperch_domain::kotlin::utf16_len(&automation) > 64 {
+    if wordperch_domain::utf16::utf16_len(&automation) > 64 {
         return Err(Stop::Fail(Error::Failure("automation_not_found")));
     }
     api.db(move |store| store.write(|tx| store::delete(tx, &reader, &automation)))

@@ -156,5 +156,5 @@ pub fn replace_runs(text: &str, matches: impl Fn(char) -> bool) -> String {
 
 /// `text.replace(Regex("[\\p{Z}\\s]+"), " ").trim()`: how EPUB metadata, note text and PDF text are tidied.
 pub fn collapse_whitespace(text: &str) -> String {
-    wordperch_domain::kotlin::trim(&replace_runs(text, is_regex_z_or_space)).to_owned()
+    wordperch_domain::utf16::trim(&replace_runs(text, is_regex_z_or_space)).to_owned()
 }

@@ -221,7 +221,7 @@ fn character_classes_are_unicode_13s() {
     every_code_point(
         "Char.isWhitespace",
         &ranges(&vectors["kotlinIsWhitespace"]),
-        char_test(wordperch_domain::kotlin::is_whitespace),
+        char_test(wordperch_domain::utf16::is_whitespace),
     );
     every_code_point("Char.isDigit", &ranges(&vectors["kotlinIsDigit"]), |cp| {
         cp <= 0xFFFF && is_digit_unit(cp as u16)

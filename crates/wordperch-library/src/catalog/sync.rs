@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_library_protocol::{BookListing, SeriesListing};
 
 use super::text::{self, FORMAT, WHOLE_SERIES};
@@ -118,12 +118,8 @@ fn contract(id: &str) -> Result<String> {
 
 /// A series' name as the catalogue keeps it.
 fn series_name(raw: &str) -> String {
-    let title = text::reader_title(kotlin::trim(raw));
-    if kotlin::is_blank(&title) {
-        raw.to_owned()
-    } else {
-        title
-    }
+    let title = text::reader_title(utf16::trim(raw));
+    if utf16::is_blank(&title) { raw.to_owned() } else { title }
 }
 
 /// Stores every listed series, with the reader's progress in each, and returns the ones whose books must be read
@@ -170,7 +166,7 @@ pub fn store_listed(
         let sort_source = row
             .sort_name
             .as_deref()
-            .filter(|s| !kotlin::is_blank(s))
+            .filter(|s| !utf16::is_blank(s))
             .unwrap_or(&name);
         let sort = text::sort_key(&text::reader_title(sort_source));
         upsert.execute(params![
@@ -274,7 +270,7 @@ fn writers(book: &BookListing) -> Result<Vec<(String, String)>> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     for person in &book.writers {
-        let Some(name) = person.name.as_deref().map(kotlin::trim).filter(|n| text::has_letter(n)) else {
+        let Some(name) = person.name.as_deref().map(utf16::trim).filter(|n| text::has_letter(n)) else {
             continue;
         };
         let id = contract(&person.id)?;
@@ -316,7 +312,7 @@ fn names_json(raw: &[String], limit: usize) -> String {
 
 /// `releaseDate?.take(4)?.toIntOrNull()?.takeIf { it in 2..9999 }`: Kotlin reads digits of any script.
 fn release_year(date: Option<&str>) -> Option<i64> {
-    let head = kotlin::take(date?, 4);
+    let head = utf16::take(date?, 4);
     let (negative, digits) = match head.strip_prefix(['+', '-']) {
         Some(rest) => (head.starts_with('-'), rest),
         None => (false, head.as_ref()),
@@ -351,7 +347,7 @@ fn digit(c: char) -> Option<i64> {
 }
 
 fn blank_to_none(value: Option<&str>) -> Option<&str> {
-    value.map(kotlin::trim).filter(|v| !kotlin::is_blank(v))
+    value.map(utf16::trim).filter(|v| !utf16::is_blank(v))
 }
 
 /// The work a new copy with ISBN-13 `isbn` belongs to: the only work in the catalogue with it, when this library

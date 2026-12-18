@@ -15,7 +15,7 @@ use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, now, reader as accounts, upstream};
 use wordperch_crypto::tokens::verifier;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_reading::display::{self, Attachment, Command, Reading, Share};
 use wordperch_reading::remote::{self, Report, is_uuid};
 
@@ -91,7 +91,7 @@ struct MoveBody {
 
 /// A section's name as the display routes take it: 1 to 1024 UTF-16 units.
 pub(super) fn href_fits(href: &str) -> bool {
-    (1..=1024).contains(&kotlin::utf16_len(href))
+    (1..=1024).contains(&utf16::utf16_len(href))
 }
 
 fn invalid() -> Stop {

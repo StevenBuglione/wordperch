@@ -12,7 +12,7 @@ use std::sync::LazyLock;
 
 use unicode_general_category::{GeneralCategory as G, get_general_category};
 use unicode_normalization::UnicodeNormalization as _;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 /// How sure a suggestion is, strongest first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -192,7 +192,7 @@ pub fn title_key(title: &str) -> String {
             gap = true;
         }
     }
-    let plain = kotlin::trim(&spaced);
+    let plain = utf16::trim(&spaced);
     let plain = ["the ", "a ", "an "]
         .iter()
         .find_map(|article| plain.strip_prefix(article))
@@ -229,7 +229,7 @@ pub fn family_names(writers: &[String]) -> HashSet<String> {
         .filter_map(|name| {
             let family = match name.split_once(',') {
                 Some((before, _)) => before,
-                None => kotlin::trim(name).rsplit(java_space).next().unwrap_or_default(),
+                None => utf16::trim(name).rsplit(java_space).next().unwrap_or_default(),
             };
             let key = title_key(family);
             let last = key.rsplit(' ').next().unwrap_or_default();

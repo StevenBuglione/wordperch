@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use wordperch_crypto::webpush::{self, VapidKey};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use crate::guard::{self, Policy};
 use crate::push::{Device, Message, collapse_spaces, endpoint_form};
@@ -24,10 +24,10 @@ impl Options {
     /// `PushOptions` as Kotlin's `Main.kt` reads `WORDPERCH_PUSH_*`: the relay must be https (or on this machine) and
     /// needs its secret; push services reach the owner at `WORDPERCH_PUSH_CONTACT`, else the https public origin.
     pub fn read(var: &impl Fn(&str) -> Option<String>, public_origin: &str) -> Result<Self, &'static str> {
-        let set = |name: &str| var(name).filter(|v| !kotlin::is_blank(v));
+        let set = |name: &str| var(name).filter(|v| !utf16::is_blank(v));
         let relay = match set("WORDPERCH_PUSH_RELAY") {
             Some(relay) => {
-                let trimmed = kotlin::trim(&relay);
+                let trimmed = utf16::trim(&relay);
                 let base = format!("{}/", trimmed.strip_suffix('/').unwrap_or(trimmed));
                 let uri = wordperch_accounts::identity::java_server_uri(&base)
                     .ok_or("WORDPERCH_PUSH_RELAY must be https.")?;
@@ -142,7 +142,7 @@ async fn web_push(
     let status = response.status().as_u16();
     let text = response.bytes().await.unwrap_or_default();
     // Push services explain a refusal in a line of text; kept short for the log, never shown to readers.
-    let why = kotlin::take(&collapse_spaces(&String::from_utf8_lossy(&text)), 160).into_owned();
+    let why = utf16::take(&collapse_spaces(&String::from_utf8_lossy(&text)), 160).into_owned();
     match status {
         200..=299 => (Outcome::Sent, None),
         404 | 410 => (

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::Serialize;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use crate::automations::{Outcome, Record, TEXT_EVENTS};
 use crate::guard::{self, Policy};
@@ -83,19 +83,19 @@ pub fn sample(kind: &str, now: i64) -> Result<Event, wordperch_accounts::Error> 
 
 /// `AutomationService.cap`: text longer than `limit` UTF-16 units is cut, trimmed and ends in an ellipsis.
 pub fn cap(text: &str, limit: usize) -> String {
-    if kotlin::utf16_len(text) <= limit {
+    if utf16::utf16_len(text) <= limit {
         return text.to_owned();
     }
-    let cut = kotlin::take(text, limit - 1);
-    format!("{}…", cut.trim_end_matches(kotlin::is_whitespace))
+    let cut = utf16::take(text, limit - 1);
+    format!("{}…", cut.trim_end_matches(utf16::is_whitespace))
 }
 
 /// An HTTP answer as an outcome: 2xx sent; 408, 425, 429 and 5xx tried again, honouring `Retry-After`; the rest
 /// refused (`Targets.kt` `answer`).
 pub fn answer(status: u16, retry_after: Option<&str>, who: &str) -> Outcome {
     let after = retry_after
-        .map(kotlin::trim)
-        .and_then(kotlin::to_long)
+        .map(utf16::trim)
+        .and_then(utf16::to_long)
         .filter(|s| *s >= 0);
     match status {
         200..=299 => Outcome::Delivered(Some(format!("{who} answered {status}."))),
@@ -147,7 +147,7 @@ pub async fn webhook(
     let checked = guard::check(uri.host, port, Policy::Webhook { allow_private })
         .await
         .ok_or(ADDRESS_REFUSED)?;
-    let target = kotlin::trim(&url).to_owned();
+    let target = utf16::trim(&url).to_owned();
     let Some(key) = secret() else {
         return Ok(Outcome::Retry("The webhook's secret can't be read yet.".into(), None));
     };
@@ -183,7 +183,7 @@ pub async fn readwise(event: &Event, token: impl FnOnce() -> Option<String>, bas
     let Some(highlight) = &event.highlight else {
         return Outcome::Skipped("Readwise takes highlights and notes only.".into());
     };
-    if kotlin::is_blank(&highlight.quote) {
+    if utf16::is_blank(&highlight.quote) {
         return Outcome::Skipped("There is no highlighted text to send.".into());
     }
     let Some(key) = token() else {
@@ -197,7 +197,7 @@ pub async fn readwise(event: &Event, token: impl FnOnce() -> Option<String>, bas
     }
     one.insert("source_type".into(), "wordperch".into());
     one.insert("category".into(), "books".into());
-    if !kotlin::is_blank(&highlight.note) {
+    if !utf16::is_blank(&highlight.note) {
         one.insert("note".into(), highlight.note.clone().into());
     }
     if let Some(chapter) = highlight.chapter {
@@ -262,7 +262,7 @@ pub fn chosen_notes(record: &Record, notes: Vec<Note>) -> Vec<Note> {
     notes
         .into_iter()
         .filter(|n| {
-            if kotlin::is_blank(&n.body) {
+            if utf16::is_blank(&n.body) {
                 takes("highlight.created")
             } else {
                 takes("note.created")
@@ -303,8 +303,8 @@ fn file(folder: &Path, book: &str, title: &str) -> PathBuf {
         })
         .collect();
     let collapsed = crate::push::collapse_spaces(&spaced);
-    let name = kotlin::take(kotlin::trim(&collapsed).trim_matches('.'), 100).into_owned();
-    let name = if kotlin::is_blank(&name) {
+    let name = utf16::take(utf16::trim(&collapsed).trim_matches('.'), 100).into_owned();
+    let name = if utf16::is_blank(&name) {
         "Untitled".to_owned()
     } else {
         name
@@ -312,7 +312,7 @@ fn file(folder: &Path, book: &str, title: &str) -> PathBuf {
     let plain = folder.join(format!("{name}.md"));
     let owner = |path: &Path| -> Option<String> {
         let text = String::from_utf8(std::fs::read(path).ok()?).ok()?;
-        kotlin::lines(&text)
+        utf16::lines(&text)
             .into_iter()
             .take(12)
             .find_map(|l| l.strip_prefix("wordperch-book: ").map(str::to_owned))
@@ -320,7 +320,7 @@ fn file(folder: &Path, book: &str, title: &str) -> PathBuf {
     if !plain.exists() || owner(&plain).as_deref() == Some(yaml(book).as_str()) {
         return plain;
     }
-    let short: String = kotlin::take(book, 8)
+    let short: String = utf16::take(book, 8)
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
         .collect();
@@ -363,11 +363,11 @@ pub fn markdown(event: &Event, notes: &[Note], finished: Option<i64>, updated: i
             }
         }
         out.push('\n');
-        for line in kotlin::lines(&cap(kotlin::trim(&note.quote), QUOTE_CHARS)) {
+        for line in utf16::lines(&cap(utf16::trim(&note.quote), QUOTE_CHARS)) {
             let _ = writeln!(out, "> {line}");
         }
-        if !kotlin::is_blank(&note.body) {
-            let _ = writeln!(out, "\n{}", cap(kotlin::trim(&note.body), NOTE_CHARS));
+        if !utf16::is_blank(&note.body) {
+            let _ = writeln!(out, "\n{}", cap(utf16::trim(&note.body), NOTE_CHARS));
         }
     }
     out

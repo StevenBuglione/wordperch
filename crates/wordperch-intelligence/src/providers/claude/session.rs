@@ -278,11 +278,11 @@ async fn addresses(stdout: tokio::io::DuplexStream, found: oneshot::Sender<Strin
     let mut lines = Lines::new(stdout);
     let mut total = 0;
     while let Ok(Some(line)) = lines.next().await {
-        total += wordperch_domain::kotlin::utf16_len(&line);
+        total += wordperch_domain::utf16::utf16_len(&line);
         if total > LIMIT {
             break;
         }
-        let trimmed = wordperch_domain::kotlin::trim(&line);
+        let trimmed = wordperch_domain::utf16::trim(&line);
         let candidate = trimmed.rsplit(' ').next().unwrap_or(trimmed);
         if found.is_some() && valid_authorize_url(candidate) {
             if let Some(found) = found.take() {
@@ -298,7 +298,7 @@ async fn errors(stderr: tokio::io::DuplexStream, transcript: Arc<Transcript>) {
     let mut lines = Lines::new(stderr);
     let mut total = 0;
     while let Ok(Some(line)) = lines.next().await {
-        total += wordperch_domain::kotlin::utf16_len(&line);
+        total += wordperch_domain::utf16::utf16_len(&line);
         if total <= LIMIT {
             transcript.add(&line);
         }

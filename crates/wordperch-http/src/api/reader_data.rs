@@ -23,7 +23,7 @@ use axum::http::request::Parts;
 use axum::http::{Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use wordperch_accounts::Error;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_reading::forget;
 use wordperch_reading::restore::{self, Here, Incoming, Unpacked};
 
@@ -140,7 +140,7 @@ async fn import(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
         .headers
         .get(header::CONTENT_LENGTH)
         .and_then(|v| v.to_str().ok())
-        .and_then(kotlin::to_long);
+        .and_then(utf16::to_long);
     if length.is_some_and(|n| n > 32 << 20) {
         drain(std::mem::take(&mut call.body), DRAIN).await;
         return Err(invalid());

@@ -15,8 +15,8 @@ use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::Error;
-use wordperch_domain::kotlin;
 use wordperch_domain::reading::checkpoint::{self as rules, Checkpoint as Place, CheckpointRequest};
+use wordperch_domain::utf16;
 use wordperch_reading::{evidence, position};
 
 use super::Api;
@@ -551,7 +551,7 @@ struct Range {
 async fn ranges(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     early(library(api).await)?;
     let href = href(parts)
-        .filter(|h| (1..=1024).contains(&kotlin::utf16_len(h)))
+        .filter(|h| (1..=1024).contains(&utf16::utf16_len(h)))
         .ok_or(Stop::Fail(Error::Failure("invalid_anchor")));
     let href = early(href)?;
     let reader = signed_in(api, parts, false, true).await?;

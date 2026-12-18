@@ -9,7 +9,7 @@
 use rusqlite::Connection;
 use serde_json::{Map, Value};
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_library::notes;
 
 use crate::providers::accounts::CODEX_NOT_FOR_YOU;
@@ -86,7 +86,7 @@ pub fn opening(frame: Option<&str>) -> Opening {
     if string(&open, "type").as_deref() != Some("open") {
         return Opening::Denied("invalid_question", first);
     }
-    let Some(book) = string(&open, "bookId").filter(|b| (1..=128).contains(&kotlin::utf16_len(b))) else {
+    let Some(book) = string(&open, "bookId").filter(|b| (1..=128).contains(&utf16::utf16_len(b))) else {
         return Opening::Denied("invalid_question", "No book");
     };
     let offset = match open.get("offset") {
@@ -126,7 +126,7 @@ fn int_or_null(content: &str) -> Option<i32> {
 
 /// `voicePassage`'s first check, before the book is opened.
 pub fn place_valid(href: &str, offset: i32) -> bool {
-    (1..=MAX_HREF).contains(&kotlin::utf16_len(href)) && (0..=MAX_OFFSET).contains(&offset)
+    (1..=MAX_HREF).contains(&utf16::utf16_len(href)) && (0..=MAX_OFFSET).contains(&offset)
 }
 
 /// The passage Talk is about (`voicePassage` once the book opened): the passage at `href` and `offset` with up to two

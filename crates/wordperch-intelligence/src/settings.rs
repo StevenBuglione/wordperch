@@ -7,7 +7,7 @@
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::Result;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 const SIGN_IN_COVERS: &str = "sign_in_covers";
 const NAME: &str = "server_name";
@@ -135,7 +135,7 @@ pub fn reader_open_code(db: &Connection) -> Result<ReaderOpenCode> {
 }
 
 fn offline_cache_gb(db: &Connection) -> Result<i64> {
-    let chosen = value(db, OFFLINE_CACHE)?.and_then(|v| kotlin::to_long(&v));
+    let chosen = value(db, OFFLINE_CACHE)?.and_then(|v| utf16::to_long(&v));
     Ok(chosen
         .filter(|gb| OFFLINE_CACHE_CHOICES.contains(gb))
         .unwrap_or(DEFAULT_OFFLINE_CACHE_GB))
@@ -210,8 +210,8 @@ pub fn clean_name(raw: &str) -> Option<String> {
             space = false;
         }
     }
-    let name = kotlin::trim(&tidied);
-    (!name.is_empty() && kotlin::utf16_len(name) <= 60 && !name.chars().any(kotlin::is_iso_control))
+    let name = utf16::trim(&tidied);
+    (!name.is_empty() && utf16::utf16_len(name) <= 60 && !name.chars().any(utf16::is_iso_control))
         .then(|| name.to_owned())
 }
 
@@ -222,7 +222,7 @@ pub fn open_code_after(db: &Connection, change: &Change) -> Result<Option<Reader
     };
     let now = reader_open_code(db)?;
     let free_model = match &asked.free_model {
-        Some(model) => match kotlin::trim(model) {
+        Some(model) => match utf16::trim(model) {
             "" => DEFAULT_FREE_MODEL.to_owned(),
             trimmed => trimmed.to_owned(),
         },
@@ -313,7 +313,7 @@ impl Providers {
         let raw = var("WORDPERCH_AI_PROVIDERS").unwrap_or_default();
         let named: Vec<String> = raw
             .split(',')
-            .map(|n| kotlin::trim(n).to_lowercase())
+            .map(|n| utf16::trim(n).to_lowercase())
             .filter(|n| !n.is_empty())
             .collect();
         let listed = |id: &str| named.iter().any(|n| n == id);
@@ -366,7 +366,7 @@ impl AiOptions {
 
 /// `openRouterRoute`'s model, or `None` when the route can't run (Kotlin then leaves OpenRouter off).
 fn route_model(var: &impl Fn(&str) -> Option<String>) -> Option<String> {
-    let need = |name: &str| var(name).map(|v| kotlin::trim(&v).to_owned()).filter(|v| !v.is_empty());
+    let need = |name: &str| var(name).map(|v| utf16::trim(&v).to_owned()).filter(|v| !v.is_empty());
     let model = need("WORDPERCH_OPENROUTER_MODEL")?;
     let endpoint = need("WORDPERCH_OPENROUTER_ENDPOINT")?;
     let ceiling = need("WORDPERCH_OPENROUTER_CEILING_USD")?;

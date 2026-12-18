@@ -17,7 +17,7 @@ use axum::http::{StatusCode, header};
 use axum::response::Response;
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, household};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_kavita::Kavita;
 use wordperch_library::source::{self, Reviewed};
 
@@ -106,8 +106,8 @@ fn upstream(failure: wordperch_kavita::Failure) -> Stop {
 
 /// The origin's length and the key's shape, checked before setup starts (422 `invalid_library_configuration`).
 fn checked(input: &Configuration) -> Result<String, Stop> {
-    let key = kotlin::trim(&input.auth_key);
-    if kotlin::utf16_len(&input.origin) > 768 || !wordperch_kavita::is_key(key) {
+    let key = utf16::trim(&input.auth_key);
+    if utf16::utf16_len(&input.origin) > 768 || !wordperch_kavita::is_key(key) {
         return Err(refuse(
             StatusCode::UNPROCESSABLE_ENTITY,
             "invalid_library_configuration",
@@ -254,7 +254,7 @@ fn uuid_shaped(id: &str) -> bool {
 async fn activate(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     let token = source_owner(api, &call.parts).await?;
     let input: Replacement = call.json(2_048, "invalid_library_configuration").await?;
-    let key = kotlin::trim(&input.auth_key).to_owned();
+    let key = utf16::trim(&input.auth_key).to_owned();
     if !uuid_shaped(&input.review_id) || !wordperch_kavita::is_key(&key) {
         return Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, "invalid_source_review"));
     }

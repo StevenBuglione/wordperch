@@ -6,8 +6,8 @@ use std::sync::Arc;
 use rusqlite::OptionalExtension as _;
 use serde::Serialize;
 use wordperch_accounts::Error;
-use wordperch_domain::kotlin;
 use wordperch_domain::reading::kavita::ProgressLocator;
+use wordperch_domain::utf16;
 use wordperch_kavita::Failure;
 use wordperch_library::catalog::query;
 use wordperch_library::catalog::text::WHOLE_SERIES;
@@ -137,7 +137,7 @@ pub(super) async fn open(api: &Arc<Api>, reader: &Reader, id: &str) -> Result<Bo
                     .flatten()
                     .and_then(|f| creator(&f));
                 let revision = position::checkpoint(db, &reader.grant.id, edition)?.map_or(0, |c| c.revision);
-                let length = i32::try_from(kotlin::utf16_len(&text)).unwrap_or(i32::MAX);
+                let length = i32::try_from(utf16::utf16_len(&text)).unwrap_or(i32::MAX);
                 Ok(BookOpen {
                     edition_id: copy.edition_id.clone(),
                     title: copy.title.clone(),

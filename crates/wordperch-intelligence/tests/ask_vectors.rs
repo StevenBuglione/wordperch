@@ -137,7 +137,7 @@ fn check_question(scope: &Scope, v: &Value, at: &str) {
     assert_eq!(json!(ask_terms(q)), v["terms"], "{}", what("terms"));
     let position = scope
         .up_to
-        .and_then(|u| ask_position(wordperch_domain::kotlin::trim(q), u));
+        .and_then(|u| ask_position(wordperch_domain::utf16::trim(q), u));
     let position = position.map_or(
         Value::Null,
         |p| json!({"chapters": p.chapters, "ahead": p.ahead, "label": p.label()}),

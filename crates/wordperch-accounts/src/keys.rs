@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde::{Deserialize, Serialize};
 use wordperch_crypto::tokens::{API_KEY_PREFIX, prefixed_secret, verifier};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use crate::{Error, Result};
 
@@ -87,8 +87,8 @@ fn invalid() -> Error {
 
 /// Creates a key for the reader `principal`, or the owner's when it is `None`.
 pub fn create(db: &Transaction<'_>, principal: Option<&str>, input: &Input, now: i64) -> Result<Created> {
-    let name = kotlin::trim(&input.label);
-    if name.is_empty() || kotlin::utf16_len(name) > 60 || name.chars().any(kotlin::is_iso_control) {
+    let name = utf16::trim(&input.label);
+    if name.is_empty() || utf16::utf16_len(name) > 60 || name.chars().any(utf16::is_iso_control) {
         return Err(invalid());
     }
     let allowed: &[&str] = if principal.is_none() {
@@ -104,7 +104,7 @@ pub fn create(db: &Transaction<'_>, principal: Option<&str>, input: &Input, now:
     }
     let libraries = input.libraries.as_ref().map(|list| {
         let mut seen = Vec::<String>::new();
-        for id in list.iter().map(|id| kotlin::trim(id)) {
+        for id in list.iter().map(|id| utf16::trim(id)) {
             if !seen.iter().any(|s| s == id) {
                 seen.push(id.to_owned());
             }
@@ -117,7 +117,7 @@ pub fn create(db: &Transaction<'_>, principal: Option<&str>, input: &Input, now:
             || list.len() > MAX_LIBRARIES
             || list
                 .iter()
-                .any(|id| id.is_empty() || kotlin::utf16_len(id) > 200 || id.chars().any(kotlin::is_iso_control)))
+                .any(|id| id.is_empty() || utf16::utf16_len(id) > 200 || id.chars().any(utf16::is_iso_control)))
     {
         return Err(invalid());
     }
@@ -255,8 +255,8 @@ pub fn token_shaped(token: &str) -> bool {
 /// trimmed as Kotlin trims), or `None` when it isn't a script key in form.
 pub fn bearer(header: &str) -> Option<&str> {
     let scheme = header.get(..7).filter(|s| s.eq_ignore_ascii_case("bearer "))?;
-    let token = kotlin::trim(&header[scheme.len()..]);
-    (kotlin::utf16_len(header) <= 200 && token_shaped(token)).then_some(token)
+    let token = utf16::trim(&header[scheme.len()..]);
+    (utf16::utf16_len(header) <= 200 && token_shaped(token)).then_some(token)
 }
 
 /// `ApiRoutes`: every route a key may call, by method and path below the base path (`{…}` is one segment), with the
@@ -422,8 +422,8 @@ pub fn log_use(db: &Connection, access: &Access, method: &str, path: &str, statu
         params![
             access.id,
             access.principal,
-            kotlin::take(method, 10),
-            kotlin::take(path, 300),
+            utf16::take(method, 10),
+            utf16::take(path, 300),
             status,
             now
         ],

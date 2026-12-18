@@ -4,7 +4,7 @@
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_library::catalog::title;
 use wordperch_library::inbox::{Post, post};
 
@@ -96,9 +96,9 @@ pub fn mark(db: &Connection, id: &str, state: &str, now: i64) -> Result<()> {
 /// The owner answers what a reader sent. The answer goes to that reader's Inbox, and when it talks about a book up
 /// to chapter `up_to`, it waits there until they reach that chapter.
 pub fn reply(db: &Connection, id: &str, reply: &str, up_to: Option<i32>, now: i64) -> Result<()> {
-    let text = kotlin::trim(reply);
+    let text = utf16::trim(reply);
     if text.is_empty()
-        || kotlin::utf16_len(text) > 4000
+        || utf16::utf16_len(text) > 4000
         || text.contains('\0')
         || up_to.is_some_and(|n| !(1..=999).contains(&n))
     {
@@ -159,16 +159,16 @@ pub struct Input {
 /// the name they have now.
 pub fn send(db: &Connection, principal: &str, reader: &str, input: &Input, now: i64) -> Result<Item> {
     let invalid = !["idea", "problem", "book"].contains(&input.kind.as_str())
-        || kotlin::is_blank(&input.body)
-        || kotlin::utf16_len(&input.body) > 4000
-        || input.diagnostics.as_deref().map_or(0, kotlin::utf16_len) > 8000
-        || (input.kind == "book" && input.book_id.as_deref().is_none_or(kotlin::is_blank))
+        || utf16::is_blank(&input.body)
+        || utf16::utf16_len(&input.body) > 4000
+        || input.diagnostics.as_deref().map_or(0, utf16::utf16_len) > 8000
+        || (input.kind == "book" && input.book_id.as_deref().is_none_or(utf16::is_blank))
         || input.body.contains('\0');
     if invalid {
         return Err(Error::Failure("invalid_feedback"));
     }
     let id = wordperch_accounts::uuid()?;
-    let body = kotlin::trim(&input.body);
+    let body = utf16::trim(&input.body);
     db.execute(
         "INSERT INTO reader_feedback(id, principal_id, reader_name, kind, book_id, body, diagnostics, created_at) VALUES(?,?,?,?,?,?,?,?)",
         params![id, principal, reader, input.kind, input.book_id, body, input.diagnostics, now],

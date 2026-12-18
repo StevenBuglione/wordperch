@@ -7,7 +7,7 @@ use axum::http::{StatusCode, header};
 use axum::response::Response;
 use serde::Deserialize;
 use wordperch_accounts::owner::{self, Claim};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use super::Api;
 use super::support::{Cookie, body, cookie_first, error, failure, private_json, text};
@@ -50,11 +50,11 @@ pub(super) async fn claim(api: &Arc<Api>, request: Request) -> Response {
         Ok(Err(_)) => return error(StatusCode::BAD_REQUEST, "invalid_claim_request"),
         Err(reply) => return reply,
     };
-    let name = kotlin::trim(&parsed.name).to_owned();
-    let length = kotlin::utf16_len(&name);
+    let name = utf16::trim(&parsed.name).to_owned();
+    let length = utf16::utf16_len(&name);
     if !wordperch_accounts::token_shaped(&parsed.code)
         || !(1..=80).contains(&length)
-        || name.chars().any(kotlin::is_iso_control)
+        || name.chars().any(utf16::is_iso_control)
     {
         return error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_claim_request");
     }

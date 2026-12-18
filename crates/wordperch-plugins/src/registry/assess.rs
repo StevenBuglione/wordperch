@@ -4,7 +4,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use super::wire::{ApiRange, RegistryEntry};
 use super::{API, Installed, ListingFields, Origin};
@@ -54,7 +54,7 @@ pub(super) fn assess(
         permissions: &entry.permissions,
     });
     if !fields.is_empty()
-        || kotlin::is_blank(&entry.publisher)
+        || utf16::is_blank(&entry.publisher)
         || !is_sha256(&entry.package.sha256)
         || entry.package.size <= 0
     {

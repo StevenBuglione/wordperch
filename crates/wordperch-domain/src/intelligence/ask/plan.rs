@@ -146,7 +146,7 @@ const REQUEST_WORDS: &[&str] = &["happens", "happening", "quiz", "test", "past",
 /// `planReading`: what the question asks for and where to read for it; `None` before the reader has started.
 pub fn plan_reading(scope: &Scope, question: &str) -> Option<Plan> {
     let up_to = scope.up_to?;
-    let q = crate::kotlin::trim(question);
+    let q = crate::utf16::trim(question);
     let position = ask_position(q, up_to);
     let subject = ask_subjects(q).into_iter().next();
     let ahead = position.as_ref().and_then(|p| p.ahead);
@@ -208,7 +208,7 @@ pub fn plan_passages(scope: &Scope, plan: &Plan, question: &str, limit: usize) -
 /// `whyPassages`: the passages that give a reason, in the chapters that name the subject.
 fn why_passages(scope: &Scope, plan: &Plan, question: &str, limit: usize, within: Option<&[i32]>) -> Vec<usize> {
     let words: Vec<&str> = plan.subject.as_deref().map_or_else(Vec::new, |s| {
-        s.split(' ').filter(|w| crate::kotlin::utf16_len(w) >= 3).collect()
+        s.split(' ').filter(|w| crate::utf16::utf16_len(w) >= 3).collect()
     });
     let names: Vec<Regex> = words.iter().map(|w| whole_word(w, false)).collect();
     let same = |a: &str, b: &str| {

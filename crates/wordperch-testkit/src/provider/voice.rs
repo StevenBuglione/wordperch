@@ -15,7 +15,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use regex::Regex;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use super::declaration::{CONVERSATION, action_tasks};
 use super::modality::{A, Invalid, Kind, ModalityProvider, ReaderChoice, Receipt, Subject, Supported, Unsupported};
@@ -358,7 +358,7 @@ pub async fn a_finished_turn_is_heard_whole_then_answered_in_words_and_sound(
     let whole: Vec<_> = turn.iter().filter(|(_, _, finished)| *finished).collect();
     assert_eq!(whole.len(), 1, "one whole line");
     let (line, name, _) = whole[0];
-    assert_eq!(WORDS, kotlin::trim(line), "the final piece carries the whole line");
+    assert_eq!(WORDS, utf16::trim(line), "the final piece carries the whole line");
     assert!(turn.iter().all(|(_, t, _)| t == name), "a turn's pieces share its name");
     let at_whole = events
         .iter()
@@ -368,7 +368,7 @@ pub async fn a_finished_turn_is_heard_whole_then_answered_in_words_and_sound(
         "heard before answered"
     );
     let answers: Vec<_> = events.iter().filter(|e| e.answered()).collect();
-    assert!(matches!(answers.as_slice(), [VoiceEvent::Answer { text, .. }] if !kotlin::is_blank(text)));
+    assert!(matches!(answers.as_slice(), [VoiceEvent::Answer { text, .. }] if !utf16::is_blank(text)));
     let audio: Vec<_> = events
         .iter()
         .filter_map(|e| {

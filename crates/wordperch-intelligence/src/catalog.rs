@@ -7,7 +7,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use serde_json::Value;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use crate::preferences::Preferences;
 use crate::tasks::model::ModelChoice;
@@ -188,7 +188,7 @@ fn hint(status: &str) -> Option<String> {
 }
 
 fn monogram(service: &str) -> String {
-    kotlin::take(service, 1).to_uppercase()
+    utf16::take(service, 1).to_uppercase()
 }
 
 /// `account`: an account with the one model Settings chose for it.
@@ -470,7 +470,7 @@ pub fn parse(body: &str) -> Result<Vec<Model>, ()> {
     models.sort_by(|a, b| {
         (!a.free)
             .cmp(&!b.free)
-            .then_with(|| kotlin::compare(&a.label.to_lowercase(), &b.label.to_lowercase()))
+            .then_with(|| utf16::compare(&a.label.to_lowercase(), &b.label.to_lowercase()))
     });
     Ok(models)
 }
@@ -493,10 +493,10 @@ fn contents(value: Option<&Value>) -> Vec<String> {
 }
 
 fn valid_id(id: &str) -> bool {
-    (3..=200).contains(&kotlin::utf16_len(id))
+    (3..=200).contains(&utf16::utf16_len(id))
         && id
             .encode_utf16()
-            .all(|u| kotlin::unit_is_letter_or_digit(u) || "/:._-".encode_utf16().any(|c| c == u))
+            .all(|u| utf16::unit_is_letter_or_digit(u) || "/:._-".encode_utf16().any(|c| c == u))
 }
 
 fn model(o: &serde_json::Map<String, Value>) -> Option<Model> {
@@ -520,9 +520,9 @@ fn model(o: &serde_json::Map<String, Value>) -> Option<Model> {
         _ => None,
     };
     let name = content(o.get("name")).unwrap_or_else(|| id.clone());
-    let name = kotlin::take(kotlin::trim(name.strip_suffix("(free)").unwrap_or(&name)), 80).into_owned();
+    let name = utf16::take(utf16::trim(name.strip_suffix("(free)").unwrap_or(&name)), 80).into_owned();
     let context = content(o.get("context_length"))
-        .and_then(|c| kotlin::to_long(&c))
+        .and_then(|c| utf16::to_long(&c))
         .and_then(|c| i32::try_from(c).ok())
         .filter(|c| *c > 0);
     let has = |list: &[String], what: &str| list.iter().any(|p| p == what);
@@ -568,7 +568,7 @@ fn unlink(text: &str) -> String {
 /// `firstSentence`: the description's first sentence, plain, at most 140 characters.
 fn first_sentence(text: &str) -> Option<String> {
     let plain = unlink(text).replace("**", "").replace('\n', " ");
-    let plain = kotlin::trim(&plain);
+    let plain = utf16::trim(&plain);
     if plain.is_empty() {
         return None;
     }
@@ -582,14 +582,11 @@ fn first_sentence(text: &str) -> Option<String> {
         }
         previous = Some(c);
     }
-    let sentence = kotlin::trim(&plain[..end]);
-    Some(if kotlin::utf16_len(sentence) <= 140 {
+    let sentence = utf16::trim(&plain[..end]);
+    Some(if utf16::utf16_len(sentence) <= 140 {
         sentence.to_owned()
     } else {
-        format!(
-            "{}…",
-            kotlin::take(sentence, 139).trim_end_matches(kotlin::is_whitespace)
-        )
+        format!("{}…", utf16::take(sentence, 139).trim_end_matches(utf16::is_whitespace))
     })
 }
 

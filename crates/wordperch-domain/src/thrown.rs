@@ -51,7 +51,7 @@ pub fn json_start(input: &str, start: Start) -> Option<String> {
     let had = if at + 1 == units.len() {
         "EOF".to_owned()
     } else {
-        crate::kotlin::from_units(&units[at..=at])
+        crate::utf16::from_units(&units[at..=at])
     };
     let message = format!(
         "Unexpected JSON token at offset {at}: Expected {}, but had '{had}' instead at path: $",
@@ -79,15 +79,15 @@ fn with_input(message: &str, units: &[u16], offset: Option<usize>) -> String {
 fn minify(units: &[u16], offset: Option<usize>) -> String {
     let length = units.len();
     if length < 200 {
-        return crate::kotlin::from_units(units);
+        return crate::utf16::from_units(units);
     }
     let Some(offset) = offset else {
-        return format!(".....{}", crate::kotlin::from_units(&units[length - 60..]));
+        return format!(".....{}", crate::utf16::from_units(&units[length - 60..]));
     };
     let (start, end) = (offset.saturating_sub(30), (offset + 30).min(length));
     let prefix = if offset > 30 { "....." } else { "" };
     let suffix = if offset + 30 < length { "....." } else { "" };
-    format!("{prefix}{}{suffix}", crate::kotlin::from_units(&units[start..end]))
+    format!("{prefix}{}{suffix}", crate::utf16::from_units(&units[start..end]))
 }
 
 /// `StringIndexOutOfBoundsException` from `String.substring(begin, end)` on a string of `length` UTF-16 units.

@@ -9,10 +9,10 @@ use serde_json::{Map, Value};
 use wordperch_accounts::{Error, Result};
 use wordperch_content::java::chars::compare_to_ignore_case;
 use wordperch_domain::intelligence::turns;
-use wordperch_domain::kotlin;
 use wordperch_domain::reading::anchor::valid_offsets;
 use wordperch_domain::reading::units;
 use wordperch_domain::thrown::{self, Start};
+use wordperch_domain::utf16;
 use wordperch_reading::evidence;
 
 use super::decode;
@@ -165,12 +165,12 @@ struct Turn<'a> {
 
 /// `executeAssistantTurn`.
 pub fn run_turn(db: &Connection, principal: &str, request: &TurnRequest, now: i64) -> Result<TurnResponse> {
-    let query = kotlin::trim(&request.query);
-    if query.is_empty() || kotlin::utf16_len(query) > 1000 || query.chars().any(kotlin::is_iso_control) {
+    let query = utf16::trim(&request.query);
+    if query.is_empty() || utf16::utf16_len(query) > 1000 || query.chars().any(utf16::is_iso_control) {
         return Err(Error::Failure("invalid_assistant_turn"));
     }
-    let name = kotlin::trim(&request.assistant_name);
-    let name = if (1..=40).contains(&kotlin::utf16_len(name)) && !name.chars().any(kotlin::is_iso_control) {
+    let name = utf16::trim(&request.assistant_name);
+    let name = if (1..=40).contains(&utf16::utf16_len(name)) && !name.chars().any(utf16::is_iso_control) {
         name
     } else {
         "Jeff"
@@ -432,7 +432,7 @@ fn citations(
                 i32::try_from(stop).unwrap_or(i32::MAX),
             );
             if stop > start && valid_offsets(&text, from, to) {
-                let quote = kotlin::from_units(&text[start..stop]);
+                let quote = utf16::from_units(&text[start..stop]);
                 found.push(Citation {
                     edition_id: edition.to_owned(),
                     href,
@@ -454,7 +454,7 @@ fn sentence(permitted: &[u16], terms: &[String]) -> Result<Option<(usize, usize)
     let Some(byte) = terms.iter().find_map(|t| lowered.find(t.as_str())) else {
         return Ok(None);
     };
-    let at = kotlin::utf16_len(&lowered[..byte]);
+    let at = utf16::utf16_len(&lowered[..byte]);
     let dot = u16::from(b'.');
     let last = permitted.len().checked_sub(1);
     let start = last
@@ -465,7 +465,7 @@ fn sentence(permitted: &[u16], terms: &[String]) -> Result<Option<(usize, usize)
         let unit = *permitted
             .get(from)
             .ok_or_else(|| Error::Unhandled(thrown::char_at(from, permitted)))?;
-        if !char::from_u32(u32::from(unit)).is_some_and(kotlin::is_whitespace) {
+        if !char::from_u32(u32::from(unit)).is_some_and(utf16::is_whitespace) {
             break;
         }
         from += 1;

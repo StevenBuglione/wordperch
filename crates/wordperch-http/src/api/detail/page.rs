@@ -9,8 +9,8 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
 use wordperch_accounts::{Error, now};
-use wordperch_domain::kotlin;
 use wordperch_domain::reading::kavita::{kavita_place, kavita_time};
+use wordperch_domain::utf16;
 use wordperch_library::catalog::query::{Book, Query};
 use wordperch_library::catalog::states::{self, Summary};
 use wordperch_library::catalog::text;
@@ -221,8 +221,8 @@ fn about_of_series(meta: &wordperch_library_protocol::SeriesMetadata) -> Option<
     let summary = meta
         .summary
         .as_deref()
-        .map(|s| kotlin::take(&text::plain_text(s), 1200).into_owned())
-        .filter(|s| !kotlin::is_blank(s));
+        .map(|s| utf16::take(&text::plain_text(s), 1200).into_owned())
+        .filter(|s| !utf16::is_blank(s));
     let mut seen = HashSet::new();
     let genres: Vec<String> = meta
         .genres
@@ -234,7 +234,7 @@ fn about_of_series(meta: &wordperch_library_protocol::SeriesMetadata) -> Option<
     let writers: Vec<String> = meta
         .writers
         .iter()
-        .map(|w| kotlin::trim(w))
+        .map(|w| utf16::trim(w))
         .filter(|w| !w.is_empty())
         .take(4)
         .map(str::to_owned)
@@ -570,18 +570,18 @@ fn study_notes(
     Ok(rows
         .into_iter()
         .map(|(id, href, content, created_at)| {
-            let raw = kotlin::trim(&content);
-            let first = kotlin::lines(raw).first().map_or("", |line| {
-                let line = kotlin::trim(line);
-                kotlin::trim(line.strip_prefix('#').unwrap_or(line))
+            let raw = utf16::trim(&content);
+            let first = utf16::lines(raw).first().map_or("", |line| {
+                let line = utf16::trim(line);
+                utf16::trim(line.strip_prefix('#').unwrap_or(line))
             });
             let heading = if first.is_empty() { "Study note" } else { first };
             CinemaNote {
                 id,
-                title: kotlin::take(heading, 80).into_owned(),
+                title: utf16::take(heading, 80).into_owned(),
                 book_title: title.to_owned(),
                 chapter: href,
-                body: kotlin::take(raw, 480).into_owned(),
+                body: utf16::take(raw, 480).into_owned(),
                 created_at,
                 kind: "study",
                 quote: None,
@@ -605,7 +605,7 @@ fn note_card(note: &Note, title: &str) -> CinemaNote {
         chapter: chapter.unwrap_or_else(|| note.href.clone()),
         body: note.body.clone(),
         created_at: note.updated_at,
-        kind: if kotlin::is_blank(&note.body) {
+        kind: if utf16::is_blank(&note.body) {
             "highlight"
         } else {
             "note"

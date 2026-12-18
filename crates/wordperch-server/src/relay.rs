@@ -15,7 +15,7 @@ use http_body_util::BodyExt as _;
 use hyper::body::{Bytes, Frame, Incoming};
 use hyper::header::{CONNECTION, CONTENT_LENGTH, CONTENT_TYPE, HeaderValue};
 use hyper::{Method, Request, Response, StatusCode};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_notify::apns::{self, Apns, Outcome};
 
 /// What the relay serves with.
@@ -56,17 +56,17 @@ async fn run(var: &(dyn Fn(&str) -> Option<String> + Sync)) -> Result<(), String
 fn settings(var: &(dyn Fn(&str) -> Option<String> + Sync)) -> Result<(Relay, String, u16), String> {
     let need = |name: &str| {
         var(name)
-            .filter(|v| !kotlin::is_blank(v))
+            .filter(|v| !utf16::is_blank(v))
             .ok_or_else(|| format!("Set {name} for the relay."))
     };
     let key = apns::read_key(std::path::Path::new(&need("WORDPERCH_RELAY_APNS_KEY_FILE")?))?;
     let key_id = need("WORDPERCH_RELAY_APNS_KEY_ID")?;
     let team_id = need("WORDPERCH_RELAY_APNS_TEAM_ID")?;
-    let topic = var("WORDPERCH_RELAY_APNS_TOPIC").filter(|v| !kotlin::is_blank(v));
+    let topic = var("WORDPERCH_RELAY_APNS_TOPIC").filter(|v| !utf16::is_blank(v));
     let base = service(var)?;
     let apns = Apns::new(key, &key_id, &team_id, topic.as_deref().unwrap_or(apns::TOPIC), &base)?;
     let secret = need("WORDPERCH_RELAY_SECRET")?;
-    if kotlin::utf16_len(&secret) < 32 {
+    if utf16::utf16_len(&secret) < 32 {
         return Err("WORDPERCH_RELAY_SECRET must be at least 32 characters.".into());
     }
     let host = var("WORDPERCH_RELAY_BIND_ADDRESS").unwrap_or_else(|| "127.0.0.1".into());
@@ -237,7 +237,7 @@ async fn wake(relay: &Relay, request: Request<Incoming>) -> (StatusCode, Option<
         .map_or_else(|_| Bytes::new(), http_body_util::Collected::to_bytes);
     let text = String::from_utf8_lossy(&bytes);
     let body = serde_json::from_str::<std::collections::HashMap<String, Box<serde_json::value::RawValue>>>(
-        &kotlin::take(&text, 2_000),
+        &utf16::take(&text, 2_000),
     )
     .ok();
     let field = |name: &str| primitive(body.as_ref().and_then(|b| b.get(name)).map(|v| v.get()));
@@ -251,7 +251,7 @@ async fn wake(relay: &Relay, request: Request<Incoming>) -> (StatusCode, Option<
         return (StatusCode::BAD_REQUEST, None);
     };
     let collapse = collapse
-        .filter(|c| (1..=64).contains(&kotlin::utf16_len(c)))
+        .filter(|c| (1..=64).contains(&utf16::utf16_len(c)))
         .unwrap_or_else(|| "wordperch".into());
     match relay.apns.wake(&device, &collapse).await {
         Outcome::Sent => (StatusCode::ACCEPTED, None),

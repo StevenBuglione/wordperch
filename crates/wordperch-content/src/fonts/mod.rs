@@ -16,7 +16,7 @@ mod sfnt;
 mod woff;
 mod woff2;
 
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 /// The largest file a reader may upload.
 pub const MAX_UPLOAD: usize = 10 * 1024 * 1024;
@@ -110,12 +110,12 @@ fn parse(sfnt: Vec<u8>, format: &'static str) -> Result<Checked, Refusal> {
     let names = &font.names;
     let family = names.get(16, 3, 1, 0x409).or_else(|| names.english(1));
     let family = family
-        .map(|f| kotlin::take(kotlin::trim(&f), 80).into_owned())
+        .map(|f| utf16::take(utf16::trim(&f), 80).into_owned())
         .filter(|f| !f.is_empty());
     let family = family.ok_or(Refusal::Unreadable)?;
     let style = names.get(17, 3, 1, 0x409).or_else(|| names.english(2));
     let style = style
-        .map(|s| kotlin::take(kotlin::trim(&s), 40).into_owned())
+        .map(|s| utf16::take(utf16::trim(&s), 40).into_owned())
         .filter(|s| !s.is_empty());
     if !cff {
         font.glyph_zero().map_err(|_| Refusal::Unreadable)?;

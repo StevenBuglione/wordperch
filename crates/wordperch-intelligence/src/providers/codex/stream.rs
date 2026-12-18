@@ -6,7 +6,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 use serde_json::{Map, Value};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use super::{CodexFailure, CodexProblem, MAX_AUTH};
 
@@ -120,7 +120,7 @@ fn content(value: Option<&Value>) -> Option<String> {
 /// The ChatGPT account `auth` belongs to (`tokens.account_id`), or `None` when it names none. Never logged.
 pub fn account(auth: &[u8]) -> Option<String> {
     let json = object(auth)?;
-    content(json.get("tokens")?.as_object()?.get("account_id")).filter(|a| !kotlin::is_blank(a))
+    content(json.get("tokens")?.as_object()?.get("account_id")).filter(|a| !utf16::is_blank(a))
 }
 
 /// Checks that `auth` is a ChatGPT sign-in Codex wrote: a JSON object with access and refresh tokens and no API key.
@@ -138,10 +138,10 @@ pub fn refusal(auth: &[u8]) -> Option<&'static str> {
     let Some(tokens) = json.get("tokens").and_then(Value::as_object) else {
         return Some("the sign-in has no ChatGPT tokens");
     };
-    if content(tokens.get("access_token")).is_none_or(|v| kotlin::is_blank(&v)) {
+    if content(tokens.get("access_token")).is_none_or(|v| utf16::is_blank(&v)) {
         return Some("the sign-in has no access_token");
     }
-    if content(tokens.get("refresh_token")).is_none_or(|v| kotlin::is_blank(&v)) {
+    if content(tokens.get("refresh_token")).is_none_or(|v| utf16::is_blank(&v)) {
         return Some("the sign-in has no refresh_token");
     }
     None
@@ -254,7 +254,7 @@ fn item(kind: &str, event: &Map<String, Value>, read: &mut Read) -> Result<(), C
 /// Reads every event. A failure, a tool item, an unknown event or an ungrounded answer fails.
 pub fn answer(stream: &str, passage: &str) -> Result<CodexAnswer, CodexFailure> {
     let mut read = Read::default();
-    for line in kotlin::lines(stream).into_iter().filter(|l| !kotlin::is_blank(l)) {
+    for line in utf16::lines(stream).into_iter().filter(|l| !utf16::is_blank(l)) {
         event(line, &mut read)?;
     }
     let usage = read
@@ -298,9 +298,9 @@ fn is_format(c: char) -> bool {
 
 /// Whether the server may send `text` as a passage (`PassagePlan.validPassage`).
 pub fn valid_passage(text: &str) -> bool {
-    (12..=450).contains(&kotlin::utf16_len(text))
-        && !kotlin::is_blank(text)
-        && !text.chars().any(|c| kotlin::is_iso_control(c) || is_format(c))
+    (12..=450).contains(&utf16::utf16_len(text))
+        && !utf16::is_blank(text)
+        && !text.chars().any(|c| utf16::is_iso_control(c) || is_format(c))
 }
 
 /// Kotlin's strict decoding of `Answer`: an object with exactly the two string fields.
@@ -320,23 +320,23 @@ fn decoded(text: &str) -> Option<Answer> {
 /// The answer a model wrote for `passage`, or `None` when it isn't one grounded sentence (`PassagePlan.answer`).
 /// Core's ordinary grounding still runs on it before anything is shown.
 pub fn passage_answer(text: &str, passage: &str) -> Option<Answer> {
-    if !valid_passage(passage) || !(32..=1200).contains(&kotlin::utf16_len(text)) {
+    if !valid_passage(passage) || !(32..=1200).contains(&utf16::utf16_len(text)) {
         return None;
     }
     let result = decoded(text)?;
     let (point, quote) = (&result.meaning, &result.evidence);
-    let point_ok = (12..=320).contains(&kotlin::utf16_len(point))
-        && point == kotlin::trim(point)
+    let point_ok = (12..=320).contains(&utf16::utf16_len(point))
+        && point == utf16::trim(point)
         && !point.ends_with('?')
         && !point
             .chars()
-            .any(|c| kotlin::is_iso_control(c) || is_format(c) || "<>#".contains(c))
+            .any(|c| utf16::is_iso_control(c) || is_format(c) || "<>#".contains(c))
         && !point.contains("://")
         && !point.to_lowercase().contains("www.")
-        && point.chars().any(kotlin::is_letter);
-    let quote_ok = (4..=120).contains(&kotlin::utf16_len(quote))
-        && quote == kotlin::trim(quote)
-        && quote.chars().any(kotlin::is_letter_or_digit)
+        && point.chars().any(utf16::is_letter);
+    let quote_ok = (4..=120).contains(&utf16::utf16_len(quote))
+        && quote == utf16::trim(quote)
+        && quote.chars().any(utf16::is_letter_or_digit)
         && passage.contains(quote.as_str());
     (point_ok && quote_ok).then_some(result)
 }
@@ -379,8 +379,8 @@ fn model(m: &Map<String, Value>) -> Option<(i32, CodexModel)> {
     Some((
         int(m, "priority").unwrap_or(i32::MAX),
         CodexModel {
-            label: kotlin::take(&label, 60).into_owned(),
-            description: string(m, "description").map(|d| kotlin::take(&d, 140).into_owned()),
+            label: utf16::take(&label, 60).into_owned(),
+            description: string(m, "description").map(|d| utf16::take(&d, 140).into_owned()),
             context: int(m, "context_window").filter(|c| *c > 0),
             reasoning: levels > 0,
             vision,

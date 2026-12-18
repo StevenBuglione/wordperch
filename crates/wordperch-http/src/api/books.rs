@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use wordperch_accounts::reader::Grant;
 use wordperch_accounts::{Error, now};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_library::catalog::query;
 use wordperch_library::catalog::text::WHOLE_SERIES;
 use wordperch_library::{bookmarks, loans, notebook, notes};
@@ -534,7 +534,7 @@ async fn send_feedback(api: &Arc<Api>, call: &mut Call, display: bool) -> Result
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct ListAdd {
     #[serde(default)]
-    list_id: Option<wordperch_domain::kotlinx::Literal>,
+    list_id: Option<wordperch_domain::json::Literal>,
     #[serde(default)]
     title: Option<String>,
 }
@@ -561,12 +561,12 @@ async fn add_to_list(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Re
     let title = input
         .title
         .as_deref()
-        .map(kotlin::trim)
+        .map(utf16::trim)
         .filter(|t| !t.is_empty())
         .map(str::to_owned);
     let bad_title = title
         .as_deref()
-        .is_some_and(|t| kotlin::utf16_len(t) > 120 || t.chars().any(kotlin::is_iso_control));
+        .is_some_and(|t| utf16::utf16_len(t) > 120 || t.chars().any(utf16::is_iso_control));
     if list_id.is_none() == title.is_none() || bad_title {
         return Err(refused("invalid_list"));
     }

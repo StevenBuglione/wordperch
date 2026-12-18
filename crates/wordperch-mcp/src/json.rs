@@ -1,10 +1,10 @@
 //! A request body as kotlinx.serialization's `Json.parseToJsonElement` reads it (Kotlin `Mcp.kt`), through
-//! [`wordperch_domain::kotlinx::element`]: its leniency included (an unquoted word is a literal, an array reads on
+//! [`wordperch_domain::json::element`]: its leniency included (an unquoted word is a literal, an array reads on
 //! after its `]`, a key given twice keeps its first place and its last value). A literal keeps the text it was
 //! written with and is written back as kotlinx writes a `JsonLiteral`: an `id` of `01` is sent back as `1`, `1E2` as
 //! `100.0`, `hello` as `"hello"`. Only a body nested deeper than Rust reads is [`Parsed::Unsure`].
 
-use wordperch_domain::kotlinx::{self, Element};
+use wordperch_domain::json::{self, Element};
 
 /// A JSON value. Objects keep their keys in order, as kotlinx's `JsonObject` does.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -149,7 +149,7 @@ pub fn parse(bytes: &[u8]) -> Parsed {
     if depth(text.as_bytes()) > MAX_DEPTH {
         return Parsed::Unsure;
     }
-    kotlinx::element(text).map_or(Parsed::NotJson, |element| Parsed::Value(element.into()))
+    json::element(text).map_or(Parsed::NotJson, |element| Parsed::Value(element.into()))
 }
 
 /// How deeply brackets nest outside strings.

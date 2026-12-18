@@ -13,7 +13,7 @@ use super::super::scope::{Passage, Scope};
 use super::super::text::{index_of, int, is_letter, is_space, lower, string, take, trim_end, u};
 use super::cites;
 use super::terms::{letter_or_number, runs, terms_of};
-use crate::kotlin;
+use crate::utf16;
 
 /// `StudySource`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -610,7 +610,7 @@ pub(crate) fn challenges_with(
     }
     let indices: Vec<usize> = (0..sources.len()).collect();
     for i in m.rng.shuffled(&indices) {
-        if kotlin::utf16_len(&sources[i].quote) < 15 {
+        if utf16::utf16_len(&sources[i].quote) < 15 {
             continue;
         }
         m.gap(i, &words, &frequency);

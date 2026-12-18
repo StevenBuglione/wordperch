@@ -15,7 +15,7 @@ use std::time::Duration;
 use regex::Regex;
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use zeroize::Zeroizing;
 
 use super::formats::{self, RouterFormat};
@@ -331,7 +331,7 @@ impl RouterRoute {
     pub fn from_env(env: &dyn Fn(&str) -> Option<String>) -> Result<Self, String> {
         let need = |name: &str| {
             env(name)
-                .map(|v| kotlin::trim(&v).to_owned())
+                .map(|v| utf16::trim(&v).to_owned())
                 .filter(|v| !v.is_empty())
                 .ok_or_else(|| format!("Set {name} for OpenRouter."))
         };
@@ -819,7 +819,7 @@ impl OpenRouter {
             return up
                 .into_iter()
                 .filter(|e| e.free)
-                .min_by(|a, b| kotlin::compare(&a.tag, &b.tag))
+                .min_by(|a, b| utf16::compare(&a.tag, &b.tag))
                 .map(Some)
                 .ok_or_else(|| Failure::with(Problem::Quota, "no free endpoint is up"));
         }
@@ -829,7 +829,7 @@ impl OpenRouter {
                 (Some(x), Some(y)) => x.cmp(&y),
                 (x, y) => y.is_some().cmp(&x.is_some()),
             };
-            order.then_with(|| kotlin::compare(&a.tag, &b.tag))
+            order.then_with(|| utf16::compare(&a.tag, &b.tag))
         }))
     }
 
@@ -875,7 +875,7 @@ impl OpenRouter {
         if self.route.retention == Retention::FreeSample && !free {
             return None;
         }
-        let provider = text(item, "provider_name").filter(|p| !kotlin::is_blank(p))?;
+        let provider = text(item, "provider_name").filter(|p| !utf16::is_blank(p))?;
         Some(Endpoint {
             provider,
             prompt,
@@ -1031,7 +1031,7 @@ impl OpenRouter {
         let bytes: usize = request.passages.iter().map(String::len).sum();
         if request.passages.len() > MAX_PASSAGES
             || bytes > MAX_PASSAGE_BYTES
-            || request.passages.iter().any(|p| kotlin::is_blank(p))
+            || request.passages.iter().any(|p| utf16::is_blank(p))
         {
             return Err(Failure::with(Problem::Unsupported, "passages exceed the route's limit"));
         }
@@ -1257,13 +1257,13 @@ impl std::fmt::Debug for KeySignIn {
 
 /// A refused paste is described by its shape only, never repeated.
 fn describe(key: &str) -> String {
-    let lines = kotlin::lines(key).len();
+    let lines = utf16::lines(key).len();
     if lines > 1 {
         format!("the key spans {lines} lines")
     } else if !key.starts_with("sk-or-") {
         "an OpenRouter key starts with sk-or-".to_owned()
     } else {
-        format!("the key has {} characters", kotlin::utf16_len(key))
+        format!("the key has {} characters", utf16::utf16_len(key))
     }
 }
 
@@ -1277,7 +1277,7 @@ impl SignIn for KeySignIn {
     }
 
     fn prepare(&self, pasted: &str) -> Result<String, Failure> {
-        let key = kotlin::trim(pasted);
+        let key = utf16::trim(pasted);
         if !patterns::KEY.is_match(key) {
             return Err(Failure::with(Problem::SignInCodeFormat, describe(key)));
         }
@@ -1387,7 +1387,7 @@ pub fn catalogue(url: String) -> crate::catalog::Fetch {
                 .ok()?;
             let status = response.status().as_u16();
             let body = response.text().await.ok()?;
-            (status == 200 && kotlin::utf16_len(&body) < 8_000_000).then_some(body)
+            (status == 200 && utf16::utf16_len(&body) < 8_000_000).then_some(body)
         })
     })
 }

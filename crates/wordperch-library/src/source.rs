@@ -12,7 +12,7 @@ use serde::Serialize;
 use unicode_normalization::UnicodeNormalization as _;
 use wordperch_accounts::{Error, Result, identity, owner};
 use wordperch_crypto::tokens::{verifier, verifier_matches};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 /// How long a reviewed replacement may be activated, in seconds.
 const REVIEW_SECONDS: i64 = 600;
@@ -32,7 +32,7 @@ pub struct Source {
 /// `normalize()` leaves alone and no `%` in it, over HTTPS (or HTTP with `allow_http`). `None` where Kotlin refuses it.
 #[must_use]
 pub fn origin(value: &str, allow_http: bool) -> Option<String> {
-    let candidate = kotlin::trim(value).trim_end_matches('/');
+    let candidate = utf16::trim(value).trim_end_matches('/');
     // A query, even an empty one, is refused; so is `%`: in the path by name, and in the authority because Java then
     // reads it as a registry name, with no host.
     if candidate.contains(['?', '%']) {

@@ -15,7 +15,7 @@ use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::Error;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_library::{members, source, works};
 
 use super::Api;
@@ -132,7 +132,7 @@ struct WorkPair {
 async fn decide(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     let pair: WorkPair = call.json(2_048, "invalid_decision").await?;
-    let fits = |id: &str| (1..=128).contains(&kotlin::utf16_len(id));
+    let fits = |id: &str| (1..=128).contains(&utf16::utf16_len(id));
     if pair.a == pair.b || !fits(&pair.a) || !fits(&pair.b) {
         return Err(Stop::Fail(Error::Failure("invalid_decision")));
     }

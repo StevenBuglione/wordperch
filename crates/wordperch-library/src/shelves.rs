@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize, Serializer};
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 pub const MAX_SHELVES: i64 = 200;
 pub const MAX_BOOKS: usize = 5000;
@@ -90,9 +90,7 @@ struct Stored<'a> {
 fn listed(values: &[String]) -> bool {
     let distinct: HashSet<&String> = values.iter().collect();
     values.len() <= MAX_VALUES
-        && values
-            .iter()
-            .all(|v| !kotlin::is_blank(v) && kotlin::utf16_len(v) <= 200)
+        && values.iter().all(|v| !utf16::is_blank(v) && utf16::utf16_len(v) <= 200)
         && distinct.len() == values.len()
 }
 
@@ -194,9 +192,9 @@ impl Input {
             .as_deref()
             .is_none_or(|s| SORTS.contains(&s) || (!smart && s == "manual"));
         (self.kind == COLLECTION || smart)
-            && (1..=80).contains(&kotlin::utf16_len(kotlin::trim(&self.name)))
-            && !self.name.chars().any(kotlin::is_iso_control)
-            && self.description.as_deref().is_none_or(|d| kotlin::utf16_len(d) <= 500)
+            && (1..=80).contains(&utf16::utf16_len(utf16::trim(&self.name)))
+            && !self.name.chars().any(utf16::is_iso_control)
+            && self.description.as_deref().is_none_or(|d| utf16::utf16_len(d) <= 500)
             && sorted
             && smart == self.rules.is_some()
             && self.rules.as_ref().is_none_or(Rules::valid)
@@ -210,7 +208,7 @@ impl Input {
     }
 
     fn description(&self) -> Option<&str> {
-        self.description.as_deref().map(kotlin::trim).filter(|d| !d.is_empty())
+        self.description.as_deref().map(utf16::trim).filter(|d| !d.is_empty())
     }
 
     fn stored_rules(&self) -> Result<Option<String>> {
@@ -235,7 +233,7 @@ impl BooksChange {
                 .add
                 .iter()
                 .chain(&self.remove)
-                .all(|b| !kotlin::is_blank(b) && kotlin::utf16_len(b) <= 200)
+                .all(|b| !utf16::is_blank(b) && utf16::utf16_len(b) <= 200)
     }
 }
 
@@ -253,7 +251,7 @@ impl Order {
             && self
                 .ids
                 .iter()
-                .all(|id| !kotlin::is_blank(id) && kotlin::utf16_len(id) <= 200)
+                .all(|id| !utf16::is_blank(id) && utf16::utf16_len(id) <= 200)
     }
 
     fn set(&self) -> HashSet<&str> {
@@ -404,7 +402,7 @@ pub fn create(db: &Connection, principal: &str, input: &Input, now: i64) -> Resu
             id,
             principal,
             input.kind,
-            kotlin::trim(&input.name),
+            utf16::trim(&input.name),
             input.description(),
             input.stored_rules()?,
             input.sort(),
@@ -430,7 +428,7 @@ pub fn update(db: &Connection, principal: &str, id: &str, input: &Input, now: i6
     db.execute(
         "UPDATE reader_shelf SET name=?, description=?, rules=?, sort=?, shared=?, home=?, updated_at=? WHERE id=? AND principal_id=?",
         params![
-            kotlin::trim(&input.name),
+            utf16::trim(&input.name),
             input.description(),
             input.stored_rules()?,
             input.sort(),

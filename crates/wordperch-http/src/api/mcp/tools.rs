@@ -13,7 +13,7 @@ use rusqlite::{Connection, params};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 use wordperch_accounts::{Error, now};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_library::catalog::{query, states, sync};
 use wordperch_library::events::private_book;
 use wordperch_library::shelves::JavaDouble;
@@ -238,7 +238,7 @@ async fn agent_book(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) 
 async fn search(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
     let query = args
         .string("query", 100)?
-        .map_or_else(String::new, |q| kotlin::trim(&q).to_owned());
+        .map_or_else(String::new, |q| utf16::trim(&q).to_owned());
     let status = args.string("status", 20)?;
     if let Some(status) = status
         .as_deref()
@@ -369,7 +369,7 @@ fn recent(db: &Connection, principal: &str, limit: i32) -> rusqlite::Result<Vec<
 /// `list_notes` (`words`) and `list_highlights`: in one book in reading order, or newest first across the books the
 /// reader may still see; none from a book kept private from AI.
 async fn notes_of(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>, words: bool) -> Result<String, Fail> {
-    let book = args.string("book_id", 200)?.filter(|b| !kotlin::is_blank(b));
+    let book = args.string("book_id", 200)?.filter(|b| !utf16::is_blank(b));
     let limit = args.int("limit", 1, 100)?.unwrap_or(30);
     let reader = scheduled(api, &access.principal).await?;
     if let Some(book) = &book {
@@ -385,7 +385,7 @@ async fn notes_of(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>, wo
                 };
                 let mut kept = Vec::new();
                 for note in rows {
-                    if (!words || !kotlin::is_blank(&note.body)) && !private_book(db, &p, &note.book_id)? {
+                    if (!words || !utf16::is_blank(&note.body)) && !private_book(db, &p, &note.book_id)? {
                         kept.push(note);
                     }
                 }
@@ -582,7 +582,7 @@ fn quote(
     if end < length && end > ask.offset && is_high_surrogate(text[unit(end - 1)]) {
         end -= 1;
     }
-    let quoted = kotlin::from_units(&text[unit(ask.offset)..unit(end)]);
+    let quoted = utf16::from_units(&text[unit(ask.offset)..unit(end)]);
     let size = end - ask.offset;
     let summary = format!("Quoted {size} characters from {title}");
     tokens::log(db, access, "get_passage", Some(book), &summary, size, now)?;
@@ -641,8 +641,8 @@ async fn create_note(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>)
     if !access.allow_changes {
         return Err(failure("agent_changes_off"));
     }
-    let text = kotlin::trim(&quote).to_owned();
-    if !(4..=1000).contains(&kotlin::utf16_len(&text)) || kotlin::utf16_len(&body) > 4000 || kotlin::is_blank(&body) {
+    let text = utf16::trim(&quote).to_owned();
+    if !(4..=1000).contains(&utf16::utf16_len(&text)) || utf16::utf16_len(&body) > 4000 || utf16::is_blank(&body) {
         return Err(failure("invalid_note"));
     }
     let reader = scheduled(api, &access.principal).await?;
@@ -660,7 +660,7 @@ async fn create_note(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>)
             start,
             end,
             quote: text,
-            body: kotlin::trim(&body).to_owned(),
+            body: utf16::trim(&body).to_owned(),
             chapter: None,
             id: None,
         };
@@ -693,7 +693,7 @@ async fn create_note(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>)
 /// `add_bookmark` (`agentAddBookmark`): at a quote the reader has read, or at their saved place, logged.
 async fn bookmark(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
     let book = args.required("book_id", 200)?;
-    let quote = args.string("quote", 1000)?.filter(|q| !kotlin::is_blank(q));
+    let quote = args.string("quote", 1000)?.filter(|q| !utf16::is_blank(q));
     if !access.allow_changes {
         return Err(failure("agent_changes_off"));
     }
@@ -709,8 +709,8 @@ async fn bookmark(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) ->
                 (place.href, place.offset)
             }
             Some(quote) => {
-                let text = kotlin::trim(&quote);
-                if !(4..=1000).contains(&kotlin::utf16_len(text)) {
+                let text = utf16::trim(&quote);
+                if !(4..=1000).contains(&utf16::utf16_len(text)) {
                     return Err(Error::Failure("invalid_bookmark"));
                 }
                 if private_book(db, principal, &book)? {
@@ -756,7 +756,7 @@ async fn bookmark(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) ->
 /// the book's title when that leaves nothing.
 fn excerpt(source: &str, offset: i32, title: &str) -> String {
     let units: Vec<u16> = source.encode_utf16().collect();
-    let space = |u: &u16| char::from_u32(u32::from(*u)).is_some_and(kotlin::is_whitespace);
+    let space = |u: &u16| char::from_u32(u32::from(*u)).is_some_and(utf16::is_whitespace);
     let from = unit(offset).min(units.len());
     let rest = &units[from..];
     let rest = &rest[rest.iter().take_while(|u| space(u)).count()..];
@@ -770,7 +770,7 @@ fn excerpt(source: &str, offset: i32, title: &str) -> String {
     if cut.is_empty() {
         title.to_owned()
     } else {
-        kotlin::from_units(cut)
+        utf16::from_units(cut)
     }
 }
 
@@ -798,7 +798,7 @@ pub(super) fn turn(grant: &TurnGrant, call: &Call) -> String {
         grant.emit(event(
             &id,
             "failed",
-            Some(kotlin::take(&sentence(&text), 120).into_owned()),
+            Some(utf16::take(&sentence(&text), 120).into_owned()),
         ));
         rpc::refused(reason)
     };
@@ -807,7 +807,7 @@ pub(super) fn turn(grant: &TurnGrant, call: &Call) -> String {
         Err(bad) => return wrong(grant, event(&id, "failed", Some("Wrong arguments".into())), bad),
     };
     match args.string("book_id", 200) {
-        Ok(Some(book)) if !kotlin::is_blank(&book) && book != grant.book => return failed("book_not_in_turn"),
+        Ok(Some(book)) if !utf16::is_blank(&book) && book != grant.book => return failed("book_not_in_turn"),
         Ok(_) => {}
         Err(bad) => return wrong(grant, event(&id, "failed", Some("Wrong arguments".into())), bad),
     }
@@ -827,7 +827,7 @@ pub(super) fn turn(grant: &TurnGrant, call: &Call) -> String {
         return failed("invalid_card");
     };
     let answer = json!({ "shown": true, "kind": kind }).to_string();
-    let sent = i32::try_from(kotlin::utf16_len(&answer)).unwrap_or(i32::MAX);
+    let sent = i32::try_from(utf16::utf16_len(&answer)).unwrap_or(i32::MAX);
     if sent > grant.chars_left() {
         return failed("turn_budget_used");
     }
@@ -847,7 +847,7 @@ fn card_data(kind: &str, data: Option<&Json>) -> Option<Json> {
     let data = data.filter(|d| matches!(d, Json::Object(_)))?;
     let fits = data
         .to_json()
-        .is_ok_and(|written| kotlin::utf16_len(&written) <= MAX_CARD);
+        .is_ok_and(|written| utf16::utf16_len(&written) <= MAX_CARD);
     (CARDS.contains(&kind) && fits).then(|| data.clone())
 }
 

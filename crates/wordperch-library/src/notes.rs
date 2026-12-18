@@ -9,7 +9,7 @@
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 /// `ReaderNote`, in Kotlin's field order. Offsets are UTF-16 code units in the note's edition.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -185,11 +185,11 @@ pub fn commit(
 /// The reader's new words for a note, as its next revision. With `expected`, a note another device changed since
 /// is refused (`note_changed`); the same words again make no new revision, whatever `expected` says.
 pub fn change(db: &Connection, principal: &str, id: &str, body: &str, now: i64, expected: Option<i32>) -> Result<Note> {
-    if kotlin::utf16_len(body) > 8000 || body.contains('\0') {
+    if utf16::utf16_len(body) > 8000 || body.contains('\0') {
         return Err(Error::Failure("invalid_note"));
     }
     let (note, edition) = one(db, principal, id)?.ok_or(Error::Failure("note_not_found"))?;
-    let body = kotlin::trim(body);
+    let body = utf16::trim(body);
     if note.body == body {
         return Ok(note);
     }
@@ -284,7 +284,7 @@ pub fn revisions(db: &Connection, principal: &str, id: &str) -> Result<Revisions
                 merged: absorbed
                     .and_then(|a| serde_json::from_str::<Absorbed>(&a).ok())
                     .map(|a| {
-                        if kotlin::is_blank(&a.note.body) {
+                        if utf16::is_blank(&a.note.body) {
                             a.note.quote
                         } else {
                             a.note.body
@@ -512,9 +512,9 @@ pub fn place(db: &Connection, principal: &str, note: &str, edition: &str, spot: 
     if end <= start || end > units.len() || end - start > 20_000 || !valid_offsets(&units, start, end) {
         return Err(Error::Failure("invalid_note"));
     }
-    let passage = kotlin::from_units(&units[start..end]);
-    let quote = kotlin::take(kotlin::trim(&passage), 4000).into_owned();
-    if kotlin::is_blank(&quote) {
+    let passage = utf16::from_units(&units[start..end]);
+    let quote = utf16::take(utf16::trim(&passage), 4000).into_owned();
+    if utf16::is_blank(&quote) {
         return Err(Error::Failure("invalid_note"));
     }
     let chapter = chapter(db, edition, &spot.href)?;
@@ -606,11 +606,11 @@ fn note_id(id: &str) -> bool {
 /// at most 8,000 and no NUL; `invalid_note` otherwise.
 pub fn validate(input: &Input) -> Result<()> {
     let span_ok = input.start >= 0 && input.end > input.start && input.end - input.start <= 20_000;
-    let ok = (1..=1024).contains(&kotlin::utf16_len(&input.href))
+    let ok = (1..=1024).contains(&utf16::utf16_len(&input.href))
         && span_ok
-        && !kotlin::is_blank(&input.quote)
-        && kotlin::utf16_len(&input.quote) <= 4000
-        && kotlin::utf16_len(&input.body) <= 8000
+        && !utf16::is_blank(&input.quote)
+        && utf16::utf16_len(&input.quote) <= 4000
+        && utf16::utf16_len(&input.body) <= 8000
         && !input.body.contains('\0')
         && !input.quote.contains('\0')
         && input.id.as_deref().is_none_or(note_id);
@@ -623,7 +623,7 @@ pub fn validate(input: &Input) -> Result<()> {
 
 /// How long a section of an edition is, in UTF-16 units; `None` when the edition hasn't it (`sectionLength`).
 pub fn section_length(db: &Connection, edition: &str, href: &str) -> rusqlite::Result<Option<usize>> {
-    Ok(section(db, edition, href)?.map(|text| kotlin::utf16_len(&text)))
+    Ok(section(db, edition, href)?.map(|text| utf16::utf16_len(&text)))
 }
 
 /// The edition a reader's new note or bookmark goes on (`loadEditionSummaries`' choice): the one with their saved
@@ -711,14 +711,14 @@ fn insert_as(
         None => wordperch_accounts::uuid()?,
     };
     discard_draft(db, principal, &id)?;
-    let (quote, body) = (kotlin::trim(&input.quote), kotlin::trim(&input.body));
+    let (quote, body) = (utf16::trim(&input.quote), utf16::trim(&input.body));
     db.execute(
         "INSERT INTO reader_note(id, principal_id, book_id, edition_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at)
          VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
         params![id, principal, book, edition, input.href, input.start, input.end, quote, body, input.chapter, now, now],
     )?;
     if emit {
-        let kind = if kotlin::is_blank(&input.body) {
+        let kind = if utf16::is_blank(&input.body) {
             crate::events::HIGHLIGHT_CREATED
         } else {
             crate::events::NOTE_CREATED
@@ -786,7 +786,7 @@ pub fn save_draft(
     if owner.as_deref().is_some_and(|o| o != principal) {
         return Err(Error::Failure("invalid_note"));
     }
-    let (quote, body) = (kotlin::trim(&input.quote), kotlin::trim(&input.body));
+    let (quote, body) = (utf16::trim(&input.quote), utf16::trim(&input.body));
     if note.is_none() && owner.is_none() {
         db.execute(
             "INSERT INTO note_draft(id, principal_id, book_id, edition_id, href, start_offset, end_offset, quote, body, chapter, from_device, created_at)
@@ -866,14 +866,14 @@ fn occurrences(text: &[u16], quote: &[u16]) -> Vec<usize> {
 }
 
 fn unit_is_whitespace(unit: u16) -> bool {
-    char::from_u32(u32::from(unit)).is_some_and(kotlin::is_whitespace)
+    char::from_u32(u32::from(unit)).is_some_and(utf16::is_whitespace)
 }
 
 /// `NoteCarryOver.suggest`: the longest opening of the passage (at least 24 units, at most 160) found in the new
 /// text, in its own section nearest the old place, else the one place in the book it occurs; spanning about as much
 /// as the old passage did, ending on a whole word, never past its paragraph. The spot's chapter is the caller's.
 fn suggest(texts: &[(String, Vec<u16>)], href: &str, start: i32, quote: &str) -> Option<Spot> {
-    let q: Vec<u16> = kotlin::trim(quote).encode_utf16().collect();
+    let q: Vec<u16> = utf16::trim(quote).encode_utf16().collect();
     if q.len() < 24 {
         return None;
     }
@@ -919,7 +919,7 @@ fn spot_at(texts: &[(String, Vec<u16>)], href: String, at: usize, length: usize,
     {
         end = newline;
     }
-    if end < text.len() && kotlin::unit_is_letter_or_digit(text[end]) {
+    if end < text.len() && utf16::unit_is_letter_or_digit(text[end]) {
         let space = text[..=end].iter().rposition(|&u| u == u16::from(b' '));
         if let Some(space) = space
             && space > at + head / 2
@@ -934,7 +934,7 @@ fn spot_at(texts: &[(String, Vec<u16>)], href: String, at: usize, length: usize,
         href,
         start: i32::try_from(at).unwrap_or(i32::MAX),
         end: i32::try_from(end).unwrap_or(i32::MAX),
-        text: kotlin::from_units(&text[at..end]),
+        text: utf16::from_units(&text[at..end]),
         chapter: None,
     }
 }

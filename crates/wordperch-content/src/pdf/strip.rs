@@ -871,7 +871,7 @@ impl Stripped {
             }
             if let (true, Some(from)) = (space, start) {
                 let boxes: Vec<&Position> = (from..i).map(glyph).collect();
-                out.push(word_box(&wordperch_domain::kotlin::from_units(&units[from..i]), &boxes));
+                out.push(word_box(&wordperch_domain::utf16::from_units(&units[from..i]), &boxes));
                 start = None;
             }
         }
@@ -881,7 +881,7 @@ impl Stripped {
 
 /// Kotlin's `Char.isWhitespace()` on a UTF-16 unit, or the paragraph mark.
 fn is_split(unit: u16) -> bool {
-    char::from_u32(u32::from(unit)).is_some_and(|c| wordperch_domain::kotlin::is_whitespace(c) || c == PARAGRAPH)
+    char::from_u32(u32::from(unit)).is_some_and(|c| wordperch_domain::utf16::is_whitespace(c) || c == PARAGRAPH)
 }
 
 fn word_box(text: &str, boxes: &[&Position]) -> WordBox {

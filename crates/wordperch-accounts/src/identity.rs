@@ -16,7 +16,7 @@ use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use wordperch_crypto::{Aead, aad};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use crate::permissions::{self, Stored};
 use crate::{Error, Result};
@@ -57,7 +57,7 @@ fn distinct(list: impl IntoIterator<Item = String>) -> Vec<String> {
 
 /// Kotlin's `isBlank()`.
 fn blank(text: &str) -> bool {
-    text.chars().all(kotlin::is_whitespace)
+    text.chars().all(utf16::is_whitespace)
 }
 
 /// A provider WordPerch signs readers in with (Kotlin's `OidcSettings`), checked as Kotlin's constructor checks it.
@@ -115,10 +115,10 @@ impl OidcSettings {
         check_seconds: i64,
         confirmed_seconds: i64,
     ) -> std::result::Result<Self, &'static str> {
-        if blank(&client_id) || kotlin::utf16_len(&client_id) > 256 {
+        if blank(&client_id) || utf16::utf16_len(&client_id) > 256 {
             return Err("Set WORDPERCH_OIDC_CLIENT_ID.");
         }
-        if blank(&name) || kotlin::utf16_len(&name) > 40 || name.chars().any(kotlin::is_iso_control) {
+        if blank(&name) || utf16::utf16_len(&name) > 40 || name.chars().any(utf16::is_iso_control) {
             return Err("Name the provider in 1 to 40 characters.");
         }
         let scope_char = |b: u8| b == 0x21 || (0x23..=0x5B).contains(&b) || (0x5D..=0x7E).contains(&b);
@@ -205,7 +205,7 @@ pub fn java_server_uri(value: &str) -> Option<ServerUri<'_>> {
                     && bytes.get(index + 2).is_some_and(u8::is_ascii_hexdigit))
         } else {
             // Java's "other" characters: anything but controls and space separators.
-            !kotlin::is_iso_control(c) && !c.is_whitespace() && !matches!(c, '\u{A0}' | '\u{2007}' | '\u{202F}')
+            !utf16::is_iso_control(c) && !c.is_whitespace() && !matches!(c, '\u{A0}' | '\u{2007}' | '\u{202F}')
         };
         if !ok {
             return None;
@@ -349,7 +349,7 @@ fn environment_provider(
     callback_base: &str,
     allow_http: bool,
 ) -> std::result::Result<Option<OidcSettings>, String> {
-    let set = |name: &str| var(name).map(|v| kotlin::trim(&v).to_owned()).filter(|v| !v.is_empty());
+    let set = |name: &str| var(name).map(|v| utf16::trim(&v).to_owned()).filter(|v| !v.is_empty());
     let Some(issuer) = set("WORDPERCH_OIDC_ISSUER") else {
         return Ok(None);
     };
@@ -357,7 +357,7 @@ fn environment_provider(
         var(name)
             .unwrap_or_default()
             .split(',')
-            .map(|s| kotlin::trim(s).to_owned())
+            .map(|s| utf16::trim(s).to_owned())
             .filter(|s| !s.is_empty())
             .collect()
     };
@@ -374,7 +374,7 @@ fn environment_provider(
     let secret = match var("WORDPERCH_OIDC_CLIENT_SECRET_FILE").filter(|f| !blank(f)) {
         Some(file) => {
             let text = std::fs::read_to_string(&file).map_err(|e| format!("The OIDC client secret file: {e}"))?;
-            let text = kotlin::trim(&text).to_owned();
+            let text = utf16::trim(&text).to_owned();
             if text.is_empty() {
                 return Err("The OIDC client secret file is empty.".into());
             }
@@ -391,7 +391,7 @@ fn environment_provider(
     });
     let settings = OidcSettings::new(
         issuer,
-        kotlin::trim(&var("WORDPERCH_OIDC_CLIENT_ID").unwrap_or_default()).to_owned(),
+        utf16::trim(&var("WORDPERCH_OIDC_CLIENT_ID").unwrap_or_default()).to_owned(),
         secret,
         set("WORDPERCH_OIDC_NAME").unwrap_or_else(|| "single sign-on".into()),
         format!("{callback_base}/api/v2/auth/oidc/callback"),
@@ -457,13 +457,13 @@ fn settings_of(
     readers: Vec<String>,
 ) -> std::result::Result<OidcSettings, &'static str> {
     OidcSettings::new(
-        kotlin::trim(issuer).to_owned(),
-        kotlin::trim(client_id).to_owned(),
+        utf16::trim(issuer).to_owned(),
+        utf16::trim(client_id).to_owned(),
         secret,
-        kotlin::trim(name).to_owned(),
+        utf16::trim(name).to_owned(),
         format!("{}/api/v2/auth/oidc/callback", env.callback_base),
         vec!["openid".into(), "profile".into(), "email".into()],
-        kotlin::trim(role_claim).to_owned(),
+        utf16::trim(role_claim).to_owned(),
         readers,
         admins,
         env.allow_http,
@@ -611,8 +611,8 @@ impl Serialize for GroupPermission {
 
 /// Kotlin's `IdentityProvider.groupName`.
 pub fn group_name(name: &str) -> bool {
-    let name = kotlin::trim(name);
-    !name.is_empty() && kotlin::utf16_len(name) <= 128 && !name.chars().any(kotlin::is_iso_control)
+    let name = utf16::trim(name);
+    !name.is_empty() && utf16::utf16_len(name) <= 128 && !name.chars().any(utf16::is_iso_control)
 }
 
 /// Every group mapping, by group name.
@@ -647,7 +647,7 @@ pub fn groups(db: &Connection) -> Result<Vec<GroupPermission>> {
 
 /// Kotlin's `GroupPermissions.valid`.
 pub fn groups_valid(groups: &[GroupPermission]) -> bool {
-    let names = distinct(groups.iter().map(|g| kotlin::trim(&g.group).to_owned()));
+    let names = distinct(groups.iter().map(|g| utf16::trim(&g.group).to_owned()));
     groups.len() <= MAX_GROUPS
         && names.len() == groups.len()
         && groups.iter().all(|g| {
@@ -656,8 +656,8 @@ pub fn groups_valid(groups: &[GroupPermission]) -> bool {
                     l.len() <= 1000
                         && l.iter().all(|id| {
                             !id.is_empty()
-                                && kotlin::utf16_len(id) <= MAX_LIBRARY_ID
-                                && !id.chars().any(kotlin::is_iso_control)
+                                && utf16::utf16_len(id) <= MAX_LIBRARY_ID
+                                && !id.chars().any(utf16::is_iso_control)
                         })
                 })
         })
@@ -674,7 +674,7 @@ pub fn replace_groups(db: &Transaction<'_>, groups: &[GroupPermission], now: i64
         db.execute(
             "INSERT INTO oidc_group_permission VALUES(?,?,?,?,?,?,?)",
             params![
-                kotlin::trim(&g.group),
+                utf16::trim(&g.group),
                 libraries,
                 i64::from(g.download),
                 i64::from(g.upload),
@@ -861,10 +861,10 @@ pub fn check(
             Err(()) => return Ok(Err("oidc_secret_unavailable")),
         },
         Some(s) if s.is_empty() => (None, SecretChange::Remove),
-        Some(s) if kotlin::utf16_len(&s) > 512 || s.chars().any(kotlin::is_iso_control) => {
+        Some(s) if utf16::utf16_len(&s) > 512 || s.chars().any(utf16::is_iso_control) => {
             return Ok(Err("oidc_misconfigured"));
         }
-        Some(s) => (Some(kotlin::trim(&s).to_owned()), SecretChange::Set),
+        Some(s) => (Some(utf16::trim(&s).to_owned()), SecretChange::Set),
     };
     let Ok(settings) = settings_of(
         env,
@@ -895,7 +895,7 @@ pub fn save(db: &Transaction<'_>, checked: &Checked, sealed: Option<&[u8]>, now:
     put(db, NAME, &s.name)?;
     put(db, ROLE_CLAIM, &s.role_claim)?;
     let json = |list: &[String]| {
-        serde_json::to_string(&list.iter().map(|g| kotlin::trim(g)).collect::<Vec<_>>())
+        serde_json::to_string(&list.iter().map(|g| utf16::trim(g)).collect::<Vec<_>>())
             .map_err(|_| Error::Internal("could not write the groups"))
     };
     put(db, ADMIN_GROUPS, &json(&checked.admin_groups)?)?;
@@ -954,13 +954,13 @@ pub struct PasswordChange {
 
 /// An email in the shape `local@domain`, trimmed and in lower case, or `None` (Kotlin's `normalEmail`).
 pub fn normal_email(raw: &str) -> Option<String> {
-    let email = kotlin::trim(raw).to_lowercase();
-    let length = kotlin::utf16_len(&email);
+    let email = utf16::trim(raw).to_lowercase();
+    let length = utf16::utf16_len(&email);
     let (local, domain) = email.split_once('@')?;
     ((3..=254).contains(&length)
         && !email
             .chars()
-            .any(|c| kotlin::is_whitespace(c) || kotlin::is_iso_control(c))
+            .any(|c| utf16::is_whitespace(c) || utf16::is_iso_control(c))
         && !domain.contains('@')
         && !local.is_empty()
         && domain.contains('.')

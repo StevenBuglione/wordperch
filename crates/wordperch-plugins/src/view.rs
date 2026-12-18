@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use serde_json::value::RawValue;
 use wordperch_domain::java::double_to_string;
-use wordperch_domain::kotlin::{is_blank, utf16_len};
+use wordperch_domain::utf16::{is_blank, utf16_len};
 
 /// One view as the routes send it (`PluginViewOut`): the plugin, its name, the view and its checked tree.
 #[derive(Debug, Serialize)]

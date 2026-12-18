@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::{java, kotlin};
+use wordperch_domain::{java, utf16};
 
 use super::books::{self, Labelled};
 use super::calendar::{self, Active, OwnerDate};
@@ -115,14 +115,14 @@ pub fn dates(db: &Connection) -> Result<Vec<OwnerDate>> {
 
 /// `addDate`'s checks: the title, window and words it keeps, or `invalid_home_date`.
 fn checked(title: &str, starts: Date, ends: Date, words: &[String]) -> Result<(String, Vec<String>)> {
-    let name = kotlin::trim(title).to_owned();
+    let name = utf16::trim(title).to_owned();
     let mut cleaned: Vec<String> = Vec::new();
-    for w in words.iter().map(|w| kotlin::trim(w)).filter(|w| !w.is_empty()) {
+    for w in words.iter().map(|w| utf16::trim(w)).filter(|w| !w.is_empty()) {
         if !cleaned.iter().any(|c| c.to_lowercase() == w.to_lowercase()) {
             cleaned.push(w.to_owned());
         }
     }
-    let control = |t: &str| t.chars().any(kotlin::is_iso_control);
+    let control = |t: &str| t.chars().any(utf16::is_iso_control);
     // Kotlin's `||` reaches `starts.plusDays(62)` only past the checks before it, and Java throws past the range.
     let too_long = || {
         starts
@@ -130,13 +130,13 @@ fn checked(title: &str, starts: Date, ends: Date, words: &[String]) -> Result<(S
             .map(|last| last < ends)
             .map_err(Error::Unhandled)
     };
-    if !(2..=TITLE_MAX).contains(&kotlin::utf16_len(&name))
+    if !(2..=TITLE_MAX).contains(&utf16::utf16_len(&name))
         || control(&name)
         || ends < starts
         || too_long()?
         || cleaned.is_empty()
         || cleaned.len() > 8
-        || cleaned.iter().any(|w| kotlin::utf16_len(w) > 40 || control(w))
+        || cleaned.iter().any(|w| utf16::utf16_len(w) > 40 || control(w))
     {
         return Err(Error::Failure("invalid_home_date"));
     }
@@ -316,7 +316,7 @@ fn candidates<'b>(db: &Connection, all: &'b [Labelled], day: Date, s: &Settings)
             .map(|b| (b, shelves::key(&format!("{day}|{}|{}", a.id, b.id))))
             .collect();
         let last = |b: &Labelled| recent.get(&b.id).cloned().unwrap_or_default();
-        matched.sort_by(|x, y| kotlin::compare(&last(x.0), &last(y.0)).then(x.1.cmp(&y.1)));
+        matched.sort_by(|x, y| utf16::compare(&last(x.0), &last(y.0)).then(x.1.cmp(&y.1)));
         if matched.len() >= MIN_BOOKS {
             out.push(Candidate {
                 pinned: s.pinned.as_deref() == Some(a.id.as_str()),

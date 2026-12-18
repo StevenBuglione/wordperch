@@ -46,7 +46,7 @@ pub fn b64(bytes: &[u8]) -> String {
 
 /// `WebPush.unb64`: the text trimmed of whitespace and trailing `=`, then base64url; `None` where Java's decoder throws.
 pub fn unb64(text: &str) -> Option<Vec<u8>> {
-    let trimmed = wordperch_domain::kotlin::trim(text).trim_end_matches('=');
+    let trimmed = wordperch_domain::utf16::trim(text).trim_end_matches('=');
     URL_SAFE_LENIENT.decode(trimmed).ok()
 }
 

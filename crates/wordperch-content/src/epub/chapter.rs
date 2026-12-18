@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use super::{Failure, safe_path};
 use crate::html::text::{element_text, java_trim, traverse};
@@ -200,7 +200,7 @@ impl Walk<'_> {
             self.heading = Some(name.to_owned());
         }
         let kind = format!("{} {}", dom.attr(node, "epub:type"), dom.attr(node, "role"));
-        let class = kotlin::from_units(java_trim(&dom.units(dom.attr(node, "class")))).to_lowercase();
+        let class = utf16::from_units(java_trim(&dom.units(dom.attr(node, "class")))).to_lowercase();
         if self.epigraph.is_none()
             && (kind.contains("epigraph")
                 || class.contains("epigraph")
@@ -321,7 +321,7 @@ impl Walk<'_> {
 
 /// Kotlin's `Char.isWhitespace()` on one UTF-16 unit.
 fn is_whitespace_unit(unit: u16) -> bool {
-    char::from_u32(u32::from(unit)).is_some_and(kotlin::is_whitespace)
+    char::from_u32(u32::from(unit)).is_some_and(utf16::is_whitespace)
 }
 
 fn is_space_unit(unit: u16) -> bool {
@@ -386,5 +386,5 @@ pub(crate) fn resolve(from: &str, src: &[u16]) -> Result<Option<Vec<u16>>, Failu
         }
     }
     let joined = parts.join(&u16::from(b'/'));
-    Ok(safe_path(&kotlin::from_units(&joined)).then_some(joined))
+    Ok(safe_path(&utf16::from_units(&joined)).then_some(joined))
 }

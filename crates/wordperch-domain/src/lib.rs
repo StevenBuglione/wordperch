@@ -5,7 +5,7 @@ use workspace_hack as _;
 
 pub mod intelligence;
 pub mod java;
-pub mod kotlin;
-pub mod kotlinx;
+pub mod json;
 pub mod reading;
 pub mod thrown;
+pub mod utf16;

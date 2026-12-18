@@ -3,8 +3,8 @@
 
 use unicode_general_category::{GeneralCategory as G, get_general_category};
 
-use crate::kotlin;
 use crate::reading::unit_is_whitespace;
+use crate::utf16;
 
 /// `Character.codePointAt(seq, i)`: a surrogate pair as one code point, with how many units it takes.
 pub(crate) fn cp_at(text: &[u16], i: usize) -> (u32, usize) {
@@ -46,16 +46,16 @@ pub(crate) fn is_lower(cp: u32) -> bool {
 
 /// `\p{L}`.
 pub(crate) fn is_letter(cp: u32) -> bool {
-    char::from_u32(cp).is_some_and(kotlin::is_letter)
+    char::from_u32(cp).is_some_and(utf16::is_letter)
 }
 
 /// `\p{N}`.
 pub(crate) fn is_number(cp: u32) -> bool {
-    char::from_u32(cp).is_some_and(kotlin::is_number)
+    char::from_u32(cp).is_some_and(utf16::is_number)
 }
 
 fn is_letter_or_digit(cp: u32) -> bool {
-    char::from_u32(cp).is_some_and(kotlin::is_letter_or_digit)
+    char::from_u32(cp).is_some_and(utf16::is_letter_or_digit)
 }
 
 fn is_mark(cp: u32) -> bool {
@@ -177,7 +177,7 @@ pub(crate) fn is(text: &[u16], word: &str) -> bool {
 
 /// Text from UTF-16 units, as the JVM writes it out (half a surrogate pair as `?`).
 pub(crate) fn string(units: &[u16]) -> String {
-    kotlin::from_units(units)
+    utf16::from_units(units)
 }
 
 /// A count or offset as Kotlin's `Int`.

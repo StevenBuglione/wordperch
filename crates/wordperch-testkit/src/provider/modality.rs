@@ -14,7 +14,7 @@ use std::fmt::Debug;
 use std::sync::Arc;
 use std::time::Duration;
 
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_intelligence::providers::task::Citation;
 
 use super::declaration::{IMAGE_DESCRIPTION, SPEECH, TRANSCRIPTION, modality_io};
@@ -44,7 +44,7 @@ impl ReaderChoice {
     /// # Errors
     /// For text, or a blank surface.
     pub fn new(modality: Modality, surface: &str) -> Result<Self, Invalid> {
-        if modality == Modality::Text || kotlin::is_blank(surface) {
+        if modality == Modality::Text || utf16::is_blank(surface) {
             return Err(Invalid("a reader's choice is of voice or an image, on a named surface"));
         }
         Ok(Self {
@@ -610,7 +610,7 @@ impl Kind for Speech {
         let provider = subject.provider();
         let mut other_language = speech_request(subject, None, None, None);
         "zz".clone_into(&mut other_language.language);
-        let length = kotlin::utf16_len(subject.text());
+        let length = utf16::utf16_len(subject.text());
         let long = subject.text().repeat(1 + MAX_SEGMENT / length);
         let speak = |request: SpeechRequest| -> BoxFuture<'a, Result<(), Failure>> {
             Box::pin(async move { provider.speak(request).await.map(drop) })
@@ -641,7 +641,7 @@ pub async fn every_voice_is_named_with_its_languages(kit: &mut Kit<Speech>) {
     assert_eq!(voices.len(), ids.len(), "voice ids are unique");
     for voice in voices {
         assert!(
-            !kotlin::is_blank(&voice.label) && !voice.languages.is_empty(),
+            !utf16::is_blank(&voice.label) && !voice.languages.is_empty(),
             "{}",
             voice.id
         );
@@ -682,7 +682,7 @@ pub async fn a_segment_comes_back_as_audio_with_its_words_placed(kit: &mut Kit<S
             "a word within the text"
         );
         let said = String::from_utf16_lossy(&units[word.start..word.end]);
-        assert!(!kotlin::is_blank(&said) && word.duration_millis >= 0);
+        assert!(!utf16::is_blank(&said) && word.duration_millis >= 0);
     }
 }
 
@@ -754,7 +754,7 @@ pub async fn the_readers_recording_comes_back_as_text(kit: &mut Kit<Transcriptio
         .await;
     let result = result.expect("transcribed");
     kit.watch.saw_text(&result.text);
-    assert_eq!(subject.words(), kotlin::trim(&result.text));
+    assert_eq!(subject.words(), utf16::trim(&result.text));
 }
 
 pub async fn only_the_readers_own_choice_of_voice_sends_audio(kit: &mut Kit<Transcription>) {
@@ -841,12 +841,12 @@ pub async fn a_chosen_figure_is_described_from_its_approved_context(kit: &mut Ki
         .await;
     let result = result.expect("described");
     kit.watch.saw_text(&result.description);
-    assert!(!kotlin::is_blank(&result.description));
+    assert!(!utf16::is_blank(&result.description));
     assert!(!result.citations.is_empty(), "it cites the approved context");
     let context = subject.context();
     for citation in &result.citations {
         let real = usize::try_from(citation.passage).is_ok_and(|i| i < context.len());
-        assert!(real && !kotlin::is_blank(&citation.label), "a real context entry");
+        assert!(real && !utf16::is_blank(&citation.label), "a real context entry");
     }
 }
 

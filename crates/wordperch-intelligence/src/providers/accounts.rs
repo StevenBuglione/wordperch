@@ -109,7 +109,7 @@ fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Listed 
     let named: Vec<String> = env("WORDPERCH_AI_PROVIDERS")
         .unwrap_or_default()
         .split(',')
-        .map(|n| wordperch_domain::kotlin::trim(n).to_lowercase())
+        .map(|n| wordperch_domain::utf16::trim(n).to_lowercase())
         .filter(|n| !n.is_empty())
         .collect();
     let mut listed: Vec<String> = Vec::new();

@@ -28,7 +28,7 @@ use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_accounts::{Error, now, reader};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_opds::{ACQUISITION, EPUB, Feed, NAVIGATION, Navigation, SEARCH_TYPE, segment};
 
 use super::Api;
@@ -118,7 +118,7 @@ fn redirect(api: &Api) -> Response {
 /// `app()`, then the route.
 async fn answer(api: &Arc<Api>, parts: &Parts, route: Route) -> Result<Response, Stop> {
     library(api).await?;
-    let cursor = param(parts, "cursor").filter(|c| kotlin::utf16_len(c) <= MAX_CURSOR);
+    let cursor = param(parts, "cursor").filter(|c| utf16::utf16_len(c) <= MAX_CURSOR);
     let access = authenticate(api, parts).await?;
     let principal = access.principal.as_str();
     match route {
@@ -412,8 +412,8 @@ async fn author_books(api: &Arc<Api>, principal: &str, id: String) -> Result<Res
 
 /// `GET /opds/search?q=`: the books that match, best first; an empty search is an empty feed.
 async fn search(api: &Arc<Api>, principal: &str, parts: &Parts) -> Result<Response, Stop> {
-    let query = kotlin::trim(&param(parts, "q").unwrap_or_default()).to_owned();
-    if kotlin::utf16_len(&query) > MAX_QUERY {
+    let query = utf16::trim(&param(parts, "q").unwrap_or_default()).to_owned();
+    if utf16::utf16_len(&query) > MAX_QUERY {
         return Err(Stop::Fail(Error::Failure("invalid_catalog_query")));
     }
     let q = segment(&query);
@@ -462,7 +462,7 @@ async fn file(api: &Arc<Api>, access: &Access, id: &str) -> Result<Response, Sto
         access.principal.clone(),
         access.password.clone(),
         id.to_owned(),
-        kotlin::take(&copy.title, 500).into_owned(),
+        utf16::take(&copy.title, 500).into_owned(),
     );
     api.db(move |store| {
         store.write(|tx| {

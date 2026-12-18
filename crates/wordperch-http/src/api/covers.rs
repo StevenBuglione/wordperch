@@ -237,7 +237,7 @@ fn content_type(text: &str) -> Result<Option<HeaderValue>, String> {
     if let Some(known) = COVER_TYPES.into_iter().find(|t| *t == text) {
         return Ok(Some(HeaderValue::from_static(known)));
     }
-    if wordperch_domain::kotlin::is_blank(text) {
+    if wordperch_domain::utf16::is_blank(text) {
         return Ok(Some(HeaderValue::from_static("*/*")));
     }
     if text.contains([';', ',', '"']) {
@@ -245,15 +245,15 @@ fn content_type(text: &str) -> Result<Option<HeaderValue>, String> {
     }
     let bad = || format!("Bad Content-Type format: {text}");
     let Some((kind, subtype)) = text.split_once('/') else {
-        return if wordperch_domain::kotlin::trim(text) == "*" {
+        return if wordperch_domain::utf16::trim(text) == "*" {
             Ok(Some(HeaderValue::from_static("*/*")))
         } else {
             Err(bad())
         };
     };
     let (kind, subtype) = (
-        wordperch_domain::kotlin::trim(kind),
-        wordperch_domain::kotlin::trim(subtype),
+        wordperch_domain::utf16::trim(kind),
+        wordperch_domain::utf16::trim(subtype),
     );
     if kind.is_empty() || subtype.is_empty() || subtype.contains('/') || kind.contains(' ') || subtype.contains(' ') {
         return Err(bad());

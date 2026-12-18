@@ -196,7 +196,7 @@ pub(crate) async fn open() -> Arc<dyn Subject> {
     let route = codex.route_model().to_owned();
     // The model this server names: the qualified one, or Codex's own choice.
     let models = Arc::new(move |_| {
-        let model = ModelInfo::new(&route, &wordperch_domain::kotlin::take(&route, 60));
+        let model = ModelInfo::new(&route, &wordperch_domain::utf16::take(&route, 60));
         Box::pin(async move { Ok(vec![model]) }) as _
     });
     Arc::new(CodexSubject {

@@ -4,7 +4,7 @@
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use wordperch_crypto::tink::Aead;
 use wordperch_crypto::vault::{self, DataKey};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use zeroize::Zeroizing;
 
 use crate::{Error, Result};
@@ -67,7 +67,7 @@ pub fn title(kind: &str, provider: &str) -> Option<&'static str> {
     if let Some(slot) = fixed(kind, provider) {
         return Some(slot.title);
     }
-    let member = provider.strip_prefix(MEMBER).map(kotlin::utf16_len);
+    let member = provider.strip_prefix(MEMBER).map(utf16::utf16_len);
     (kind == "library" && member.is_some_and(|n| (1..=16).contains(&n))).then_some("Library account")
 }
 
@@ -118,16 +118,16 @@ pub fn peek(
 /// 8192 characters without control characters; a label trimmed, empty as none, at most 60 characters.
 pub fn checked<'a>(slot: Slot, secret: &'a str, label: Option<&'a str>) -> Result<(&'a str, Option<&'a str>)> {
     let value = if slot.method == "api_key" {
-        kotlin::trim(secret)
+        utf16::trim(secret)
     } else {
         secret
     };
-    let length = kotlin::utf16_len(value);
-    if length == 0 || length > MAX_SECRET || value.chars().any(kotlin::is_iso_control) {
+    let length = utf16::utf16_len(value);
+    if length == 0 || length > MAX_SECRET || value.chars().any(utf16::is_iso_control) {
         return Err(Error::Failure("invalid_credential"));
     }
-    let name = label.map(kotlin::trim).filter(|n| !n.is_empty());
-    if name.is_some_and(|n| kotlin::utf16_len(n) > 60 || n.chars().any(kotlin::is_iso_control)) {
+    let name = label.map(utf16::trim).filter(|n| !n.is_empty());
+    if name.is_some_and(|n| utf16::utf16_len(n) > 60 || n.chars().any(utf16::is_iso_control)) {
         return Err(Error::Failure("invalid_credential"));
     }
     Ok((value, name))

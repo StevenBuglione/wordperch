@@ -13,7 +13,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
 use regex::Regex;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_intelligence::providers::task::{StudySpec, check};
 
 use super::declaration::{MODALITY_TASKS, TASKS};
@@ -127,7 +127,7 @@ async fn connect(subject: &dyn Subject, reader: &str) {
     );
     let code = if device_code(subject) {
         assert!(
-            sign_in.user_code().is_some_and(|c| !kotlin::is_blank(c)),
+            sign_in.user_code().is_some_and(|c| !utf16::is_blank(c)),
             "a device sign-in shows a code"
         );
         String::new()
@@ -160,7 +160,7 @@ fn format_request(subject: &dyn Subject, reader: &str, task: &str, single: bool)
     let passage = subject.passage();
     let named = SUBJECT.find(passage).map_or("it", |m| m.as_str()).to_owned();
     let word = WORD.find(passage).map_or_else(
-        || kotlin::trim(passage).split(' ').next().unwrap_or_default().to_owned(),
+        || utf16::trim(passage).split(' ').next().unwrap_or_default().to_owned(),
         |m| m.as_str().to_owned(),
     );
     let mut ask = request(subject, reader, task);
@@ -238,7 +238,7 @@ pub async fn the_declaration_is_complete_and_consistent(kit: &mut Kit) {
 pub async fn every_steered_check_is_driven_or_waived(kit: &mut Kit) {
     let subject = kit.open().await;
     for (steer, reason) in subject.waived() {
-        assert!(kotlin::utf16_len(reason) >= 12, "waiving {steer:?} needs a reason");
+        assert!(utf16::utf16_len(reason) >= 12, "waiving {steer:?} needs a reason");
     }
     for steer in Steer::ALL.into_iter().filter(|s| steers(&*subject, *s)) {
         let driven = kit.open().await;
@@ -473,10 +473,10 @@ pub async fn an_explanation_cites_the_passage(kit: &mut Kit) {
         panic!("not an explanation")
     };
     assert!(
-        !kotlin::is_blank(&evidence) && subject.passage().contains(&evidence),
+        !utf16::is_blank(&evidence) && subject.passage().contains(&evidence),
         "evidence is an exact substring of the passage"
     );
-    assert!(!kotlin::is_blank(&meaning));
+    assert!(!utf16::is_blank(&meaning));
 }
 
 /// Every declared format comes back as its own draft, grounded in the passage with nothing removed; a study set comes
@@ -541,7 +541,7 @@ fn grounded_format(ask: &TaskRequest, draft: Draft) {
             Draft::Answer { citations: kept, .. },
         ) => {
             assert_eq!("ask", ask.task, "{label}");
-            assert!(!kotlin::is_blank(&title) && !kotlin::is_blank(&because), "{label}");
+            assert!(!utf16::is_blank(&title) && !utf16::is_blank(&because), "{label}");
             assert!(!citations.is_empty(), "{label} cites a passage");
             assert_eq!(citations.len(), kept.len(), "{label} cites only real passages");
         }
@@ -555,27 +555,27 @@ fn grounded_format(ask: &TaskRequest, draft: Draft) {
             Draft::Entity { citations: kept, .. },
         ) => {
             assert_eq!("xray", ask.task, "{label}");
-            assert!(!kotlin::is_blank(&name) && !kotlin::is_blank(&description), "{label}");
+            assert!(!utf16::is_blank(&name) && !utf16::is_blank(&description), "{label}");
             assert!(!citations.is_empty(), "{label} cites a passage");
             assert_eq!(citations.len(), kept.len(), "{label} cites only real passages");
         }
         (Draft::Definition { definition, .. }, _) => {
             assert_eq!("word", ask.task, "{label}");
-            assert!(!kotlin::is_blank(&definition), "{label}");
+            assert!(!utf16::is_blank(&definition), "{label}");
         }
         (Draft::Prose { text, .. }, Draft::Prose { text: kept, .. }) => {
             assert!(ask.prose, "{label} answers in prose only when asked");
-            assert!(!kotlin::is_blank(&text), "{label}");
-            assert_eq!(kotlin::trim(&text), kept, "{label} cites only real passages");
+            assert!(!utf16::is_blank(&text), "{label}");
+            assert_eq!(utf16::trim(&text), kept, "{label} cites only real passages");
         }
         (Draft::StudySet(items), Draft::StudySet(kept)) => {
             assert!(ask.study.is_some(), "{label}");
             assert!(
-                !items.is_empty() && items.iter().all(|i| !kotlin::is_blank(&i.point)),
+                !items.is_empty() && items.iter().all(|i| !utf16::is_blank(&i.point)),
                 "{label}"
             );
             assert_eq!(items.len(), kept.len(), "{label} items name real passages");
-            let quotes: Vec<&str> = items.iter().map(|i| kotlin::trim(&i.quote)).collect();
+            let quotes: Vec<&str> = items.iter().map(|i| utf16::trim(&i.quote)).collect();
             let kept: Vec<&str> = kept.iter().map(|i| i.quote.as_str()).collect();
             assert_eq!(quotes, kept, "{label} quotes come from the passage");
         }

@@ -16,8 +16,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use rusqlite::{Connection, OptionalExtension as _, ToSql};
 use tokio::sync::{broadcast, watch};
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
 use wordperch_domain::thrown::{self, NO_MATCH};
+use wordperch_domain::utf16;
 use wordperch_store::Store;
 
 use super::model::{
@@ -89,8 +89,8 @@ impl Trail {
             self.source = Some(from);
         }
         if self.reasoning_units < MAX_REASONING {
-            let kept = kotlin::take(delta, MAX_REASONING - self.reasoning_units);
-            self.reasoning_units += kotlin::utf16_len(&kept);
+            let kept = utf16::take(delta, MAX_REASONING - self.reasoning_units);
+            self.reasoning_units += utf16::utf16_len(&kept);
             self.reasoning.push_str(&kept);
         }
     }
@@ -112,11 +112,11 @@ impl Trail {
     fn parts(&self, at: i64) -> Vec<Part> {
         let mut parts = Vec::new();
         if let Some(started) = self.started_at
-            && !kotlin::is_blank(&self.reasoning)
+            && !utf16::is_blank(&self.reasoning)
         {
             let seconds = ((self.ended_at.unwrap_or(at) - started + 500) / 1000).max(1);
             parts.push(Part::Reasoning {
-                text: kotlin::trim(&self.reasoning).to_owned(),
+                text: utf16::trim(&self.reasoning).to_owned(),
                 seconds: Some(i32::try_from(seconds).unwrap_or(i32::MAX)),
                 state: ReasoningState::Done,
                 source: self.source.unwrap_or_default(),
@@ -292,9 +292,9 @@ impl Tasks {
             kind: start.kind,
             status: start.status,
             origin: start.origin,
-            title: kotlin::take(kotlin::trim(&start.title), 160).into_owned(),
+            title: utf16::take(utf16::trim(&start.title), 160).into_owned(),
             book: start.book.clone(),
-            book_title: start.book_title.as_deref().map(|t| kotlin::take(t, 200).into_owned()),
+            book_title: start.book_title.as_deref().map(|t| utf16::take(t, 200).into_owned()),
             thread: start.thread.clone(),
             message: start.message.clone(),
             provider: start.provider.clone(),
@@ -675,13 +675,13 @@ pub fn one_line(text: &str, max: usize) -> String {
             joined.push(c);
         }
     }
-    let joined = kotlin::trim(&joined);
-    if kotlin::utf16_len(joined) <= max {
+    let joined = utf16::trim(&joined);
+    if utf16::utf16_len(joined) <= max {
         joined.to_owned()
     } else {
         format!(
             "{}…",
-            kotlin::take(joined, max - 1).trim_end_matches(kotlin::is_whitespace)
+            utf16::take(joined, max - 1).trim_end_matches(utf16::is_whitespace)
         )
     }
 }
@@ -804,7 +804,7 @@ impl Handle {
                 .collect();
             steps.push(Step {
                 kind,
-                label: kotlin::take(label, 120).into_owned(),
+                label: utf16::take(label, 120).into_owned(),
                 at,
                 ended_at: None,
                 done_label: None,
@@ -882,7 +882,7 @@ impl Handle {
         if self.task().book_title.as_deref() == Some(title) {
             return;
         }
-        let kept = kotlin::take(title, 200).into_owned();
+        let kept = utf16::take(title, 200).into_owned();
         if let Some(task) = self.update(|t, _| {
             Some(Task {
                 book_title: Some(kept),
@@ -998,7 +998,7 @@ impl Handle {
             if current.status.ended() {
                 return None;
             }
-            let problem = problem.map(|p| kotlin::take(p, 80).into_owned());
+            let problem = problem.map(|p| utf16::take(p, 80).into_owned());
             let retryable = (status == Status::Failed && problem.as_deref().is_some_and(|p| RETRYABLE.contains(&p)))
                 || (status == Status::Refused && problem.as_deref().is_some_and(|p| BUSY.contains(&p)));
             let steps = current

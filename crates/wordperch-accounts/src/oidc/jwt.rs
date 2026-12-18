@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 
 use super::Failure;
 use crate::identity::primitive_content;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 /// Tolerated clock difference with the provider.
 pub(crate) const SKEW_SECONDS: i64 = 120;
@@ -209,7 +209,7 @@ fn object(part: &str) -> Result<Object, Failure> {
 /// The first half of Kotlin's `verifySigned`: shape, header, claims, signature bytes, algorithm and `crit`.
 pub(crate) fn parse(token: &str) -> Result<Parsed, Failure> {
     let parts: Vec<&str> = token.split('.').collect();
-    if parts.len() != 3 || kotlin::utf16_len(token) > 16_384 {
+    if parts.len() != 3 || utf16::utf16_len(token) > 16_384 {
         return Err(Failure("oidc_token_invalid"));
     }
     let header = object(parts[0])?;
@@ -323,7 +323,7 @@ pub(crate) fn check_logout(header: &Object, claims: &Object, issuer: &str, now: 
     }
     let short = |name: &str| {
         text(claims, name)
-            .filter(|v| !v.is_empty() && kotlin::utf16_len(v) <= 255)
+            .filter(|v| !v.is_empty() && utf16::utf16_len(v) <= 255)
             .map(str::to_owned)
     };
     let subject = short("sub");

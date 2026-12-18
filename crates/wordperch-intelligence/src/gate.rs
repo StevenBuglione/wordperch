@@ -397,7 +397,7 @@ pub fn expire_receipts(db: &Connection, now: i64) -> Result<()> {
 pub fn reference(db: &Connection, reader: &str, id: &str, reference: &str) -> Result<()> {
     db.execute(
         "UPDATE ai_operation SET reference=? WHERE principal_id=? AND id=? AND reference IS NULL",
-        rusqlite::params![wordperch_domain::kotlin::take(reference, 200), reader, id],
+        rusqlite::params![wordperch_domain::utf16::take(reference, 200), reader, id],
     )?;
     Ok(())
 }
@@ -421,10 +421,7 @@ pub fn report(db: &Connection, reader: &str, id: &str, end: Option<(&str, i64)>,
         _ => "confirmed",
     };
     let known = settled != "unknown";
-    let take = |t: &Option<String>| {
-        t.as_deref()
-            .map(|t| wordperch_domain::kotlin::take(t, 200).into_owned())
-    };
+    let take = |t: &Option<String>| t.as_deref().map(|t| wordperch_domain::utf16::take(t, 200).into_owned());
     let changed = db.execute(
         "UPDATE ai_operation SET state=COALESCE(?,state),finished_at=COALESCE(?,finished_at),charge=?,input_units=?,
             output_units=?,cost=?,currency=?,reference=?,reported_model=?

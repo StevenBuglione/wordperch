@@ -161,7 +161,7 @@ fn in_runs(runs: &[(u32, u32)], cp: u32) -> bool {
 
 /// `Character.isLetterOrDigit(int)` on JDK 17.
 pub fn is_letter_or_digit(cp: u32) -> bool {
-    char::from_u32(cp).is_some_and(wordperch_domain::kotlin::is_letter_or_digit)
+    char::from_u32(cp).is_some_and(wordperch_domain::utf16::is_letter_or_digit)
         && !in_runs(NOT_LETTER_OR_DIGIT_IN_13, cp)
 }
 

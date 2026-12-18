@@ -8,7 +8,7 @@
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 /// A TV that hasn't reported for this long isn't showing anything the phone can act on.
 const LIVE_SECONDS: i64 = 20;
@@ -60,8 +60,8 @@ pub fn is_uuid(text: &str) -> bool {
 
 /// Kotlin's `deviceLabel`: the name trimmed, when it is 1 to 60 characters without control characters.
 pub fn device_label(name: Option<&str>) -> Option<String> {
-    let name = kotlin::trim(name?);
-    let fits = !name.is_empty() && kotlin::utf16_len(name) <= 60 && !name.chars().any(kotlin::is_iso_control);
+    let name = utf16::trim(name?);
+    let fits = !name.is_empty() && utf16::utf16_len(name) <= 60 && !name.chars().any(utf16::is_iso_control);
     fits.then(|| name.to_owned())
 }
 
@@ -189,7 +189,7 @@ pub fn book_of(db: &Connection, device: &str) -> Result<Option<String>> {
 fn label(text: &str) -> String {
     let mut out = String::new();
     let mut space = false;
-    for c in kotlin::trim(text).chars() {
+    for c in utf16::trim(text).chars() {
         if matches!(c, ' ' | '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r') {
             space = true;
             continue;
@@ -203,14 +203,14 @@ fn label(text: &str) -> String {
     if space {
         out.push(' ');
     }
-    kotlin::take(&out, 200).into_owned()
+    utf16::take(&out, 200).into_owned()
 }
 
 /// Whether a report holds together (`report`'s first check): a known mode, and while reading, the book, edition,
 /// section and place.
 fn valid(report: &Report) -> bool {
     let reading = report.mode != "home";
-    let long = |id: &Option<String>| id.as_deref().is_some_and(|i| kotlin::utf16_len(i) > 64);
+    let long = |id: &Option<String>| id.as_deref().is_some_and(|i| utf16::utf16_len(i) > 64);
     MODES.contains(&report.mode.as_str())
         && !(reading
             && (report.book_id.is_none()
@@ -218,7 +218,7 @@ fn valid(report: &Report) -> bool {
                 || report.href.is_none()
                 || report.offset.is_none()))
         && report.offset.is_none_or(|o| o >= 0)
-        && report.href.as_deref().map_or(0, kotlin::utf16_len) <= 1024
+        && report.href.as_deref().map_or(0, utf16::utf16_len) <= 1024
         && !long(&report.book_id)
         && !long(&report.edition_id)
 }
@@ -341,7 +341,7 @@ pub fn passage(db: &Connection, edition: &str, href: &str, offset: i32) -> Resul
 }
 
 fn whitespace(unit: u16) -> bool {
-    char::from_u32(u32::from(unit)).is_some_and(kotlin::is_whitespace)
+    char::from_u32(u32::from(unit)).is_some_and(utf16::is_whitespace)
 }
 
 fn high(unit: u16) -> bool {
@@ -441,7 +441,7 @@ mod tests {
     fn a_surrogate_pair_is_never_cut() {
         let text = format!("{}😀{}", "a".repeat(399), "b".repeat(10));
         let (shown, _, end) = passage_in(&units(&text), 0).unwrap();
-        assert_eq!((kotlin::utf16_len(&shown), end), (399, 399));
+        assert_eq!((utf16::utf16_len(&shown), end), (399, 399));
     }
 
     #[test]

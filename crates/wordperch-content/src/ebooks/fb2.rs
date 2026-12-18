@@ -9,7 +9,7 @@ use std::fmt::Write as _;
 
 use roxmltree::Node;
 use sha2::{Digest, Sha256};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use crate::blocks::hex;
 use crate::java::base64::mime_decode;
@@ -215,7 +215,7 @@ impl Book<'_, '_, '_> {
         let mut total = 0usize;
         for bin in children(root, Some("binary")) {
             let id = self.xml.attribute(bin, "id");
-            if kotlin::is_blank(&id) {
+            if utf16::is_blank(&id) {
                 continue;
             }
             let kind = self.xml.attribute(bin, "content-type").to_ascii_lowercase();
@@ -225,7 +225,7 @@ impl Book<'_, '_, '_> {
                 "image/gif" => "gif",
                 _ => continue,
             };
-            let Ok(data) = mime_decode(kotlin::trim(&self.xml.text_content(bin))) else {
+            let Ok(data) = mime_decode(utf16::trim(&self.xml.text_content(bin))) else {
                 continue;
             };
             if data.len() > MAX_BINARY_BYTES {
@@ -381,7 +381,7 @@ impl Book<'_, '_, '_> {
                 let lines: Vec<String> = children(el, Some("p"))
                     .into_iter()
                     .map(|p| self.inline(p))
-                    .filter(|l| !kotlin::is_blank(l))
+                    .filter(|l| !utf16::is_blank(l))
                     .collect();
                 if !lines.is_empty() {
                     let _ = writeln!(out, "<h{level}>{}</h{level}>", lines.join("<br/>"));
@@ -548,7 +548,7 @@ fn descendants<'a, 'input>(el: El<'a, 'input>, name: &str) -> Vec<El<'a, 'input>
 
 /// `s.replace(Regex("\\s+"), " ").trim()`.
 fn clean(s: &str) -> String {
-    kotlin::trim(&replace_runs(s, is_regex_space)).to_owned()
+    utf16::trim(&replace_runs(s, is_regex_space)).to_owned()
 }
 
 /// `& < >` escaped, characters below U+0020 other than tab, line feed and carriage return dropped.

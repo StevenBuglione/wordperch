@@ -10,7 +10,7 @@ use regex::Regex;
 use rusqlite::Connection;
 use unicode_general_category::{GeneralCategory, get_general_category};
 use unicode_normalization::UnicodeNormalization as _;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use super::query::{Author, JOINED, View, fts_query, search_terms};
 
@@ -108,7 +108,7 @@ fn nearest<'a>(q: &[u16], allowed: usize, candidates: impl Iterator<Item = &'a s
 /// The name or word in `names` nearest to `query` by spelling, when it is near enough to be a typo: whole names are
 /// tried first ("Dnue" → "Dune"), then single words in them ("lanturn" → "Lantern") (`nearestSpelling`).
 pub fn nearest_spelling(query: &str, names: &[String]) -> Option<String> {
-    let q = kotlin::trim(query).to_lowercase();
+    let q = utf16::trim(query).to_lowercase();
     let units: Vec<u16> = q.encode_utf16().collect();
     if units.len() < 3 {
         return None;
@@ -118,9 +118,9 @@ pub fn nearest_spelling(query: &str, names: &[String]) -> Option<String> {
         5..=8 => 2,
         _ => 3,
     };
-    let near = |text: &str| kotlin::utf16_len(text).abs_diff(units.len()) <= allowed;
+    let near = |text: &str| utf16::utf16_len(text).abs_diff(units.len()) <= allowed;
     let mut whole: Vec<&str> = Vec::new();
-    for name in names.iter().map(|n| kotlin::trim(n)) {
+    for name in names.iter().map(|n| utf16::trim(n)) {
         if !name.is_empty() && near(name) && !whole.contains(&name) {
             whole.push(name);
         }

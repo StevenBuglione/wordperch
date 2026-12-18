@@ -162,7 +162,7 @@ fn tokens(text: &str) -> Vec<(String, usize, usize)> {
     let mut at = 0;
     let mut current: Option<(String, usize)> = None;
     for c in text.chars() {
-        if wordperch_domain::kotlin::is_whitespace(c) {
+        if wordperch_domain::utf16::is_whitespace(c) {
             if let Some((word, start)) = current.take() {
                 out.push((word, start, at));
             }

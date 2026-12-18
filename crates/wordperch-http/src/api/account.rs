@@ -19,7 +19,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use wordperch_accounts::reader::{self, Grant};
 use wordperch_accounts::{Error, token_shaped};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_library::{fonts, shelves};
 use wordperch_reading::{account, feedback, marks, remote, stats};
 
@@ -190,7 +190,7 @@ impl Call {
     }
 
     /// Kotlin's `sourceRequest(code, maximum)`: JSON only (415), at most `maximum` bytes (413), UTF-8 (else the 500
-    /// its uncaught `MalformedInputException` gives), and read as kotlinx reads it ([`wordperch_domain::kotlinx`]),
+    /// its uncaught `MalformedInputException` gives), and read as kotlinx reads it ([`wordperch_domain::json`]),
     /// else 400 with `code`.
     pub(super) async fn json<T: DeserializeOwned>(&mut self, maximum: usize, code: &str) -> Result<T, Stop> {
         if !is_json(&self.parts.headers) {
@@ -202,7 +202,7 @@ impl Call {
         };
         self.body = Body::from(bytes.clone());
         let text = super::support::text(&bytes).map_err(Stop::Reply)?;
-        wordperch_domain::kotlinx::from_str(text).map_err(|_| Stop::Reply(error(StatusCode::BAD_REQUEST, code)))
+        wordperch_domain::json::from_str(text).map_err(|_| Stop::Reply(error(StatusCode::BAD_REQUEST, code)))
     }
 }
 
@@ -289,7 +289,7 @@ pub(super) async fn act<T: Send + 'static>(
 
 /// Kotlin's `takeIf { it.length in range } ?: throw ReaderFailure(code)` on a path parameter.
 pub(super) fn id_in(id: &str, range: std::ops::RangeInclusive<usize>, code: &'static str) -> Result<(), Stop> {
-    if range.contains(&kotlin::utf16_len(id)) {
+    if range.contains(&utf16::utf16_len(id)) {
         Ok(())
     } else {
         Err(Stop::Fail(Error::Failure(code)))
@@ -655,7 +655,7 @@ async fn link_library(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop>
         return Err(untrusted());
     }
     let input: Credential = call.json(8_192 + 512, "invalid_credential").await?;
-    if kotlin::utf16_len(kotlin::trim(&input.secret)) < 8 {
+    if utf16::utf16_len(utf16::trim(&input.secret)) < 8 {
         return Err(Stop::Fail(Error::Failure("invalid_credential")));
     }
     let token = token(api, &call.parts, false).await?;

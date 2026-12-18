@@ -162,7 +162,7 @@ fn invalid() -> Stop {
 
 /// `planStudy`'s checks of the request itself.
 fn check(input: &StudyRequest) -> std::result::Result<(), Stop> {
-    let len = |s: &str| wordperch_domain::kotlin::utf16_len(s);
+    let len = |s: &str| wordperch_domain::utf16::utf16_len(s);
     let resume = input.resume_only
         && (input.mode != "quiz"
             || input.choice.as_deref() != Some("source")
@@ -182,7 +182,7 @@ fn check(input: &StudyRequest) -> std::result::Result<(), Stop> {
         && (input.mode != "recap" || input.chapter.is_some() || input.note_id.is_some())
         || input.from.unwrap_or(1) < 1
         || input.person.as_deref().is_some_and(|p| {
-            wordperch_domain::kotlin::is_blank(p) || len(p) > 64 || p != wordperch_domain::kotlin::trim(p)
+            wordperch_domain::utf16::is_blank(p) || len(p) > 64 || p != wordperch_domain::utf16::trim(p)
         });
     if resume || shape || recap {
         Err(invalid())

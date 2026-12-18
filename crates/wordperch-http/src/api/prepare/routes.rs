@@ -19,7 +19,7 @@ use rusqlite::OptionalExtension as _;
 use serde_json::json;
 use wordperch_accounts::{Error, now};
 use wordperch_content::{comic, ebooks, epub, pdf};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use super::format::{self, Format, Unread};
 use super::{files, lock, pages};
@@ -175,7 +175,7 @@ async fn signed(api: &Arc<Api>, token: Option<String>, display: bool) -> Result<
 /// reply is private.
 fn bounded(parts: &Parts, name: &str) -> Result<String, Stop> {
     param(parts, name)
-        .filter(|v| !kotlin::is_blank(v) && kotlin::utf16_len(v) <= 512)
+        .filter(|v| !utf16::is_blank(v) && utf16::utf16_len(v) <= 512)
         .ok_or_else(|| Stop::Reply(crate::api::support::failure(&Error::Failure("invalid_markup"))))
 }
 
@@ -454,7 +454,7 @@ impl Original {
             .as_deref()
             .unwrap_or_default()
             .chars()
-            .filter(|c| kotlin::is_letter(*c) || kotlin::is_number(*c) || " ._'-".contains(*c))
+            .filter(|c| utf16::is_letter(*c) || utf16::is_number(*c) || " ._'-".contains(*c))
             .collect();
         let mut spaced = String::with_capacity(kept.len());
         for c in kept.chars() {
@@ -466,7 +466,7 @@ impl Original {
                 spaced.push(c);
             }
         }
-        let cut = kotlin::take(kotlin::trim(&spaced), 80);
+        let cut = utf16::take(utf16::trim(&spaced), 80);
         let name = cut.trim_matches(|c| c == '.' || c == ' ');
         let name = if self.title.is_some() && !name.is_empty() {
             name
@@ -604,7 +604,7 @@ async fn content(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Respo
         Stop::Fail(e) => Stop::Reply(crate::api::support::failure(&e)),
         other => other,
     })?;
-    let ticket = param(parts, "ticket").filter(|t| kotlin::utf16_len(t) == 43);
+    let ticket = param(parts, "ticket").filter(|t| utf16::utf16_len(t) == 43);
     let original = if let Some(ticket) = ticket {
         let taken = lock(&api.prepare.tickets).remove(&ticket);
         let (reader, wanted, expires) = taken.ok_or_else(|| refused("sign_in_required"))?;

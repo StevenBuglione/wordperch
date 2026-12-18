@@ -84,7 +84,7 @@ pub fn record_ask(
             wordperch_accounts::uuid()?,
             reader,
             book,
-            wordperch_domain::kotlin::take(question, 500).as_ref(),
+            wordperch_domain::utf16::take(question, 500).as_ref(),
             up_to,
             now
         ],

@@ -8,7 +8,7 @@
 use std::sync::LazyLock;
 
 use regex::Regex;
-use wordperch_domain::{java, kotlin};
+use wordperch_domain::{java, utf16};
 
 /// How much of a title orders a shelf (`SORT_KEY_CHARS`).
 pub const SORT_KEY_CHARS: usize = 80;
@@ -35,7 +35,7 @@ fn java_word(c: char) -> bool {
 
 /// Java 17's word character for `\b`: a letter, a decimal digit or `_`.
 fn boundary_word(c: char) -> bool {
-    c == '_' || kotlin::is_letter_or_digit(c)
+    c == '_' || utf16::is_letter_or_digit(c)
 }
 
 fn compile(pattern: &str) -> Regex {
@@ -44,20 +44,20 @@ fn compile(pattern: &str) -> Regex {
 
 /// `upstreamId`: an ID a provider names something with, within reason; `None` breaks the contract.
 pub fn upstream_id(id: &str) -> Option<&str> {
-    let length = kotlin::utf16_len(id);
-    (length > 0 && length <= MAX_UPSTREAM_ID && !id.chars().any(kotlin::is_iso_control)).then_some(id)
+    let length = utf16::utf16_len(id);
+    (length > 0 && length <= MAX_UPSTREAM_ID && !id.chars().any(utf16::is_iso_control)).then_some(id)
 }
 
 /// Whether any UTF-16 unit of `text` is a letter (`any(Char::isLetter)`): half a surrogate pair is not.
 pub fn has_letter(text: &str) -> bool {
-    text.encode_utf16().any(kotlin::unit_is_letter)
+    text.encode_utf16().any(utf16::unit_is_letter)
 }
 
 /// `readerTitle`: no leading "(1999) ", and "Dune--The Heir" as "Dune: The Heir".
 pub fn reader_title(name: &str) -> String {
     let dated = without_year(name);
     let joined = joined_dashes(dated);
-    if kotlin::is_blank(&joined) {
+    if utf16::is_blank(&joined) {
         name.to_owned()
     } else {
         joined
@@ -114,7 +114,7 @@ fn joined_dashes(text: &str) -> String {
 /// `sortKey`: lower case, trimmed, without a leading article, at most [`SORT_KEY_CHARS`] UTF-16 units.
 pub fn sort_key(title: &str) -> String {
     let lower = title.to_lowercase();
-    let trimmed = kotlin::trim(&lower);
+    let trimmed = utf16::trim(&lower);
     let mut rest = trimmed;
     for article in ["the", "an", "a"] {
         if let Some(after) = trimmed.strip_prefix(article)
@@ -124,7 +124,7 @@ pub fn sort_key(title: &str) -> String {
             break;
         }
     }
-    kotlin::take(rest, SORT_KEY_CHARS).into_owned()
+    utf16::take(rest, SORT_KEY_CHARS).into_owned()
 }
 
 /// `formatNumber`: a whole number without its `.0`, else as Java writes a double.
@@ -161,7 +161,7 @@ pub fn readable(extensions: &[String]) -> bool {
 
 /// `genreName`: a genre worth showing, its first letter upper-cased; not a hashtag stub or a placeholder.
 pub fn genre_name(raw: &str) -> Option<String> {
-    let trimmed = kotlin::trim(raw);
+    let trimmed = utf16::trim(raw);
     if trimmed.starts_with('#') || !has_letter(trimmed) {
         return None;
     }
@@ -221,15 +221,15 @@ pub fn plain_text(html: &str) -> String {
         .replace("&#39;", "'")
         .replace("&nbsp;", " ");
     let text = SPACES.replace_all(&text, " ");
-    let text = kotlin::trim(&text);
+    let text = utf16::trim(&text);
     let text = LABEL.replace(text, "");
-    kotlin::take(&text, 2000).into_owned()
+    utf16::take(&text, 2000).into_owned()
 }
 
 /// A summary worth keeping: the plain text, when it is at least 60 units long ("book by J. K. Rowling" isn't).
 pub fn summary(raw: &str) -> Option<String> {
     let text = plain_text(raw);
-    (kotlin::utf16_len(&text) >= 60).then_some(text)
+    (utf16::utf16_len(&text) >= 60).then_some(text)
 }
 
 static BRACKETED: LazyLock<Regex> = LazyLock::new(|| compile(r"[ \t\n\x0B\x0C\r]*[(\[]([^()\[\]]*)[)\]]$"));
@@ -292,35 +292,35 @@ fn novel_tail(t: &str) -> Option<usize> {
 pub fn series_suffix_free(title: &str, series: &str) -> String {
     let lower = series.to_lowercase();
     let words: Vec<&str> = lower
-        .split(|c: char| !(kotlin::is_letter(c) || kotlin::is_number(c)))
-        .filter(|w| kotlin::utf16_len(w) > 2 && *w != "the" && *w != "and")
+        .split(|c: char| !(utf16::is_letter(c) || utf16::is_number(c)))
+        .filter(|w| utf16::utf16_len(w) > 2 && *w != "the" && *w != "and")
         .collect();
     let names = |part: &str| -> bool {
         let part = part.to_lowercase();
         !words.is_empty() && words.iter().filter(|w| part.contains(**w)).count() * 2 >= words.len()
     };
-    let mut t = kotlin::trim(title).to_owned();
+    let mut t = utf16::trim(title).to_owned();
     if let Some(m) = BRACKETED.captures(&t) {
         let whole = m.get(0).map_or(0..0, |g| g.range());
         let inside = m.get(1).map_or("", |g| g.as_str());
         if names(inside) || numbered(inside) {
             let mut cut = t.clone();
             cut.replace_range(whole, "");
-            kotlin::trim(&cut).clone_into(&mut t);
+            utf16::trim(&cut).clone_into(&mut t);
         }
     }
     if let Some(at) = novel_tail(&t)
         && at > 0
     {
-        let kept = kotlin::trim(&t[..at]).to_owned();
+        let kept = utf16::trim(&t[..at]).to_owned();
         t = kept;
     }
-    if kotlin::is_blank(&t) { title.to_owned() } else { t }
+    if utf16::is_blank(&t) { title.to_owned() } else { t }
 }
 
 /// A book's own title when it is one, not a bare number such as "Vol. 3" (`storeBooks`).
 pub fn own_title(candidate: &str) -> Option<&str> {
-    let t = kotlin::trim(candidate);
+    let t = utf16::trim(candidate);
     (has_letter(t) && !BARE_NUMBER.is_match(t)).then_some(t)
 }
 
@@ -344,7 +344,7 @@ mod tests {
         assert_eq!(sort_key("An Echo"), "echo");
         assert_eq!(sort_key("Theory"), "theory");
         assert_eq!(sort_key("A"), "a");
-        assert_eq!(kotlin::utf16_len(&sort_key(&"x".repeat(100))), 80);
+        assert_eq!(utf16::utf16_len(&sort_key(&"x".repeat(100))), 80);
     }
 
     #[test]

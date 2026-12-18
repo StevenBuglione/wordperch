@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use crate::{Error, Result};
 
@@ -70,8 +70,8 @@ fn draw(count: usize) -> Result<String> {
 /// `ReadingApps.create`: a new password labelled `label` (trimmed, 1 to 60 characters, no control characters), while
 /// the reader has fewer than 20 in use.
 pub fn create(db: &Connection, principal: &str, label: &str, now: i64) -> Result<Created> {
-    let name = kotlin::trim(label);
-    if name.is_empty() || kotlin::utf16_len(name) > 60 || name.chars().any(kotlin::is_iso_control) {
+    let name = utf16::trim(label);
+    if name.is_empty() || utf16::utf16_len(name) > 60 || name.chars().any(utf16::is_iso_control) {
         return Err(Error::Failure("invalid_reading_app"));
     }
     let active: i64 = db.query_row(

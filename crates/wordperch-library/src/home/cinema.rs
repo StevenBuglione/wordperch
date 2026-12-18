@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use crate::notebook::Entry;
 
@@ -337,7 +337,7 @@ fn collapse(units: &[u16]) -> Vec<u16> {
 
 /// Kotlin's `trim()` over UTF-16 units: `Char.isWhitespace` at either end.
 fn trim_units(units: &[u16]) -> &[u16] {
-    let white = |u: &u16| char::from_u32(u32::from(*u)).is_some_and(kotlin::is_whitespace);
+    let white = |u: &u16| char::from_u32(u32::from(*u)).is_some_and(utf16::is_whitespace);
     let start = units.iter().position(|u| !white(u)).unwrap_or(units.len());
     let end = units.iter().rposition(|u| !white(u)).map_or(start, |e| e + 1);
     &units[start..end.max(start)]
@@ -359,7 +359,7 @@ pub fn passage_at(db: &Connection, edition: &str, href: &str, offset: i32) -> ru
         )
         .optional()?
         .flatten();
-    let Some(text) = text.filter(|t| !kotlin::is_blank(t)) else {
+    let Some(text) = text.filter(|t| !utf16::is_blank(t)) else {
         return Ok(None);
     };
     Ok(passage(&text.encode_utf16().collect::<Vec<_>>(), offset))
@@ -368,7 +368,7 @@ pub fn passage_at(db: &Connection, edition: &str, href: &str, offset: i32) -> ru
 fn passage(t: &[u16], offset: i32) -> Option<String> {
     const CLOSERS: [u16; 4] = [0x22, 0x201d, 0x2019, 0x29];
     let n = t.len();
-    let white = |u: u16| char::from_u32(u32::from(u)).is_some_and(kotlin::is_whitespace);
+    let white = |u: u16| char::from_u32(u32::from(u)).is_some_and(utf16::is_whitespace);
     let is_end = |i: usize| {
         matches!(t[i], 0x2e | 0x21 | 0x3f | 0x0a) && (i + 1 >= n || white(t[i + 1]) || CLOSERS.contains(&t[i + 1]))
     };
@@ -394,7 +394,7 @@ fn passage(t: &[u16], offset: i32) -> Option<String> {
         cut.push(0x2026);
         passage = cut;
     }
-    (passage.len() >= 12).then(|| kotlin::from_units(&passage))
+    (passage.len() >= 12).then(|| utf16::from_units(&passage))
 }
 
 /// `clip`: `text` cut to at most `max` characters at a word, with an ellipsis when anything was cut.
@@ -403,7 +403,7 @@ pub fn clip(text: &str, max: usize) -> String {
     let collapsed = collapse(&units);
     let t = trim_units(&collapsed);
     if t.len() <= max {
-        return kotlin::from_units(t);
+        return utf16::from_units(t);
     }
     let head = &t[..max - 1];
     let mut cut = before_last_space(head);
@@ -416,7 +416,7 @@ pub fn clip(text: &str, max: usize) -> String {
     }
     let mut out = cut.to_vec();
     out.push(0x2026);
-    kotlin::from_units(&out)
+    utf16::from_units(&out)
 }
 
 #[cfg(test)]

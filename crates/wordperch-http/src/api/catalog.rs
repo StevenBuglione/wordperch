@@ -543,8 +543,8 @@ struct Suggestions {
 /// it to one.
 async fn note_suggestions(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     let token = early(token(api, parts, false).await)?;
-    let book = super::support::query(&parts.uri, "book")
-        .filter(|b| (1..=64).contains(&wordperch_domain::kotlin::utf16_len(b)));
+    let book =
+        super::support::query(&parts.uri, "book").filter(|b| (1..=64).contains(&wordperch_domain::utf16::utf16_len(b)));
     let reader = reader(api, token, false).await?;
     let upstream = with_upstream(api, &reader).await?;
     let view = upstream.view(&reader.connection);

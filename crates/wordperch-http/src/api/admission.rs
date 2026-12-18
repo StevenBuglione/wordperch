@@ -10,7 +10,7 @@ use axum::response::Response;
 use serde::Deserialize;
 use wordperch_accounts::{household, invitations, kavita, owner, reader};
 use wordperch_crypto::tink::Aead;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_kavita::Kavita;
 
 use super::Api;
@@ -88,7 +88,7 @@ struct SignIn {
 }
 
 fn is_blank(s: &str) -> bool {
-    s.chars().all(kotlin::is_whitespace)
+    s.chars().all(utf16::is_whitespace)
 }
 
 fn claim_shaped(s: &str) -> bool {
@@ -110,28 +110,28 @@ fn credentials(text: &str) -> Result<Credentials, Response> {
     let username = input
         .as_ref()
         .and_then(|i| i.username.as_deref())
-        .map_or("", kotlin::trim)
+        .map_or("", utf16::trim)
         .to_owned();
     let password = input.as_ref().and_then(|i| i.password.clone()).unwrap_or_default();
     let with_password =
         input.as_ref().is_some_and(|i| is_blank(&i.key)) && (!username.is_empty() || !password.is_empty());
     if with_password
-        && (!(1..=128).contains(&kotlin::utf16_len(&username))
-            || !(1..=256).contains(&kotlin::utf16_len(&password))
-            || username.chars().any(kotlin::is_iso_control))
+        && (!(1..=128).contains(&utf16::utf16_len(&username))
+            || !(1..=256).contains(&utf16::utf16_len(&password))
+            || username.chars().any(utf16::is_iso_control))
     {
         return Err(error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_credentials_format"));
     }
     let invitation = input
         .as_ref()
         .and_then(|i| i.invitation.as_deref())
-        .map(kotlin::trim)
+        .map(utf16::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_owned);
     if invitation.as_deref().is_some_and(|i| !claim_shaped(i)) {
         return Err(error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_invitation_format"));
     }
-    let key = (!with_password).then(|| input.as_ref().map_or("", |i| kotlin::trim(&i.key)).to_owned());
+    let key = (!with_password).then(|| input.as_ref().map_or("", |i| utf16::trim(&i.key)).to_owned());
     Ok(Credentials {
         key,
         username,
@@ -267,8 +267,8 @@ pub(super) async fn invite(api: &Arc<Api>, request: Request) -> Result<Response,
         Err(refused) => return Ok(refused),
     };
     let name = serde_json::from_str::<Invite>(text)
-        .map_or_else(|_| String::new(), |i| kotlin::trim(&i.upstream_name).to_owned());
-    if !(1..=80).contains(&kotlin::utf16_len(&name)) || name.chars().any(kotlin::is_iso_control) {
+        .map_or_else(|_| String::new(), |i| utf16::trim(&i.upstream_name).to_owned());
+    if !(1..=80).contains(&utf16::utf16_len(&name)) || name.chars().any(utf16::is_iso_control) {
         return Ok(error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_reader_name"));
     }
     let invited = api

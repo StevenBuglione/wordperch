@@ -132,7 +132,7 @@ impl AccountRoute {
                 declared.label.to_owned()
             },
             monogram: declared.monogram.map_or_else(
-                || wordperch_domain::kotlin::take(declared.label, 1).to_uppercase(),
+                || wordperch_domain::utf16::take(declared.label, 1).to_uppercase(),
                 str::to_owned,
             ),
             account: Some(account_of(self.charge).to_owned()),

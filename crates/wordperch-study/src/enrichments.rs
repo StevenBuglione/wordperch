@@ -9,8 +9,8 @@ use std::collections::HashMap;
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
 use wordperch_domain::reading::reach::ConfirmedReach;
+use wordperch_domain::utf16;
 
 use crate::grants::is_curator;
 
@@ -216,8 +216,8 @@ pub fn read(db: &Connection, principal: &str, edition: &str, reveal_all: bool) -
     visible.sort_by(|a, b| {
         a.max_input_spine_index
             .cmp(&b.max_input_spine_index)
-            .then_with(|| kotlin::compare(&a.field_key, &b.field_key))
-            .then_with(|| kotlin::compare(&a.audience, &b.audience))
+            .then_with(|| utf16::compare(&a.field_key, &b.field_key))
+            .then_with(|| utf16::compare(&a.audience, &b.audience))
     });
     Ok(Projection {
         edition_id: edition.to_owned(),
@@ -365,8 +365,8 @@ pub fn edit(db: &Connection, principal: &str, edition: &str, key: &str, edit: &E
     let text = edit
         .value_text
         .as_deref()
-        .map_or(active.value_text.as_str(), kotlin::trim);
-    if !(1..=2000).contains(&kotlin::utf16_len(text)) || text.chars().any(kotlin::is_iso_control) {
+        .map_or(active.value_text.as_str(), utf16::trim);
+    if !(1..=2000).contains(&utf16::utf16_len(text)) || text.chars().any(utf16::is_iso_control) {
         return Err(invalid());
     }
     let new = Publish {

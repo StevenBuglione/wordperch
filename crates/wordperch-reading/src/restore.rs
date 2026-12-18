@@ -5,15 +5,15 @@
 //! An upload is read as `importArchive` reads it: a ZIP with the JDK's `ZipInputStream` ([`crate::unzip`]), whose
 //! exceptions reach the reader as Kotlin's plain-text 500s ([`Unpacked::Thrown`]); anything else as text, a bad
 //! UTF-8 sequence becoming U+FFFD. The text is read with kotlinx's own reader in `ignoreUnknownKeys` mode
-//! (`wordperch_domain::kotlinx`), and anything it refuses is `invalid_archive`.
+//! (`wordperch_domain::json`), and anything it refuses is `invalid_archive`.
 
 use std::collections::{HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
 use wordperch_domain::reading::checkpoint::CheckpointRequest;
+use wordperch_domain::utf16;
 use wordperch_library::{notes, shelves};
 
 use crate::archive::FORMAT;
@@ -255,7 +255,7 @@ pub fn unpack(upload: &[u8]) -> Unpacked {
 /// `invalid_archive` if not.
 pub fn parse(text: &str) -> Result<Incoming> {
     let invalid = || Error::Failure("invalid_archive");
-    let archive: Incoming = wordperch_domain::kotlinx::from_str_ignoring_unknown_keys(text).map_err(|_| invalid())?;
+    let archive: Incoming = wordperch_domain::json::from_str_ignoring_unknown_keys(text).map_err(|_| invalid())?;
     let count = archive.notes.len()
         + archive.bookmarks.len()
         + archive.places.len()
@@ -289,7 +289,7 @@ impl Incoming {
                 .chain(others.chain(self.finishes.iter().map(|f| &f.book_id))),
         );
         all.into_iter()
-            .filter(|id| (1..=64).contains(&kotlin::utf16_len(id)))
+            .filter(|id| (1..=64).contains(&utf16::utf16_len(id)))
             .take(500)
             .collect()
     }
@@ -341,12 +341,12 @@ pub struct Spot {
 
 /// The words searched for: trimmed, without a closing `…`, at most 400 units, trimmed again.
 fn needle(words: &str) -> Vec<u16> {
-    let mut units: Vec<u16> = kotlin::trim(words).encode_utf16().collect();
+    let mut units: Vec<u16> = utf16::trim(words).encode_utf16().collect();
     if units.last() == Some(&0x2026) {
         units.pop();
     }
     units.truncate(400);
-    let space = |u: &u16| char::from_u32(u32::from(*u)).is_some_and(kotlin::is_whitespace);
+    let space = |u: &u16| char::from_u32(u32::from(*u)).is_some_and(utf16::is_whitespace);
     let start = units.iter().position(|u| !space(u)).unwrap_or(units.len());
     let end = units.iter().rposition(|u| !space(u)).map_or(start, |at| at + 1);
     units[start..end.max(start)].to_vec()
@@ -418,7 +418,7 @@ impl Tally {
     }
 
     fn unplaced(&mut self, quote: &str) {
-        self.report.unplaced.push(kotlin::take(quote, 80).into_owned());
+        self.report.unplaced.push(utf16::take(quote, 80).into_owned());
     }
 
     fn counted(&mut self, added: usize, count: fn(&mut Report) -> &mut i32) {
@@ -530,7 +530,7 @@ fn restore_bookmarks(
                 edition,
                 at.href,
                 at.start,
-                kotlin::take(&b.excerpt, 400),
+                utf16::take(&b.excerpt, 400),
                 b.chapter,
                 b.created_at.min(now)
             ],
@@ -738,7 +738,7 @@ fn restore_shelves(db: &Connection, principal: &str, archive: &Incoming, now: i6
         if !input.valid() {
             continue;
         }
-        if !have.insert((a.kind.clone(), kotlin::trim(&a.name).to_lowercase())) {
+        if !have.insert((a.kind.clone(), utf16::trim(&a.name).to_lowercase())) {
             tally.report.already_here += 1;
             continue;
         }
@@ -757,7 +757,7 @@ fn restore_shelves(db: &Connection, principal: &str, archive: &Incoming, now: i6
         for chunk in books.chunks(500) {
             let add: Vec<String> = chunk
                 .iter()
-                .filter(|b| !kotlin::is_blank(b) && kotlin::utf16_len(b) <= 200)
+                .filter(|b| !utf16::is_blank(b) && utf16::utf16_len(b) <= 200)
                 .map(|b| (*b).clone())
                 .collect();
             if add.is_empty() {

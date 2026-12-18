@@ -8,7 +8,7 @@ use rusqlite::{Connection, OptionalExtension as _, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 pub const MARKDOWN: &str = "markdown";
 pub const WEBHOOK: &str = "webhook";
@@ -44,12 +44,12 @@ pub struct Options {
 impl Options {
     /// As Kotlin's `Main.kt` reads `WORDPERCH_AUTOMATION_*`.
     pub fn read(var: &impl Fn(&str) -> Option<String>) -> Self {
-        let set = |name: &str| var(name).filter(|v| !kotlin::is_blank(v));
+        let set = |name: &str| var(name).filter(|v| !utf16::is_blank(v));
         Self {
-            export_root: set("WORDPERCH_AUTOMATION_EXPORT_DIR").map(|dir| absolute(kotlin::trim(&dir))),
+            export_root: set("WORDPERCH_AUTOMATION_EXPORT_DIR").map(|dir| absolute(utf16::trim(&dir))),
             allow_private: var("WORDPERCH_AUTOMATION_ALLOW_PRIVATE").as_deref() == Some("true"),
             readwise: set("WORDPERCH_AUTOMATION_READWISE_URL")
-                .map_or_else(|| "https://readwise.io/".into(), |u| kotlin::trim(&u).to_owned()),
+                .map_or_else(|| "https://readwise.io/".into(), |u| utf16::trim(&u).to_owned()),
         }
     }
 }
@@ -401,9 +401,9 @@ fn offered_hook<'a>(hooks: &'a [Target], plugin: Option<&str>, hook: Option<&str
 }
 
 fn label(text: &str) -> Result<String> {
-    let trimmed = kotlin::trim(text);
-    let length = kotlin::utf16_len(trimmed);
-    if (1..=60).contains(&length) && !trimmed.chars().any(kotlin::is_iso_control) {
+    let trimmed = utf16::trim(text);
+    let length = utf16::utf16_len(trimmed);
+    if (1..=60).contains(&length) && !trimmed.chars().any(utf16::is_iso_control) {
         Ok(trimmed.to_owned())
     } else {
         Err(Error::Failure("invalid_automation"))
@@ -427,7 +427,7 @@ fn chosen(requested: &[String], allowed: &[&str]) -> Result<Vec<String>> {
 /// A Markdown folder inside the reader's own (`Automations.FOLDER`, and never `..`).
 fn folder(input: Option<&str>) -> Result<String> {
     let refused = Error::Failure("invalid_automation");
-    let folder = kotlin::trim(input.ok_or(Error::Failure("invalid_automation"))?);
+    let folder = utf16::trim(input.ok_or(Error::Failure("invalid_automation"))?);
     let mut chars = folder.chars();
     let first = chars.next().ok_or(Error::Failure("invalid_automation"))?;
     let rest_ok = chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '_' | '.' | '-'));
@@ -441,9 +441,9 @@ fn folder(input: Option<&str>) -> Result<String> {
 /// credentials or fragment. The address as stored: trimmed, otherwise as written.
 pub fn webhook_form(url: &str, allow_private: bool) -> Result<wordperch_accounts::identity::ServerUri<'_>> {
     let refused = Error::Failure("invalid_automation");
-    let trimmed = kotlin::trim(url);
+    let trimmed = utf16::trim(url);
     let uri = wordperch_accounts::identity::java_server_uri(trimmed).ok_or(Error::Failure("invalid_automation"))?;
-    if kotlin::utf16_len(url) > 1000 || uri.host.is_empty() {
+    if utf16::utf16_len(url) > 1000 || uri.host.is_empty() {
         return Err(refused);
     }
     if uri.scheme != "https" && !(uri.scheme == "http" && allow_private) {
@@ -497,13 +497,13 @@ pub fn create(
         WEBHOOK => {
             let url = input.url.as_deref().ok_or(Error::Failure("invalid_automation"))?;
             webhook_form(url, options.allow_private)?;
-            settings.insert("url".into(), Value::String(kotlin::trim(url).to_owned()));
+            settings.insert("url".into(), Value::String(utf16::trim(url).to_owned()));
         }
         MARKDOWN => {
             settings.insert("folder".into(), Value::String(folder(input.folder.as_deref())?));
         }
         _ => {
-            if input.token.as_deref().is_none_or(kotlin::is_blank) {
+            if input.token.as_deref().is_none_or(utf16::is_blank) {
                 return Err(Error::Failure("invalid_automation"));
             }
         }
@@ -552,8 +552,8 @@ pub fn secret(db: &Connection, aead: &wordperch_crypto::tink::Aead, record: &Rec
 
 /// A Readwise token as `AutomationService.create` keeps it: trimmed, at most 400 characters, no control characters.
 pub fn readwise_token(token: Option<&str>) -> Result<String> {
-    let token = kotlin::trim(token.unwrap_or_default());
-    if kotlin::utf16_len(token) > 400 || token.chars().any(kotlin::is_iso_control) {
+    let token = utf16::trim(token.unwrap_or_default());
+    if utf16::utf16_len(token) > 400 || token.chars().any(utf16::is_iso_control) {
         return Err(Error::Failure("invalid_automation"));
     }
     Ok(token.to_owned())

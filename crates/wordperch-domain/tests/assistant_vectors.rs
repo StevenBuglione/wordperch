@@ -14,8 +14,8 @@ use wordperch_domain::intelligence::recap::{chapter_title, recap_scopes};
 use wordperch_domain::intelligence::scope::{Note, Scope, ask_scope};
 use wordperch_domain::intelligence::turns;
 use wordperch_domain::intelligence::xray::xray_index;
-use wordperch_domain::kotlin;
 use wordperch_domain::reading::units;
+use wordperch_domain::utf16;
 
 fn vectors() -> Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/assistant/vectors.json");
@@ -136,7 +136,7 @@ fn check_scope(n: usize, case: &Value) {
     for s in list(&case["sentences"]) {
         let passage = &scope.passages[usize::try_from(s["passage"].as_u64().unwrap()).unwrap()];
         let at = usize::try_from(s["at"].as_u64().unwrap()).unwrap();
-        let got = kotlin::from_units(&sentence_around(&passage.text, at));
+        let got = utf16::from_units(&sentence_around(&passage.text, at));
         assert_eq!(got, text(&s["sentence"]), "case {n}: sentence {s}");
     }
 }

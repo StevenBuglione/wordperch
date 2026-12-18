@@ -7,8 +7,8 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::Serialize;
 use serde_json::Value;
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
 use wordperch_domain::thrown::{self, Start};
+use wordperch_domain::utf16;
 
 /// One block of a section (`BlockDescriptor`): its ID, section, the section's place in reading order, its UTF-16
 /// range and the SHA-256 of its text.
@@ -143,7 +143,7 @@ pub fn block(db: &Connection, edition: &str, id: &str) -> Result<TextBlock> {
         let (start, end) = (descriptor.start.into(), descriptor.end.into());
         return Err(Error::Unhandled(thrown::substring(start, end, units.len())));
     };
-    let text = kotlin::from_units(&units[start..end]);
+    let text = utf16::from_units(&units[start..end]);
     if wordperch_crypto::tokens::to_hex(&wordperch_crypto::tokens::verifier(&text)) != descriptor.sha256 {
         return Err(Error::Internal("Stored block digest mismatch."));
     }

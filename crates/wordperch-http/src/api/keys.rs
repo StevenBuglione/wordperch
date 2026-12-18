@@ -7,7 +7,7 @@ use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
 use wordperch_accounts::{Error, keys, owner, reader};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use super::Api;
 use super::support::{body, cookie, error, failure, failure_after_private, private_json, text};
@@ -21,7 +21,7 @@ fn origin(request: &Request) -> Option<&str> {
 
 /// Kotlin's `keyId`: at most 64 characters, else 404 `api_key_not_found`.
 fn key_id(id: &str) -> Result<(), Response> {
-    if kotlin::utf16_len(id) <= 64 {
+    if utf16::utf16_len(id) <= 64 {
         Ok(())
     } else {
         Err(failure(&Error::Failure("api_key_not_found")))

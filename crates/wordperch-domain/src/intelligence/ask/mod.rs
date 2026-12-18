@@ -228,7 +228,7 @@ fn asked_of(q: &str, position: Option<&Position>) -> String {
 
 /// `answerQuestion` up to the model: the answer, or what a model is asked and the answer without it.
 pub fn ask(scope: &Scope, question: &str, previous: Option<&str>) -> Asked {
-    let q = crate::kotlin::trim(question).to_owned();
+    let q = crate::utf16::trim(question).to_owned();
     let Some(up_to) = scope.up_to else {
         return Asked::Done(Box::new(AskAnswer::nothing(
             &q,
@@ -304,7 +304,7 @@ fn note_for<'a>(scope: &'a Scope, within: Option<&[i32]>, focus: &[Vec<u16>], te
             .collect()
     });
     let mut notes: Vec<&Note> = scope.notes.iter().collect();
-    notes.sort_by_key(|n| crate::kotlin::is_blank(&n.body));
+    notes.sort_by_key(|n| crate::utf16::is_blank(&n.body));
     let words: Vec<Regex> = terms.iter().map(|t| whole_word(t, true)).collect();
     notes.into_iter().find(|n| {
         let low = lower(&u(&format!("{} {}", n.body, n.quote)));
@@ -364,7 +364,7 @@ fn pending(
         moments,
         note: note.map(|n| AskNote {
             chapter: n.chapter,
-            body: if crate::kotlin::is_blank(&n.body) {
+            body: if crate::utf16::is_blank(&n.body) {
                 n.quote.clone()
             } else {
                 n.body.clone()
@@ -574,7 +574,7 @@ impl Pending {
             let mut out = String::new();
             for n in inside.split(',') {
                 out.push('[');
-                out.push_str(crate::kotlin::trim(n));
+                out.push_str(crate::utf16::trim(n));
                 out.push(']');
             }
             u(&out)
@@ -626,7 +626,7 @@ impl Pending {
             chapters,
             written: true,
             prose: Some(string(&text)),
-            reasoning: Some(reply.reasoning).filter(|r| !crate::kotlin::is_blank(r)),
+            reasoning: Some(reply.reasoning).filter(|r| !crate::utf16::is_blank(r)),
             ..AskAnswer::new(&self.question, self.base.up_to, title)
         })
     }

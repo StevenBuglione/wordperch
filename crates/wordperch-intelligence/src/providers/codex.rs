@@ -243,7 +243,7 @@ impl CodexProvider {
     /// The route's own model, then every model Codex listed for this reader's plan, as (id, label).
     pub fn models(&self, reader: &str) -> Vec<(String, String)> {
         let route = self.route_model();
-        let own = (route.to_owned(), wordperch_domain::kotlin::take(route, 60).into_owned());
+        let own = (route.to_owned(), wordperch_domain::utf16::take(route, 60).into_owned());
         std::iter::once(own)
             .chain(self.choices(reader).into_iter().map(|m| (m.slug, m.label)))
             .collect()
@@ -682,7 +682,7 @@ impl SignIn for DeviceSignIn {
     }
 
     fn prepare(&self, pasted: &str) -> Result<String, Failure> {
-        if wordperch_domain::kotlin::is_blank(pasted) {
+        if wordperch_domain::utf16::is_blank(pasted) {
             Ok(String::new())
         } else {
             Err(Failure::with(

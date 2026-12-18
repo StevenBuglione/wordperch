@@ -4,7 +4,7 @@
 use serde_json::{Map, Value, json};
 use wordperch_domain::intelligence::ask::AskAnswer;
 use wordperch_domain::intelligence::words::WordLookup;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use crate::tasks::model::{Part, Scope};
 use crate::threads::Answer;
@@ -162,17 +162,17 @@ pub fn ask_parts(answer: &AskAnswer) -> Answer {
                 n,
             ));
         }
-        let line = kotlin::lines(prose)
+        let line = utf16::lines(prose)
             .into_iter()
             .map(|l| {
                 let bare = unmarked(l).replace("**", "");
-                kotlin::trim(&bare).trim_start_matches(['#', '-', '*', ' ']).to_owned()
+                utf16::trim(&bare).trim_start_matches(['#', '-', '*', ' ']).to_owned()
             })
             .find(|l| !l.is_empty())
-            .map(|l| kotlin::take(&l, 160).into_owned());
+            .map(|l| utf16::take(&l, 160).into_owned());
         return Answer { parts, scope, line };
     }
-    let bare = |s: &str| kotlin::trim(kotlin::trim(s).strip_suffix('?').unwrap_or(kotlin::trim(s))).to_owned();
+    let bare = |s: &str| utf16::trim(utf16::trim(s).strip_suffix('?').unwrap_or(utf16::trim(s))).to_owned();
     let asked = bare(&answer.question);
     let same = |a: &str, b: &str| {
         let up = |c: char| {
@@ -266,7 +266,7 @@ fn words_of(answer: &AskAnswer, heading: Option<&str>) -> String {
 /// `wordParts`: the definition and translation in words, the places it comes up, and the whole card.
 pub fn word_parts(word: &WordLookup) -> Answer {
     let mut text = word.word.clone();
-    if let Some(pos) = word.part_of_speech.as_deref().filter(|p| !kotlin::is_blank(p)) {
+    if let Some(pos) = word.part_of_speech.as_deref().filter(|p| !utf16::is_blank(p)) {
         text = format!("{text} ({pos})");
     }
     text.push('\n');
@@ -306,16 +306,16 @@ pub fn word_parts(word: &WordLookup) -> Answer {
 
 /// `explained`: the reader's words with the passage they attached, cut to fit Ask's 300 characters.
 pub fn explained(text: &str, quote: Option<&str>) -> String {
-    let Some(quote) = quote.map(kotlin::trim).filter(|q| !q.is_empty()) else {
+    let Some(quote) = quote.map(utf16::trim).filter(|q| !q.is_empty()) else {
         return text.to_owned();
     };
-    if text.contains(kotlin::take(quote, 60).as_ref()) {
+    if text.contains(utf16::take(quote, 60).as_ref()) {
         return text.to_owned();
     }
     let asked = text.trim_end_matches([':', ' ']);
-    let room = 300 - i64::try_from(kotlin::utf16_len(asked)).unwrap_or(i64::MAX) - 4;
+    let room = 300 - i64::try_from(utf16::utf16_len(asked)).unwrap_or(i64::MAX) - 4;
     if room < 20 {
         return text.to_owned();
     }
-    format!("{asked}: “{}”", kotlin::take(quote, usize::try_from(room).unwrap_or(0)))
+    format!("{asked}: “{}”", utf16::take(quote, usize::try_from(room).unwrap_or(0)))
 }

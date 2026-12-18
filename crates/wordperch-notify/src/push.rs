@@ -5,7 +5,7 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
 use wordperch_crypto::webpush;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_reading::inbox::Item;
 
 /// The device forms a reader routes news to.
@@ -110,7 +110,7 @@ impl Endpoint {
 /// with a server host and no credentials or fragment; `invalid_push_endpoint` otherwise.
 pub fn endpoint_form(endpoint: &str, allow_private: bool) -> Result<Endpoint> {
     let refused = Error::Failure("invalid_push_endpoint");
-    if kotlin::utf16_len(endpoint) > 1000 {
+    if utf16::utf16_len(endpoint) > 1000 {
         return Err(refused);
     }
     let uri = wordperch_accounts::identity::java_server_uri(endpoint).ok_or(Error::Failure("invalid_push_endpoint"))?;
@@ -161,8 +161,8 @@ pub fn check(id: &str, input: &DeviceInput, rules: Rules) -> Result<String> {
     if !valid_device(id) {
         return Err(invalid());
     }
-    let name = kotlin::trim(&collapse_spaces(&input.name)).to_owned();
-    if name.is_empty() || kotlin::utf16_len(&name) > 60 || name.chars().any(kotlin::is_iso_control) {
+    let name = utf16::trim(&collapse_spaces(&input.name)).to_owned();
+    if name.is_empty() || utf16::utf16_len(&name) > 60 || name.chars().any(utf16::is_iso_control) {
         return Err(invalid());
     }
     if !FORMS.contains(&input.form.as_str()) || !(-14 * 60..=14 * 60).contains(&input.utc_offset_minutes) {
@@ -319,7 +319,7 @@ pub fn delivered(db: &Connection, device: &Device, through: i64, now: i64) -> ru
 pub fn failed(db: &Connection, device: &Device, error: &str) -> rusqlite::Result<()> {
     db.execute(
         "UPDATE push_device SET failures=failures+1, last_error=? WHERE principal_id=? AND device_id=?",
-        params![kotlin::take(error, 200), device.principal, device.id],
+        params![utf16::take(error, 200), device.principal, device.id],
     )?;
     Ok(())
 }

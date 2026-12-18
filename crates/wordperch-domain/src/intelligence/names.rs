@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::scope::Passage;
 use super::text::{boundary, cp_at, is, is_letter, is_lower, is_upper, string, trim_end};
-use crate::kotlin;
+use crate::utf16;
 
 const NOT_NAMES: &[&str] = &[
     "The",
@@ -409,11 +409,11 @@ impl NameIndex {
             let mut words = run.words.as_slice();
             let mut at = run.at;
             if run.opens && (not_name(&words[0]) || !mid_sentence.contains(&words[0])) {
-                at += kotlin::utf16_len(&words[0]) + 1;
+                at += utf16::utf16_len(&words[0]) + 1;
                 words = &words[1..];
             }
             let name = words.join(" ");
-            if kotlin::utf16_len(&name) < 2 || not_name(&name) {
+            if utf16::utf16_len(&name) < 2 || not_name(&name) {
                 continue;
             }
             raw.push(Hit {

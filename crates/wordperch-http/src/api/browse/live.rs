@@ -11,7 +11,7 @@ use futures_util::StreamExt as _;
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde_json::{Value, json};
 use wordperch_accounts::{Error, now};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_kavita::Filter;
 use wordperch_library::catalog::states;
 use wordperch_library::catalog::sync::{self, SyncState};
@@ -85,7 +85,7 @@ async fn sync_state(api: &Arc<Api>, reader: &Reader) -> Result<Option<SyncState>
 /// The names of the reader's libraries, in order.
 fn names(upstream: &Upstream) -> Vec<String> {
     let mut names: Vec<String> = upstream.libraries.iter().map(|(_, n)| n.clone()).collect();
-    names.sort_by(|a, b| kotlin::compare(a, b));
+    names.sort_by(|a, b| utf16::compare(a, b));
     names
 }
 
@@ -264,7 +264,7 @@ pub(in crate::api) async fn writers_of(
             let name = metadata
                 .writers
                 .iter()
-                .map(|w| kotlin::trim(w))
+                .map(|w| utf16::trim(w))
                 .find(|w| !w.is_empty())
                 .map(str::to_owned);
             api.live_writers
@@ -368,8 +368,8 @@ pub(super) async fn authors(api: &Arc<Api>, reader: &Reader) -> Result<Vec<Autho
     let mut out: Vec<(String, AuthorRow)> = people
         .into_iter()
         .filter_map(|p| {
-            let name = kotlin::trim(p.name.as_deref()?);
-            name.encode_utf16().any(kotlin::unit_is_letter).then(|| AuthorRow {
+            let name = utf16::trim(p.name.as_deref()?);
+            name.encode_utf16().any(utf16::unit_is_letter).then(|| AuthorRow {
                 id: p.id,
                 name: name.to_owned(),
                 books: None,
@@ -382,7 +382,7 @@ pub(super) async fn authors(api: &Arc<Api>, reader: &Reader) -> Result<Vec<Autho
         .filter(|a| seen.insert(a.id.clone()))
         .map(|a| (a.name.to_lowercase(), a))
         .collect();
-    out.sort_by(|a, b| kotlin::compare(&a.0, &b.0));
+    out.sort_by(|a, b| utf16::compare(&a.0, &b.0));
     Ok(out.into_iter().map(|(_, a)| a).collect())
 }
 
@@ -399,7 +399,7 @@ pub(super) async fn series(api: &Arc<Api>, reader: &Reader) -> Result<Vec<Series
     let mut out: Vec<(String, SeriesGroup)> = collections
         .into_iter()
         .filter_map(|c| {
-            let title = kotlin::trim(c.title.as_deref()?);
+            let title = utf16::trim(c.title.as_deref()?);
             (!title.is_empty()).then(|| SeriesGroup {
                 id: c.id,
                 name: title.to_owned(),
@@ -414,7 +414,7 @@ pub(super) async fn series(api: &Arc<Api>, reader: &Reader) -> Result<Vec<Series
         })
         .map(|s| (s.name.to_lowercase(), s))
         .collect();
-    out.sort_by(|a, b| kotlin::compare(&a.0, &b.0));
+    out.sort_by(|a, b| utf16::compare(&a.0, &b.0));
     Ok(out.into_iter().map(|(_, s)| s).collect())
 }
 

@@ -11,7 +11,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use rusqlite::types::{Value, ValueRef};
 use rusqlite::{Connection, Row};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_library_protocol::AgeLimit;
 
 use super::sync::sql_list;
@@ -169,7 +169,7 @@ fn read_book(r: &Row<'_>, age: usize) -> rusqlite::Result<Book> {
         upstream_chapter: r.get(3)?,
         number: r.get(4)?,
         position: r.get(5)?,
-        summary: summary.map(|s| text::plain_text(&s)).filter(|s| !kotlin::is_blank(s)),
+        summary: summary.map(|s| text::plain_text(&s)).filter(|s| !utf16::is_blank(s)),
         genres: strings(r.get(7)?),
         year: r.get(8)?,
         language: r.get(9)?,
@@ -404,7 +404,7 @@ pub fn fts_query(text: &str, columns: Option<&str>) -> Option<String> {
 
 /// "Frank Herbert" sorts under H; "Le Guin, Ursula K." already leads with the surname (`surnameKey`).
 pub fn surname_key(name: &str) -> String {
-    let n = kotlin::trim(name).to_lowercase();
+    let n = utf16::trim(name).to_lowercase();
     if n.contains(',') {
         return n;
     }
@@ -460,7 +460,7 @@ impl View {
         if let Some(rules) = &query.rules {
             sql.add(&format!(" AND ({})", rules.sql), rules.args.iter().cloned());
         }
-        if let Some(text) = query.text.as_deref().map(kotlin::trim).filter(|t| !t.is_empty()) {
+        if let Some(text) = query.text.as_deref().map(utf16::trim).filter(|t| !t.is_empty()) {
             let matched = fts_query(text, None)?;
             sql.add(
                 " AND b.rowid IN (SELECT rowid FROM catalog_search WHERE catalog_search MATCH ?)",
@@ -562,7 +562,7 @@ fn rank_of(query: &Query) -> Option<Part> {
     let text = query
         .text
         .as_deref()
-        .map(kotlin::trim)
+        .map(utf16::trim)
         .filter(|t| !t.is_empty())?
         .to_lowercase();
     let prefix = text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_") + "%";
@@ -852,7 +852,7 @@ pub fn rule_condition(
     if !rules.genres.is_empty() {
         let mut names: Vec<String> = Vec::new();
         for genre in &rules.genres {
-            let name = kotlin::trim(kotlin::trim(genre).trim_start_matches('#')).to_lowercase();
+            let name = utf16::trim(utf16::trim(genre).trim_start_matches('#')).to_lowercase();
             if !name.is_empty() && !names.contains(&name) {
                 names.push(name);
             }

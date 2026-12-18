@@ -11,7 +11,7 @@ use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::{java, kotlin};
+use wordperch_domain::{java, utf16};
 
 use crate::archive::{self, cell, int};
 use crate::text;
@@ -66,7 +66,7 @@ impl Options {
         let book_ok = self
             .book
             .as_deref()
-            .is_none_or(|b| (1..=64).contains(&kotlin::utf16_len(b)));
+            .is_none_or(|b| (1..=64).contains(&utf16::utf16_len(b)));
         if !["zip", "markdown", "json"].contains(&self.format.as_str()) || !book_ok {
             return Err(Error::Failure("invalid_export"));
         }
@@ -81,10 +81,10 @@ impl Options {
                 }
             })
             .collect();
-        let name = kotlin::trim(&text::collapse_spaces(&cleaned))
+        let name = utf16::trim(&text::collapse_spaces(&cleaned))
             .trim_matches('.')
             .to_owned();
-        let name = kotlin::take(&name, 60).into_owned();
+        let name = utf16::take(&name, 60).into_owned();
         Ok(Self {
             folder: if name.is_empty() { word_perch() } else { name },
             ..self.clone()
@@ -112,10 +112,10 @@ pub fn file_name(title: &str) -> String {
             }
         })
         .collect();
-    let name = kotlin::trim(&text::collapse_spaces(&cleaned))
+    let name = utf16::trim(&text::collapse_spaces(&cleaned))
         .trim_matches('.')
         .to_owned();
-    let name = kotlin::take(&name, 80).into_owned();
+    let name = utf16::take(&name, 80).into_owned();
     if name.is_empty() { "Untitled".into() } else { name }
 }
 
@@ -307,7 +307,7 @@ fn notes_md(
         notes.push_str(&utc_date(r.get(4)?));
         notes.push('\n');
         let body: String = r.get(3)?;
-        if !kotlin::is_blank(&body) {
+        if !utf16::is_blank(&body) {
             let _ = writeln!(notes, "\n{body}");
         }
     }
@@ -627,12 +627,12 @@ fn note_file(
     id: &str,
     used: &mut HashSet<String>,
 ) -> String {
-    let source = if kotlin::is_blank(body) { quote } else { body };
+    let source = if utf16::is_blank(body) { quote } else { body };
     let stripped = strip_tags(source);
-    let words = if kotlin::utf16_len(&stripped) <= 50 {
+    let words = if utf16::utf16_len(&stripped) <= 50 {
         stripped
     } else {
-        let cut = kotlin::take(&stripped, 50).into_owned();
+        let cut = utf16::take(&stripped, 50).into_owned();
         match cut.rfind(' ') {
             Some(at) => cut[..at].to_owned(),
             None => cut,
@@ -644,7 +644,7 @@ fn note_file(
         None => words,
     };
     if !used.insert(format!("{title}/{file}")) {
-        file = format!("{file} {}", kotlin::take(id, 8));
+        file = format!("{file} {}", utf16::take(id, 8));
         used.insert(format!("{title}/{file}"));
     }
     file
@@ -703,7 +703,7 @@ fn note_md(
         utc_date(updated),
         quote.replace('\n', "\n> ")
     );
-    if !kotlin::is_blank(body) {
+    if !utf16::is_blank(body) {
         let _ = writeln!(text, "\n{body}");
     }
     text

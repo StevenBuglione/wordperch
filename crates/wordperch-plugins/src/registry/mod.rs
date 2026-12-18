@@ -24,7 +24,7 @@ use ring::rand::{SecureRandom as _, SystemRandom};
 use serde::Serialize;
 use sha2::{Digest as _, Sha256};
 use wordperch_crypto::tokens::{same, to_hex};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_store::{Connection, Store, StoreError};
 
 pub use assess::compare_versions;
@@ -227,12 +227,12 @@ impl Registries {
     /// Adds a registry and its keys (`add`).
     pub fn add(&self, input: &RegistryInput) -> Result<RegistryOut, Error> {
         let refuse = |code, detail| Error::Refused(Failure::new(code, 422, detail));
-        let label = kotlin::trim(&input.label);
-        if label.is_empty() || kotlin::utf16_len(label) > 60 || label.chars().any(kotlin::is_iso_control) {
+        let label = utf16::trim(&input.label);
+        if label.is_empty() || utf16::utf16_len(label) > 60 || label.chars().any(utf16::is_iso_control) {
             return Err(refuse("invalid_registry", "Name the registry in 1 to 60 characters."));
         }
-        let url = kotlin::trim(&input.url);
-        if kotlin::utf16_len(url) > 2000 || !self.fetcher.allowed(url) {
+        let url = utf16::trim(&input.url);
+        if utf16::utf16_len(url) > 2000 || !self.fetcher.allowed(url) {
             return Err(refuse(
                 "invalid_registry",
                 "The index address must start with https://.",
@@ -318,7 +318,7 @@ impl Registries {
             })
             .collect();
         Ok(Listing {
-            name: index.name.as_deref().map(|name| kotlin::take(name, 80).into_owned()),
+            name: index.name.as_deref().map(|name| utf16::take(name, 80).into_owned()),
             registry,
             plugins,
         })
@@ -393,7 +393,7 @@ impl Registries {
             version: entry.version.clone(),
             sha256: digest,
             key_id: check.signed_by.unwrap_or_default(),
-            publisher: kotlin::take(&entry.publisher, 80).into_owned(),
+            publisher: utf16::take(&entry.publisher, 80).into_owned(),
             permissions_json: serde_json::to_string(&permissions).unwrap_or_else(|_| "[]".into()),
             approved_at: (self.now)(),
         };
@@ -576,10 +576,10 @@ fn listing_entry(entry: &RegistryEntry, installed: Option<&Installed>, check: Ch
     });
     ListingEntry {
         id: entry.id.clone(),
-        name: kotlin::take(&entry.name, 60).into_owned(),
+        name: utf16::take(&entry.name, 60).into_owned(),
         version: entry.version.clone(),
-        description: kotlin::take(&entry.description, 400).into_owned(),
-        publisher: kotlin::take(&entry.publisher, 80).into_owned(),
+        description: utf16::take(&entry.description, 400).into_owned(),
+        publisher: utf16::take(&entry.publisher, 80).into_owned(),
         permissions: entry.permissions.clone(),
         new_permissions,
         signed_by: check.signed_by,

@@ -5,8 +5,8 @@ use std::marker::PhantomData;
 
 use serde::Deserialize;
 use serde::de::{Deserializer, MapAccess, Visitor};
-use wordperch_domain::kotlin;
 use wordperch_domain::reading::kavita::ProgressLocator;
+use wordperch_domain::utf16;
 use wordperch_library_protocol::{AgeLimit, BookListing, LibrarySection, LinkedAccount, Person, SeriesListing};
 
 use crate::{Failure, Kavita, VERSION, is_kotlin_whitespace, reply, reply_with_header, time};
@@ -672,7 +672,7 @@ impl Kavita {
 
 /// `KavitaCatalogSeries.listing()`: the later of Kavita's two change times is the revision.
 fn listing(s: CatalogSeries) -> SeriesListing {
-    let revision = if kotlin::compare(&s.last_chapter_added, &s.last_folder_scanned).is_ge() {
+    let revision = if utf16::compare(&s.last_chapter_added, &s.last_folder_scanned).is_ge() {
         s.last_chapter_added
     } else {
         s.last_folder_scanned

@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_intelligence::providers::task::{Citation, StudyItem, check};
 
 use super::{
@@ -213,7 +213,7 @@ impl FakeProvider {
             "words that are not there".to_owned()
         } else {
             let sentence = passage.split('.').next().unwrap_or_default();
-            kotlin::trim(&kotlin::take(sentence, 80)).to_owned()
+            utf16::trim(&utf16::take(sentence, 80)).to_owned()
         };
         let cited = vec![Citation {
             passage: 0,
@@ -291,8 +291,8 @@ impl SignIn for FakeSignIn {
     }
 
     fn prepare(&self, pasted: &str) -> Result<String, Failure> {
-        let trimmed = kotlin::trim(pasted);
-        let length = kotlin::utf16_len(trimmed);
+        let trimmed = utf16::trim(pasted);
+        let length = utf16::utf16_len(trimmed);
         if !(8..=256).contains(&length) || trimmed.chars().any(|c| !('\u{21}'..='\u{7e}').contains(&c)) {
             return Err(Failure::with(
                 Problem::SignInCodeFormat,

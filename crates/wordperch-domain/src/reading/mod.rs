@@ -17,7 +17,7 @@ pub mod kavita;
 pub mod reach;
 pub mod shared;
 
-use crate::kotlin;
+use crate::utf16;
 
 /// A refusal a reader sees: the reason of Kotlin's `ReaderFailure`, such as `invalid_anchor`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,7 +70,7 @@ pub(crate) fn visible_runs(units: &[u16]) -> usize {
 
 /// One UTF-16 code unit as Kotlin's `Char.isWhitespace()`: half a surrogate pair is not.
 pub(crate) fn unit_is_whitespace(unit: u16) -> bool {
-    char::from_u32(u32::from(unit)).is_some_and(kotlin::is_whitespace)
+    char::from_u32(u32::from(unit)).is_some_and(utf16::is_whitespace)
 }
 
 /// Kotlin's `isBlank()` on UTF-16 code units.

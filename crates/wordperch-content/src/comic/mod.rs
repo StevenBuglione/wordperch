@@ -192,7 +192,7 @@ fn zip_comic(path: &Path) -> bool {
         let Ok(bytes) = zip.read(&entry, 64) else {
             return false;
         };
-        wordperch_domain::kotlin::trim(&crate::java::text::decode_utf8(&bytes)) == "application/epub+zip"
+        wordperch_domain::utf16::trim(&crate::java::text::decode_utf8(&bytes)) == "application/epub+zip"
     } else {
         false
     };

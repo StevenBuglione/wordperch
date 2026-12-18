@@ -10,7 +10,7 @@ use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
 use wordperch_api::types::{Suggestion, SuggestionFields, Suggestions};
-use wordperch_domain::kotlin::take;
+use wordperch_domain::utf16::take;
 use wordperch_plugins::bindings::exports::wordperch::plugin::metadata::MetadataCandidate;
 use wordperch_plugins::bindings::wordperch::plugin::types::BookQuery;
 use wordperch_plugins::{CallError, LOOKUP_TIMEOUT};

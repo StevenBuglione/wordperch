@@ -18,7 +18,7 @@ use tokio::sync::Mutex;
 
 use crate::identity::{OidcSettings, endpoint, normal_email, primitive_content};
 use jwt::{Object, text};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 pub use jwt::Logout;
 
@@ -326,11 +326,11 @@ impl Client {
         let subject = claims
             .get("sub")
             .and_then(primitive_content)
-            .filter(|s| !s.is_empty() && kotlin::utf16_len(s) <= 255)
+            .filter(|s| !s.is_empty() && utf16::utf16_len(s) <= 255)
             .ok_or(Failure("oidc_token_invalid"))?;
         let groups = jwt::claim_values(&claims, &self.settings.role_claim)
             .into_iter()
-            .filter(|g| kotlin::utf16_len(g) <= 128 && !g.chars().any(kotlin::is_iso_control))
+            .filter(|g| utf16::utf16_len(g) <= 128 && !g.chars().any(utf16::is_iso_control))
             .take(64)
             .collect();
         Ok(Identity {
@@ -338,7 +338,7 @@ impl Client {
             subject,
             role: self.role(&claims),
             sid: text(&claims, "sid")
-                .filter(|s| !s.is_empty() && kotlin::utf16_len(s) <= 255)
+                .filter(|s| !s.is_empty() && utf16::utf16_len(s) <= 255)
                 .map(str::to_owned),
             refresh_token: refresh_token(&body),
             email: verified_email(&claims),
@@ -485,7 +485,7 @@ impl Client {
 
 fn refresh_token(body: &Object) -> Option<String> {
     text(body, "refresh_token")
-        .filter(|t| !t.is_empty() && kotlin::utf16_len(t) <= 4096)
+        .filter(|t| !t.is_empty() && utf16::utf16_len(t) <= 4096)
         .map(str::to_owned)
 }
 
@@ -493,7 +493,7 @@ fn refresh_token(body: &Object) -> Option<String> {
 fn verified_email(claims: &Object) -> Option<String> {
     let verified = claims.get("email_verified").and_then(primitive_content).as_deref() == Some("true");
     let email = text(claims, "email").filter(|_| verified)?;
-    let email = kotlin::trim(email).to_lowercase();
+    let email = utf16::trim(email).to_lowercase();
     normal_email(&email).map(|_| email)
 }
 

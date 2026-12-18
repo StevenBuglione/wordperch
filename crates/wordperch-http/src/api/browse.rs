@@ -19,7 +19,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::{Value, json};
 use wordperch_accounts::{Error, now, reader};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_library::catalog::query::{self, Book, Key, Query, View};
 use wordperch_library::catalog::states::{self, BookState};
 use wordperch_library::catalog::sync;
@@ -53,7 +53,7 @@ pub(super) fn provider_json_opt<S: serde::Serializer>(id: &Option<String>, out: 
 
 /// `providerIdParam`.
 pub(super) fn provider_id(value: &str) -> bool {
-    !value.is_empty() && kotlin::utf16_len(value) <= MAX_ID && !value.chars().any(kotlin::is_iso_control)
+    !value.is_empty() && utf16::utf16_len(value) <= MAX_ID && !value.chars().any(utf16::is_iso_control)
 }
 
 /// What a shelf asks for (`ShelfAsk`).
@@ -77,7 +77,7 @@ fn int(text: &str) -> Option<i64> {
 fn shelf_ask(parts: &Parts) -> Option<Ask> {
     let uri = &parts.uri;
     let get = |name: &str| param(uri, name);
-    let query = kotlin::trim(&get("query").unwrap_or_default()).to_owned();
+    let query = utf16::trim(&get("query").unwrap_or_default()).to_owned();
     let id = |name: &str| match get(name) {
         None => Ok(None),
         Some(v) if provider_id(&v) => Ok(Some(v)),
@@ -94,7 +94,7 @@ fn shelf_ask(parts: &Parts) -> Option<Ask> {
             let fits = (8..=64).contains(&units.len())
                 && units
                     .iter()
-                    .all(|&u| kotlin::unit_is_letter_or_digit(u) || u == u16::from(b'-') || u == u16::from(b'_'));
+                    .all(|&u| utf16::unit_is_letter_or_digit(u) || u == u16::from(b'-') || u == u16::from(b'_'));
             if !fits {
                 return None;
             }
@@ -111,7 +111,7 @@ fn shelf_ask(parts: &Parts) -> Option<Ask> {
         &["added", "title", "author"]
     };
     let sort = get("sort").unwrap_or_else(|| if shelf.is_some() { "shelf" } else { "added" }.into());
-    if kotlin::utf16_len(&query) > 100
+    if utf16::utf16_len(&query) > 100
         || !["all", "reading", "unread", "finished"].contains(&status.as_str())
         || !sorts.contains(&sort.as_str())
     {
@@ -351,7 +351,7 @@ fn url_decoder() -> base64::engine::GeneralPurpose {
 
 /// Kotlin's `String.toLongOrNull`.
 fn int_long(text: &str) -> Option<i64> {
-    kotlin::to_long(text)
+    utf16::to_long(text)
 }
 
 /// Whether the reader's catalogue is ready (`Catalog.ready`).
@@ -391,7 +391,7 @@ pub(super) async fn books(api: &Arc<Api>, parts: &Parts, display: bool) -> Resul
     };
     let cursor = param(&parts.uri, "cursor");
     let ask = shelf_ask(parts);
-    let Some(ask) = ask.filter(|_| cursor.as_ref().is_none_or(|c| kotlin::utf16_len(c) <= MAX_CURSOR)) else {
+    let Some(ask) = ask.filter(|_| cursor.as_ref().is_none_or(|c| utf16::utf16_len(c) <= MAX_CURSOR)) else {
         return Err(Stop::Reply(error(
             StatusCode::UNPROCESSABLE_ENTITY,
             "invalid_catalog_query",
@@ -532,7 +532,7 @@ fn shelf_page(
     );
     let (rows, next) = rows(db, view, &states, base, wanted, at, total, size, &reading, &finished)?;
     let mut names: Vec<String> = libraries.iter().map(|(_, n)| n.clone()).collect();
-    names.sort_by(|a, b| kotlin::compare(a, b));
+    names.sort_by(|a, b| utf16::compare(a, b));
     let books = rows
         .iter()
         .map(|b| shelf_book(b, libraries, states.get(&b.id)))

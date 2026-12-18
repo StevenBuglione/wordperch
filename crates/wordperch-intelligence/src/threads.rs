@@ -16,8 +16,8 @@ use rusqlite::{Connection, OptionalExtension as _, ToSql};
 use serde::Deserialize;
 use tokio::sync::watch;
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::kotlin;
 use wordperch_domain::thrown::Start;
+use wordperch_domain::utf16;
 
 use crate::assistant::{decode, decode_some};
 use crate::preferences;
@@ -176,12 +176,12 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// `usable`: a choice worth keeping. A blank account is none; one that isn't an account route, or too long, is
 /// refused.
 fn usable(choice: Option<&ModelChoice>) -> Result<Option<ModelChoice>> {
-    let Some(choice) = choice.filter(|c| !kotlin::is_blank(&c.account)) else {
+    let Some(choice) = choice.filter(|c| !utf16::is_blank(&c.account)) else {
         return Ok(None);
     };
     if !choice.account.starts_with(ACCOUNT_PREFIX)
-        || kotlin::utf16_len(&choice.account) > 200
-        || choice.model.as_deref().map_or(0, kotlin::utf16_len) > 200
+        || utf16::utf16_len(&choice.account) > 200
+        || choice.model.as_deref().map_or(0, utf16::utf16_len) > 200
     {
         return Err(Error::Failure("invalid_ai_thread"));
     }
@@ -190,18 +190,18 @@ fn usable(choice: Option<&ModelChoice>) -> Result<Option<ModelChoice>> {
 
 /// `cleanTitle`: the first line, without control characters, at most 80 characters.
 fn clean_title(text: &str) -> Result<String> {
-    let first = kotlin::lines(kotlin::trim(text)).into_iter().next().unwrap_or_default();
-    let line: String = first.chars().filter(|c| !kotlin::is_iso_control(*c)).collect();
-    let line = kotlin::trim(&line);
+    let first = utf16::lines(utf16::trim(text)).into_iter().next().unwrap_or_default();
+    let line: String = first.chars().filter(|c| !utf16::is_iso_control(*c)).collect();
+    let line = utf16::trim(&line);
     if line.is_empty() {
         return Err(Error::Failure("invalid_ai_thread"));
     }
-    if kotlin::utf16_len(line) <= 80 {
+    if utf16::utf16_len(line) <= 80 {
         Ok(line.to_owned())
     } else {
         Ok(format!(
             "{}…",
-            kotlin::take(line, 79).trim_end_matches(kotlin::is_whitespace)
+            utf16::take(line, 79).trim_end_matches(utf16::is_whitespace)
         ))
     }
 }
@@ -282,7 +282,7 @@ impl Threads {
         if input
             .book
             .as_deref()
-            .is_some_and(|b| !(1..=128).contains(&kotlin::utf16_len(b)))
+            .is_some_and(|b| !(1..=128).contains(&utf16::utf16_len(b)))
         {
             return Err(Error::Failure("invalid_ai_thread"));
         }
@@ -302,7 +302,7 @@ impl Threads {
                     title,
                     input.mode,
                     input.book,
-                    book_title.map(|t| kotlin::take(t, 200).into_owned()),
+                    book_title.map(|t| utf16::take(t, 200).into_owned()),
                     choice,
                     at,
                     at
@@ -345,20 +345,15 @@ impl Threads {
             clause.push_str(" AND t.mode=?");
             args.push(mode);
         }
-        let like = filter
-            .q
-            .as_deref()
-            .map(kotlin::trim)
-            .filter(|q| !q.is_empty())
-            .map(|q| {
-                format!(
-                    "%{}%",
-                    kotlin::take(q, 100)
-                        .replace('\\', "\\\\")
-                        .replace('%', "\\%")
-                        .replace('_', "\\_")
-                )
-            });
+        let like = filter.q.as_deref().map(utf16::trim).filter(|q| !q.is_empty()).map(|q| {
+            format!(
+                "%{}%",
+                utf16::take(q, 100)
+                    .replace('\\', "\\\\")
+                    .replace('%', "\\%")
+                    .replace('_', "\\_")
+            )
+        });
         if let Some(like) = &like {
             clause.push_str(
                 " AND (t.title LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM ai_message m WHERE m.thread_id=t.id
@@ -590,7 +585,7 @@ pub fn insert(db: &Connection, reader: &str, message: &Message) -> Result<()> {
             reader,
             message.role.as_str(),
             text(&message.parts, Mode::Lean),
-            kotlin::take(&searchable.join("\n"), 20_000),
+            utf16::take(&searchable.join("\n"), 20_000),
             message.task,
             message.provider.as_ref().map(|p| text(p, Mode::Lean)),
             message.sent.as_ref().map(|s| text(s, Mode::Lean)),
@@ -775,7 +770,7 @@ impl Threads {
             scope: reply.scope,
             created_at: self.tasks.now(),
         };
-        let first_line = line.map(|l| kotlin::take(kotlin::lines(&l)[0], 160).into_owned());
+        let first_line = line.map(|l| utf16::take(utf16::lines(&l)[0], 160).into_owned());
         let saved = self.tasks.store().write(|tx| {
             let exists = tx
                 .query_row("SELECT 1 FROM ai_thread WHERE id=?", [id], |_| Ok(()))
@@ -824,10 +819,10 @@ fn problem_answer(failure: &Error) -> Answer {
 
 /// The reader's question, trimmed, if it may be sent.
 fn question_of(input: &Outgoing) -> Result<String> {
-    let question = kotlin::trim(&input.text).to_owned();
+    let question = utf16::trim(&input.text).to_owned();
     if question.is_empty()
-        || kotlin::utf16_len(&question) > 2000
-        || question.chars().any(|c| kotlin::is_iso_control(c) && c != '\n')
+        || utf16::utf16_len(&question) > 2000
+        || question.chars().any(|c| utf16::is_iso_control(c) && c != '\n')
         || !uuid_shaped(&input.operation_id)
     {
         return Err(Error::Failure("invalid_question"));

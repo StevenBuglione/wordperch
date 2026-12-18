@@ -74,7 +74,7 @@ pub fn emit(
             id,
             principal,
             kind,
-            wordperch_domain::kotlin::take(subject, 400),
+            wordperch_domain::utf16::take(subject, 400),
             book,
             data,
             now

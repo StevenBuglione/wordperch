@@ -4,8 +4,8 @@
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_accounts::{Error, Result};
 use wordperch_domain::intelligence::study::{StudyHistory, StudyPage, clipped};
-use wordperch_domain::kotlin;
 use wordperch_domain::thrown::Start;
+use wordperch_domain::utf16;
 use wordperch_library::notes;
 
 use super::operations::{STALE, Save};
@@ -139,7 +139,7 @@ pub fn save_paragraph(
         usize::try_from(source.start).map_err(|_| stale())?,
         usize::try_from(source.end).map_err(|_| stale())?,
     );
-    if kotlin::substring(&text, start, end).as_deref() != Some(source.quote.as_str()) {
+    if utf16::substring(&text, start, end).as_deref() != Some(source.quote.as_str()) {
         return Err(stale());
     }
     if let Some(previous) = previous {
@@ -150,7 +150,7 @@ pub fn save_paragraph(
         return Ok(previous.to_owned());
     }
     let body = if selection.format == "card" {
-        let quote = clipped(kotlin::trim(&squeeze(&source.quote)), 150);
+        let quote = clipped(utf16::trim(&squeeze(&source.quote)), 150);
         format!(
             "What does this passage mean?\n“{quote}”\n\n{}\n\n#flashcard",
             block.text

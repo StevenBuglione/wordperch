@@ -4,7 +4,7 @@
 //! `editions`.
 
 use super::{at, is_blank, length, units};
-use crate::kotlin;
+use crate::utf16;
 
 /// The most text taken from beside a place to find it again (`EditionMap.PASSAGE`).
 pub const PASSAGE: i32 = 160;
@@ -180,9 +180,9 @@ pub fn range(old: &str, texts: &Texts, href: &str, start: i32, end: i32) -> Opti
 }
 
 fn heading_units(text: &str) -> Option<Vec<u16>> {
-    let line = kotlin::lines(text)
+    let line = utf16::lines(text)
         .into_iter()
-        .map(kotlin::trim)
+        .map(utf16::trim)
         .find(|line| !line.is_empty())?;
     Some(line.encode_utf16().take(120).collect())
 }
@@ -190,7 +190,7 @@ fn heading_units(text: &str) -> Option<Vec<u16>> {
 /// `heading`: a section's title in its own text, its first line with words, up to 120 UTF-16 units (a surrogate pair
 /// cut in half leaves `?`, as the JVM writes it out).
 pub fn heading(text: &str) -> Option<String> {
-    heading_units(text).map(|h| kotlin::from_units(&h))
+    heading_units(text).map(|h| utf16::from_units(&h))
 }
 
 /// `section`: the one section of `texts` whose title is the same as `old`'s, or `None`.

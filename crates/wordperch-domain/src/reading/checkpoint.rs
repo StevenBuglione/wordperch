@@ -5,7 +5,7 @@
 use super::anchor::valid_offsets;
 use super::kavita::{ReadPlace, latest_place, our_place};
 use super::{Failure, units};
-use crate::kotlin;
+use crate::utf16;
 
 /// A reader's place in an edition (`Checkpoint`). `saved_by` names the device that saved it, as it called itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,8 +37,8 @@ pub struct Receipt {
 
 /// `deviceLabel`: a device name fit to show: trimmed, one line, at most 60 UTF-16 units; anything else is dropped.
 pub fn device_label(name: Option<&str>) -> Option<String> {
-    let name = kotlin::trim(name?);
-    let fits = !name.is_empty() && kotlin::utf16_len(name) <= 60 && !name.chars().any(kotlin::is_iso_control);
+    let name = utf16::trim(name?);
+    let fits = !name.is_empty() && utf16::utf16_len(name) <= 60 && !name.chars().any(utf16::is_iso_control);
     fits.then(|| name.to_owned())
 }
 

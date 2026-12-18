@@ -9,7 +9,7 @@ use std::future::Future;
 
 use rusqlite::Connection;
 use wordperch_accounts::Result;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use crate::automations::{HOOK, KINDS, Outcome, Record, Target};
 use crate::targets::{self, Event};
@@ -96,7 +96,7 @@ pub fn targets(db: &Connection, principal: &str, running: &[Hook]) -> Result<Vec
         }
         out.push(Target {
             target: HOOK.to_owned(),
-            label: kotlin::take(&hook.label, 60).into_owned(),
+            label: utf16::take(&hook.label, 60).into_owned(),
             events: KINDS
                 .iter()
                 .filter(|kind| hook.events.iter().any(|e| e == *kind))
@@ -138,7 +138,7 @@ pub async fn deliver(hooks: &impl Hooks, chosen: bool, record: &Record, event: &
             retry,
             retry_after,
         } => {
-            let said = format!("The plugin said: {}", kotlin::take(&message, 200));
+            let said = format!("The plugin said: {}", utf16::take(&message, 200));
             if retry {
                 Outcome::Retry(said, retry_after)
             } else {

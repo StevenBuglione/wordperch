@@ -9,7 +9,7 @@ use std::fmt::Write as _;
 use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::{Error, Result};
-use wordperch_domain::{java, kotlin};
+use wordperch_domain::{java, utf16};
 
 /// A page of highlights.
 pub const PAGE: usize = 50;
@@ -36,12 +36,12 @@ impl Filter {
     /// The filter checked and normalised (Kotlin `checked()`): `q` trimmed, the tag without its `#`, lower-cased.
     pub fn checked(&self) -> Result<Self> {
         let tag = self.tag.as_deref().map(|t| t.strip_prefix('#').unwrap_or(t));
-        let refused = kotlin::utf16_len(&self.q) > 200
+        let refused = utf16::utf16_len(&self.q) > 200
             || self
                 .book
                 .as_deref()
-                .is_some_and(|b| !(1..=64).contains(&kotlin::utf16_len(b)))
-            || tag.is_some_and(|t| !(1..=40).contains(&kotlin::utf16_len(t)))
+                .is_some_and(|b| !(1..=64).contains(&utf16::utf16_len(b)))
+            || tag.is_some_and(|t| !(1..=40).contains(&utf16::utf16_len(t)))
             || self.from.is_some_and(|f| f < 0)
             || self.to.is_some_and(|t| t < 0)
             || matches!((self.from, self.to), (Some(f), Some(t)) if t <= f);
@@ -49,7 +49,7 @@ impl Filter {
             return Err(Error::Failure("invalid_highlight_query"));
         }
         Ok(Self {
-            q: kotlin::trim(&self.q).to_owned(),
+            q: utf16::trim(&self.q).to_owned(),
             tag: tag.map(str::to_lowercase),
             ..self.clone()
         })
@@ -113,7 +113,7 @@ pub struct Page {
 }
 
 fn tag_char(c: char) -> bool {
-    kotlin::is_letter(c) || kotlin::is_number(c)
+    utf16::is_letter(c) || utf16::is_number(c)
 }
 
 /// The tags in a note's words (Java's `(?<![\p{L}\p{N}_&])#([\p{L}\p{N}][\p{L}\p{N}_-]{0,39})`), lower-cased, each
@@ -195,7 +195,7 @@ pub fn matching(db: &Connection, principal: &str, filter: &Filter) -> rusqlite::
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let query = filter.q.to_lowercase();
     let words = words(&query);
-    let hashed = |w: &str| w.starts_with('#') && kotlin::utf16_len(w) > 1;
+    let hashed = |w: &str| w.starts_with('#') && utf16::utf16_len(w) > 1;
     let mut tags: Vec<String> = words.iter().filter(|w| hashed(w)).map(|w| w[1..].to_owned()).collect();
     tags.extend(filter.tag.clone());
     let terms: Vec<&str> = words.iter().filter(|w| !hashed(w)).copied().collect();
@@ -217,10 +217,8 @@ pub fn matching(db: &Connection, principal: &str, filter: &Filter) -> rusqlite::
 /// A cursor from the page before: `<createdAt>.<id>`.
 fn cursor(text: &str) -> Result<(i64, String)> {
     let (at, id) = text.split_once('.').unwrap_or((text, ""));
-    match kotlin::to_long(at) {
-        Some(at) if (1..=64).contains(&kotlin::utf16_len(id)) && kotlin::utf16_len(text) <= 96 => {
-            Ok((at, id.to_owned()))
-        }
+    match utf16::to_long(at) {
+        Some(at) if (1..=64).contains(&utf16::utf16_len(id)) && utf16::utf16_len(text) <= 96 => Ok((at, id.to_owned())),
         _ => Err(Error::Failure("invalid_highlight_query")),
     }
 }
@@ -232,7 +230,7 @@ pub fn page(db: &Connection, principal: &str, filter: &Filter, after: Option<&st
     let all = matching(db, principal, filter)?;
     let start = after.as_ref().map_or(0, |(at, id)| {
         all.iter()
-            .position(|h| h.created_at < *at || (h.created_at == *at && kotlin::compare(&h.id, id).is_gt()))
+            .position(|h| h.created_at < *at || (h.created_at == *at && utf16::compare(&h.id, id).is_gt()))
             .unwrap_or(all.len())
     });
     let shown: Vec<Highlight> = all[start..all.len().min(start + PAGE)].to_vec();
@@ -274,9 +272,9 @@ pub fn page(db: &Connection, principal: &str, filter: &Filter, after: Option<&st
         }
     }
     books.sort_by(|a, b| {
-        kotlin::compare(&a.title.to_lowercase(), &b.title.to_lowercase()).then_with(|| kotlin::compare(&a.id, &b.id))
+        utf16::compare(&a.title.to_lowercase(), &b.title.to_lowercase()).then_with(|| utf16::compare(&a.id, &b.id))
     });
-    counts.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| kotlin::compare(&a.0, &b.0)));
+    counts.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| utf16::compare(&a.0, &b.0)));
     Ok(Page {
         highlights: shown,
         next,
@@ -306,7 +304,7 @@ fn instant(at: i64) -> String {
 
 /// Runs of `\s` as one space, then Kotlin's `trim`.
 fn one_line(text: &str) -> String {
-    kotlin::trim(&words(text).join(" ")).to_owned()
+    utf16::trim(&words(text).join(" ")).to_owned()
 }
 
 /// `highlights` as Markdown: a section per book, each passage quoted with the reader's words and tags under it.
@@ -348,12 +346,12 @@ pub fn markdown(highlights: &[Highlight], filter: &Filter, now: i64) -> String {
         hs.sort_by_key(|h| (h.chapter.unwrap_or(i32::MAX), h.created_at));
         for h in hs {
             out.push('\n');
-            for line in kotlin::lines(kotlin::trim(&h.quote)) {
+            for line in utf16::lines(utf16::trim(&h.quote)) {
                 out.push_str("> ");
-                out.push_str(line.trim_end_matches(kotlin::is_whitespace));
+                out.push_str(line.trim_end_matches(utf16::is_whitespace));
                 out.push('\n');
             }
-            let note = kotlin::trim(&h.note);
+            let note = utf16::trim(&h.note);
             if !note.is_empty() {
                 out.push('\n');
                 out.push_str(note);

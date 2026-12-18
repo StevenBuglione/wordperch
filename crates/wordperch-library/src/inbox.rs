@@ -1,7 +1,7 @@
 //! A reader's Inbox: posting news to it and marking it read (Kotlin `ReaderAccountStore.postInbox`, `inboxSeen`).
 
 use rusqlite::{Connection, params};
-use wordperch_domain::kotlin::take;
+use wordperch_domain::utf16::take;
 
 /// The preference that holds when the reader last opened their Inbox.
 pub const SEEN: &str = "inbox.seenAt";

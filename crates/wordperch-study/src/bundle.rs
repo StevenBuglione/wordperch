@@ -57,7 +57,7 @@ fn invalid() -> Error {
 fn manifest(zip: &[u8]) -> Result<Manifest> {
     let raw = entries(zip).ok().flatten().ok_or_else(invalid)?;
     let text = std::str::from_utf8(&raw).map_err(|_| invalid())?;
-    wordperch_domain::kotlinx::from_str(text).map_err(|_| invalid())
+    wordperch_domain::json::from_str(text).map_err(|_| invalid())
 }
 
 fn u16_at(b: &[u8], at: usize) -> usize {
@@ -248,7 +248,7 @@ pub fn import(
             if bundle != sha {
                 return Err(Error::Failure("operation_reused"));
             }
-            return wordperch_domain::kotlinx::from_str(&result).map_err(|_| {
+            return wordperch_domain::json::from_str(&result).map_err(|_| {
                 Error::Unhandled(wordperch_domain::thrown::unreadable_json(
                     &result,
                     wordperch_domain::thrown::Start::Object,

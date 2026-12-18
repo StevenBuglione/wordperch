@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use wordperch_domain::java::float::float_to_string;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use crate::helper::{Helper, HelperError, Job, JobResult, Reply};
 use crate::java::text::collapse_whitespace;
@@ -124,9 +124,9 @@ impl Part {
 fn clean_title(title: &str) -> Option<String> {
     let cleaned: String = collapse_whitespace(title)
         .chars()
-        .filter(|c| !kotlin::is_iso_control(*c))
+        .filter(|c| !utf16::is_iso_control(*c))
         .collect();
-    let kept = kotlin::take(&cleaned, MAX_TITLE).into_owned();
+    let kept = utf16::take(&cleaned, MAX_TITLE).into_owned();
     (!kept.is_empty()).then_some(kept)
 }
 
@@ -211,11 +211,11 @@ pub fn is_page_number(line: &str) -> bool {
 
 /// Whether a line is blank once its paragraph marks are spaces.
 fn blank(line: &str) -> bool {
-    line.chars().all(|c| c == PARAGRAPH || kotlin::is_whitespace(c))
+    line.chars().all(|c| c == PARAGRAPH || utf16::is_whitespace(c))
 }
 
 fn lone(line: Option<&String>) -> bool {
-    line.is_some_and(|l| is_page_number(kotlin::trim(&l.replace(PARAGRAPH, " "))))
+    line.is_some_and(|l| is_page_number(utf16::trim(&l.replace(PARAGRAPH, " "))))
 }
 
 /// `Pdf.paragraphs`: one page's paragraphs from the stripper's text for it.
@@ -250,7 +250,7 @@ pub fn paragraphs(page_text: &str) -> Vec<String> {
             if i > 0 {
                 flush(&mut current);
             }
-            let line = kotlin::trim(piece);
+            let line = utf16::trim(piece);
             if line.is_empty() {
                 continue;
             }
@@ -277,7 +277,7 @@ fn broken_word(text: &str, line: &str) -> bool {
     let unit_char = |u: u16| char::from_u32(u32::from(u));
     n > 1
         && units[n - 1] == u16::from(b'-')
-        && unit_char(units[n - 2]).is_some_and(kotlin::is_letter)
+        && unit_char(units[n - 2]).is_some_and(utf16::is_letter)
         && line
             .encode_utf16()
             .next()
@@ -315,8 +315,8 @@ fn with_title(blocks: Vec<String>, title: Option<&str>) -> (Vec<String>, usize) 
     if equals_ignore_case(&first_units, &title_units) {
         (blocks, 0)
     } else if starts_with_ignore_case(&first_units, &with_space) {
-        let head = kotlin::from_units(&first_units[..title_units.len()]);
-        let rest = kotlin::from_units(&first_units[title_units.len() + 1..]);
+        let head = utf16::from_units(&first_units[..title_units.len()]);
+        let rest = utf16::from_units(&first_units[title_units.len() + 1..]);
         let mut out = vec![head, rest];
         out.extend(blocks.into_iter().skip(1));
         (out, 1)
@@ -353,10 +353,10 @@ pub fn chapter<'a>(pages: impl IntoIterator<Item = &'a str>, title: Option<&str>
     };
     let (blocks, added) = with_title(raw, title);
     let text = blocks.join("\n\n");
-    let length = kotlin::utf16_len(&text);
+    let length = utf16::utf16_len(&text);
     let mut offsets = vec![0usize];
     for block in &blocks {
-        offsets.push(offsets.last().copied().unwrap_or(0) + kotlin::utf16_len(block) + 2);
+        offsets.push(offsets.last().copied().unwrap_or(0) + utf16::utf16_len(block) + 2);
     }
     let at = |index: usize| if index < blocks.len() { offsets[index] } else { length };
     let starts = first_block
@@ -463,8 +463,8 @@ impl Metadata {
     fn read(source: &PdfSource) -> Self {
         fn field(value: Option<&String>) -> Option<String> {
             let cleaned = collapse_whitespace(value?);
-            let length = kotlin::utf16_len(&cleaned);
-            ((1..=256).contains(&length) && !cleaned.chars().any(kotlin::is_iso_control)).then_some(cleaned)
+            let length = utf16::utf16_len(&cleaned);
+            ((1..=256).contains(&length) && !cleaned.chars().any(utf16::is_iso_control)).then_some(cleaned)
         }
         Self {
             title: field(source.title.as_ref()),
@@ -508,7 +508,7 @@ impl PdfBook {
             .map_or_else(String::new, |(_, title)| {
                 format!(
                     r#"{{"start":0,"end":{},"kind":"heading","level":1}}"#,
-                    kotlin::utf16_len(title)
+                    utf16::utf16_len(title)
                 )
             });
         format!(r#"{{"href":{},"marks":[{marks}]}}"#, json_string(href))
@@ -519,7 +519,7 @@ impl PdfBook {
 fn letters(text: &str) -> i64 {
     let count = text
         .chars()
-        .filter(|c| c.len_utf16() == 1 && kotlin::is_letter(*c))
+        .filter(|c| c.len_utf16() == 1 && utf16::is_letter(*c))
         .count();
     i64::try_from(count).unwrap_or(i64::MAX)
 }
@@ -542,7 +542,7 @@ pub fn build(source: &PdfSource) -> Result<PdfBook, PdfError> {
     for part in &parts {
         let texts = (part.first..=part.last).map(|p| source.pages[p].text.as_deref().unwrap_or(""));
         let chapter = chapter(texts, part.title.as_deref());
-        total += kotlin::utf16_len(&chapter.text);
+        total += utf16::utf16_len(&chapter.text);
         if total > MAX_TEXT {
             return Err(PdfError::refused("pdf_text_limit"));
         }
@@ -676,7 +676,7 @@ pub fn page_words(page: &SourcePage, lines: &[WordLine], text: &str, from: usize
         return Vec::new();
     }
     let mut lines: Vec<&WordLine> = lines.iter().collect();
-    let lone = |line: Option<&&WordLine>| line.is_some_and(|l| is_page_number(kotlin::trim(&l.text)));
+    let lone = |line: Option<&&WordLine>| line.is_some_and(|l| is_page_number(utf16::trim(&l.text)));
     if lone(lines.last()) {
         lines.pop();
     }
@@ -716,7 +716,7 @@ pub fn page_words(page: &SourcePage, lines: &[WordLine], text: &str, from: usize
             y: round(top / page_h),
             w: round((word.right - word.left) / page_w),
             h: round((bottom - top) / page_h),
-            text: kotlin::from_units(&units[start..end]),
+            text: utf16::from_units(&units[start..end]),
         });
     }
     found

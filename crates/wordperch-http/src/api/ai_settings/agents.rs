@@ -7,7 +7,7 @@ use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
 use wordperch_accounts::{now, reader as accounts};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_intelligence::agent_tokens::{self, Change, Input};
 
 use crate::api::Api;
@@ -32,7 +32,7 @@ async fn principal(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
 
 /// A token's ID, at most 64 characters, before anything is read.
 fn token_id(id: &str) -> Result<(), Stop> {
-    early(if kotlin::utf16_len(id) <= 64 {
+    early(if utf16::utf16_len(id) <= 64 {
         Ok(())
     } else {
         Err(Stop::Fail(wordperch_accounts::Error::Failure("agent_token_not_found")))

@@ -240,5 +240,5 @@ async fn fence(api: &Arc<Api>, token: String, open: &voice::Open) -> Result<(Str
         .db(move |store| store.read(|db| voice::passage(db, &id, &book, &href, offset)))
         .await
         .map_err(|e| thrown(Stop::Fail(e)))?;
-    Ok((wordperch_domain::kotlin::take(&title, 200).into_owned(), passage))
+    Ok((wordperch_domain::utf16::take(&title, 200).into_owned(), passage))
 }

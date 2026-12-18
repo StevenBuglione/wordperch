@@ -7,8 +7,8 @@ use serde::Serialize;
 
 use super::names::NameIndex;
 use super::scope::{Passage, Scope};
-use crate::kotlin;
 use crate::reading::Failure;
+use crate::utf16;
 
 /// `XrayEntry`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -130,7 +130,7 @@ pub fn xray_index(
     entries.sort_by(|a, b| {
         b.mentions
             .cmp(&a.mentions)
-            .then_with(|| kotlin::compare(&a.name, &b.name))
+            .then_with(|| utf16::compare(&a.name, &b.name))
     });
     entries.truncate(60);
     Ok(XrayIndex {

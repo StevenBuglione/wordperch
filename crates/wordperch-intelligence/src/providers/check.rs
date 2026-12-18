@@ -21,7 +21,7 @@ use wordperch_agents::recipes::{self, EgressPlans};
 use wordperch_agents::runtime::AgentRuntime;
 use wordperch_agents::supervisor::ImageFn;
 use wordperch_agents::updates::Outcome;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use super::accounts::OPENAI_WAITING;
 use super::router::RouterRoute;
@@ -238,7 +238,7 @@ async fn images_checks(
 fn listed(env: &Env) -> Vec<String> {
     let mut listed: Vec<String> = Vec::new();
     for name in env("WORDPERCH_AI_PROVIDERS").unwrap_or_default().split(',') {
-        let name = kotlin::trim(name).to_lowercase();
+        let name = utf16::trim(name).to_lowercase();
         if !name.is_empty() && !listed.contains(&name) {
             listed.push(name);
         }
@@ -248,7 +248,7 @@ fn listed(env: &Env) -> Vec<String> {
 
 /// Why `id` can't be offered whatever the host, or `None`.
 fn reason(id: &str, env: &Env) -> Option<String> {
-    let blank = |name: &str| env(name).is_none_or(|v| kotlin::is_blank(&v));
+    let blank = |name: &str| env(name).is_none_or(|v| utf16::is_blank(&v));
     if id == "openai" {
         return Some(OPENAI_WAITING.to_owned());
     }

@@ -280,7 +280,7 @@ impl<'a> Arguments<'a> {
         let Json::String(text) = value else {
             return Err(Bad::Arguments(format!("{name} must be a string.")));
         };
-        if wordperch_domain::kotlin::utf16_len(text) > max {
+        if wordperch_domain::utf16::utf16_len(text) > max {
             return Err(Bad::Arguments(format!("{name} is longer than {max} characters.")));
         }
         Ok(Some(text.clone()))
@@ -289,7 +289,7 @@ impl<'a> Arguments<'a> {
     /// A string that isn't blank.
     pub fn required(&self, name: &str, max: usize) -> Result<String, Bad> {
         self.string(name, max)?
-            .filter(|t| !wordperch_domain::kotlin::is_blank(t))
+            .filter(|t| !wordperch_domain::utf16::is_blank(t))
             .ok_or_else(|| Bad::Arguments(format!("{name} is required.")))
     }
 
@@ -300,7 +300,7 @@ impl<'a> Arguments<'a> {
         };
         let whole = || Bad::Arguments(format!("{name} must be a whole number."));
         let number = match value {
-            Json::Literal(raw) => wordperch_domain::kotlinx::int_or_null(raw).ok_or_else(whole)?,
+            Json::Literal(raw) => wordperch_domain::json::int_or_null(raw).ok_or_else(whole)?,
             _ => return Err(whole()),
         };
         if !(min..=max).contains(&number) {
@@ -313,7 +313,7 @@ impl<'a> Arguments<'a> {
     pub fn flag(&self, name: &str) -> Result<Option<bool>, Bad> {
         match self.get(name) {
             None => Ok(None),
-            Some(Json::Literal(raw)) => wordperch_domain::kotlinx::boolean_or_null(raw)
+            Some(Json::Literal(raw)) => wordperch_domain::json::boolean_or_null(raw)
                 .map(Some)
                 .ok_or_else(|| Bad::Arguments(format!("{name} must be true or false."))),
             Some(_) => Err(Bad::Arguments(format!("{name} must be true or false."))),

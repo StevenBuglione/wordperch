@@ -4,7 +4,7 @@
 //! never repaired.
 
 use serde_json::{Map, Value, json};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use super::task::{Citation, Draft, StudyItem, StudySpec, TaskRequest};
 
@@ -77,8 +77,8 @@ impl RouterFormat {
     /// The reply as a draft, or `None` when it doesn't fit.
     pub fn draft(&self, content: &str, reasoning: &str) -> Option<Draft> {
         let Some(schema) = &self.schema else {
-            let text = kotlin::trim(content);
-            return (!text.is_empty() && kotlin::utf16_len(text) <= PROSE_CHARS).then(|| Draft::Prose {
+            let text = utf16::trim(content);
+            return (!text.is_empty() && utf16::utf16_len(text) <= PROSE_CHARS).then(|| Draft::Prose {
                 text: text.to_owned(),
                 reasoning: reasoning.to_owned(),
             });
@@ -104,7 +104,7 @@ impl RouterFormat {
                 None
             };
         }
-        let given = |v: &Option<String>| v.as_deref().filter(|s| !kotlin::is_blank(s)).map(str::to_owned);
+        let given = |v: &Option<String>| v.as_deref().filter(|s| !utf16::is_blank(s)).map(str::to_owned);
         match request.task.as_str() {
             "explain" => Some(single(
                 "explanation",
@@ -146,16 +146,16 @@ impl RouterFormat {
 
 /// A string field trimmed, at most `max` characters.
 fn text(fields: &Map<String, Value>, name: &str, max: usize) -> Option<String> {
-    let value = kotlin::trim(fields.get(name)?.as_str()?);
-    (kotlin::utf16_len(value) <= max).then(|| value.to_owned())
+    let value = utf16::trim(fields.get(name)?.as_str()?);
+    (utf16::utf16_len(value) <= max).then(|| value.to_owned())
 }
 
 /// Up to three short lines; any that isn't a string or is too long refuses the whole list.
 fn lines(fields: &Map<String, Value>, name: &str) -> Option<Vec<String>> {
     let mut out = Vec::new();
     for item in fields.get(name)?.as_array()? {
-        let line = kotlin::trim(item.as_str()?);
-        if kotlin::utf16_len(line) > LINE {
+        let line = utf16::trim(item.as_str()?);
+        if utf16::utf16_len(line) > LINE {
             return None;
         }
         out.push(line.to_owned());
@@ -234,7 +234,7 @@ fn single(
 
 fn question(request: &TaskRequest) -> String {
     let mut out = String::new();
-    if let Some(previous) = request.previous.as_deref().filter(|p| !kotlin::is_blank(p)) {
+    if let Some(previous) = request.previous.as_deref().filter(|p| !utf16::is_blank(p)) {
         out.push_str("Earlier question: ");
         out.push_str(previous);
         out.push('\n');
@@ -297,7 +297,7 @@ fn prose(request: &TaskRequest) -> RouterFormat {
 }
 
 fn entity(subject: &str, n: usize) -> RouterFormat {
-    let wanted = kotlin::trim(subject).to_owned();
+    let wanted = utf16::trim(subject).to_owned();
     RouterFormat {
         name: "entity",
         budget: 800,
@@ -333,7 +333,7 @@ fn word(request: &TaskRequest, word: &str) -> RouterFormat {
     let target = request
         .translate_to
         .as_deref()
-        .filter(|t| !kotlin::is_blank(t))
+        .filter(|t| !utf16::is_blank(t))
         .map(str::to_owned);
     let tail = match &target {
         None => "Leave translation and sentence empty.".to_owned(),

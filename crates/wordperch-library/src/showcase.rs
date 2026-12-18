@@ -107,7 +107,7 @@ impl Showcase {
         let Ok(text) = std::fs::read_to_string(self.dir.join("index.json")) else {
             return Vec::new();
         };
-        let Ok(map) = wordperch_domain::kotlinx::from_str::<wordperch_domain::kotlinx::Entries<i32>>(&text) else {
+        let Ok(map) = wordperch_domain::json::from_str::<wordperch_domain::json::Entries<i32>>(&text) else {
             return Vec::new();
         };
         map.0

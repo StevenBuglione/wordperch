@@ -20,7 +20,7 @@ use serde::Deserialize;
 use super::pattern::contains_ignoring_case;
 use super::scope::Scope;
 use super::text::u;
-use crate::kotlin;
+use crate::utf16;
 
 /// `StudyRequest`: what a reader may ask for. Only these actions cross the reader/display boundary.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -121,7 +121,7 @@ impl StudyBlock {
             && self.ai
             && self.sources.len() == 1
             && EXPLANATORY.contains(&self.kind.as_str())
-            && !kotlin::is_blank(&self.text)
+            && !utf16::is_blank(&self.text)
     }
 }
 
@@ -260,7 +260,7 @@ impl StudyPage {
             !(1..=up_to).contains(&s.chapter)
                 || s.start < 0
                 || s.end <= s.start
-                || kotlin::is_blank(&s.quote)
+                || utf16::is_blank(&s.quote)
                 || self.chapter.is_some_and(|c| s.chapter != c)
         }) {
             return false;
@@ -273,7 +273,7 @@ impl StudyPage {
         }
         if self.blocks.iter().any(|b| {
             b.kind == "Detail"
-                && (kotlin::is_blank(&b.text)
+                && (utf16::is_blank(&b.text)
                     || !contains_ignoring_case(&u(&self.sources[b.sources[0]].quote), &u(&b.text)))
         }) {
             return false;
@@ -306,7 +306,7 @@ fn valid_question(q: &Challenge, sources: usize) -> bool {
     };
     QUIZ_TYPES.contains(&q.kind.as_str())
         && q.source < sources
-        && !kotlin::is_blank(&q.prompt)
+        && !utf16::is_blank(&q.prompt)
         && !q.correct.is_empty()
         && (1..=8).contains(&options)
         && distinct

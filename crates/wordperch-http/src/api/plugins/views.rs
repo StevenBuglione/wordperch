@@ -14,7 +14,7 @@ use axum::http::request::Parts;
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts::Error;
-use wordperch_domain::kotlin::utf16_len;
+use wordperch_domain::utf16::utf16_len;
 use wordperch_plugins::bindings::exports::wordperch::plugin::plugin::View;
 use wordperch_plugins::bindings::exports::wordperch::plugin::views::{ViewAction, ViewRequest};
 use wordperch_plugins::bindings::wordperch::plugin::types::{Access, BookQuery, ViewSlot};

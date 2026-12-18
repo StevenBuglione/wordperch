@@ -9,7 +9,7 @@ use axum::response::Response;
 use serde::Serialize;
 use serde_json::json;
 use wordperch_accounts::{Error, reader};
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 use wordperch_kavita::{ReadingList, ReadingListItem};
 use wordperch_library::catalog::query;
 use wordperch_library::catalog::states;
@@ -24,7 +24,7 @@ use super::support::query as param;
 
 /// Kotlin's `takeIf { it.length in 1..max }` on a query parameter.
 fn bounded(parts: &Parts, name: &str, max: usize) -> Option<String> {
-    param(&parts.uri, name).filter(|v| (1..=max).contains(&kotlin::utf16_len(v)))
+    param(&parts.uri, name).filter(|v| (1..=max).contains(&utf16::utf16_len(v)))
 }
 
 /// `ReadingListItem.isBook`: the same series and, for a book in a series of several, the same chapter.
@@ -41,7 +41,7 @@ async fn lists(api: &Arc<Api>, reader: &Reader, upstream: &Upstream) -> Result<V
     lists.sort_by(|a, b| {
         a.promoted
             .cmp(&b.promoted)
-            .then_with(|| kotlin::compare(&a.title.to_lowercase(), &b.title.to_lowercase()))
+            .then_with(|| utf16::compare(&a.title.to_lowercase(), &b.title.to_lowercase()))
     });
     lists.truncate(100);
     Ok(lists)
@@ -213,7 +213,7 @@ pub(super) async fn my_shelves(api: &Arc<Api>, parts: &Parts, display: bool) -> 
     let reader = reader(api, token, display).await?;
     let upstream = with_upstream(api, &reader).await?;
     let mut libraries = upstream.libraries.clone();
-    libraries.sort_by(|a, b| kotlin::compare(&a.1.to_lowercase(), &b.1.to_lowercase()));
+    libraries.sort_by(|a, b| utf16::compare(&a.1.to_lowercase(), &b.1.to_lowercase()));
     Ok(ok(&ReaderShelves {
         mine: listed.mine,
         shared: listed.shared,

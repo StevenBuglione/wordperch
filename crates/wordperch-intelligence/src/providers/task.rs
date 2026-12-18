@@ -5,7 +5,7 @@
 use std::sync::{Arc, LazyLock};
 
 use regex::Regex;
-use wordperch_domain::kotlin;
+use wordperch_domain::utf16;
 
 use super::{Failure, Problem};
 use crate::gate::Usage;
@@ -181,27 +181,25 @@ fn ungrounded() -> Failure {
 /// `draft` with what can't be grounded removed, or [`Problem::Failed`] (Kotlin `Grounding.check`).
 pub fn check(request: &TaskRequest, draft: Draft) -> Result<Draft, Failure> {
     let passages = &request.passages;
-    let quoted = |text: &str| !kotlin::is_blank(text) && passages.iter().any(|p| p.contains(text));
+    let quoted = |text: &str| !utf16::is_blank(text) && passages.iter().any(|p| p.contains(text));
     let in_range = |index: i64| usize::try_from(index).is_ok_and(|i| i < passages.len());
     let cited = |list: Vec<Citation>| -> Vec<Citation> {
         list.into_iter()
-            .filter(|c| in_range(c.passage) && !kotlin::is_blank(&c.label))
+            .filter(|c| in_range(c.passage) && !utf16::is_blank(&c.label))
             .collect()
     };
     match draft {
-        Draft::Explanation { meaning, evidence } if quoted(&evidence) && !kotlin::is_blank(&meaning) => {
+        Draft::Explanation { meaning, evidence } if quoted(&evidence) && !utf16::is_blank(&meaning) => {
             Ok(Draft::Explanation { meaning, evidence })
         }
-        Draft::Question { question, quote } if quoted(&quote) && !kotlin::is_blank(&question) => {
+        Draft::Question { question, quote } if quoted(&quote) && !utf16::is_blank(&question) => {
             Ok(Draft::Question { question, quote })
         }
-        Draft::Summary { summary, quote } if quoted(&quote) && !kotlin::is_blank(&summary) => {
+        Draft::Summary { summary, quote } if quoted(&quote) && !utf16::is_blank(&summary) => {
             Ok(Draft::Summary { summary, quote })
         }
         Draft::Explanation { .. } | Draft::Question { .. } | Draft::Summary { .. } => Err(ungrounded()),
-        Draft::Answer { title, .. } | Draft::Entity { name: title, .. } if kotlin::is_blank(&title) => {
-            Err(ungrounded())
-        }
+        Draft::Answer { title, .. } | Draft::Entity { name: title, .. } if utf16::is_blank(&title) => Err(ungrounded()),
         Draft::Answer {
             title,
             subtitle,
@@ -259,13 +257,13 @@ fn prose(count: usize, text: &str, reasoning: &str) -> Result<Draft, Failure> {
             if named(&c[2]) { c[0].to_owned() } else { String::new() }
         },
     );
-    let kept = kotlin::trim(&kept);
-    if kotlin::is_blank(kept) {
+    let kept = utf16::trim(&kept);
+    if utf16::is_blank(kept) {
         return Err(ungrounded());
     }
     Ok(Draft::Prose {
         text: kept.to_owned(),
-        reasoning: kotlin::trim(reasoning).to_owned(),
+        reasoning: utf16::trim(reasoning).to_owned(),
     })
 }
 
@@ -273,7 +271,7 @@ fn study_item(passages: &[String], item: StudyItem) -> StudyItem {
     let Some(passage) = usize::try_from(item.passage).ok().and_then(|i| passages.get(i)) else {
         return item;
     };
-    let quote = kotlin::trim(&item.quote);
+    let quote = utf16::trim(&item.quote);
     let kept = !quote.is_empty() && passage.to_lowercase().contains(&quote.to_lowercase());
     if kept || item.quote.is_empty() {
         item
