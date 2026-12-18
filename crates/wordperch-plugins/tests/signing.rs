@@ -78,3 +78,24 @@ fn every_small_order_key_is_refused_with_either_sign() {
         assert!(!signing::verify(&negative, sha256, &identity_r), "{negative:02x?}");
     }
 }
+
+/// The `wordperch-plugin sign` command (plugins/sdk/cli, the guests' workspace) printed these lines for the vector
+/// package; its own test checks it still does. They must pass the host's check as a registry's index would carry them.
+#[test]
+fn what_the_sign_command_prints_verifies_here() {
+    let vectors = vectors();
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/crypto/plugin-sign-output.txt"
+    );
+    let printed = std::fs::read_to_string(path).expect("plugin-sign-output.txt");
+    let entry: Value = serde_json::from_str(&format!("{{{printed}}}")).expect("index entry fields");
+    let package = signing::decode_base64(text(&vectors, "package")).expect("the package");
+    let sha256 = wordperch_crypto::tokens::to_hex(&Sha256::digest(&package));
+    assert_eq!(text(&entry["package"], "sha256"), sha256);
+    assert_eq!(entry["package"]["size"].as_u64(), Some(package.len() as u64));
+    let key = signing::decode_key(text(&vectors, "publicKey")).expect("a key");
+    assert_eq!(text(&entry["signature"], "key"), signing::key_id(&key));
+    let signature = signing::decode_base64(text(&entry["signature"], "ed25519")).expect("base64");
+    assert!(signing::verify(&key, text(&entry["package"], "sha256"), &signature));
+}

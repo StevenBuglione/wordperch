@@ -1,45 +1,28 @@
 #!/usr/bin/env bash
-# Rebuilds the plugin fixtures' components from their Rust sources (#269) with one pinned toolchain from nixpkgs, so
-# normal builds never need it: rustc 1.99.0 with the wasm32-unknown-unknown standard library, LLD 21 and wasm-tools
-# 1.262.0, fetched into the Nix store on first use and installed nowhere else.
+# Rebuilds the plugin fixtures' packages from their Rust sources (#269) with `nix build .#plugin-fixtures` (flake.nix):
+# nixpkgs' rustc with the wasm32-unknown-unknown standard library and LLD, in the Nix sandbox, so the bytes don't
+# depend on the machine or the checkout's path. Normal builds never need it: the packages are committed.
 #
-#   plugins/fixtures/build            rebuild every fixture and SHA256SUMS
-#   plugins/fixtures/build --check    rebuild into a temporary folder and fail if any byte differs from what is committed
+#   plugins/fixtures/build            rebuild every fixture's <name>/<name>.wasm and SHA256SUMS
+#   plugins/fixtures/build --check    fail if a rebuilt byte differs from what is committed
 #
-# Each fixture is a wit-bindgen core module made into a component by `wasm-tools component new`, followed by one
-# top-level custom section, `wordperch-plugin`, holding the fixture's plugin.json (the package format of #269).
+# Each fixture is a crate here with a plugin.json. The derivation builds the `wordperch-plugin` command (plugins/sdk/cli)
+# and packs each fixture's module with it: a component with plugin.json in its `wordperch-plugin` custom section.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
+repo="$(cd "$here/../.." && pwd)"
 check=false
 [[ ${1:-} == --check ]] && check=true
-nixpkgs="github:NixOS/nixpkgs/1c89083e451e891152365b799595cf7790a43325?narHash=sha256-Y1CiZ4SoBUjLQyQM/pY%2BrS2dXD3CHLPstF0lmOc73D4%3D"
-out=$here
-$check && out=$(mktemp -d) && trap 'rm -rf "$out"' EXIT
-target="${TMPDIR:-/tmp}/wordperch-plugin-fixtures"
-nix shell "$nixpkgs#rustc" "$nixpkgs#cargo" "$nixpkgs#lld" "$nixpkgs#wasm-tools" -c bash -c '
-  set -euo pipefail
-  cd "$1/.."
-  # nixpkgs builds rustc without its own copy of LLD, so link with the wasm-ld from the lld package.
-  CARGO_TARGET_DIR="$2" CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER=wasm-ld \
-    cargo build --release --locked --target wasm32-unknown-unknown --workspace
-  for dir in "$1"/*/; do
-    name=$(basename "$dir")
-    [[ -f $dir/plugin.json ]] || continue
-    mkdir -p "$3/$name"
-    core="$2/wasm32-unknown-unknown/release/wordperch_fixture_${name//-/_}.wasm"
-    wasm-tools component new "$core" -o "$3/$name/$name.component"
-  done
-' _ "$here" "$target" "$out"
-for dir in "$here"/*/; do
-  name=$(basename "$dir")
-  [[ -f $dir/plugin.json ]] || continue
-  python3 -I "$here/section.py" "$out/$name/$name.component" "$dir/plugin.json" "$out/$name/$name.wasm"
-  rm "$out/$name/$name.component"
-done
-(cd "$out" && sha256sum -- */*.wasm) >"$out/SHA256SUMS"
+built=$(nix build --no-link --print-out-paths "$("$repo/tools/dev/rust-flake" plugins)#plugin-fixtures")
 if $check; then
-  diff -u "$here/SHA256SUMS" "$out/SHA256SUMS"
+  (cd "$here" && sha256sum --check --quiet SHA256SUMS)
+  diff -u "$here/SHA256SUMS" "$built/SHA256SUMS"
   echo "plugin fixtures: rebuilt bytes match SHA256SUMS"
-else
-  cat "$here/SHA256SUMS"
+  exit 0
 fi
+for package in "$built"/*/*.wasm; do
+  name=$(basename "$(dirname "$package")")
+  install -m 644 "$package" "$here/$name/$name.wasm"
+done
+install -m 644 "$built/SHA256SUMS" "$here/SHA256SUMS"
+cat "$here/SHA256SUMS"

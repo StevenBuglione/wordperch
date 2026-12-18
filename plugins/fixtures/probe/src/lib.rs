@@ -17,7 +17,11 @@ impl plugin::Guest for Probe {
     fn start() -> Result<plugin::Contributions, String> {
         log::info("probe started");
         Ok(plugin::Contributions {
-            endpoints: vec![plugin::Endpoint { method: Method::Get, path: "ping/{name}".into(), access: Access::Reader }],
+            endpoints: vec![plugin::Endpoint {
+                method: Method::Get,
+                path: "ping/{name}".into(),
+                access: Access::Reader,
+            }],
             views: Vec::new(),
             hooks: Vec::new(),
             metadata_sources: Vec::new(),
@@ -32,10 +36,20 @@ impl plugin::Guest for Probe {
 impl endpoints::Guest for Probe {
     fn handle(request: endpoints::Request) -> Result<endpoints::Response, String> {
         if request.method != Method::Get || request.path != "ping/{name}" {
-            return Ok(endpoints::Response { status: 404, body: None });
+            return Ok(endpoints::Response {
+                status: 404,
+                body: None,
+            });
         }
-        let name = request.path_parameters.iter().find(|(key, _)| key == "name").map(|(_, value)| value.as_str());
-        let loud = request.query.iter().any(|(key, values)| key == "loud" && values.iter().any(|v| v == "true"));
+        let name = request
+            .path_parameters
+            .iter()
+            .find(|(key, _)| key == "name")
+            .map(|(_, value)| value.as_str());
+        let loud = request
+            .query
+            .iter()
+            .any(|(key, values)| key == "loud" && values.iter().any(|v| v == "true"));
         let Some(name) = name else {
             return Err("no name".into());
         };
@@ -46,7 +60,10 @@ impl endpoints::Guest for Probe {
             caller(&request.caller),
             clock::now_seconds()
         );
-        Ok(endpoints::Response { status: 200, body: Some(body) })
+        Ok(endpoints::Response {
+            status: 200,
+            body: Some(body),
+        })
     }
 }
 
@@ -84,7 +101,11 @@ impl views::Guest for Probe {
 
 impl hooks::Guest for Probe {
     fn deliver(_hook: String, _event: hooks::ReaderEvent) -> Result<(), hooks::HookFailure> {
-        Err(hooks::HookFailure { message: "The probe takes no events.".into(), retry: false, retry_after_seconds: None })
+        Err(hooks::HookFailure {
+            message: "The probe takes no events.".into(),
+            retry: false,
+            retry_after_seconds: None,
+        })
     }
 }
 

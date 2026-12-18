@@ -80,6 +80,15 @@ step doctests;      cargo test --workspace --doc --locked --quiet
 step dependencies;  cargo deny --locked check
 # The plugin guests' own workspace (wit-bindgen, #269), under the same rules.
 step guest-dependencies; cargo deny --manifest-path plugins/Cargo.toml --locked check
+# Their SDK, the `wordperch-plugin` command and the fixtures' own tests, natively.
+step guests;        cargo fmt --manifest-path plugins/Cargo.toml --all --check
+                    cargo clippy --manifest-path plugins/Cargo.toml --workspace --all-targets --locked -- -D warnings
+                    cargo test --manifest-path plugins/Cargo.toml --workspace --locked --quiet
+# The committed fixture packages are what their sources build (`nix build .#plugin-fixtures`). Builders without a
+# downloading Nix daemon (WORDPERCH_RUST=rustup) leave it to the ones with.
+if [[ ${WORDPERCH_RUST:-} != rustup ]]; then
+  step guest-packages; plugins/fixtures/build --check
+fi
 step workspace-hack; cargo hakari verify
 # `tools/dev/rust-gate check` stops here: task lanes leave the shipping build (several minutes) to the main gate,
 # which runs it beside these checks as `tools/dev/rust-gate ship`.

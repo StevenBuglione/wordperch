@@ -23,13 +23,27 @@ struct Lab;
 static COUNT: AtomicU32 = AtomicU32::new(0);
 
 const GETS: &[&str] = &[
-    "store/{key}", "keys", "mine/{key}", "mine-keys", "setting/{key}", "fetch", "book/{id}", "spin", "grow", "sleep",
-    "trap", "count",
+    "store/{key}",
+    "keys",
+    "mine/{key}",
+    "mine-keys",
+    "setting/{key}",
+    "fetch",
+    "book/{id}",
+    "spin",
+    "grow",
+    "sleep",
+    "trap",
+    "count",
 ];
 const PUTS: &[&str] = &["store/{key}", "mine/{key}"];
 
 fn endpoint(method: Method, path: &str) -> plugin::Endpoint {
-    plugin::Endpoint { method, path: path.into(), access: Access::Reader }
+    plugin::Endpoint {
+        method,
+        path: path.into(),
+        access: Access::Reader,
+    }
 }
 
 impl plugin::Guest for Lab {
@@ -54,10 +68,17 @@ impl plugin::Guest for Lab {
             });
         }
         if mode == "greedy" {
-            hooks.push(plugin::Hook { id: "greedy".into(), label: "Greedy".into(), events: vec!["book.finished".into()] });
+            hooks.push(plugin::Hook {
+                id: "greedy".into(),
+                label: "Greedy".into(),
+                events: vec!["book.finished".into()],
+            });
         }
         let schedules = if mode == "tick" {
-            vec![plugin::Schedule { name: "tick".into(), every_seconds: 1 }]
+            vec![plugin::Schedule {
+                name: "tick".into(),
+                every_seconds: 1,
+            }]
         } else {
             Vec::new()
         };
@@ -75,15 +96,25 @@ impl plugin::Guest for Lab {
 }
 
 fn ok(body: String) -> Result<endpoints::Response, String> {
-    Ok(endpoints::Response { status: 200, body: Some(body) })
+    Ok(endpoints::Response {
+        status: 200,
+        body: Some(body),
+    })
 }
 
 fn refused(status: u16, reason: &str) -> Result<endpoints::Response, String> {
-    Ok(endpoints::Response { status, body: Some(format!(r#"{{"error":{}}}"#, quote(reason))) })
+    Ok(endpoints::Response {
+        status,
+        body: Some(format!(r#"{{"error":{}}}"#, quote(reason))),
+    })
 }
 
 fn param<'a>(request: &'a endpoints::Request, name: &str) -> &'a str {
-    request.path_parameters.iter().find(|(key, _)| key == name).map_or("", |(_, value)| value.as_str())
+    request
+        .path_parameters
+        .iter()
+        .find(|(key, _)| key == name)
+        .map_or("", |(_, value)| value.as_str())
 }
 
 fn query<'a>(request: &'a endpoints::Request, name: &str) -> &'a str {
@@ -99,10 +130,12 @@ impl endpoints::Guest for Lab {
     fn handle(request: endpoints::Request) -> Result<endpoints::Response, String> {
         match (request.method, request.path.as_str()) {
             (Method::Get, "store/{key}") => ok(optional(storage::get(param(&request, "key")))),
-            (Method::Put, "store/{key}") => match storage::put(param(&request, "key"), request.body.as_deref().unwrap_or("")) {
-                Ok(()) => ok("true".into()),
-                Err(reason) => refused(422, &reason),
-            },
+            (Method::Put, "store/{key}") => {
+                match storage::put(param(&request, "key"), request.body.as_deref().unwrap_or("")) {
+                    Ok(()) => ok("true".into()),
+                    Err(reason) => refused(422, &reason),
+                }
+            }
             (Method::Get, "keys") => ok(list(&storage::keys(query(&request, "prefix")))),
             (Method::Get, "mine/{key}") => match reader_storage::get(param(&request, "key")) {
                 Ok(value) => ok(optional(value)),
@@ -119,13 +152,26 @@ impl endpoints::Guest for Lab {
                 Err(reason) => refused(403, &reason),
             },
             (Method::Get, "setting/{key}") => ok(optional(settings::get(param(&request, "key")))),
-            (Method::Get, "fetch") => ok(answer(http::get(query(&request, "url"), &[("Accept".into(), "application/json".into())]))),
+            (Method::Get, "fetch") => ok(answer(http::get(
+                query(&request, "url"),
+                &[("Accept".into(), "application/json".into())],
+            ))),
             (Method::Post, "send") => {
                 let body = request.body.as_deref().unwrap_or("");
-                ok(answer(http::post(query(&request, "url"), body, "application/json", &[])))
+                ok(answer(http::post(
+                    query(&request, "url"),
+                    body,
+                    "application/json",
+                    &[],
+                )))
             }
             (Method::Get, "book/{id}") => ok(match library::book(param(&request, "id")) {
-                Some(book) => format!(r#"{{"id":{},"title":{},"authors":{}}}"#, quote(&book.id), quote(&book.title), list(&book.authors)),
+                Some(book) => format!(
+                    r#"{{"id":{},"title":{},"authors":{}}}"#,
+                    quote(&book.id),
+                    quote(&book.title),
+                    list(&book.authors)
+                ),
                 None => "null".into(),
             }),
             (Method::Get, "spin") => spin(),
@@ -143,7 +189,10 @@ impl endpoints::Guest for Lab {
                 let count = COUNT.fetch_add(1, Ordering::Relaxed) + 1;
                 ok(format!(r#"{{"count":{count},"caller":{}}}"#, caller(&request.caller)))
             }
-            _ => Ok(endpoints::Response { status: 404, body: None }),
+            _ => Ok(endpoints::Response {
+                status: 404,
+                body: None,
+            }),
         }
     }
 }
@@ -164,7 +213,12 @@ fn answer(result: Result<http::HttpResult, HttpError>) -> String {
                 .iter()
                 .map(|(name, values)| format!("{}:{}", quote(name), list(values)))
                 .collect();
-            format!(r#"{{"status":{},"body":{},"headers":{{{}}}}}"#, answer.status, quote(&answer.body), headers.join(","))
+            format!(
+                r#"{{"status":{},"body":{},"headers":{{{}}}}}"#,
+                answer.status,
+                quote(&answer.body),
+                headers.join(",")
+            )
         }
         Err(HttpError::Refused(reason)) => format!(r#"{{"refused":{}}}"#, quote(&reason)),
         Err(HttpError::Failed(reason)) => format!(r#"{{"failed":{}}}"#, quote(&reason)),
@@ -185,7 +239,10 @@ fn optional(value: Option<String>) -> String {
 }
 
 fn list(values: &[String]) -> String {
-    format!("[{}]", values.iter().map(|value| quote(value)).collect::<Vec<_>>().join(","))
+    format!(
+        "[{}]",
+        values.iter().map(|value| quote(value)).collect::<Vec<_>>().join(",")
+    )
 }
 
 /// A JSON string.
@@ -208,11 +265,24 @@ fn quote(text: &str) -> String {
 impl hooks::Guest for Lab {
     /// Keeps each event's kind under `event/<id>`; a highlight quoting "busy" asks to be retried in 30 seconds.
     fn deliver(hook: String, event: hooks::ReaderEvent) -> Result<(), hooks::HookFailure> {
-        if event.highlight.as_ref().is_some_and(|highlight| highlight.quote == "busy") {
-            return Err(hooks::HookFailure { message: "busy".into(), retry: true, retry_after_seconds: Some(30) });
+        if event
+            .highlight
+            .as_ref()
+            .is_some_and(|highlight| highlight.quote == "busy")
+        {
+            return Err(hooks::HookFailure {
+                message: "busy".into(),
+                retry: true,
+                retry_after_seconds: Some(30),
+            });
         }
-        storage::put(&format!("event/{}", event.id), &format!("{hook} {}", event.kind))
-            .map_err(|message| hooks::HookFailure { message, retry: false, retry_after_seconds: None })
+        storage::put(&format!("event/{}", event.id), &format!("{hook} {}", event.kind)).map_err(|message| {
+            hooks::HookFailure {
+                message,
+                retry: false,
+                retry_after_seconds: None,
+            }
+        })
     }
 }
 

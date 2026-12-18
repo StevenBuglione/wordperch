@@ -173,6 +173,8 @@ The Rust host (slice 2, `wordperch_plugins::Host`) holds S29's twin: the files i
 
 The registries (slice 3) keep no state in memory: `wordperch_plugins::registry::Registries` reads `plugin_registry`, `plugin_registry_key`, `plugin_registry_install` and `plugin_reader_choice` on every call and writes the same rows Kotlin does, `permissions_json` sorted the same way, so the two servers can't disagree about a registry, an origin or a reader's choice. Nothing calls it until the plugin routes move.
 
+The plugin SDK (slice 1) runs inside a plugin or in a plugin's own tests. It keeps nothing in the server, and its test host's state belongs to one test.
+
 ## Checked, with no state to share
 
 These read the database on every use: reader sessions, owner sessions, paired TVs and pairing codes, API keys, agent tokens, reading-app passwords, reader permissions, group permissions, sign-in emails, the owner claim's attempt count, pending provider sign-ins, server settings, plugin storage, AI usage limits, and the study and metadata job claims.

@@ -46,7 +46,11 @@ impl views::Guest for Foreign {
 
 impl hooks::Guest for Foreign {
     fn deliver(_hook: String, _event: hooks::ReaderEvent) -> Result<(), hooks::HookFailure> {
-        Err(hooks::HookFailure { message: "The probe takes no events.".into(), retry: false, retry_after_seconds: None })
+        Err(hooks::HookFailure {
+            message: "The probe takes no events.".into(),
+            retry: false,
+            retry_after_seconds: None,
+        })
     }
 }
 

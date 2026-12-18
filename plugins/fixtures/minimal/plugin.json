@@ -1,0 +1,1 @@
+{"id":"fixture.minimal","name":"Minimal","version":"1.0.0","api":2,"description":"Writes only start; the SDK answers every other call."}

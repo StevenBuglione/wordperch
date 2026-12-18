@@ -1,0 +1,19 @@
+[package]
+name = "wordperch-plugin"
+description = "The SDK for WordPerch plugins: typed host imports, the view builder, an endpoint router, empty exports and a test host."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# The server's own test fixtures: `testing::sleep`, which the host links only in its tests.
+fixture = []
+
+[dependencies]
+wit-bindgen.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

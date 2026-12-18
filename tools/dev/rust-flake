@@ -4,13 +4,14 @@
 #
 #   tools/dev/rust-flake shell    # flake.nix and flake.lock only: enough for the development shells
 #   tools/dev/rust-flake source   # plus the Rust and Go helper sources: enough for `nix build .#wordperch-server`
+#   tools/dev/rust-flake plugins  # plus the plugin guests' workspace: enough for `nix build .#plugin-fixtures`
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 config=${XDG_CONFIG_HOME:-$HOME/.config}/wordperch/rust.env
 # shellcheck disable=SC1090
 [[ -f $config ]] && . "$config"
 root=${RUST_BUILD_ROOT:-${XDG_CACHE_HOME:-$HOME/.cache}/wordperch/rust}
-kind=${1:?usage: tools/dev/rust-flake shell|source}
+kind=${1:?usage: tools/dev/rust-flake shell|source|plugins}
 stage=$root/flake/$kind-$(printf %s "$repo" | sha256sum | cut -c1-12)
 mkdir -p "$stage"
 files=(flake.nix flake.lock)
@@ -19,6 +20,8 @@ if [[ $kind == source ]]; then
     services/server/src/main/resources/db/migration
     # The agent runtime's Go helpers, which the server package carries (#268).
     tools/dev/opencode/go.mod tools/dev/opencode/{egress,prepare,claudelaunch,relay,tools})
+elif [[ $kind == plugins ]]; then
+  files+=(gradle/wordperch-version.txt plugins/Cargo.toml plugins/Cargo.lock plugins/wit plugins/sdk plugins/fixtures)
 fi
 (cd "$repo" && rsync -a --delete-excluded --relative --exclude target/ "${files[@]}" "$stage/")
 # Remove files that left the list or the repository since the last run.

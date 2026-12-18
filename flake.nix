@@ -78,6 +78,52 @@
         meta.description = "WordPerch's agent runtime helpers";
       };
 
+      # The plugin guests (#269): the `wordperch-plugin` command, built natively, and every test fixture under
+      # plugins/fixtures, built for wasm32-unknown-unknown with nixpkgs' rustc and packed by that command. The result is
+      # `<name>/<name>.wasm` for each fixture and their SHA256SUMS, which `plugins/fixtures/build --check` compares with
+      # the committed copies. Crates come from plugins/Cargo.lock; nothing else is downloaded.
+      pluginFixtures = pkgs: pkgs.stdenv.mkDerivation {
+        pname = "wordperch-plugin-fixtures";
+        version = pkgs.lib.trim (builtins.readFile ./gradle/wordperch-version.txt);
+        src = pkgs.lib.fileset.toSource {
+          root = ./plugins;
+          fileset = pkgs.lib.fileset.difference
+            (pkgs.lib.fileset.unions [ ./plugins/Cargo.toml ./plugins/Cargo.lock ./plugins/wit ./plugins/sdk ./plugins/fixtures ])
+            (pkgs.lib.fileset.unions [
+              (pkgs.lib.fileset.fileFilter (file: file.hasExt "wasm") ./plugins/fixtures)
+              (pkgs.lib.fileset.maybeMissing ./plugins/fixtures/SHA256SUMS)
+            ]);
+        };
+        cargoDeps = pkgs.rustPlatform.importCargoLock { lockFile = ./plugins/Cargo.lock; };
+        nativeBuildInputs = [ pkgs.rustPlatform.cargoSetupHook pkgs.rustc pkgs.cargo ];
+        # nixpkgs builds rustc without its own copy of LLD, so Wasm links with the wasm-ld from the lld package.
+        CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER = "${pkgs.lld}/bin/wasm-ld";
+        buildPhase = ''
+          runHook preBuild
+          cargo build --offline --locked --release --package wordperch-plugin-cli
+          fixtures=()
+          for dir in fixtures/*/; do
+            [[ -f $dir/plugin.json ]] && fixtures+=("$(basename "$dir")")
+          done
+          cargo build --offline --locked --release --target wasm32-unknown-unknown \
+            $(printf -- '--package wordperch-fixture-%s ' "''${fixtures[@]}")
+          for name in "''${fixtures[@]}"; do
+            mkdir -p "$out/$name"
+            # A fixture the server must refuse lists `--unchecked` in its pack-flags file.
+            flags=()
+            [[ -f fixtures/$name/pack-flags ]] && read -ra flags <"fixtures/$name/pack-flags"
+            target/release/wordperch-plugin pack --fixture "''${flags[@]}" \
+              "target/wasm32-unknown-unknown/release/wordperch_fixture_''${name//-/_}.wasm" \
+              "fixtures/$name/plugin.json" "$out/$name/$name.wasm"
+          done
+          (cd "$out" && sha256sum -- */*.wasm >SHA256SUMS)
+          runHook postBuild
+        '';
+        installPhase = "runHook preInstall; runHook postInstall";
+        doCheck = false; # The guests' tests run natively: plugins/fixtures/build --check and tools/dev/rust-gate.
+        meta.description = "WordPerch's plugin test fixtures as packages";
+      };
+
       server = pkgs:
         let
           craneLib = (crane.mkLib pkgs).overrideToolchain (_: shipToolchain pkgs);
@@ -123,6 +169,8 @@
       packages = forAllSystems (pkgs: rec {
         wordperch-server = server pkgs;
         wordperch-agent-helpers = agentHelpers pkgs;
+        # Plain nixpkgs, without this flake's overlays: its rustc and LLD are the ones the fixtures were always built with.
+        plugin-fixtures = pluginFixtures nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
         default = wordperch-server;
       });
 
