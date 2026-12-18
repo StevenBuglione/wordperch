@@ -189,8 +189,13 @@ fn undecodable(cx: &Context<'_>) -> anyhow::Result<()> {
         As::Cookie(cx.reader),
         &[
             (Method::GET, "/api/v2/books/%ZZ", 400),
-            (Method::GET, "/api/v2/search?q=%ZZ", 400),
             (Method::GET, "/no-such-path/%ZZ", 400),
+            // Routes the front door answers leave such a query to Kotlin (`support::undecodable`).
+            (Method::GET, "/api/v2/search?q=%ZZ", 400),
+            (Method::GET, "/api/v2/search?q=%", 400),
+            (Method::GET, "/api/v2/books?query=%ZZ", 400),
+            (Method::GET, "/api/v2/me/lists?book=%ZZ", 400),
+            (Method::GET, "/api/v2/me/shelves?book=%ZZ", 400),
         ],
     )
 }

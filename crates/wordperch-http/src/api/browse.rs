@@ -77,11 +77,7 @@ fn int(text: &str) -> Option<i64> {
 /// `shelfAsk`, or `Err` with whether the query was one Rust can't read the way Ktor does.
 fn shelf_ask(parts: &Parts) -> Result<Option<Ask>, Stop> {
     let uri = &parts.uri;
-    if uri.query().is_some_and(|q| q.contains('%'))
-        && uri
-            .query()
-            .is_some_and(|q| percent_encoding::percent_decode_str(q).decode_utf8().is_err())
-    {
+    if uri.query().is_some_and(super::support::undecodable) {
         return Err(Stop::Forward);
     }
     let get = |name: &str| param(uri, name).map(std::borrow::Cow::into_owned);

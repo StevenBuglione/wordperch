@@ -176,6 +176,25 @@ pub(crate) fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> 
         .map(|(_, value)| value.trim_matches('"'))
 }
 
+/// Whether Rust leaves a request with this query to Kotlin: an escape that isn't `%` and two hex digits, which Ktor
+/// refuses when a route reads the query ("Unable to decode query parameters", 400), or escapes that aren't UTF-8,
+/// which Ktor decodes its own way (`%C3` is a replacement character).
+pub(crate) fn undecodable(query: &str) -> bool {
+    malformed_escape(query) || percent_encoding::percent_decode_str(query).decode_utf8().is_err()
+}
+
+/// Whether `text` has a `%` not followed by two hex digits. In a path Ktor refuses it before routing ("Url decode
+/// failed for …", 400), whatever the route.
+pub(crate) fn malformed_escape(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    bytes.iter().enumerate().any(|(at, &b)| {
+        b == b'%'
+            && !bytes
+                .get(at + 1..at + 3)
+                .is_some_and(|h| h.iter().all(u8::is_ascii_hexdigit))
+    })
+}
+
 /// The first value of a query parameter, percent-decoded.
 pub(crate) fn query<'a>(uri: &'a axum::http::Uri, name: &str) -> Option<std::borrow::Cow<'a, str>> {
     uri.query()?
@@ -196,6 +215,16 @@ pub(crate) fn query<'a>(uri: &'a axum::http::Uri, name: &str) -> Option<std::bor
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_malformed_escape_or_bytes_that_are_not_utf8_go_to_kotlin() {
+        for refused in ["q=%ZZ", "q=%", "q=a%2", "q=%C3", "%zz=1"] {
+            assert!(undecodable(refused), "{refused}");
+        }
+        for read in ["", "q=a+b", "q=%C3%A9", "q=%2f%2F", "a=1&b=%20"] {
+            assert!(!undecodable(read), "{read}");
+        }
+    }
 
     #[test]
     fn cookies_look_like_ktor() {

@@ -63,7 +63,7 @@ impl Results {
 /// (a reader's too long one is `invalid_catalog_query`, a TV's `invalid_catalog_cursor`), then the search.
 pub(super) async fn search(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let raw = parts.uri.query().unwrap_or_default();
-    if raw.contains('%') && percent_encoding::percent_decode_str(raw).decode_utf8().is_err() {
+    if super::support::undecodable(raw) {
         return Err(Stop::Forward);
     }
     let token = early(token(api, parts, display).await)?;

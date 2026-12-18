@@ -536,17 +536,7 @@ fn font_name(parts: &Parts) -> Result<String, Stop> {
     let Some(query) = parts.uri.query() else {
         return Ok(String::new());
     };
-    let bytes = query.as_bytes();
-    let malformed = bytes.iter().enumerate().any(|(at, &b)| {
-        b == b'%'
-            && !bytes
-                .get(at + 1..at + 3)
-                .is_some_and(|h| h.iter().all(u8::is_ascii_hexdigit))
-    });
-    if malformed
-        || query.split('&').count() > 1_000
-        || percent_encoding::percent_decode_str(query).decode_utf8().is_err()
-    {
+    if super::support::undecodable(query) || query.split('&').count() > 1_000 {
         return Err(Stop::Forward);
     }
     Ok(super::support::query(&parts.uri, "name").map_or_else(String::new, std::borrow::Cow::into_owned))

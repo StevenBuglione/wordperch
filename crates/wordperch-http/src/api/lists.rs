@@ -32,9 +32,7 @@ fn bounded(parts: &Parts, name: &str, max: usize) -> Option<String> {
 /// The query was one Rust can't read as Ktor does: Kotlin answers.
 fn readable(parts: &Parts) -> Result<(), Stop> {
     match parts.uri.query() {
-        Some(q) if q.contains('%') && percent_encoding::percent_decode_str(q).decode_utf8().is_err() => {
-            Err(Stop::Forward)
-        }
+        Some(q) if super::support::undecodable(q) => Err(Stop::Forward),
         _ => Ok(()),
     }
 }

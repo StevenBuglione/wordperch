@@ -445,11 +445,13 @@ impl Api {
     }
 
     /// Whether `request` names a route Rust has taken over that it may answer ([`admits`]), or one whose script key
-    /// Rust checks first. `/mcp` is always looked at, to count it in the `agents` bucket.
+    /// Rust checks first. `/mcp` is always looked at, to count it in the `agents` bucket. A path with a malformed
+    /// escape is Kotlin's, which refuses it before routing.
     pub(crate) fn owns(&self, request: &Request) -> bool {
-        self.route(request.method(), request.uri().path()).is_some_and(|route| {
-            matches!(route, Route::Mcp(_)) || script_keys::keyed(request.headers()) || admits(&route, request)
-        })
+        !support::malformed_escape(request.uri().path())
+            && self.route(request.method(), request.uri().path()).is_some_and(|route| {
+                matches!(route, Route::Mcp(_)) || script_keys::keyed(request.headers()) || admits(&route, request)
+            })
     }
 
     /// Kotlin's API-key check on a request Rust answers outside the routes here (health, the release and the web
