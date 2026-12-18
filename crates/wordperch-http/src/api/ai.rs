@@ -10,6 +10,7 @@
 //! Kotlin, and Rust answers only the task lists, one task and the stream. A message is then answered from the book
 //! alone ([`super::ask`]).
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -25,7 +26,10 @@ use wordperch_domain::kotlin;
 use wordperch_intelligence::assistant::KOTLIN_ANSWERS;
 use wordperch_intelligence::assistant::answers;
 use wordperch_intelligence::catalog::{self, Favorites};
+use wordperch_intelligence::openrouter;
 use wordperch_intelligence::preferences;
+use wordperch_intelligence::providers::AccountStatus;
+use wordperch_intelligence::providers::router;
 use wordperch_intelligence::tasks::model::Event;
 use wordperch_intelligence::tasks::model::{Message, Part, Role};
 use wordperch_intelligence::tasks::wire::{self, Mode, Wire};
@@ -61,21 +65,6 @@ pub(super) enum Route {
     Send { id: String, display: bool },
     Admin,
     AdminCancel { id: String },
-}
-
-impl Route {
-    /// Whether the route lists or resolves a reader's AI accounts, which stay Kotlin's while any may exist.
-    const fn accounts(&self) -> bool {
-        !matches!(
-            self,
-            Self::Tasks { .. }
-                | Self::Events { .. }
-                | Self::Task { .. }
-                | Self::Favorites { .. }
-                | Self::Admin
-                | Self::AdminCancel { .. }
-        )
-    }
 }
 
 /// `local` is the path after `/api/v2/`.
@@ -137,7 +126,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
-    if api.config.local_model || (route.accounts() && accounts_possible(api).await) {
+    if api.config.local_model {
         return Err(call.back());
     }
     let ndjson_only = ndjson_only(&call.parts);
@@ -273,9 +262,19 @@ async fn on_threads<T: Send + 'static>(
         .unwrap_or_else(|_| Err(Error::Internal("the request's database work failed")))?)
 }
 
-/// `aiAccounts(reader)` with no account routes: none, and the reader's default model (read as Kotlin reads it).
-fn accounts(reader: String) -> impl Fn(&rusqlite::Connection) -> wordperch_accounts::Result<ReaderAccounts> {
-    move |db| ReaderAccounts::read(db, &reader, Vec::new())
+/// `aiAccounts(reader)`: the choice ids of the accounts `reader` may pick, and their default model (read as Kotlin
+/// reads it).
+fn accounts(
+    reader: String,
+    ids: Vec<String>,
+) -> impl Fn(&rusqlite::Connection) -> wordperch_accounts::Result<ReaderAccounts> {
+    move |db| ReaderAccounts::read(db, &reader, ids.clone())
+}
+
+/// The choice ids of the account routes `reader` may pick (`routesFor`).
+async fn account_ids(api: &Arc<Api>, reader: &str) -> Result<Vec<String>, Stop> {
+    let routes = super::running::routes_for(api, reader).await?;
+    Ok(routes.iter().map(|r| r.choice_id()).collect())
 }
 
 /// A JSON reply in the routes' encoding, private.
@@ -308,8 +307,9 @@ async fn cancel_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) 
     trust(api, parts)?;
     let (reader, _) = reader_id(api, parts, display).await?;
     id_in(&id, 1..=64, "ai_task_not_found")?;
+    let ids = account_ids(api, &reader).await?;
     let task = on_threads(api, move |t| {
-        t.stop_task(&reader, &id, &accounts(reader.clone()))?;
+        t.stop_task(&reader, &id, &accounts(reader.clone(), ids.clone()))?;
         t.tasks().cancel(&reader, &id)
     })
     .await?;
@@ -362,10 +362,11 @@ async fn threads_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<R
             archived: param(parts, "archived")?.as_deref() == Some("true"),
         })
     })())?;
+    let ids = account_ids(api, &reader).await?;
     let list = on_threads(api, move |t| {
         t.tasks()
             .store()
-            .read(|db| t.list(db, &reader, &filter, &accounts(reader.clone())))
+            .read(|db| t.list(db, &reader, &filter, &accounts(reader.clone(), ids.clone())))
     })
     .await?;
     Ok(reply(&list))
@@ -384,30 +385,95 @@ async fn create_route(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<
         None => None,
     };
     let id = wordperch_accounts::uuid()?;
+    let ids = account_ids(api, &reader).await?;
     let thread = on_threads(api, move |t| {
-        t.create(&reader, &input, title.as_deref(), &id, &accounts(reader.clone()))
+        t.create(
+            &reader,
+            &input,
+            title.as_deref(),
+            &id,
+            &accounts(reader.clone(), ids.clone()),
+        )
     })
     .await?;
     Ok(reply(&thread))
 }
 
-/// `GET …/ai/models`: the chat's model menu. With no account of the reader's, it lists none; the reader's settings,
-/// choices and recent models are still read as Kotlin reads them.
+/// `GET …/ai/models`: the chat's model menu: the reader's accounts, each as connected as its provider says (asking
+/// never sends book text), with the models it lets them pick (OpenRouter's from its public list), and their
+/// settings, choices and recent models.
 async fn models_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
-    let (_, token) = early_reader(api, parts, display).await?;
-    let models = act(api, token, display, false, |db, grant, _| {
+    let (reader, token) = early_reader(api, parts, display).await?;
+    let routes = super::running::routes_for(api, &reader).await?;
+    let states = futures_util::future::join_all(routes.iter().map(|route| {
+        let reader = reader.as_str();
+        async move {
+            match route.connections().status(reader).await {
+                Ok(AccountStatus::Connected) => "connected",
+                Ok(_) => "needs_sign_in",
+                Err(_) => "offline",
+            }
+        }
+    }))
+    .await;
+    let options: Vec<_> = routes.iter().zip(states).map(|(r, state)| r.option(state)).collect();
+    let choosing: Vec<_> = routes.iter().filter(|r| r.chooses_model).collect();
+    let choosers: Vec<String> = choosing
+        .iter()
+        .filter(|r| r.id() == "openrouter")
+        .map(|r| r.choice_id())
+        .collect();
+    let listed: HashMap<String, Vec<catalog::Model>> = choosing
+        .iter()
+        .filter(|r| !choosers.contains(&r.choice_id()))
+        .map(|r| (r.choice_id(), r.models(&reader)))
+        .collect();
+    let open_router = if choosers.is_empty() {
+        Vec::new()
+    } else {
+        api.open_router.list().all().await.unwrap_or_default()
+    };
+    let models = act(api, token, display, false, move |db, grant, _| {
         let settings = preferences::read(db, &grant.id)?.settings;
         let chosen = threads::chosen(db, &grant.id)?;
         let recent = threads::recent(db, &grant.id)?;
         Ok(catalog::of(&catalog::Inputs {
+            options: &options,
             settings: Some(&settings),
             chosen: &chosen,
             recent: &recent,
+            choosers: &choosers,
+            listed: Some(&listed),
+            open_router: &open_router,
             ..catalog::Inputs::default()
         }))
     })
     .await?;
     Ok(reply(&models))
+}
+
+/// OpenRouter's public model list for the menu (`AiModelCatalog.openRouter`), made the first time a menu needs it
+/// from `WORDPERCH_OPENROUTER_MODELS` (`router::catalogue`); an address Kotlin would refuse lists none.
+#[derive(Default)]
+pub(super) struct OpenRouterModels(std::sync::OnceLock<catalog::OpenRouterList>);
+
+impl std::fmt::Debug for OpenRouterModels {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OpenRouterModels")
+    }
+}
+
+impl OpenRouterModels {
+    fn list(&self) -> &catalog::OpenRouterList {
+        self.0.get_or_init(|| {
+            let var = |name: &str| std::env::var(name).ok();
+            let fetch: catalog::Fetch = match openrouter::Addresses::read(&var) {
+                Ok(addresses) => router::catalogue(addresses.models),
+                Err(_) => Box::new(|| Box::pin(async { None })),
+            };
+            catalog::OpenRouterList::new(fetch)
+        })
+    }
 }
 
 /// `PUT …/ai/models/favorites`: the models the reader starred, echoed back.
@@ -424,10 +490,11 @@ async fn favorites_route(api: &Arc<Api>, call: &mut Call, display: bool) -> Resu
 async fn thread_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) -> Result<Response, Stop> {
     let (reader, _) = early_reader(api, parts, display).await?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
+    let ids = account_ids(api, &reader).await?;
     let page = on_threads(api, move |t| {
         t.tasks()
             .store()
-            .read(|db| t.page(db, &reader, &id, &accounts(reader.clone())))
+            .read(|db| t.page(db, &reader, &id, &accounts(reader.clone(), ids.clone())))
     })
     .await?;
     Ok(reply(&page))
@@ -439,7 +506,11 @@ async fn change_route(api: &Arc<Api>, call: &mut Call, id: String, display: bool
     let (reader, _) = reader_id(api, &call.parts, display).await?;
     let input: ThreadChange = call.json(4096).await.map_err(again)?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
-    let thread = on_threads(api, move |t| t.change(&reader, &id, &input, &accounts(reader.clone()))).await?;
+    let ids = account_ids(api, &reader).await?;
+    let thread = on_threads(api, move |t| {
+        t.change(&reader, &id, &input, &accounts(reader.clone(), ids.clone()))
+    })
+    .await?;
     Ok(reply(&thread))
 }
 
@@ -448,7 +519,11 @@ async fn delete_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) 
     trust(api, parts)?;
     let (reader, _) = reader_id(api, parts, display).await?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
-    on_threads(api, move |t| t.delete(&reader, &id, &accounts(reader.clone()))).await?;
+    let ids = account_ids(api, &reader).await?;
+    on_threads(api, move |t| {
+        t.delete(&reader, &id, &accounts(reader.clone(), ids.clone()))
+    })
+    .await?;
     let mut response = StatusCode::NO_CONTENT.into_response();
     private(response.headers_mut());
     Ok(response)
@@ -459,7 +534,11 @@ async fn stop_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) ->
     trust(api, parts)?;
     let (reader, _) = reader_id(api, parts, display).await?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
-    let thread = on_threads(api, move |t| t.stop(&reader, &id, &accounts(reader.clone()))).await?;
+    let ids = account_ids(api, &reader).await?;
+    let thread = on_threads(api, move |t| {
+        t.stop(&reader, &id, &accounts(reader.clone(), ids.clone()))
+    })
+    .await?;
     Ok(reply(&thread))
 }
 
@@ -471,7 +550,8 @@ async fn send_route(api: &Arc<Api>, call: &mut Call, id: String, display: bool) 
     let input: Outgoing = call.json(16_384).await.map_err(again)?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
     let answerer = answers(api.clone(), token, display);
-    let shared: SharedAccounts = Arc::new(accounts(reader.clone()));
+    let ids = account_ids(api, &reader).await?;
+    let shared: SharedAccounts = Arc::new(accounts(reader.clone(), ids));
     let sent = on_threads(api, move |t| t.send(&reader, &id, &input, &shared, answerer)).await?;
     Ok(reply(&sent))
 }
@@ -536,7 +616,9 @@ async fn thread_answer(
                 model: question.choice.model.clone(),
             };
             let reader = super::catalog::reader(api, token, display).await?;
-            Ok(answers::ask_parts(&super::ask::ask(api, &reader, &book, input).await?))
+            let link = Some(&question.link);
+            let answer = Box::pin(super::ask::ask(api, &reader, &book, input, link)).await?;
+            Ok(answers::ask_parts(&answer))
         }
         "words" if !display => {
             let input = super::ask::WordRequest {
@@ -550,9 +632,9 @@ async fn thread_answer(
                 model: question.choice.model.clone(),
             };
             let reader = super::catalog::reader(api, token, display).await?;
-            Ok(answers::word_parts(
-                &super::ask::word(api, &reader, &book, input).await?,
-            ))
+            let link = Some(&question.link);
+            let word = Box::pin(super::ask::word(api, &reader, &book, input, link)).await?;
+            Ok(answers::word_parts(&word))
         }
         _ => Err(Stop::Fail(Error::Failure("ai_thread_mode_unsupported"))),
     }

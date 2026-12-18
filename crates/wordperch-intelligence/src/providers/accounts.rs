@@ -16,6 +16,7 @@ use super::hosting::Hosting;
 use super::opencode::{OpenCodeProvider, ReaderRoute};
 use super::readers::{ExplainFn, OperatorFn, PrecheckFn, ReaderProviders};
 use super::router::{self, AeadFn, Decimal, OpenRouter, Retention, RouterRoute, VaultKeys};
+use super::routes::{self, AccountRoute};
 use super::{Failure, Identity, Problem};
 use crate::settings::{self, ReaderOpenCode};
 
@@ -91,12 +92,20 @@ pub fn allowed(db: &rusqlite::Connection, id: &str) -> wordperch_accounts::Resul
 /// The entries the environment lists, in its order. A provider whose settings are wrong stays off with its reason,
 /// and the others still run.
 pub fn from_environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Vec<Entry> {
-    environment(env, wiring).0
+    environment(env, wiring).entries
+}
+
+/// What the environment lists: its entries, the Codex provider when it lists Codex, and the free model of the
+/// operator's own OpenRouter route.
+struct Listed {
+    entries: Vec<Entry>,
+    codex: Option<CodexProvider>,
+    open_router: Option<String>,
 }
 
 /// [`from_environment`], with the Codex provider its entry runs when the environment lists Codex: the operator's
 /// voice uses the same one, so the plan and the voice share each reader's single step (Kotlin `voice`).
-fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> (Vec<Entry>, Option<CodexProvider>) {
+fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> Listed {
     let named: Vec<String> = env("WORDPERCH_AI_PROVIDERS")
         .unwrap_or_default()
         .split(',')
@@ -116,10 +125,14 @@ fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> (Vec<En
     }
     let mut entries = Vec::new();
     let mut voice = None;
+    let mut open_router = None;
     for id in &listed {
         match id.as_str() {
             "openrouter" => match RouterRoute::from_env(env) {
-                Ok(route) => entries.push(readers_open_code(wiring, Some(&route))),
+                Ok(route) => {
+                    entries.push(readers_open_code(wiring, Some(&route)));
+                    open_router = Some(route.model);
+                }
                 Err(reason) => off(id, &reason),
             },
             "claude" => entries.push(claude(wiring)),
@@ -136,7 +149,11 @@ fn environment(env: &dyn Fn(&str) -> Option<String>, wiring: &Wiring) -> (Vec<En
             other => off(other, &format!("WORDPERCH_AI_PROVIDERS: unknown provider {other}.")),
         }
     }
-    (entries, voice)
+    Listed {
+        entries,
+        codex: voice,
+        open_router,
+    }
 }
 
 fn off(provider: &str, reason: &str) {
@@ -397,6 +414,8 @@ pub struct Accounts {
     lists_openrouter: bool,
     owner: Mutex<Option<(ReaderOpenCode, Vec<Entry>)>>,
     voice: Option<CodexProvider>,
+    /// The free model of the operator's own OpenRouter route, when the environment lists OpenRouter.
+    named: Option<String>,
 }
 
 impl std::fmt::Debug for Accounts {
@@ -407,7 +426,11 @@ impl std::fmt::Debug for Accounts {
 
 impl Accounts {
     pub fn new(env: &dyn Fn(&str) -> Option<String>, wiring: Wiring) -> Self {
-        let (listed, voice) = environment(env, &wiring);
+        let Listed {
+            entries: listed,
+            codex: voice,
+            open_router: named,
+        } = environment(env, &wiring);
         let lists_openrouter = listed.iter().any(|e| e.id == "openrouter");
         Self {
             wiring,
@@ -415,6 +438,7 @@ impl Accounts {
             lists_openrouter,
             owner: Mutex::new(None),
             voice,
+            named,
         }
     }
 
@@ -454,6 +478,31 @@ impl Accounts {
             }
             Ok(kept)
         })
+    }
+
+    /// The routes readers' tasks may run on now (`AccountRoutes.routes`), in order: each allowed entry with the model
+    /// it runs. Readers' OpenCode runs the operator's free model, or the owner's as Admin last set it.
+    pub fn routes(&self) -> wordperch_accounts::Result<Vec<Arc<AccountRoute>>> {
+        let mut routes = Vec::new();
+        for entry in self.entries()? {
+            let route = match entry.id {
+                "claude" => routes::claude(entry),
+                "codex" => match &self.voice {
+                    Some(provider) => routes::codex(entry, provider),
+                    None => continue,
+                },
+                "openrouter" => {
+                    let model = match &self.named {
+                        Some(model) => model.clone(),
+                        None => self.wiring.store.read(settings::reader_open_code)?.free_model,
+                    };
+                    routes::open_router(entry, model)
+                }
+                _ => continue,
+            };
+            routes.push(Arc::new(route));
+        }
+        Ok(routes)
     }
 
     /// One provider readers may use now, or `ai_provider_not_found`.

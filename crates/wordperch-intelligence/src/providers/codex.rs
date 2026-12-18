@@ -187,6 +187,7 @@ pub fn declaration() -> Declaration {
         cost: "Uses your own ChatGPT plan's Codex allowance. WordPerch and your household pay nothing.",
         data_handling: "The passage goes to OpenAI through Codex under your ChatGPT account's data settings.",
         monogram: Some("CG"),
+        via: None,
     }
 }
 

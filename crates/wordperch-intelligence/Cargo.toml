@@ -16,6 +16,7 @@ base64 = "0.23"
 flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }
 futures-util = { version = "0.3", default-features = false }
 getrandom = "0.4"
+hmac = "0.13"
 regex = "1"
 reqwest.workspace = true
 rusqlite.workspace = true
@@ -32,6 +33,7 @@ wordperch-content = { path = "../wordperch-content" }
 wordperch-domain = { path = "../wordperch-domain" }
 wordperch-library = { path = "../wordperch-library" }
 wordperch-notify = { path = "../wordperch-notify" }
+wordperch-openui = { path = "../wordperch-openui" }
 wordperch-reading = { path = "../wordperch-reading" }
 wordperch-study = { path = "../wordperch-study" }
 wordperch-store = { path = "../wordperch-store" }
@@ -40,6 +42,5 @@ zeroize = "1.9"
 
 [dev-dependencies]
 tempfile = "3"
-wordperch-openui = { path = "../wordperch-openui" }
 wordperch-testkit = { path = "../wordperch-testkit" }
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }

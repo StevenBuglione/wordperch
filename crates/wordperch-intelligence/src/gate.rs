@@ -16,9 +16,10 @@ use rusqlite::{Connection, OptionalExtension as _};
 use wordperch_accounts::{Error, Result};
 
 use crate::preferences;
+use crate::providers::{TaskRequest, TaskResult};
 use crate::tasks::model::{Origin, Sent, StepKind, TaskKind, TaskProvider};
 use crate::tasks::problems::STOPPED;
-use crate::tasks::store::{Handle, Start, Tasks};
+use crate::tasks::store::{Handle, Link, Start, Tasks};
 
 pub mod scripted;
 
@@ -240,7 +241,7 @@ pub fn reserve(
 }
 
 /// `Intelligence.privacy`: the book's privacy revision, and whether it is private from AI.
-fn privacy(db: &Connection, reader: &str, book: &str) -> Result<(i64, bool)> {
+pub fn privacy(db: &Connection, reader: &str, book: &str) -> Result<(i64, bool)> {
     Ok(db
         .query_row(
             "SELECT revision,private FROM ai_book_policy WHERE principal_id=? AND book_id=?",
@@ -582,7 +583,119 @@ pub async fn run_local(
     request: Request,
     runs: bool,
 ) -> Result<Reply> {
-    if !runs {
+    let asked = Request {
+        model: call.choice.model.clone(),
+        ..request.clone()
+    };
+    let plain = Plain {
+        provider,
+        reader: &call.reader,
+        request: asked,
+    };
+    let gated = Gated {
+        tasks,
+        current,
+        link: None,
+        library,
+        runs,
+    };
+    run_with(&gated, &call, request, &plain).await
+}
+
+/// Where a call runs: the task store, the task the caller already runs if any (or else the conversation a task of
+/// its own joins), the reader's library and whether this process runs models.
+#[derive(Clone, Copy)]
+pub struct Gated<'a> {
+    pub tasks: &'a Arc<Tasks>,
+    pub current: Option<&'a Arc<Handle>>,
+    pub link: Option<&'a Link>,
+    pub library: &'a dyn Library,
+    pub runs: bool,
+}
+
+impl std::fmt::Debug for Gated<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Gated")
+            .field("runs", &self.runs)
+            .finish_non_exhaustive()
+    }
+}
+
+/// A reader's own account as a call runs it (`AccountRoute.run`): one task with the reader's account, `receipt`
+/// written just before it is sent and settled however it ends.
+pub trait Account: Send + Sync {
+    fn run<'a>(
+        &'a self,
+        reader: &'a str,
+        request: TaskRequest,
+        receipt: &'a dyn Receipt,
+    ) -> Pin<Box<dyn Future<Output = Result<TaskResult>> + Send + 'a>>;
+}
+
+/// [`run_local`] for one of the plugin API's tasks (`TaskRequest` in, `TaskResult` out), on the reader's `account`.
+/// With `stream`, the answer's words and reasoning stream onto the task as they arrive (a conversation's prose).
+pub async fn run_task(
+    gated: &Gated<'_>,
+    account: &dyn Account,
+    call: Call,
+    request: TaskRequest,
+    stream: bool,
+) -> Result<TaskResult> {
+    let counted = Request {
+        passages: i32::try_from(request.passages.len()).unwrap_or(i32::MAX),
+        model: call.choice.model.clone(),
+    };
+    let tasked = Tasked {
+        account,
+        reader: &call.reader,
+        request,
+        stream,
+    };
+    run_with(gated, &call, counted, &tasked).await
+}
+
+/// What a call sends once its receipt is open.
+trait Sender<T>: Sync {
+    fn send<'a>(&'a self, receipt: &'a dyn Receipt) -> Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
+}
+
+/// A [`Provider`]'s text call.
+struct Plain<'a> {
+    provider: &'a dyn Provider,
+    reader: &'a str,
+    request: Request,
+}
+
+impl Sender<Reply> for Plain<'_> {
+    fn send<'a>(&'a self, receipt: &'a dyn Receipt) -> Pin<Box<dyn Future<Output = Result<Reply>> + Send + 'a>> {
+        self.provider.run(self.reader, &self.request, receipt)
+    }
+}
+
+/// An [`Account`]'s task.
+struct Tasked<'a> {
+    account: &'a dyn Account,
+    reader: &'a str,
+    request: TaskRequest,
+    stream: bool,
+}
+
+impl Sender<TaskResult> for Tasked<'_> {
+    fn send<'a>(&'a self, receipt: &'a dyn Receipt) -> Pin<Box<dyn Future<Output = Result<TaskResult>> + Send + 'a>> {
+        let mut request = self.request.clone();
+        if self.stream {
+            let (text, reasoning) = (Arc::clone(receipt.task()), Arc::clone(receipt.task()));
+            request.on_text = Arc::new(move |delta: &str| text.text(delta));
+            request.on_reasoning = Arc::new(move |delta: &str, summary: bool| reasoning.reasoning(delta, summary));
+        }
+        self.account.run(self.reader, request, receipt)
+    }
+}
+
+/// `runLocal`: the call as a task of its own or within `current`, then settled.
+async fn run_with<T: Send>(gated: &Gated<'_>, call: &Call, request: Request, sender: &dyn Sender<T>) -> Result<T> {
+    let tasks = gated.tasks;
+    if !gated.runs {
         return Err(Error::Failure(run_refusal(Some(&call.choice.route.id))));
     }
     if call.choice.task != call.task {
@@ -608,8 +721,8 @@ pub async fn run_local(
     start.provider = Some(call.choice.route.provider.clone());
     let id = operation.clone();
     let result = tasks
-        .within(current, None, start, |handle| {
-            dispatch(tasks, library, provider, &call, operation, handle, request)
+        .within(gated.current, gated.link, start, |handle| {
+            dispatch(gated, call, operation, handle, request, sender)
         })
         .await;
     if matches!(result, Err(Error::Failure(STOPPED))) {
@@ -623,15 +736,15 @@ pub async fn run_local(
 }
 
 /// `dispatchLocal`: the provider's run, and the receipt settled by how it went.
-async fn dispatch(
-    tasks: &Arc<Tasks>,
-    library: &dyn Library,
-    provider: &dyn Provider,
+async fn dispatch<T>(
+    gated: &Gated<'_>,
     call: &Call,
     operation: String,
     handle: Arc<Handle>,
     request: Request,
-) -> Result<Reply> {
+    sender: &dyn Sender<T>,
+) -> Result<T> {
+    let (tasks, library) = (gated.tasks, gated.library);
     let gate = Gate {
         tasks,
         library,
@@ -641,11 +754,7 @@ async fn dispatch(
         request,
         reserved: Mutex::new((false, None)),
     };
-    let asked = Request {
-        model: call.choice.model.clone(),
-        ..gate.request.clone()
-    };
-    let result = provider.run(&call.reader, &asked, &gate).await;
+    let result = sender.send(&gate).await;
     let checked = match result {
         Ok(reply) => tasks
             .store()

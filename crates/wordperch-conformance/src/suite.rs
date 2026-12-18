@@ -16,6 +16,7 @@ mod ai_settings;
 mod ai_tasks;
 mod annotations;
 mod ask;
+mod ask_accounts;
 mod assistant;
 mod automations;
 mod books;
@@ -255,6 +256,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(ask::scenarios());
     all.extend(agents::scenarios());
     all.extend(ai_accounts::scenarios());
+    all.extend(ask_accounts::scenarios());
     all.extend(voice::scenarios());
     all.extend(metadata::scenarios());
     all.extend(opds::scenarios());

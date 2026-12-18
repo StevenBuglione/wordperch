@@ -1078,6 +1078,7 @@ pub fn declaration() -> Declaration {
                without a credit limit is refused.",
         data_handling: "The passages go through OpenCode to OpenRouter and the one endpoint WordPerch names. Your key \
                         stays in your vault on this server and never enters OpenCode.",
+        via: Some("OpenCode"),
         ..router::declaration()
     }
 }

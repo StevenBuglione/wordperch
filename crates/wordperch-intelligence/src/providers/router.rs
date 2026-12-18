@@ -604,6 +604,7 @@ pub fn declaration() -> Declaration {
         data_handling: "The passages go to OpenRouter and the one endpoint WordPerch names, with data collection denied \
                         and zero data retention required. Your key stays in your vault on this server.",
         monogram: Some("OR"),
+        via: None,
     }
 }
 

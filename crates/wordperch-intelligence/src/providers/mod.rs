@@ -21,6 +21,7 @@ pub mod opencode;
 pub mod plans;
 pub mod readers;
 pub mod router;
+pub mod routes;
 pub mod task;
 
 pub use task::{Draft, TaskRequest, TaskResult};
@@ -196,6 +197,8 @@ pub struct Declaration {
     pub cost: &'static str,
     pub data_handling: &'static str,
     pub monogram: Option<&'static str>,
+    /// The harness that carries the requests, as Activity names it ("OpenRouter via OpenCode", `Branding.via`).
+    pub via: Option<&'static str>,
 }
 
 impl Declaration {

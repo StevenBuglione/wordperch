@@ -19,7 +19,7 @@ const MODEL: &str = "synthetic/lantern-small:free";
 const BASE: &str = "/api/v2/me/ai";
 
 /// A key the stand-in knows (`router.GOOD`), one it refuses (`router.REFUSED`), each built from pieces.
-fn key(pair: &str) -> String {
+pub(super) fn key(pair: &str) -> String {
     format!("sk-or-v1-{}", pair.repeat(32))
 }
 
@@ -40,7 +40,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-fn owner_change(cx: &Context<'_>, on: bool) -> anyhow::Result<()> {
+pub(super) fn owner_change(cx: &Context<'_>, on: bool) -> anyhow::Result<()> {
     let owner = cx.owner_cookie();
     cx.client
         .put(
@@ -91,7 +91,7 @@ fn listed(cx: &Context<'_>) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn begin(cx: &Context<'_>) -> anyhow::Result<String> {
+pub(super) fn begin(cx: &Context<'_>) -> anyhow::Result<String> {
     let started = cx
         .client
         .post(cx.reader(), &format!("{BASE}/openrouter/sign-in"), &json!({}))?
@@ -101,7 +101,7 @@ fn begin(cx: &Context<'_>) -> anyhow::Result<String> {
     text(body, "flow")
 }
 
-fn complete(cx: &Context<'_>, flow: &str, code: &str) -> anyhow::Result<crate::client::Reply> {
+pub(super) fn complete(cx: &Context<'_>, flow: &str, code: &str) -> anyhow::Result<crate::client::Reply> {
     cx.client.post(
         cx.reader(),
         &format!("{BASE}/openrouter/sign-in/{flow}"),

@@ -46,6 +46,7 @@ mod prepare;
 mod push;
 mod reading;
 mod reading_apps;
+mod running;
 mod sessions;
 mod setup;
 mod shared;
@@ -164,6 +165,8 @@ pub struct Api {
     agent_host: agents::Agents,
     /// Readers' own AI accounts, their sign-ins and handoffs (M8 slice 6).
     ai_accounts: ai_accounts::Held,
+    /// OpenRouter's public model list for the chat's menu (M8 slice 7b).
+    open_router: ai::OpenRouterModels,
 }
 
 /// Which of Rust's routes a request names, with its path parameter.
@@ -320,6 +323,7 @@ impl Api {
             threads: OnceLock::new(),
             agent_host: agents::Agents::default(),
             ai_accounts: ai_accounts::Held::default(),
+            open_router: ai::OpenRouterModels::default(),
         }
     }
 

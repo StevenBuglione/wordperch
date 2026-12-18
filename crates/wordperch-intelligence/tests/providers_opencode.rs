@@ -8,6 +8,7 @@
 mod support {
     pub(crate) mod keys;
     pub(crate) mod router;
+    pub(crate) mod store;
 }
 
 use std::io::Write as _;
@@ -506,4 +507,87 @@ async fn the_plan_waits_for_the_owners_archive_and_builds_the_image_from_it() {
     assert_eq!(version["Cmd"], json!(["--version"]));
     world.engine.script(&id(OPENCODE), Transcript::new(0).stdout("2.4.0\n"));
     assert_eq!((plan.smoke)(id(OPENCODE)).await, ["OpenCode reported another version"]);
+}
+
+#[tokio::test]
+async fn a_readers_key_answers_through_the_gate_once_they_accepted_the_free_terms() {
+    use wordperch_intelligence::gate::{self, Gated};
+    use wordperch_intelligence::providers::readers::ReaderProviders;
+    use wordperch_intelligence::providers::{Identity, routes};
+    use wordperch_intelligence::tasks::store::Tasks;
+
+    let world = world().await;
+    let (_dir, store) = support::store::store();
+    let tasks = Tasks::new(store.clone());
+    let readers = ReaderProviders::new(Arc::new(world.provider()), Identity::OpenRouter);
+    let route = routes::open_router(support::store::entry("openrouter", readers), MODEL.into());
+    let gated = Gated {
+        tasks: &tasks,
+        current: None,
+        link: None,
+        library: &support::store::Open,
+        runs: true,
+    };
+    let refused = gate::run_task(
+        &gated,
+        &route,
+        support::store::call(&route, "explain", 0),
+        explain(),
+        false,
+    )
+    .await;
+    assert!(matches!(
+        refused,
+        Err(wordperch_accounts::Error::Failure("openrouter_free_consent_required"))
+    ));
+    assert_eq!(world.created_agents(), 0, "nothing starts before the reader accepted");
+    store
+        .write(|tx| {
+            tx.execute(
+                "INSERT INTO ai_preference(principal_id,revision,settings) VALUES('ann',1,'{\"openRouterFreeAcceptedAt\":1797268100}')",
+                [],
+            )
+            .map_err(wordperch_accounts::Error::from)
+        })
+        .unwrap();
+    let id = generation();
+    world.engine.script(&self::id(RELAY), relay(&[completion(&id, 200)]));
+    world
+        .engine
+        .script(&self::id(OPENCODE), agent(&session(&[&pinned()], &pinned()), &answer()));
+    world
+        .stand_in
+        .queue("/generation", 200, &router::record(&id, MODEL, 120, 30, "0"));
+    let mut call = support::store::call(&route, "explain", 1);
+    call.operation = Some("5eedd100-0000-4000-8000-0000000000a2".into());
+    let result = gate::run_task(&gated, &route, call, explain(), false).await.unwrap();
+    assert!(
+        matches!(result.draft, Draft::Explanation { ref evidence, .. } if evidence == "walked to the harbour at dawn")
+    );
+    let task = tasks
+        .get("ann", "5eedd100-0000-4000-8000-0000000000a2")
+        .unwrap()
+        .unwrap();
+    let provider = task.provider.unwrap();
+    assert_eq!(
+        (
+            provider.label.as_str(),
+            provider.via.as_deref(),
+            provider.account.as_deref(),
+            provider.free
+        ),
+        ("Free · OpenRouter", Some("OpenCode"), Some("your key"), true)
+    );
+    let state: String = store
+        .read(|db| {
+            db.query_row(
+                "SELECT state FROM ai_operation WHERE id='5eedd100-0000-4000-8000-0000000000a2'",
+                [],
+                |r| r.get(0),
+            )
+            .map_err(wordperch_accounts::Error::from)
+        })
+        .unwrap();
+    assert_eq!(state, "completed");
+    assert_eq!(world.outcomes(), ["completed"]);
 }

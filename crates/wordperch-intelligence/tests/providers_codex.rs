@@ -4,6 +4,10 @@
 
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
+mod support {
+    pub(crate) mod store;
+}
+
 use std::io::Write as _;
 use std::sync::Arc;
 use std::time::Duration;
@@ -692,4 +696,67 @@ async fn no_credential_reaches_a_failure_a_debug_line_or_the_run_log() {
         assert!(!all.contains(&secret), "a credential leaked: {all}");
     }
     assert!(!all.contains("acct-other") && !all.contains("WXYZ-5EED"));
+}
+
+#[tokio::test]
+async fn the_operators_plan_explains_through_the_gate_and_lists_its_models() {
+    use wordperch_intelligence::gate::{self, Gated};
+    use wordperch_intelligence::providers::routes;
+    use wordperch_intelligence::providers::task::StudyItem;
+    use wordperch_intelligence::tasks::store::Tasks;
+
+    let world = world().await;
+    world.link(&auth("acct-1", 1)).await;
+    world
+        .store
+        .write(|tx| {
+            tx.execute("INSERT INTO library_series(id) VALUES('b1')", [])
+                .map_err(wordperch_accounts::Error::from)
+        })
+        .unwrap();
+    let provider = world.provider(quick());
+    let readers =
+        ReaderProviders::new(Arc::new(provider.clone()), Identity::ChatGpt).operator(Arc::new(|r| r == "ann"));
+    let route = routes::codex(support::store::entry("codex", readers), &provider);
+    assert!(route.models("ann").is_empty(), "nothing is listed before Codex has run");
+    world
+        .engine
+        .queue(&world.image, Transcript::new(0).input().stdout(&events(&grounded())));
+    let cache = json!({"models": [{"slug": "gpt-first", "display_name": "First", "visibility": "list"}]});
+    world
+        .engine
+        .file("/profile/models_cache.json", cache.to_string().as_bytes());
+    let tasks = Tasks::new(Arc::clone(&world.store));
+    let gated = Gated {
+        tasks: &tasks,
+        current: None,
+        link: None,
+        library: &support::store::Open,
+        runs: true,
+    };
+    let call = support::store::call(&route, "explain", 0);
+    let request = support::store::study_explain(&[PASSAGE]);
+    let result = gate::run_task(&gated, &route, call, request, false).await.unwrap();
+    assert!(
+        matches!(&result.draft, Draft::StudySet(items) if items[..] == [StudyItem {
+            passage: 0,
+            kind: "Meaning".into(),
+            point: "Elinor goes to the harbour early, as the letter told her to.".into(),
+            prompt: String::new(),
+            quote: "walked to the harbour at dawn".into(),
+        }])
+    );
+    assert_eq!(support::store::receipt(&world.store).as_deref(), Some("completed"));
+    let listed: Vec<(String, String)> = route.models("ann").into_iter().map(|m| (m.id, m.label)).collect();
+    assert_eq!(
+        listed,
+        [
+            ("Codex".into(), routes::CODEX_DEFAULT_LABEL.into()),
+            ("gpt-first".into(), "First".into())
+        ]
+    );
+    assert!(
+        route.accepts("ann", "gpt-first") && !route.accepts("ann", "gpt-other") && !route.accepts("bob", "gpt-first")
+    );
+    eventually(|| world.engine.volumes().is_empty()).await;
 }

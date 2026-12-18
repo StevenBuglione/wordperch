@@ -8,6 +8,8 @@
 pub mod answers;
 mod asking;
 mod history;
+pub mod models;
+pub mod offer;
 mod scope;
 mod search;
 mod turns;

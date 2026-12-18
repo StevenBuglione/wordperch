@@ -159,6 +159,7 @@ fn declaration() -> Declaration {
         cost: "Your credits.",
         data_handling: "The passages.",
         monogram: Some("OR"),
+        via: None,
     }
 }
 

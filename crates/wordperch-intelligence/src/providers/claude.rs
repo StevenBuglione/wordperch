@@ -212,6 +212,7 @@ pub fn declaration() -> Declaration {
         cost: "Counts against the reader's own Claude plan limits. WordPerch charges nothing.",
         data_handling: "Only the approved passage goes to Anthropic, under the reader's own Claude plan terms and settings.",
         monogram: Some("CL"),
+        via: None,
     }
 }
 

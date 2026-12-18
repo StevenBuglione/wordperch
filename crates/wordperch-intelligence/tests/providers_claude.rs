@@ -4,6 +4,10 @@
 
 #![allow(clippy::unwrap_used, reason = "tests stop at the first failure")]
 
+mod support {
+    pub(crate) mod store;
+}
+
 use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt as _;
 use std::sync::Arc;
@@ -763,4 +767,66 @@ async fn the_image_plan_waits_refuses_and_qualifies() {
         ]
     );
     assert!(world.engine.volumes().is_empty(), "the scratch volumes are removed");
+}
+
+#[tokio::test]
+async fn a_study_explain_runs_through_the_gate_on_the_explain_only_route() {
+    use wordperch_intelligence::gate::{self, Gated};
+    use wordperch_intelligence::providers::routes;
+    use wordperch_intelligence::providers::task::StudyItem;
+    use wordperch_intelligence::tasks::model::Status;
+    use wordperch_intelligence::tasks::store::Tasks;
+
+    let world = world().await;
+    world.volume("ann").await;
+    world.status(true, "claude.ai");
+    world.engine.queue(
+        &world.image,
+        Transcript::new(0)
+            .input()
+            .stdout(&events("claude-haiku-4-5", &grounded())),
+    );
+    let (_dir, store) = support::store::store();
+    let tasks = Tasks::new(store.clone());
+    let readers = ReaderProviders::new(Arc::new(world.provider()), Identity::Claude);
+    let route = routes::claude(support::store::entry("claude", readers));
+    let gated = Gated {
+        tasks: &tasks,
+        current: None,
+        link: None,
+        library: &support::store::Open,
+        runs: true,
+    };
+    let call = support::store::call(&route, "explain", 0);
+    let request = support::store::study_explain(&[PASSAGE]);
+    let result = gate::run_task(&gated, &route, call, request, false).await.unwrap();
+    assert_eq!(
+        result.draft,
+        Draft::StudySet(vec![StudyItem {
+            passage: 0,
+            kind: "Meaning".into(),
+            point: "Elinor goes to the harbour early, as the letter told her to.".into(),
+            prompt: String::new(),
+            quote: "walked to the harbour at dawn".into(),
+        }])
+    );
+    assert_eq!(support::store::receipt(&store).as_deref(), Some("completed"));
+    let task = tasks.get("ann", support::store::OP).unwrap().unwrap();
+    assert_eq!(task.status, Status::Done);
+    let provider = task.provider.unwrap();
+    assert_eq!(
+        (
+            provider.label.as_str(),
+            provider.monogram.as_str(),
+            provider.account.as_deref(),
+            provider.model.as_deref()
+        ),
+        ("Claude", "CL", Some("your plan"), Some("haiku"))
+    );
+    let explain = world.engine.inputs().last().cloned().unwrap();
+    assert_eq!(
+        explain.bytes,
+        PASSAGE.as_bytes(),
+        "the one passage goes only to standard input"
+    );
 }
