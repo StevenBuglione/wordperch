@@ -11,8 +11,6 @@ use wordperch_domain::reading::reach::place_ahead;
 use wordperch_library::notes;
 use wordperch_reading::{evidence, position};
 
-use super::KOTLIN_ANSWERS;
-
 /// `askScope` at the reader's confirmed reach in `edition` of `book`.
 pub fn read_scope(db: &Connection, principal: &str, edition: &str, book: &str) -> Result<Scope> {
     let place = evidence::confirmed_reach(db, principal, edition)?
@@ -48,7 +46,7 @@ pub fn read_scope(db: &Connection, principal: &str, edition: &str, book: &str) -
             blocks.entry(row.get(0)?).or_default().push((row.get(1)?, row.get(2)?));
         }
     }
-    ask_scope(&sections, &blocks, Some((&href, offset)), &notes).map_err(|_| Error::Failure(KOTLIN_ANSWERS))
+    ask_scope(&sections, &blocks, Some((&href, offset)), &notes).map_err(|thrown| Error::Unhandled(thrown.0))
 }
 
 /// `recapScopes`' reading: the reader's chapter, their latest sitting and the people named so far, empty for a book

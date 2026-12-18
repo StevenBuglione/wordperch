@@ -119,7 +119,11 @@ pub(super) async fn serve(
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
     let result = async {
-        let host = api.agent_host.host(api).await.ok_or(Stop::Forward)?;
+        let host = match api.agent_host.host(api).await {
+            Some(host) => host,
+            None if !runs_here(api) => return Err(Stop::Forward),
+            None => unavailable(),
+        };
         owner(api, &call.parts).await?;
         Ok(match route {
             Route::Status => ok(&host.view().await),
@@ -129,6 +133,14 @@ pub(super) async fn serve(
     }
     .await;
     finish(call, Private::After, result)
+}
+
+/// The host Kotlin reports while it runs no agents, for a server whose own host's settings are refused. A mistyped
+/// update schedule stops Kotlin from starting at all; it is reported as the default here.
+fn unavailable() -> Arc<AgentHost> {
+    let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
+    let schedule = wordperch_agents::host::schedule(env("WORDPERCH_AGENT_UPDATES").as_deref()).unwrap_or("daily");
+    Arc::new(AgentHost::unavailable(env, schedule))
 }
 
 /// `harness_not_found` after the reply was made private: Kotlin's headers appear twice.

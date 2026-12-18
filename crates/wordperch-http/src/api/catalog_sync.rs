@@ -59,7 +59,7 @@ impl From<Error> for SyncStop {
             match error {
                 Error::Failure(code) => code,
                 Error::Store(_) => "SQLiteException",
-                Error::Random(_) | Error::Internal(_) => "IllegalStateException",
+                Error::Random(_) | Error::Internal(_) | Error::Unhandled(_) => "IllegalStateException",
             }
             .to_owned(),
         )

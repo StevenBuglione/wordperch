@@ -313,8 +313,12 @@ fn endpoint_route(method: &Method, rest: &str) -> Option<Route> {
 }
 
 pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
-    let Some(plugins) = api.running_plugins().await else {
+    if !api.config.runs_plugins() {
         return Err(request);
+    }
+    let Some(plugins) = api.running_plugins().await else {
+        // A host that can't be built runs no plugin, and Kotlin, which runs none while Rust does, has no such route.
+        return Ok(axum::response::IntoResponse::into_response(StatusCode::NOT_FOUND));
     };
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };

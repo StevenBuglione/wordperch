@@ -118,8 +118,9 @@ async fn check_receipt(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Resp
 }
 
 /// The model of the readers' OpenRouter route Kotlin holds now (S19), read from the settings as Kotlin built it: the
-/// environment's, else the owner's free model while readers' OpenCode is on. `None` when there is no such route; a
-/// route Kotlin couldn't build is left to Kotlin.
+/// environment's, else the owner's free model while readers' OpenCode is on. `None` when there is no such route,
+/// including one Kotlin can't build: it doesn't start with one, and the change that names one fails before its
+/// accounts change (see `admin::put`).
 async fn route_model(api: &Arc<Api>) -> Result<Option<String>, Stop> {
     if let Some(model) = &api.config.ai.providers.openrouter {
         return Ok(Some(model.clone()));
@@ -133,15 +134,13 @@ async fn route_model(api: &Arc<Api>) -> Result<Option<String>, Stop> {
     } else {
         settings::DEFAULT_FREE_MODEL.to_owned()
     };
-    if settings::route_model_allowed(&model) {
-        Ok(Some(model))
-    } else {
-        Err(Stop::Forward)
-    }
+    Ok(settings::route_model_allowed(&model).then_some(model))
 }
 
 /// `ReaderProviders.usage`: OpenRouter's record of a request it ran for `reader`, read with their own key and without
-/// sending anything; `None` when it has none, keeps none or can't be asked now. Only OpenRouter keeps such records.
+/// sending anything; `None` when it has none, keeps none or can't be asked now (or OpenRouter's address is one Kotlin
+/// refuses, so it has no route). Only OpenRouter keeps such records. A cost Kotlin can't hold in a `Long` fails with
+/// its `ArithmeticException`.
 async fn lookup(api: &Arc<Api>, reader: &str, provider: &str, reference: &str) -> Result<Option<Reported>, Stop> {
     if provider != "openrouter" {
         return Ok(None);
@@ -150,10 +149,10 @@ async fn lookup(api: &Arc<Api>, reader: &str, provider: &str, reference: &str) -
         return Ok(None);
     };
     let Some(base) = api.config.ai.openrouter_api.clone() else {
-        return Err(Stop::Forward);
+        return Ok(None);
     };
     match tokio::time::timeout(RECONCILE, ask_openrouter(api, &base, reader, reference, &model)).await {
-        Ok(Err(generation::Overflow)) => Err(Stop::Forward),
+        Ok(Err(generation::Overflow)) => Err(Stop::Fail(Error::Unhandled(generation::OVERFLOW.to_owned()))),
         Ok(Ok(found)) => Ok(found),
         Err(_) => Ok(None),
     }

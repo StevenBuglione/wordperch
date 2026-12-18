@@ -11,13 +11,13 @@ use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
 use serde_json::json;
-use wordperch_accounts::{now, reader as accounts};
+use wordperch_accounts::{Error, now, reader as accounts};
 use wordperch_intelligence::settings::{self, Change};
 use wordperch_intelligence::usage;
 
 use crate::api::Api;
 use crate::api::account::{Call, Private, Stop, ok, owner, trusted, untrusted};
-use crate::api::support::{cookie, error};
+use crate::api::support::{cookie, error, failure};
 
 const READER_COOKIE: &str = "wordperch-reader";
 
@@ -91,22 +91,13 @@ async fn change_settings(api: &Arc<Api>, call: &mut Call) -> Result<Response, St
     } else {
         None
     };
-    let (asked, names_open_code) = (body.clone(), body.reader_open_code.is_some());
-    let refused_voice = asked.codex_voice == Some(true)
-        && asked.codex_operator != Some(true)
-        && (asked.codex_operator == Some(false)
+    let names_open_code = body.reader_open_code.is_some();
+    let refused_voice = body.codex_voice == Some(true)
+        && body.codex_operator != Some(true)
+        && (body.codex_operator == Some(false)
             || api.db(|store| store.read(settings::codex_operator)).await?.is_none());
     if refused_voice {
         return Err(conflict("codex_voice_operator_required"));
-    }
-    // Kotlin rebuilds readers' routes from the new model and fails if OpenRouter's own router is named: Kotlin answers.
-    let after = api
-        .db(move |store| store.read(|db| settings::open_code_after(db, &asked)))
-        .await?;
-    if after.is_some_and(|o| {
-        o.on && settings::is_free_model(&o.free_model) && !settings::route_model_allowed(&o.free_model)
-    }) {
-        return Err(Stop::Forward);
     }
     let applied = api
         .db(move |store| store.write(|tx| settings::write(tx, &body, reader.as_deref(), now())))
@@ -116,6 +107,13 @@ async fn change_settings(api: &Arc<Api>, call: &mut Call) -> Result<Response, St
     }
     if names_open_code {
         api.upstream.invalidate(&json!({ "scopes": ["accounts"] })).await;
+        // Kotlin rebuilds readers' routes from what was just written, and its exception answers a route it can't
+        // build (OpenRouter's own router named as the free model, a refused address), before the reply is private;
+        // the change stays written.
+        let after = api.db(|store| store.read(settings::reader_open_code)).await?;
+        if let Some(refused) = api.config.ai.open_code_refusal(&after) {
+            return Err(Stop::Reply(failure(&Error::Unhandled(refused.to_owned()))));
+        }
     }
     Ok(ok(&current(api).await?))
 }

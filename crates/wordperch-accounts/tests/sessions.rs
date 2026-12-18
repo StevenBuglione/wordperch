@@ -357,6 +357,73 @@ fn invitations_admit_one_account_each() {
 }
 
 #[test]
+fn a_kavita_key_is_relinked_for_the_same_account_and_unlinked_with_every_session() {
+    use wordperch_accounts::{Error, kavita, upstream, vault};
+    let (_dir, store) = store();
+    let now = 2_000_000;
+    library(&store);
+    let key = wordperch_crypto::tink::Keyset::generate().unwrap().aead().unwrap();
+    let account = kavita::Account {
+        id: "42",
+        name: "ada",
+        created: "2024-05-01T12:34:56Z",
+    };
+    let open = kavita::Admission {
+        invitation: None,
+        owner: false,
+        open: true,
+    };
+    let token = store
+        .write(|tx| kavita::sign_in(tx, &key, "kavita-key-1", &account, open, now))
+        .unwrap();
+    let grant = reader::signed_in(&store, Some(&token), false, now).unwrap();
+    let linked = store.read(|db| upstream::of_grant(db, &grant)).unwrap();
+    assert!(kavita::same_account(&linked, &account));
+    assert!(!kavita::same_account(
+        &linked,
+        &kavita::Account {
+            id: "43",
+            ..account.clone()
+        }
+    ));
+    let elsewhere = kavita::Account {
+        created: "2020-01-01T00:00:00Z",
+        ..account.clone()
+    };
+    assert!(!kavita::same_account(&linked, &elsewhere));
+
+    store
+        .write(|tx| kavita::relink(tx, &key, &grant, "c1", "kavita-key-2", now))
+        .unwrap();
+    let kept = store
+        .read(|db| vault::peek(db, &key, &grant.id, vault::KAVITA, false, now))
+        .unwrap()
+        .unwrap();
+    assert_eq!(kept.as_str(), "kavita-key-2");
+    // A new link generation: the old grant is no longer current, the session still is.
+    let relinked = store.write(|tx| kavita::relink(tx, &key, &grant, "c1", "kavita-key-3", now));
+    assert!(matches!(relinked, Err(Error::Failure("sign_in_required"))));
+    let grant = reader::signed_in(&store, Some(&token), false, now).unwrap();
+
+    let handle: String = store
+        .read(|db| {
+            Ok::<_, Error>(db.query_row(
+                "SELECT handle FROM reader_credential WHERE principal_id=? AND provider='kavita'",
+                [&grant.id],
+                |r| r.get(0),
+            )?)
+        })
+        .unwrap();
+    store.write(|tx| kavita::unlink(tx, &grant.id, &handle, now)).unwrap();
+    assert!(matches!(
+        reader::signed_in(&store, Some(&token), false, now),
+        Err(Error::Failure("sign_in_required"))
+    ));
+    let missing = store.write(|tx| kavita::unlink(tx, &grant.id, &handle, now));
+    assert!(matches!(missing, Err(Error::Failure("credential_not_found"))));
+}
+
+#[test]
 fn setup_tracks_the_household() {
     use wordperch_accounts::household::{self, Change};
     let (_dir, store) = store();

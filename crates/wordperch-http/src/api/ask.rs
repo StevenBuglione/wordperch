@@ -22,7 +22,7 @@ use wordperch_domain::intelligence::ask::{self as asking, AskAnswer, Asked};
 use wordperch_domain::intelligence::scope::Scope;
 use wordperch_domain::intelligence::words::{Dictionary, Lookup, WordInput, WordLocation, WordLookup};
 use wordperch_domain::intelligence::xray;
-use wordperch_domain::kotlin;
+use wordperch_domain::{kotlin, thrown};
 use wordperch_intelligence::assistant::models::{self, Choice};
 use wordperch_intelligence::assistant::offer::{self, Bound, Offer};
 use wordperch_intelligence::assistant::{self as intelligence, KOTLIN_ANSWERS};
@@ -408,9 +408,10 @@ async fn ask_route(api: &Arc<Api>, call: &mut Call, book: String, display: bool)
     Ok(ok(&ask(api, &reader, &book, input, None).await?))
 }
 
-/// `LocalDictionary.at(WORDPERCH_DICTIONARY)`: the operator's dictionary, read once. One that isn't UTF-8 is
-/// Kotlin's to read.
-fn dictionary() -> Result<Option<Arc<Dictionary>>, Stop> {
+/// `LocalDictionary.at(WORDPERCH_DICTIONARY)`: the operator's dictionary, read once. Kotlin reads it before the word's
+/// own checks. One that can't be read fails with Java's exception and is read again next time: bytes that aren't
+/// UTF-8 are `MalformedInputException` (`Input length = n`), a file that won't open names its path.
+pub(super) fn dictionary() -> Result<Option<Arc<Dictionary>>, Stop> {
     static LOADED: Mutex<Option<HashMap<String, Option<Arc<Dictionary>>>>> = Mutex::new(None);
     let Some(path) = std::env::var("WORDPERCH_DICTIONARY")
         .ok()
@@ -425,7 +426,12 @@ fn dictionary() -> Result<Option<Arc<Dictionary>>, Stop> {
     }
     let file = std::path::Path::new(&path);
     let read = if file.is_file() {
-        let text = std::fs::read_to_string(file).map_err(|_| Stop::Forward)?;
+        let fail = |message: String| Stop::Fail(Error::Unhandled(message));
+        let bytes = std::fs::read(file).map_err(|_| fail(path.clone()))?;
+        let text = String::from_utf8(bytes).map_err(|e| {
+            let length = thrown::malformed_utf8(e.as_bytes()).unwrap_or(1);
+            fail(format!("Input length = {length}"))
+        })?;
         Some(Arc::new(Dictionary::read(&text)))
     } else {
         None
@@ -441,6 +447,7 @@ pub(super) async fn word(
     reader: &Reader,
     book: &str,
     input: WordRequest,
+    dictionary: Option<Arc<Dictionary>>,
     link: Option<&Link>,
 ) -> Result<WordLookup, Stop> {
     let length = |text: &Option<String>| text.as_deref().map_or(0, kotlin::utf16_len);
@@ -470,7 +477,6 @@ pub(super) async fn word(
             end: l.end,
         }),
     };
-    let dictionary = dictionary()?;
     let model = choice.is_some();
     let mut lookup = Lookup::start(&scope, Some(&edition), &asked, dictionary.as_deref(), model).map_err(refused)?;
     let calls = Calls {
@@ -514,8 +520,9 @@ pub(super) async fn word(
 /// `POST /books/{id}/word`: Define and Translate a word the reader picked.
 async fn word_route(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Response, Stop> {
     let (token, input): (_, WordRequest) = write_request(api, call, false).await?;
+    let dictionary = dictionary()?;
     let reader = reader(api, token, false).await?;
-    Ok(ok(&word(api, &reader, &book, input, None).await?))
+    Ok(ok(&word(api, &reader, &book, input, dictionary, None).await?))
 }
 
 /// `xrayPerson`: the name checked, then their mentions up to the reader's place, with the offer to describe them

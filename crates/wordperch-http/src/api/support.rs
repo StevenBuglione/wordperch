@@ -95,7 +95,7 @@ pub(crate) fn failure(error: &Error) -> Response {
             tracing::warn!(error = %store, "the database failed");
             self::error(StatusCode::SERVICE_UNAVAILABLE, "storage_unavailable")
         }
-        Error::Random(message) => internal(message),
+        Error::Random(message) | Error::Unhandled(message) => internal(message),
         Error::Internal(message) => internal(message),
     }
 }

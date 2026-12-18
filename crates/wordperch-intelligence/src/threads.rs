@@ -17,8 +17,9 @@ use serde::Deserialize;
 use tokio::sync::watch;
 use wordperch_accounts::{Error, Result};
 use wordperch_domain::kotlin;
+use wordperch_domain::thrown::Start;
 
-use crate::assistant::KOTLIN_ANSWERS;
+use crate::assistant::{decode, decode_some};
 use crate::preferences;
 use crate::tasks::model::Event;
 use crate::tasks::model::{
@@ -455,7 +456,7 @@ impl Threads {
             .store()
             .read(|db| match self.thread(db, reader, &id, accounts) {
                 Ok(_) => Ok(true),
-                Err(Error::Failure(_)) => Ok(false),
+                Err(Error::Failure(_) | Error::Unhandled(_)) => Ok(false),
                 Err(other) => Err(other),
             })?;
         if !mine {
@@ -497,10 +498,7 @@ impl Threads {
                 book_title: r.get(4)?,
                 pinned: r.get::<_, i64>(5)? != 0,
                 archived: r.get::<_, i64>(6)? != 0,
-                choice: choice
-                    .map(|c| serde_json::from_str(&c))
-                    .transpose()
-                    .map_err(|_| Error::Failure(KOTLIN_ANSWERS))?,
+                choice: decode_some(choice.as_deref(), Start::Object)?,
                 created_at: r.get(8)?,
                 updated_at: r.get(9)?,
                 live_task: writing,
@@ -549,9 +547,8 @@ pub fn recent(db: &Connection, reader: &str) -> Result<Vec<ModelChoice>> {
     Ok(out)
 }
 
-/// `messages`: a conversation's first 500 messages, in order. A message Kotlin can't read is left to Kotlin.
+/// `messages`: a conversation's first 500 messages, in order. A message Kotlin can't read fails with its exception.
 pub fn messages(db: &Connection, thread: &str) -> Result<Vec<Message>> {
-    let unread = |_| Error::Failure(KOTLIN_ANSWERS);
     let mut statement = db.prepare(
         "SELECT id,role,parts,task_id,provider,sent,elapsed_ms,scope,created_at,context FROM ai_message
             WHERE thread_id=? ORDER BY seq LIMIT 500",
@@ -568,18 +565,14 @@ pub fn messages(db: &Connection, thread: &str) -> Result<Vec<Message>> {
             } else {
                 Role::Assistant
             },
-            parts: serde_json::from_str(&r.get::<_, String>(2)?).map_err(unread)?,
+            parts: decode(&r.get::<_, String>(2)?, Start::Array)?,
             task: r.get(3)?,
-            provider: json(4)?.map(|p| serde_json::from_str(&p)).transpose().map_err(unread)?,
-            sent: json(5)?.map(|s| serde_json::from_str(&s)).transpose().map_err(unread)?,
+            provider: decode_some(json(4)?.as_deref(), Start::Object)?,
+            sent: decode_some(json(5)?.as_deref(), Start::Object)?,
             elapsed_ms: r.get(6)?,
-            scope: json(7)?.map(|s| serde_json::from_str(&s)).transpose().map_err(unread)?,
+            scope: decode_some(json(7)?.as_deref(), Start::Object)?,
             created_at: r.get(8)?,
-            context: json(9)?
-                .map(|c| serde_json::from_str(&c))
-                .transpose()
-                .map_err(unread)?
-                .unwrap_or_default(),
+            context: decode_some(json(9)?.as_deref(), Start::Array)?.unwrap_or_default(),
         });
     }
     Ok(out)

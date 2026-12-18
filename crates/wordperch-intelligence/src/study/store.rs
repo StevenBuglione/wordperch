@@ -5,16 +5,17 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_accounts::{Error, Result};
 use wordperch_domain::intelligence::study::{StudyHistory, StudyPage, clipped};
 use wordperch_domain::kotlin;
+use wordperch_domain::thrown::Start;
 use wordperch_library::notes;
 
 use super::operations::{STALE, Save};
-use crate::assistant::KOTLIN_ANSWERS;
+use crate::assistant::unreadable;
 use crate::tasks::wire::{Mode, Wire};
 
 /// `ReaderEvents.QUIZ_COMPLETED`.
 pub const QUIZ_COMPLETED: &str = "quiz.completed";
 
-/// `loadStudy`: the reader's quiz record for this edition, or a new one. A record Kotlin couldn't read is Kotlin's.
+/// `loadStudy`: the reader's quiz record for this edition, or a new one. A record Kotlin couldn't read fails with its exception.
 pub fn load(db: &Connection, reader: &str, book: &str, edition: &str) -> Result<StudyHistory> {
     let state: Option<String> = db
         .query_row(
@@ -24,7 +25,7 @@ pub fn load(db: &Connection, reader: &str, book: &str, edition: &str) -> Result<
         )
         .optional()?;
     match state {
-        Some(state) => serde_json::from_str(&state).map_err(|_| Error::Failure(KOTLIN_ANSWERS)),
+        Some(state) => serde_json::from_str(&state).map_err(|_| unreadable(&state, Start::Object)),
         None => Ok(StudyHistory::default()),
     }
 }

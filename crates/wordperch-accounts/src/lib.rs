@@ -41,6 +41,10 @@ pub enum Error {
     /// A check Kotlin makes with `check()` or `require()` failed: answered 500 with the message as plain text.
     #[error("{0}")]
     Internal(&'static str),
+    /// An exception no handler of Kotlin's takes, with a message made from what failed (stored state that doesn't
+    /// read, M10 decision D5): answered 500 with the message as plain text (`wordperch_domain::thrown`).
+    #[error("{0}")]
+    Unhandled(String),
 }
 
 impl From<rusqlite::Error> for Error {

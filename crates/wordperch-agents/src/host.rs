@@ -322,24 +322,31 @@ impl AgentHost {
         Self::open(env, state, plans, true).await
     }
 
+    /// The host with no runtime, images or proxies, reporting `schedule`: what Kotlin has while it runs no agents
+    /// (`intelligence-runs`), so what the owner sees when the server's own host can't be built. The owner's probe
+    /// still looks for an engine.
+    pub fn unavailable(env: Env, schedule: &'static str) -> Self {
+        Self {
+            runtime: None,
+            images: Images::None { schedule },
+            egress: Egress::None,
+            runs: Arc::new(AgentRuns::default()),
+            probe: Probe::new(env, recipes::harnesses()),
+            prepare: Arc::new(|| Box::pin(async { Err(Error::refused(NO_ENGINE)) })),
+        }
+    }
+
     async fn open(env: Env, state: &Path, plans: PlanSource, sweep: bool) -> Result<Self, String> {
         let open_web = recipes::open_web(env("WORDPERCH_AGENT_OPEN_WEB").as_deref())?;
         let schedule = schedule(env("WORDPERCH_AGENT_UPDATES").as_deref())?;
         let places = discovery::standard(&*env);
         let status = discovery::detect(&places, false, discovery::current_uid()).await;
+        if !matches!(status, EngineStatus::Ready { .. }) {
+            return Ok(Self::unavailable(env, schedule));
+        }
         let probe = Probe::new(Arc::clone(&env), recipes::harnesses());
         let runs = Arc::new(AgentRuns::default());
         let clock: Clock = Arc::new(SystemTime::now);
-        if !matches!(status, EngineStatus::Ready { .. }) {
-            return Ok(Self {
-                runtime: None,
-                images: Images::None { schedule },
-                egress: Egress::None,
-                runs,
-                probe,
-                prepare: Arc::new(|| Box::pin(async { Err(Error::refused(NO_ENGINE)) })),
-            });
-        }
         let key = volume_key(state).map_err(|e| e.message().to_owned())?;
         let runtime = AgentRuntime::new(status.clone(), &key).map_err(|e| e.0)?;
         if sweep {

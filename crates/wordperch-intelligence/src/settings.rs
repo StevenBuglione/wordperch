@@ -331,6 +331,8 @@ impl Providers {
 pub struct AiOptions {
     pub providers: Providers,
     pub openrouter_api: Option<String>,
+    /// Why Kotlin refuses `WORDPERCH_OPENROUTER_BASE` once a readers' route is built with it, in its words.
+    pub openrouter_refused: Option<&'static str>,
 }
 
 impl AiOptions {
@@ -338,6 +340,26 @@ impl AiOptions {
         Self {
             providers: Providers::read(var),
             openrouter_api: crate::openrouter::Addresses::read(var).ok().map(|a| a.api),
+            openrouter_refused: crate::openrouter::api_refusal(var),
+        }
+    }
+
+    /// Why Kotlin fails to build readers' OpenRouter route through OpenCode from the owner's `open_code` while it is
+    /// on (`AccountRoutes.fromSettings`): the free model it starts with isn't a route's (`RouterRoute`'s `model`),
+    /// or OpenRouter's address is refused. Kotlin's exception then answers the change that turned it on.
+    pub fn open_code_refusal(&self, open_code: &ReaderOpenCode) -> Option<&'static str> {
+        if !open_code.on {
+            return None;
+        }
+        let first = if is_free_model(&open_code.free_model) {
+            open_code.free_model.as_str()
+        } else {
+            DEFAULT_FREE_MODEL
+        };
+        if route_model_allowed(first) {
+            self.openrouter_refused
+        } else {
+            Some("model")
         }
     }
 }
@@ -448,6 +470,49 @@ mod tests {
         assert!(!route_model_allowed("OpenRouter/auto:free"));
         assert!(!route_model_allowed("meta/m-latest"));
         assert!(!route_model_allowed("meta/m:Free"));
+    }
+
+    #[test]
+    fn a_route_kotlin_cant_build_is_refused_in_its_words() {
+        let options = |base: Option<&str>| AiOptions {
+            openrouter_refused: base.and_then(|b| {
+                crate::openrouter::api_refusal(&|name: &str| {
+                    (name == "WORDPERCH_OPENROUTER_BASE").then(|| b.to_owned())
+                })
+            }),
+            ..AiOptions::default()
+        };
+        let open_code = |on: bool, model: &str| ReaderOpenCode {
+            on,
+            free_model: model.to_owned(),
+            fixed: false,
+        };
+        assert_eq!(
+            options(None).open_code_refusal(&open_code(true, "meta/muse:free")),
+            None
+        );
+        assert_eq!(
+            options(None).open_code_refusal(&open_code(false, "openrouter/auto:free")),
+            None
+        );
+        assert_eq!(
+            options(None).open_code_refusal(&open_code(true, "openrouter/auto:free")),
+            Some("model")
+        );
+        // A model that isn't free starts from the default one.
+        assert_eq!(
+            options(None).open_code_refusal(&open_code(true, "openrouter/auto")),
+            None
+        );
+        let refused = options(Some("http://example.com"));
+        assert_eq!(
+            refused.open_code_refusal(&open_code(true, "meta/muse:free")),
+            Some("OpenRouter needs https")
+        );
+        assert_eq!(
+            refused.open_code_refusal(&open_code(true, "openrouter/auto:free")),
+            Some("model")
+        );
     }
 
     #[test]

@@ -506,6 +506,28 @@ def reader_data_rows(state: Path, book: str):
                     int(time.time())))
 
 
+THROWN = "5ef03d00-0000-4000-8000-0000000000{:02d}".format
+
+
+def thrown_rows(state: Path):
+    """Stored state of the reader's that Kotlin can't read, whose exception it answers (`suite::thrown`, #270 slice
+    S3d): a reply kept for operation `thrown-operation` that is a list, not an object, and an archived conversation
+    whose message names its provider with a list long enough that the message shows only its start."""
+    now = int(time.time())
+    with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
+        (reader,) = db.execute("SELECT id FROM library_reader WHERE name='reader'").fetchone()
+        db.execute("INSERT INTO assistant_turn(id, principal_id, edition_id, href, utf16_offset, screen_revision,"
+                   " target_display_id, assistant_name, query_text, intent, pending_options_json, pending_expires_at,"
+                   " temporary_chapter_href, response_json, operation_id, created_at)"
+                   " VALUES(?, ?, NULL, '', 0, 3, NULL, 'Jeff', 'hello', 'noop', NULL, NULL, NULL, '[\"kept\"]',"
+                   " 'thrown-operation', ?)", (THROWN(1), reader, now - 50))
+        db.execute("INSERT INTO ai_thread(id, principal_id, title, mode, archived, created_at, updated_at)"
+                   " VALUES(?, ?, 'Unreadable provider', 'ask', 1, ?, ?)", (THROWN(2), reader, now, now))
+        provider = "[" + ",".join(['"lantern"'] * 30) + "]"
+        db.execute("INSERT INTO ai_message(id, thread_id, principal_id, role, parts, provider, created_at, seq)"
+                   " VALUES(?, ?, ?, 'assistant', '[]', ?, ?, 1)", (THROWN(3), THROWN(2), reader, provider, now))
+
+
 METADATA = "5eed5000-0000-4000-8000-0000000000{:02d}".format
 
 
@@ -668,6 +690,7 @@ def main():
         settings_rows(tmp, book)
         fallback_rows(tmp)
         reader_data_rows(tmp, book)
+        thrown_rows(tmp)
         receivers = Receivers().start()
         env.update(receivers.env())
         fresh, fresh_env, fresh_owner = fresh_install(wp.server, env, tmp)

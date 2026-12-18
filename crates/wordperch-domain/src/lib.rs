@@ -7,3 +7,4 @@ pub mod intelligence;
 pub mod java;
 pub mod kotlin;
 pub mod reading;
+pub mod thrown;

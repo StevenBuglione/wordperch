@@ -17,6 +17,7 @@ use rusqlite::{Connection, OptionalExtension as _, ToSql};
 use tokio::sync::{broadcast, watch};
 use wordperch_accounts::{Error, Result};
 use wordperch_domain::kotlin;
+use wordperch_domain::thrown::{self, NO_MATCH};
 use wordperch_store::Store;
 
 use super::model::{
@@ -25,7 +26,7 @@ use super::model::{
 };
 use super::problems::{BUSY, RETRYABLE, STOPPED, explained, outcome};
 use super::wire::{Mode, text};
-use crate::assistant::KOTLIN_ANSWERS;
+use crate::assistant::{decode, decode_some};
 
 const MAX_STEPS: usize = 24;
 /// How many finished tasks' reasoning and tool calls are kept for their answer (`MAX_TRAILS`).
@@ -486,10 +487,10 @@ impl Tasks {
         })
     }
 
-    /// One row as Kotlin's `task(r)` reads it. A row Kotlin can't read (an unknown status, JSON that doesn't decode)
-    /// is left to Kotlin.
+    /// One row as Kotlin's `task(r)` reads it. A row Kotlin can't read (an unknown status or origin, JSON that doesn't
+    /// decode) fails with its exception.
     fn task(&self, r: &rusqlite::Row<'_>) -> Result<Task> {
-        let unread = || Error::Failure(KOTLIN_ANSWERS);
+        let unread = || Error::Unhandled(NO_MATCH.to_owned());
         let id: String = r.get(0)?;
         let status = Status::parse(&r.get::<_, String>(2)?).ok_or_else(unread)?;
         let provider: Option<String> = r.get(8)?;
@@ -504,11 +505,8 @@ impl Tasks {
             book: r.get(5)?,
             book_title: r.get(6)?,
             thread: r.get(7)?,
-            provider: provider
-                .map(|p| serde_json::from_str(&p))
-                .transpose()
-                .map_err(|_| unread())?,
-            steps: serde_json::from_str(&steps).map_err(|_| unread())?,
+            provider: decode_some(provider.as_deref(), thrown::Start::Object)?,
+            steps: decode(&steps, thrown::Start::Array)?,
             started_at: r.get(10)?,
             finished_at: r.get(11)?,
             problem: r.get(12)?,
@@ -516,10 +514,7 @@ impl Tasks {
             refusal: None,
             cancellable,
             mode: r.get(13)?,
-            sent: sent
-                .map(|s| serde_json::from_str(&s))
-                .transpose()
-                .map_err(|_| unread())?,
+            sent: decode_some(sent.as_deref(), thrown::Start::Object)?,
             retryable: r.get::<_, i64>(15)? != 0,
             summary: r.get(16)?,
             message: r.get(17)?,

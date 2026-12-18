@@ -12,9 +12,10 @@ use wordperch_domain::intelligence::turns;
 use wordperch_domain::kotlin;
 use wordperch_domain::reading::anchor::valid_offsets;
 use wordperch_domain::reading::units;
+use wordperch_domain::thrown::{self, Start};
 use wordperch_reading::evidence;
 
-use super::KOTLIN_ANSWERS;
+use super::decode;
 
 /// `AssistantCandidateOption`: as a request names it, as a reply writes it, and as a pending choice keeps it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -183,7 +184,7 @@ pub fn run_turn(db: &Connection, principal: &str, request: &TurnRequest, now: i6
             )
             .optional()?;
         if let Some(kept) = kept {
-            return serde_json::from_str(&kept).map_err(|_| Error::Failure(KOTLIN_ANSWERS));
+            return decode(&kept, Start::Object);
         }
     }
     if let Some(display) = &request.target_display_id {
@@ -313,7 +314,7 @@ impl Turn<'_> {
         if self.request.screen_revision != screen {
             return Err(Error::Failure("screen_revision_changed"));
         }
-        let options: Vec<CandidateOption> = serde_json::from_str(&kept).map_err(|_| Error::Failure(KOTLIN_ANSWERS))?;
+        let options: Vec<CandidateOption> = decode(&kept, Start::Array)?;
         let picked = turns::ordinal(&query);
         let chosen = options
             .iter()
@@ -424,7 +425,7 @@ fn citations(
         let end = if valid_offsets(&text, 0, end) { end } else { end - 1 };
         let permitted = text
             .get(..usize::try_from(end).unwrap_or(0))
-            .ok_or(Error::Failure(KOTLIN_ANSWERS))?;
+            .ok_or_else(|| Error::Unhandled(thrown::substring(0, end.into(), text.len())))?;
         if let Some((start, stop)) = sentence(permitted, &terms)? {
             let (from, to) = (
                 i32::try_from(start).unwrap_or(i32::MAX),
@@ -461,7 +462,9 @@ fn sentence(permitted: &[u16], terms: &[String]) -> Result<Option<(usize, usize)
         .map_or(0, |i| i + 1);
     let mut from = start;
     while from < at {
-        let unit = *permitted.get(from).ok_or(Error::Failure(KOTLIN_ANSWERS))?;
+        let unit = *permitted
+            .get(from)
+            .ok_or_else(|| Error::Unhandled(thrown::char_at(from, permitted)))?;
         if !char::from_u32(u32::from(unit)).is_some_and(kotlin::is_whitespace) {
             break;
         }

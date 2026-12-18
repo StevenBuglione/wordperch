@@ -344,6 +344,17 @@ impl Client {
         Ok(reply)
     }
 
+    /// [`Client::unlisted`] with a body, for an exception's reply the contract doesn't declare: Kotlin's 500 with
+    /// the exception's message, which Rust reproduces for stored state that doesn't read (M10 decision D5).
+    pub fn thrown(&self, method: Method, who: As<'_>, target: &str, payload: Payload<'_>) -> anyhow::Result<Reply> {
+        let name = method.as_str().to_owned();
+        let reply = self.exchange(method, who, target, payload, &[], false)?;
+        if self.record {
+            self.record(&name, target, &reply, Judge::Nothing);
+        }
+        Ok(reply)
+    }
+
     /// Any request, with any body.
     pub fn send_payload(
         &self,

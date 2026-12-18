@@ -35,9 +35,12 @@ pub fn names(model: &str, slug: Option<&str>) -> bool {
         .is_some_and(|date| date.len() == 8 && date.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// A cost Kotlin can't hold in a `Long`: its `longValueExact` throws, and its own exception answers.
+/// A cost Kotlin can't hold in a `Long`: its `longValueExact` throws `ArithmeticException`, whose message is this.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Overflow;
+
+/// `BigDecimal.longValueExact`'s message.
+pub const OVERFLOW: &str = wordperch_domain::thrown::OVERFLOW;
 
 /// What a `200` reply bills, or `None` when it is no record for this reference and route.
 pub fn record(body: &[u8], reference: &str, model: &str) -> Result<Option<Reported>, Overflow> {

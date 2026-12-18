@@ -118,6 +118,44 @@ pub fn sign_in(
     Ok(token)
 }
 
+/// Whether `account` is the Kavita account the reader signed in with (`relinkKavita`): the same id, and the same
+/// creation time once one was read.
+pub fn same_account(linked: &crate::upstream::Linked, account: &Account<'_>) -> bool {
+    linked.upstream_id == account.id && linked.created.as_deref().is_none_or(|c| c == account.created)
+}
+
+/// `relinkKavita`'s transaction: once `grant` is still signed in the same way, `key` replaces the reader's Kavita key
+/// in their vault, and a new link generation leaves work started under the old key out of date.
+pub fn relink(
+    tx: &Transaction<'_>,
+    aead: &Aead,
+    grant: &reader::Grant,
+    connection: &str,
+    key: &str,
+    now: i64,
+) -> Result<()> {
+    if !reader::still_current(tx, grant, connection, now)? {
+        return Err(Error::Failure("sign_in_required"));
+    }
+    vault::link(tx, aead, &grant.id, vault::KAVITA, key, now)?;
+    let mut generation = vec![0; 32];
+    getrandom::fill(&mut generation).map_err(|e| Error::Random(e.to_string()))?;
+    tx.execute(
+        "UPDATE library_reader SET key_ciphertext=?,key_in_vault=1 WHERE id=?",
+        params![generation, grant.id],
+    )?;
+    Ok(())
+}
+
+/// `unlinkKavita`: removes the reader's Kavita key. WordPerch can't reach their library without it, so the reader is
+/// made inactive and every session of theirs ends.
+pub fn unlink(tx: &Transaction<'_>, principal: &str, handle: &str, now: i64) -> Result<()> {
+    vault::remove(tx, principal, handle, now)?;
+    tx.execute("UPDATE library_reader SET active=0 WHERE id=?", [principal])?;
+    tx.execute("DELETE FROM reader_session WHERE reader_id=?", [principal])?;
+    Ok(())
+}
+
 fn constant_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }

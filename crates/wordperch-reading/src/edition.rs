@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::Value;
 use wordperch_accounts::{Error, Result};
 use wordperch_domain::kotlin;
-use wordperch_domain::reading::anchor::valid_offsets;
+use wordperch_domain::thrown::{self, Start};
 
 /// One block of a section (`BlockDescriptor`): its ID, section, the section's place in reading order, its UTF-16
 /// range and the SHA-256 of its text.
@@ -40,15 +40,6 @@ pub struct TextBlock {
     pub text: String,
 }
 
-/// What a block read found.
-#[derive(Debug)]
-pub enum Block {
-    Found(TextBlock),
-    /// The stored range isn't a whole run of the section's text. Kotlin's `substring` throws; its reply stays the
-    /// reference.
-    Unreadable,
-}
-
 /// The book's own description of itself (`PublicationMetadata`), every field written.
 #[derive(Debug, Serialize)]
 pub struct Publication {
@@ -74,8 +65,6 @@ pub enum Metadata {
     Found(PublicationExport),
     /// The edition has no metadata row: 204.
     None,
-    /// The stored fields aren't what Kotlin's `Json` reads as `PublicationMetadata`; its reply stays the reference.
-    Unreadable,
 }
 
 /// One section's text, for a TV (`DisplaySectionContent`).
@@ -133,7 +122,7 @@ pub fn manifest(db: &Connection, edition: &str) -> Result<Manifest> {
 
 /// `block`: one block and its text, cut from its section in UTF-16 units and checked against its digest; 404
 /// `book_not_found` for a block the edition doesn't have.
-pub fn block(db: &Connection, edition: &str, id: &str) -> Result<Block> {
+pub fn block(db: &Connection, edition: &str, id: &str) -> Result<TextBlock> {
     let found = db
         .query_row(
             "SELECT b.id,b.href,b.spine_index,b.start_utf16,b.end_utf16,b.sha256,r.text
@@ -145,17 +134,20 @@ pub fn block(db: &Connection, edition: &str, id: &str) -> Result<Block> {
         .optional()?;
     let (descriptor, text) = found.ok_or(Error::Failure("book_not_found"))?;
     let units: Vec<u16> = text.encode_utf16().collect();
-    if !valid_offsets(&units, descriptor.start, descriptor.end) {
-        return Ok(Block::Unreadable);
-    }
-    let (Ok(start), Ok(end)) = (usize::try_from(descriptor.start), usize::try_from(descriptor.end)) else {
-        return Ok(Block::Unreadable);
+    // `substring` throws outside the text; half a surrogate pair at either end is written as `?`, so its digest fails.
+    let range = usize::try_from(descriptor.start)
+        .ok()
+        .zip(usize::try_from(descriptor.end).ok())
+        .filter(|&(start, end)| start <= end && end <= units.len());
+    let Some((start, end)) = range else {
+        let (start, end) = (descriptor.start.into(), descriptor.end.into());
+        return Err(Error::Unhandled(thrown::substring(start, end, units.len())));
     };
     let text = kotlin::from_units(&units[start..end]);
     if wordperch_crypto::tokens::to_hex(&wordperch_crypto::tokens::verifier(&text)) != descriptor.sha256 {
         return Err(Error::Internal("Stored block digest mismatch."));
     }
-    Ok(Block::Found(TextBlock { descriptor, text }))
+    Ok(TextBlock { descriptor, text })
 }
 
 /// `publicationPackage`: the edition's identity with the metadata kept when it was prepared.
@@ -178,7 +170,7 @@ pub fn publication(db: &Connection, edition: &str) -> Result<Metadata> {
             text_version,
             publication,
         }),
-        None => Metadata::Unreadable,
+        None => return Err(Error::Unhandled(thrown::unreadable_json(&fields, Start::Object))),
     })
 }
 
@@ -257,16 +249,21 @@ mod tests {
         let digest = sha("😀 lantern");
         db.execute(
             "INSERT INTO reading_block VALUES('e','b1','c1.xhtml',0,2,12,?), ('e','b2','c1.xhtml',0,3,12,?),
-                 ('e','b3','c1.xhtml',0,0,1,'wrong')",
+                 ('e','b3','c1.xhtml',0,0,1,'wrong'),
+                 ('e','b4','c1.xhtml',0,5,20,'x')",
             [&digest, &digest],
         )
         .unwrap();
-        let Ok(Block::Found(found)) = block(&db, "e", "b1") else {
-            panic!("the block")
-        };
-        assert_eq!(found.text, "😀 lantern");
-        // A range inside a surrogate pair is left to Kotlin.
-        assert!(matches!(block(&db, "e", "b2"), Ok(Block::Unreadable)));
+        assert_eq!(block(&db, "e", "b1").unwrap().text, "😀 lantern");
+        // Half a surrogate pair is written as `?`, so the digest fails; a range past the text throws.
+        assert!(matches!(
+            block(&db, "e", "b2"),
+            Err(Error::Internal("Stored block digest mismatch."))
+        ));
+        assert!(matches!(
+            block(&db, "e", "b4"),
+            Err(Error::Unhandled(m)) if m == "begin 5, end 20, length 12"
+        ));
         assert!(matches!(
             block(&db, "e", "b3"),
             Err(Error::Internal("Stored block digest mismatch."))

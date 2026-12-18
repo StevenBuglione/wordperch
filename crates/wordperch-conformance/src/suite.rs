@@ -30,6 +30,7 @@ pub mod home;
 mod inbox;
 mod intelligence;
 pub mod jobs;
+mod kavita_key;
 mod keys;
 mod leases;
 mod library;
@@ -55,6 +56,7 @@ mod settings;
 mod stored;
 mod study;
 mod studying;
+mod thrown;
 mod tv;
 mod vault;
 mod voice;
@@ -312,6 +314,9 @@ pub fn scenarios() -> Vec<Scenario> {
     all.push(detail::late_scenario());
     // After `keys`, whose owner keys it makes room among; late, so its note and bookmark come and go unseen.
     all.extend(script_keys::scenarios());
+    // Late: the second reader signs in again, and readers' OpenRouter is briefly one Kotlin can't build.
+    all.extend(thrown::scenarios());
+    all.extend(kavita_key::scenarios());
     // Last: they leave the reading-app, agent and sign-in buckets empty for up to a minute.
     all.push(opds::limit_scenario());
     all.push(mcp::limit_scenario());

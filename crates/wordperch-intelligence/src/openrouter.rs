@@ -45,6 +45,36 @@ impl Addresses {
     }
 }
 
+/// Why Kotlin's `OpenRouterProvider` refuses `WORDPERCH_OPENROUTER_BASE` once a route is built with it, in its two
+/// `require`s' words: not https (or plain http on this machine), then a user, query or fragment. `None` when it is
+/// unset or allowed.
+pub fn api_refusal(var: &impl Fn(&str) -> Option<String>) -> Option<&'static str> {
+    let value = var("WORDPERCH_OPENROUTER_BASE")
+        .map(|v| v.trim().to_owned())
+        .filter(|v| !v.is_empty())?;
+    let value = value.strip_suffix('/').unwrap_or(&value);
+    // `java.net.URI` keeps the scheme's case, and an https address needs no host.
+    let Some((scheme, rest)) = value.split_once("://") else {
+        return Some("OpenRouter needs https");
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host_port = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
+    let host = if host_port.starts_with('[') {
+        host_port
+            .split_once(']')
+            .map_or(host_port.to_owned(), |(h, _)| format!("{h}]"))
+    } else {
+        host_port.split(':').next().unwrap_or("").to_owned()
+    };
+    if !(scheme == "https" || scheme == "http" && LOOPBACK.contains(&host.as_str())) {
+        Some("OpenRouter needs https")
+    } else if authority.contains('@') || value.contains('?') || value.contains('#') {
+        Some("Failed requirement.")
+    } else {
+        None
+    }
+}
+
 /// `https://…`, or `http://` to a loopback host; with [`strict`], also no user, query or fragment.
 fn allowed(url: &str, strict: bool) -> bool {
     let (scheme, rest) = match url.split_once("://") {
@@ -75,6 +105,18 @@ mod tests {
     fn read(pairs: &[(&str, &str)]) -> Result<Addresses, String> {
         let pairs: Vec<(String, String)> = pairs.iter().map(|(k, v)| ((*k).into(), (*v).into())).collect();
         Addresses::read(&|name: &str| pairs.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone()))
+    }
+
+    #[test]
+    fn a_refused_api_is_refused_in_kotlins_words() {
+        let refusal =
+            |base: &str| api_refusal(&|name: &str| (name == "WORDPERCH_OPENROUTER_BASE").then(|| base.to_owned()));
+        assert_eq!(refusal(" "), None);
+        assert_eq!(refusal("http://127.0.0.1:9/api/v1/"), None);
+        assert_eq!(refusal("http://example.com/api"), Some("OpenRouter needs https"));
+        assert_eq!(refusal("HTTPS://example.com/api"), Some("OpenRouter needs https"));
+        assert_eq!(refusal("https://user@example.com/api"), Some("Failed requirement."));
+        assert_eq!(refusal("https://example.com/api?x=1"), Some("Failed requirement."));
     }
 
     #[test]

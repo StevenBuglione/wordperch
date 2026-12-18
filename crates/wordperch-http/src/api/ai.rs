@@ -629,9 +629,10 @@ async fn thread_answer(
                 operation_id: Some(question.operation.clone()),
                 model: question.choice.model.clone(),
             };
+            let dictionary = super::ask::dictionary()?;
             let reader = super::catalog::reader(api, token, display).await?;
             let link = Some(&question.link);
-            let word = Box::pin(super::ask::word(api, &reader, &book, input, link)).await?;
+            let word = Box::pin(super::ask::word(api, &reader, &book, input, dictionary, link)).await?;
             Ok(answers::word_parts(&word))
         }
         _ => Err(Stop::Fail(Error::Failure("ai_thread_mode_unsupported"))),

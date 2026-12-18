@@ -7,7 +7,9 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use wordperch_accounts::{Error, Result};
 
-use crate::assistant::KOTLIN_ANSWERS;
+use wordperch_domain::thrown::Start;
+
+use crate::assistant::unreadable;
 use crate::tasks::model::ModelChoice;
 use crate::tasks::wire::{Mode, Wire};
 
@@ -108,7 +110,7 @@ pub struct Stored {
     pub settings: Preferences,
 }
 
-/// `Intelligence.preferences`. Settings Kotlin can't read are left to Kotlin, which fails the request.
+/// `Intelligence.preferences`. Settings Kotlin can't read fail with its exception.
 pub fn read(db: &Connection, reader: &str) -> Result<Stored> {
     let row: Option<(i64, String)> = db
         .query_row(
@@ -117,16 +119,16 @@ pub fn read(db: &Connection, reader: &str) -> Result<Stored> {
             |r| Ok((r.get(0)?, r.get(1)?)),
         )
         .optional()?;
-    let Some((revision, settings)) = row else {
+    let Some((revision, stored)) = row else {
         return Ok(Stored {
             revision: 0,
             settings: Preferences::default(),
         });
     };
-    let mut settings: Preferences = serde_json::from_str(&settings).map_err(|_| Error::Failure(KOTLIN_ANSWERS))?;
-    if !settings.tasks.values().all(Value::is_string) {
-        return Err(Error::Failure(KOTLIN_ANSWERS));
-    }
+    let mut settings = serde_json::from_str::<Preferences>(&stored)
+        .ok()
+        .filter(|s| s.tasks.values().all(Value::is_string))
+        .ok_or_else(|| unreadable(&stored, Start::Object))?;
     settings.open_router_free_accepted_at = settings
         .open_router_free_accepted_at
         .filter(|at| *at >= FREE_TERMS_SINCE);

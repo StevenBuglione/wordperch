@@ -4,7 +4,8 @@
 //!
 //! Every route first checks the reader may read the edition's book ([`super::book`]), then reads only the rows
 //! preparing stored ([`wordperch_reading::edition`]). Nothing here opens a book's file, so none of it waits for the
-//! book formats (M6). A stored block or metadata Kotlin couldn't read goes to Kotlin, whose reply stays the reference.
+//! book formats (M6). A stored block range outside its text or metadata that doesn't decode answers Kotlin's exception,
+//! a plain-text 500 (M10 decision D5).
 
 use std::sync::Arc;
 
@@ -15,7 +16,7 @@ use axum::response::Response;
 use rusqlite::{Connection, OptionalExtension as _};
 use wordperch_accounts::{Error, now, permissions};
 use wordperch_crypto::tokens::verifier;
-use wordperch_reading::edition::{self as stored, Block, Metadata};
+use wordperch_reading::edition::{self as stored, Metadata};
 
 use super::Api;
 use super::account::{Call, Private, Stop, early, finish, ok, token};
@@ -78,10 +79,8 @@ async fn manifest(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Resp
 async fn block(api: &Arc<Api>, parts: &Parts, edition: String, id: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
-    match in_edition(api, &reader, move |db, _, _| stored::block(db, &edition, &id)).await? {
-        Block::Found(block) => Ok(ok(&block)),
-        Block::Unreadable => Err(Stop::Forward),
-    }
+    let block = in_edition(api, &reader, move |db, _, _| stored::block(db, &edition, &id)).await?;
+    Ok(ok(&block))
 }
 
 /// `GET /editions/{edition}/publication` and `…/publication/export`: the book's own metadata, 204 when it has none.
@@ -96,7 +95,6 @@ async fn publication(api: &Arc<Api>, parts: &Parts, edition: String, export: boo
     let package = match found {
         Metadata::Found(package) => package,
         Metadata::None => return Ok(private_no_content()),
-        Metadata::Unreadable => return Err(Stop::Forward),
     };
     if !export {
         return Ok(ok(&package.publication));

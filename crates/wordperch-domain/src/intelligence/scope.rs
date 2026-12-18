@@ -41,9 +41,10 @@ pub struct Scope {
     pub notes: Vec<Note>,
 }
 
-/// Kotlin would throw here (a block outside its text): the caller leaves the request to Kotlin.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Throws;
+/// Kotlin throws here: a block that starts before its section's text, cut with `substring`. The message is
+/// `StringIndexOutOfBoundsException`'s ([`crate::thrown::substring`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Throws(pub String);
 
 /// `paragraphsOf`: `\n\s*\n|\n` splits a section with no blocks.
 pub fn paragraphs(text: &[u16]) -> Vec<(i32, i32)> {
@@ -102,10 +103,10 @@ pub fn ask_scope<S: std::hash::BuildHasher>(
             if start >= limit || end > len || end <= start {
                 continue;
             }
-            if start < 0 {
-                return Err(Throws);
-            }
             let stop = end.min(limit);
+            if start < 0 {
+                return Err(Throws(crate::thrown::substring(start.into(), stop.into(), text.len())));
+            }
             let raw = &text[at(start)..at(stop)];
             let (lead, tail) = trimmed(raw);
             if tail - lead >= 2 {
