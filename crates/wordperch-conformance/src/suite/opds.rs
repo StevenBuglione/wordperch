@@ -6,9 +6,8 @@
 //! first reader's book can be downloaded from the Kavita stand-in, so that reader downloads it. Every request here
 //! spends from the `reading-apps` bucket, refused ones included; `limits` runs it out last.
 //!
-//! Each feed is compared element by element ([`crate::client::xml_lines`]), its times and sealed cursors masked. An
-//! `Authorization` header that is no `Basic` one isn't sent: the OPDS routes don't take it (it was Kotlin's), so it
-//! only reaches the server's fallback.
+//! Each feed is compared element by element ([`crate::client::xml_lines`]), its times and sealed cursors masked. Only
+//! the first `Authorization` header is read: any other scheme, a `Bearer` token included, asks for a password.
 
 use anyhow::{Context as _, ensure};
 use reqwest::Method;
@@ -127,7 +126,7 @@ fn archive_app(cx: &Context<'_>) -> anyhow::Result<String> {
 }
 
 fn sign_in(cx: &Context<'_>) -> anyhow::Result<()> {
-    cx.pace("reading-apps", 20)?;
+    cx.pace("reading-apps", 30)?;
     let other = cx
         .state
         .get("other")
@@ -153,6 +152,23 @@ fn sign_in(cx: &Context<'_>) -> anyhow::Result<()> {
     for who in [None, Some(wrong.as_str()), Some(unknown.as_str()), Some("Basic ???")] {
         asks_for_password(&get(cx, who, "/opds/")?)?;
     }
+    // Another scheme, a token that is no script's key, or `Basic` alone (these once reached the fallback's bare 500).
+    for who in [
+        "Bearer not-a-key",
+        "Bearer wpa_0000",
+        "Digest username=\"x\"",
+        "Basic",
+        "basic",
+    ] {
+        asks_for_password(&get(cx, Some(who), "/opds/recent")?)?;
+    }
+    // Only the first header counts.
+    let first = |values: [&str; 2]| {
+        let headers = values.map(|v| ("Authorization", v));
+        cx.client.send(Method::GET, As::Nobody, "/opds/", None, &headers)
+    };
+    asks_for_password(&first(["Bearer not-a-key", auth.as_str()])?)?;
+    first([auth.as_str(), "Bearer not-a-key"])?.expect(200)?;
     // The scheme in any case, the login and password in capitals and padded with spaces, Base64 without padding.
     let loose = format!(
         "bAsIc {}",

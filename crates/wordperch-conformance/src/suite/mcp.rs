@@ -228,12 +228,35 @@ fn protocol(cx: &Context<'_>) -> anyhow::Result<()> {
             &[("Origin", "https://elsewhere.example")],
         )?
         .expect(403)?;
+    origins(cx, &reader)?;
     cx.client
         .send(Method::GET, As::Bearer(&reader), "/mcp", None, &[NO_ORIGIN])?
         .expect(405)?;
     cx.client
         .send(Method::DELETE, As::Nobody, "/mcp", None, &[NO_ORIGIN])?
         .expect(405)?;
+    Ok(())
+}
+
+/// `Origin`'s host as `java.net.URI` reads it: the server's own address (an IP address here) and one with user
+/// information pass; another address, an IPv6 one, one with a trailing dot and an opaque `null` don't (most of these
+/// once reached the fallback's bare 500).
+fn origins(cx: &Context<'_>, reader: &str) -> anyhow::Result<()> {
+    let own = cx.client.origin.clone();
+    let host = own.split_once("//").map_or("", |(_, h)| h).to_owned();
+    let with_user = format!("http://someone@{host}");
+    for (origin, status) in [
+        (own.as_str(), 200),
+        (with_user.as_str(), 200),
+        ("http://127.0.0.2:1", 403),
+        ("http://[::1]:1", 403),
+        ("http://127.0.0.1.", 403),
+        ("null", 403),
+    ] {
+        cx.client
+            .mcp(Some(reader), &rpc(10, "ping", &json!({})), &[("Origin", origin)])?
+            .expect(status)?;
+    }
     Ok(())
 }
 

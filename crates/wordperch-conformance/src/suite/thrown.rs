@@ -36,7 +36,7 @@ pub(super) fn scenarios() -> Vec<Scenario> {
 }
 
 /// A 500 with `message` as Ktor writes an exception's.
-fn thrown(reply: &Reply, message: &str) -> anyhow::Result<()> {
+pub(super) fn thrown(reply: &Reply, message: &str) -> anyhow::Result<()> {
     ensure!(
         reply.status == 500,
         "expected 500, got {} {:?}",

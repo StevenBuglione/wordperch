@@ -8,8 +8,9 @@ use serde_json::{Value, json};
 
 use super::annotations::pair_tv;
 use super::settings::body_refusals;
+use super::thrown::thrown;
 use super::{Context, Scenario, coded, refused, text};
-use crate::client::As;
+use crate::client::{As, Payload};
 
 /// The Home scenarios, whose daily picks are compared without their order (`compare::daily_picks`).
 pub const DAILY: &str = "Home";
@@ -169,6 +170,27 @@ fn dates(cx: &Context<'_>) -> anyhow::Result<()> {
             "invalid_home_date",
         )?;
     }
+    // Near the last day a date can have, a short title or ends before starts are refused first; then the 62-day
+    // window's end can't be a date, and `LocalDate.plusDays` throws: Kotlin's 500 with its message, compared but not
+    // judged (this once reached the fallback's bare 500).
+    let last = |title: &str, starts: &str| json!({"title": title, "starts": starts, "ends": "+999999999-12-25", "words": ["mystery"]});
+    for wrong in [last("x", "+999999999-12-20"), last("Mystery week", "+999999999-12-26")] {
+        refused(
+            &cx.client.post(As::Cookie(&owner), DATES, &wrong)?,
+            422,
+            "invalid_home_date",
+        )?;
+    }
+    let past = cx.client.thrown(
+        Method::POST,
+        As::Cookie(&owner),
+        DATES,
+        Payload::Json(&last("Mystery week", "+999999999-12-20")),
+    )?;
+    thrown(
+        &past,
+        "Invalid value for EpochDay (valid values -365243219162 - 365241780471): 365241780522",
+    )?;
     let added = cx
         .client
         .post(

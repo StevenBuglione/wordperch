@@ -368,6 +368,7 @@ fn fields(cx: &Context<'_>) -> anyhow::Result<()> {
         404,
         "enrichment_not_found",
     )?;
+    slashed_keys(cx, &base, &summary, &fresh)?;
     for (path, body) in [
         (format!("{base}/ab"), fresh.clone()),
         (summary.clone(), json!({"expectedRevision": 2, "operationId": "x"})),
@@ -418,6 +419,23 @@ fn fields(cx: &Context<'_>) -> anyhow::Result<()> {
         404,
         "book_not_found",
     )?;
+    Ok(())
+}
+
+/// A trailing slash is one more, empty segment of the key (these once reached the fallback's bare 500): `ab/` is a key
+/// of the right shape that no field has, `x/` and the empty key are too short. The contract names no such path, so
+/// these are compared but not judged.
+fn slashed_keys(cx: &Context<'_>, base: &str, summary: &str, fresh: &Value) -> anyhow::Result<()> {
+    let slashed = |path: String| {
+        cx.client
+            .unlisted_payload(Method::PATCH, cx.reader(), &path, Payload::Json(fresh), &[])
+    };
+    for path in [format!("{summary}/"), format!("{base}/ab/")] {
+        refused(&slashed(path)?, 404, "enrichment_not_found")?;
+    }
+    for path in [format!("{base}/"), format!("{base}/x/")] {
+        refused(&slashed(path)?, 422, "invalid_enrichment_edit")?;
+    }
     Ok(())
 }
 
