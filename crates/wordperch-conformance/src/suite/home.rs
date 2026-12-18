@@ -71,6 +71,16 @@ fn homes(cx: &Context<'_>) -> anyhow::Result<()> {
             .get(As::Cookie(&tv), &format!("/api/v2/display/home{query}"))?
             .expect(200)?;
     }
+    // A search lists Kavita's matches, each series as its books once the catalogue has them.
+    for (who, path) in [
+        (As::Cookie(&reader), "/api/v2/home"),
+        (As::Cookie(&tv), "/api/v2/display/home"),
+    ] {
+        for query in ["harbour", "+Lantern", "nothing+like+it"] {
+            let home = cx.client.get(who, &format!("{path}?query={query}"))?.expect(200)?;
+            ensure!(home.json()?["shelves"] == json!([]), "{query}: {}", home.json()?);
+        }
+    }
     let id = cx.state.get("home-tv-id").context("no TV paired")?;
     cx.client
         .delete(As::Cookie(&reader), &format!("/api/v2/devices/{id}"))?

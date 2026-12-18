@@ -236,8 +236,8 @@ fn millis() -> i64 {
 }
 
 /// `writersOf`: each series' first writer from Kavita's metadata, six at a time, kept six hours. A lookup that fails
-/// leaves the writer out and is tried again next time.
-async fn writers_of(
+/// leaves the writer out and is tried again next time. Home's live rows use it too.
+pub(in crate::api) async fn writers_of(
     api: &Arc<Api>,
     upstream: &Upstream,
     connection: &str,

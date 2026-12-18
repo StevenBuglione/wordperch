@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
 use rusqlite::{Connection, OptionalExtension as _};
@@ -23,8 +24,8 @@ use wordperch_study::enrichments;
 use super::super::Api;
 use super::super::account::{Stop, early, ok, token};
 use super::super::catalog::{Reader, reader, with_upstream};
-use super::super::support::query as param;
-use super::State;
+use super::super::support::{error, query as param};
+use super::{State, live};
 
 /// What one Home is built from, once Kavita has said what the reader may see.
 pub(super) struct Ask {
@@ -40,6 +41,31 @@ pub(super) struct Ask {
     pub(super) wpm: Option<i64>,
     /// Whether Home may keep what it built for the next request: not while Kotlin writes the catalogue.
     pub(super) keeps: bool,
+    /// Where the rows came from, which decides what else Home shows.
+    source: Source,
+}
+
+/// Where Home's rows came from (Kotlin's `snapshot`, `ready` and `trimmed`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Source {
+    /// The reader's catalogue (#77): Home has everything.
+    Catalogue,
+    /// Kavita's newest series, before the reader's first sync finishes: no curated rows or Kavita progress.
+    Live,
+    /// Kavita's search: no curated rows, Kavita progress, borrowed or hidden books. Once the catalogue is in, each
+    /// series stands for its books.
+    Search { ready: bool },
+}
+
+impl Source {
+    /// Whether the reader's catalogue is in: each listed series then stands for its books, under their own titles.
+    const fn ready(self) -> bool {
+        matches!(self, Self::Catalogue | Self::Search { ready: true })
+    }
+
+    const fn searching(self) -> bool {
+        matches!(self, Self::Search { .. })
+    }
 }
 
 impl Ask {
@@ -69,56 +95,68 @@ fn int(parts: &Parts, name: &str) -> Option<i64> {
     wordperch_domain::java::number::to_int_or_null(&value).map(i64::from)
 }
 
-/// Hands Home to Kotlin, whose `refresh` checks the catalogue's format for this reader as it reaches Kavita.
-fn forward(api: &Api, reader: &Reader) -> Stop {
-    if api.config.catalog_syncs {
-        super::super::catalog::format_checked(api, &reader.connection, &reader.grant.id);
-    }
-    Stop::Forward
-}
+/// The longest search a reader's Home takes, trimmed, in UTF-16 units.
+const MAX_QUERY: usize = 100;
 
-/// `GET /api/v2/home` and `GET /api/v2/display/home`.
+/// `GET /api/v2/home` and `GET /api/v2/display/home`. A reader's search too long is refused before anything else (a
+/// query Netty can't decode is refused before any route); a TV's is never too long.
 pub(super) async fn home(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
-    if parts.uri.query().is_some_and(|q| q.contains('%')) {
-        // Ktor's decoding of an escaped parameter is Kotlin's to answer.
-        return Err(Stop::Forward);
-    }
-    let query = param(&parts.uri, "query").unwrap_or_default();
-    // A search is Kotlin's, which asks Kavita; so is its 422 for one too long.
-    if !display && !kotlin::trim(&query).is_empty() {
-        return Err(Stop::Forward);
+    let query = kotlin::trim(&param(&parts.uri, "query").unwrap_or_default()).to_owned();
+    if !display && kotlin::utf16_len(&query) > MAX_QUERY {
+        return Err(Stop::Reply(error(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid_catalog_query",
+        )));
     }
     let token = early(token(api, parts, display).await)?;
-    if !query.is_empty() {
-        return Err(Stop::Forward);
-    }
     let (wpm, offset) = (int(parts, "wpm"), int(parts, "utcOffset"));
     let reader = reader(api, token, display).await?;
-    if !ready(api, &reader).await? {
-        return Err(forward(api, &reader));
-    }
-    let upstream = match with_upstream(api, &reader).await {
-        Ok(upstream) => upstream,
-        // The library can't be reached: Home shows what the reader can still read here.
-        Err(Stop::Library(code)) if offline::DOWN.contains(&code) => return offline_home(api, reader).await,
+    let searching = !query.is_empty();
+    let is_ready = ready(api, &reader).await?;
+    // Once the reader's catalogue is in, Home's rows come from it (#77); before that, and for a search, from Kavita.
+    let snapshot = !searching && is_ready;
+    let upstream = with_upstream(api, &reader).await;
+    let listed = match upstream {
+        Ok(upstream) if snapshot => {
+            let view = upstream.view(&reader.connection);
+            newest(api, &reader, &view, &upstream.libraries)
+                .await
+                .map(|rows| (upstream, rows))
+        }
+        Ok(upstream) => live::rows(api, &reader, &upstream, &query)
+            .await
+            .map(|rows| (upstream, rows)),
+        Err(stop) => Err(stop),
+    };
+    let (upstream, (rows, authors)) = match listed {
+        Ok(listed) => listed,
+        // The library can't be reached: Home shows what the reader can still read here, unless they searched.
+        Err(Stop::Library(code)) if !searching && offline::DOWN.contains(&code) => {
+            return offline_home(api, reader).await;
+        }
         Err(stop) => return Err(stop),
     };
-    let view = upstream.view(&reader.connection);
-    let (rows, authors) = newest(api, &reader, &view, &upstream.libraries).await?;
     let mut ask = Ask {
+        view: upstream.view(&reader.connection),
         libraries: upstream.libraries,
         age: upstream.age,
         can_read: upstream.can_download,
-        view,
         rows,
         authors,
         edition: None,
         day: Date::of_epoch_day(0).unwrap_or_else(|| Date::of(1970, 1, 1)),
         wpm,
         keeps: api.config.catalog_syncs,
+        source: match (searching, is_ready) {
+            (true, ready) => Source::Search { ready },
+            (false, true) => Source::Catalogue,
+            (false, false) => Source::Live,
+        },
         reader,
     };
-    (ask.day, ask.edition) = edition(api, &ask.reader, offset).await?;
+    if snapshot {
+        (ask.day, ask.edition) = edition(api, &ask.reader, offset).await?;
+    }
     let api2 = api.clone();
     let home = api
         .db(move |store| store.write(|tx| assemble(tx, &api2.home, &ask)))
@@ -343,10 +381,14 @@ fn listed(
     let summaries = cinema::summaries(tx, &ask.reader.grant.id, &ids)?;
     let mut list = Vec::with_capacity(paired.len());
     for (id, row) in &paired {
-        // Each book under its own title, not the series'.
-        let title = by_id
-            .get(id.as_str())
-            .map(|b| b.title.clone())
+        // Each book under its own title, not the series'; before the reader's catalogue is in, as the catalogue
+        // knows it already, if it does.
+        let known = match by_id.get(id.as_str()) {
+            Some(b) => Some(b.title.clone()),
+            None if !ask.source.ready() => query::book(tx, connection, id)?.map(|b| b.title),
+            None => None,
+        };
+        let title = known
             .filter(|t| !kotlin::is_blank(t))
             .unwrap_or_else(|| row.name.clone());
         let library = ask.library(&row.library_id).unwrap_or_default();
@@ -363,7 +405,12 @@ fn listed(
 fn in_progress(tx: &Connection, ask: &Ask, every: &[books::Book]) -> wordperch_accounts::Result<Listed> {
     let (list, summaries) = listed(tx, ask, every)?;
     let principal = &ask.reader.grant.id;
-    let ordered = books::kavita_progress(tx, principal, &ask.reader.connection)?;
+    // Kavita's own reader counts once the catalogue is in, and not for a search.
+    let ordered = if ask.source == Source::Catalogue {
+        books::kavita_progress(tx, principal, &ask.reader.connection)?
+    } else {
+        Vec::new()
+    };
     let progress: Progress = ordered.iter().cloned().collect();
     let mut started = Vec::new();
     for book in list.iter().filter(|b| started_book(&summaries, b)) {
@@ -425,15 +472,28 @@ fn assemble(tx: &Connection, state: &State, ask: &Ask) -> wordperch_accounts::Re
     if !readers::still_current(tx, &ask.reader.grant, &ask.reader.connection, now)? {
         return Err(Error::Failure("sign_in_required"));
     }
-    let every = super::curated::every(state, tx, ask.keeps)?;
+    let every = if ask.source.ready() {
+        super::curated::every(state, tx, ask.keeps)?
+    } else {
+        Arc::default()
+    };
     let listed = in_progress(tx, ask, &every)?;
     let leave_off = leave_off(tx, principal)?;
-    let curated = super::curated::rows(state, tx, ask, &listed, &every, now)?;
+    // Home's curated rows need the catalogue, and a search has none.
+    let curated = if ask.source == Source::Catalogue {
+        super::curated::rows(state, tx, ask, &listed, &every, now)?
+    } else {
+        Arc::default()
+    };
     let shelved: HashSet<&String> = curated
         .iter()
         .find(|(row, _)| row.id == "shelf")
         .map_or_else(HashSet::new, |(row, _)| row.books.iter().collect());
-    let borrowed = borrowed(tx, ask, now)?;
+    let borrowed = if ask.source.searching() {
+        Vec::new()
+    } else {
+        borrowed(tx, ask, now)?
+    };
     let mut reading: Vec<(Book, i64)> = listed.started.iter().chain(&listed.kavita_only).cloned().collect();
     reading.extend(
         borrowed
@@ -449,7 +509,11 @@ fn assemble(tx: &Connection, state: &State, ask: &Ask) -> wordperch_accounts::Re
         .filter(|b| !leave_off.contains(&b.id) && !shelved.contains(&b.id))
         .collect();
     let up_next = up_next(tx, ask, &listed, &reading)?;
-    let hidden: HashSet<String> = marks::marked(tx, principal, "hidden")?.into_iter().collect();
+    let hidden: HashSet<String> = if ask.source.searching() {
+        HashSet::new()
+    } else {
+        marks::marked(tx, principal, "hidden")?.into_iter().collect()
+    };
     let featured = reading
         .first()
         .or_else(|| up_next.first())
@@ -464,23 +528,7 @@ fn assemble(tx: &Connection, state: &State, ask: &Ask) -> wordperch_accounts::Re
         Some(book) => catch_up(tx, principal, book)?,
         None => Vec::new(),
     };
-    let due: i64 = tx.query_row(
-        "SELECT count(*) FROM ai_card_review WHERE principal_id=? AND due_at<=?",
-        rusqlite::params![principal, now],
-        |r| r.get(0),
-    )?;
-    if due > 0 {
-        let title = if due == 1 {
-            "1 card due".to_owned()
-        } else {
-            format!("{due} cards due")
-        };
-        catch_up.push(CatchUp {
-            kind: "cards",
-            title,
-            body: "Review flashcards".into(),
-        });
-    }
+    catch_up.extend(cards_due(tx, principal, now)?);
     let rows = shelves(
         tx,
         ask,
@@ -510,6 +558,24 @@ fn assemble(tx: &Connection, state: &State, ask: &Ask) -> wordperch_accounts::Re
         library_offline: false,
         no_library: ask.libraries.is_empty(),
     })
+}
+
+/// The flashcards due now, as one card.
+fn cards_due(tx: &Connection, principal: &str, now: i64) -> wordperch_accounts::Result<Option<CatchUp>> {
+    let due: i64 = tx.query_row(
+        "SELECT count(*) FROM ai_card_review WHERE principal_id=? AND due_at<=?",
+        rusqlite::params![principal, now],
+        |r| r.get(0),
+    )?;
+    Ok((due > 0).then(|| CatchUp {
+        kind: "cards",
+        title: if due == 1 {
+            "1 card due".to_owned()
+        } else {
+            format!("{due} cards due")
+        },
+        body: "Review flashcards".into(),
+    }))
 }
 
 /// Books another reader lent this one (#100), soonest due first, each with when it was last read when started.

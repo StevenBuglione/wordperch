@@ -55,6 +55,7 @@ pub(super) const PATHS: &[PathItem] = &[PathItem {
             error("401"),
             error("404"),
             error("409"),
+            error("422"),
             error("503"),
         ],
         display: Display::Twin("displayHome"),

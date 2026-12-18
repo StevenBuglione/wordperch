@@ -2,8 +2,8 @@
 //! Kavita account `third` in and held its first sync back: a paused `Seeded: …` job on its subject, which no server
 //! runs and no request replaces, and which the owner cancels at the end. Their catalogue is never ready, so every
 //! list comes from the stand-in's Archive: the shelf a page at a time with `live.` cursors, filters Kavita can't
-//! apply, one writer's series, a search, the same for a paired TV, Kavita's writers and collections, and a reading
-//! app's feeds.
+//! apply, one writer's series, a search, the same for a paired TV, Home and its searches, Kavita's writers and
+//! collections, and a reading app's feeds.
 
 use anyhow::{Context as _, ensure};
 use serde_json::{Value, json};
@@ -23,6 +23,10 @@ pub(super) fn scenarios() -> Vec<Scenario> {
         Scenario {
             name: "before the first sync the shelf comes live from Kavita",
             run: shelf,
+        },
+        Scenario {
+            name: "before the first sync Home comes live from Kavita",
+            run: home,
         },
         Scenario {
             name: "before the first sync writers, series and reading apps come live",
@@ -149,6 +153,63 @@ fn filters(cx: &Context<'_>, who: As<'_>, path: &str) -> anyhow::Result<()> {
             "{query}: {}",
             page.json()?
         );
+    }
+    Ok(())
+}
+
+/// Home for the reader and their TV: Kavita's newest series; and Home's searches, which a reader may make 100
+/// characters long and a TV longer.
+fn home(cx: &Context<'_>) -> anyhow::Result<()> {
+    let me = reader(cx)?;
+    let tv = cx.state.get("live-tv").context("no TV paired")?;
+    let first = cx.client.get(As::Cookie(&me), "/api/v2/home")?.expect(200)?;
+    let page = first.json()?;
+    ensure!(
+        books(page) == 40 && page["shelves"] == json!([]) && page["libraryOffline"] == false,
+        "the live Home: {page}"
+    );
+    // Nothing can be prepared before the sync, so the newest series leads.
+    let book = text(&page["books"][0], "id")?;
+    for (who, path) in [
+        (As::Cookie(&me), "/api/v2/home"),
+        (As::Cookie(&tv), "/api/v2/display/home"),
+    ] {
+        let home = cx
+            .client
+            .get(who, &format!("{path}?utcOffset=-300&wpm=200"))?
+            .expect(200)?;
+        ensure!(
+            home.json()?["featured"]["id"] == book.as_str(),
+            "the newest series leads Home: {}",
+            home.json()?
+        );
+        searches(cx, who, path)?;
+    }
+    let long = "a".repeat(101);
+    refused(
+        &cx.client.get(As::Nobody, &format!("/api/v2/home?query={long}"))?,
+        422,
+        "invalid_catalog_query",
+    )?;
+    refused(
+        &cx.client.get(As::Cookie(&me), &format!("/api/v2/home?query={long}"))?,
+        422,
+        "invalid_catalog_query",
+    )?;
+    cx.client
+        .get(As::Cookie(&me), &format!("/api/v2/home?query=+{}+", "a".repeat(100)))?
+        .expect(200)?;
+    cx.client
+        .get(As::Cookie(&tv), &format!("/api/v2/display/home?query={long}"))?
+        .expect(200)?;
+    Ok(())
+}
+
+/// Home's searches: Kavita's matches in the reader's libraries, with nothing but the books, the places and the notes.
+fn searches(cx: &Context<'_>, who: As<'_>, path: &str) -> anyhow::Result<()> {
+    for (query, found) in [("harbour", 3), ("+lantern+", 2), ("nothing+like+it", 0), ("+", 40)] {
+        let home = cx.client.get(who, &format!("{path}?query={query}"))?.expect(200)?;
+        ensure!(books(home.json()?) == found, "{query}: {}", home.json()?);
     }
     Ok(())
 }

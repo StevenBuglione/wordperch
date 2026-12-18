@@ -7,6 +7,8 @@
 
 mod live;
 
+pub(super) use live::writers_of as live_writers;
+
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
