@@ -192,7 +192,14 @@ fn import_oddities(cx: &Context<'_>) -> anyhow::Result<()> {
         ),
     ];
     for (zip, status) in zips {
-        post(cx, cx.reader(), "application/zip", &zip, &[])?.expect(status)?;
+        if status == 500 {
+            // Kotlin's uncaught exception: a 500 the contract doesn't declare, compared but not judged by it.
+            cx.client
+                .thrown(Method::POST, cx.reader(), IMPORT, Payload::Raw("application/zip", &zip))?
+                .expect(status)?;
+        } else {
+            post(cx, cx.reader(), "application/zip", &zip, &[])?.expect(status)?;
+        }
     }
     Ok(())
 }
