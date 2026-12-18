@@ -65,9 +65,8 @@ mod voice;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
 
-use anyhow::{Context as _, bail, ensure};
+use anyhow::{Context as _, ensure};
 use reqwest::Method;
 use serde_json::{Value, json};
 
@@ -447,18 +446,12 @@ fn account(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 fn catalog(cx: &Context<'_>) -> anyhow::Result<()> {
-    // The first list after start-up may still be indexing; it says so with `counts: null`.
-    let deadline = Instant::now() + Duration::from_secs(30);
-    let shelf = loop {
-        let shelf = cx.client.get(cx.reader(), "/api/v2/books")?.expect(200)?;
-        if !shelf.json()?["counts"].is_null() {
-            break shelf;
-        }
-        if Instant::now() > deadline {
-            bail!("the catalog didn't finish indexing");
-        }
-        std::thread::sleep(Duration::from_millis(250));
-    };
+    // The first list after start-up may still be indexing; it says so with `counts: null`. How many lists that
+    // takes differs between servers, even two Rust ones, so only the list after indexing is compared.
+    cx.client.wait_for(cx.reader(), "/api/v2/books", 30, |reply| {
+        reply.status == 200 && reply.json().is_ok_and(|shelf| !shelf["counts"].is_null())
+    })?;
+    let shelf = cx.client.get(cx.reader(), "/api/v2/books")?.expect(200)?;
     ensure!(
         shelf.json()?["books"].as_array().is_some_and(|b| !b.is_empty()),
         "the shelf is empty"
