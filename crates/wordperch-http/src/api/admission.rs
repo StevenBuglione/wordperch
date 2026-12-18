@@ -24,29 +24,30 @@ const READER_COOKIE_SECONDS: i64 = 400 * 24 * 60 * 60;
 
 /// What a Kavita sign-in needs before Rust takes the request: the library's client and the installation key.
 pub(super) struct Ready {
-    /// `None` when Kotlin serves no library.
+    /// `None` when no library is served.
     upstream: Option<(Kavita, Arc<Aead>)>,
     allow_new: bool,
     /// Whether password sign-in is on (`IdentitySetup.passwordSignIn`).
     password: bool,
 }
 
-/// Whether Rust can answer this sign-in, decided before the rate limit counts it. `None` gives it to Kotlin: Kotlin
-/// can't be asked about its library, or the key or CA bundle won't load.
-pub(super) async fn prepare(api: &Arc<Api>) -> Option<Ready> {
-    let served = api.library_served().await?;
+/// What this sign-in finds, decided before the rate limit counts it. Without a served library, or when the store
+/// can't be read, there is nothing to sign in to (503 `reader_unavailable`).
+pub(super) async fn prepare(api: &Arc<Api>) -> Ready {
     let allow_new = api.config.admit_readers;
-    if !served {
-        return Some(Ready {
-            upstream: None,
-            allow_new,
-            password: true,
-        });
+    let unserved = Ready {
+        upstream: None,
+        allow_new,
+        password: true,
+    };
+    if !api.serves_library().await {
+        return unserved;
     }
-    let aead = api.aead()?;
+    // A served library has its key and client (`served.rs`).
+    let Some(aead) = api.aead() else { return unserved };
     let environment = api.config.identity.clone();
     let key = aead.clone();
-    let (base, password) = api
+    let found = api
         .db(move |store| {
             store.read(|db| -> wordperch_accounts::Result<_> {
                 let base: Option<String> = rusqlite::OptionalExtension::optional(db.query_row(
@@ -58,14 +59,18 @@ pub(super) async fn prepare(api: &Arc<Api>) -> Option<Ready> {
                 Ok((base, password))
             })
         })
-        .await
-        .ok()?;
-    let kavita = api.kavita(&base?)?;
-    Some(Ready {
+        .await;
+    let Ok((Some(base), password)) = found else {
+        return unserved;
+    };
+    let Some(kavita) = api.kavita(&base) else {
+        return unserved;
+    };
+    Ready {
         upstream: Some((kavita, aead)),
         allow_new,
         password,
-    })
+    }
 }
 
 /// `SignInRequest`, read strictly; anything that doesn't parse counts as no request at all, as in Kotlin.
@@ -249,10 +254,7 @@ pub(super) async fn invite(api: &Arc<Api>, request: Request) -> Result<Response,
     if !api.trusted(request.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok())) {
         return Ok(error(StatusCode::FORBIDDEN, "untrusted_origin"));
     }
-    let Some(served) = api.library_served().await else {
-        return Err(request);
-    };
-    if !served {
+    if !api.serves_library().await {
         return Ok(error(StatusCode::SERVICE_UNAVAILABLE, "reader_unavailable"));
     }
     let owner_token = cookie(request.headers(), "wordperch-owner").map(str::to_owned);

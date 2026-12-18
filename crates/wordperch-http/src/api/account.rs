@@ -250,10 +250,8 @@ pub(super) fn finish(call: Call, private: Private, result: Result<Response, Stop
 /// needs a well-formed display cookie (401). A reader's is `readerToken()`: the script key the request carries (none
 /// for the owner's key), else the reader cookie, which may hold a reader's key too (`catalog::reader` reads both).
 pub(super) async fn token(api: &Api, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
-    match api.library_served().await {
-        None => return Err(Stop::Forward),
-        Some(false) => return Err(Stop::Fail(Error::Failure("reader_unavailable"))),
-        Some(true) => {}
+    if !api.serves_library().await {
+        return Err(Stop::Fail(Error::Failure("reader_unavailable")));
     }
     let headers = &parts.headers;
     if display {
@@ -788,10 +786,10 @@ pub(super) async fn owner_session(api: &Arc<Api>, parts: &Parts) -> Result<(), S
 
 /// Kotlin's `active()` for the owner's routes.
 pub(super) async fn library(api: &Api) -> Result<(), Stop> {
-    match api.library_served().await {
-        None => Err(Stop::Forward),
-        Some(false) => Err(Stop::Fail(Error::Failure("reader_unavailable"))),
-        Some(true) => Ok(()),
+    if api.serves_library().await {
+        Ok(())
+    } else {
+        Err(Stop::Fail(Error::Failure("reader_unavailable")))
     }
 }
 

@@ -250,7 +250,7 @@ pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Result<Respons
     };
     let reader_token = match principal.clone() {
         Some(reader) => {
-            if api.library_served().await != Some(true) {
+            if !api.serves_library().await {
                 return Ok(finish(api, "reader_unavailable", &cookies));
             }
             let session = api

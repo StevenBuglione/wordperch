@@ -692,7 +692,7 @@ pub(in crate::api) fn start(api: &Arc<Api>) {
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(Duration::from_secs(1)).await;
-            if *api.upstream.ready_signal().borrow() && api.library_served().await == Some(true) {
+            if *api.upstream.ready_signal().borrow() && api.serves_library().await {
                 evict(&api, None).await;
                 return;
             }

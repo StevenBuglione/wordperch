@@ -156,7 +156,7 @@ async fn create(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     } else {
         Vec::new()
     };
-    let aead = api.aead().ok_or(Stop::Forward)?;
+    let aead = api.aead().ok_or_else(super::served::unavailable)?;
     let options = api.config.automation.clone();
     let created = api
         .db(move |store| {
@@ -330,10 +330,7 @@ pub(super) fn spawn(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {
         loop {
-            if *api.upstream.ready_signal().borrow()
-                && api.library_served().await == Some(true)
-                && round(&api).await.is_err()
-            {
+            if *api.upstream.ready_signal().borrow() && api.serves_library().await && round(&api).await.is_err() {
                 tracing::warn!("automation delivery round failed");
             }
             tokio::time::sleep(Duration::from_secs(2)).await;

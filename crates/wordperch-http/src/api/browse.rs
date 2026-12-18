@@ -293,7 +293,7 @@ fn key_json(key: &Key) -> Value {
 
 /// `encodeShelfCursor`.
 fn encode(api: &Api, reader: &Reader, scope: &str, cursor: &Cursor) -> Result<String, Stop> {
-    let aead = api.aead().ok_or(Stop::Forward)?;
+    let aead = api.aead().ok_or_else(super::served::unavailable)?;
     let mut body = serde_json::Map::new();
     body.insert("p".into(), json!(cursor.page));
     body.insert("t".into(), json!(cursor.total));
@@ -317,7 +317,7 @@ fn decode(api: &Api, reader: &Reader, scope: &str, value: &str) -> Result<Cursor
     if !shaped {
         return Err(invalid());
     }
-    let aead = api.aead().ok_or(Stop::Forward)?;
+    let aead = api.aead().ok_or_else(super::served::unavailable)?;
     let sealed = url_decoder().decode(value).map_err(|_| invalid())?;
     let plain = aead.decrypt(&sealed, &context(reader, scope)).map_err(|_| invalid())?;
     let text = String::from_utf8_lossy(&plain);

@@ -92,7 +92,7 @@ pub(super) async fn install(api: &Arc<Api>, plugins: &Plugins, call: &mut Call, 
 /// owner's), else 401 `sign_in_required`.
 async fn signed_in_reader(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
-    let served = api.library_served().await.ok_or(Stop::Forward)?;
+    let served = api.serves_library().await;
     let Some(token) = token.filter(|_| served) else {
         return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
     };

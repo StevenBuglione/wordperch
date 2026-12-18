@@ -36,7 +36,7 @@ fn invalid() -> Stop {
 
 /// `encodeCursor` behind its `live.`: the next page's number and when the cursor ends, sealed to the reader.
 fn encode(api: &Api, reader: &Reader, scope: &str, page: i64) -> Result<String, Stop> {
-    let aead = api.aead().ok_or(Stop::Forward)?;
+    let aead = api.aead().ok_or_else(crate::api::served::unavailable)?;
     let plain = format!("{page}:{}", now() + CURSOR_SECONDS);
     let sealed = aead
         .encrypt(plain.as_bytes(), &context(reader, scope))
@@ -56,7 +56,7 @@ fn decode(api: &Api, reader: &Reader, scope: &str, value: &str) -> Result<i64, S
     if !shaped {
         return Err(invalid());
     }
-    let aead = api.aead().ok_or(Stop::Forward)?;
+    let aead = api.aead().ok_or_else(crate::api::served::unavailable)?;
     let sealed = super::url_decoder().decode(value).map_err(|_| invalid())?;
     let plain = aead.decrypt(&sealed, &context(reader, scope)).map_err(|_| invalid())?;
     let text = String::from_utf8_lossy(&plain);

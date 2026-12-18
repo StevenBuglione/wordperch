@@ -17,9 +17,17 @@
 
 use std::sync::atomic::Ordering;
 
+use wordperch_accounts::Error;
 use wordperch_library::source;
 
 use super::Api;
+use super::account::Stop;
+
+/// Kotlin's reply when a route needs the library and none is served: 503 `reader_unavailable`. A served library has
+/// the installation key and its Kavita client, so a route that finds either missing answers this.
+pub(super) fn unavailable() -> Stop {
+    Stop::Fail(Error::Failure("reader_unavailable"))
+}
 
 impl Api {
     /// Whether this server serves the library readers sign in to (Kotlin `setup.active != null`), by the rule above.

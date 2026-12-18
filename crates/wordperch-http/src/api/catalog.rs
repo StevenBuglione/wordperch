@@ -252,7 +252,7 @@ pub(super) async fn with_upstream_and<T, F>(
 where
     F: std::future::Future<Output = T>,
 {
-    let aead = api.aead().ok_or(Stop::Forward)?;
+    let aead = api.aead().ok_or_else(super::served::unavailable)?;
     let c = reader.connection.clone();
     let base: Option<String> = api
         .db(move |store| {
@@ -263,7 +263,9 @@ where
             })
         })
         .await?;
-    let kavita = base.and_then(|b| api.kavita(&b)).ok_or(Stop::Forward)?;
+    let kavita = base
+        .and_then(|b| api.kavita(&b))
+        .ok_or_else(super::served::unavailable)?;
     let (c, l) = (reader.connection.clone(), reader.linked.clone());
     let key = api
         .db(move |store| Ok(upstream::key(store, &aead, &l, &c, now())))

@@ -433,8 +433,8 @@ impl Api {
         Some(client)
     }
 
-    /// Starts the background work that comes with the routes: the identity-provider round and the active library's
-    /// catalogue syncs (Kotlin's are off).
+    /// Starts the background work that comes with the routes: the identity-provider round, the job queue with its
+    /// runners (catalogue syncs, pages, backups; Kotlin's queue is off), and the other rounds.
     pub(crate) fn start(self: &Arc<Self>) {
         oidc::spawn_rounds(self);
         catalog_sync::spawn(self);
@@ -511,10 +511,7 @@ impl Api {
             };
         }
         let ready = if matches!(route, Route::KavitaSignIn) {
-            match admission::prepare(self).await {
-                Some(ready) => Some(ready),
-                None => return Err(request),
-            }
+            Some(admission::prepare(self).await)
         } else {
             None
         };

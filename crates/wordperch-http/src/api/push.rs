@@ -62,7 +62,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
 
 /// The server's VAPID key, made in one transaction the first time it's needed.
 async fn vapid_key(api: &Arc<Api>) -> Result<VapidKey, Stop> {
-    let aead = api.aead().ok_or(Stop::Forward)?;
+    let aead = api.aead().ok_or_else(super::served::unavailable)?;
     Ok(api
         .db(move |store| store.write(|tx| vapid::get_or_create(tx, &aead)))
         .await?)
@@ -178,7 +178,7 @@ pub(super) fn spawn(api: &Arc<Api>) {
     let api = api.clone();
     tokio::spawn(async move {
         loop {
-            if !*api.upstream.ready_signal().borrow() || api.library_served().await != Some(true) {
+            if !*api.upstream.ready_signal().borrow() || !api.serves_library().await {
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 continue;
             }

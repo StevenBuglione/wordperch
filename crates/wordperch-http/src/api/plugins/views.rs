@@ -133,7 +133,7 @@ async fn view_book(
     }
     let failure = |code| Stop::Fail(Error::Failure(code));
     let id = book.ok_or_else(|| failure("book_not_found"))?;
-    if !api.library_served().await.ok_or(Stop::Forward)? {
+    if !api.serves_library().await {
         return Err(failure("reader_unavailable"));
     }
     let Who::Reader { reader, .. } = who else {

@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use wordperch_accounts::Error;
 use wordperch_domain::kotlin;
-use wordperch_library::{members, works};
+use wordperch_library::{members, source, works};
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, owner, trusted, untrusted};
@@ -150,14 +150,9 @@ async fn reverse(api: &Arc<Api>, parts: &Parts, a: String, b: String) -> Result<
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
-/// Whether Kotlin serves the first library, or the request goes to Kotlin when it couldn't be asked.
-async fn served(api: &Api) -> Result<bool, Stop> {
-    api.library_served().await.ok_or(Stop::Forward)
-}
-
 async fn libraries(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
-    let served = served(api).await?;
+    let served = api.serves_library().await;
     let list = api
         .db(move |store| store.read(|db| Ok(members::libraries(db, served)?)))
         .await?;
@@ -225,17 +220,17 @@ async fn remove_library(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Res
 }
 
 /// Kotlin's `changeMembers`: the change in one transaction, then the installation key (503 after the change is kept
-/// when it won't load, and nothing is rebuilt), then Kotlin rebuilds the libraries it serves, then the list.
+/// when it won't load, and nothing is rebuilt), then the libraries are opened again (`reload`), then the list.
 ///
-/// A library Kotlin doesn't serve yet is left to Kotlin, whose rebuild would also start serving it.
+/// While no library is served, `reload` opens the first one, if there is one: its address must parse and, for HTTPS,
+/// the CA bundle load, or the change is kept and refused with `invalid_kavita_origin` or `invalid_kavita_ca`. The
+/// library is served from then on, by the rule in `served.rs`.
 async fn change_members(
     api: &Arc<Api>,
     change: impl FnOnce(&rusqlite::Transaction<'_>, i64) -> wordperch_accounts::Result<()> + Send + 'static,
 ) -> Result<Response, Stop> {
-    if !served(api).await? {
-        return Err(Stop::Forward);
-    }
     let _setup = api.library_setup.lock().await;
+    let served = api.serves_library().await;
     let key: Option<PathBuf> = api.config.key_file.clone();
     api.db(move |store| {
         store.write(|tx| change(tx, wordperch_accounts::now()))?;
@@ -247,9 +242,16 @@ async fn change_members(
         }
     })
     .await?;
+    if !served && let Some(first) = api.db(|store| store.read(|db| Ok(source::active(db)?))).await? {
+        let refused = |code| Stop::Fail(Error::Failure(code));
+        let base = source::origin(&first.origin, api.config.identity.allow_http)
+            .ok_or_else(|| refused("invalid_kavita_origin"))?;
+        api.kavita(&base).ok_or_else(|| refused("invalid_kavita_ca"))?;
+    }
     api.upstream.invalidate(&json!({ "scopes": ["library"] })).await;
+    let served = api.serves_library().await;
     let list = api
-        .db(|store| store.read(|db| Ok(members::libraries(db, true)?)))
+        .db(move |store| store.read(|db| Ok(members::libraries(db, served)?)))
         .await?;
     Ok(ok(&list))
 }
