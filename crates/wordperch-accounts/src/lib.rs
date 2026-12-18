@@ -17,6 +17,7 @@ pub mod keys;
 pub mod oidc;
 pub mod oidc_sign_in;
 pub mod owner;
+pub mod owner_readers;
 pub mod permissions;
 pub mod provider_sessions;
 pub mod reader;

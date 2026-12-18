@@ -46,6 +46,7 @@ pub mod prepare;
 mod principals;
 mod push;
 mod reader_data;
+mod readers;
 mod reading;
 mod recovery;
 mod script_keys;
@@ -277,6 +278,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(owner::scenarios());
     all.extend(library::scenarios());
     all.extend(oidc::scenarios());
+    all.extend(readers::scenarios());
     // Before `prepare`: the pages jobs it leaves end in whichever second each server draws them, so they would list
     // in another order on each.
     all.extend(jobs::scenarios());

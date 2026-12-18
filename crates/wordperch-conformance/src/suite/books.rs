@@ -501,12 +501,16 @@ fn feedback(cx: &Context<'_>) -> anyhow::Result<()> {
             refused(&blank, 404, "book_not_found")?;
         }
         let about = |book: &str| json!({"kind": "book", "body": " The cover is upside down ", "bookId": book});
+        // Each report in a second of its own: Admin lists them newest first by the second alone, so two in one second
+        // on one server and across two on the other would list in another order.
+        super::jobs::next_second();
         let missing = send(cx, Method::POST, who, &path, &about(MISSING))?;
         if base == TV {
             missing.expect(201)?;
         } else {
             refused(&missing, 404, "book_not_found")?;
         }
+        super::jobs::next_second();
         send(cx, Method::POST, who, &path, &about(cx.book))?.expect(201)?;
     }
     Ok(())

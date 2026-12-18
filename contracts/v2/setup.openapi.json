@@ -6602,6 +6602,8 @@
           "400": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"}
         }
       },
@@ -6632,9 +6634,12 @@
             "description": "The reader's permissions page",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ReaderPermissionsPage"}}}
           },
+          "400": {"$ref": "#/components/responses/Error"},
           "403": {"$ref": "#/components/responses/Error"},
           "404": {"$ref": "#/components/responses/Error"},
           "409": {"$ref": "#/components/responses/Error"},
+          "413": {"$ref": "#/components/responses/Error"},
+          "415": {"$ref": "#/components/responses/Error"},
           "422": {"$ref": "#/components/responses/Error"}
         }
       }

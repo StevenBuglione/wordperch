@@ -50,6 +50,7 @@ pub use plugins::install_stopped as install_plugin;
 mod prepare;
 mod push;
 mod reader_data;
+mod readers;
 mod reading;
 mod reading_apps;
 mod running;
@@ -245,6 +246,8 @@ pub struct Api {
     queue: jobs::Queue,
     /// Home's catalogue version and what it built from the catalogue (M10 S5a).
     home: home::State,
+    /// When the routes were made: Admin's uptime counts from here.
+    started: std::time::Instant,
 }
 
 /// Which of Rust's routes a request names, with its path parameter.
@@ -283,6 +286,8 @@ enum Route {
     AdminSignInRemove,
     AdminPasswordSignIn,
     AdminGroups,
+    SignInMethods,
+    Readers(readers::Route),
     Account(account::Route),
     Catalog(catalog::Route),
     Annotation(annotations::Route),
@@ -420,6 +425,7 @@ impl Api {
             plugins: plugins::Held::default(),
             queue: jobs::Queue::default(),
             home: home::State::default(),
+            started: std::time::Instant::now(),
         }
     }
 
@@ -510,6 +516,7 @@ impl Api {
     }
 
     /// Answers `request` if it names a route Rust has taken over, or gives it back for Kotlin.
+    #[allow(clippy::too_many_lines, reason = "the route table: one arm per route")]
     pub(crate) async fn serve(self: &Arc<Self>, request: Request) -> Result<Response, Request> {
         let Some(route) = self.route(request.method(), request.uri().path()) else {
             return Err(request);
@@ -575,6 +582,8 @@ impl Api {
             Route::AdminSignInRemove => sign_in::remove(self, request).await,
             Route::AdminPasswordSignIn => sign_in::password(self, request).await,
             Route::AdminGroups => sign_in::groups(self, request).await,
+            Route::SignInMethods => sign_in::methods(self, request).await,
+            Route::Readers(route) => readers::serve(self, request, route).await,
             Route::Account(route) => account::serve(self, request, route).await,
             Route::Catalog(route) => catalog::serve(self, request, route).await,
             Route::Annotation(route) => annotations::serve(self, request, route).await,
@@ -618,6 +627,7 @@ impl Api {
         plugins::route(method, local, self.config.local_model).map(Route::Plugins)
     }
 
+    #[allow(clippy::too_many_lines, reason = "the route table: one arm per route")]
     fn route(&self, method: &Method, path: &str) -> Option<Route> {
         let local = path.strip_prefix(self.base.as_str())?;
         if local.starts_with("/opds") {
@@ -656,6 +666,7 @@ impl Api {
             (&Method::DELETE, "admin/sign-in") => Route::AdminSignInRemove,
             (&Method::PUT, "admin/sign-in/password") => Route::AdminPasswordSignIn,
             (&Method::PUT, "admin/sign-in/groups") => Route::AdminGroups,
+            (&Method::GET, "auth/methods") => Route::SignInMethods,
             (&Method::DELETE, key) if key.starts_with("admin/keys/") => {
                 Route::AdminKeyRevoke(segment(key.strip_prefix("admin/keys/")?)?)
             }
@@ -684,6 +695,9 @@ impl Api {
             (method, local) if local.starts_with("me/push/") => Route::Push(push::route(method, local)?),
             (method, local) if local.starts_with("me/automations") => {
                 Route::Automations(automations::route(method, local, self.config.runs_plugins())?)
+            }
+            (method, local) if readers::route(method, local).is_some() => {
+                Route::Readers(readers::route(method, local)?)
             }
             (method, local) if local.starts_with("admin/jobs") || local == "jobs" || local == "display/jobs" => {
                 Route::Jobs(jobs::route(method, local)?)

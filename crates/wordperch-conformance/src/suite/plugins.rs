@@ -359,6 +359,7 @@ fn lifecycle(cx: &Context<'_>) -> anyhow::Result<()> {
         uploaded.json()?
     );
     refused(&cx.client.get(cx.reader(), &hello)?, 404, "plugin_endpoint_not_found")?;
+    super::readers::counts_waiting_plugin(cx)?;
     let approve = format!("{ADMIN}/{GREETER}/approve");
     let wrong = cx.client.post(
         As::Cookie(&owner),

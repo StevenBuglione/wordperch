@@ -24,6 +24,8 @@
 //!   (`suite::plugins::PLUGIN`), and so are an upload's two by-design refusals: the 415 code (`expected_plugin_jar`,
 //!   `expected_plugin_package`) and an `invalid_plugin` reason, which comes from each package format's reader.
 //!   Everything else, statuses, codes, texts and rows included, is compared.
+//! - Admin's overview ([`measured`]): each process's own `uptimeSeconds` and the machine's load in `health`, compared by
+//!   presence only. Its counts, version and library address are compared.
 //! - a backup that may still wait or already run ([`open_backup`]): the list an owner's request replies with is read
 //!   while the runner wakes, in either process. Only a `queued` or `running` backup's state, progress, estimate and
 //!   actions are masked, and only in the backup scenarios (`suite::jobs::BACKUP`); once it ends, all is compared.
@@ -255,9 +257,15 @@ pub fn normalize(value: &Value, key: Option<&str>, ids: &mut Ids) -> Value {
             let mut out = Map::new();
             // MCP's `initialize` names the server's own version (#268): each server has one of its own.
             let server_info = key == Some("serverInfo");
+            // Admin's overview names each process's own uptime and the machine's load at that moment.
+            let overview = map.contains_key("uptimeSeconds") && map.contains_key("health");
             for (k, v) in map {
                 if server_info && k == "version" {
                     out.insert(k.clone(), Value::String("<version>".into()));
+                    continue;
+                }
+                if overview && (k == "uptimeSeconds" || k == "health") {
+                    out.insert(k.clone(), measured(v));
                     continue;
                 }
                 let numeric = v.is_number()
@@ -273,6 +281,14 @@ pub fn normalize(value: &Value, key: Option<&str>, ids: &mut Ids) -> Value {
             Value::Object(out)
         }
         other => other.clone(),
+    }
+}
+
+/// A measure of the running machine: a number, or each value of an object, compared by presence only.
+fn measured(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => Value::Object(map.keys().map(|k| (k.clone(), measured(&Value::Null))).collect()),
+        _ => Value::String("<measure>".into()),
     }
 }
 
@@ -960,6 +976,18 @@ mod tests {
         // Text that only looks like JSON stays text.
         let plain = json!({"text": "[not json"});
         assert_eq!(normalize(&plain, None, &mut ids())["text"], "[not json");
+    }
+
+    #[test]
+    fn the_overviews_uptime_and_load_are_masked() {
+        let overview = json!({"version": "0.1.0", "uptimeSeconds": 12, "readers": 2,
+            "health": {"cpuPercent": null, "memoryPercent": 41, "diskTotalBytes": 9}});
+        assert_eq!(
+            norm(&overview),
+            json!({"version": "0.1.0", "uptimeSeconds": "<measure>", "readers": 2,
+                "health": {"cpuPercent": "<measure>", "memoryPercent": "<measure>", "diskTotalBytes": "<measure>"}})
+        );
+        assert_eq!(norm(&json!({"health": 3})), json!({"health": 3}), "only the overview's");
     }
 
     #[test]

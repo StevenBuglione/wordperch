@@ -194,7 +194,7 @@ fn readers(cx: &Context<'_>) -> anyhow::Result<()> {
 }
 
 /// Sleeps into the next second, so what ends next ends after everything before, on both servers.
-fn next_second() {
+pub(super) fn next_second() {
     let into = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()

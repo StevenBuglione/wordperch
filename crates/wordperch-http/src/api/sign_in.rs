@@ -1,8 +1,9 @@
-//! How readers sign in, and the owner's sign-in settings (Kotlin `auth/SignInRoutes.kt`): `GET /api/v2/me/sign-in`,
-//! `DELETE /api/v2/me/sign-in/oidc` and `/api/v2/admin/sign-in` with its password and groups.
+//! How readers sign in, and the owner's sign-in settings (Kotlin `auth/SignInRoutes.kt`): `GET /api/v2/auth/methods`,
+//! `GET /api/v2/me/sign-in`, `DELETE /api/v2/me/sign-in/oidc` and `/api/v2/admin/sign-in` with its password and
+//! groups.
 //!
 //! Every change to the settings is followed by the `identity` invalidation, so Kotlin's cached provider (which its
-//! Kavita sign-in, `GET /api/v2/auth/methods` and keyed requests still read) never acts on the old settings.
+//! Kavita sign-in and the requests Rust hands it still read) never acts on the old settings.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -17,7 +18,7 @@ use wordperch_accounts::{Error, oidc_sign_in, owner, reader};
 use wordperch_crypto::{Aead, aad};
 
 use super::Api;
-use super::support::{body, cookie, error, failure, private, private_json, text};
+use super::support::{body, cookie, error, failure, failure_after_private, private, private_json, text};
 
 pub(super) const OWNER_COOKIE: &str = "wordperch-owner";
 pub(super) const READER_COOKIE: &str = "wordperch-reader";
@@ -171,6 +172,28 @@ async fn signed_in_reader(api: &Arc<Api>, headers: &HeaderMap) -> Result<Result<
         Ok(None) => Err(failure(&Error::Failure("sign_in_required"))),
         Err(e) => Err(failure(&e)),
     })
+}
+
+/// `GET /api/v2/auth/methods`: the ways the sign-in screen offers, private before they are read.
+pub(super) async fn methods(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
+    let Ok(key) = api.installation_key().await else {
+        return Err(request);
+    };
+    let reader = api.clone();
+    let answer = api
+        .db(move |store| {
+            store.read(|db| {
+                let env = &reader.config.identity;
+                let kavita = identity::password_sign_in(db, env, key.as_deref())?;
+                let provider = identity::provider(db, env, key.as_deref())?;
+                Ok(json!({ "kavita": kavita, "oidc": provider.map(|p| json!({ "name": p.name })) }))
+            })
+        })
+        .await;
+    Ok(answer.map_or_else(
+        |e| failure_after_private(&e),
+        |body| private_json(StatusCode::OK, &body),
+    ))
 }
 
 /// `GET /api/v2/me/sign-in`: how the signed-in reader can sign in.
