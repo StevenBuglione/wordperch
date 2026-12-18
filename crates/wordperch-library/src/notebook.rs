@@ -240,7 +240,17 @@ fn metadata_title(fields: &str) -> Option<String> {
     }
 }
 
-fn study_notes(db: &Connection, principal: &str, limit: i64, before: i64, after: &str) -> rusqlite::Result<Vec<Entry>> {
+/// A study or vault note's body: whole in the Notebook, the first 360 UTF-16 units on Home.
+fn body(text: String, full: bool) -> String {
+    if full {
+        text
+    } else {
+        kotlin::take(&text, 360).into_owned()
+    }
+}
+
+fn study_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: bool) -> rusqlite::Result<Vec<Entry>> {
+    let (limit, before, after) = page;
     db.prepare(
         "SELECT n.id, n.href, n.content, n.created_at, COALESCE(m.fields, '')
          FROM saved_study_note n LEFT JOIN edition_metadata m ON m.edition_id = n.edition_id
@@ -258,14 +268,15 @@ fn study_notes(db: &Connection, principal: &str, limit: i64, before: i64, after:
             title(first, "Study note"),
             book.unwrap_or_else(|| "Saved study note".into()),
             r.get(1)?,
-            body,
+            self::body(body, full),
             r.get(3)?,
         ))
     })?
     .collect()
 }
 
-fn vault_notes(db: &Connection, principal: &str, limit: i64, before: i64, after: &str) -> rusqlite::Result<Vec<Entry>> {
+fn vault_notes(db: &Connection, principal: &str, page: (i64, i64, &str), full: bool) -> rusqlite::Result<Vec<Entry>> {
+    let (limit, before, after) = page;
     db.prepare(
         "SELECT id, vault_path, content_markdown, created_at FROM legacy_markdown_note
          WHERE principal_id = ? AND status = 'imported' AND (created_at < ? OR (created_at = ? AND id > ?))
@@ -289,7 +300,7 @@ fn vault_notes(db: &Connection, principal: &str, limit: i64, before: i64, after:
             title(&heading, "Note"),
             "Vault note".into(),
             path,
-            markdown,
+            body(markdown, full),
             r.get(3)?,
         ))
     })?
@@ -334,8 +345,20 @@ fn reviews(
 /// Up to `limit` notebook entries changed before `before` (or at it, with an ID after `after`), newest first, ties
 /// by ID; each of the reader's flashcards with its review.
 pub fn entries(db: &Connection, principal: &str, limit: i64, before: i64, after: &str, now: i64) -> Result<Vec<Entry>> {
-    let mut out = study_notes(db, principal, limit, before, after)?;
-    out.extend(vault_notes(db, principal, limit, before, after)?);
+    collect(db, principal, (limit, before, after), Some(now))
+}
+
+/// The newest notebook entries as Home lists them (`loadDisplayNotes` without `full`): study and vault notes cut to
+/// 360 characters, and no reviews.
+pub fn brief(db: &Connection, principal: &str, limit: i64) -> Result<Vec<Entry>> {
+    collect(db, principal, (limit, i64::MAX, ""), None)
+}
+
+/// `loadDisplayNotes`; `full` (with the time reviews are due against) for the Notebook.
+fn collect(db: &Connection, principal: &str, page: (i64, i64, &str), full: Option<i64>) -> Result<Vec<Entry>> {
+    let (limit, before, after) = page;
+    let mut out = study_notes(db, principal, page, full.is_some())?;
+    out.extend(vault_notes(db, principal, page, full.is_some())?);
     let own = recent(db, principal, limit, before, after)?;
     let mut titles: HashMap<String, Option<String>> = HashMap::new();
     for n in &own {
@@ -351,7 +374,10 @@ pub fn entries(db: &Connection, principal: &str, limit: i64, before: i64, after:
             titles.insert(n.book_id.clone(), title);
         }
     }
-    let mut reviews = reviews(db, principal, &own, now)?;
+    let mut reviews = match full {
+        Some(now) => reviews(db, principal, &own, now)?,
+        None => HashMap::new(),
+    };
     for n in own {
         let title = titles
             .get(&n.book_id)

@@ -14,6 +14,7 @@ pub mod copies;
 pub mod events;
 pub mod fonts;
 pub mod highlights;
+pub mod home;
 pub mod inbox;
 pub mod loans;
 pub mod matching;
