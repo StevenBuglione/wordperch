@@ -80,7 +80,7 @@ class AiSignInRoutesTest {
         }
     }
 
-    private fun serve(check: suspend Scope.() -> Unit) = testApplication {
+    private fun serve(off: Set<wordperch.server.frontdoor.KotlinRunner> = emptySet(), check: suspend Scope.() -> Unit) = testApplication {
         val root = directory.newFolder().toPath()
         IntelligenceFixture(root).use { f ->
             val setup = LibrarySetup(f.store, root.resolve("fixture.tink"), root.resolve("assets"), true, false, 100, null).also { it.load() }
@@ -88,7 +88,7 @@ class AiSignInRoutesTest {
             val signIns = AiSignIns(listOf(AiSignIns.Entry("claude", "Claude", "claude.ai", ReaderProviders(provider, Provider.CLAUDE))))
             // The stand-in is listed as Claude, which waits for the owner's switch (#155).
             wordperch.server.admin.ServerSettings.write(f.store, wordperch.server.admin.ServerSettingsChange(claudeReaders = true))
-            application { wordperch(f.store, WebConfig(setOf(origin), "", root), setup, aiSignIns = signIns) }
+            application { wordperch(f.store, WebConfig(setOf(origin), "", root), setup, aiSignIns = signIns, off = off) }
             Scope(client, f, provider).check()
         }
     }
@@ -148,6 +148,24 @@ class AiSignInRoutesTest {
         // No answer ever carried the provider's token.
         assertFalse(token in seen.toString(), seen.toString())
         assertEquals("good-code-123" in seen.toString(), false)
+    }
+
+    /**
+     * Once the front door runs Intelligence (`intelligence-runs`, #268) it holds every sign-in and QR handoff: one that
+     * still reaches this process is refused with the provider's `*_unavailable` (503), and the provider never hears of
+     * it. Listing the reader's accounts still works.
+     */
+    @Test fun withIntelligenceRunsOffNoSignInOrHandoffStartsHere() = serve(setOf(wordperch.server.frontdoor.KotlinRunner.INTELLIGENCE_RUNS)) {
+        for (refused in listOf(post("claude/sign-in", reader), post("claude/handoff", reader), post("claude/handoff", tv),
+            post("claude/handoff/redeem", reader, """{"reference":"x"}"""))) {
+            assertEquals(HttpStatusCode.ServiceUnavailable, refused.status)
+            assertEquals("claude_unavailable", json(refused)["code"]!!.jsonPrimitive.content)
+        }
+        // The usual refusals still come first.
+        assertEquals(HttpStatusCode.Forbidden, post("claude/sign-in", tv).status)
+        assertEquals(HttpStatusCode.NotFound, post("nobody/sign-in", reader).status)
+        assertTrue(provider.begun.isEmpty())
+        assertEquals("signed_out", state(reader))
     }
 
     @Test fun theTvOnlyShowsTheConnectionAndNeverStartsASignIn() = serve {

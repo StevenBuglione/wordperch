@@ -3,8 +3,8 @@
 //! sent a message; the chat's model menu and its favourites; the owner's background tasks. A paired TV has the
 //! reader's routes under `/api/v2/display`.
 //!
-//! Built dark: Rust takes these only with `WORDPERCH_RUST_INTELLIGENCE=on` (see [`super::Intelligence`]),
-//! and never while a local model is configured. The menu lists the reader's own AI accounts (slice 6's
+//! Rust takes these while it runs Intelligence (`WORDPERCH_RUST_INTELLIGENCE`, on by default since S9; see
+//! [`super::Intelligence`]), and never while a local model is configured. The menu lists the reader's own AI accounts (slice 6's
 //! [`super::ai_accounts`]) with OpenRouter's public list, and a message is answered with the account it names, each
 //! model call one task through the gate ([`super::ask`], [`super::running`]).
 
@@ -655,29 +655,37 @@ async fn admin_cancel_route(api: &Arc<Api>, parts: &Parts, id: String) -> Result
 }
 
 /// The task sweep's place (S9): before the Kotlin child starts, so no task either process runs is swept. `true` when
-/// it ran, or there was nothing to sweep; Kotlin's own sweep then stays off (`ai-sweep`).
-pub fn sweep_before_start(state: &std::path::Path) -> bool {
+/// it ran, or there was nothing to sweep. Kotlin never sweeps under `intelligence-runs`; when this can't run (an
+/// interrupted upgrade Kotlin must finish first, a failure), [`sweep_late`] runs when the task store is first made.
+pub(super) fn sweep_before_start(state: &std::path::Path) -> bool {
     let file = state.join(wordperch_store::DATABASE_FILE);
     if !file.exists() {
         return true;
     }
     if wordperch_store::upgrade_interrupted(state) {
+        tracing::warn!("the AI task sweep waits until the database is upgraded");
         return false;
     }
-    let swept = wordperch_store::Store::open(&file)
-        .map_err(Error::from)
-        .and_then(|store| {
-            store.write(|tx| {
-                wordperch_intelligence::tasks::store::sweep(tx, wordperch_intelligence::tasks::store::now_ms())
-            })
-        });
+    match wordperch_store::Store::open(&file) {
+        Ok(store) => sweep_late(&store),
+        Err(error) => {
+            tracing::warn!(%error, "the AI task sweep could not open the database");
+            false
+        }
+    }
+}
+
+/// Marks every task left queued or running failed (`server_restarted`); `false` if it failed.
+pub(super) fn sweep_late(store: &wordperch_store::Store) -> bool {
+    let swept = store
+        .write(|tx| wordperch_intelligence::tasks::store::sweep(tx, wordperch_intelligence::tasks::store::now_ms()));
     match swept {
         Ok(count) => {
             tracing::info!(count, "AI tasks left running by the last start were marked failed");
             true
         }
         Err(error) => {
-            tracing::warn!(%error, "the AI task sweep failed; Kotlin sweeps instead");
+            tracing::warn!(%error, "the AI task sweep failed");
             false
         }
     }

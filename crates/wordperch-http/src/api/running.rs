@@ -1,8 +1,8 @@
 //! What a model call about one book runs with (M8 slice 7b, part 2): the account routes readers may use now, the
 //! task store, and the reader's library as the gate checks it (Kotlin `runLocal`'s `withBook` and evidence).
 //!
-//! Built dark with the rest of Intelligence: these run only while Rust answers Intelligence's routes
-//! (`WORDPERCH_RUST_INTELLIGENCE=on`, no local model), and then this process is the one that runs models.
+//! These run only while Rust answers Intelligence's routes (`WORDPERCH_RUST_INTELLIGENCE`, on by default since S9,
+//! no local model), and then this process is the one that runs models: the Kotlin child has `intelligence-runs`.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -22,7 +22,7 @@ use super::book::with_book_titled;
 use super::catalog::Reader;
 
 /// Whether this process runs models where it answers (`intelligence-runs`): always, since Rust answers a model's
-/// routes only with Intelligence on. S9 switches Kotlin's runs off with it.
+/// routes only with Intelligence on, and the Kotlin child then has `intelligence-runs` (S9).
 pub(super) const RUNS: bool = true;
 
 /// The account routes readers may use now (`AccountRoutes.routes`): none unless a reader may have an account at all,

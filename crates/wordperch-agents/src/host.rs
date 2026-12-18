@@ -284,6 +284,18 @@ impl AgentHost {
     /// folders), the key and ledger in `state`, and `plans` for the images. Call inside a Tokio runtime: the update
     /// schedule and the proxies' health checks start here. A mistyped setting stops it here, as in Kotlin.
     pub async fn system(env: Env, state: &Path, plans: PlanSource) -> Result<Self, String> {
+        Self::open(env, state, plans, false).await
+    }
+
+    /// As [`AgentHost::system`], but first removes every container an earlier start left on the engine
+    /// ([`AgentRuntime::sweep`]), before any update or proxy starts. Only for the front door's start, before the Kotlin
+    /// child starts and only when that child runs no agents (`intelligence-runs`, S9). With no rootless engine it does
+    /// nothing; a sweep that fails is logged and the host starts anyway.
+    pub async fn system_swept(env: Env, state: &Path, plans: PlanSource) -> Result<Self, String> {
+        Self::open(env, state, plans, true).await
+    }
+
+    async fn open(env: Env, state: &Path, plans: PlanSource, sweep: bool) -> Result<Self, String> {
         let open_web = recipes::open_web(env("WORDPERCH_AGENT_OPEN_WEB").as_deref())?;
         let schedule = schedule(env("WORDPERCH_AGENT_UPDATES").as_deref())?;
         let places = discovery::standard(&*env);
@@ -303,6 +315,12 @@ impl AgentHost {
         }
         let key = volume_key(state).map_err(|e| e.message().to_owned())?;
         let runtime = AgentRuntime::new(status.clone(), &key).map_err(|e| e.0)?;
+        if sweep {
+            match runtime.sweep().await {
+                Ok(removed) => tracing::info!(removed, "containers left by the last start were removed"),
+                Err(error) => tracing::warn!(error = error.message(), "the container sweep failed"),
+            }
+        }
         // Only smoke-test volumes and the proxy are named with these keys; readers' volumes use the server's own.
         let images_runtime = AgentRuntime::new(status.clone(), &random_key()).map_err(|e| e.0)?;
         let egress_runtime = AgentRuntime::new(status, &random_key()).map_err(|e| e.0)?;

@@ -3,7 +3,8 @@
 //! provider), the QR handoff a TV shows and the same reader's phone redeems, and sign-out. A paired TV only sees
 //! whether each is connected and makes the QR code; it never starts a sign-in.
 //!
-//! Built dark: Rust takes these only with `WORDPERCH_RUST_INTELLIGENCE=on` and no local model. Sign-ins and
+//! Rust takes these while it runs Intelligence (`WORDPERCH_RUST_INTELLIGENCE`, on by default since S9, and no local
+//! model). Sign-ins and
 //! handoffs live in this process's memory (S24), as in Kotlin's: a restart ends them. No answer carries a token, a
 //! code or a key.
 

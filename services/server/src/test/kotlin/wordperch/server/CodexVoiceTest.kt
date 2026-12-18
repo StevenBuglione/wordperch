@@ -70,6 +70,7 @@ class CodexVoiceTest {
     }
 
     private fun scenario(declaration: ProviderDeclaration = CodexProvider.VOICE_DECLARATION,
+                         off: Set<wordperch.server.frontdoor.KotlinRunner> = emptySet(),
                          test: suspend ApplicationTestBuilder.(Bench) -> Unit) = testApplication {
         // A folder of its own, so one test can run several scenarios.
         val root = directory.newFolder().toPath()
@@ -79,7 +80,7 @@ class CodexVoiceTest {
                 val setup = LibrarySetup(f.store, root.resolve("fixture/fixture.tink"), root.resolve("assets"), true, false, 30, null)
                 setup.accounts = AccountRoutes(listOf(bench.route), voice = bench.voice)
                 setup.load()
-                application { wordperch(f.store, WebConfig(setOf(origin, app), "/app", root), setup, codexVoice = bench.voice) }
+                application { wordperch(f.store, WebConfig(setOf(origin, app), "/app", root), setup, codexVoice = bench.voice, off = off) }
                 try { withTimeout(60_000) { test(bench) } } finally { setup.active?.close() }
             }
         }
@@ -133,6 +134,31 @@ class CodexVoiceTest {
             assertEquals(0, bench.codex.voices.size, "App Server never started")
         }
     }
+
+    /**
+     * Once the front door runs Intelligence (`intelligence-runs`, #268), Talk never starts here: a session that still
+     * reaches this process (an API key, a lent book the front door relays) is denied `codex_voice_unavailable` before
+     * its passage is read, with no receipt, no task and no App Server.
+     */
+    @Test fun withIntelligenceRunsOffNoVoiceSessionStartsHere() =
+        scenario(off = setOf(wordperch.server.frontdoor.KotlinRunner.INTELLIGENCE_RUNS)) { bench ->
+            val f = bench.f
+            assertTrue(bench.switches(plan = true, voice = true))
+            bench.signIn("one")
+            talk(f.reader) {
+                val denied = json()
+                assertEquals("denied", denied.text("type"))
+                assertEquals("codex_voice_unavailable", denied.text("code"))
+                assertEquals(CodexVoice.NOT_HERE, denied.text("reason"))
+                assertEquals(CloseReason.Codes.VIOLATED_POLICY.code, closeReason.await()?.code)
+            }
+            assertEquals(0, bench.codex.voices.size, "App Server never started")
+            f.store.dataSource.connection.use { db ->
+                for (table in listOf("ai_task", "ai_operation")) db.createStatement().use { st ->
+                    st.executeQuery("SELECT count(*) FROM $table").use { r -> r.next(); assertEquals(0, r.getInt(1), table) }
+                }
+            }
+        }
 
     @Test fun theOperatorTalksAboutThePassageOnScreenAndOnlyItsStartAndEndAreKept() = scenario { bench ->
         val f = bench.f

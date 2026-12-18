@@ -82,6 +82,8 @@ internal class CodexVoice(
         const val OFF = "Talking with ChatGPT is off on this server. The owner can turn it on in Admin, AI and X-Ray."
         const val UNAVAILABLE = "Talking with ChatGPT isn't available on this server's version."
         const val SIGNED_OUT = "Connect ChatGPT in Settings, Your AI accounts, then try Talk again."
+        /** Why a voice that can't start now is refused. */
+        const val NOT_HERE = "ChatGPT's voice can't start on this server right now. Try again later."
         /** What the reader's history names a voice session. */
         const val MODEL = "ChatGPT voice"
         /** The longest one session lasts, and the longest it waits for the reader to speak or type. */
@@ -137,6 +139,8 @@ internal fun Route.voiceRoutes(ctx: ServerContext) {
         if (token == null || library == null || voice == null) return@webSocket deny("sign_in_required", CodexVoice.SIGNED_OUT)
         val reader = runCatching { library.readerId(token) }.getOrNull() ?: return@webSocket deny("sign_in_required", CodexVoice.SIGNED_OUT)
         voice.refusal(reader)?.let { (code, words) -> return@webSocket deny(code, words) }
+        // Once the front door runs Intelligence (#268), no voice session starts here: no receipt, task or App Server.
+        if (!ctx.runsIntelligence) return@webSocket deny("codex_voice_unavailable", CodexVoice.NOT_HERE)
         VoiceSocket(this, voice, ctx.store, reader).run { book, href, offset -> library.voicePassage(token, book, href, offset) }
     }
 }
@@ -179,7 +183,7 @@ private class VoiceSocket(
             val signedOut = refused.problem == ProviderProblem.SIGNED_OUT || refused.problem == ProviderProblem.ACCOUNT
             receipt.settle(if (signedOut) TaskReceipt.Outcome.REFUSED else TaskReceipt.Outcome.UNSENT)
             return socket.deny(if (signedOut) "signed_out" else "codex_voice_unavailable",
-                if (signedOut) CodexVoice.SIGNED_OUT else "ChatGPT's voice can't start on this server right now. Try again later.")
+                if (signedOut) CodexVoice.SIGNED_OUT else CodexVoice.NOT_HERE)
         }
         var ending: String? = null
         val stop = Job()

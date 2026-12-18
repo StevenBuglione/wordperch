@@ -537,7 +537,7 @@ internal fun Application.wordperch(
     // Claude for readers waits for the owner's own switch (#155); the other providers are on as the operator listed them.
     aiSignIns.allowed = { wordperch.server.admin.ServerSettings.aiAllowed(store, it) }
     val ctx = ServerContext(store, config, setup, provider, registry, plugins, push, pushSender, identity, agentRuntime, agentImages, aiSignIns,
-        automations, jobs, agentEgress, agentRuns, codexVoice)
+        automations, jobs, agentEgress, agentRuns, codexVoice, runsIntelligence = KotlinRunners.runsIntelligence(off))
     install(ContentNegotiation) { json() }
     // Only the operator's voice uses these (#170): small frames, and a dead connection ends its session.
     install(io.ktor.server.websocket.WebSockets) {
@@ -710,6 +710,11 @@ internal class ServerContext(
     val agentRuns: wordperch.server.providers.AgentRuns = wordperch.server.providers.AgentRuns(),
     /** For tests: the voice fixed for this server. Otherwise the setup's current routes decide. */
     private val fixedVoice: wordperch.server.providers.CodexVoice? = null,
+    /**
+     * Whether this process runs models and agents: not once the front door does (`intelligence-runs`, #268). Then no
+     * AI sign-in, QR handoff or voice session starts here.
+     */
+    val runsIntelligence: Boolean = true,
 ) {
     /** The AI providers readers sign in to with their own accounts (#101): none until the owner or operator turns one on. */
     val aiSignIns: wordperch.server.providers.AiSignIns

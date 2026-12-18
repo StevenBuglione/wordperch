@@ -378,3 +378,43 @@ async fn the_host_on_a_rootless_engine_reports_it_and_queues_the_owners_update()
     );
     assert_eq!(host.images.rollback("nobody").await.unwrap(), None);
 }
+
+/// Only `dir`'s rootless places come before the fixed rootful ones, so no other engine is used.
+fn env_in(dir: &std::path::Path) -> wordperch_agents::host::Env {
+    let run = dir.to_owned();
+    Arc::new(move |name: &str| (name == "XDG_RUNTIME_DIR").then(|| run.display().to_string()))
+}
+
+fn waiting() -> wordperch_agents::host::PlanSource {
+    Arc::new(|_, env, hosting| wordperch_agents::host::waiting_plans(env, hosting))
+}
+
+/// The front door's start (S9): before its Kotlin child starts, the containers an earlier start left are removed,
+/// then the host starts as `system` does. With no rootless engine found, nothing is asked of any engine.
+#[tokio::test]
+async fn the_front_doors_start_removes_what_the_last_start_left() {
+    for (kind, _) in kinds() {
+        let (dir, engine, runtime) = on_fake(kind).await;
+        engine.script(&image(), Transcript::new(0).held());
+        let left = runtime
+            .start(&Run::new(Role::Agent, &image(), &["x"], "claude"))
+            .await
+            .unwrap();
+        assert_eq!(engine.containers(), 1);
+        let state = tempfile::tempdir().unwrap();
+        let elsewhere = tempfile::tempdir().unwrap();
+        let asked = engine.requests().len();
+        let none = wordperch_agents::host::AgentHost::system_swept(env_in(elsewhere.path()), state.path(), waiting())
+            .await
+            .unwrap();
+        assert!(none.runtime.is_none());
+        assert_eq!(engine.requests().len(), asked, "an engine not found is never asked");
+        assert_eq!(engine.containers(), 1);
+        let host = wordperch_agents::host::AgentHost::system_swept(env_in(dir.path()), state.path(), waiting())
+            .await
+            .unwrap();
+        assert!(host.runtime.is_some());
+        assert_eq!(engine.containers(), 0, "{kind:?}");
+        drop(left);
+    }
+}

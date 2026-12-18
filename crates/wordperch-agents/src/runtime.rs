@@ -623,8 +623,9 @@ impl AgentRuntime {
     /// Removes containers WordPerch left behind, for example after the server stopped mid-run.
     ///
     /// Call at startup only, and only when no other server could be running agents on this engine: Kotlin's sweep
-    /// is never called, and while the front door can still start a Kotlin child that runs agents, a sweep from Rust
-    /// would kill that child's containers. See `docs/v2.0/platform/rust-server.md` (slice 5) for S9's order.
+    /// is never called, and a Kotlin child that runs agents would lose its containers. The front door calls it
+    /// through [`crate::host::AgentHost::system_swept`], before its Kotlin child starts and only when that child gets
+    /// `intelligence-runs` (S9).
     pub async fn sweep(&self) -> Result<usize, Error> {
         let filter = encode(&format!("{{\"label\":[\"{LABEL}\"]}}"));
         let found = self

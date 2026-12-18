@@ -1116,6 +1116,35 @@ No route moves in slice 0. It gives the later slices what they compare against a
   - Rust's sweep at start ends a Talk task the last run left running, as Kotlin's does.
   - A voice receipt left `started` by a crash stays as Kotlin leaves it.
 
+#### The cut-over (slice 9)
+
+- **On by default.** `WORDPERCH_RUST_INTELLIGENCE` is on unless it is `off`, the rollback; any other value still refuses to start. `WORDPERCH_RUST_ROUTES=off` still gives every route to Kotlin, and `WORDPERCH_LOCAL_OLLAMA_MODEL` still keeps Intelligence in Kotlin. Every route slices 1 to 8 built dark is now live, and the front door answers the voice WebSocket upgrade itself. A lent book's session is still relayed to Kotlin (slice 8), which now denies it, as below, until loans' `withBook` moves.
+- **Kotlin runs no Intelligence.** While the front door runs Intelligence (`ApiConfig::runs_intelligence`: on, no local model), it gives the Kotlin child `ai-sweep`, `device-code` and `intelligence-runs` in `WORDPERCH_KOTLIN_OFF`. `WORDPERCH_FRONT_DOOR_URL` is already set whenever Rust answers its routes. With the setting off, a local model or every route Kotlin's, the child gets none of the three and runs as before.
+- **Before the Kotlin child starts** (`api::Startup::before_kotlin`, only while Rust runs Intelligence):
+  1. the AI tasks the last start left queued or running are marked failed (`server_restarted`);
+  2. the agent host is built with `AgentHost::system_swept`, which first removes every container labelled `dev.wordperch.agent` (`AgentRuntime::sweep`, slice 5's order), then starts the image updates (after 2 minutes, then every 5) and the proxies' 30-second supervision, as Kotlin did. With no rootless engine nothing is asked or removed. A refused setting (`WORDPERCH_AGENT_UPDATES`, `WORDPERCH_AGENT_OPEN_WEB`) is logged, and the routes build the host when asked, without a sweep.
+
+  Kotlin never sweeps under `intelligence-runs`. If the task sweep can't run before Kotlin (an interrupted upgrade Kotlin must finish first, a failure), it runs once when Rust's task store is first made, before Rust starts any task.
+- **Kotlin's `intelligence-runs`, finished.** Beside slice 0's refusals, an AI sign-in, QR handoff or redeem that still reaches Kotlin (an API key in the reader's cookie, a switch under way) is refused with the provider's `*_unavailable` (503) before the provider hears of it. A voice session is denied `codex_voice_unavailable` before its passage is read, with no receipt, task or App Server (`ServerContext.runsIntelligence`). `AiSignInRoutesTest.withIntelligenceRunsOffNoSignInOrHandoffStartsHere` and `CodexVoiceTest.withIntelligenceRunsOffNoVoiceSessionStartsHere` prove both.
+- **What waits for Study** (slice 7b's study part). Compare, Study, study operations, `/me/intelligence` and `/display/intelligence` stay forwarded to Kotlin until that part lands. Under `intelligence-runs` Kotlin answers them without a model: a study page falls back to the book, and a run that needs one is refused with its provider's `*_unavailable`. Three items move with Study: Rust's `/internal/forget-study` (which Kotlin's `DELETE /me` and `/me/books/{id}` call, R8), Rust's logout fencing Rust's tickets, and study status and cancel in Rust's `pairing` bucket.
+- **Tests on stand-ins only.** No agent program, engine, provider or account was used.
+  - `wordperch-agents/tests/runtime.rs`: on the fake engine, as Podman and as Docker, a container the last start left is removed by `system_swept`, and with no engine found no engine is asked anything.
+  - `wordperch-server`: the child's `WORDPERCH_KOTLIN_OFF` with Intelligence on and off and with every route Kotlin's.
+  - `tests/integration/intelligence_frozen.py` starts a front door with the setting unset and reads the Kotlin child's environment. It then stops the child (`SIGSTOP`) and checks that a conversation is answered, the task stream carries the answer, Stop answers and the owner's agent runtime is shown, each at once.
+- **Results.**
+
+  | Check | Result |
+  | --- | --- |
+  | `wordperch-agents` (fake engine), `wordperch-server`, `wordperch-http` | The start-up sweep on Podman and Docker and with no engine; the child's switches; 33 `wordperch-http` tests pass |
+  | `AiSignInRoutesTest`, `CodexVoiceTest`, `FrontDoorTest` | 6, 6 and 30 tests pass |
+  | `--compare kotlin,rust --oidc`, the setting unset (on) | 4,138 exchanges, 0 differences, 0 contract problems; fresh pair 28 exchanges, 0 differences |
+  | The same with `WORDPERCH_RUST_INTELLIGENCE=off`, and with `WORDPERCH_RUST_ROUTES=off` | 4,138 exchanges, 0 differences, 0 contract problems each; fresh pairs 28 exchanges, 0 differences |
+  | `intelligence_frozen.py` | Passes: the child has the three switches and `WORDPERCH_FRONT_DOOR_URL`; with it stopped, the conversation, the stream, Stop and the runtime view answered at once |
+  | `WORDPERCH_TEST_SERVER=rust`: `flutter_chats`, `flutter_model_menu`, `flutter_spending`, `flutter_usage`, `flutter_receipt`, `flutter_accounts`, `flutter_activity`, `flutter_book_ask` | Pass in Chromium and WebKit |
+  | `study_home.py`'s server half (`saved_study`, with and without a saved place) on the Rust front door and on Kotlin | Pass. Its browser walkthrough needs the KMP reader retired in #254, so it can't run on `main` |
+  | `flutter_study.py`, `flutter_voice.py` | Fail the same way on plain Kotlin and with the setting `off` (a study POST the script doesn't expect; Talk's `Reconnect` button), so not from this slice |
+  | `tools/dev/rust-gate check` | Pass: format, boundaries, contract, Dart client, clippy, 506 tests, doctests, dependencies, workspace-hack |
+
 Rollback at any point means switching the Preview's `current` link back. Until M10, Flyway alone runs migrations, so the Kotlin server can always reopen the database.
 
 | Milestone | Scope |

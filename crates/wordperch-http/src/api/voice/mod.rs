@@ -2,8 +2,8 @@
 //! whether this reader may talk and why not, and `/api/v2/me/voice/live` is the session itself, a WebSocket from a
 //! trusted origin, with the operator's ChatGPT voice through Codex App Server in the sandbox.
 //!
-//! Built dark: Rust takes both only with `WORDPERCH_RUST_INTELLIGENCE=on` and no local model; otherwise the front
-//! door passes the upgrade to Kotlin as before. A session Rust can't answer once it has read the first frame (a lent
+//! Rust takes both while it runs Intelligence (`WORDPERCH_RUST_INTELLIGENCE`, on by default since S9, and no local
+//! model); otherwise the front door passes the upgrade to Kotlin as before. A session Rust can't answer once it has read the first frame (a lent
 //! book, a frame Kotlin's handler throws on) is opened again on Kotlin ([`relay`]).
 
 mod relay;

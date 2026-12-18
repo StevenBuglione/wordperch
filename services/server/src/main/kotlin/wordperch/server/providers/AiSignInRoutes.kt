@@ -137,6 +137,14 @@ internal fun Route.aiSignInRoutes(ctx: ServerContext) {
     val config = ctx.config
     fun active() = ctx.setup?.active ?: throw ReaderFailure("reader_unavailable")
     fun provider(call: ApplicationCall) = ctx.aiSignIns[call.parameters["provider"].orEmpty()]
+    /**
+     * The provider for a sign-in or handoff that would start here. Once the front door runs Intelligence (#268) it
+     * holds every sign-in, so one that still arrives here (an API key, a switch under way) is refused with the
+     * provider's `*_unavailable`, as when the provider is down.
+     */
+    fun starting(call: ApplicationCall) = provider(call).also { entry ->
+        if (!ctx.runsIntelligence) throw ReaderFailure(wordperch.server.frontdoor.KotlinRunners.runRefusal(entry.id))
+    }
 
     /** The signed-in reader on a device that may sign in, or null after answering a TV or a stranger. */
     suspend fun ApplicationCall.signer(): Pair<String, SignInSurface>? {
@@ -186,7 +194,7 @@ internal fun Route.aiSignInRoutes(ctx: ServerContext) {
     post("/api/v2/me/ai/{provider}/sign-in") {
         if (!call.trustedMutation(config)) return@post
         val (reader, surface) = call.signer() ?: return@post
-        val pending = withContext(Dispatchers.IO) { provider(call).connections.begin(reader, surface) }
+        val pending = withContext(Dispatchers.IO) { starting(call).connections.begin(reader, surface) }
         call.privateResponse()
         call.respond(AiSignInStarted(pending.id, pending.authorizeUrl, pending.domain, pending.expiresAt, pending.userCode))
     }
@@ -228,7 +236,7 @@ internal fun Route.aiSignInRoutes(ctx: ServerContext) {
             display != null -> active().displayReader(display).id to SignInSurface.TV
             else -> return@post call.error(HttpStatusCode.Unauthorized, "sign_in_required")
         }
-        val reference = provider(call).connections.handoff(reader, surface)
+        val reference = starting(call).connections.handoff(reader, surface)
         call.privateResponse()
         call.respond(AiHandoff(reference.reference, reference.expiresAt))
     }
@@ -236,7 +244,7 @@ internal fun Route.aiSignInRoutes(ctx: ServerContext) {
     post("/api/v2/me/ai/{provider}/handoff/redeem") {
         if (!call.trustedMutation(config)) return@post
         val (reader, surface) = call.signer() ?: return@post
-        val entry = provider(call)
+        val entry = starting(call)
         val input = call.sourceRequest<AiHandoffRedeem>("${entry.id}_handoff_invalid", 512) ?: return@post
         val pending = withContext(Dispatchers.IO) { entry.connections.redeem(reader, surface, input.reference) }
         call.privateResponse()

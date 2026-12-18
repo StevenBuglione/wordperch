@@ -57,6 +57,8 @@ pub struct FrontDoor {
     pub api: Option<api::ApiConfig>,
     /// A loopback listener for Kotlin's calls to Rust (`/internal/prepare`), served while Rust answers its routes.
     pub internal: Option<std::net::TcpListener>,
+    /// What the front door did for Intelligence before its Kotlin child started ([`api::Startup::before_kotlin`]).
+    pub startup: api::Startup,
 }
 
 /// The front door as an axum router: one handler that answers or passes on every request.
@@ -64,7 +66,12 @@ pub fn router(front: FrontDoor) -> Router {
     let state = Arc::new(Shared {
         reader: reader::Reader::new(front.web),
         api: front.api.map(|config| {
-            let api = Arc::new(api::Api::new(config, front.base.clone(), front.upstream.clone()));
+            let api = Arc::new(api::Api::new(
+                config,
+                front.base.clone(),
+                front.upstream.clone(),
+                front.startup,
+            ));
             api.start();
             if let (Some(listener), Some(internal)) = (front.internal, api.internal()) {
                 serve_internal(listener, internal);
@@ -189,6 +196,7 @@ mod tests {
             upstream: Upstream::new(9, waiting),
             api: None,
             internal: None,
+            startup: api::Startup::default(),
         });
         let request = Request::post("/internal/invalidate")
             .header("x-wordperch-internal", "x")

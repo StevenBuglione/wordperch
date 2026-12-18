@@ -97,7 +97,7 @@ def server_for(kind, kotlin, env):
     # `off` gives every route back to Kotlin, for checking that the front door alone changes nothing.
     if routes := os.environ.get("WORDPERCH_RUST_ROUTES"):
         env["WORDPERCH_RUST_ROUTES"] = routes
-    # `on` lets Rust answer the Intelligence routes it has ported (#268), dark until S9.
+    # `off` gives Intelligence back to Kotlin (#268); unset, the front door runs it, as it does by default since S9.
     if intelligence := os.environ.get("WORDPERCH_RUST_INTELLIGENCE"):
         env["WORDPERCH_RUST_INTELLIGENCE"] = intelligence
     return rust, env

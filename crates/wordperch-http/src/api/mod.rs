@@ -69,8 +69,6 @@ use wordperch_store::Store;
 
 use crate::proxy::Upstream;
 
-pub use ai::sweep_before_start as sweep_ai_tasks;
-
 /// What the account routes need from the installation.
 #[derive(Debug)]
 pub struct ApiConfig {
@@ -113,16 +111,47 @@ pub struct ApiConfig {
     pub intelligence: Intelligence,
 }
 
+impl ApiConfig {
+    /// Whether the front door runs Intelligence: `WORDPERCH_RUST_INTELLIGENCE` on (the default since S9) and no local
+    /// model keeping it in Kotlin. The Kotlin child then runs no model or agent (`intelligence-runs`).
+    pub fn runs_intelligence(&self) -> bool {
+        self.intelligence.rust && !self.local_model
+    }
+}
+
 /// Intelligence's switches (M8).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Intelligence {
-    /// `WORDPERCH_RUST_INTELLIGENCE=on`: Rust answers the AI task and conversation routes (slice 7a). Off by default
-    /// until S9; Kotlin answers them then.
+    /// `WORDPERCH_RUST_INTELLIGENCE`: on (the default since S9) Rust answers Intelligence's routes and runs every
+    /// model and agent; `off` leaves them all to Kotlin, the rollback.
     pub rust: bool,
     /// `WORDPERCH_AI_PROVIDERS` names a provider: readers may have AI accounts, whose routes stay Kotlin's (S6).
     pub ai_providers: bool,
     /// `WORDPERCH_MODEL_COMPARISON=true`: readers may compare two models' study answers, which Kotlin alone runs.
     pub comparisons: bool,
+}
+
+/// What the front door did for Intelligence before its Kotlin child started (S9).
+#[derive(Debug, Default)]
+pub struct Startup {
+    /// The AI tasks the last start left queued or running were marked failed here (`server_restarted`).
+    pub ai_swept: bool,
+    /// The agent host, built once the containers the last start left were removed.
+    agent_host: Option<Arc<wordperch_agents::host::AgentHost>>,
+}
+
+impl Startup {
+    /// Runs before the Kotlin child starts, and only when the front door runs Intelligence: the AI task sweep, then
+    /// the agent host with its container sweep (`AgentRuntime::sweep`), which then starts the image updates and the
+    /// proxies' supervision as Kotlin's did. Otherwise it does nothing.
+    pub async fn before_kotlin(config: &ApiConfig) -> Self {
+        if !config.runs_intelligence() {
+            return Self::default();
+        }
+        let ai_swept = ai::sweep_before_start(&config.state);
+        let agent_host = agents::before_kotlin(&config.state).await;
+        Self { ai_swept, agent_host }
+    }
 }
 
 /// The routes Rust answers, and what they share.
@@ -164,6 +193,9 @@ pub struct Api {
     prepare: prepare::State,
     /// The reader's AI tasks and conversations, on the shared store once first needed (M8 slice 7a).
     threads: OnceLock<Arc<wordperch_intelligence::threads::Threads>>,
+    /// The start-up AI task sweep couldn't run before Kotlin (an interrupted upgrade, a failure): it runs when the
+    /// task store is first made, before any task of this process exists. Kotlin never sweeps under `intelligence-runs`.
+    sweep_pending: bool,
     /// The agent host, built at start once Intelligence is Rust's (M8 slice 5).
     agent_host: agents::Agents,
     /// Readers' own AI accounts, their sign-ins and handoffs (M8 slice 6).
@@ -293,8 +325,9 @@ fn segment(raw: &str) -> Option<String> {
 }
 
 impl Api {
-    pub(crate) fn new(config: ApiConfig, base: String, upstream: Upstream) -> Self {
+    pub(crate) fn new(config: ApiConfig, base: String, upstream: Upstream, startup: Startup) -> Self {
         let config_assets = config.assets.clone();
+        let sweep_pending = config.runs_intelligence() && !startup.ai_swept;
         let served = Arc::new(AtomicBool::new(false));
         let mut ready = upstream.ready_signal();
         let reset = served.clone();
@@ -331,7 +364,8 @@ impl Api {
             access_written: std::sync::Mutex::default(),
             prepare: prepare::State::new(config_assets),
             threads: OnceLock::new(),
-            agent_host: agents::Agents::default(),
+            sweep_pending,
+            agent_host: agents::Agents::preset(startup.agent_host),
             ai_accounts: ai_accounts::Held::default(),
             open_router: ai::OpenRouterModels::default(),
             study: study_ops::State::default(),
@@ -645,9 +679,18 @@ impl Api {
         if let Some(threads) = self.threads.get() {
             return Ok(threads.clone());
         }
-        let tasks = wordperch_intelligence::tasks::store::Tasks::new(self.store()?);
-        let threads = Arc::new(wordperch_intelligence::threads::Threads::new(tasks));
-        Ok(self.threads.get_or_init(|| threads).clone())
+        let store = self.store()?;
+        // Made once; a second caller waits, so the late sweep runs before any task this process starts.
+        Ok(self
+            .threads
+            .get_or_init(|| {
+                if self.sweep_pending {
+                    ai::sweep_late(&store);
+                }
+                let tasks = wordperch_intelligence::tasks::store::Tasks::new(store);
+                Arc::new(wordperch_intelligence::threads::Threads::new(tasks))
+            })
+            .clone())
     }
 
     /// Runs `work` on the database from a blocking thread.

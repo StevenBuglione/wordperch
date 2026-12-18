@@ -2,9 +2,9 @@
 //! program's readiness, images, runs and egress proxy, the manual update and the rollback to the image kept from the
 //! last update.
 //!
-//! Dark until the front door runs Intelligence: unless `WORDPERCH_RUST_INTELLIGENCE=on`, and always while a local
-//! model is configured, Kotlin answers. With it on, Rust builds its own agent host when the server starts, from the
-//! rootless engine found then, as Kotlin does.
+//! Rust's whenever the front door runs Intelligence (`WORDPERCH_RUST_INTELLIGENCE`, on by default since S9); with it
+//! `off` or a local model configured, Kotlin answers. Rust builds its agent host when the server starts, before the
+//! Kotlin child, from the rootless engine found then, as Kotlin did.
 
 use std::sync::{Arc, LazyLock};
 
@@ -47,19 +47,16 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 pub(super) struct Agents(tokio::sync::OnceCell<Arc<AgentHost>>);
 
 impl Agents {
+    /// With the host the front door built before its Kotlin child started ([`before_kotlin`]), if it did.
+    pub(super) fn preset(host: Option<Arc<AgentHost>>) -> Self {
+        Self(tokio::sync::OnceCell::new_with(host))
+    }
+
     pub(super) async fn host(&self, api: &Api) -> Option<Arc<AgentHost>> {
         if !runs_here(api) {
             return None;
         }
-        let host = self
-            .0
-            .get_or_try_init(|| async {
-                let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
-                // Each program's layout and qualification come from its provider (S6).
-                let plans = wordperch_intelligence::providers::plans::source();
-                AgentHost::system(env, &api.config.state, plans).await.map(Arc::new)
-            })
-            .await;
+        let host = self.0.get_or_try_init(|| build(&api.config.state, false)).await;
         match host {
             Ok(host) => Some(Arc::clone(host)),
             Err(problem) => {
@@ -70,12 +67,39 @@ impl Agents {
     }
 }
 
-/// Whether Rust answers Intelligence: switched on, and no local model keeping it in Kotlin.
-fn runs_here(api: &Api) -> bool {
-    api.config.intelligence.rust && !api.config.local_model
+/// The server's agent host; `sweep` first removes the containers an earlier start left.
+async fn build(state: &std::path::Path, sweep: bool) -> Result<Arc<AgentHost>, String> {
+    let env: Env = Arc::new(|name: &str| std::env::var(name).ok());
+    // Each program's layout and qualification come from its provider (S6).
+    let plans = wordperch_intelligence::providers::plans::source();
+    let host = if sweep {
+        AgentHost::system_swept(env, state, plans).await
+    } else {
+        AgentHost::system(env, state, plans).await
+    };
+    host.map(Arc::new)
 }
 
-/// Builds the agent host when the server starts, so the engine is found then, as Kotlin finds it.
+/// The agent host, built before the Kotlin child starts with `intelligence-runs` (S9): no other process runs agents
+/// then, so the containers the last start left are removed first (S5's order). `None` if its settings are refused;
+/// the routes then try again when asked, without a sweep.
+pub(super) async fn before_kotlin(state: &std::path::Path) -> Option<Arc<AgentHost>> {
+    match build(state, true).await {
+        Ok(host) => Some(host),
+        Err(problem) => {
+            tracing::warn!(%problem, "the agent runtime's settings are refused");
+            None
+        }
+    }
+}
+
+/// Whether Rust answers Intelligence: switched on, and no local model keeping it in Kotlin.
+fn runs_here(api: &Api) -> bool {
+    api.config.runs_intelligence()
+}
+
+/// Builds the agent host when the server starts, so the engine is found then, as Kotlin finds it, unless the front
+/// door already built it before its Kotlin child ([`before_kotlin`]).
 pub(super) fn start(api: &Arc<Api>) {
     if !runs_here(api) {
         return;

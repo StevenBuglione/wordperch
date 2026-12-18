@@ -2,8 +2,8 @@
 //! `DisplayRoutes.kt`, `Library.ask`, `wordForReader` and `xrayPerson`), and the answers a conversation's Ask,
 //! Explain and Words modes write with them (`ThreadAnswers.kt`).
 //!
-//! Built dark with the rest of Intelligence (see [`super::Intelligence`]): Rust answers these while this server runs
-//! no model of its own (no local model; with one, Kotlin answers). A reader's own AI account writes the answer when
+//! Rust's with the rest of Intelligence (see [`super::Intelligence`], on by default since S9): Rust answers these
+//! unless `WORDPERCH_RUST_INTELLIGENCE=off` or a local model leaves them to Kotlin. A reader's own AI account writes the answer when
 //! they chose it, each model call one AI task through the gate ([`super::running`]); otherwise the answer is the
 //! book's own: the passages, the built views and the dictionary.
 

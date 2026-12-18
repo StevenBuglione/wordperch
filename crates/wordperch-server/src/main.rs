@@ -135,9 +135,10 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         push_round: wordperch_http::push_round_every(&raw).map_err(anyhow::Error::msg)?,
         automation: wordperch_http::AutomationOptions::read(&raw),
         intelligence: wordperch_http::api::Intelligence {
+            // On by default since S9; `off` is the rollback.
             rust: match var("WORDPERCH_RUST_INTELLIGENCE").as_deref() {
-                None | Some("off") => false,
-                Some("on") => true,
+                Some("off") => false,
+                None | Some("on") => true,
                 Some(_) => bail!("WORDPERCH_RUST_INTELLIGENCE must be on or off"),
             },
             ai_providers: var("WORDPERCH_AI_PROVIDERS").is_some_and(|v| v.split(',').any(|p| !p.trim().is_empty())),
@@ -151,10 +152,9 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
 /// instead while it answers its routes: providers' sessions, the active library's catalogue syncs, recording the
 /// covers readers open on the sign-in wall (N5-1: the front door records every cover either server serves), preparing
 /// books and drawing their pages, backup jobs, the push round, and automations' sends to webhooks, Readwise and
-/// Markdown folders (plugin hooks stay Kotlin's). With Rust's Intelligence on, the start-up AI task sweep is Rust's
-/// once it swept (`ai_swept`).
-fn kotlin_off(rust_routes: bool, ai_swept: bool) -> Option<String> {
-    let set = std::env::var("WORDPERCH_KOTLIN_OFF").unwrap_or_default();
+/// Markdown folders (plugin hooks stay Kotlin's). While Rust runs Intelligence (`intelligence`), every model and agent
+/// run, the start-up AI task sweep and device-code refreshes are Rust's too.
+fn kotlin_off(set: &str, rust_routes: bool, intelligence: bool) -> Option<String> {
     let mut names: Vec<&str> = set.split(',').map(str::trim).filter(|n| !n.is_empty()).collect();
     for runner in [
         "provider-sessions",
@@ -170,8 +170,10 @@ fn kotlin_off(rust_routes: bool, ai_swept: bool) -> Option<String> {
             names.push(runner);
         }
     }
-    if ai_swept && !names.contains(&"ai-sweep") {
-        names.push("ai-sweep");
+    for runner in ["ai-sweep", "device-code", "intelligence-runs"] {
+        if intelligence && !names.contains(&runner) {
+            names.push(runner);
+        }
     }
     (!names.is_empty()).then(|| names.join(","))
 }
@@ -208,12 +210,13 @@ fn share_boot(api: &mut Option<ApiConfig>) -> anyhow::Result<String> {
 
 async fn serve(mut settings: Settings) -> anyhow::Result<()> {
     let boot_id = share_boot(&mut settings.api)?;
-    // Rust's Intelligence sweeps the AI tasks the last start left running before Kotlin starts, as S9 will (#268).
-    let ai_swept = settings
-        .api
-        .as_ref()
-        .filter(|api| api.intelligence.rust)
-        .is_some_and(|api| wordperch_http::api::sweep_ai_tasks(&api.state));
+    // Running Intelligence, the front door sweeps the AI tasks and containers the last start left, and starts its
+    // agent host, before Kotlin starts, which then runs no model or agent (`intelligence-runs`, #268).
+    let intelligence = settings.api.as_ref().is_some_and(ApiConfig::runs_intelligence);
+    let startup = match &settings.api {
+        Some(api) => wordperch_http::api::Startup::before_kotlin(api).await,
+        None => wordperch_http::api::Startup::default(),
+    };
     let listener = tokio::net::TcpListener::bind(settings.bind)
         .await
         .with_context(|| format!("could not listen on {}", settings.bind))?;
@@ -233,7 +236,11 @@ async fn serve(mut settings: Settings) -> anyhow::Result<()> {
         public_port: settings.bind.port(),
         boot_id,
         secret: random_hex(32)?,
-        off: kotlin_off(settings.api.is_some(), ai_swept),
+        off: kotlin_off(
+            &std::env::var("WORDPERCH_KOTLIN_OFF").unwrap_or_default(),
+            settings.api.is_some(),
+            intelligence,
+        ),
     };
     let (ready_tx, ready) = watch::channel(false);
     let (stop_tx, stop) = watch::channel(false);
@@ -252,6 +259,7 @@ async fn serve(mut settings: Settings) -> anyhow::Result<()> {
         upstream,
         api: settings.api,
         internal,
+        startup,
     });
     tracing::info!(address = %settings.bind, "WordPerch is listening");
     let (closing_tx, mut closing) = watch::channel(false);
@@ -329,5 +337,24 @@ mod tests {
                 .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
         );
         assert_ne!(share_boot(&mut None).unwrap(), boot, "every start has its own");
+    }
+
+    /// Running Intelligence, the Kotlin child runs no model or agent, sweeps no AI task and refreshes no device code;
+    /// without it, or with every route Kotlin's, it keeps them. Names already set are kept once.
+    #[test]
+    fn kotlin_runs_no_intelligence_while_rust_does() {
+        let routes = "provider-sessions,catalog-sync-runs,sign-in-wall,originals,pdf-pages-runs,backup-runs,push,\
+                      automation-sends";
+        assert_eq!(kotlin_off("", true, false).as_deref(), Some(routes));
+        assert_eq!(
+            kotlin_off("", true, true),
+            Some(format!("{routes},ai-sweep,device-code,intelligence-runs"))
+        );
+        assert_eq!(
+            kotlin_off("jobs, intelligence-runs", true, true),
+            Some(format!("jobs,intelligence-runs,{routes},ai-sweep,device-code"))
+        );
+        assert_eq!(kotlin_off("", false, false), None);
+        assert_eq!(kotlin_off("jobs", false, false).as_deref(), Some("jobs"));
     }
 }
