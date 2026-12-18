@@ -20,7 +20,9 @@ import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MODULES = [ROOT / "shared/i18n/screens", ROOT / "shared/i18n/kit"]
-SOURCES = [ROOT / "shared/client/src/commonMain/kotlin"]
+# Kotlin sources counted for hard-coded interface text. The Kotlin client went with the Kotlin server (#270, M10);
+# the Flutter app's strings are checked by tools/i18n/flutter_catalog.py.
+SOURCES = []
 BASELINE = ROOT / "tools/i18n/literals-baseline.json"
 # Languages the app ships. Each must have every English string. The pseudo-locale is generated.
 LANGUAGES = ["es"]

@@ -1,9 +1,9 @@
 """Where the live labs keep the owner's own lab profiles, and their shared refusal to run inside a test (#163).
 
 Each provider's lab keeps one 0700 folder under ~/.local/state/wordperch/lab (or $XDG_STATE_HOME/wordperch/lab).
-Automated tests never use a real account: sealed_tests.py and the Gradle test tasks set WORDPERCH_TEST=1. Under it a
+Automated tests never use a real account: sealed_tests.py and tools/dev/sealed-test set WORDPERCH_TEST=1. Under it a
 lab's entry point refuses to start, and this lookup refuses any location outside the test's own sealed home or the
-temporary directory. The Kotlin labs share the same rule in shared/lab (wordperch.lab.LiveLab).
+temporary directory. The Kotlin labs that shared this rule (shared/lab) were archived with the Kotlin server (#270).
 """
 import os
 from pathlib import Path

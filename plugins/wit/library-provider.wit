@@ -2,8 +2,8 @@ package wordperch:plugin@2.0.0;
 
 // Test-only (#269): the library provider contract as a world, so the library-provider contract kit can run against a
 // WebAssembly provider (the Hello Library sample). The server opens no library from a plugin yet (#209), so no host
-// serves this world, and it may change with that issue. It replaces the #94 spike's JSON ABI
-// (plugins/wasm-samples/hello-library/wit/library.wit) with the same operations and records, typed.
+// serves this world, and it may change with that issue. It replaces the #94 spike's JSON ABI (its
+// hello-library/wit/library.wit, retired with the Kotlin server in M10) with the same operations and records, typed.
 
 interface library-types {
     /// One of the contract's failure codes: upstream_unavailable, upstream_key_rejected, book_not_found, and so on.

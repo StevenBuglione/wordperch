@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run a developer-only provider check outside the household server, Playground and CI.
-# The device-side ChatGPT and OpenRouter checks went with the connector (#260); see Git history.
+# The device-side ChatGPT and OpenRouter checks went with the connector (#260), and the Kotlin server's OpenRouter
+# and Recap labs with the Kotlin server (#270, M10); see Git history.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 if [[ ${1:-} == desktop ]]; then
@@ -10,39 +11,5 @@ fi
 if [[ $# == 1 && ( $1 == claude-console || $1 == antigravity ) ]]; then
     exec python3 -I tools/dev/intelligence_harness_lab.py "$1"
 fi
-if [[ ${1:-} == openrouter-server ]]; then
-    # The server's own OpenRouter provider (#17) with the key the retired free-route lab kept: a :free model
-    # only, every price zero, fixture text only. It never creates, replaces or removes that key.
-    shift
-    unset JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS _JAVA_OPTIONS CLASSPATH
-    if [[ -e /etc/NIXOS ]]; then
-        wrapper=tools/dev/gradlew
-        runtime=(nix shell nixpkgs#jdk17 -c java)
-    else
-        wrapper=./gradlew
-        runtime=(java)
-    fi
-    "$wrapper" --quiet :services:server:installDist :services:server:labClasses
-    exec "${runtime[@]}" -XX:-HeapDumpOnOutOfMemoryError -XX:-CreateCoredumpOnCrash \
-      -cp 'services/server/build/classes/kotlin/lab:services/server/build/classes/kotlin/test:services/server/build/install/wordperch/lib/*' \
-      wordperch.server.RouterLab "$@"
-fi
-if [[ ${1:-} == openrouter-recap ]]; then
-    # The live Recap scorecard (#64): the synthetic study-quality-v1 Recap cases through the server's OpenRouter
-    # provider with the kept free-only key, on up to three :free models. It stops at the first non-zero cost.
-    shift
-    unset JAVA_TOOL_OPTIONS JDK_JAVA_OPTIONS _JAVA_OPTIONS CLASSPATH
-    if [[ -e /etc/NIXOS ]]; then
-        wrapper=tools/dev/gradlew
-        runtime=(nix shell nixpkgs#jdk17 -c java)
-    else
-        wrapper=./gradlew
-        runtime=(java)
-    fi
-    "$wrapper" --quiet :services:server:installDist :services:server:labClasses
-    exec "${runtime[@]}" -XX:-HeapDumpOnOutOfMemoryError -XX:-CreateCoredumpOnCrash \
-      -cp 'services/server/build/classes/kotlin/lab:services/server/build/classes/kotlin/test:services/server/build/install/wordperch/lib/*' \
-      wordperch.server.RecapScoreLab "$@"
-fi
-echo "Usage: tools/dev/intelligence-lab claude-console|antigravity, openrouter-server check|explain|cancel|record GEN, openrouter-recap models|score [--space SECONDS] MODEL..., or desktop <sign-in checks...>" >&2
+echo "Usage: tools/dev/intelligence-lab claude-console|antigravity, or desktop <sign-in checks...>" >&2
 exit 2

@@ -37,7 +37,6 @@ __pycache__/
 # Default Compose library and state from running the Kotlin server directly.
 /books/
 /data/
-/services/server/data/
 
 /apps/ios/WordPerch.xcodeproj/
 /apps/ios/WordPerch/Info.plist

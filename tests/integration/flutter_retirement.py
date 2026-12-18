@@ -101,10 +101,6 @@ def run(directory):
     check("node", "--test", "tests/integration/app_assets.test.mjs")
     check(sys.executable, "-I", "tools/i18n/catalog", "check")
     check(sys.executable, "tools/i18n/flutter_catalog.py", "--check")
-    gradle = "tools/dev/gradlew" if Path("/etc/NIXOS").exists() else "./gradlew"
-    check(gradle, "--console=plain", ":services:server:installDist", ":services:server:distZip",
-          ":plugins:open-library:jar", ":shared:client:desktopTest",
-          ":shared:core:desktopTest", ":shared:core:wasmJsNodeTest", ":services:server:test")
     check("tools/dev/flutter-native", "android")
     verify_web(directory)
     check(sys.executable, "tests/integration/flutter_install.py")

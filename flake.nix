@@ -54,8 +54,8 @@
 
       # The agent runtime's static Go helpers (#154, #157, #175, #268): the egress proxy, the volume helper, Claude's
       # launcher, OpenCode's key relay and WordPerch's tools, for each Linux architecture an engine runs, as the
-      # Gradle build makes them for the Kotlin server (services/server/build.gradle.kts). They have no dependencies
-      # and nothing is downloaded. The server package carries them in libexec/wordperch/agent/<program>-linux-<arch>.
+      # retired Kotlin server's Gradle build once made them. They have no dependencies and nothing is downloaded. The
+      # server package carries them in libexec/wordperch/agent/<program>-linux-<arch>.
       agentHelpers = pkgs: pkgs.buildGoModule {
         pname = "wordperch-agent-helpers";
         version = pkgs.lib.trim (builtins.readFile ./gradle/wordperch-version.txt);
@@ -91,7 +91,7 @@
       pluginSources = lib: lib.fileset.difference
         (lib.fileset.unions ([
           ./plugins/Cargo.toml ./plugins/Cargo.lock ./plugins/wit ./plugins/sdk ./plugins/fixtures ./plugins/samples-rs
-          # Only Open Library's Rust: the Kotlin module beside it is Gradle's.
+          # Only Open Library's Rust sources, its manifest and plugin.json, never its committed package.
           ./plugins/open-library/Cargo.toml ./plugins/open-library/plugin.json
           (lib.fileset.fileFilter (file: file.hasExt "rs") ./plugins/open-library/src)
         ] ++ map
@@ -248,7 +248,7 @@
           cargoExtraArgs = "--locked --package wordperch-server --package wordperch-content-helper";
           nativeBuildInputs = common.nativeBuildInputs ++ [ pkgs.makeBinaryWrapper ];
           doCheck = false; # The gate runs the tests with cargo-nextest in the ci shell.
-          # The agent runtime's helpers beside the server, where it and a Preview build find them without Gradle.
+          # The agent runtime's helpers beside the server, where it and a Preview build find them.
           postInstall = ''
             mkdir -p $out/libexec/wordperch
             ln -s ${agentHelpers pkgs}/libexec/wordperch/agent $out/libexec/wordperch/agent

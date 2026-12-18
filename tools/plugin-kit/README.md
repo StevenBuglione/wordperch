@@ -22,5 +22,5 @@ Then read the `AGENTS.md` in the new plugin's folder and follow it.
 | `view.schema.json` | JSON Schema for a plugin view's tree ([Plugin UI as data](../../docs/v2.0/platform/plugin-ui.md)). |
 | `templates/` | One crate per kind, with its tests and guide. `tests/integration/test_plugin_kit.py` scaffolds, builds, packs and checks each. |
 
-`plugins/samples-rs/` holds the WebAssembly samples. The JAR samples in `plugins/samples/` and the Kotlin checker in
-`plugins/kit/` belong to the retired Java plugin system, kept for the rollback until M10 removes them.
+`plugins/samples-rs/` holds the WebAssembly samples. The JAR samples and the Kotlin checker of the retired Java plugin
+system were removed with the Kotlin server in M10 (#270).

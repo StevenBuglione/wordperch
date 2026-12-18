@@ -1,23 +1,14 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-gradle=./gradlew
-if [ -f /etc/NIXOS ] && [ -d .android-sdk ]; then
-    gradle=tools/dev/gradlew
-fi
 case "${1:-}" in
     fixture-parity)
-        # The shared vectors on the JVM and Wasm, the server's reading-rule, book-format, OPDS, OpenUI, assistant,
-        # agent runtime and plugin vectors, and the Rust ports of all of them, with the PDF helper's pdfium recordings. The
-        # synthetic corpora must be what tests/fixtures/formats.py and tests/fixtures/pdfs.py write.
+        # The reading-rule, book-format, OPDS, OpenUI, assistant, agent runtime and plugin vectors in Rust, with the PDF
+        # helper's pdfium recordings. The Kotlin server and shared core wrote the vectors and are retired (#270, M10):
+        # the files are frozen, and only the archived commit (tests/integration/kotlin_server_archive.py) can write
+        # them again. The synthetic corpora must be what tests/fixtures/formats.py and tests/fixtures/pdfs.py write.
         python3 -I tests/fixtures/formats.py --check
         python3 -I tests/fixtures/pdfs.py --check
-        "$gradle" --console=plain :shared:core:desktopTest :shared:core:wasmJsNodeTest \
-            :services:server:test --tests wordperch.server.ReadingRuleVectorsTest --tests wordperch.server.FormatVectorsTest \
-            --tests wordperch.server.OpdsVectorsTest --tests wordperch.server.OpenUiVectorsTest \
-            --tests wordperch.server.AssistantVectorsTest --tests wordperch.server.SandboxVectorsTest \
-            --tests wordperch.server.AgentRuntimeVectorsTest --tests wordperch.server.AskVectorsTest \
-            --tests wordperch.server.StudyVectorsTest --tests wordperch.server.PluginVectorsTest :plugins:open-library:test
         exec tools/dev/cargo nextest run --package wordperch-domain --package wordperch-content --package wordperch-content-helper \
             --package wordperch-opds --package wordperch-openui --package wordperch-agents --package wordperch-http \
             --package wordperch-plugins --package wordperch-testkit \
@@ -36,15 +27,12 @@ case "${1:-}" in
         shift
         exec python3 tests/integration/kavita_contract.py --wordperch "$@"
         ;;
-    enrichment)
-        exec "$gradle" --console=plain :services:server:test --tests wordperch.server.EnrichmentWorkflowTest --tests wordperch.server.ProviderBoundaryTest --tests wordperch.server.LocalReadingProviderTest --tests wordperch.server.StudyJobTest
-        ;;
     upgrade-restore)
         shift
         exec python3 tests/integration/upgrade_restore.py "$@"
         ;;
     *)
-        printf 'Usage: %s {fixture-parity|kavita-contract|household|enrichment|install|upgrade-restore}\n' "$0" >&2
+        printf 'Usage: %s {fixture-parity|kavita-contract|household|install|upgrade-restore}\n' "$0" >&2
         exit 2
         ;;
 esac

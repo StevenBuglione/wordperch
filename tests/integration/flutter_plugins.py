@@ -1,11 +1,13 @@
 """Admin's plugin upload and the real, permissionless view-lab fixture on an isolated server.
 
-Plugins are WebAssembly components (#269): Admin sends `application/wasm`. Until the M9 cut-over the server that
-answers uploads is Kotlin, which refuses that type with 415 `expected_plugin_jar`; Admin says the server can't install
-WebAssembly plugins yet. Only Kotlin sends that code, so a 415 with it identifies the Kotlin window and any other answer
-than 201 or that refusal fails. A JAR is refused either way (415 on Kotlin, 422 `invalid_plugin` on the WebAssembly host)
-and Admin says Java plugins no longer run. The reader views install the fixture the answering host runs.
+Plugins are WebAssembly components (#269): Admin sends `application/wasm`. The archived Kotlin server
+(WORDPERCH_TEST_SERVER=kotlin) refuses that type with 415 `expected_plugin_jar`, and Admin says the server can't install
+WebAssembly plugins yet; any other answer than 201 or that refusal fails. A JAR, here a synthetic one, is refused either
+way (415 on Kotlin, 422 `invalid_plugin` on the WebAssembly host) and Admin says Java plugins no longer run. The reader
+views install the committed view-lab component, which only the WebAssembly host runs.
 """
+from io import BytesIO
+from zipfile import ZipFile
 import json
 import re
 from pathlib import Path
@@ -18,19 +20,24 @@ from flutter_reader import accessible, button, click, open_reader, reading_serve
 
 ROOT = Path(__file__).resolve().parents[2]
 COMPONENT = ROOT / "plugins/fixtures/probe/probe.wasm"
-JAR = ROOT / "plugins/testing/view-lab/build/libs/view-lab.jar"
 # The view-lab component comes with the WebAssembly fixtures (#269, slice 4).
 VIEWS_COMPONENT = ROOT / "plugins/fixtures/view-lab/view-lab.wasm"
 JAVA = "Java plugins no longer run on WordPerch."
 NOT_YET = "Your server can’t install WebAssembly plugins yet."
 
 
+def synthetic_jar():
+    """A JAR as an older plugin was packed: a ZIP with a manifest. Only its refusal is checked."""
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as jar:
+        jar.writestr("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\n")
+    return buffer.getvalue()
+
+
 def install_views(wp, owner, wasm):
-    package = VIEWS_COMPONENT if wasm else JAR
-    assert package.is_file(), f"Build {package.relative_to(ROOT)} first."
-    media = "application/wasm" if wasm else "application/java-archive"
-    req = Request(wp.origin + "/api/v2/admin/plugins", data=package.read_bytes(),
-                  headers={"Origin": wp.origin, "Content-Type": media, "Cookie": owner})
+    assert wasm, "The view-lab fixture is a WebAssembly component; the archived Kotlin server can't install it."
+    req = Request(wp.origin + "/api/v2/admin/plugins", data=VIEWS_COMPONENT.read_bytes(),
+                  headers={"Origin": wp.origin, "Content-Type": "application/wasm", "Cookie": owner})
     with OPEN(req, timeout=15) as response:
         assert response.status == 201
     wp.request("admin/plugins/fixture.views/approve", body={"permissions": []}, session=owner)
@@ -54,13 +61,12 @@ def upload(browser, wp, owner, width, height, errors):
             click(page, "Plugins")
         expect(button(page, "Install plugin")).to_be_visible()
 
-        def send(package):
+        def send(name, data):
             with page.expect_file_chooser() as picker:
                 button(page, "Install plugin").click()
             with page.expect_response(lambda r: r.url.endswith("/api/v2/admin/plugins")
                                       and r.request.method == "POST") as sent:
-                picker.value.set_files(dict(name=package.name, mimeType="application/octet-stream",
-                                            buffer=package.read_bytes()))
+                picker.value.set_files(dict(name=name, mimeType="application/octet-stream", buffer=data))
             reply = sent.value
             assert reply.request.headers["content-type"] == "application/wasm", reply.request.headers
             body = reply.body()
@@ -69,7 +75,7 @@ def upload(browser, wp, owner, width, height, errors):
         def toast(text):
             expect(page.get_by_text(text, exact=False).first).to_be_attached()
 
-        status, body = send(COMPONENT)
+        status, body = send(COMPONENT.name, COMPONENT.read_bytes())
         wasm = status == 201
         if wasm:
             assert body["id"] == "fixture.probe" and body["status"] == "AWAITING_APPROVAL", body
@@ -77,7 +83,7 @@ def upload(browser, wp, owner, width, height, errors):
         else:
             assert (status, body.get("code")) == (415, "expected_plugin_jar"), (status, body)
             toast(NOT_YET)
-        status, body = send(JAR)
+        status, body = send("view-lab.jar", synthetic_jar())
         assert (status, body.get("code")) == ((422, "invalid_plugin") if wasm else (415, "expected_plugin_jar")), \
             (status, body)
         toast(JAVA)

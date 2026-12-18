@@ -9,8 +9,6 @@
 [workspace]
 resolver = "3"
 members = ["fixtures/*", "open-library", "samples-rs/*", "sdk/rust", "sdk/cli"]
-# The #94 spike guest keeps its own lock and build.
-exclude = ["wasm-samples"]
 
 [workspace.package]
 version = "0.0.0"

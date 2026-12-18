@@ -3,17 +3,15 @@
 
 Starts the pinned Kavita image with a small library of original sample books, creates a reader,
 starts the packaged WordPerch server on loopback port 18791 (WORDPERCH_DEV_PORT), connects the library, and installs
-and approves the Open Library plugin: the Kotlin server's JAR, and beside it the committed WebAssembly package
-(plugins/open-library/openlibrary.wasm, #269), which only the Rust plugin host reads and which takes the JAR's id there. Devices reach it through `adb reverse` or an SSH tunnel,
-so their requests come from the server's own loopback origin.
+and approves the Open Library plugin, the committed WebAssembly package (plugins/open-library/openlibrary.wasm, #269).
+Devices reach it through `adb reverse` or an SSH tunnel, so their requests come from the server's own loopback origin.
 
-  ./gradlew :services:server:installDist :plugins:open-library:jar
   tools/dev/flutter-reader
   python3 -I tools/dev/stack.py --flutter  # runs until Ctrl-C, then removes everything
 
 The stack only serves the verified Flutter reader. The server is the one WORDPERCH_TEST_SERVER names
-(tests/integration/servers.py): the Rust server at WORDPERCH_RUST_SERVER by default, or the archived Kotlin server with
-`kotlin`. Only the Kotlin server needs its build and the plugin's JAR.
+(tests/integration/servers.py): the Rust server at WORDPERCH_RUST_SERVER by default. The archived Kotlin server
+(`kotlin`) reads only JAR plugins, so it starts without Open Library.
 
 With WORDPERCH_DEV_KAVITA=<origin> it starts only the server, for a Kavita you already run. The owner
 claims the server with the code in .dev-stack/claim.code, then connects that Kavita on the owner page
@@ -264,11 +262,7 @@ def main():
     problem = None if args.action == "recover" else port_problem(PORT)
     if problem:
         sys.exit(problem)
-    kotlin = ROOT / "services/server/build/install/wordperch/bin/wordperch"
-    plugin = next((ROOT / "plugins/open-library/build/libs").glob("open-library*.jar"), None)
-    if server_kind() == "kotlin" and (not kotlin.exists() or plugin is None):
-        sys.exit("Build first: ./gradlew :services:server:installDist :plugins:open-library:jar")
-    executable = installed_server(os.environ, kotlin)
+    executable = installed_server(os.environ)
     web = reader_build(ROOT, recover=args.action == "recover")
     if args.action == "recover":
         # A one-time owner code for this stack, to sign in as the owner at /reader/#/setup.
@@ -297,10 +291,24 @@ def main():
     parent = ROOT / os.environ.get("WORDPERCH_DEV_STATE", ".dev-stack-sample")
     parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="run-", dir=parent) as scratch:
-        sample(executable, plugin, web, Path(scratch))
+        sample(executable, web, Path(scratch))
 
 
-def sample(executable, plugin, web, state):
+def install_open_library(wp, owner, state):
+    shutil.copy(ROOT / "plugins/open-library/openlibrary.wasm", state / "plugins" / "openlibrary.wasm")
+    until = monotonic() + 15
+    while True:
+        listed, _ = wp.request("admin/plugins", session=owner)
+        found = next((p for p in listed["plugins"] if p["id"] == "openlibrary" and p.get("status") == "AWAITING_APPROVAL"), None)
+        if found:
+            break
+        if monotonic() > until:
+            raise RuntimeError("The plugin was not picked up")
+        sleep(0.5)
+    wp.request("admin/plugins/openlibrary/approve", body={"permissions": found["permissions"]}, session=owner)
+
+
+def sample(executable, web, state):
     library = state / "library" / "Classics"
     for index, (title, author, rgb, *rest) in enumerate(SAMPLES):
         series = rest[0] if rest else None
@@ -350,22 +358,10 @@ def sample(executable, plugin, web, state):
         (state / "owner.cookie").write_text(owner)
         os.chmod(state / "owner.cookie", 0o600)
 
-        # The plugin goes in by copying it to the plugins directory, then the owner approves it. Kotlin reads only
-        # `*.jar`; the Rust host reads the `.wasm` and keeps the same cache rows.
-        if plugin is not None:
-            shutil.copy(plugin, state / "plugins" / "openlibrary.jar")
-        shutil.copy(ROOT / "plugins/open-library/openlibrary.wasm", state / "plugins" / "openlibrary.wasm")
-        until = monotonic() + 15
-        while True:
-            listed, _ = wp.request("admin/plugins", session=owner)
-            # The Rust host also lists the JAR, as FAILED; the plugin to approve is the one awaiting approval.
-            found = next((p for p in listed["plugins"] if p["id"] == "openlibrary" and p.get("status") == "AWAITING_APPROVAL"), None)
-            if found:
-                break
-            if monotonic() > until:
-                raise RuntimeError("The plugin was not picked up")
-            sleep(0.5)
-        wp.request("admin/plugins/openlibrary/approve", body={"permissions": found["permissions"]}, session=owner)
+        # The plugin goes in by copying it to the plugins directory, then the owner approves it. The archived Kotlin
+        # server reads only JARs, so it runs without it.
+        if server_kind() != "kotlin":
+            install_open_library(wp, owner, state)
 
         info = {"server": f"http://127.0.0.1:{PORT}", "kavita": api.origin, "readerKeyFile": str(state / "reader.key"),
                 "ownerCookieFile": str(state / "owner.cookie"), "books": [s[0] for s in SAMPLES]}
