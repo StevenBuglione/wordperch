@@ -19,6 +19,7 @@ pub mod hooks;
 pub mod host;
 pub mod http;
 pub mod imports;
+pub mod library_provider;
 pub mod manifest;
 pub mod package;
 pub mod registry;

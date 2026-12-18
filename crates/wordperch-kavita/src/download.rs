@@ -7,6 +7,8 @@ use reqwest::StatusCode;
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt as _;
 
+use wordperch_library_protocol::{Call, ContentSink, LibraryFailure};
+
 use crate::catalog::id;
 use crate::{Failure, Kavita};
 
@@ -38,6 +40,18 @@ fn declared_length(response: &reqwest::Response) -> Option<i64> {
     std::str::from_utf8(value.as_bytes()).ok()?.parse().ok()
 }
 
+/// How much of a book reaches the sink at a time: Kotlin's 32 KiB buffer.
+const BUFFER: usize = 32 * 1024;
+
+/// A file being written, as a sink.
+struct FileSink(tokio::fs::File);
+
+impl ContentSink for FileSink {
+    fn write<'a>(&'a mut self, bytes: &'a [u8]) -> Call<'a, ()> {
+        Box::pin(async move { self.0.write_all(bytes).await.map_err(|_| LibraryFailure::UNAVAILABLE) })
+    }
+}
+
 impl Kavita {
     /// Streams the book `chapter` into a new file at `path` (created or emptied), at most `limit` bytes, hashing
     /// what it writes. The caller owns `path` whatever happens, and normally passes a temporary file it renames once
@@ -51,46 +65,75 @@ impl Kavita {
     /// `epub_size_limit` past `limit`, `incomplete_epub` for no bytes or fewer or more than `Content-Length` said, and
     /// `upstream_unavailable` for anything else: another status, a failed connection or a file that can't be written.
     pub async fn download(&self, key: &str, chapter: &str, path: &Path, limit: u64) -> Result<Receipt, Failure> {
+        let response = self.fetch(key, chapter).await?;
+        let file = tokio::fs::File::create(path)
+            .await
+            .map_err(|_| Failure("upstream_unavailable"))?;
+        let mut sink = FileSink(file);
+        let receipt = pump(response, limit, &mut sink).await?;
+        sink.0.flush().await.map_err(|_| Failure("upstream_unavailable"))?;
+        Ok(receipt)
+    }
+
+    /// Streams the book `chapter` into `sink`, at most `limit` bytes, in writes of at most 32 KiB, and reports the
+    /// SHA-256 of exactly what it wrote (`Kavita.download` with a `ContentSink`, `KavitaLibraryProvider.content`).
+    ///
+    /// # Errors
+    /// As [`Kavita::download`]; a sink that refuses a write is `upstream_unavailable`, as in Kotlin.
+    pub async fn stream(
+        &self,
+        key: &str,
+        chapter: &str,
+        limit: u64,
+        sink: &mut dyn ContentSink,
+    ) -> Result<Receipt, Failure> {
+        let response = self.fetch(key, chapter).await?;
+        pump(response, limit, sink).await
+    }
+
+    /// Asks Kavita for the book, with Kotlin's statuses for a download.
+    async fn fetch(&self, key: &str, chapter: &str) -> Result<reqwest::Response, Failure> {
         let chapter = id(chapter)?;
         let url = format!("{}?chapterId={chapter}", self.endpoint("Download/chapter"));
-        let unavailable = |_: reqwest::Error| Failure("upstream_unavailable");
-        let unwritable = |_: std::io::Error| Failure("upstream_unavailable");
-        let mut response = self
+        let response = self
             .http
             .get(url)
             .header("x-api-key", key)
             .send()
             .await
-            .map_err(unavailable)?;
+            .map_err(|_| Failure("upstream_unavailable"))?;
         match response.status() {
-            StatusCode::OK => {}
-            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => return Err(Failure("download_denied")),
-            StatusCode::NOT_FOUND => return Err(Failure("book_not_found")),
-            _ => return Err(Failure("upstream_unavailable")),
+            StatusCode::OK => Ok(response),
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => Err(Failure("download_denied")),
+            StatusCode::NOT_FOUND => Err(Failure("book_not_found")),
+            _ => Err(Failure("upstream_unavailable")),
         }
-        let declared_bytes = declared_length(&response);
-        let mut file = tokio::fs::File::create(path).await.map_err(unwritable)?;
-        let mut digest = Sha256::new();
-        let mut total: u64 = 0;
-        while let Some(chunk) = response.chunk().await.map_err(unavailable)? {
-            total += chunk.len() as u64;
+    }
+}
+
+/// Copies the answer's body into `sink`, hashing it, and checks its length against `limit` and `Content-Length`.
+async fn pump(mut response: reqwest::Response, limit: u64, sink: &mut dyn ContentSink) -> Result<Receipt, Failure> {
+    let declared_bytes = declared_length(&response);
+    let mut digest = Sha256::new();
+    let mut total: u64 = 0;
+    while let Some(chunk) = response.chunk().await.map_err(|_| Failure("upstream_unavailable"))? {
+        for part in chunk.chunks(BUFFER) {
+            total += part.len() as u64;
             if total > limit {
                 return Err(Failure("epub_size_limit"));
             }
-            digest.update(&chunk);
-            file.write_all(&chunk).await.map_err(unwritable)?;
+            digest.update(part);
+            sink.write(part).await.map_err(|_| Failure("upstream_unavailable"))?;
         }
-        file.flush().await.map_err(unwritable)?;
-        if total == 0 || declared_bytes.is_some_and(|declared| u64::try_from(declared) != Ok(total)) {
-            return Err(Failure("incomplete_epub"));
-        }
-        let sha256 = hex(&digest.finalize());
-        Ok(Receipt {
-            bytes: total,
-            sha256,
-            declared_bytes,
-        })
     }
+    if total == 0 || declared_bytes.is_some_and(|declared| u64::try_from(declared) != Ok(total)) {
+        return Err(Failure("incomplete_epub"));
+    }
+    Ok(Receipt {
+        bytes: total,
+        sha256: hex(&digest.finalize()),
+        declared_bytes,
+    })
 }
 
 #[cfg(test)]

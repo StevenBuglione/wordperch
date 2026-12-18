@@ -4332,6 +4332,7 @@ dependencies = [
  "webpki-roots",
  "wordperch-domain",
  "wordperch-library-protocol",
+ "wordperch-testkit",
  "workspace-hack",
 ]
 
@@ -4442,6 +4443,7 @@ dependencies = [
  "wordperch-api",
  "wordperch-crypto",
  "wordperch-domain",
+ "wordperch-library-protocol",
  "wordperch-notify",
  "wordperch-store",
  "wordperch-testkit",
@@ -4534,6 +4536,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "tokio",
+ "wordperch-library-protocol",
 ]
 
 [[package]]

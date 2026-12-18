@@ -3,6 +3,7 @@
 // The testkit stays out of workspace-hack (`.config/hakari.toml`), so rmcp's client never reaches the server's crates.
 
 pub mod engine;
+pub mod library;
 pub mod mcp;
 pub mod registry;
 pub mod seal;

@@ -2,9 +2,18 @@
 //! the server about an account, its sections, its series and their books. The provider fills them; the catalogue
 //! sync stores them.
 //!
+//! [`LibraryProvider`] is the contract itself; its contract kit is `wordperch_testkit::library`.
+//!
 //! A provider names everything with opaque text (Kavita's integers as their decimal strings), and nothing here does
 //! arithmetic on an ID.
 
+mod provider;
+
+pub use provider::{
+    BookRef, Call, Capability, CatalogChange, CatalogPage, ChangePage, ContentReceipt, ContentSink, Cover,
+    LibraryCollection, LibraryFailure, LibraryInstallation, LibraryProvider, PageRequest, ProgressLocator, ReadingList,
+    ReadingListItem, SeriesFilter, SeriesMetadata, SeriesPage, SeriesRef,
+};
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
 

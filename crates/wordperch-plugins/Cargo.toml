@@ -33,6 +33,8 @@ webpki-roots.workspace = true
 wordperch-api = { path = "../wordperch-api" }
 wordperch-crypto = { path = "../wordperch-crypto" }
 wordperch-domain = { path = "../wordperch-domain" }
+# The test-only library-plugin world behind the library contract (#269; nothing serves it until #209).
+wordperch-library-protocol = { path = "../wordperch-library-protocol" }
 # Readers' automations reach plugin hooks through its `Hooks` seam (slice 7c).
 wordperch-notify = { path = "../wordperch-notify" }
 wordperch-store = { path = "../wordperch-store" }

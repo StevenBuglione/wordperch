@@ -18,7 +18,7 @@ const CATALOG_BODY: &str =
 /// A JSON object read into `T`. Kotlin's decoder refuses an array where an object belongs; serde's derive would
 /// read one by position.
 #[derive(Debug, Clone)]
-struct Obj<T>(T);
+pub(crate) struct Obj<T>(pub(crate) T);
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for Obj<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -110,6 +110,9 @@ pub struct ReadingList {
     pub item_count: i32,
     #[serde(default)]
     pub promoted: bool,
+    /// Who made it, by account name (`ownerUserName`).
+    #[serde(default)]
+    pub owner_user_name: Option<String>,
 }
 
 /// One book or series on a reading list (`KavitaReadingListItem`).
@@ -123,33 +126,28 @@ pub struct ReadingListItem {
     pub series_id: i32,
 }
 
-/// `KavitaMetadata`, as far as WordPerch reads it here; its lists are read to check their shape.
+/// `KavitaMetadata`: a series' summary, genres, year, writers and expected number of books.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Metadata {
-    #[allow(dead_code, reason = "read, as Kotlin's decoder checks its type")]
+pub(crate) struct Metadata {
     #[serde(default)]
-    summary: Option<String>,
-    #[allow(dead_code, reason = "read, as Kotlin's decoder checks its type")]
+    pub(crate) summary: Option<String>,
     #[serde(default)]
-    genres: Vec<Obj<Named>>,
-    #[allow(dead_code, reason = "read, as Kotlin's decoder checks its type")]
+    pub(crate) genres: Vec<Obj<Named>>,
     #[serde(default)]
-    release_year: i32,
-    #[allow(dead_code, reason = "read, as Kotlin's decoder checks its type")]
+    pub(crate) release_year: i32,
     #[serde(default)]
-    writers: Vec<Obj<Named>>,
+    pub(crate) writers: Vec<Obj<Named>>,
     #[serde(default)]
-    total_count: i32,
+    pub(crate) total_count: i32,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Pagination {
-    total_pages: i32,
-    #[allow(dead_code, reason = "read, as Kotlin's decoder checks its type")]
+pub(crate) struct Pagination {
+    pub(crate) total_pages: i32,
     #[serde(default)]
-    total_items: Option<i32>,
+    pub(crate) total_items: Option<i32>,
 }
 
 #[derive(Deserialize, Default)]
@@ -226,15 +224,16 @@ struct Writer {
 }
 
 #[derive(Deserialize, Clone)]
-struct Named {
+pub(crate) struct Named {
     #[serde(default)]
-    title: Option<String>,
+    pub(crate) title: Option<String>,
     #[serde(default)]
-    name: Option<String>,
+    pub(crate) name: Option<String>,
 }
 
 impl Named {
-    fn text(self) -> Option<String> {
+    /// `it.title ?: it.name`.
+    pub(crate) fn text(self) -> Option<String> {
         self.title.or(self.name)
     }
 }
@@ -515,26 +514,64 @@ impl Kavita {
                 .await,
         )
         .await?;
+        Ok(volume_order(volumes).into_iter().map(|(id, _)| id).collect())
+    }
+
+    /// A series' books in reading order with each one's own title when Kavita has one (`Kavita.files`, which
+    /// `KavitaLibraryProvider.readingOrder` maps to the contract's `BookRef`).
+    ///
+    /// # Errors
+    /// `upstream_not_found` for an ID Kavita can't have, else the contract's code for what went wrong.
+    pub async fn files(&self, key: &str, series: &str) -> Result<Vec<(String, Option<String>)>, Failure> {
+        let series = id(series)?;
+        let volumes: Vec<Volume> = reply(
+            self.http
+                .get(format!("{}?seriesId={series}", self.endpoint("Series/volumes")))
+                .header("x-api-key", key)
+                .send()
+                .await,
+        )
+        .await?;
         Ok(volume_order(volumes))
     }
 }
 
-/// `KavitaVolume`, as much of it as the reading order needs.
+/// `KavitaVolume`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Volume {
     chapters: Vec<VolumeChapter>,
     #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
     min_number: Option<f64>,
 }
 
+/// `KavitaChapter`.
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct VolumeChapter {
     id: i32,
+    #[serde(default)]
+    title_name: Option<String>,
+    #[serde(default)]
+    title: Option<String>,
 }
 
-/// `sortedWith(compareBy({ minNumber == null || <= 0 || >= 100000 }, { minNumber ?: 0 }))`, flattened, distinct.
-fn volume_order(mut volumes: Vec<Volume>) -> Vec<String> {
+/// A book's own title (`Kavita.files`): the first of its title name, its volume's name and its title that, trimmed,
+/// is not empty and has a letter, as a reader would write it.
+fn file_title(chapter: &VolumeChapter, volume: Option<&str>) -> Option<String> {
+    [chapter.title_name.as_deref(), volume, chapter.title.as_deref()]
+        .into_iter()
+        .flatten()
+        .map(|t| t.trim_matches(is_kotlin_whitespace))
+        .find(|t| !t.is_empty() && t.chars().any(char::is_alphabetic))
+        .map(crate::setup::book_title)
+}
+
+/// `sortedWith(compareBy({ minNumber == null || <= 0 || >= 100000 }, { minNumber ?: 0 }))`, flattened, distinct by
+/// ID: each book's ID and its own title.
+fn volume_order(mut volumes: Vec<Volume>) -> Vec<(String, Option<String>)> {
     let loose = |n: Option<f64>| n.is_none_or(|n| n <= 0.0 || n >= 100_000.0);
     volumes.sort_by(|a, b| {
         loose(a.min_number)
@@ -542,12 +579,15 @@ fn volume_order(mut volumes: Vec<Volume>) -> Vec<String> {
             .then(a.min_number.unwrap_or(0.0).total_cmp(&b.min_number.unwrap_or(0.0)))
     });
     let mut seen = std::collections::HashSet::new();
-    volumes
-        .into_iter()
-        .flat_map(|v| v.chapters)
-        .filter(|c| seen.insert(c.id))
-        .map(|c| c.id.to_string())
-        .collect()
+    let mut files = Vec::new();
+    for volume in volumes {
+        for chapter in &volume.chapters {
+            if seen.insert(chapter.id) {
+                files.push((chapter.id.to_string(), file_title(chapter, volume.name.as_deref())));
+            }
+        }
+    }
+    files
 }
 
 /// One series as `Series/{id}` reports it (`KavitaSeries`, mapped by `seriesDetail` to the contract's `SeriesRef`): its
@@ -570,15 +610,15 @@ struct SeriesRow {
 /// `KavitaReaderProgress`: where Kavita's own reader has the account in one book.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct ReaderProgress {
+pub(crate) struct ReaderProgress {
     #[serde(default)]
-    chapter_id: i32,
+    pub(crate) chapter_id: i32,
     #[serde(default)]
-    page_num: i32,
+    pub(crate) page_num: i32,
     #[serde(default)]
-    book_scroll_id: Option<String>,
+    pub(crate) book_scroll_id: Option<String>,
     #[serde(default)]
-    last_modified_utc: Option<String>,
+    pub(crate) last_modified_utc: Option<String>,
 }
 
 impl Kavita {
@@ -758,7 +798,8 @@ mod tests {
                 {"minNumber":100000,"chapters":[{"id":7}]},{"minNumber":1,"chapters":[{"id":3},{"id":4}]},{"chapters":[{"id":8}]}]"#,
         )
         .unwrap();
-        assert_eq!(volume_order(volumes), ["3", "4", "5", "9", "8", "7"]);
+        let ids: Vec<String> = volume_order(volumes).into_iter().map(|(id, _)| id).collect();
+        assert_eq!(ids, ["3", "4", "5", "9", "8", "7"]);
     }
 
     #[test]
