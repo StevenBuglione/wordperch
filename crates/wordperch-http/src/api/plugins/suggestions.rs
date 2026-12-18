@@ -15,16 +15,17 @@ use wordperch_plugins::bindings::exports::wordperch::plugin::metadata::MetadataC
 use wordperch_plugins::bindings::wordperch::plugin::types::BookQuery;
 use wordperch_plugins::{CallError, LOOKUP_TIMEOUT};
 
-use super::{Plugins, Who};
+use super::{Plugins, Who, cookie_reader, reader_token};
 use crate::api::Api;
-use crate::api::account::{Stop, token};
+use crate::api::account::Stop;
 use crate::api::support::private_json;
 
 pub(super) async fn serve(api: &Arc<Api>, plugins: &Plugins, parts: &Parts, book: String) -> Result<Response, Stop> {
-    // `active()`, then `detail(token, id)`: the reader's own session, and the book as they may open it.
-    let token = token(api, parts, false).await?;
-    let reader = crate::api::catalog::reader(api, token, false).await?;
-    let title = crate::api::book::with_book_titled(api, &reader, &book).await?;
+    // `active()`, then `detail(token, id)`: the reader's own session (or key), and the book as they may open it, a
+    // borrowed one through the lender's access.
+    let token = reader_token(api, parts).await?;
+    let reader = cookie_reader(api, token).await?;
+    let title = crate::api::book::any_title(api, &reader, &book).await?;
     plugins.books.saw(&reader.grant.id, &book);
     let who = Who::Reader {
         reader: Box::new(reader),

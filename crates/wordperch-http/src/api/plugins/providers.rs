@@ -11,16 +11,24 @@ use std::sync::Arc;
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
-use wordperch_accounts::reader;
+use wordperch_accounts::{keys, reader};
 use wordperch_api::types::ProviderDescriptor;
 use wordperch_plugins::bindings::exports::wordperch::plugin::plugin::Destination;
 use wordperch_plugins::{Caller, RENDER_TIMEOUT};
 use wordperch_study::grants;
 
-use super::Plugins;
+use super::{Plugins, cookie_reader, reader_token};
 use crate::api::Api;
-use crate::api::account::{Stop, token};
+use crate::api::account::Stop;
 use crate::api::support::{failure_after_private, private_json};
+
+/// A failure once the reply is private carries the private headers twice, as Kotlin's does.
+fn after_private(stop: Stop) -> Stop {
+    match stop {
+        Stop::Fail(e) => Stop::Reply(failure_after_private(&e)),
+        other => other,
+    }
+}
 
 /// A plugin's assistant as a provider (`PluginReadingProvider`).
 struct Assistant {
@@ -53,7 +61,14 @@ fn valid(id: &str, model: &str) -> bool {
 }
 
 pub(super) async fn serve(api: &Arc<Api>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
-    let token = token(api, parts, false).await?;
+    let token = reader_token(api, parts).await?;
+    // A reader's key in the cookie acts as its reader (`keyGrant`), checked once the reply is private.
+    let key = match token.as_deref() {
+        Some(key) if keys::token_shaped(key) => {
+            Some(cookie_reader(api, token.clone()).await.map_err(after_private)?.grant.id)
+        }
+        _ => None,
+    };
     let assistants: Vec<Assistant> = plugins
         .host
         .running()
@@ -79,14 +94,17 @@ pub(super) async fn serve(api: &Arc<Api>, plugins: &Plugins, parts: &Parts) -> R
     // Made private before the reader is checked: a failure from here on carries the headers twice.
     let allowed = api
         .db(move |store| {
-            let grant = reader::signed_in(store, token.as_deref(), false, wordperch_accounts::now())?;
+            let reader = match key {
+                Some(reader) => reader,
+                None => reader::signed_in(store, token.as_deref(), false, wordperch_accounts::now())?.id,
+            };
             store.read(|db| {
                 profiles
                     .iter()
                     .map(|profile| {
                         Ok((
-                            grants::can_use(db, &grant.id, profile, false)?,
-                            grants::can_use(db, &grant.id, profile, true)?,
+                            grants::can_use(db, &reader, profile, false)?,
+                            grants::can_use(db, &reader, profile, true)?,
                         ))
                     })
                     .collect::<wordperch_accounts::Result<Vec<_>>>()

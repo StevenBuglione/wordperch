@@ -139,7 +139,8 @@ async fn view_book(
     let Who::Reader { reader, .. } = who else {
         return Err(failure("sign_in_required"));
     };
-    let title = crate::api::book::with_book_titled(api, reader, id).await?;
+    // A book another reader lent this one opens through the lender's access (`withLoan`).
+    let title = crate::api::book::any_title(api, reader, id).await?;
     plugins.books.saw(&reader.grant.id, id);
     Ok(Some(BookQuery {
         title,

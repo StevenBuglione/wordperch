@@ -36,6 +36,7 @@ mod metadata;
 mod opds;
 mod owner;
 mod pairing;
+mod plugin_access;
 pub mod plugins;
 pub mod prepare;
 mod principals;
@@ -289,6 +290,7 @@ pub fn scenarios() -> Vec<Scenario> {
     all.extend(prepare::scenarios());
     all.extend(push::scenarios());
     all.extend(plugins::scenarios());
+    all.extend(plugin_access::scenarios());
     all.extend(automations::scenarios());
     // Last: they leave the reading-app, agent and sign-in buckets empty for up to a minute.
     all.push(opds::limit_scenario());

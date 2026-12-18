@@ -133,7 +133,7 @@ pub struct Server {
     #[serde(default)]
     pub exports: Option<PathBuf>,
     /// Which plugin package this server installs (#269): `wasm` where the front door runs plugins
-    /// (`WORDPERCH_RUST_PLUGINS=on`), `jar` where Kotlin does. Unset, it follows [`Server::kind`].
+    /// (unless `WORDPERCH_RUST_PLUGINS=off`), `jar` where Kotlin does. Unset, it follows [`Server::kind`].
     #[serde(default)]
     pub plugins: Option<String>,
 }

@@ -1,5 +1,6 @@
 //! Scripts' API keys: creating, listing and revoking them (Kotlin `keys/ApiKeys.kt`). Checking a key on a request
-//! stays in Kotlin until every route has moved.
+//! stays in Kotlin until every route has moved, except on the plugin routes, which Kotlin no longer serves while the
+//! front door runs plugins (M9): there [`authenticate`] and [`log_use`] check and log a key as Kotlin's do.
 
 use std::collections::HashMap;
 
@@ -16,6 +17,8 @@ const MAX_ACTIVE: i64 = 20;
 const MAX_LIBRARIES: usize = 50;
 const MAX_DAYS: i64 = 3_650;
 const RECENT: i64 = 20;
+/// How long the use log keeps each request: 90 days.
+const KEEP_USES_SECONDS: i64 = 90 * 86_400;
 
 /// `ApiKeyInput`.
 #[derive(Debug, Deserialize)]
@@ -240,4 +243,127 @@ pub fn revoke(db: &Transaction<'_>, principal: Option<&str>, id: &str, now: i64)
         params![now, id, principal],
     )?;
     Ok(())
+}
+
+/// `ApiKeys.TOKEN`: `wpk_` and 43 characters of unpadded base64url.
+pub fn token_shaped(token: &str) -> bool {
+    token.strip_prefix(API_KEY_PREFIX).is_some_and(crate::token_shaped)
+}
+
+/// `ApiKeys.bearer`: the key in a `Bearer` `Authorization` value (at most 200 characters, the scheme in any case,
+/// trimmed as Kotlin trims), or `None` when it isn't a script key in form.
+pub fn bearer(header: &str) -> Option<&str> {
+    let scheme = header.get(..7).filter(|s| s.eq_ignore_ascii_case("bearer "))?;
+    let token = kotlin::trim(&header[scheme.len()..]);
+    (kotlin::utf16_len(header) <= 200 && token_shaped(token)).then_some(token)
+}
+
+/// `ApiKeyAccess`: a request proven by a script's key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Access {
+    pub id: String,
+    /// The reader the key acts as; `None` for the owner's key.
+    pub principal: Option<String>,
+    pub scopes: Vec<String>,
+    /// The libraries the key is limited to; `None` for all the reader's.
+    pub libraries: Option<Vec<String>>,
+}
+
+/// `ApiKeys.authenticate`: the key behind `token` when it is live (not revoked, not expired, and a reader's key only
+/// while that reader is active in `connection`, the library served), else `None`. With `touch`, its last use is
+/// written at most once a minute.
+pub fn authenticate(
+    db: &Connection,
+    token: &str,
+    connection: Option<&str>,
+    now: i64,
+    touch: bool,
+) -> Result<Option<Access>> {
+    if !token_shaped(token) {
+        return Ok(None);
+    }
+    let digest = verifier(token);
+    let row = db
+        .query_row(
+            "SELECT k.id, k.principal_id, k.verifier, k.scopes, k.libraries, k.last_used_at FROM api_key k
+             LEFT JOIN library_reader r ON r.id=k.principal_id
+             WHERE k.verifier=? AND k.kind='script' AND k.revoked_at IS NULL AND (k.expires_at IS NULL OR k.expires_at>?)
+               AND (k.principal_id IS NULL OR (r.active=1 AND r.connection_id IS ?))",
+            params![digest.as_slice(), now, connection],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, Option<String>>(1)?,
+                    r.get::<_, Vec<u8>>(2)?,
+                    r.get::<_, String>(3)?,
+                    r.get::<_, Option<String>>(4)?,
+                    r.get::<_, Option<i64>>(5)?,
+                ))
+            },
+        )
+        .optional()?;
+    let Some((id, principal, stored, scopes, libraries, last_used)) = row else {
+        return Ok(None);
+    };
+    // A reader's key needs a library to act in; the owner's key works without one.
+    if !wordperch_crypto::tokens::verifier_matches(token, &stored) || (principal.is_some() && connection.is_none()) {
+        return Ok(None);
+    }
+    if touch && now - last_used.unwrap_or(0) >= 60 {
+        db.execute("UPDATE api_key SET last_used_at=? WHERE id=?", params![now, id])?;
+    }
+    let libraries = libraries
+        .map(|l| serde_json::from_str(&l))
+        .transpose()
+        .map_err(|_| Error::Internal("a key's libraries are not a list"))?;
+    Ok(Some(Access {
+        id,
+        principal,
+        scopes: scopes
+            .split(' ')
+            .filter(|s| SCOPES.contains(s))
+            .map(str::to_owned)
+            .collect(),
+        libraries,
+    }))
+}
+
+/// `ApiKeys.logUse`: one request a key made and the status it got (the method cut to 10 characters, the path to
+/// 300), and uses older than 90 days let go.
+pub fn log_use(db: &Connection, access: &Access, method: &str, path: &str, status: u16, now: i64) -> Result<()> {
+    db.execute(
+        "INSERT INTO api_key_use(key_id,principal_id,method,path,status,at) VALUES(?,?,?,?,?,?)",
+        params![
+            access.id,
+            access.principal,
+            kotlin::take(method, 10),
+            kotlin::take(path, 300),
+            status,
+            now
+        ],
+    )?;
+    db.execute(
+        "DELETE FROM api_key_use WHERE key_id=? AND at<?",
+        params![access.id, now - KEEP_USES_SECONDS],
+    )?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_bearer_key_is_read_as_kotlin_reads_it() {
+        let key = format!("wpk_{}", "A".repeat(43));
+        assert_eq!(bearer(&format!("Bearer {key}")), Some(key.as_str()));
+        assert_eq!(bearer(&format!("bEARER  {key} ")), Some(key.as_str()));
+        assert_eq!(bearer(&format!("Bearer {key}{}", " ".repeat(160))), None);
+        assert_eq!(bearer(&format!("Bearer wpk_{}", "A".repeat(42))), None);
+        assert_eq!(bearer(&format!("Bearer wpa_{}", "A".repeat(43))), None);
+        assert_eq!(bearer(&format!("Basic {key}")), None);
+        assert_eq!(bearer("Bear"), None);
+        assert!(token_shaped(&key));
+        assert!(!token_shaped(&"A".repeat(43)));
+    }
 }

@@ -18,9 +18,13 @@ Flutter reader (web PWA) and the WordPerch Preview app on the paired BRAVIA TV.
      server it runs as its child, and releases/N/server/bin/wordperch the script that starts them;
      `--kotlin build` builds that Kotlin child from the same commit instead (the front door relies on hooks the
      Kotlin server gains along with each ported milestone), with the agent programs built by Go from Nix;
+     With --server rust it also copies the committed WebAssembly plugins the Preview runs (Open Library) from the
+     commit into releases/N/plugins;
   4. records the artifact hashes and source trees in baseline-N;
   5. stops the Preview, backs up its database with the current server, verifies the backup, switches
-     `current` to releases/N and starts it again, rolling back automatically if it does not come up;
+     `current` to releases/N, installs and approves those plugins with the new server's `plugins install` (it does
+     nothing where WORDPERCH_RUST_PLUGINS=off; an old JAR in the plugins folder stays there for a rollback), and
+     starts it again, rolling back automatically if it does not come up;
   6. verifies the artifacts and the services, checks the PWA in Chromium and WebKit, and updates the TV
      app in place (holding the `bravia` device lock) and checks it.
 Earlier releases stay on disk for rollback. The Preview's database, key, sessions, signing key and TV
@@ -59,6 +63,9 @@ SERVICE = UNITS[0]
 # Source trees whose exact hashes each baseline records, so a review names what it approved.
 TREES = ("apps/flutter", "contracts", "design/brand", "shared/i18n", "crates")
 BUILD_TOOLS = "apps/flutter/build/android-sdk/libexec/android-sdk/build-tools/36.0.0"
+# The WebAssembly plugins a Preview with the Rust front door runs (M9): each committed package with exactly the
+# permissions it requests, which the owner approved for its JAR before the cut-over.
+PLUGINS = (("plugins/open-library/openlibrary.wasm", ("library:read", "network:openlibrary.org", "storage")),)
 
 
 def say(*parts):
@@ -253,6 +260,39 @@ def package_server(dest, mode, previous, kotlin_build=None):
     return f"Rust front door {os.readlink(dest / 'rust')} ({origin}) with the Kotlin server {child}"
 
 
+def package_plugins(commit, dest):
+    """The committed WebAssembly plugins, read from the commit itself into releases/N/plugins."""
+    (dest / "plugins").mkdir()
+    for path, _ in PLUGINS:
+        package = subprocess.run(["git", "show", f"{commit}:{path}"], cwd=REPO, capture_output=True, check=False)
+        if package.returncode or not package.stdout:
+            fail(f"{path} is not in {commit[:12]}")
+        (dest / "plugins" / Path(path).name).write_bytes(package.stdout)
+
+
+def install_plugins(number):
+    """Installs and approves build N's plugins through its own server, with the Preview stopped and `current` already
+    on build N. A failure leaves the build to start without them; the update then reports it. Returns what failed."""
+    failed = []
+    for path, grants in PLUGINS:
+        name = Path(path).name
+        package = ROOT / "releases" / str(number) / "plugins" / name
+        result = subprocess.run([str(ROOT / "bin/run"), "plugins", "install", str(package), "--grant", ",".join(grants)],
+                                cwd=ROOT, text=True, capture_output=True, check=False, timeout=300)
+        # The server's own words may name private paths, so they go to the Preview's build folder, not the terminal.
+        log = ROOT / "build" / f"plugins-{number}.log"
+        log.parent.mkdir(exist_ok=True)
+        with log.open("a") as out:
+            out.write(f"$ plugins install {name}\n{result.stdout}{result.stderr}")
+        answer = result.stdout.strip().splitlines()
+        if result.returncode or not answer:
+            say(f"installing {name} failed (exit status {result.returncode}); see build/plugins-{number}.log")
+            failed.append(f"{name} install")
+        else:
+            say(answer[-1])
+    return failed
+
+
 def baseline(number, commit):
     """Artifact hashes and source trees for `verify`, in the format earlier baselines used."""
     dest = ROOT / "releases" / str(number)
@@ -310,13 +350,18 @@ def backup(number):
     return folder
 
 
-def switch(number):
+def switch(number, plugins=False):
+    """Switches to build N, installing its plugins first when it carries them; returns the previous build and what
+    failed of the plugins."""
     previous = current_build()
+    failed = []
     systemctl("stop", SERVICE)
     try:
         folder = backup(number)
         say("database backed up to", folder)
         point_current(number)
+        if plugins:
+            failed = install_plugins(number)
     finally:
         systemctl("start", SERVICE)
     release = wait_ready()
@@ -329,7 +374,7 @@ def switch(number):
             fail(f"build {previous} did not come back either; see journalctl --user -u {SERVICE}")
         fail(f"build {number} failed to start and the Preview is back on {previous}")
     say("serving build", number, "server release", release)
-    return previous
+    return previous, failed
 
 
 # --- verification ----------------------------------------------------------------------------------
@@ -422,19 +467,21 @@ def update(arg):
                 shutil.copy2(previous / name, dest / name)
         kotlin = build_kotlin(src, number) if arg.kotlin == "build" else None
         server = package_server(dest, arg.server, previous, kotlin)
+        if arg.server == "rust":
+            package_plugins(commit, dest)
     except BaseException:
         shutil.rmtree(dest, ignore_errors=True)
         raise
     (dest / "report.json").write_text(json.dumps({
         "build": number, "commit": commit, "web": "built" if arg.web else f"from {previous.name}",
         "tv": "built" if arg.tv else f"from {previous.name}", "server": server,
+        "plugins": [Path(p).name for p, _ in PLUGINS] if arg.server == "rust" else "unchanged",
         "created": datetime.datetime.now().isoformat(timespec="seconds")}, indent=2) + "\n")
     baseline(number, commit)
-    old = switch(number)
+    old, failed = switch(number, plugins=arg.server == "rust")
     verify(False)
     # Install the TV app before the checks, so a failed web check never leaves the TV behind the server. The TV
     # refuses while it is off or in use; the web checks still run, and `install-tv` finishes it later.
-    failed = []
     if arg.tv:
         try:
             update_tv(number, old)
@@ -449,7 +496,7 @@ def update(arg):
             say("TV not touched (no --tv); check it later with `tools/release/preview check tv restart navigate`")
     if failed:
         fail(f"build {number} is live, but the {' and '.join(failed)} failed; rerun with `tools/release/preview "
-             "install-tv` or `check`, or `tools/release/preview rollback`")
+             "install-tv` or `check`, install a plugin from Admin → Plugins, or `tools/release/preview rollback`")
     say(f"build {number} is live and verified")
 
 

@@ -43,6 +43,7 @@ mod oidc;
 mod opds;
 mod owner;
 mod plugins;
+pub use plugins::install_stopped as install_plugin;
 mod prepare;
 mod push;
 mod reading;
@@ -131,8 +132,9 @@ impl ApiConfig {
 /// The plugin host's switch and folder (M9).
 #[derive(Debug, Clone, Default)]
 pub struct Plugins {
-    /// `WORDPERCH_RUST_PLUGINS=on`: the front door builds the WebAssembly plugin host and sends readers' automations
-    /// to its hooks; off (the default until the cut-over) leaves plugins and their hooks to Kotlin.
+    /// `WORDPERCH_RUST_PLUGINS`: on (the default since the cut-over, M9 slice 10) the front door builds the
+    /// WebAssembly plugin host, answers every plugin route and sends readers' automations to its hooks; `off`, the
+    /// rollback, leaves plugins, their JARs and their hooks to Kotlin.
     pub rust: bool,
     /// `WORDPERCH_PLUGINS_DIR`, else `plugins` in the state folder, as Kotlin reads it.
     pub folder: PathBuf,
@@ -313,9 +315,13 @@ impl Route {
 }
 
 /// Whether Rust may answer `route` for `request`: one without `Authorization`, or an OPDS one whose only
-/// `Authorization` is `Basic` (the API-key check Kotlin runs on every path reads `Bearer` values alone).
+/// `Authorization` is `Basic` (the API-key check Kotlin runs on every path reads `Bearer` values alone). A plugin
+/// route takes any: Kotlin serves none while the front door runs plugins, so its routes check keys as Kotlin's
+/// API-key check does (M9 slice 10).
 fn admits(route: &Route, request: &Request) -> bool {
-    if matches!(route, Route::Opds(_)) {
+    if matches!(route, Route::Plugins(_)) {
+        true
+    } else if matches!(route, Route::Opds(_)) {
         opds::basic_only(request.headers())
     } else if matches!(route, Route::Mcp(_)) {
         mcp::admits(request.headers())

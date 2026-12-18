@@ -14,7 +14,9 @@ use wordperch_accounts::Error;
 use wordperch_plugins::registry::wire::{InstallRequest, ReaderPluginChange, RegistryInput};
 use wordperch_plugins::registry::{self, Failure};
 
-use super::{Plugins, READER_COOKIE, blocking, owner_only, source_owner, source_request, trusted_mutation};
+use super::{
+    Plugins, READER_COOKIE, blocking, cookie_reader, owner_only, source_owner, source_request, trusted_mutation,
+};
 use crate::api::Api;
 use crate::api::account::{Call, Stop};
 use crate::api::support::{cookie, error, failure, private, private_json};
@@ -86,17 +88,15 @@ pub(super) async fn install(api: &Arc<Api>, plugins: &Plugins, call: &mut Call, 
     Ok(answer(StatusCode::CREATED, &installed))
 }
 
-/// Kotlin's `signedInReader`: the reader's own session (not a TV's, not the owner's), else 401 `sign_in_required`.
+/// Kotlin's `signedInReader`: the reader's own session or a reader's key in their cookie (not a TV's, not the
+/// owner's), else 401 `sign_in_required`.
 async fn signed_in_reader(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
     let served = api.library_served().await.ok_or(Stop::Forward)?;
     let Some(token) = token.filter(|_| served) else {
         return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
     };
-    if token.starts_with(wordperch_crypto::tokens::API_KEY_PREFIX) {
-        return Err(Stop::Forward);
-    }
-    Ok(crate::api::catalog::reader(api, Some(token), false).await?.grant.id)
+    Ok(cookie_reader(api, Some(token)).await?.grant.id)
 }
 
 /// `GET /me/plugins`: the registry plugins the owner approved, with whether this reader turned each on.

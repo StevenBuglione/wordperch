@@ -38,9 +38,27 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// The WebAssembly plugins the front door runs (M9).
+    Plugins {
+        #[command(subcommand)]
+        action: Plugins,
+    },
     /// `relay`, `admin claim|recover|init-key`, `agents check` and `backup ...`, run by the Kotlin server.
     #[command(external_subcommand)]
     Kotlin(Vec<OsString>),
+}
+
+#[derive(Subcommand)]
+enum Plugins {
+    /// Installs a WebAssembly plugin and grants it exactly the permissions it requests, with the server stopped. A
+    /// package already installed with those grants is left as it is.
+    Install {
+        /// The plugin package (`.wasm`).
+        file: PathBuf,
+        /// Every permission the plugin requests, separated by commas.
+        #[arg(long, value_delimiter = ',')]
+        grant: Vec<String>,
+    },
 }
 
 /// The settings the Kotlin server reads too, with its defaults.
@@ -147,10 +165,10 @@ fn api_config(var: &impl Fn(&str) -> Option<String>, port: u16) -> anyhow::Resul
         },
         ai: wordperch_http::AiOptions::read(&raw),
         plugins: wordperch_http::api::Plugins {
-            // Off until the plugin cut-over (M9 slice 10).
+            // On by default since the plugin cut-over (M9 slice 10); `off` is the rollback.
             rust: match var("WORDPERCH_RUST_PLUGINS").as_deref() {
-                Some("on") => true,
-                None | Some("off") => false,
+                None | Some("on") => true,
+                Some("off") => false,
                 Some(_) => bail!("WORDPERCH_RUST_PLUGINS must be on or off"),
             },
             folder: plugins,
@@ -224,13 +242,43 @@ fn main() -> anyhow::Result<()> {
         .with_writer(std::io::stderr)
         .init();
     let settings = Settings::from_env()?;
-    if let Some(Command::Kotlin(args)) = cli.command {
-        return Err(kotlin::exec_command(&settings.kotlin, &args));
+    match cli.command {
+        Some(Command::Kotlin(args)) => return Err(kotlin::exec_command(&settings.kotlin, &args)),
+        Some(Command::Plugins {
+            action: Plugins::Install { file, grant },
+        }) => return install_plugin(settings, &file, &grant),
+        None => {}
     }
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?
         .block_on(serve(settings))
+}
+
+/// `wordperch plugins install`: the Preview's release command installs the plugins it ships this way, with the
+/// server stopped. Nothing is installed where the front door doesn't run plugins.
+#[expect(
+    clippy::print_stdout,
+    reason = "the command's answer, for the release command to show"
+)]
+fn install_plugin(settings: Settings, file: &std::path::Path, grants: &[String]) -> anyhow::Result<()> {
+    let bytes = std::fs::read(file).with_context(|| format!("could not read {}", file.display()))?;
+    let Some(api) = settings.api else {
+        println!("WORDPERCH_RUST_ROUTES=off leaves plugins to Kotlin: nothing installed");
+        return Ok(());
+    };
+    let installed = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(wordperch_http::api::install_plugin(&api, bytes, grants))
+        .map_err(anyhow::Error::msg)?;
+    println!(
+        "{}",
+        installed
+            .as_deref()
+            .unwrap_or("WORDPERCH_RUST_PLUGINS=off leaves plugins to Kotlin: nothing installed")
+    );
+    Ok(())
 }
 
 /// This start's boot ID, given to the Kotlin child and to Rust's routes alike (S10): 32 hex digits, which Kotlin's
@@ -413,6 +461,23 @@ mod tests {
             Some(format!("automations,{routes},plugins"))
         );
         assert_eq!(kotlin_off("", false, false, true), None);
+    }
+
+    /// The front door runs plugins unless `WORDPERCH_RUST_PLUGINS=off`, the rollback (M9 slice 10).
+    #[test]
+    fn plugins_are_rusts_unless_turned_off() {
+        let plugins = |value: Option<&str>| {
+            let var = |name: &str| {
+                (name == "WORDPERCH_RUST_PLUGINS")
+                    .then(|| value.map(str::to_owned))
+                    .flatten()
+            };
+            api_config(&var, 8785).map(|config| config.runs_plugins())
+        };
+        assert!(plugins(None).unwrap());
+        assert!(plugins(Some("on")).unwrap());
+        assert!(!plugins(Some("off")).unwrap());
+        assert!(plugins(Some("yes")).is_err());
     }
 
     #[test]

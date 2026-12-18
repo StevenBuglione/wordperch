@@ -7,7 +7,9 @@
 //! has. So a request with an `Authorization` header goes to Kotlin, whose API-key check runs on every path, unless
 //! it is OPDS under `{base}/opds` with a single `Basic` header, or `{base}/mcp` with a single agent or chat-turn
 //! token (`Bearer wpa_…`, `Bearer wpt_…`): that check reads `wpk_` keys only, and an agent token or a
-//! reading-app password is checked by Rust as Kotlin checks it ([`api`]). A reader file whose type Rust hasn't been
+//! reading-app password is checked by Rust as Kotlin checks it ([`api`]). A plugin route Rust answers with any
+//! `Authorization`, checking a `wpk_` key there as Kotlin does, since Kotlin serves no plugin route while Rust runs
+//! plugins. A reader file whose type Rust hasn't been
 //! checked against goes to Kotlin too.
 //!
 //! `/internal/` paths are Kotlin's hooks for this process alone and are never passed on.

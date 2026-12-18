@@ -19,11 +19,11 @@ use crate::client::{As, NO_ORIGIN, Payload, Reply};
 /// The start of every plugin scenario's name, which turns the plugin masks on for it.
 pub const PLUGIN: &str = "a plugin";
 
-const ADMIN: &str = "/api/v2/admin/plugins";
+pub(super) const ADMIN: &str = "/api/v2/admin/plugins";
 const REGISTRIES: &str = "/api/v2/admin/plugin-registries";
-const VIEWS: &str = "/api/v2/plugin-views";
+pub(super) const VIEWS: &str = "/api/v2/plugin-views";
 const GREETER: &str = "fixture.greeter";
-const VIEW_LAB: &str = "fixture.views";
+pub(super) const VIEW_LAB: &str = "fixture.views";
 
 pub(super) fn scenarios() -> Vec<Scenario> {
     vec![
@@ -50,12 +50,12 @@ pub(super) fn scenarios() -> Vec<Scenario> {
     ]
 }
 
-fn owner(cx: &Context<'_>) -> String {
+pub(super) fn owner(cx: &Context<'_>) -> String {
     cx.owner_cookie()
 }
 
 /// A TV paired for the prepared reader, for the plugin scenarios.
-fn tv(cx: &Context<'_>) -> anyhow::Result<String> {
+pub(super) fn tv(cx: &Context<'_>) -> anyhow::Result<String> {
     if cx.state.get("plugins-tv").is_none() {
         pair_tv(cx, cx.reader(), "plugins-tv", "plugins-tv-id")?;
     }
@@ -69,7 +69,7 @@ fn upload(cx: &Context<'_>, name: &str) -> anyhow::Result<Reply> {
 }
 
 /// Uploads fixture `name` and approves exactly `permissions`; the plugin's status after.
-fn install(cx: &Context<'_>, name: &str, id: &str, permissions: &[&str]) -> anyhow::Result<String> {
+pub(super) fn install(cx: &Context<'_>, name: &str, id: &str, permissions: &[&str]) -> anyhow::Result<String> {
     let uploaded = upload(cx, name)?.expect(201)?;
     ensure!(
         uploaded.json()?["status"] == "AWAITING_APPROVAL",
@@ -88,7 +88,7 @@ fn install(cx: &Context<'_>, name: &str, id: &str, permissions: &[&str]) -> anyh
 }
 
 /// Removes plugin `id` and everything it kept.
-fn remove(cx: &Context<'_>, id: &str) -> anyhow::Result<()> {
+pub(super) fn remove(cx: &Context<'_>, id: &str) -> anyhow::Result<()> {
     cx.client
         .delete(As::Cookie(&owner(cx)), &format!("{ADMIN}/{id}?deleteData=true"))?
         .expect(204)?;

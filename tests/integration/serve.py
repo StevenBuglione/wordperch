@@ -33,7 +33,7 @@ The descriptor (JSON):
 `plugin_fixtures` names each plugin fixture's builds that exist (#269), null where one doesn't: the JAR Kotlin loads
 (plugins/testing/<name>, built by Gradle's `:plugins:testing:<name>:jar`) and its WebAssembly twin the front door loads
 (plugins/fixtures/<name>, committed). A scenario installs the one its server runs: each server's `plugins` is `wasm`
-when the front door runs plugins (`WORDPERCH_RUST_PLUGINS=on`), else `jar`.
+when the front door runs plugins (unless `WORDPERCH_RUST_PLUGINS=off`), else `jar`.
 startup_ms runs from starting the process to its first ready health check. `reader` is the prepared reader's Kavita
 account; `other` is a second account that is not a reader yet. Kavita's login trades either's username and
 password for its key.
@@ -105,8 +105,8 @@ def server_for(kind, kotlin, env):
     # `off` gives Intelligence back to Kotlin (#268); unset, the front door runs it, as it does by default since S9.
     if intelligence := os.environ.get("WORDPERCH_RUST_INTELLIGENCE"):
         env["WORDPERCH_RUST_INTELLIGENCE"] = intelligence
-    # `on` has the front door run the WebAssembly plugins and their routes (#269); off, the default until the cut-over,
-    # leaves them, and the JARs, to Kotlin.
+    # `off` gives plugins, their routes and hooks, and the JARs back to Kotlin (#269); unset, the front door runs the
+    # WebAssembly plugins, as it does by default since the cut-over (M9 slice 10).
     if plugins := os.environ.get("WORDPERCH_RUST_PLUGINS"):
         env["WORDPERCH_RUST_PLUGINS"] = plugins
     return rust, env
@@ -114,7 +114,7 @@ def server_for(kind, kotlin, env):
 
 def plugin_build(kind):
     """Which plugin package a server of [kind] installs: `wasm` where the front door runs plugins, else `jar`."""
-    runs = os.environ.get("WORDPERCH_RUST_PLUGINS") == "on" and os.environ.get("WORDPERCH_RUST_ROUTES") != "off"
+    runs = os.environ.get("WORDPERCH_RUST_PLUGINS") != "off" and os.environ.get("WORDPERCH_RUST_ROUTES") != "off"
     return "wasm" if kind == "rust" and runs else "jar"
 
 
