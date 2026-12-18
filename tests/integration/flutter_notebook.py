@@ -18,8 +18,9 @@ def verify(engine, width, height):
             def record(request):
                 path = urlsplit(request.url).path
                 if request.method in ("POST", "PUT", "PATCH", "DELETE"):
-                    # Home refreshes the read-only study progress snapshot by POST.
-                    if path.endswith("/study") and request.post_data_json == {"mode": "progress"}:
+                    # Home refreshes the read-only study progress snapshot by POST; the generated client sends
+                    # the request's other fields too, empty.
+                    if path.endswith("/study") and (request.post_data_json or {}).get("mode") == "progress":
                         return
                     writes.append(path)
 

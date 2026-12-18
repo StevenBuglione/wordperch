@@ -236,7 +236,7 @@ def external(executable, kavita, web):
     (STATE / "claim.code").write_text(code)
     os.chmod(STATE / "claim.code", 0o600)
     log = open(STATE / "server.log", "w")
-    server = subprocess.Popen([str(executable)], env=env, stdout=log, stderr=subprocess.STDOUT)
+    server = spawn(executable, env, log)
     try:
         info = {"server": f"http://127.0.0.1:{PORT}", "kavita": kavita, "claimCodeFile": str(STATE / "claim.code")}
         (STATE / "stack.json").write_text(json.dumps(info, indent=2))
@@ -246,6 +246,13 @@ def external(executable, kavita, web):
     finally:
         server.terminate()
         server.wait(10)
+
+
+def spawn(executable, env, log):
+    """Starts the server with SIGINT and SIGTERM unblocked. main() blocks them to wait for one, and a blocked mask
+    survives exec: the JVM unblocks its own, but the Rust server would never see the terminate."""
+    unblock = lambda: signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGINT, signal.SIGTERM})  # noqa: E731
+    return subprocess.Popen([str(executable)], env=env, stdout=log, stderr=subprocess.STDOUT, preexec_fn=unblock)
 
 
 def main():
@@ -275,7 +282,7 @@ def main():
             (STATE / "plugins").mkdir(exist_ok=True)
             env = server_env(web)
             log = open(STATE / "server.log", "a")
-            server = subprocess.Popen([str(executable)], env=env, stdout=log, stderr=subprocess.STDOUT)
+            server = spawn(executable, env, log)
             print(f"Server is up again for {kavita}. Ctrl-C stops it.", flush=True)
             try:
                 signal.sigwait({signal.SIGINT, signal.SIGTERM})
@@ -327,7 +334,7 @@ def sample(executable, plugin, web, state):
         subprocess.run([str(executable), "admin", "init-key"], check=True, env=env)
         code = subprocess.check_output([str(executable), "admin", "claim"], text=True, env=env).strip()
         log = open(state / "server.log", "w")
-        server = subprocess.Popen([str(executable)], env=env, stdout=log, stderr=subprocess.STDOUT)
+        server = spawn(executable, env, log)
         wp = fixture.WordPerch(PORT)
         wp.origin = wp.origin.removesuffix("/private")
         until = monotonic() + 30
@@ -352,7 +359,8 @@ def sample(executable, plugin, web, state):
         until = monotonic() + 15
         while True:
             listed, _ = wp.request("admin/plugins", session=owner)
-            found = next((p for p in listed["plugins"] if p["id"] == "openlibrary"), None)
+            # The Rust host also lists the JAR, as FAILED; the plugin to approve is the one awaiting approval.
+            found = next((p for p in listed["plugins"] if p["id"] == "openlibrary" and p.get("status") == "AWAITING_APPROVAL"), None)
             if found:
                 break
             if monotonic() > until:

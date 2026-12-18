@@ -1,4 +1,5 @@
 """Interrupted submissions on loopback with a fresh Kotlin server per engine."""
+from contextlib import contextmanager
 import json
 import re
 
@@ -37,12 +38,32 @@ def grade(page):
     destination = page.url
     page.goto("about:blank")
     page.context.set_offline(False)
-    with page.expect_response(lambda response: response.url.endswith("/notebook/review")) as replay:
+    with kept(page, "**/notebook/review") as replays:
         page.goto(destination)
         accessible(page)
-    assert replay.value.ok and replay.value.request.post_data_json == saved
-    assert replay.value.json()["due"] is False
-    page.wait_for_function("key => localStorage.getItem(key) === null", arg=key)
+        page.wait_for_function("key => localStorage.getItem(key) === null", arg=key)
+    sent, status, body = replays[0]
+    assert status == 200 and sent == saved, replays
+    assert body["due"] is False
+
+
+@contextmanager
+def kept(page, pattern):
+    """Each write to [pattern] as (body sent, status, body answered). The reader may move on before a response's
+    body is read through page.expect_response, so these are answered through a route that keeps them."""
+    replies = []
+
+    def keep(route):
+        response = route.fetch()
+        if route.request.method != "GET":
+            replies.append((route.request.post_data_json, response.status, response.json()))
+        route.fulfill(response=response)
+
+    page.route(pattern, keep)
+    try:
+        yield replies
+    finally:
+        page.unroute(pattern, keep)
 
 
 def compare_edits(page, wp, book):
@@ -92,12 +113,12 @@ def compare_edits(page, wp, book):
     click(page, "Edit note")
     expect(page.get_by_text("From the other device.").last).to_be_visible()
     expect(page.get_by_text(re.compile("On this device")).last).to_be_visible()
-    with page.expect_response(lambda r: r.request.method == "PATCH" and r.url.endswith(path)) as saved:
+    with kept(page, "**" + path) as saves:
         click(page, "Keep mine")
-    assert saved.value.ok
-    assert saved.value.request.post_data_json["expectedRevision"] == updated["revision"]
-    assert saved.value.json()["body"] == stored["body"]
-    page.wait_for_function("key => localStorage.getItem(key) === null", arg=key)
+        page.wait_for_function("key => localStorage.getItem(key) === null", arg=key)
+    sent, status, body = saves[-1]
+    assert status == 200 and sent["expectedRevision"] == updated["revision"], saves
+    assert body["body"] == stored["body"]
 
 
 def run():
@@ -107,7 +128,9 @@ def run():
                 errors = []
                 browser = engine.launch()
                 try:
-                    page = open_reader(browser, wp.origin, 1240, 882, errors)
+                    # The queues live in localStorage and the reader reloads only online; without the service
+                    # worker, page.route sees the replays (kept).
+                    page = open_reader(browser, wp.origin, 1240, 882, errors, service_workers="block")
                     grade(page)
                     compare_edits(page, wp, book)
                     assert not errors, errors

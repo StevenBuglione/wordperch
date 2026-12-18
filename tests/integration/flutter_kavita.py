@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 import json
 import os
+import re
 from pathlib import Path
 import signal
 import socket
@@ -78,14 +79,12 @@ def verify():
             expect(button(page, "Remove bookmark")).to_be_visible()
             click(page, "Close book")
             expect(button(page, "Continue reading")).to_be_visible(timeout=12000)
-            title = page.get_by_role("heading", level=2).first
-            # Flutter's browser accessibility bridge exposes the heading via aria-label.
-            book = title.get_attribute("aria-label") or title.inner_text()
-            assert book
         with pw.webkit.launch() as browser:
             page = open_sample(browser, origin, key)
             click(page, "Continue reading")
-            expect(button(page, book + ", About the book")).to_be_visible(timeout=20000)
+            # The book's title shows only once it loads (its series' first), and Home's first heading may be "Since
+            # you last read": the bookmark set in Chromium is what shows the same book reopened.
+            expect(page.get_by_role("button", name=re.compile(", About the book$")).first).to_be_visible(timeout=20000)
             expect(button(page, "Remove bookmark")).to_be_visible()
             click(page, "Remove bookmark")
             expect(button(page, "Add bookmark")).to_be_visible()
