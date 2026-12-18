@@ -49,6 +49,7 @@ mod plugins;
 pub use plugins::install_stopped as install_plugin;
 mod prepare;
 mod push;
+mod reader_data;
 mod reading;
 mod reading_apps;
 mod running;

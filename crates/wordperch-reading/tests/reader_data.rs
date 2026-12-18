@@ -1,0 +1,212 @@
+//! Forgetting a book, deleting a profile and restoring an archive against the real schema, every migration applied
+//! in order as Flyway applies them.
+#![allow(
+    clippy::unwrap_used,
+    reason = "the shared helpers fail the test the way a test would"
+)]
+
+use std::collections::{HashMap, HashSet};
+
+use rusqlite::{Connection, params};
+use wordperch_accounts::Error;
+use wordperch_reading::forget;
+use wordperch_reading::restore::{self, Here, Parsed};
+use wordperch_store::{DATABASE_FILE, Store, migrations};
+
+fn store() -> (tempfile::TempDir, Store) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(DATABASE_FILE);
+    let db = Connection::open(&path).unwrap();
+    for migration in migrations() {
+        if migration.transactional {
+            db.execute_batch(&format!("BEGIN;\n{}\nCOMMIT;", migration.sql))
+                .unwrap();
+        } else {
+            db.execute_batch(migration.sql).unwrap();
+        }
+    }
+    db.execute_batch(
+        "INSERT OR IGNORE INTO installation(singleton,id) VALUES (1,'test-installation');
+         INSERT INTO library_connection(id, generation, base_url) VALUES('c1', 1, 'http://kavita.test');
+         INSERT INTO library_active_source VALUES(1, 'c1');
+         INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active) VALUES('ann','c1',1,'Ann',x'01',1);
+         INSERT INTO library_reader(id, connection_id, upstream_id, name, key_ciphertext, active) VALUES('bob','c1',2,'Bob',x'02',1);
+         INSERT INTO library_series(id) VALUES('lantern'), ('harbour');
+         INSERT INTO reading_edition(id, series_id, source_sha256, text_version) VALUES('e1', 'lantern', 'sha-1', 'v1');
+         INSERT INTO reading_edition(id, series_id, source_sha256, text_version) VALUES('e2', 'harbour', 'sha-2', 'v1');
+         INSERT INTO reading_resource(edition_id, href, text, sha256) VALUES('e1', 'a.xhtml', 'The lantern by the quay glowed steadily.', 'x');
+         INSERT INTO reading_resource(edition_id, href, text, sha256) VALUES('e1', 'b.xhtml', 'Jory watched Mara leave. Mara called to Jory.', 'y');",
+    )
+    .unwrap();
+    drop(db);
+    (dir, Store::open(&path).unwrap())
+}
+
+/// Rows of each reader in the tables both deletes empty.
+fn seed(db: &Connection) -> rusqlite::Result<()> {
+    for (who, book) in [("ann", "lantern"), ("ann", "harbour"), ("bob", "lantern")] {
+        let n = format!("{who}-{book}");
+        db.execute(
+            "INSERT INTO ai_operation(principal_id, id, book_id, task, model, destination, state, started_at)
+             VALUES(?, ?, ?, 'ask', 'm', 'local', 'completed', 1)",
+            params![who, n, book],
+        )?;
+        db.execute(
+            "INSERT INTO reader_book_mark(principal_id, book_id, mark, at) VALUES(?, ?, 'next', 1)",
+            params![who, book],
+        )?;
+        db.execute(
+            "INSERT INTO ai_thread(id, principal_id, title, mode, book_id, created_at, updated_at) VALUES(?, ?, 't', 'book', ?, 1, 1)",
+            params![n, who, book],
+        )?;
+        db.execute(
+            "INSERT INTO ai_message(id, thread_id, principal_id, role, parts, created_at, seq) VALUES(?, ?, ?, 'reader', '[]', 1, 1)",
+            params![n, n, who],
+        )?;
+    }
+    for who in ["ann", "bob"] {
+        db.execute(
+            "INSERT INTO plugin_reader_choice(principal_id, plugin_id, turned_on_at) VALUES(?, 'fixture.greeter', 1)",
+            [who],
+        )?;
+        db.execute(
+            "INSERT INTO reader_session(verifier, reader_id, expiry) VALUES(?, ?, 99999999999)",
+            params![who.as_bytes(), who],
+        )?;
+    }
+    let note = |id: &str, book: &str| {
+        format!(
+            r#"{{"id":"{id}","bookId":"{book}","href":"a.xhtml","start":0,"end":3,"quote":"The","body":"","createdAt":1,"updatedAt":1}}"#
+        )
+    };
+    let accepted = format!(
+        r#"{{"accepted":["s1"],"changed":[{},{}]}}"#,
+        note("n1", "lantern"),
+        note("n2", "harbour")
+    );
+    db.execute(
+        "INSERT INTO note_operation(principal_id, operation_id, result, created_at) VALUES('ann', 'op', ?, 1)",
+        [accepted],
+    )?;
+    Ok(())
+}
+
+fn count(db: &Connection, sql: &str) -> i64 {
+    db.query_row(sql, [], |r| r.get(0)).unwrap()
+}
+
+#[test]
+fn forgetting_a_book_keeps_the_rest() {
+    let (_dir, store) = store();
+    store
+        .write(|db| {
+            seed(db)?;
+            forget::forget_book(db, "ann", "lantern")?;
+            assert_eq!(count(db, "SELECT count(*) FROM ai_operation WHERE principal_id='ann'"), 1);
+            assert_eq!(count(db, "SELECT count(*) FROM ai_operation WHERE principal_id='bob'"), 1);
+            assert_eq!(count(db, "SELECT count(*) FROM ai_message WHERE principal_id='ann'"), 1);
+            assert_eq!(count(db, "SELECT count(*) FROM reader_book_mark WHERE book_id='lantern'"), 1);
+            let result: String = db.query_row("SELECT result FROM note_operation", [], |r| r.get(0))?;
+            assert_eq!(
+                result,
+                r#"{"accepted":["s1"],"changed":[{"id":"n2","bookId":"harbour","href":"a.xhtml","start":0,"end":3,"quote":"The","body":"","createdAt":1,"updatedAt":1}]}"#
+            );
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}
+
+#[test]
+fn deleting_a_profile_takes_every_personal_row() {
+    let (_dir, store) = store();
+    store
+        .write(|db| {
+            seed(db)?;
+            forget::delete_profile(db, "ann")?;
+            for table in [
+                "ai_operation",
+                "ai_thread",
+                "ai_message",
+                "plugin_reader_choice",
+                "note_operation",
+            ] {
+                let mine = count(db, &format!("SELECT count(*) FROM {table} WHERE principal_id='ann'"));
+                assert_eq!(mine, 0, "{table}");
+            }
+            assert_eq!(
+                count(db, "SELECT count(*) FROM reader_session WHERE reader_id='ann'"),
+                0
+            );
+            assert_eq!(
+                count(db, "SELECT count(*) FROM plugin_reader_choice WHERE principal_id='bob'"),
+                1
+            );
+            assert_eq!(count(db, "SELECT count(*) FROM library_reader WHERE id='ann'"), 1);
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}
+
+#[test]
+fn an_archive_puts_back_what_fits_here() {
+    let (_dir, store) = store();
+    let text = r#"{"format":"wordperch-reader-archive","version":1,
+        "notes":[
+          {"id":"5ef05e00-0000-4000-8000-000000000001","anchor":{"bookId":"lantern","title":"The Lantern","editionSha256":"old","href":"a.xhtml","start":0,"end":5},
+           "quote":"Mara called to Jory.","body":"b","createdAt":5,"updatedAt":6},
+          {"id":"5ef05e00-0000-4000-8000-000000000002","anchor":{"bookId":"lantern","title":"The Lantern","editionSha256":"sha-1","href":"a.xhtml","start":4,"end":11},
+           "quote":"lantern","body":"","createdAt":5,"updatedAt":6},
+          {"id":"5ef05e00-0000-4000-8000-000000000003","anchor":{"bookId":"lantern","title":"The Lantern","editionSha256":"old","href":"a.xhtml","start":0,"end":5},
+           "quote":"Words found nowhere at all","body":"","createdAt":5,"updatedAt":6},
+          {"id":"5ef05e00-0000-4000-8000-000000000004","anchor":{"bookId":"gone","title":"Gone","editionSha256":"old","href":"a.xhtml","start":0,"end":5},
+           "quote":"x","body":"","createdAt":5,"updatedAt":6}],
+        "places":[{"anchor":{"bookId":"lantern","title":"The Lantern","editionSha256":"sha-1","href":"b.xhtml","start":9,"end":9}}],
+        "marks":[{"bookId":"lantern","title":"The Lantern","mark":"next","at":7},{"bookId":"gone","title":"Gone","mark":"next","at":7}],
+        "goals":{"booksPerYear":12},
+        "shelves":[{"kind":"collection","name":"Kept","books":["lantern",""]},{"kind":"collection","name":" kept "}]}"#;
+    let Parsed::Read(archive) = restore::parse(text).unwrap() else {
+        panic!("the archive reads");
+    };
+    assert_eq!(archive.books(), ["lantern", "gone"]);
+    let visible: HashSet<String> = ["lantern".to_owned()].into();
+    let editions: HashMap<String, (String, String)> =
+        [("lantern".to_owned(), ("e1".to_owned(), "sha-1".to_owned()))].into();
+    let here = Here {
+        visible: &visible,
+        editions: &editions,
+    };
+    store
+        .write(|db| {
+            let report = restore::restore(db, "ann", &archive, &here, 1_772_625_600)?;
+            assert_eq!(
+                (
+                    report.notes,
+                    report.places,
+                    report.marks,
+                    report.goals,
+                    report.shelves,
+                    report.already_here
+                ),
+                (2, 1, 1, 1, 1, 1)
+            );
+            assert_eq!(report.missing_books, ["Gone"]);
+            assert_eq!(report.unplaced, ["Words found nowhere at all"]);
+            let found: (String, i64, i64) = db.query_row(
+                "SELECT href, start_offset, end_offset FROM reader_note WHERE id='5ef05e00-0000-4000-8000-000000000001'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )?;
+            assert_eq!(found, ("b.xhtml".to_owned(), 25, 45));
+            let place: (String, i64) = db.query_row(
+                "SELECT href, utf16_offset FROM reading_checkpoint WHERE principal_id='ann'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            assert_eq!(place, ("b.xhtml".to_owned(), 9));
+            assert_eq!(count(db, "SELECT count(*) FROM automation_event"), 0);
+            let again = restore::restore(db, "ann", &archive, &here, 1_772_625_600)?;
+            assert_eq!((again.notes, again.places, again.marks, again.goals), (0, 0, 0, 0));
+            Ok::<_, Error>(())
+        })
+        .unwrap();
+}

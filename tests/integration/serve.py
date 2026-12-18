@@ -491,6 +491,21 @@ def fallback_rows(state: Path):
                    " VALUES(?, ?, ?, 'reader', 'not json', ?, 1)", (FALLBACK(2), FALLBACK(1), reader, now))
 
 
+def reader_data_rows(state: Path, book: str):
+    """A notebook change the reader accepted, kept for its replay under ids `5ef05e00-…` (M10 S5e): it changed a note
+    on the prepared book and one on a book elsewhere, so forgetting the book keeps only the other in the replay."""
+    def note(n, on):
+        return {"id": f"5ef05e00-0000-4000-8000-00000000000{n}", "bookId": on, "href": "a.xhtml", "start": 0,
+                "end": 3, "quote": "The", "body": "", "createdAt": 1_700_000_000, "updatedAt": 1_700_000_000}
+    result = {"accepted": ["5ef05e00-0000-4000-8000-000000000010"],
+              "changed": [note(1, book), note(2, "5ef05e00-elsewhere")]}
+    with sqlite3.connect(state / "db/wordperch.sqlite3") as db:
+        (reader,) = db.execute("SELECT id FROM library_reader WHERE name='reader'").fetchone()
+        db.execute("INSERT INTO note_operation(principal_id, operation_id, result, created_at) VALUES(?, ?, ?, ?)",
+                   (reader, "5ef05e00-0000-4000-8000-000000000011", json.dumps(result, separators=(",", ":")),
+                    int(time.time())))
+
+
 METADATA = "5eed5000-0000-4000-8000-0000000000{:02d}".format
 
 
@@ -652,6 +667,7 @@ def main():
         ai_task_rows(tmp, book)
         settings_rows(tmp, book)
         fallback_rows(tmp)
+        reader_data_rows(tmp, book)
         receivers = Receivers().start()
         env.update(receivers.env())
         fresh, fresh_env, fresh_owner = fresh_install(wp.server, env, tmp)

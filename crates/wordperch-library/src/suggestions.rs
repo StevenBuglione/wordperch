@@ -515,6 +515,30 @@ fn is_operation(id: &str) -> bool {
             .all(|(p, n)| p.len() == n && p.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
 }
 
+/// Forgets a book's notes in the reader's kept accept results (`forgetBookResults`), so replaying a mixed batch stays
+/// idempotent without showing a forgotten note. A result that doesn't read fails, as Kotlin's decoding does.
+pub fn forget_book_results(db: &Connection, principal: &str, book: &str) -> Result<()> {
+    let affected: Vec<(String, String)> = db
+        .prepare(
+            "SELECT operation_id, result FROM note_operation WHERE principal_id=? AND EXISTS (
+                SELECT 1 FROM json_each(note_operation.result,'$.changed') WHERE json_extract(value,'$.bookId')=?)",
+        )?
+        .query_map([principal, book], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    let mut kept = Vec::with_capacity(affected.len());
+    for (operation, result) in affected {
+        let mut result: Accepted =
+            serde_json::from_str(&result).map_err(|_| Error::Internal("a stored accept didn't read"))?;
+        result.changed.retain(|note| note.book_id != book);
+        kept.push((operation, result.stored()));
+    }
+    let mut update = db.prepare("UPDATE note_operation SET result=? WHERE principal_id=? AND operation_id=?")?;
+    for (operation, result) in kept {
+        update.execute(params![result, principal, operation])?;
+    }
+    Ok(())
+}
+
 /// Accepts `ids` together: each note they change gets one new revision, however many of them touch it, and a
 /// suggestion whose notes changed since is left out as stale. Sending the same `operation` again returns the first
 /// result and changes nothing.

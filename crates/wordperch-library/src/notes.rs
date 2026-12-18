@@ -658,6 +658,30 @@ pub fn has_edition(db: &Connection, book: &str) -> rusqlite::Result<bool> {
 /// another reader's is `invalid_note`; one a merge took in answers with the note it went into. A note saved with a
 /// draft's ID finishes the draft. Automations hear of it, unless the book is private.
 pub fn insert(db: &Connection, principal: &str, book: &str, edition: &str, input: &Input, now: i64) -> Result<Note> {
+    insert_as(db, principal, book, edition, input, now, true)
+}
+
+/// [`insert`] without telling automations (`emit = false`): a note an archive import puts back.
+pub fn insert_quietly(
+    db: &Connection,
+    principal: &str,
+    book: &str,
+    edition: &str,
+    input: &Input,
+    now: i64,
+) -> Result<Note> {
+    insert_as(db, principal, book, edition, input, now, false)
+}
+
+fn insert_as(
+    db: &Connection,
+    principal: &str,
+    book: &str,
+    edition: &str,
+    input: &Input,
+    now: i64,
+    emit: bool,
+) -> Result<Note> {
     if let Some(id) = &input.id {
         let owner: Option<String> = db
             .query_row("SELECT principal_id FROM reader_note WHERE id=?", [id], |r| r.get(0))
@@ -693,13 +717,15 @@ pub fn insert(db: &Connection, principal: &str, book: &str, edition: &str, input
          VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
         params![id, principal, book, edition, input.href, input.start, input.end, quote, body, input.chapter, now, now],
     )?;
-    let kind = if kotlin::is_blank(&input.body) {
-        crate::events::HIGHLIGHT_CREATED
-    } else {
-        crate::events::NOTE_CREATED
-    };
-    let data = serde_json::json!({ "note": id }).to_string();
-    crate::events::emit(db, principal, kind, &id, book, &data, now)?;
+    if emit {
+        let kind = if kotlin::is_blank(&input.body) {
+            crate::events::HIGHLIGHT_CREATED
+        } else {
+            crate::events::NOTE_CREATED
+        };
+        let data = serde_json::json!({ "note": id }).to_string();
+        crate::events::emit(db, principal, kind, &id, book, &data, now)?;
+    }
     Ok(Note {
         id,
         book_id: book.to_owned(),

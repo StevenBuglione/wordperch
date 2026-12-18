@@ -32,6 +32,8 @@ const READER_COOKIE: &str = "wordperch-reader";
 /// One account route, by method and path. `display` is the paired-TV twin.
 #[derive(Debug, Clone)]
 pub(super) enum Route {
+    /// A reader's data taken away or put back (S5e).
+    Personal(super::reader_data::Route),
     Preferences {
         display: bool,
     },
@@ -92,6 +94,9 @@ pub(super) enum Route {
 
 /// `local` is the path after `/api/v2/`.
 pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
+    if let Some(route) = super::reader_data::route(method, local) {
+        return Some(Route::Personal(route));
+    }
     if let Some(id) = local
         .strip_prefix("devices/")
         .and_then(|rest| rest.strip_suffix("/now"))
@@ -318,6 +323,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let (private, result) = match route {
+        Route::Personal(route) => return super::reader_data::serve(api, call.back(), route).await,
         Route::Preferences { display } => (
             Private::Before,
             read(api, &call.parts, display, |db, g| Ok(account::preferences(db, &g.id)?)).await,
@@ -497,10 +503,10 @@ async fn add_checked_font(api: &Arc<Api>, call: &mut Call) -> Result<Response, S
 
 /// The most of a refused upload read and dropped, so a client still sending it gets the refusal, as Ktor does.
 /// Past this the connection closes instead.
-const DRAIN: usize = 64 * 1024 * 1024;
+pub(super) const DRAIN: usize = 64 * 1024 * 1024;
 
 /// The body, or `None` past `limit` bytes (with the rest read and dropped) or when the client stops sending.
-async fn upload(mut body: Body, limit: usize) -> Option<Bytes> {
+pub(super) async fn upload(mut body: Body, limit: usize) -> Option<Bytes> {
     use http_body_util::BodyExt as _;
     let mut bytes = Vec::new();
     while let Some(frame) = body.frame().await {
@@ -517,7 +523,7 @@ async fn upload(mut body: Body, limit: usize) -> Option<Bytes> {
 }
 
 /// Reads and drops at most `left` more bytes of `body`.
-async fn drain(mut body: Body, mut left: usize) {
+pub(super) async fn drain(mut body: Body, mut left: usize) {
     use http_body_util::BodyExt as _;
     while let Some(Ok(frame)) = body.frame().await {
         let read = frame.data_ref().map_or(0, Bytes::len);

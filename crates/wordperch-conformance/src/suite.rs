@@ -45,6 +45,7 @@ pub mod plugins;
 pub mod prepare;
 mod principals;
 mod push;
+mod reader_data;
 mod reading;
 mod recovery;
 mod script_keys;
@@ -313,6 +314,8 @@ pub fn scenarios() -> Vec<Scenario> {
     all.push(opds::limit_scenario());
     all.push(mcp::limit_scenario());
     all.extend(limits::scenarios());
+    // After everything: they forget the prepared book for the first reader and delete the second reader's profile.
+    all.extend(reader_data::scenarios());
     all
 }
 
