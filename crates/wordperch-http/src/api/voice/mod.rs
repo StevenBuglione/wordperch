@@ -234,7 +234,7 @@ async fn fence(api: &Arc<Api>, token: String, open: &voice::Open) -> Result<(Str
     if !voice::place_valid(&open.href, open.offset) {
         return Err(Fence::Denied("invalid_question"));
     }
-    let title = super::book::talk_series_name(api, &reader, &open.book)
+    let title = super::book::series_name(api, &reader, &open.book)
         .await
         .map_err(thrown)?;
     let (id, book, href, offset) = (

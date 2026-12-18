@@ -537,9 +537,7 @@ async fn automation_book(api: &Arc<Api>, principal: &str, book: &str) -> Result<
     let visible = match &listed {
         Some(listed) if ready => view.allows(listed),
         _ => match with_book(api, &reader, book).await {
-            // `Forward` is a book the reader borrowed: its lender's access, which Kotlin checks; the loan lets them
-            // see it.
-            Ok(()) | Err(Stop::Forward) => true,
+            Ok(()) => true,
             Err(Stop::Fail(Error::Failure(_))) => false,
             Err(other) => return Err(other),
         },

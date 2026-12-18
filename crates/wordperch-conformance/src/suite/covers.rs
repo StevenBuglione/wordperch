@@ -269,7 +269,7 @@ fn forwarded(cx: &Context<'_>) -> anyhow::Result<()> {
     let covers = wall_is(cx, OPENED.len() + 1)?;
     let last = format!("/api/v2/{}", covers.last().context("an empty wall")?);
     ensure!(cx.client.get(As::Nobody, &last)?.expect(200)?.raw == served.raw);
-    // A borrowed book's cover is read through the lender's access, in Kotlin.
+    // A borrowed book's cover is read through the lender's access.
     let me = text(
         cx.client.get(As::Cookie(&other), "/api/v2/me")?.expect(200)?.json()?,
         "id",

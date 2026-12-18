@@ -25,7 +25,7 @@ pub(super) async fn serve(api: &Arc<Api>, plugins: &Plugins, parts: &Parts, book
     // borrowed one through the lender's access.
     let token = reader_token(api, parts).await?;
     let reader = cookie_reader(api, token).await?;
-    let title = crate::api::book::any_title(api, &reader, &book).await?;
+    let title = crate::api::book::with_book_titled(api, &reader, &book).await?;
     plugins.books.saw(&reader.grant.id, &book);
     let who = Who::Reader {
         reader: Box::new(reader),
