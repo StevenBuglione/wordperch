@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class RepositoryTest(unittest.TestCase):
     def test_gradle_projects_have_build_files(self):
-        # Since the Kotlin server's retirement (#270, M10) the only Gradle build is the Flutter Android host's.
+        # The only Gradle build is the Flutter Android host's: the earlier root build and its modules stay gone.
         settings = (ROOT / "apps/flutter/android/settings.gradle.kts").read_text()
         for path in ("ui/clients.settings.gradle.kts", "apps/web-kmp/build.gradle.kts",
                      "apps/android/build.gradle.kts", "apps/personal/build.gradle.kts",

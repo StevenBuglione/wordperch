@@ -1,4 +1,4 @@
-"""Saved books use the existing Kotlin device index, file names and checkpoints."""
+"""Saved books use the device index, file names and checkpoints."""
 import re
 from pathlib import Path
 

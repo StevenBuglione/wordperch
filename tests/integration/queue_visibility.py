@@ -1,6 +1,6 @@
 """Stress the browser queue lock in independent browser tabs with an intercepted, empty origin.
 
-Use --flutter for the Flutter release or --mixed for a Kotlin and a Flutter tab.
+Run tools/dev/flutter-reader first: the tabs load the built reader's queue script.
 The origin is synthetic, and no application or account data is loaded.
 """
 import argparse
@@ -13,24 +13,13 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 QUEUES = ROOT / "apps/flutter/build/reader/offline.js"
-PLATFORM = (ROOT /
-            "ui/screens/src/wasmJsMain/kotlin/wordperch/ui/screens/WebPlatform.kt")
 
 
-def kotlin_lock_body():
-    source = PLATFORM.read_text()
-    start = source.index('js("""', source.index("private fun withBrowserQueueLock(")) + len('js("""')
-    return source[start:source.index('""")', start)]
-
-
-def install(tab, client):
-    if client == "flutter":
-        tab.add_script_tag(path=str(QUEUES))
-        tab.evaluate("""() => {
-            window.takeTurn = (work, unavailable) => window.wordperchQueues.lock(work).catch(unavailable)
-        }""")
-    else:
-        tab.evaluate("() => { window.takeTurn=(work,unavailable)=>" + kotlin_lock_body() + " }")
+def install(tab):
+    tab.add_script_tag(path=str(QUEUES))
+    tab.evaluate("""() => {
+        window.takeTurn = (work, unavailable) => window.wordperchQueues.lock(work).catch(unavailable)
+    }""")
 
 
 def isolated(browser):
@@ -40,11 +29,11 @@ def isolated(browser):
     return context
 
 
-def race(browser, modes, count, clients):
+def race(browser, modes, count):
     context = isolated(browser)
     try:
         tabs = []
-        for enabled, client in zip(modes, clients, strict=True):
+        for enabled in modes:
             tab = context.new_page()
             tab.goto("http://wordperch.test/" if enabled is None else "http://127.0.0.1:34932/")
             if enabled is None:
@@ -53,7 +42,7 @@ def race(browser, modes, count, clients):
                 assert tab.evaluate("!!navigator.locks")
             else:
                 tab.evaluate("Object.defineProperty(navigator, 'locks', {value:undefined})")
-            install(tab, client)
+            install(tab)
             tabs.append(tab)
         for tab in tabs:
             tab.evaluate("""count => {
@@ -79,13 +68,13 @@ def race(browser, modes, count, clients):
         context.close()
 
 
-def check_interruption(browser, clients):
+def check_interruption(browser):
     context, unrelated = isolated(browser), isolated(browser)
     try:
         holder, waiting, separate = context.new_page(), context.new_page(), unrelated.new_page()
-        for tab, client in zip([holder, waiting, separate], [*clients, clients[1]], strict=True):
+        for tab in (holder, waiting, separate):
             tab.goto("http://127.0.0.1:34932/")
-            install(tab, client)
+            install(tab)
         holder.evaluate("""() => new Promise((ready, reject) => takeTurn(() => {
             localStorage.setItem('counter', '1');
             ready();
@@ -123,19 +112,14 @@ def check_interruption(browser, clients):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--iterations", type=int, default=1500, help="increments per tab and mode")
-    readers = parser.add_mutually_exclusive_group()
-    readers.add_argument("--flutter", action="store_true", help="Use the built Flutter reader only")
-    readers.add_argument("--mixed", action="store_true", help="Run across the Kotlin to Flutter upgrade in both orders")
+    # Accepted for existing callers: the Flutter reader is the only web reader.
+    parser.add_argument("--flutter", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--engine", choices=("chromium", "webkit", "firefox"), default="chromium")
     args = parser.parse_args()
     if args.iterations <= 0:
         parser.error("Use a positive iteration count")
-    pairs = [("flutter", "flutter")] if args.flutter else [("kotlin", "kotlin")]
-    if args.mixed:
-        pairs = [("kotlin", "flutter"), ("flutter", "kotlin")]
-    if args.flutter or args.mixed:
-        if not QUEUES.is_file() or QUEUES.read_bytes() != (ROOT / "apps/flutter/web_reader/offline.js").read_bytes():
-            parser.error("Run tools/dev/flutter-reader for this revision first")
+    if not QUEUES.is_file() or QUEUES.read_bytes() != (ROOT / "apps/flutter/web_reader/offline.js").read_bytes():
+        parser.error("Run tools/dev/flutter-reader for this revision first")
     if not __debug__:
         raise RuntimeError("Queue checks require Python assertions")
     with sync_playwright() as play:
@@ -144,8 +128,7 @@ if __name__ == "__main__":
             options = dict(executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
                            args=["--disable-background-networking"])
         with getattr(play, args.engine).launch(**options) as browser:
-            for clients in pairs:
-                print(args.engine, *clients, flush=True)
-                for modes in [(True, True), (False, False), (True, False), (None, None)]:
-                    race(browser, modes, args.iterations, clients)
-                check_interruption(browser, clients)
+            print(args.engine, flush=True)
+            for modes in [(True, True), (False, False), (True, False), (None, None)]:
+                race(browser, modes, args.iterations)
+            check_interruption(browser)

@@ -1,4 +1,4 @@
-"""Interrupted submissions on loopback with a fresh Kotlin server per engine."""
+"""Interrupted submissions on loopback with a fresh server per engine."""
 from contextlib import contextmanager
 import json
 import re

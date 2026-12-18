@@ -1,14 +1,12 @@
 """Retired operations (M10 S5h, D4) and the clients that can no longer update.
 
-M10 removes 13 operations from the contract and both servers: the local model (#271), the voice-bookmark lab and
-presenting on a display. Installed clients don't update themselves, so each retirement must be one they never call:
+M10 removes 13 operations from the contract and the server: the local model (#271), the voice-bookmark lab and
+presenting on a display. Installed clients don't update themselves, so each retirement must be one they never call.
+Preview builds (203 and later) are made only from commits already on origin/main (tools/release/preview), so every
+revision of `apps/flutter/lib` in this history is checked.
 
-- the archived Kotlin clients, at the shipping revision `flutter_shipping.SHIPPING`;
-- every Flutter build since the clients moved to Flutter. Preview builds (203 and later) are made only from commits
-  already on origin/main (tools/release/preview), so every revision of `apps/flutter/lib` in this history is checked.
-
-The one exception is Admin → AI's local model status (`localProviderStatus`), which frozen Flutter builds ask for in
-an `OwnerSection`. Both servers now answer Ktor's bare 404 there, and the section shows its error with a retry
+The one exception is Admin → AI's local model status (`localProviderStatus`), which frozen builds ask for in an
+`OwnerSection`. The server now answers a bare 404 there, and the section shows its error with a retry
 (`owner_test.dart`, "a retired route shows the section error"). This file checks that every frozen revision asks for
 it only there, with that error handling. The voice-bookmark calls lived only in the separate voice-lab entry point,
 which no reader build imports.
@@ -26,9 +24,6 @@ from pathlib import Path
 import re
 import subprocess
 import unittest
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from flutter_shipping import SHIPPING  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 RETIRED = {
@@ -67,11 +62,6 @@ def written(lines):
     return [line for line in lines if not line.split(":", 1)[0].endswith(".g.dart")]
 
 
-def shipped(lines):
-    """Lines outside the Kotlin client's tests, which no app ships."""
-    return [line for line in lines if "/src/commonTest/" not in line.split(":", 1)[0]]
-
-
 def history():
     """Every revision of the Flutter sources reachable from HEAD."""
     return git("rev-list", "HEAD", "--", FLUTTER).split()
@@ -80,9 +70,8 @@ def history():
 class FrozenClients(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        if subprocess.run(["git", "cat-file", "-e", SHIPPING + "^{commit}"], cwd=ROOT,
-                          capture_output=True).returncode:
-            raise unittest.SkipTest("needs a clone with history (the shipping revision is missing)")
+        if git("rev-parse", "--is-shallow-repository").strip() != "false":
+            raise unittest.SkipTest("needs a clone with history (this one is shallow)")
 
     def test_the_contract_offers_none_of_them(self):
         contract = json.loads((ROOT / "contracts/v2/setup.openapi.json").read_text())
@@ -91,28 +80,6 @@ class FrozenClients(unittest.TestCase):
         self.assertEqual(set(), set(RETIRED) & set(offered))
         self.assertEqual(set(), set(RETIRED.values()) & set(offered.values()))
         self.assertNotIn("local_ollama", json.dumps(contract))
-
-    def test_the_archived_kotlin_clients_never_call_them(self):
-        apps = ("apps", "shared")
-        # Only the client library spells the paths, in its definitions.
-        files = {line.split(":", 1)[0] for line in shipped(grep(SHIPPING, PATHS, *apps))}
-        self.assertEqual({"shared/client/src/commonMain/kotlin/wordperch/client/WordPerchClient.kt",
-                          "shared/client/src/commonMain/kotlin/wordperch/client/AdminClient.kt"}, files)
-        # Nothing calls the local model status.
-        calls = [line for line in shipped(grep(SHIPPING, r"localProviderStatus\(", *apps))
-                 if "fun WordPerchClient.localProviderStatus" not in line]
-        self.assertEqual([], calls)
-        # The voice-bookmark calls are made by VoiceBookmarkTurn alone, which only the voice lab's own source set
-        # uses: a separate build (`-PwordperchVoiceLab=true`), never a shipped app.
-        bookmark = r"(prepare|undo|cancel)VoiceBookmark\(|\bvoiceBookmark\("
-        users = {line.split(":", 1)[0] for line in shipped(grep(SHIPPING, bookmark, *apps))}
-        self.assertEqual({"shared/client/src/commonMain/kotlin/wordperch/client/WordPerchClient.kt",
-                          "shared/client/src/commonMain/kotlin/wordperch/client/VoiceBookmarkTurn.kt"}, users)
-        turn = {line.split(":", 1)[0] for line in shipped(grep(SHIPPING, r"VoiceBookmarkTurn\b", *apps))}
-        self.assertEqual(set(), {f for f in turn if not f.startswith((
-            "apps/web-kmp/src/voiceLab/", "shared/client/src/commonMain/kotlin/wordperch/client/VoiceBookmarkTurn.kt"))})
-        build = git("show", f"{SHIPPING}:apps/web-kmp/build.gradle.kts")
-        self.assertIn('if (voiceLab) wasmJsMain.get().kotlin.setSrcDirs(listOf("src/voiceLab/kotlin"))', build)
 
     def test_frozen_flutter_builds_call_only_the_local_model_status(self):
         names = "|".join(RETIRED)

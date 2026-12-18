@@ -404,7 +404,7 @@ The client checks edition identity, contiguous block boundaries and the digest o
 
 ## Verify locally
 
-For browser and Android comparisons, [the reference builder](../../tests/integration/flutter_shipping.py) extracts the shipping UI from [db864662](https://github.com/StevenBuglione/wordperch/commit/db864662113a2885e69f3836181da25b6b8e7a00) into a temporary directory. Keep that commit reachable locally. A shallow clone missing it must fetch history before running a comparison. These tests build with the archived Gradle wrapper, a disposable Android home and no build cache. They do not accept previously built Kotlin packages from the checkout. Ordinary Flutter checks only need the current Flutter reader and server.
+The Flutter checks only need the current Flutter reader and server.
 
 Use the pinned Flutter SDK from `tools/dev/flutter-review` on PATH, with the Rust server built and `WORDPERCH_RUST_SERVER` naming it for the server probe. From the repository root run
 

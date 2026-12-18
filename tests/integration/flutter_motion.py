@@ -1,4 +1,4 @@
-"""Compare browser rendering opportunities while operating both release readers on Linux.
+"""Measure browser rendering opportunities while operating the release reader on Linux.
 
 This counts requestAnimationFrame intervals. They describe browser cadence,
 not presented app frames or physical display latency. No installed app, real
@@ -19,7 +19,6 @@ from uuid import uuid4
 from playwright.sync_api import expect, sync_playwright
 from flutter_home import SIZES
 from flutter_reader import accessible, button, reading_server
-from flutter_shipping import shipping_web
 from flutter_startup import sample
 
 
@@ -70,7 +69,7 @@ def renderer_peak(browser):
         session.detach()
 
 
-# Use browser timestamps on both clients, including an idle calibration for each.
+# Use browser timestamps, including an idle calibration for each run.
 BEGIN = """() => new Promise(resolve => {
     const trial = window.wpTrial = {times: [], running: true};
     requestAnimationFrame(function tick(time) {
@@ -86,7 +85,7 @@ END = """() => new Promise(resolve => requestAnimationFrame(() => {
 }))"""
 
 
-def journey(browser, context, origin, flutter, size):
+def journey(browser, context, origin, size):
     errors = []
     stats = {}
     peaks = []
@@ -98,8 +97,7 @@ def journey(browser, context, origin, flutter, size):
         page.on("pageerror", lambda e: errors.append(str(e)[:120]))
         page.add_init_script('localStorage.setItem("wordperch.welcomed","1")')
         page.goto(origin + "/reader/#/" + route)
-        if flutter:
-            accessible(page)
+        accessible(page)
         return page
 
     def tap(node):
@@ -141,7 +139,7 @@ def journey(browser, context, origin, flutter, size):
         expect(button(page, "Display")).to_be_in_viewport(timeout=15000)
     page.wait_for_timeout(500)
     page.mouse.click(width / 2, height * .4)
-    mode = page.get_by_role("button" if flutter else "tab", name="Focus", exact=True)
+    mode = page.get_by_role("button", name="Focus", exact=True)
     expect(mode).to_be_in_viewport()
     page.wait_for_timeout(400)
     tap(mode)
@@ -168,43 +166,40 @@ def journey(browser, context, origin, flutter, size):
         expect(page.get_by_role("textbox", name=re.compile("Thought|Write a thought"))).to_be_visible()
     with measure("typing"):
         page.keyboard.type(text, delay=25)
-        expect(button(page, "Save" if flutter else "Save note")).to_be_enabled()
+        expect(button(page, "Save")).to_be_enabled()
     with measure("rotate"):
         page.set_viewport_size(dict(width=height, height=width))
         page.wait_for_timeout(600)
         page.set_viewport_size(dict(width=width, height=height))
     with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/notes")) as saved:
-        tap(button(page, "Save" if flutter else "Save note"))
+        tap(button(page, "Save"))
     assert saved.value.ok and saved.value.request.post_data_json["body"] == text
     assert not errors, errors
     page.close()
     return stats, max(peaks)
 
 
-def run(engine, previous, preset, runs):
+def run(engine, preset, runs):
     size = SIZES[preset]
     for index in range(runs):
-        # Alternate the lead client. Use a separate JVM, browser and HTTP cache each time.
-        for flutter in ((False, True) if index % 2 == 0 else (True, False)):
-            with reading_server(flutter=True, web_root=None if flutter else previous,
-                                separate_libraries=True, setup_data=fill) as (wp, _):
-                _, cookie = wp.request("auth/kavita", body={"key": "synthetic-reader"})
-                key, value = cookie.split("=", 1)
-                with engine.launch(executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
-                                   args=["--disable-background-networking", "--enable-unsafe-swiftshader"]) as browser:
-                    ctx = browser.new_context(viewport=dict(width=size[0], height=size[1]), service_workers="block")
-                    ctx.add_cookies([dict(name=key, value=value, url=wp.origin, httpOnly=True)])
-                    client = "Flutter" if flutter else "Kotlin"
-                    print(f"{preset} {index + 1} {client} Chromium {browser.version}", flush=True)
-                    cold = sample(ctx, wp.origin, flutter)
-                    warm = sample(ctx, wp.origin, flutter)
-                    times, peak = journey(browser, ctx, wp.origin, flutter, size)
-                    baseline = median(times["idle"])
-                    frames = {k: dict(**report(v), skipped=sum(max(0, round(t / baseline)-1) for t in v))
-                              for k, v in times.items()}
-                    print(json.dumps(dict(client=client, preset=preset, run=index+1, cold=cold, warm=warm,
-                                          peak_mib=peak, frames=frames)), flush=True)
-                    ctx.close()
+        # Use a separate server, browser and HTTP cache each time.
+        with reading_server(flutter=True, separate_libraries=True, setup_data=fill) as (wp, _):
+            _, cookie = wp.request("auth/kavita", body={"key": "synthetic-reader"})
+            key, value = cookie.split("=", 1)
+            with engine.launch(executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
+                               args=["--disable-background-networking", "--enable-unsafe-swiftshader"]) as browser:
+                ctx = browser.new_context(viewport=dict(width=size[0], height=size[1]), service_workers="block")
+                ctx.add_cookies([dict(name=key, value=value, url=wp.origin, httpOnly=True)])
+                print(f"{preset} {index + 1} Chromium {browser.version}", flush=True)
+                cold = sample(ctx, wp.origin)
+                warm = sample(ctx, wp.origin)
+                times, peak = journey(browser, ctx, wp.origin, size)
+                baseline = median(times["idle"])
+                frames = {k: dict(**report(v), skipped=sum(max(0, round(t / baseline)-1) for t in v))
+                          for k, v in times.items()}
+                print(json.dumps(dict(preset=preset, run=index+1, cold=cold, warm=warm,
+                                      peak_mib=peak, frames=frames)), flush=True)
+                ctx.close()
 
 
 if __name__ == "__main__":
@@ -214,6 +209,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be positive")
-    with shipping_web() as previous, sync_playwright() as pw:
+    with sync_playwright() as pw:
         for preset in args.sizes:
-            run(pw.chromium, previous, preset, args.runs)
+            run(pw.chromium, preset, args.runs)

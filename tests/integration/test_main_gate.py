@@ -116,7 +116,7 @@ fi
         self.verify("missing-native", "FAIL")
 
     def test_flutter_gate_takes_no_arguments(self):
-        result = subprocess.run([ROOT / "tools/dev/flutter-gate", "-Pkotlin.incremental=false"],
+        result = subprocess.run([ROOT / "tools/dev/flutter-gate", "--fast"],
                                 capture_output=True, text=True, timeout=20)
         self.assertEqual(2, result.returncode)
         self.assertIn("usage: tools/dev/flutter-gate", result.stderr)

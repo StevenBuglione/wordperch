@@ -1,4 +1,4 @@
-"""Check the Kotlin recap and citation return workflow against the Flutter release."""
+"""Check the recap and citation return workflow against the Flutter release."""
 from contextlib import closing
 import sqlite3
 import subprocess

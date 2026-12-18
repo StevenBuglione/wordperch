@@ -1,4 +1,4 @@
-"""Lose the Accept all reply after the Kotlin server commits two synthetic merges."""
+"""Lose the Accept all reply after the server commits two synthetic merges."""
 from pathlib import Path
 import sys
 from uuid import uuid4

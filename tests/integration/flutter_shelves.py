@@ -1,4 +1,4 @@
-"""Exercise smart shelves against the production Kotlin shelf API with disposable books."""
+"""Exercise smart shelves against the production shelf API with disposable books."""
 from playwright.sync_api import expect, sync_playwright
 
 from flutter_reader import button, click, focus_field, open_reader, reading_server

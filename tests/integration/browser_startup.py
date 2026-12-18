@@ -1,6 +1,5 @@
-"""Phone browser startup regression. Run after :apps:web-kmp:verifyWebDistribution.
+"""Phone browser startup regression for the web reader. Run after tools/dev/flutter-reader.
 
-Use --flutter after tools/dev/flutter-reader to check the replacement host.
 Use Python Playwright with WebKit installed. With --chromium, set CHROME_BIN
 to use a local Chromium. The synthetic HTTPS origin never reaches the network.
 """
@@ -13,7 +12,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
-WEB = ROOT / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
+WEB = ROOT / "apps/flutter/build/reader"
 ORIGIN = "https://wordperch.test/private"
 START = ORIGIN + "/reader/"
 API = {
@@ -48,19 +47,19 @@ def assert_painted(page):
     assert contrast > 60, f"Reader has no visible content (contrast range {contrast})"
 
 
-def run(browser, web, phone, mode, *, flutter=False):
+def run(browser, web, phone, mode):
     storage = {"cookies": [], "origins": [{
         "origin": "https://wordperch.test",
         "localStorage": [
             {"name": "wordperch.mode", "value": "PAPER"},
             {"name": "wordperch.recovery-test", "value": "preserved"},
         ],
-    }]} if flutter else None
+    }]}
     context = browser.new_context(**phone, service_workers="block", storage_state=storage)
     page = context.new_page()
     page.set_default_timeout(18000)
     scripts, events = [], []
-    if flutter and mode == "unsupported":
+    if mode == "unsupported":
         page.add_init_script("Object.defineProperty(window, 'WebAssembly', {value: undefined})")
     page.on("pageerror", lambda error: events.append(error.name))
 
@@ -77,10 +76,10 @@ def run(browser, web, phone, mode, *, flutter=False):
             return r.abort()
         name = urlsplit(url).path[len("/private/reader/"):] or "index.html"
         failed_files = {"guard": {"startup.js"}, "entry": {"main.dart.js", "main.dart.wasm"}}.get(mode, set())
-        if flutter and name in failed_files and not failed_files.intersection(scripts):
+        if name in failed_files and not failed_files.intersection(scripts):
             scripts.append(name)
             return r.abort()
-        if flutter and name == "flutter_bootstrap.js":
+        if name == "flutter_bootstrap.js":
             scripts.append(name)
             if mode == "offline" and len(scripts) == 1:
                 return r.abort()
@@ -93,23 +92,6 @@ def run(browser, web, phone, mode, *, flutter=False):
                     window.dispatchEvent(new Event('flutter-first-frame'));
                     requestAnimationFrame(() => surface.dispatchEvent(new Event('webglcontextlost')));
                 """)
-        if name == "wordperch.js":
-            scripts.append(name)
-            if mode == "offline" and len(scripts) == 1:
-                return r.abort()
-            if mode == "gpu":
-                # WebGL can succeed at context creation, then fail on the first paint.
-                return r.fulfill(content_type="application/javascript", body="""
-                    const app = document.querySelector('#app')
-                    const host = app.appendChild(document.createElement('div')).appendChild(document.createElement('div'))
-                    const surface = host.attachShadow({mode:'open'}).appendChild(document.createElement('canvas'))
-                    document.querySelector('#splash').remove()
-                    requestAnimationFrame(() => surface.dispatchEvent(new Event('webglcontextlost')))
-                """)
-            if mode == "unsupported":
-                return r.fulfill(content_type="application/javascript", body="""
-                    document.querySelector('#app').textContent = 'WebGL2 required'
-                """)
         asset = (web / name).resolve()
         if not asset.is_relative_to(web) or not asset.is_file():
             return r.fulfill(status=404, body="")
@@ -119,28 +101,7 @@ def run(browser, web, phone, mode, *, flutter=False):
         page.clock.install()
     context.route("**/*", route)
     page.goto(START)
-    if flutter:
-        check_flutter(page, scripts, mode)
-        assert not events, events
-        context.close()
-        return
-    if mode != "normal":
-        page.locator("#retry").wait_for()
-        assert len(scripts) == 1
-        assert page.locator("#app").evaluate("node => node.inert")
-        if mode != "offline":
-            context.close()
-            return
-        page.locator("#retry").click()
-    page.locator("#app canvas").first.wait_for()
-    page.locator("#splash").wait_for(state="detached")
-    page.wait_for_timeout(450)
-    assert not page.locator("#recovery").is_visible()
-    assert not page.locator("#app").evaluate("node => node.inert")
-    ratio = page.locator("#app canvas").first.evaluate("c => c.width / c.getBoundingClientRect().width")
-    assert abs(ratio - (2 if "iPhone" in phone["user_agent"] else 3)) < .02, ratio
-    assert len(scripts) == (2 if mode == "offline" else 1)
-    assert_painted(page)
+    check_flutter(page, scripts, mode)
     assert not events, events
     context.close()
 
@@ -183,21 +144,18 @@ def check_flutter(page, scripts, mode):
 if __name__ == "__main__":
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("--web", type=Path)
-    args.add_argument("--flutter", action="store_true")
+    # Accepted for existing callers: the Flutter reader is the only web reader.
+    args.add_argument("--flutter", action="store_true", help=argparse.SUPPRESS)
     args.add_argument("--chromium", action="store_true")
     options = args.parse_args()
-    client = ROOT / "apps/flutter/build/reader" if options.flutter else WEB
-    web = (options.web or client).resolve()
-    assert (web / ("flutter_bootstrap.js" if options.flutter else "wordperch.js")).is_file()
+    web = (options.web or WEB).resolve()
+    assert (web / "flutter_bootstrap.js").is_file()
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("CHROME_BIN"),
             args=["--enable-unsafe-swiftshader"]) if options.chromium else p.webkit.launch()
         phone = dict(p.devices["iPhone 15"], device_scale_factor=3)
-        modes = ["normal", "gpu", "unsupported", "offline"]
-        if options.flutter:
-            modes.extend(["guard", "entry", "slow"])
-        for mode in modes:
-            run(browser, web, phone, mode, flutter=options.flutter)
-        run(browser, web, dict(p.devices["Pixel 7"], device_scale_factor=3), "normal", flutter=options.flutter)
-        print("Flutter" if options.flutter else "Kotlin", "startup, context loss, unsupported graphics and retry passed", browser.version)
+        for mode in ["normal", "gpu", "unsupported", "offline", "guard", "entry", "slow"]:
+            run(browser, web, phone, mode)
+        run(browser, web, dict(p.devices["Pixel 7"], device_scale_factor=3), "normal")
+        print("Startup, context loss, unsupported graphics and retry passed", browser.version)
         browser.close()

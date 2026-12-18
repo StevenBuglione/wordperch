@@ -1,4 +1,4 @@
-"""Open original fixture markup using the Flutter release reader and Kotlin server."""
+"""Open original fixture markup using the Flutter release reader and a disposable server."""
 from pathlib import Path
 import re
 

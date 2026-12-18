@@ -1,4 +1,4 @@
-"""Compare existing Android releases on an isolated API 36 emulator. No server or user state."""
+"""Time the Android release's cold start on an isolated API 36 emulator. No server or user state."""
 import argparse
 import json
 import os
@@ -11,7 +11,6 @@ import tempfile
 import time
 
 from android_emulator import ROOT, emulator_app
-from flutter_shipping import RELEASE, gradle, shipping
 
 APP = "com.wordperch.app"
 FLUTTER = ROOT / "apps/flutter/build/native/android/reader.apk"
@@ -83,16 +82,14 @@ def run():
         screens.mkdir(parents=True)
     with tempfile.TemporaryDirectory() as tmp:
         directory = Path(tmp)
-        kotlin = shipping(directory)
-        gradle(kotlin, ":apps:android:assembleRelease")
-        builds = {"kotlin": kotlin / RELEASE, "flutter": FLUTTER}
+        builds = {"flutter": FLUTTER}
         if options.compare_abi:
             builds["flutter-x64"] = FLUTTER.parent / "x86_64/reader.apk"
         prepare(directory, builds)
-        with emulator_app(directory, tv=False, apk=directory / "kotlin.apk") as adb:
-            measure(adb, "kotlin", screens, builds["kotlin"])
+        with emulator_app(directory, tv=False, apk=directory / "flutter.apk") as adb:
+            measure(adb, "flutter", screens, builds["flutter"])
             for name, apk in builds.items():
-                if name == "kotlin":
+                if name == "flutter":
                     continue
                 # Only remove this test's app from the AVD just created above.
                 if b"Success" not in adb("uninstall", APP):

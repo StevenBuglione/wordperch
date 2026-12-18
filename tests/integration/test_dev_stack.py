@@ -41,26 +41,17 @@ class DevStackPortTest(unittest.TestCase):
         reader = self.stack["reader_build"]
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            kotlin = root / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
-            kotlin.mkdir(parents=True)
-            (kotlin / "wordperch.js").write_text("Kotlin")
-            module = root / "apps/web-kmp/build.gradle.kts"
-            module.touch()
-
             flutter = root / "apps/flutter"
             (flutter / "tool").mkdir(parents=True)
             (flutter / "tool/offline_shell.py").symlink_to(ROOT / "apps/flutter/tool/offline_shell.py")
             web = flutter / "build/reader"
             self.assertEqual(reader(root, recover=True), web)
-            # A missing or incomplete Flutter build must never fall back to Kotlin.
+            # A missing or incomplete build is refused.
             with self.assertRaisesRegex(SystemExit, "flutter-reader"):
                 reader(root)
             web.mkdir(parents=True)
             (web / "main.dart.js").write_text("preview")
             # Even when old files survive switching branches, serve only a complete reader.
-            with self.assertRaisesRegex(SystemExit, "flutter-reader"):
-                reader(root)
-            module.unlink()
             with self.assertRaisesRegex(SystemExit, "flutter-reader"):
                 reader(root)
             env = self.stack["server_env"](web, root / "state")

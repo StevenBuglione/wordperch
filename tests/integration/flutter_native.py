@@ -13,7 +13,6 @@ from xml.etree import ElementTree
 from android_emulator import ROOT, emulator_app
 from flutter_android_startup import prepare
 from flutter_contract import reading_server
-from flutter_shipping import DEBUG, gradle, shipping
 
 NATIVE = ROOT / "apps/flutter/build/native"
 APP = "com.wordperch.app"
@@ -31,13 +30,8 @@ class Device:
     def shell(self, *args):
         return self.adb("shell", *map(str, args))
 
-    def launch(self, apk=None, rollback=False):
+    def launch(self):
         self.shell("am", "force-stop", self.app)
-        if apk:
-            flags = ["-d"] if rollback else []
-            result = self.adb("install", "--no-streaming", "-r", *flags, apk)
-            if b"Success" not in result:
-                raise AssertionError("In-place update failed")
         self.shell("am", "start", "-W", "-n", self.app + "/" + APP + ".MainActivity")
 
     def wait(self, label, pattern=None):
@@ -74,20 +68,15 @@ class Device:
         self.shell("input", "text", value)
         self.keys("ENTER")
 
-    def sign_in(self, returning=False):
+    def sign_in(self):
         self.tap("Use an API key instead")
         self.tap("Paste your Kavita API key")
         self.enter("synthetic-reader")
-        if returning:
-            self.wait("The Lantern")
-            self.wait("Start Focus")
-        else:
-            self.wait("Start reading")
+        self.wait("Start reading")
 
-    def upgrade(self, db, book, original, flutter):
-        # Fresh disposable install only. The default Kotlin glass shader
-        # crashes the host SwiftShader process on API 36 during rollback.
-        # Exercise the existing Reduce transparency setting across both apps.
+    def phone(self, db, book):
+        # Fresh disposable install only. Seed Reduce transparency and reading
+        # settings before the first launch and check that they persist.
         preset = (b'<map><string name="a11y.solid">on</string>'
                   b'<string name="reader.focusVoice">on</string>'
                   b'<string name="reader.indent">medium</string>'
@@ -107,91 +96,72 @@ class Device:
         self.wp.request("me/preferences", session=reader, method="PUT", body={"values": {
             "notify.newBooks": "every", "notify.reminder": "21:00", "notify.quiet": "off"
         }})
-        for step in ("upgrade", "repeat after rollback"):
-            self.launch(flutter)
-            if step == "upgrade":
-                self.tap("Start reading")
-            self.wait("The Lantern")
-            self.wait("Library")
-            if step == "upgrade":
-                self.accounts()
-                self.alerts(db, book, reader)
-            prefs = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
-            if ElementTree.fromstring(prefs).findtext("string[@name='session.cookies']") != "[]":
-                raise AssertionError("Expected the old cookie jar to be empty")
-            self.tap("The Lantern")
-            self.tap("Details")
-            if step == "upgrade":
-                self.tap("Keep on this device", r"Keep on this device[\s\S]*")
-            self.wait("Available offline", r"[\s\S]*Available offline[\s\S]*")
-            prefs = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
-            entry, = json.loads(ElementTree.fromstring(prefs).findtext("string[@name='saved.books']"))
-            contents = self.shell("run-as", APP, "cat", "files/saved/book-" + entry["bookId"])
-            saved = json.loads(contents)
-            assert saved["texts"] and saved["editionId"] == entry["editionId"]
-            self.tap("Chapters", r"Chapters(?:\s+1)?")
-            self.tap("Start")
-            if step == "upgrade":
-                self.tap("Reading mode")
-                self.tap("Ask")
-                self.tap("Minimize")
-                self.tap("Open")
-                self.tap("Open full screen")
-                self.keys("BACK")
-                self.wait("Reading mode")
-                print("Verified in-book Ask, minimize, expand and Back", flush=True)
-                self.tap("Reading mode")
-            else:
-                # Kotlin reopened this book in Focus. The shared switch is
-                # already on screen and the saved speed must still be there.
-                self.wait("Play")
-                self.wait("400 wpm", r"(?:Playback speed,?\s+)?400 wpm(?:,?\s+Playback speed)?")
-            self.tap("Listen")
-            self.wait("Next sentence")
-            self.wait("Play")
-            if step == "upgrade":
-                self.tap("1.0×")
-                self.tap("1.5×")
-            self.wait("1.5×")
-            self.tap("Voice")
-            self.wait("Device default")
-            self.keys("BACK")
-            self.tap("Reading mode")
-            self.tap("Focus")
-            self.wait("Play")
-            self.tap("More")
-            self.wait("Read aloud, On")
-            self.keys("BACK")
-            self.wait("Play")
-            if step == "upgrade":
-                self.tap("350 wpm", r"(?:Playback speed,?\s+)?350 wpm(?:,?\s+Playback speed)?")
-            self.wait("400 wpm", r"(?:Playback speed,?\s+)?400 wpm(?:,?\s+Playback speed)?")
-            self.tap("Close book")
-            prefs = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
-            if ElementTree.fromstring(prefs).findtext("string[@name='a11y.solid']") != "on":
-                raise AssertionError("Reduce transparency was lost during upgrade")
-            if ElementTree.fromstring(prefs).findtext("string[@name='welcomed']") != "1":
-                raise AssertionError("Onboarding completion was not stored for rollback")
-            if not any(item.get("name", "").startswith("reader.mode.") and item.text == "focus"
-                       for item in ElementTree.fromstring(prefs).iter("string")):
-                raise AssertionError("The reading mode did not survive")
-            if ElementTree.fromstring(prefs).findtext("string[@name='reader.focusWpm']") != "400":
-                raise AssertionError("Focus speed was not stored for rollback")
-            if ElementTree.fromstring(prefs).findtext("string[@name='reader.focusVoice']") != "on":
-                raise AssertionError("Focus read-aloud preference was lost")
-            for setting, expected in (("reader.indent", "medium"), ("reader.paragraphs", "0.7"),
-                                      ("reader.hyphens", "on")):
-                if ElementTree.fromstring(prefs).findtext(f"string[@name='{setting}']") != expected:
-                    raise AssertionError(f"{setting} changed across {step}")
-            if ElementTree.fromstring(prefs).findtext("string[@name='listen.rate']") != "1.5":
-                raise AssertionError("Listen speed was not stored for rollback")
-            self.launch()
-            self.wait("The Lantern")
-            print("Verified " + step, flush=True)
-            if step == "upgrade":
-                self.launch(original, rollback=True)
-                self.sign_in(returning=True)
-
+        self.launch()
+        self.tap("Start reading")
+        self.wait("The Lantern")
+        self.wait("Library")
+        self.accounts()
+        self.alerts(db, book, reader)
+        self.tap("The Lantern")
+        self.tap("Details")
+        self.tap("Keep on this device", r"Keep on this device[\s\S]*")
+        self.wait("Available offline", r"[\s\S]*Available offline[\s\S]*")
+        prefs = self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml")
+        entry, = json.loads(ElementTree.fromstring(prefs).findtext("string[@name='saved.books']"))
+        contents = self.shell("run-as", APP, "cat", "files/saved/book-" + entry["bookId"])
+        saved = json.loads(contents)
+        assert saved["texts"] and saved["editionId"] == entry["editionId"]
+        self.tap("Chapters", r"Chapters(?:\s+1)?")
+        self.tap("Start")
+        self.tap("Reading mode")
+        self.tap("Ask")
+        self.tap("Minimize")
+        self.tap("Open")
+        self.tap("Open full screen")
+        self.keys("BACK")
+        self.wait("Reading mode")
+        print("Verified in-book Ask, minimize, expand and Back", flush=True)
+        self.tap("Reading mode")
+        self.tap("Listen")
+        self.wait("Next sentence")
+        self.wait("Play")
+        self.tap("1.0×")
+        self.tap("1.5×")
+        self.wait("1.5×")
+        self.tap("Voice")
+        self.wait("Device default")
+        self.keys("BACK")
+        self.tap("Reading mode")
+        self.tap("Focus")
+        self.wait("Play")
+        self.tap("More")
+        self.wait("Read aloud, On")
+        self.keys("BACK")
+        self.wait("Play")
+        self.tap("350 wpm", r"(?:Playback speed,?\s+)?350 wpm(?:,?\s+Playback speed)?")
+        self.wait("400 wpm", r"(?:Playback speed,?\s+)?400 wpm(?:,?\s+Playback speed)?")
+        self.tap("Close book")
+        prefs = ElementTree.fromstring(self.shell("run-as", APP, "cat", "shared_prefs/wordperch.xml"))
+        if prefs.findtext("string[@name='a11y.solid']") != "on":
+            raise AssertionError("Reduce transparency was lost")
+        if prefs.findtext("string[@name='welcomed']") != "1":
+            raise AssertionError("Onboarding completion was not stored")
+        if not any(item.get("name", "").startswith("reader.mode.") and item.text == "focus"
+                   for item in prefs.iter("string")):
+            raise AssertionError("The reading mode was not stored")
+        if prefs.findtext("string[@name='reader.focusWpm']") != "400":
+            raise AssertionError("Focus speed was not stored")
+        if prefs.findtext("string[@name='reader.focusVoice']") != "on":
+            raise AssertionError("Focus read-aloud preference was lost")
+        for setting, expected in (("reader.indent", "medium"), ("reader.paragraphs", "0.7"),
+                                  ("reader.hyphens", "on")):
+            if prefs.findtext(f"string[@name='{setting}']") != expected:
+                raise AssertionError(f"{setting} changed")
+        if prefs.findtext("string[@name='listen.rate']") != "1.5":
+            raise AssertionError("Listen speed was not stored")
+        self.launch()
+        self.wait("The Lantern")
+        print("Verified phone settings, saved book and reading modes", flush=True)
         self.review_offline()
 
     def accounts(self):
@@ -221,7 +191,7 @@ class Device:
         print("Verified Android debug-only account slots and return without sign-in", flush=True)
 
     def alerts(self, db, book, reader):
-        # Check the old device opt-in without contacting a distributor.
+        # Check the device opt-in without contacting a distributor.
         self.shell("pm", "grant", APP, "android.permission.POST_NOTIFICATIONS")
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
@@ -486,19 +456,15 @@ def signed_fixture(directory, target):
     if target == "tv-household":
         prepare(directory, {"household": NATIVE / "tv-household/reader.apk"})
         return directory / "household.apk"
-    # Both debug packages must have the same signer even if they were built
-    # on different machines. Use a temporary identity for both installations.
-    kotlin = shipping(directory)
-    gradle(kotlin, ":apps:android:assembleDebug")
-    prepare(directory, {"original": kotlin / DEBUG, "upgrade": NATIVE / "emulator-upgrade/reader.apk"})
-    return directory / "original.apk"
+    # The phone check runs the debug build under the released application ID.
+    return NATIVE / "emulator-upgrade/reader.apk"
 
 
 def run():
     parser = argparse.ArgumentParser()
-    parser.add_argument("target", choices=["tv", "tv-household", "upgrade"])
+    parser.add_argument("target", choices=["tv", "tv-household", "phone"])
     target = parser.parse_args().target
-    tv = target != "upgrade"
+    tv = target != "phone"
     household = target == "tv-household"
     if not tv:
         with tempfile.TemporaryDirectory() as out:
@@ -520,7 +486,7 @@ def run():
             if tv:
                 device.pair(book)
             else:
-                device.upgrade(fixture[0], book, apk, directory / "upgrade.apk")
+                device.phone(fixture[0], book)
 
 
 if __name__ == "__main__":

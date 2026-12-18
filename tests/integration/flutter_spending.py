@@ -1,4 +1,4 @@
-"""One temporary reader, simulated account availability, real Kotlin spending state."""
+"""One temporary reader, simulated account availability, real server spending state."""
 import re
 from playwright.sync_api import expect, sync_playwright
 from flutter_reader import accessible, button, click, open_reader, reading_server

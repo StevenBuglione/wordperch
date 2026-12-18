@@ -21,7 +21,6 @@ READY = Event()
 INBOX = Event()
 CONTACT = Event()
 SIGNED_OUT = Event()
-HOLD_POSITION = Event()
 
 
 class Fixture(BaseHTTPRequestHandler):
@@ -60,11 +59,6 @@ class Fixture(BaseHTTPRequestHandler):
             body = {"unread": 0, "items": []}
             INBOX.set()
         elif path == "/api/v2/editions/example-ed/progress":
-            # Leave the pending position for the app being tested. The old
-            # client also reconciles it whenever the server is available.
-            if HOLD_POSITION.is_set():
-                self.send_error(503)
-                return
             # The other device is further along. No position should be submitted.
             body = {"href": "one", "offset": 8, "revision": 2}
         elif path in ("/api/v2/home", "/api/v2/books"):
@@ -105,21 +99,6 @@ def install(identifier, app):
             raise AssertionError(f"Wrong installed {field}")
     home = Path(sim("get_app_container", identifier, BUNDLE, "data"))
     return home / "Library/Preferences" / (BUNDLE + ".plist"), home / "Library/Application Support/saved/book-example"
-
-
-def check_kotlin(identifier, name, *, rollback):
-    READY.clear()
-    SIGNED_OUT.clear()
-    sim("launch", identifier, BUNDLE)
-    try:
-        if rollback:
-            if not SIGNED_OUT.wait(30) or READY.is_set():
-                raise AssertionError(f"{name} rollback did not request a new sign-in")
-        elif not READY.wait(30):
-            raise AssertionError(f"{name} original Kotlin app did not authenticate")
-        print(name, "Kotlin requested sign-in after rollback" if rollback else "Kotlin reached Home", flush=True)
-    finally:
-        sim("terminate", identifier, BUNDLE)
 
 
 def seed(port, prefs, saved):
@@ -174,7 +153,7 @@ def check_flutter(identifier, name, prefs, saved, stage):
             time.sleep(.25)
         while json.loads(saved.read_text()).get("placeUnsent", False):
             if time.monotonic() >= deadline:
-                raise AssertionError("Kotlin saved place was not reconciled")
+                raise AssertionError("The saved place was not reconciled")
             time.sleep(.25)
         updated = json.loads(saved.read_text())
         if updated["place"]["offset"] != 8 or updated["texts"] != {"first": TITLE}:
@@ -227,30 +206,13 @@ def check_reinstall(identifier, name):
     print(name, "fresh install stayed offline", flush=True)
 
 
-def exercise(port, runtime, kind, name, original=None):
+def exercise(port, runtime, kind, name):
     identifier = sim("create", "WordPerch-" + uuid4().hex, "com.apple.CoreSimulator.SimDeviceType." + kind, runtime)
     try:
         sim("bootstatus", identifier, "-b")
-        flutter = BUILD / "native/simulator/Runner.app"
-        prefs, saved = install(identifier, original or flutter)
+        prefs, saved = install(identifier, BUILD / "native/simulator/Runner.app")
         seed(port, prefs, saved)
-        if original:
-            HOLD_POSITION.set()
-            try:
-                check_kotlin(identifier, name, rollback=False)
-            finally:
-                HOLD_POSITION.clear()
-            prefs, saved = install(identifier, flutter)
-            if json.loads(saved.read_text()).get("placeUnsent") is not True:
-                raise AssertionError("Missing pending position at handoff")
         check_flutter(identifier, name, prefs, saved, "import")
-        if original:
-            check_flutter(identifier, name, prefs, saved, "restart")
-            prefs, saved = install(identifier, original)
-            check_kotlin(identifier, name, rollback=True)
-            if not saved.is_file() or json.loads(saved.read_text())["place"]["offset"] != 8:
-                raise AssertionError("Kotlin rollback lost the saved position")
-            prefs, saved = install(identifier, flutter)
         check_flutter(identifier, name, prefs, saved, "restore")
         check_reinstall(identifier, name)
     finally:
@@ -260,9 +222,7 @@ def exercise(port, runtime, kind, name, original=None):
             sim("delete", identifier)
 
 
-def run(original=None):
-    if original and plistlib.loads((original / "Info.plist").read_bytes())["CFBundleExecutable"] != "WordPerch":
-        raise AssertionError("Supply the original Kotlin simulator build")
+def run():
     (BUILD / "device-check").mkdir(exist_ok=True)
     runtimes = json.loads(sim("list", "runtimes", "-j"))["runtimes"]
     available = [r for r in runtimes if r["isAvailable"] and ".iOS-" in r["identifier"]]
@@ -272,13 +232,11 @@ def run(original=None):
         Thread(target=server.serve_forever, daemon=True).start()
         try:
             for kind, name in [("iPhone-17-Pro", "phone"), ("iPad-Pro-11-inch-M5-12GB", "tablet")]:
-                exercise(server.server_port, runtime, kind, name, original)
+                exercise(server.server_port, runtime, kind, name)
         finally:
             server.shutdown()
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--kotlin-simulator", type=Path, help="also install the shipping Kotlin app before and after import")
-    args = parser.parse_args()
-    run(args.kotlin_simulator)
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    run()

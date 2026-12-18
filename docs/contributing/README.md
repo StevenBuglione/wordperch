@@ -45,7 +45,7 @@ tools/dev/flutter-reader
 python3 -I tools/dev/stack.py --flutter
 ```
 
-Run the installed-client comparisons from [the pinned shipping revision](../../tests/integration/flutter_shipping.py) with disposable data. The development stack validates the Flutter reader even if a stale Kotlin bundle exists.
+The development stack validates the Flutter reader even if a stale Kotlin bundle exists.
 
 Open [the sample reader](http://127.0.0.1:18791/reader/). The stack launches stock Kavita, loads original sample EPUBs, creates a test reader and starts WordPerch. It prints the path to a disposable `reader.key` under `.dev-stack-sample/`. Ctrl+C removes that run’s files. Use a separate `WORDPERCH_DEV_STATE` and `WORDPERCH_DEV_PORT` for a second instance. The script refuses port 18790 on a computer with a [household installation](../../deploy/household/README.md), and any port already in use.
 

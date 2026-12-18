@@ -1,4 +1,4 @@
-"""Hide Study on a disposable Kotlin server, preserving the real /ask handler."""
+"""Hide Study on a disposable server, preserving the real /ask handler."""
 from playwright.sync_api import expect, sync_playwright
 from flutter_reader import button, click, focus_field, open_reader, reading_server
 

@@ -1,4 +1,4 @@
-"""Run the release Flutter client and packaged Kotlin server on loopback."""
+"""Run the release Flutter client and packaged server on loopback."""
 from contextlib import ExitStack
 import re
 from urllib.parse import urlsplit

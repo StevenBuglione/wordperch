@@ -1,4 +1,4 @@
-"""Check library credential ownership only on the disposable Kotlin fixture."""
+"""Check library credential ownership only on the disposable server fixture."""
 import re
 from playwright.sync_api import expect, sync_playwright
 from flutter_reader import accessible, button, click, focus_field, open_reader, reading_server

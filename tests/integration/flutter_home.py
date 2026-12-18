@@ -1,4 +1,4 @@
-"""Compare production Home, Library, Search, book details, Notebook, Page or Focus controls on synthetic data using both browser distributions.
+"""Check production Home, Library, Search, book details, Notebook, Page or Focus controls on synthetic data in the web reader.
 
 The TV app has its own display credentials and is exercised by flutter_native.
 Use an empty local directory for screenshots. Never pass a household origin.
@@ -11,7 +11,6 @@ import shutil
 
 from playwright.sync_api import expect, sync_playwright
 
-from flutter_shipping import shipping_web
 from flutter_reader import accessible, button, reading_server
 
 SIZES = {
@@ -22,17 +21,16 @@ SIZES = {
 }
 
 
-def inspect_controls(page, folder, engine, preset, width, height, phone):
+def inspect_controls(page, folder, preset, width, height, phone):
     expect(button(page, "Display")).to_be_in_viewport(timeout=15000)
     expect(button(page, "More")).to_have_count(0)
-    page.screenshot(path=folder / f"{engine}-{preset}.png")
+    page.screenshot(path=folder / f"{preset}.png")
     pointer = page.touchscreen.tap if phone else page.mouse.click
     pointer(width / 2, height * .4)
     expect(button(page, "More")).to_be_in_viewport()
-    mode = "tab" if engine == "kotlin" else "button"
     positions = []
     for name in ("Focus", "Listen", "Page"):
-        control = page.get_by_role(mode, name=name, exact=True)
+        control = page.get_by_role("button", name=name, exact=True)
         expect(control).to_be_in_viewport()
         box = control.bounding_box()
         assert box["y"] + box["height"] < 90, (preset, box)
@@ -44,13 +42,13 @@ def inspect_controls(page, folder, engine, preset, width, height, phone):
         expect(action).to_be_in_viewport()
         assert action.bounding_box()["y"] > height / 2, label
     page.wait_for_timeout(350)
-    page.screenshot(path=folder / f"{engine}-{preset}-controls.png")
+    page.screenshot(path=folder / f"{preset}-controls.png")
     pointer(width / 2, height * .4)
     expect(button(page, "More")).to_have_count(0)
     expect(button(page, "Display")).to_be_in_viewport()
 
 
-def inspect_focus(page, folder, engine, preset, width, height, phone, *, enter, play):
+def inspect_focus(page, folder, preset, width, height, phone, *, enter, play):
     pointer = page.touchscreen.tap if phone else page.mouse.click
 
     def tap(control):
@@ -61,7 +59,7 @@ def inspect_focus(page, folder, engine, preset, width, height, phone, *, enter, 
         expect(button(page, "Display")).to_be_in_viewport(timeout=15000)
         page.wait_for_timeout(650)
         pointer(width / 2, height * .4)
-        mode = page.get_by_role("tab" if engine == "kotlin" else "button", name="Focus", exact=True)
+        mode = page.get_by_role("button", name="Focus", exact=True)
         expect(mode).to_be_in_viewport()
         page.wait_for_timeout(350)
         tap(mode)
@@ -73,20 +71,19 @@ def inspect_focus(page, folder, engine, preset, width, height, phone, *, enter, 
         expect(button(page, name)).to_be_in_viewport()
     for name in ("Playback speed", "Reading position"):
         expect(page.get_by_role("slider", name=name)).to_be_in_viewport()
-    page.screenshot(path=folder / f"{engine}-{preset}.png")
+    page.screenshot(path=folder / f"{preset}.png")
     if play:
         tap(button(page, "Play"))
         expect(button(page, "More")).to_have_count(0)
         page.wait_for_timeout(220)
-        page.screenshot(path=folder / f"{engine}-{preset}-playing.png")
+        page.screenshot(path=folder / f"{preset}-playing.png")
         pointer(width / 2, height * .4)
         expect(button(page, "Play")).to_be_in_viewport()
 
 
-def inspect(browser, flutter, folder, *, previous, phone, details, library, reader, search, notebook, focus):
-    engine = "flutter" if flutter else "kotlin"
+def inspect(browser, folder, *, phone, details, library, reader, search, notebook, focus):
     errors = []
-    with reading_server(flutter=True, web_root=None if flutter else previous) as (wp, book):
+    with reading_server(flutter=True) as (wp, book):
         _, session = wp.request("auth/kavita", body={"key": "synthetic-reader"})
         name, value = session.split("=", 1)
         sizes = [(name, size) for name, size in SIZES.items()
@@ -110,40 +107,36 @@ def inspect(browser, flutter, folder, *, previous, phone, details, library, read
                 if reader or focus:
                     location = "reader/" + quote(book, safe="")
                 page.goto(wp.origin + "/reader/#/" + location)
-                if flutter:
-                    accessible(page)
+                accessible(page)
             if notebook:
                 expect(button(page, "New note")).to_be_in_viewport(timeout=15000)
-                if flutter:
-                    expect(button(page, "Chapter 1 The Lantern")).to_be_in_viewport()
-                else:
-                    expect(page.get_by_text("Who agreed to keep the lantern lit?", exact=False).first).to_be_attached()
+                expect(button(page, "Chapter 1 The Lantern")).to_be_in_viewport()
                 expect(button(page, "Edit note")).to_have_count(int(width >= 845 and height >= 525))
                 page.wait_for_timeout(600)
                 assert not errors, errors
-                page.screenshot(path=folder / f"{engine}-{preset}.png")
-                print(engine, preset, "notebook passed", flush=True)
+                page.screenshot(path=folder / f"{preset}.png")
+                print(preset, "notebook passed", flush=True)
                 continue
             if search:
                 expect(button(page, "The Lantern")).to_be_in_viewport(timeout=15000)
                 expect(page.get_by_text("Top result", exact=True)).to_be_attached()
                 page.wait_for_timeout(550)
                 assert not errors, errors
-                page.screenshot(path=folder / f"{engine}-{preset}.png")
-                print(engine, preset, "search passed", flush=True)
+                page.screenshot(path=folder / f"{preset}.png")
+                print(preset, "search passed", flush=True)
                 continue
             if focus:
-                inspect_focus(page, folder, engine, preset, width, height, phone,
+                inspect_focus(page, folder, preset, width, height, phone,
                               enter=preset == sizes[0][0], play=preset == sizes[-1][0])
                 assert not errors, errors
-                print(engine, preset, "Focus passed", flush=True)
+                print(preset, "Focus passed", flush=True)
                 continue
             if reader:
                 expect(button(page, "Display")).to_be_visible(timeout=15000)
                 page.wait_for_timeout(850)
-                inspect_controls(page, folder, engine, preset, width, height, phone)
+                inspect_controls(page, folder, preset, width, height, phone)
                 assert not errors, errors
-                print(engine, preset, "reader and controls passed", flush=True)
+                print(preset, "reader and controls passed", flush=True)
                 continue
             short = details and width < 900
             start = button(page, "The Lantern" if library else "Start" if short else "Start reading")
@@ -154,38 +147,36 @@ def inspect(browser, flutter, folder, *, previous, phone, details, library, read
                 expect(button(page, "Search")).to_be_in_viewport()
             elif details:
                 expect(button(page, "Listen")).to_be_in_viewport()
-                role = "button" if flutter else "tab"
-                expect(page.get_by_role(role, name="Details", exact=True)).to_be_attached()
+                expect(page.get_by_role("button", name="Details", exact=True)).to_be_attached()
             else:
                 expect(button(page, "1 card due")).to_be_attached()
             assert not errors, errors
-            page.screenshot(path=folder / f"{engine}-{preset}.png")
-            print(engine, preset, "passed", flush=True)
+            page.screenshot(path=folder / f"{preset}.png")
+            print(preset, "passed", flush=True)
         context.close()
 
 
 def run(folder, details=False, library=False, reader=False, search=False, notebook=False, focus=False):
     folder.mkdir(parents=True, exist_ok=False)
-    with shipping_web() as previous, sync_playwright() as pw:
+    with sync_playwright() as pw:
         with pw.chromium.launch(
             executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
             args=["--disable-background-networking", "--enable-unsafe-swiftshader"],
         ) as browser:
-            for flutter in (False, True):
-                for phone in (True, False):
-                    inspect(browser, flutter, folder, previous=previous, phone=phone, details=details,
-                            library=library, reader=reader, search=search, notebook=notebook, focus=focus)
+            for phone in (True, False):
+                inspect(browser, folder, phone=phone, details=details,
+                        library=library, reader=reader, search=search, notebook=notebook, focus=focus)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screens", required=True, type=Path)
     surface = parser.add_mutually_exclusive_group()
-    surface.add_argument("--library", action="store_true", help="Compare library filters and grid")
-    surface.add_argument("--details", action="store_true", help="Compare the same unstarted book on both clients")
-    surface.add_argument("--reader", action="store_true", help="Compare quiet reading and the revealed controls")
-    surface.add_argument("--search", action="store_true", help="Compare ranked book results on a direct search link")
-    surface.add_argument("--notebook", action="store_true", help="Compare the Notebook list and split note preview")
-    surface.add_argument("--focus", action="store_true", help="Compare Focus playback, controls and rotation")
+    surface.add_argument("--library", action="store_true", help="Check library filters and grid")
+    surface.add_argument("--details", action="store_true", help="Check an unstarted book's details")
+    surface.add_argument("--reader", action="store_true", help="Check quiet reading and the revealed controls")
+    surface.add_argument("--search", action="store_true", help="Check ranked book results on a direct search link")
+    surface.add_argument("--notebook", action="store_true", help="Check the Notebook list and split note preview")
+    surface.add_argument("--focus", action="store_true", help="Check Focus playback, controls and rotation")
     args = parser.parse_args()
     run(args.screens, args.details, args.library, args.reader, args.search, args.notebook, args.focus)

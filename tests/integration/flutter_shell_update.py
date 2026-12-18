@@ -12,7 +12,6 @@ import sys
 import time
 from tempfile import TemporaryDirectory
 
-from flutter_shipping import shipping_web
 import kotlin_server_archive
 from flutter_reader import accessible, button, reading_server, sync_playwright
 
@@ -32,7 +31,7 @@ def alternate(build):
     subprocess.run([sys.executable, FLUTTER / "tool/offline_shell.py", build], check=True)
 
 
-def verify(browser, previous):
+def verify(browser):
     with TemporaryDirectory() as folder:
         root = Path(folder)
         # Exercise the production staging and atomic current link on an
@@ -44,13 +43,12 @@ def verify(browser, previous):
         apk = root / "placeholder.apk"
         apk.write_bytes(b"device package sentinel")
         # The household still installs the Kotlin server: stage the archived build (kotlin_server_archive.py).
-        release["stage"](200, "0" * 40, kotlin_server_archive.install(), previous, apk)
-        kotlin = release["release"](200)
+        release["stage"](200, "0" * 40, kotlin_server_archive.install(), FLUTTER / "build/reader", apk)
         first = release["stage_web"](200, "1" * 40, FLUTTER / "build/reader")
         alternate(root / "alternate")
         second = release["stage_web"](200, "2" * 40, root / "alternate")
         live = release["CURRENT"] / "web"
-        release["select"](kotlin)
+        release["select"](first)
         with reading_server(flutter=True, web_root=live) as (wp, _):
             def check_delivery():
                 url = urlsplit(wp.origin)
@@ -77,85 +75,78 @@ def verify(browser, previous):
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)[:120]))
 
-            def open_home(label, *, flutter=True, changed=False, warm=False):
+            def open_home(label, *, changed=False, warm=False):
                 page.goto("about:blank")
                 downloads.clear()
                 page.goto(wp.origin + "/reader/")
-                if flutter:
-                    accessible(page)
+                accessible(page)
                 button(page, "Start reading").wait_for(state="visible", timeout=20000)
                 assert page.evaluate("Boolean(window.alternateRelease)") == changed, label
-                if flutter:
-                    deadline = time.monotonic() + 25
-                    while not page.evaluate("""async () => {
-                      const release = document.querySelector('meta[name="wordperch-shell"]').content;
-                      const names = await caches.keys();
-                      const registration = await navigator.serviceWorker.getRegistration();
-                      if (!registration) return false;
-                      // Cache population finishes before skipWaiting and
-                      // claim. Wait until the new worker owns the page.
-                      return registration.active?.state === 'activated' &&
-                        !registration.waiting && !registration.installing &&
-                        navigator.serviceWorker.controller === registration.active &&
-                        names.filter(n => n.startsWith('wordperch-flutter-shell-')).length === 1 &&
-                        names.includes('wordperch-flutter-shell-' + release) &&
-                        (await (await caches.open('wordperch-flutter-shell-' + release)).match(
-                          new URL('startup.js',location.href))) !== undefined;
-                    }"""):
-                        if time.monotonic() >= deadline:
-                            status = page.evaluate("""async () => {
-                              const registration = await navigator.serviceWorker.getRegistration();
-                              const id = document.querySelector('meta[name="wordperch-shell"]').content;
-                              const cachesForApp = (await caches.keys()).filter(n =>
-                                n.startsWith('wordperch-flutter-shell-'));
-                              const key = 'wordperch-flutter-shell-' + id;
-                              return {active: registration?.active?.state, waiting: registration?.waiting?.state,
-                                installing: registration?.installing?.state, cached: cachesForApp.length,
-                                assets: cachesForApp.includes(key) ? (await (await caches.open(key)).keys()).length : 0,
-                                controlled: !!navigator.serviceWorker.controller};
-                            }""")
-                            raise AssertionError(f"Worker did not finish activating for {label}: {status}")
-                        page.wait_for_timeout(100)
-                    expected = sorted(name for name in release["browser_files"]()
-                                      if name not in ("reader/", "reader/sw.js")) + ["reader/index.html"]
-                    engine = page.evaluate("""() => new URL(
-                      navigator.serviceWorker.controller.scriptURL).searchParams.get('engine')""")
-                    assert engine in {"skwasm", "skwasm_heavy", "canvaskit", "chromium/canvaskit",
-                                      "webparagraph/canvaskit"}, (label, engine)
-                    wasm = engine.startswith("skwasm")
-                    expected = [
-                        name for name in expected
-                        if (not name.startswith("reader/canvaskit/") or
-                            name.startswith(f"reader/canvaskit/{engine}."))
-                        and not (wasm and name.startswith("reader/main.dart.js"))
-                        and not (not wasm and name.endswith((".wasm", ".mjs"))
-                                 and not name.startswith("reader/canvaskit/"))
-                    ]
-                    cached = page.evaluate("""async () => {
-                      const id = document.querySelector('meta[name="wordperch-shell"]').content;
-                      const cache = await caches.open('wordperch-flutter-shell-' + id);
-                      const requests = await cache.keys();
-                      return requests.map(r => r.url);
-                    }""")
-                    assert sorted(cached) == sorted(wp.origin + "/" + name for name in expected), label
-                    if warm:
-                        # Browser resource timing can show zero bytes even
-                        # for a network fetch forwarded by the worker.
-                        assert not downloads, (label, [u.rsplit("/", 1)[-1] for u in downloads])
-                        sizes = page.evaluate("""() => performance.getEntriesByType('resource')
-                          .filter(e => /main[.]dart[.]js|[.]wasm$/.test(e.name))
-                          .map(e => e.transferSize)""")
-                        assert len(sizes) >= 2 and max(sizes) < 1024, (label, sizes)
-                else:
-                    assert not page.locator('meta[name="wordperch-shell"]').count()
+                deadline = time.monotonic() + 25
+                while not page.evaluate("""async () => {
+                  const release = document.querySelector('meta[name="wordperch-shell"]').content;
+                  const names = await caches.keys();
+                  const registration = await navigator.serviceWorker.getRegistration();
+                  if (!registration) return false;
+                  // Cache population finishes before skipWaiting and
+                  // claim. Wait until the new worker owns the page.
+                  return registration.active?.state === 'activated' &&
+                    !registration.waiting && !registration.installing &&
+                    navigator.serviceWorker.controller === registration.active &&
+                    names.filter(n => n.startsWith('wordperch-flutter-shell-')).length === 1 &&
+                    names.includes('wordperch-flutter-shell-' + release) &&
+                    (await (await caches.open('wordperch-flutter-shell-' + release)).match(
+                      new URL('startup.js',location.href))) !== undefined;
+                }"""):
+                    if time.monotonic() >= deadline:
+                        status = page.evaluate("""async () => {
+                          const registration = await navigator.serviceWorker.getRegistration();
+                          const id = document.querySelector('meta[name="wordperch-shell"]').content;
+                          const cachesForApp = (await caches.keys()).filter(n =>
+                            n.startsWith('wordperch-flutter-shell-'));
+                          const key = 'wordperch-flutter-shell-' + id;
+                          return {active: registration?.active?.state, waiting: registration?.waiting?.state,
+                            installing: registration?.installing?.state, cached: cachesForApp.length,
+                            assets: cachesForApp.includes(key) ? (await (await caches.open(key)).keys()).length : 0,
+                            controlled: !!navigator.serviceWorker.controller};
+                        }""")
+                        raise AssertionError(f"Worker did not finish activating for {label}: {status}")
+                    page.wait_for_timeout(100)
+                expected = sorted(name for name in release["browser_files"]()
+                                  if name not in ("reader/", "reader/sw.js")) + ["reader/index.html"]
+                engine = page.evaluate("""() => new URL(
+                  navigator.serviceWorker.controller.scriptURL).searchParams.get('engine')""")
+                assert engine in {"skwasm", "skwasm_heavy", "canvaskit", "chromium/canvaskit",
+                                  "webparagraph/canvaskit"}, (label, engine)
+                wasm = engine.startswith("skwasm")
+                expected = [
+                    name for name in expected
+                    if (not name.startswith("reader/canvaskit/") or
+                        name.startswith(f"reader/canvaskit/{engine}."))
+                    and not (wasm and name.startswith("reader/main.dart.js"))
+                    and not (not wasm and name.endswith((".wasm", ".mjs"))
+                             and not name.startswith("reader/canvaskit/"))
+                ]
+                cached = page.evaluate("""async () => {
+                  const id = document.querySelector('meta[name="wordperch-shell"]').content;
+                  const cache = await caches.open('wordperch-flutter-shell-' + id);
+                  const requests = await cache.keys();
+                  return requests.map(r => r.url);
+                }""")
+                assert sorted(cached) == sorted(wp.origin + "/" + name for name in expected), label
+                if warm:
+                    # Browser resource timing can show zero bytes even
+                    # for a network fetch forwarded by the worker.
+                    assert not downloads, (label, [u.rsplit("/", 1)[-1] for u in downloads])
+                    sizes = page.evaluate("""() => performance.getEntriesByType('resource')
+                      .filter(e => /main[.]dart[.]js|[.]wasm$/.test(e.name))
+                      .map(e => e.transferSize)""")
+                    assert len(sizes) >= 2 and max(sizes) < 1024, (label, sizes)
                 assert page.evaluate("localStorage.getItem('wordperch.welcomed')") == "1", label
                 assert not errors, errors
                 print(browser.browser_type.name, label, "passed", flush=True)
 
             try:
-                open_home("Kotlin baseline", flutter=False)
-                open_home("Kotlin reload", flutter=False)
-                release["select"](first)
                 check_delivery()
                 open_home("first install")
                 open_home("cached launch", warm=True)
@@ -166,23 +157,17 @@ def verify(browser, previous):
                 release["select"](first)
                 check_delivery()
                 open_home("rollback")
-                release["select"](kotlin)
-                check_delivery()
-                open_home("Kotlin rollback", flutter=False)
-                release["select"](first)
-                check_delivery()
-                open_home("Flutter after Kotlin")
                 open_home("cached return", warm=True)
             finally:
                 ctx.close()
 
 
 if __name__ == "__main__":
-    with shipping_web() as previous, sync_playwright() as pw:
+    with sync_playwright() as pw:
         with pw.chromium.launch(
             executable_path=os.environ.get("CHROME_BIN") or shutil.which("chromium"),
             args=["--disable-background-networking", "--enable-unsafe-swiftshader"],
         ) as browser:
-            verify(browser, previous)
+            verify(browser)
         with pw.webkit.launch() as browser:
-            verify(browser, previous)
+            verify(browser)

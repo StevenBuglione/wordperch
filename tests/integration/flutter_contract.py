@@ -1,4 +1,4 @@
-"""Exercise the Dart repositories against the packaged Kotlin server on loopback."""
+"""Exercise the Dart repositories against the packaged server on loopback."""
 from contextlib import contextmanager
 from pathlib import Path
 import os

@@ -1,7 +1,7 @@
 // Native resource and browser manifest contracts. No SDK, network, device or image library.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync, readFileSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 
 const read = name => readFileSync(new URL('../../' + name, import.meta.url));
 const source = name => read(name).toString('utf8');
@@ -89,8 +89,5 @@ test('launcher artwork stays out of shared screens, startup and alerts', () => {
     assert.doesNotMatch(source(host + 'sw.js'), /brand\//);
     assert.doesNotMatch(source(android + 'drawable/ic_alert.xml'), /launcher|design\/brand/);
     assert.match(source(android + 'values-v31/styles.xml'), /windowSplashScreenAnimatedIcon">@android:color\/transparent/);
-    assert.equal(existsSync(new URL('../../ui/kit/src/commonMain/composeResources/drawable/wordperch_mark.png', import.meta.url)), false);
-    const signIn = 'ui/screens/src/commonMain/kotlin/wordperch/ui/screens/setup/SignIn.kt';
-    if (existsSync(signIn)) assert.doesNotMatch(source(signIn), /WordPerchLockup|wordperch_mark/);
     assert.doesNotMatch(source('apps/flutter/lib/reader/welcome.dart'), /brand\/|wordperch_mark|app-512/);
 });

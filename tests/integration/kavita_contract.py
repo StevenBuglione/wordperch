@@ -1,5 +1,5 @@
 """Test a new, disposable stock Kavita container through its public HTTP API."""
-from argparse import ArgumentParser
+from argparse import SUPPRESS, ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from contextlib import closing, contextmanager
@@ -166,7 +166,7 @@ def opt_out_statistics(api, owner):
     assert api.call("Settings", auth=owner)["allowStatCollection"] is False
 
 
-def exercise(api, directory, *, wordperch=False, same_origin_replacement=False, private_ca=False, flutter=False):
+def exercise(api, directory, *, wordperch=False, same_origin_replacement=False, private_ca=False):
     api.wait()
     admin = api.call("Account/register", body={
         "username": "fixtureadmin", "email": "admin@wordperch.test", "password": "Wp!Admin-9-" + token_urlsafe(24),
@@ -233,7 +233,7 @@ def exercise(api, directory, *, wordperch=False, same_origin_replacement=False, 
         with routed_kavita(api, same_origin_replacement or private_ca, tls) as (origin, replace):
             verify_wordperch(api, origin, replace if same_origin_replacement else None, directory,
                              alice_key, bob_key, viewer_key, alice_token, admin,
-                             libraries["Bob Private"], libraries["Shared"], private_cover, ca_file, flutter=flutter)
+                             libraries["Bob Private"], libraries["Shared"], private_cover, ca_file)
     return {
         "wordperchShelfVerified": wordperch,
         "kavita": PIN["serverVersion"], "sourceRevision": PIN["sourceRevision"],
@@ -412,19 +412,14 @@ def routed_kavita(original, enabled, tls=None):
             worker.join()
 
 
-def reader_distribution(*, flutter):
-    if flutter:
-        web = ROOT / "apps/flutter/build/reader"
-        runpy.run_path(str(ROOT / "apps/flutter/tool/offline_shell.py"))["verify"](web)
-    else:
-        web = ROOT / "apps/web-kmp/build/dist/wasmJs/productionExecutable"
-        if not (web / "wordperch.js").is_file():
-            raise FileNotFoundError("Build the Kotlin reader with :apps:web-kmp:verifyWebDistribution")
+def reader_distribution():
+    web = ROOT / "apps/flutter/build/reader"
+    runpy.run_path(str(ROOT / "apps/flutter/tool/offline_shell.py"))["verify"](web)
     return web
 
 
 def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer_key, alice_token, admin,
-                     bob_library, shared_library, private_cover, ca_file, *, flutter=False):
+                     bob_library, shared_library, private_cover, ca_file):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -439,7 +434,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
         "WORDPERCH_ALLOW_READER_ADMISSION": "false",
         "WORDPERCH_CATALOG_PAGE_SIZE": "1",
         "WORDPERCH_BASE_PATH": "/private",
-        "WORDPERCH_WEB_DIR": str(reader_distribution(flutter=flutter)),
+        "WORDPERCH_WEB_DIR": str(reader_distribution()),
         "WORDPERCH_BIND_ADDRESS": "127.0.0.1",
         "WORDPERCH_PORT": str(port),
         "WORDPERCH_LOCAL_PORT": str(port),
@@ -766,7 +761,7 @@ def verify_wordperch(api, origin, replace, directory, alice_key, bob_key, viewer
                                                alice_key=rotated, alice_session=cookie)
             else:
                 from contract_reader import verify_reader
-                verify_reader(wp.origin, cookie, private_id, prepared["editionId"], flutter=flutter)
+                verify_reader(wp.origin, cookie, private_id, prepared["editionId"])
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -892,9 +887,7 @@ def verify_same_origin_replacement(wp, original, replace, directory, origin, old
         docker("stop", "-t", "5", second)
 
 
-def run(wordperch, subpath, same_origin_replacement, private_ca, *, flutter=False):
-    if wordperch and not (ROOT / "apps/web-kmp/build.gradle.kts").is_file():
-        flutter = True
+def run(wordperch, subpath, same_origin_replacement, private_ca):
     with TemporaryDirectory(prefix="wordperch-kavita-contract-") as directory:
         data = Path(directory) / "fixture"
         subprocess.run(["python3", str(FIXTURES / "generate.py"), str(data)], check=True)
@@ -917,10 +910,7 @@ def run(wordperch, subpath, same_origin_replacement, private_ca, *, flutter=Fals
             if not port.isdecimal():
                 raise RuntimeError("The fixture port must be published on loopback")
             result = exercise(Kavita(port, base_path), data, wordperch=wordperch,
-                              same_origin_replacement=same_origin_replacement, private_ca=private_ca,
-                              flutter=flutter)
-            if wordperch and not same_origin_replacement:
-                result["browserReader"] = "flutter" if flutter else "kotlin"
+                              same_origin_replacement=same_origin_replacement, private_ca=private_ca)
             if wordperch:
                 result["server"] = server_kind()
             result["upstreamBasePath"] = base_path or "/"
@@ -934,16 +924,14 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--wordperch", action="store_true",
                         help="also verify the built WordPerch server WORDPERCH_TEST_SERVER names (rust by default)")
-    parser.add_argument("--flutter", action="store_true", help="serve the verified release Flutter reader")
+    # Accepted for existing callers (tools/verify): the Flutter reader is the only web reader.
+    parser.add_argument("--flutter", action="store_true", help=SUPPRESS)
     parser.add_argument("--subpath", action="store_true", help="verify stock Kavita's native BaseUrl setting")
     parser.add_argument("--same-origin-replacement", action="store_true", help="repoint a stable URL to a separate stock server")
     parser.add_argument("--private-ca", action="store_true", help="verify a private CA over HTTPS to a stock upstream")
     arguments = parser.parse_args()
-    if arguments.flutter and not arguments.wordperch:
-        parser.error("--flutter requires --wordperch")
     if arguments.same_origin_replacement and (not arguments.wordperch or arguments.subpath):
         parser.error("--same-origin-replacement requires --wordperch with the default upstream root")
     if arguments.private_ca and (not arguments.wordperch or arguments.same_origin_replacement):
         parser.error("--private-ca requires --wordperch and cannot be combined with --same-origin-replacement")
-    run(arguments.wordperch, arguments.subpath, arguments.same_origin_replacement, arguments.private_ca,
-        flutter=arguments.flutter)
+    run(arguments.wordperch, arguments.subpath, arguments.same_origin_replacement, arguments.private_ca)

@@ -9,7 +9,8 @@ import os
 from pathlib import Path
 import re
 import subprocess
-from tempfile import TemporaryDirectory
+from tarfile import open as open_tar
+from tempfile import TemporaryDirectory, TemporaryFile
 import zipfile
 
 APP = "com.wordperch.app"
@@ -43,8 +44,19 @@ def isolate(target):
     target.write_text(config.replace(original, f'applicationId = "{PREVIEW}"'))
 
 
+def export(directory):
+    """Extract the committed tree at HEAD, never the mutable checkout or its build output."""
+    root = Path(__file__).resolve().parents[2]
+    with TemporaryFile() as archive:
+        subprocess.run(["git", "archive", "--format=tar", "HEAD"], cwd=root, check=True, stdout=archive)
+        archive.seek(0)
+        with open_tar(fileobj=archive) as files:
+            files.extractall(directory, filter="data")
+    if (root / ".android-sdk").is_dir():
+        (directory / ".android-sdk").symlink_to((root / ".android-sdk").resolve(), target_is_directory=True)
+
+
 def flutter_source(directory):
-    from flutter_retirement import export
     source = directory / "src"
     source.mkdir()
     export(source)

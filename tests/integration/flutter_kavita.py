@@ -1,4 +1,4 @@
-"""Verify a cross-browser handoff on a disposable stock Kavita and Kotlin server."""
+"""Verify a cross-browser handoff on a disposable stock Kavita and WordPerch server."""
 from contextlib import contextmanager
 import json
 import os

@@ -1,4 +1,4 @@
-"""Printed-page parity against real fixture bytes and disposable Kotlin storage."""
+"""Printed-page parity against real fixture bytes and disposable server storage."""
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
