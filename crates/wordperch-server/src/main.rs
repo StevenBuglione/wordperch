@@ -5,6 +5,7 @@
 use workspace_hack as _;
 
 mod kotlin;
+mod relay;
 
 use std::ffi::OsString;
 use std::fmt::Write as _;
@@ -43,7 +44,7 @@ enum Command {
         #[command(subcommand)]
         action: Plugins,
     },
-    /// `agents check` runs here (M10); `relay`, `admin claim|recover|init-key` and `backup ...` run on the Kotlin
+    /// `agents check` and `relay` run here (M10); `admin claim|recover|init-key` and `backup ...` run on the Kotlin
     /// server, as does any other command line, which Kotlin answers with its usage.
     #[command(external_subcommand)]
     Kotlin(Vec<OsString>),
@@ -247,6 +248,13 @@ fn main() -> anyhow::Result<()> {
         && is_agents_check(args)
     {
         return agents_check();
+    }
+    // The relay reads only its own `WORDPERCH_RELAY_*` settings (M10 slice S2c).
+    if let Some(Command::Kotlin(args)) = &cli.command
+        && args.len() == 1
+        && args[0] == "relay"
+    {
+        relay::command();
     }
     let settings = Settings::from_env()?;
     match cli.command {

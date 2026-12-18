@@ -1,6 +1,6 @@
 //! Sending one message to one device (Kotlin `PushSender`): Web Push to the device's push service, or a wake request to
-//! the owner's relay for an iPhone or iPad. The relay itself stays in Kotlin until M10 (`wordperch relay`); this is
-//! only its client.
+//! the owner's relay for an iPhone or iPad. This is only the relay's client; the relay is `wordperch relay`, whose
+//! APNs half is [`crate::apns`].
 
 use std::time::Duration;
 

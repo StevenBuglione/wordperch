@@ -1,5 +1,6 @@
 //! Web Push, the APNs relay's client and reader automations (M7, #267).
 //!
+//! - [`apns`]: `wordperch relay`'s client for Apple's push service, which wakes iPhones and iPads (M10).
 //! - [`push`]: readers' push devices, their checks and statements, and which Inbox news goes to a device when.
 //! - [`vapid`]: the server's VAPID key, made in one transaction.
 //! - [`guard`]: the one check for every address a device or reader asks the server to post to, resolved once.
@@ -11,6 +12,7 @@
 // Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
 use workspace_hack as _;
 
+pub mod apns;
 pub mod automations;
 pub mod guard;
 pub mod hooks;

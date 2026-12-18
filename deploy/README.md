@@ -128,7 +128,7 @@ WORDPERCH_RELAY_APNS_TEAM_ID=TEAM456 WORDPERCH_RELAY_APNS_TOPIC=com.wordperch.ap
 WORDPERCH_RELAY_SECRET=<at least 32 random characters> wordperch relay
 ```
 
-The relay listens on `127.0.0.1:8786` (`WORDPERCH_RELAY_BIND_ADDRESS`, `WORDPERCH_RELAY_PORT`). Set `WORDPERCH_RELAY_APNS_SANDBOX=true` for development builds. Then start WordPerch with `WORDPERCH_PUSH_RELAY=http://127.0.0.1:8786` and the same `WORDPERCH_PUSH_RELAY_SECRET`. iOS decides when a silent wake-up runs, and it may delay or drop wake-ups for an app the reader rarely opens.
+The relay listens on `127.0.0.1:8786` (`WORDPERCH_RELAY_BIND_ADDRESS`, `WORDPERCH_RELAY_PORT`). Set `WORDPERCH_RELAY_APNS_SANDBOX=true` for development builds. It reads only these `WORDPERCH_RELAY_*` settings and opens no database. If one is missing or wrong, it stops at once with `WordPerch could not start or run the command:` and the reason. The key must be the `.p8` file Apple gave you, unchanged. The relay talks to Apple over HTTP/2 only and keeps one connection open between wake-ups. Then start WordPerch with `WORDPERCH_PUSH_RELAY=http://127.0.0.1:8786` and the same `WORDPERCH_PUSH_RELAY_SECRET`. iOS decides when a silent wake-up runs, and it may delay or drop wake-ups for an app the reader rarely opens.
 
 ## Reproduce the local development evidence
 

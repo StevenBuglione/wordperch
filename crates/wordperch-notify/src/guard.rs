@@ -126,7 +126,7 @@ pub async fn check(host: &str, port: u16, policy: Policy) -> Option<Checked> {
 }
 
 /// The TLS settings every outbound client shares: Mozilla's roots, with *ring*.
-fn tls() -> rustls::ClientConfig {
+pub(crate) fn tls() -> rustls::ClientConfig {
     static TLS: OnceLock<rustls::ClientConfig> = OnceLock::new();
     TLS.get_or_init(|| {
         #[expect(

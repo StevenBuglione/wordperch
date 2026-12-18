@@ -16,15 +16,25 @@ anyhow.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 clap.workspace = true
 getrandom = "0.4"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
 mimalloc.workspace = true
 nix = { version = "0.30", default-features = false, features = ["signal"] }
+serde_json.workspace = true
 tokio = { version = "1", features = ["macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "env-filter", "fmt", "std"] }
 wordperch-accounts = { path = "../wordperch-accounts" }
+wordperch-crypto = { path = "../wordperch-crypto" }
+wordperch-domain = { path = "../wordperch-domain" }
 wordperch-http = { path = "../wordperch-http" }
 wordperch-intelligence = { path = "../wordperch-intelligence" }
+wordperch-notify = { path = "../wordperch-notify" }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+wordperch-testkit = { path = "../wordperch-testkit" }
 
 [[bin]]
 name = "wordperch"
