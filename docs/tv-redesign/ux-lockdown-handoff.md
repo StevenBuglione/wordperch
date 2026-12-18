@@ -6,7 +6,7 @@ Read [the screen map](https://github.com/StevenBuglione/wordperch/blob/db8646621
 
 ## Preview a change
 
-The [desktop Playground](https://github.com/StevenBuglione/wordperch/tree/db864662113a2885e69f3836181da25b6b8e7a00/ui/catalog) runs the real screens against [synthetic books](../../design/fixtures/sample.json). On the NixOS workstation, use `tools/dev/playground.sh`. On other development machines with the desktop toolchain installed, run the Gradle task directly.
+The [desktop Playground](https://github.com/StevenBuglione/wordperch/tree/db864662113a2885e69f3836181da25b6b8e7a00/ui/catalog) runs the real screens against [synthetic books](https://github.com/StevenBuglione/wordperch/blob/337dcb69a751f28594397e3bdcaa7b81f43d4de7/design/fixtures/sample.json). On the NixOS workstation, use `tools/dev/playground.sh`. On other development machines with the desktop toolchain installed, run the Gradle task directly.
 
 ```sh
 ./gradlew :ui:catalog:hotRunDesktop --mainClass wordperch.ui.catalog.PlaygroundKt --auto

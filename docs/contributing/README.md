@@ -15,7 +15,7 @@ Follow a book from [Home](../../apps/flutter/lib/reader/home_hero.dart) to the [
 | If you are changing | Start here |
 | --- | --- |
 | A screen, route or gesture | [Reader](../../apps/flutter/lib/reader), [Playground](../../apps/flutter/lib/playground.dart) and [prototype features](../../apps/flutter/lib/features) |
-| Color, spacing or motion | [Shared kit](../../apps/flutter/lib/kit.dart), [UI components](../../apps/flutter/lib/ui) and [design sources](../../design/kit) |
+| Color, spacing or motion | [Shared kit](../../apps/flutter/lib/kit.dart) and [UI components](../../apps/flutter/lib/ui). The [archived design kit](https://github.com/StevenBuglione/wordperch/tree/337dcb69a751f28594397e3bdcaa7b81f43d4de7/design/kit) holds the Kotlin-era reference measurements |
 | Browser, phone, tablet or TV behavior | [Web host](../../apps/flutter/web_reader), [Android](../../apps/flutter/android), [Apple](../../apps/flutter/ios) and [native bridges](../../apps/flutter/lib/native) |
 | Reading positions, coverage, study or provider types | [Dart domain rules](../../apps/flutter/lib/domain) and [the server's rules](../../crates/wordperch-domain) |
 | Network requests and session handling | [Dart data layer](../../apps/flutter/lib/data), [HTTP contract](../../contracts/v2/setup.openapi.json) and [its Rust source](../../crates/wordperch-api) |
