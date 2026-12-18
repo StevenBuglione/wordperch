@@ -9,6 +9,7 @@ mod contract;
 mod dart;
 mod deps;
 mod processes;
+mod sql;
 
 use std::path::PathBuf;
 
@@ -41,6 +42,8 @@ enum Task {
         #[arg(long)]
         check: bool,
     },
+    /// Prepare every SQL statement written in the workspace's shipped Rust code against a freshly migrated database.
+    SqlCheck,
 }
 
 fn main() -> anyhow::Result<()> {
@@ -48,5 +51,6 @@ fn main() -> anyhow::Result<()> {
         Task::DepsCheck => deps::check().and(processes::check()),
         Task::Contract { check, equivalent } => contract::run(check, equivalent.as_deref()),
         Task::Dart { check } => dart::run(check),
+        Task::SqlCheck => sql::check(),
     }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "xtask"
-description = "Workspace tasks: dependency boundaries, the generated contract and Dart client, and build-folder upkeep."
+description = "Workspace tasks: dependency boundaries, the generated contract and Dart client, the SQL statement check, and build-folder upkeep."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,6 +13,11 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
+# The SQL check reads the sources' statements (with their lines) and prepares them against a migrated database.
+proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
 serde.workspace = true
 serde_json.workspace = true
+syn = { version = "2.0.119", features = ["full", "visit"] }
+tempfile = "3.27.0"
 wordperch-api = { path = "../crates/wordperch-api" }
+wordperch-store = { path = "../crates/wordperch-store" }

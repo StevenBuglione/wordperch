@@ -4661,9 +4661,13 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "clap",
+ "proc-macro2",
  "serde",
  "serde_json",
+ "syn 2.0.119",
+ "tempfile",
  "wordperch-api",
+ "wordperch-store",
 ]
 
 [[package]]
