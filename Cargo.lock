@@ -3783,7 +3783,6 @@ dependencies = [
  "serde_json",
  "sha2",
  "tokio",
- "workspace-hack",
 ]
 
 [[package]]
@@ -3827,7 +3826,6 @@ dependencies = [
  "regex-automata",
  "regex-syntax",
  "reqwest",
- "rmcp",
  "rustix",
  "rustls",
  "rustls-webpki",

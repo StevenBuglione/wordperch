@@ -1,7 +1,6 @@
 //! Test support: sealed test homes, temporary installations and stand-ins for Kavita and AI providers.
 
-// Unifies dependency features across the workspace (cargo-hakari); otherwise unused.
-use workspace_hack as _;
+// The testkit stays out of workspace-hack (`.config/hakari.toml`), so rmcp's client never reaches the server's crates.
 
 pub mod engine;
 pub mod mcp;
