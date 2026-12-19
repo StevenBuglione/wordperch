@@ -8,6 +8,7 @@ use wordperch_store::Store;
 
 use super::Api;
 use super::support::{Cookie, cookie, error, failure, failure_after_private, private_json, query};
+use crate::Services;
 
 enum Me {
     Reader(reader::Profile),
@@ -16,7 +17,7 @@ enum Me {
     ReaderFailed(wordperch_store::Error),
 }
 
-pub(super) async fn me(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn me<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     let reader = cookie(request.headers(), "wordperch-reader").map(str::to_owned);
     let owner = cookie(request.headers(), "wordperch-owner").map(str::to_owned);
     let served = reader.is_some() && api.serves_library().await;
@@ -45,7 +46,7 @@ pub(super) async fn me(api: &Arc<Api>, request: Request) -> Response {
     }
 }
 
-pub(super) async fn logout(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn logout<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     let origin = request
         .headers()
         .get(header::ORIGIN)
@@ -83,7 +84,7 @@ pub(super) async fn logout(api: &Arc<Api>, request: Request) -> Response {
     reply
 }
 
-pub(super) async fn capabilities(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn capabilities<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     let display = query(request.uri(), "displayMajor");
     if display.is_some_and(|major| major != "2") {
         return failure_after_private(&wordperch_store::Error::Failure("display_client_incompatible"));

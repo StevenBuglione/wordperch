@@ -12,6 +12,7 @@ use wordperch_plugins::package::InvalidPlugin;
 use wordperch_store::Error;
 
 use super::{Plugins, owner_only, source_owner, source_request};
+use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop};
 use crate::api::support::{error, failure, internal, private, private_json, query};
@@ -19,7 +20,7 @@ use crate::api::support::{error, failure, internal, private, private_json, query
 const MAX_UPLOAD: usize = 64 * 1024 * 1024;
 pub(super) const JAVA: &str = "Java plugins no longer run here. Install this plugin's WebAssembly version.";
 
-pub(super) async fn list(api: &Arc<Api>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
+pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
     owner_only(api, parts).await?;
     let host = plugins.host.clone();
     let listed = tokio::task::spawn_blocking(move || host.list())
@@ -45,7 +46,11 @@ fn package_type(parts: &Parts) -> Option<bool> {
     }
 }
 
-pub(super) async fn install(api: &Arc<Api>, plugins: &Plugins, call: &mut Call) -> Result<Response, Stop> {
+pub(super) async fn install<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins,
+    call: &mut Call,
+) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     let Some(java) = package_type(&call.parts) else {
         return Err(Stop::Reply(error(
@@ -83,14 +88,19 @@ struct Approval {
     permissions: Vec<String>,
 }
 
-pub(super) async fn approve(api: &Arc<Api>, plugins: &Plugins, call: &mut Call, id: String) -> Result<Response, Stop> {
+pub(super) async fn approve<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins,
+    call: &mut Call,
+    id: String,
+) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     let approval: Approval = source_request(call, "invalid_plugin_request", 2048).await?;
     admin(plugins.host.approve(&id, &approval.permissions).await)
 }
 
-pub(super) async fn enable(
-    api: &Arc<Api>,
+pub(super) async fn enable<S: Services>(
+    api: &Arc<Api<S>>,
     plugins: &Plugins,
     parts: &Parts,
     id: String,
@@ -106,7 +116,12 @@ struct SettingsChange {
     values: Map<String, Value>,
 }
 
-pub(super) async fn settings(api: &Arc<Api>, plugins: &Plugins, call: &mut Call, id: String) -> Result<Response, Stop> {
+pub(super) async fn settings<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins,
+    call: &mut Call,
+    id: String,
+) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     let change: SettingsChange = source_request(call, "invalid_plugin_request", 32_768).await?;
     let values = change
@@ -120,7 +135,12 @@ pub(super) async fn settings(api: &Arc<Api>, plugins: &Plugins, call: &mut Call,
     admin(plugins.host.configure(&id, &values).await)
 }
 
-pub(super) async fn uninstall(api: &Arc<Api>, plugins: &Plugins, parts: &Parts, id: String) -> Result<Response, Stop> {
+pub(super) async fn uninstall<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins,
+    parts: &Parts,
+    id: String,
+) -> Result<Response, Stop> {
     source_owner(api, parts).await?;
     let delete = query(&parts.uri, "deleteData").is_some_and(|value| value == "true");
     let removed = plugins.host.uninstall(&id, !delete).await.map_err(host_failure)?;

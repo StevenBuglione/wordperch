@@ -1,31 +1,6 @@
 use rusqlite::{Connection, Row, params};
-use serde::Serialize;
 
-use crate::kinds::Registered;
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ServerJob {
-    pub id: String,
-    pub kind: String,
-    pub title: String,
-    pub reader: Option<String>,
-    pub state: String,
-    pub done: i64,
-    pub total: Option<i64>,
-    pub eta_seconds: Option<i64>,
-    pub failure: Option<String>,
-    pub advice: Option<String>,
-    pub actions: Vec<&'static str>,
-    pub created_at: i64,
-    pub started_at: Option<i64>,
-    pub finished_at: Option<i64>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct ServerJobs {
-    pub jobs: Vec<ServerJob>,
-}
+use wordperch_jobs_api::{Registered, ServerJob};
 
 #[derive(Debug)]
 struct Line {

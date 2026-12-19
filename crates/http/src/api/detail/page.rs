@@ -22,6 +22,7 @@ use super::super::book::{book_copy, closed};
 use super::super::browse::{ShelfBook, provider_json, shelf_book};
 use super::super::catalog::{Reader, with_upstream};
 use super::super::prepare;
+use crate::Services;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -141,7 +142,7 @@ pub(super) struct Facts {
     pub(super) shelf: Vec<ShelfBook>,
 }
 
-pub(super) async fn facts(api: &Arc<Api>, reader: &Reader, id: &str) -> Result<Option<Facts>, Stop> {
+pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str) -> Result<Option<Facts>, Stop> {
     let (c, b) = (reader.connection.clone(), id.to_owned());
     let listed = api
         .db(move |store| store.read(|db| Ok(wordperch_library::catalog::query::book(db, &c, &b)?)))
@@ -241,7 +242,12 @@ struct Opened {
     about: Option<About>,
 }
 
-async fn opened(api: &Arc<Api>, reader: &Reader, id: &str, facts: Option<&Facts>) -> Result<Opened, Stop> {
+async fn opened<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    id: &str,
+    facts: Option<&Facts>,
+) -> Result<Opened, Stop> {
     let (own, loan) = book_copy(api, reader, id).await?;
     let meta = match facts {
         Some(_) => None,
@@ -263,8 +269,8 @@ async fn opened(api: &Arc<Api>, reader: &Reader, id: &str, facts: Option<&Facts>
     })
 }
 
-pub(in crate::api) async fn book_detail(
-    api: &Arc<Api>,
+pub(in crate::api) async fn book_detail<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     id: &str,
     display: bool,
@@ -580,16 +586,4 @@ fn note_card(note: &Note, title: &str) -> CinemaNote {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn titles_and_sorts_enrichments() {
-        assert_eq!(field_title("chapter_recap"), "Chapter recap");
-        assert_eq!(field_title(""), "");
-        assert_eq!(category("chapter_RECAP"), "Chapter recap");
-        assert_eq!(category("main_characters"), "The cast");
-        assert_eq!(category("quiz"), "Chapter quiz");
-        assert_eq!(category("themes"), "Book guide");
-    }
-}
+mod tests;

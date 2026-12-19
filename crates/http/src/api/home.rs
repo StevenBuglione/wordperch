@@ -18,6 +18,7 @@ use wordperch_library_provider_api::AgeLimit;
 
 use super::Api;
 use super::account::{Call, Private, finish};
+use crate::Services;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -43,7 +44,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let (private, result) = match route {
@@ -108,7 +109,7 @@ fn age_key(age: Option<AgeLimit>) -> Option<(i32, bool)> {
     age.map(|a| (a.rating, a.include_unrated))
 }
 
-pub(super) fn spawn(api: &Arc<Api>) {
+pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
     let api = api.clone();
     tokio::spawn(async move {
         let soon = Duration::from_secs(30);
@@ -133,7 +134,7 @@ pub(super) fn spawn(api: &Arc<Api>) {
     });
 }
 
-async fn run(api: &Arc<Api>) -> wordperch_store::Result<()> {
+async fn run<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
     api.db(|store| {
         store.write(|tx| {
             let Some(connection) = wordperch_accounts::reader::active_connection(tx)? else {

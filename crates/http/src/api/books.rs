@@ -1,3 +1,5 @@
+mod lending;
+
 use std::sync::Arc;
 
 use axum::extract::Request;
@@ -9,19 +11,19 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use wordperch_accounts::reader::Grant;
 use wordperch_core::utf16;
-use wordperch_library::catalog::query;
 use wordperch_library::catalog::text::WHOLE_SERIES;
-use wordperch_library::{bookmarks, loans, notebook, notes};
+use wordperch_library::{bookmarks, notebook, notes};
 use wordperch_reading::{feedback, marks, stats};
 use wordperch_store::{Error, now};
 
 use super::Api;
 use super::account::{Call, Private, Stop, act, early, finish, id_in, no_content, ok, token, trusted, untrusted};
-use super::annotations::Borrowed;
-use super::book::{opens_own, with_book};
-use super::catalog::{Reader, Upstream, library_failed, reader, scheduled, with_upstream};
+use super::book::with_book;
+use super::catalog::{Reader, library_failed, reader, with_upstream};
 use super::lists::{is_book, summaries, upstream_of};
 use super::support::private_json;
+use crate::Services;
+use lending::{book_loans, lend};
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -84,7 +86,7 @@ fn mine(method: &Method, rest: &str, display: bool) -> Option<Route> {
     })
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let c = &mut call;
@@ -107,13 +109,13 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-async fn signed_in(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Reader, Stop> {
+async fn signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Reader, Stop> {
     let token = early(token(api, parts, display).await)?;
     reader(api, token, display).await
 }
 
-async fn in_book<T: Send + 'static>(
-    api: &Arc<Api>,
+async fn in_book<S: Services, T: Send + 'static>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     write: bool,
     block: impl FnOnce(&Connection, &Grant, i64) -> wordperch_store::Result<T> + Send + 'static,
@@ -135,7 +137,12 @@ fn refused(code: &'static str) -> Stop {
     Stop::Fail(Error::Failure(code))
 }
 
-async fn book_notes(api: &Arc<Api>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
+async fn book_notes<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    book: String,
+) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display).await?;
     with_book(api, &reader, &book).await?;
     let listed = in_book(api, &reader, false, move |db, g, _| {
@@ -145,7 +152,7 @@ async fn book_notes(api: &Arc<Api>, parts: &Parts, display: bool, book: String) 
     Ok(ok(&json!({ "notes": listed, "forms": notebook::forms() })))
 }
 
-async fn reviews(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response, Stop> {
+async fn reviews<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false).await?;
     with_book(api, &reader, &book).await?;
     let found = in_book(api, &reader, false, move |db, g, _| {
@@ -158,7 +165,12 @@ async fn reviews(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response
     Ok(ok(&json!({ "reviews": found })))
 }
 
-async fn book_bookmarks(api: &Arc<Api>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
+async fn book_bookmarks<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    book: String,
+) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display).await?;
     with_book(api, &reader, &book).await?;
     let listed = in_book(api, &reader, false, move |db, g, _| {
@@ -168,8 +180,8 @@ async fn book_bookmarks(api: &Arc<Api>, parts: &Parts, display: bool, book: Stri
     Ok(ok(&json!({ "bookmarks": listed })))
 }
 
-async fn write_request<T: serde::de::DeserializeOwned>(
-    api: &Arc<Api>,
+async fn write_request<S: Services, T: serde::de::DeserializeOwned>(
+    api: &Arc<Api<S>>,
     call: &mut Call,
     display: bool,
     maximum: usize,
@@ -183,7 +195,7 @@ async fn write_request<T: serde::de::DeserializeOwned>(
     Ok((token, input))
 }
 
-pub(super) async fn edition(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<String, Stop> {
+pub(super) async fn edition<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Result<String, Stop> {
     let (p, b) = (reader.grant.id.clone(), book.to_owned());
     let found = api
         .db(move |store| store.read(|db| Ok(notes::edition_for(db, &p, &b)?)))
@@ -204,7 +216,12 @@ fn placed(db: &Connection, edition: &str, input: &notes::Input) -> wordperch_sto
     Ok(input)
 }
 
-async fn add_note(api: &Arc<Api>, call: &mut Call, display: bool, book: String) -> Result<Response, Stop> {
+async fn add_note<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    display: bool,
+    book: String,
+) -> Result<Response, Stop> {
     let (token, input): (_, notes::Input) = write_request(api, call, display, 16_000, "invalid_note").await?;
     notes::validate(&input)?;
     let reader = reader(api, token, display).await?;
@@ -224,7 +241,7 @@ async fn add_note(api: &Arc<Api>, call: &mut Call, display: bool, book: String) 
     Ok(created(&note))
 }
 
-async fn add_draft(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Response, Stop> {
+async fn add_draft<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String) -> Result<Response, Stop> {
     let (token, input): (_, notes::Input) = write_request(api, call, true, 16_000, "invalid_note").await?;
     notes::validate(&input)?;
     if input.id.is_none() {
@@ -250,7 +267,12 @@ async fn add_draft(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Resp
     Ok(created(&draft))
 }
 
-async fn add_bookmark(api: &Arc<Api>, call: &mut Call, display: bool, book: String) -> Result<Response, Stop> {
+async fn add_bookmark<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    display: bool,
+    book: String,
+) -> Result<Response, Stop> {
     let (token, input): (_, bookmarks::Input) = write_request(api, call, display, 4_000, "invalid_bookmark").await?;
     bookmarks::validate(&input)?;
     let reader = reader(api, token, display).await?;
@@ -273,149 +295,7 @@ async fn add_bookmark(api: &Arc<Api>, call: &mut Call, display: bool, book: Stri
     Ok(created(&mark))
 }
 
-#[derive(Serialize)]
-struct BookLoans {
-    enabled: bool,
-    borrowed: Option<Borrowed>,
-    lent: Vec<Lent>,
-    candidates: Vec<loans::Candidate>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Lent {
-    id: String,
-    borrower: String,
-    due_at: i64,
-}
-
-fn lending_on(db: &Connection) -> rusqlite::Result<bool> {
-    let value: Option<String> = rusqlite::OptionalExtension::optional(db.query_row(
-        "SELECT value FROM server_setting WHERE name='lending'",
-        [],
-        |r| r.get(0),
-    ))?;
-    Ok(value.as_deref() != Some("false"))
-}
-
-async fn book_loans(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response, Stop> {
-    let reader = signed_in(api, parts, false).await?;
-    Ok(ok(&loans_of(api, &reader, book).await?))
-}
-
-async fn loans_of(api: &Arc<Api>, reader: &Reader, book: String) -> Result<BookLoans, Stop> {
-    let (p, b) = (reader.grant.id.clone(), book.clone());
-    let now = now();
-    let borrowed = api
-        .db(move |store| {
-            store.write(|tx| {
-                let Some(loan) = loans::open(tx, &p, &b, now)? else {
-                    return Ok(None);
-                };
-                let borrowed = Borrowed {
-                    lender: loans::reader_name(tx, &loan.lender)?,
-                    id: loan.id,
-                    due_at: loan.due_at,
-                    can_renew: !loan.renewed,
-                };
-                Ok(Some((borrowed, lending_on(tx)?)))
-            })
-        })
-        .await?;
-    if let Some((borrowed, enabled)) = borrowed {
-        return Ok(BookLoans {
-            enabled,
-            borrowed: Some(borrowed),
-            lent: Vec::new(),
-            candidates: Vec::new(),
-        });
-    }
-    if !opens_own(api, reader, &book).await? {
-        return Err(refused("book_not_found"));
-    }
-    let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
-    Ok(api
-        .db(move |store| {
-            store.write(|tx| {
-                let mine = loans::lent(tx, &p, &book, now)?;
-                let enabled = lending_on(tx)?;
-                let mut except: Vec<&str> = mine.iter().map(|l| l.borrower.as_str()).collect();
-                except.push(&p);
-                let candidates = if enabled {
-                    loans::household(tx, &c, &except)?
-                } else {
-                    Vec::new()
-                };
-                let mut lent = Vec::with_capacity(mine.len());
-                for loan in &mine {
-                    lent.push(Lent {
-                        id: loan.id.clone(),
-                        borrower: loans::reader_name(tx, &loan.borrower)?,
-                        due_at: loan.due_at,
-                    });
-                }
-                Ok(BookLoans {
-                    enabled,
-                    borrowed: None,
-                    lent,
-                    candidates,
-                })
-            })
-        })
-        .await?)
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct LendInput {
-    borrower: String,
-}
-
-async fn lend(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Response, Stop> {
-    let (token, input): (_, LendInput) = write_request(api, call, false, 1_000, "invalid_loan").await?;
-    let borrower = input.borrower;
-    early(id_in(&borrower, 1..=64, "invalid_loan"))?;
-    if !api.db(|store| store.read(|db| Ok(lending_on(db)?))).await? {
-        return Err(refused("lending_off"));
-    }
-    let lender = reader(api, token.clone(), false).await?;
-    if borrower == lender.grant.id {
-        return Err(refused("invalid_loan"));
-    }
-    if !opens_own(api, &lender, &book).await? {
-        return Err(refused("book_not_found"));
-    }
-    let target = match scheduled(api, &borrower).await {
-        Err(Stop::Fail(Error::Failure(_))) => return Err(refused("invalid_loan")),
-        other => other?,
-    };
-    if opens_own(api, &target, &book).await? {
-        return Err(refused("borrower_has_book"));
-    }
-    let Upstream { age, .. } = with_upstream(api, &target).await?;
-    let (c, b) = (lender.connection.clone(), book.clone());
-    let listed = api
-        .db(move |store| store.read(|db| Ok(query::book(db, &c, &b)?)))
-        .await?;
-    let allowed = |l: &query::Book| match age.filter(|a| a.rating > 0) {
-        None => true,
-        Some(age) if l.age_rating <= 0 => age.include_unrated,
-        Some(age) => l.age_rating <= i64::from(age.rating),
-    };
-    if listed.as_ref().is_some_and(|l| !allowed(l)) {
-        return Err(refused("loan_age_limit"));
-    }
-    let b = book.clone();
-    in_book(api, &lender, true, move |db, g, now| {
-        let offset = wordperch_core::java::system_offset(now + loans::SECONDS);
-        loans::lend(db, &b, &g.id, &borrower, now, offset)
-    })
-    .await?;
-    let again = reader(api, token, false).await?;
-    Ok(created(&loans_of(api, &again, book).await?))
-}
-
-async fn mark(api: &Arc<Api>, call: &mut Call, display: bool, book: String) -> Result<Response, Stop> {
+async fn mark<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool, book: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -433,7 +313,12 @@ async fn mark(api: &Arc<Api>, call: &mut Call, display: bool, book: String) -> R
     Ok(ok(&marked))
 }
 
-async fn start_over(api: &Arc<Api>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
+async fn start_over<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    book: String,
+) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -450,7 +335,7 @@ async fn start_over(api: &Arc<Api>, parts: &Parts, display: bool, book: String) 
     Ok(no_content())
 }
 
-async fn change_finish(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn change_finish<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -470,7 +355,7 @@ async fn change_finish(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop
     Ok(ok(&json!({ "finishes": finishes })))
 }
 
-async fn send_feedback(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Response, Stop> {
+async fn send_feedback<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -498,14 +383,18 @@ struct ListAdd {
     title: Option<String>,
 }
 
-async fn kavita<T>(api: &Arc<Api>, reader: &Reader, answer: Result<T, wordperch_kavita::Failure>) -> Result<T, Stop> {
+async fn kavita<S: Services, T>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    answer: Result<T, wordperch_kavita::Failure>,
+) -> Result<T, Stop> {
     match answer {
         Ok(value) => Ok(value),
         Err(failure) => Err(library_failed(api, reader, failure.0).await),
     }
 }
 
-async fn add_to_list(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Response, Stop> {
+async fn add_to_list<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -549,7 +438,12 @@ async fn add_to_list(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Re
     summaries(api, &again, Some(book)).await
 }
 
-async fn remove_from_list(api: &Arc<Api>, parts: &Parts, book: String, list: String) -> Result<Response, Stop> {
+async fn remove_from_list<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    book: String,
+    list: String,
+) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }

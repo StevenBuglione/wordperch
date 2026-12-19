@@ -14,6 +14,7 @@ use wordperch_store::Error;
 use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, owner, trusted, untrusted};
 use super::support::{cookie, error, library_failure, private};
+use crate::Services;
 
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Route {
@@ -31,7 +32,7 @@ pub(super) fn route(local: &str) -> Option<Route> {
     }
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let result = match route {
@@ -96,7 +97,7 @@ fn checked(input: &Configuration) -> Result<String, Stop> {
     Ok(key.to_owned())
 }
 
-async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
+async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<String, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -106,15 +107,15 @@ async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
         .to_owned())
 }
 
-fn parsed(api: &Api, origin: &str) -> Result<String, Stop> {
+fn parsed<S: Services>(api: &Api<S>, origin: &str) -> Result<String, Stop> {
     source::origin(origin, api.config.identity.allow_http).ok_or(fail("invalid_kavita_origin"))
 }
 
-fn client(api: &Api, base: &str) -> Result<Kavita, Stop> {
+fn client<S: Services>(api: &Api<S>, base: &str) -> Result<Kavita, Stop> {
     Kavita::new(base, api.config.kavita_ca.as_deref()).map_err(|_| fail("invalid_kavita_ca"))
 }
 
-fn key_loads(api: &Api) -> Result<(), Stop> {
+fn key_loads<S: Services>(api: &Api<S>) -> Result<(), Stop> {
     let loads = api
         .config
         .key_file
@@ -138,11 +139,11 @@ async fn administrator(kavita: &Kavita, key: &str) -> Result<(String, String), S
     Ok((id, installation.version))
 }
 
-fn rebuild(api: &Api) {
+fn rebuild<S: Services>(api: &Api<S>) {
     api.home.libraries_changed();
 }
 
-async fn connect(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn connect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     let origin = call.parts.headers.get(header::ORIGIN).and_then(|v| v.to_str().ok());
     if !api.trusted(origin) {
         return Err(untrusted());
@@ -183,7 +184,7 @@ async fn connect(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     }))
 }
 
-async fn preview(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn preview<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     let token = source_owner(api, &call.parts).await?;
     let input: Configuration = call.json(2_048, "invalid_library_configuration").await?;
     let key = checked(&input)?;
@@ -217,7 +218,7 @@ fn uuid_shaped(id: &str) -> bool {
         })
 }
 
-async fn activate(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn activate<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     let token = source_owner(api, &call.parts).await?;
     let input: Replacement = call.json(2_048, "invalid_library_configuration").await?;
     let key = utf16::trim(&input.auth_key).to_owned();

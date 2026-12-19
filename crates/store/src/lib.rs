@@ -9,7 +9,7 @@ pub mod writes;
 
 use std::path::Path;
 
-pub use common::{Error, Result, column_bytes, now, now_millis, uuid};
+pub use common::{Error, Result, Sqlite, column_bytes, now, now_millis, uuid};
 pub use error::{SchemaError, StoreError};
 pub use history::SchemaReport;
 pub use migrate::{Connected, Folders, MigrateError, Migrated, Migrator, SCHEMA_LOCK, migrate};

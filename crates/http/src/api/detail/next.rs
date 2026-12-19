@@ -15,6 +15,7 @@ use super::super::browse::{ShelfBook, missing, shelf_book};
 use super::super::catalog::{Reader, with_upstream};
 use super::super::prepare;
 use super::page::facts;
+use crate::Services;
 
 #[derive(Debug, Serialize)]
 pub(super) struct NextIssue {
@@ -99,7 +100,7 @@ fn comic_issue_number(book: &Book, series: &str) -> Option<f64> {
     NUMBER.captures(&text)?.get(1)?.as_str().parse().ok()
 }
 
-pub(super) async fn next_issue(api: &Arc<Api>, reader: &Reader, id: &str) -> Result<NextIssue, Stop> {
+pub(super) async fn next_issue<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str) -> Result<NextIssue, Stop> {
     with_book(api, reader, id).await?;
     let facts = facts(api, reader, id).await?;
     let p = reader.grant.id.clone();
@@ -135,7 +136,7 @@ pub(super) async fn next_issue(api: &Arc<Api>, reader: &Reader, id: &str) -> Res
     })
 }
 
-async fn comic(api: &Arc<Api>, reader: &Reader, id: &str, hide: bool) -> Result<NextIssue, Stop> {
+async fn comic<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str, hide: bool) -> Result<NextIssue, Stop> {
     let (r, b) = (reader.clone(), id.to_owned());
     let digest: Option<String> = api
         .db(move |store| {

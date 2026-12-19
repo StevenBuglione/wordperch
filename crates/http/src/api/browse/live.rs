@@ -18,6 +18,7 @@ use super::super::Api;
 use super::super::account::Stop;
 use super::super::catalog::{Reader, Upstream, library_failed, with_upstream};
 use super::{Ask, AuthorRow, CURSOR_SECONDS, SeriesGroup, Shelf, ShelfBook, context, int, int_long};
+use crate::Services;
 
 const MAX_CURSOR: usize = 200;
 const WRITER_MILLIS: i64 = 6 * 60 * 60 * 1000;
@@ -27,7 +28,7 @@ fn invalid() -> Stop {
     Stop::Fail(Error::Failure("invalid_catalog_cursor"))
 }
 
-fn encode(api: &Api, reader: &Reader, scope: &str, page: i64) -> Result<String, Stop> {
+fn encode<S: Services>(api: &Api<S>, reader: &Reader, scope: &str, page: i64) -> Result<String, Stop> {
     let aead = api.aead().ok_or_else(crate::api::served::unavailable)?;
     let plain = format!("{page}:{}", now() + CURSOR_SECONDS);
     let sealed = aead
@@ -39,7 +40,7 @@ fn encode(api: &Api, reader: &Reader, scope: &str, page: i64) -> Result<String, 
     ))
 }
 
-fn decode(api: &Api, reader: &Reader, scope: &str, value: &str) -> Result<i64, Stop> {
+fn decode<S: Services>(api: &Api<S>, reader: &Reader, scope: &str, value: &str) -> Result<i64, Stop> {
     let shaped = (24..=MAX_CURSOR).contains(&value.len())
         && value
             .bytes()
@@ -65,7 +66,7 @@ fn syncing(state: Option<SyncState>) -> Option<Value> {
         .map(|s| json!({"done": s.series_done, "total": s.series_total}))
 }
 
-async fn sync_state(api: &Arc<Api>, reader: &Reader) -> Result<Option<SyncState>, Stop> {
+async fn sync_state<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Option<SyncState>, Stop> {
     let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
     Ok(api
         .db(move |store| store.read(|db| Ok(sync::state(db, &p, &c)?)))
@@ -78,8 +79,8 @@ fn names(upstream: &Upstream) -> Vec<String> {
     names
 }
 
-pub(super) async fn shelf(
-    api: &Arc<Api>,
+pub(super) async fn shelf<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     ask: &Ask,
     cursor: Option<&str>,
@@ -113,8 +114,8 @@ pub(super) async fn shelf(
     })
 }
 
-pub(super) async fn kavita_shelf(
-    api: &Arc<Api>,
+pub(super) async fn kavita_shelf<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     ask: &Ask,
     cursor: Option<&str>,
@@ -216,8 +217,8 @@ fn millis() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-pub(in crate::api) async fn writers_of(
-    api: &Arc<Api>,
+pub(in crate::api) async fn writers_of<S: Services>(
+    api: &Arc<Api<S>>,
     upstream: &Upstream,
     connection: &str,
     ids: Vec<String>,
@@ -304,7 +305,7 @@ fn cards(
         .collect())
 }
 
-async fn remember_total(api: &Arc<Api>, total: i32) {
+async fn remember_total<S: Services>(api: &Arc<Api<S>>, total: i32) {
     let kept = api
         .db(move |store| {
             store.write(|tx| {
@@ -326,7 +327,7 @@ async fn remember_total(api: &Arc<Api>, total: i32) {
     }
 }
 
-pub(super) async fn authors(api: &Arc<Api>, reader: &Reader) -> Result<Vec<AuthorRow>, Stop> {
+pub(super) async fn authors<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Vec<AuthorRow>, Stop> {
     let upstream = with_upstream(api, reader).await?;
     if upstream.libraries.is_empty() {
         return Ok(Vec::new());
@@ -357,7 +358,7 @@ pub(super) async fn authors(api: &Arc<Api>, reader: &Reader) -> Result<Vec<Autho
     Ok(out.into_iter().map(|(_, a)| a).collect())
 }
 
-pub(super) async fn series(api: &Arc<Api>, reader: &Reader) -> Result<Vec<SeriesGroup>, Stop> {
+pub(super) async fn series<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Vec<SeriesGroup>, Stop> {
     let upstream = with_upstream(api, reader).await?;
     if upstream.libraries.is_empty() {
         return Ok(Vec::new());
@@ -388,7 +389,11 @@ pub(super) async fn series(api: &Arc<Api>, reader: &Reader) -> Result<Vec<Series
     Ok(out.into_iter().map(|(_, s)| s).collect())
 }
 
-pub(super) async fn search(api: &Arc<Api>, reader: &Reader, query: String) -> Result<Vec<ShelfBook>, Stop> {
+pub(super) async fn search<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    query: String,
+) -> Result<Vec<ShelfBook>, Stop> {
     let ask = Ask {
         query,
         author: None,

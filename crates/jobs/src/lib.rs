@@ -1,45 +1,26 @@
 pub mod backup;
 pub mod control;
-pub mod kinds;
+mod service;
 pub mod view;
 
-pub use control::{Action, Controlled, control, prune};
-pub use kinds::{Kind, Registered};
-pub use view::{ServerJob, ServerJobs, for_reader, list};
+pub use control::{control, prune};
+pub use service::Jobs;
+pub use view::{for_reader, list};
+pub use wordperch_jobs_api::kinds::{self, Kind, Registered};
+pub use wordperch_jobs_api::{Action, Controlled};
+pub use wordperch_jobs_api::{MAX_ATTEMPTS, Run, Share};
+pub use wordperch_jobs_api::{ServerJob, ServerJobs};
 
 use workspace_hack as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 
-pub const MAX_ATTEMPTS: i64 = 5;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Run {
-    pub id: String,
-    pub subject: String,
-    pub principal: Option<String>,
-    pub checkpoint: Option<String>,
-    pub done: i64,
-    pub token: String,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct Share<'a> {
-    pub kind: &'a str,
-    pub prefix: &'a str,
-}
-
-impl Share<'_> {
-    const WHERE: &'static str = "kind=?1 AND substr(subject, 1, length(?2))=?2";
-}
+const SHARE_WHERE: &str = "kind=?1 AND substr(subject, 1, length(?2))=?2";
 
 pub fn waiting(db: &Connection, share: Share<'_>) -> rusqlite::Result<bool> {
     Ok(db
         .query_row(
-            &format!(
-                "SELECT 1 FROM server_job WHERE state='queued' AND {} LIMIT 1",
-                Share::WHERE
-            ),
+            &format!("SELECT 1 FROM server_job WHERE state='queued' AND {SHARE_WHERE} LIMIT 1"),
             params![share.kind, share.prefix],
             |_| Ok(()),
         )
@@ -51,10 +32,8 @@ pub fn claim(db: &Connection, share: Share<'_>, token: &str, now: i64) -> rusqli
     let row = db
         .query_row(
             &format!(
-                "SELECT id, subject, principal_id, checkpoint, done FROM server_job WHERE state='queued' AND {}
-                 ORDER BY position, created_at LIMIT 1",
-                Share::WHERE
-            ),
+                "SELECT id, subject, principal_id, checkpoint, done FROM server_job WHERE state='queued' AND {SHARE_WHERE}
+                 ORDER BY position, created_at LIMIT 1"),
             params![share.kind, share.prefix],
             |r| Ok((r.get::<_, String>(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
         )

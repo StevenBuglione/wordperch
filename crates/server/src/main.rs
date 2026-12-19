@@ -1,3 +1,5 @@
+#![recursion_limit = "256"]
+
 use workspace_hack as _;
 
 mod commands;
@@ -247,7 +249,7 @@ async fn serve(settings: Settings) -> anyhow::Result<()> {
         build: release::BUILD,
         changelog: release::CHANGELOG.map(str::to_owned),
     };
-    let (app, closer) = wordperch_http::serving(FrontDoor {
+    let (app, closer) = wordperch_http::serving::<wordperch_server::Wired>(FrontDoor {
         base: settings.base,
         web: settings.web,
         release,

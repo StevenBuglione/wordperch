@@ -14,6 +14,7 @@ use super::book::{checked_edition, in_edition};
 use super::catalog::reader;
 use super::reading::private_no_content;
 use super::tv::href_fits;
+use crate::Services;
 use wordperch_core::reading::shared::is_uuid;
 
 #[derive(Debug, Clone)]
@@ -57,7 +58,7 @@ pub(super) fn route(method: &axum::http::Method, display: bool, edition: &str, a
     })
 }
 
-pub(super) async fn serve(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<Response, Stop> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route) -> Result<Response, Stop> {
     match route {
         Route::Start { display, edition } => start(api, call, display, edition).await,
         Route::Batch { display, edition } => batch(api, call, display, edition).await,
@@ -73,7 +74,7 @@ fn invalid() -> Stop {
     Stop::Fail(Error::Failure("invalid_reading_batch"))
 }
 
-async fn cookie(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
+async fn cookie<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -96,7 +97,12 @@ struct Writer {
     offset: i32,
 }
 
-async fn start(api: &Arc<Api>, call: &mut Call, display: bool, edition: String) -> Result<Response, Stop> {
+async fn start<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    display: bool,
+    edition: String,
+) -> Result<Response, Stop> {
     let token = cookie(api, &call.parts, display).await?;
     let body: StartBody = call.json(2048, "invalid_reading_batch").await?;
     if !href_fits(&body.href) || (!display && body.base_revision < 0) {
@@ -146,7 +152,12 @@ struct Ack {
     expires_at: i64,
 }
 
-async fn batch(api: &Arc<Api>, call: &mut Call, display: bool, edition: String) -> Result<Response, Stop> {
+async fn batch<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    display: bool,
+    edition: String,
+) -> Result<Response, Stop> {
     let token = cookie(api, &call.parts, display).await?;
     let body: BatchBody = call.json(2048, "invalid_reading_batch").await?;
     if !is_uuid(&body.epoch) || !is_uuid(&body.operation_id) || body.sequence <= 0 {
@@ -175,8 +186,8 @@ async fn batch(api: &Arc<Api>, call: &mut Call, display: bool, edition: String) 
     }))
 }
 
-async fn release(
-    api: &Arc<Api>,
+async fn release<S: Services>(
+    api: &Arc<Api<S>>,
     parts: &Parts,
     display: bool,
     edition: String,

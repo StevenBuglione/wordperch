@@ -27,6 +27,7 @@ use super::catalog::{Reader, reader};
 use super::edition::permitted;
 use super::reading::param;
 use super::running::{self, Calls};
+use crate::Services;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -52,7 +53,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let result = match route {
@@ -125,8 +126,8 @@ fn refused(code: &'static str) -> Stop {
     Stop::Fail(Error::Failure(code))
 }
 
-async fn write_request<T: serde::de::DeserializeOwned>(
-    api: &Arc<Api>,
+async fn write_request<S: Services, T: serde::de::DeserializeOwned>(
+    api: &Arc<Api<S>>,
     call: &mut Call,
     display: bool,
     code: &str,
@@ -139,8 +140,8 @@ async fn write_request<T: serde::de::DeserializeOwned>(
     Ok((token, input))
 }
 
-async fn read_current<T: Send + 'static>(
-    api: &Arc<Api>,
+async fn read_current<S: Services, T: Send + 'static>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     block: impl FnOnce(&rusqlite::Connection, &str) -> wordperch_store::Result<T> + Send + 'static,
 ) -> Result<T, Stop> {
@@ -157,8 +158,8 @@ async fn read_current<T: Send + 'static>(
         .await?)
 }
 
-async fn write_current(
-    api: &Arc<Api>,
+async fn write_current<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     block: impl FnOnce(&rusqlite::Connection, &str, i64) -> wordperch_store::Result<()> + Send + 'static,
 ) -> Result<(), Stop> {
@@ -176,7 +177,11 @@ async fn write_current(
         .await?)
 }
 
-async fn scope_of(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(String, String, Scope), Stop> {
+async fn scope_of<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+) -> Result<(String, String, Scope), Stop> {
     let title = with_book_titled(api, reader, book).await?;
     let edition = super::books::edition(api, reader, book).await?;
     let (e, b) = (edition.clone(), book.to_owned());
@@ -184,8 +189,8 @@ async fn scope_of(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(String
     Ok((title, edition, scope))
 }
 
-async fn choose(
-    api: &Arc<Api>,
+async fn choose<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
     task: &'static str,
@@ -201,7 +206,7 @@ async fn choose(
     Ok(choice.map(|c| c.picking(&reader.grant.id, picked)))
 }
 
-async fn checked(api: &Arc<Api>, calls: &Calls, choice: Option<&Choice>) -> Result<(), Stop> {
+async fn checked<S: Services>(api: &Arc<Api<S>>, calls: &Calls<S>, choice: Option<&Choice>) -> Result<(), Stop> {
     let (book, edition, scope, choice) = (
         calls.book.clone(),
         calls.edition.clone(),
@@ -215,8 +220,8 @@ async fn checked(api: &Arc<Api>, calls: &Calls, choice: Option<&Choice>) -> Resu
     .await
 }
 
-async fn answered(
-    calls: &Calls,
+async fn answered<S: Services>(
+    calls: &Calls<S>,
     tasks: Option<&Arc<Tasks>>,
     asked: Asked,
     choice: Option<&Choice>,
@@ -234,8 +239,8 @@ async fn answered(
     Ok(models::finish(pending, drafted, false)?)
 }
 
-async fn conversation(
-    calls: &Calls,
+async fn conversation<S: Services>(
+    calls: &Calls<S>,
     tasks: &Arc<Tasks>,
     choice: &Choice,
     link: &Link,
@@ -275,8 +280,8 @@ async fn conversation(
     Ok(answer)
 }
 
-pub(super) async fn ask(
-    api: &Arc<Api>,
+pub(super) async fn ask<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
     input: AskInput,
@@ -363,7 +368,12 @@ pub(super) async fn ask(
     Ok(answer)
 }
 
-async fn ask_route(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
+async fn ask_route<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    book: String,
+    display: bool,
+) -> Result<Response, Stop> {
     permitted(api, &call.parts, |p| p.intelligence).await?;
     let (token, input): (_, AskInput) = write_request(api, call, display, "invalid_question").await?;
     let reader = reader(api, token, display).await?;
@@ -399,8 +409,8 @@ pub(super) fn dictionary() -> Result<Option<Arc<Dictionary>>, Stop> {
     Ok(read)
 }
 
-pub(super) async fn word(
-    api: &Arc<Api>,
+pub(super) async fn word<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
     input: WordRequest,
@@ -473,15 +483,15 @@ pub(super) async fn word(
     Ok(lookup.out)
 }
 
-async fn word_route(api: &Arc<Api>, call: &mut Call, book: String) -> Result<Response, Stop> {
+async fn word_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String) -> Result<Response, Stop> {
     let (token, input): (_, WordRequest) = write_request(api, call, false, "invalid_word").await?;
     let dictionary = dictionary()?;
     let reader = reader(api, token, false).await?;
     Ok(ok(&word(api, &reader, &book, input, dictionary, None).await?))
 }
 
-async fn person(
-    api: &Arc<Api>,
+async fn person<S: Services>(
+    api: &Arc<Api<S>>,
     token: Option<String>,
     display: bool,
     book: &str,
@@ -531,7 +541,7 @@ async fn person(
     Ok(out)
 }
 
-fn offer_for(calls: &Calls, choice: &Choice, clean: &str) -> Result<Offer, Stop> {
+fn offer_for<S: Services>(calls: &Calls<S>, choice: &Choice, clean: &str) -> Result<Offer, Stop> {
     let last = calls
         .scope
         .passages
@@ -553,9 +563,9 @@ fn offer_for(calls: &Calls, choice: &Choice, clean: &str) -> Result<Offer, Stop>
     Ok(offer::offer(choice.model(), &bound))
 }
 
-async fn described(
-    api: &Arc<Api>,
-    calls: &Calls,
+async fn described<S: Services>(
+    api: &Arc<Api<S>>,
+    calls: &Calls<S>,
     choice: &Choice,
     (clean, kind): (&str, &str),
     operation: &str,
@@ -584,14 +594,24 @@ async fn described(
     })
 }
 
-async fn person_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool) -> Result<Response, Stop> {
+async fn person_route<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    book: String,
+    display: bool,
+) -> Result<Response, Stop> {
     permitted(api, parts, |p| p.intelligence).await?;
     let token = early(token(api, parts, display).await)?;
     let name = param(parts, "name").unwrap_or_default();
     Ok(ok(&person(api, token, display, &book, &name, None).await?))
 }
 
-async fn describe_route(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
+async fn describe_route<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    book: String,
+    display: bool,
+) -> Result<Response, Stop> {
     permitted(api, &call.parts, |p| p.intelligence).await?;
     let (token, input): (_, Description) = write_request(api, call, display, "invalid_xray").await?;
     if !wordperch_study::is_uuid(&input.operation_id) {
@@ -602,36 +622,4 @@ async fn describe_route(api: &Arc<Api>, call: &mut Call, book: String, display: 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn routes_are_matched_by_path_and_method() {
-        let post = &Method::POST;
-        assert!(matches!(
-            route(post, "books/b/ask"),
-            Some(Route::Ask { display: false, .. })
-        ));
-        assert!(matches!(
-            route(post, "display/books/b/ask"),
-            Some(Route::Ask { display: true, .. })
-        ));
-        assert!(matches!(route(post, "books/a%20b/word"), Some(Route::Word { book }) if book == "a b"));
-        assert!(matches!(
-            route(&Method::GET, "display/books/b/xray/person"),
-            Some(Route::Person { display: true, .. })
-        ));
-        assert!(matches!(
-            route(post, "books/b/xray/person"),
-            Some(Route::Describe { .. })
-        ));
-        for (method, path) in [
-            (post, "display/books/b/word"),
-            (&Method::GET, "books/b/ask"),
-            (post, "books/b/study"),
-            (post, "books/b/c/ask"),
-        ] {
-            assert!(route(method, path).is_none(), "{path}");
-        }
-    }
-}
+mod tests;

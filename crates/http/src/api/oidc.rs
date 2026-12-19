@@ -14,15 +14,16 @@ use wordperch_store::Error;
 use super::Api;
 use super::sign_in::{OWNER_COOKIE, READER_COOKIE};
 use super::support::{Cookie, cookie, error, failure, private, query};
+use crate::Services;
 
 const BINDING: &str = "wordperch-oidc";
 const LOGOUT_BODY_BYTES: usize = 32_768;
 
-fn binding_path(api: &Api) -> String {
+fn binding_path<S: Services>(api: &Api<S>) -> String {
     format!("{}/api/v2/auth/oidc", api.base)
 }
 
-fn finish(api: &Api, result: &str, cookies: &[HeaderValue]) -> Response {
+fn finish<S: Services>(api: &Api<S>, result: &str, cookies: &[HeaderValue]) -> Response {
     let mut reply = StatusCode::FOUND.into_response();
     let headers = reply.headers_mut();
     for cookie in cookies {
@@ -43,7 +44,7 @@ fn failure_with(e: &Error, cookies: &[HeaderValue]) -> Response {
     reply
 }
 
-async fn linking_reader(api: &Arc<Api>, headers: &HeaderMap) -> Result<String, Response> {
+async fn linking_reader<S: Services>(api: &Arc<Api<S>>, headers: &HeaderMap) -> Result<String, Response> {
     if !api.serves_library().await {
         return Err(finish(api, "sign_in_required", &[]));
     }
@@ -57,7 +58,7 @@ async fn linking_reader(api: &Arc<Api>, headers: &HeaderMap) -> Result<String, R
     }
 }
 
-pub(super) async fn start(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn start<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     let key = api.installation_key().await;
     let client = match api.provider(key).await {
         Ok(Some(client)) => client,
@@ -144,7 +145,7 @@ pub(super) async fn start(api: &Arc<Api>, request: Request) -> Response {
 }
 
 #[expect(clippy::too_many_lines, reason = "the callback's steps in order, in one place")]
-pub(super) async fn callback(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn callback<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     let key = api.installation_key().await;
     let client = match api.provider(key.clone()).await {
         Ok(Some(client)) => client,
@@ -371,7 +372,7 @@ fn logout_error(status: StatusCode, code: &str) -> Response {
     reply
 }
 
-pub(super) async fn back_channel(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn back_channel<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     let key = api.installation_key().await;
     let client = match api.provider(key).await {
         Ok(Some(client)) => client,
@@ -418,7 +419,7 @@ fn with_no_store(mut reply: Response) -> Response {
     reply
 }
 
-pub(crate) fn spawn_rounds(api: &Arc<Api>) {
+pub(crate) fn spawn_rounds<S: Services>(api: &Arc<Api<S>>) {
     let api = Arc::downgrade(api);
     tokio::spawn(async move {
         loop {
@@ -431,7 +432,7 @@ pub(crate) fn spawn_rounds(api: &Arc<Api>) {
     });
 }
 
-async fn round(api: &Arc<Api>) -> wordperch_store::Result<()> {
+async fn round<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
     let key = api.installation_key().await;
     let Some(client) = api.provider(key).await? else {
         return Ok(());
@@ -446,7 +447,11 @@ async fn round(api: &Arc<Api>) -> wordperch_store::Result<()> {
     Ok(())
 }
 
-async fn check_one(api: &Arc<Api>, client: &Client, sign: provider_sessions::Due) -> wordperch_store::Result<()> {
+async fn check_one<S: Services>(
+    api: &Arc<Api<S>>,
+    client: &Client,
+    sign: provider_sessions::Due,
+) -> wordperch_store::Result<()> {
     let key = api.installation_key().await;
     let context = aad::oidc_refresh_token(&sign.id);
     let token = key

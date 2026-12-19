@@ -13,6 +13,7 @@ use super::Api;
 use super::account::Stop;
 use super::catalog::{Reader, Upstream, current, library_failed, with_upstream_and};
 use super::prepare::access::{lent_copy, lost};
+use crate::Services;
 
 pub(super) const WHOLE_SERIES: &str = "0";
 
@@ -31,8 +32,8 @@ pub(super) fn hidden() -> Stop {
     refused("book_not_found")
 }
 
-pub(super) async fn checked_edition(
-    api: &Arc<Api>,
+pub(super) async fn checked_edition<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     edition: &str,
     live: bool,
@@ -54,8 +55,8 @@ pub(super) async fn checked_edition(
     }
 }
 
-pub(super) async fn in_edition<T: Send + 'static>(
-    api: &Arc<Api>,
+pub(super) async fn in_edition<S: Services, T: Send + 'static>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     block: impl FnOnce(&Connection, &str, i64) -> wordperch_store::Result<T> + Send + 'static,
 ) -> Result<T, Stop> {
@@ -77,26 +78,34 @@ pub(super) async fn in_edition<T: Send + 'static>(
         .await?)
 }
 
-pub(super) async fn with_book(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(), Stop> {
+pub(super) async fn with_book<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Result<(), Stop> {
     any_copy(api, reader, book).await.map(|_| ())
 }
 
-pub(in crate::api) async fn with_book_titled(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<String, Stop> {
+pub(in crate::api) async fn with_book_titled<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+) -> Result<String, Stop> {
     any_copy(api, reader, book).await.map(|own| own.title)
 }
 
-pub(super) async fn series_name(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<String, Stop> {
+pub(super) async fn series_name<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Result<String, Stop> {
     any_copy(api, reader, book).await.map(|own| own.series.name)
 }
 
-pub(super) async fn any_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Own, Stop> {
+pub(super) async fn any_copy<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Result<Own, Stop> {
     let (own, loan) = book_copy(api, reader, book).await?;
     closed(api, reader, loan.as_ref(), Ok(own)).await
 }
 
 pub(super) type Lent = Option<(Loan, Reader)>;
 
-pub(super) async fn book_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<(Own, Lent), Stop> {
+pub(super) async fn book_copy<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+) -> Result<(Own, Lent), Stop> {
     let (p, b) = (reader.grant.id.clone(), book.to_owned());
     let loan = api
         .db(move |store| store.write(|tx| loans::open(tx, &p, &b, now())))
@@ -110,8 +119,8 @@ pub(super) async fn book_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Re
     }
 }
 
-pub(super) async fn closed<T>(
-    api: &Arc<Api>,
+pub(super) async fn closed<S: Services, T>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     loan: Option<&(Loan, Reader)>,
     result: Result<T, Stop>,
@@ -133,7 +142,7 @@ pub(super) async fn closed<T>(
     Ok(value)
 }
 
-pub(super) async fn opens_own(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<bool, Stop> {
+pub(super) async fn opens_own<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Result<bool, Stop> {
     let opened = match own_copy(api, reader, book, false).await {
         Ok(_) => current(api, reader).await,
         Err(stop) => Err(stop),
@@ -145,7 +154,12 @@ pub(super) async fn opens_own(api: &Arc<Api>, reader: &Reader, book: &str) -> Re
     }
 }
 
-async fn readable_book(api: &Arc<Api>, reader: &Reader, book: &str, live: bool) -> Result<Opened, Stop> {
+async fn readable_book<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+    live: bool,
+) -> Result<Opened, Stop> {
     let opened = read_book(api, reader, book, live).await;
     if let Err(Stop::Fail(Error::Failure(code))) = &opened
         && offline::REFUSALS.contains(code)
@@ -155,7 +169,7 @@ async fn readable_book(api: &Arc<Api>, reader: &Reader, book: &str, live: bool) 
     opened
 }
 
-async fn read_book(api: &Arc<Api>, reader: &Reader, book: &str, live: bool) -> Result<Opened, Stop> {
+async fn read_book<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str, live: bool) -> Result<Opened, Stop> {
     let (Own { upstream, title, .. }, loan) = book_copy(api, reader, book).await?;
     let action = async {
         if !upstream.can_download {
@@ -192,7 +206,11 @@ impl Own {
 
 pub(super) type Order = Option<Result<Vec<String>, Failure>>;
 
-pub(super) async fn book_cover(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<wordperch_kavita::Cover, Stop> {
+pub(super) async fn book_cover<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+) -> Result<wordperch_kavita::Cover, Stop> {
     let (
         Own {
             upstream,
@@ -214,7 +232,12 @@ pub(super) async fn book_cover(api: &Arc<Api>, reader: &Reader, book: &str) -> R
     closed(api, reader, loan.as_ref(), cover).await
 }
 
-pub(super) async fn own_copy(api: &Arc<Api>, reader: &Reader, book: &str, order: bool) -> Result<(Own, Order), Stop> {
+pub(super) async fn own_copy<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+    order: bool,
+) -> Result<(Own, Order), Stop> {
     let (b, c) = (book.to_owned(), reader.connection.clone());
     let found = api
         .db(move |store| {
@@ -276,7 +299,12 @@ fn series_of(detail: Result<Series, Failure>) -> Result<Series, Stop> {
     }
 }
 
-async fn live_place(api: &Arc<Api>, upstream: &Upstream, connection: &str, book: &str) -> Option<ProgressLocator> {
+async fn live_place<S: Services>(
+    api: &Arc<Api<S>>,
+    upstream: &Upstream,
+    connection: &str,
+    book: &str,
+) -> Option<ProgressLocator> {
     let (c, b) = (connection.to_owned(), book.to_owned());
     let chapter = api
         .db(move |store| {
@@ -296,7 +324,12 @@ async fn live_place(api: &Arc<Api>, upstream: &Upstream, connection: &str, book:
     upstream.kavita.reader_progress(&upstream.key, &chapter).await
 }
 
-pub(super) async fn remember(api: &Arc<Api>, principal: &str, work: &str, title: &str) -> Result<(), Stop> {
+pub(super) async fn remember<S: Services>(
+    api: &Arc<Api<S>>,
+    principal: &str,
+    work: &str,
+    title: &str,
+) -> Result<(), Stop> {
     let now = now();
     let key = format!("{principal}\n{work}");
     let last = api
@@ -318,7 +351,7 @@ pub(super) async fn remember(api: &Arc<Api>, principal: &str, work: &str, title:
     Ok(())
 }
 
-pub(super) async fn forget(api: &Arc<Api>, principal: &str, work: &str) -> Result<(), Stop> {
+pub(super) async fn forget<S: Services>(api: &Arc<Api<S>>, principal: &str, work: &str) -> Result<(), Stop> {
     api.access_written
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -329,7 +362,7 @@ pub(super) async fn forget(api: &Arc<Api>, principal: &str, work: &str) -> Resul
         .await?)
 }
 
-async fn offline_title(api: &Arc<Api>, reader: &Reader, work: &str) -> Result<Option<String>, Stop> {
+async fn offline_title<S: Services>(api: &Arc<Api<S>>, reader: &Reader, work: &str) -> Result<Option<String>, Stop> {
     let (grant, c, w) = (reader.grant.clone(), reader.connection.clone(), work.to_owned());
     Ok(api
         .db(move |store| {

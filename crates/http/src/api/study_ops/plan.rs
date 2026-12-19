@@ -1,3 +1,5 @@
+mod compare;
+
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -20,9 +22,11 @@ use wordperch_library::notes;
 use wordperch_store::{Error, Result, now};
 
 use super::{Api, Stop, stale};
+use crate::Services;
 use crate::api::book::{with_book, with_book_titled};
 use crate::api::catalog::Reader;
 use crate::api::running;
+use compare::compares_with;
 
 pub(super) type Emit = tokio::sync::mpsc::UnboundedSender<StudyPage>;
 
@@ -110,12 +114,12 @@ impl Check {
     }
 }
 
-struct Studying {
-    api: Arc<Api>,
+struct Studying<S: Services> {
+    api: Arc<Api<S>>,
     check: Check,
 }
 
-impl gate::Library for Studying {
+impl<S: Services> gate::Library for Studying<S> {
     fn book_title<'a>(
         &'a self,
         _reader: &'a str,
@@ -220,8 +224,8 @@ fn immediate(
     }
 }
 
-pub(super) async fn plan(
-    api: &Arc<Api>,
+pub(super) async fn plan<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
     input: &StudyRequest,
@@ -293,8 +297,8 @@ pub(super) async fn plan(
     }
 }
 
-fn original(
-    api: &Arc<Api>,
+fn original<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
     input: &StudyRequest,
@@ -350,8 +354,8 @@ fn original_holds(db: &Connection, reader: &str, book: &str, original: &Ticket, 
     Ok(())
 }
 
-async fn compared(
-    api: &Arc<Api>,
+async fn compared<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
     input: &StudyRequest,
@@ -396,8 +400,8 @@ async fn compared(
     Ok(())
 }
 
-async fn grade(
-    api: &Arc<Api>,
+async fn grade<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
     edition: &str,
@@ -438,8 +442,8 @@ async fn grade(
     Ok(planned)
 }
 
-async fn plan_page(
-    api: &Arc<Api>,
+async fn plan_page<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
     (edition, original): (&str, Option<&Arc<Ticket>>),
@@ -539,26 +543,6 @@ async fn plan_page(
         read,
         choice,
     ))
-}
-
-fn compares_with(
-    original: &Ticket,
-    input: &StudyRequest,
-    sources: &[StudySource],
-    up_to: Option<i32>,
-    edition: &str,
-) -> std::result::Result<(), Stop> {
-    let prior = original.completed(now())?;
-    if !prior.blocks.iter().any(|b| b.ai)
-        || prior.sources != sources
-        || prior.up_to != up_to
-        || original.edition != edition
-        || sources.is_empty()
-        || wordperch_intelligence::rules::study::source_only_question(input, sources).is_some()
-    {
-        return Err(stale());
-    }
-    Ok(())
 }
 
 struct Read {
@@ -663,8 +647,8 @@ fn sealed(
     }
 }
 
-pub(super) async fn start(
-    api: &Arc<Api>,
+pub(super) async fn start<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
     planned: &Planned,
@@ -751,8 +735,8 @@ pub(super) async fn start(
     Ok(published)
 }
 
-async fn written(
-    api: &Arc<Api>,
+async fn written<S: Services>(
+    api: &Arc<Api<S>>,
     check: &Check,
     work: &Work,
     choice: &Choice,
@@ -814,8 +798,8 @@ async fn written(
     }
 }
 
-async fn show(
-    api: &Arc<Api>,
+async fn show<S: Services>(
+    api: &Arc<Api<S>>,
     check: &Check,
     work: &Work,
     partial: &StudyDraft,
@@ -905,8 +889,8 @@ fn commit(
     Ok(fresh)
 }
 
-pub(super) async fn recheck(
-    api: &Arc<Api>,
+pub(super) async fn recheck<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     ticket: &Arc<Ticket>,
     page: StudyPage,
@@ -972,8 +956,8 @@ fn rechecked(db: &Connection, reader: &Reader, ticket: &Ticket, page: StudyPage,
     }
 }
 
-pub(super) async fn execute(
-    api: &Arc<Api>,
+pub(super) async fn execute<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
     ticket: Arc<Ticket>,

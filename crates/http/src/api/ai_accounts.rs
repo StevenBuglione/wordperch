@@ -13,6 +13,7 @@ use wordperch_store::{Error, now};
 use super::Api;
 use super::account::{Call, Private, Stop, finish, id_in, no_content, ok, token, trusted, untrusted};
 use super::support::{cookie, error};
+use crate::Services;
 
 const READER_COOKIE: &str = "wordperch-reader";
 const DISPLAY_COOKIE: &str = "wordperch-display";
@@ -60,7 +61,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 #[derive(Debug, Default)]
 pub(super) struct Held(tokio::sync::OnceCell<Arc<Accounts>>);
 
-pub(super) async fn accounts(api: &Arc<Api>) -> Result<Arc<Accounts>, Stop> {
+pub(super) async fn accounts<S: Services>(api: &Arc<Api<S>>) -> Result<Arc<Accounts>, Stop> {
     let held = api
         .ai_accounts
         .0
@@ -68,7 +69,7 @@ pub(super) async fn accounts(api: &Arc<Api>) -> Result<Arc<Accounts>, Stop> {
             let store = api.store()?;
             let host = api.agent_host.host(api).await;
             let hosting = host.as_ref().map_or_else(Hosting::unavailable, Hosting::of);
-            let weak: Weak<Api> = Arc::downgrade(api);
+            let weak: Weak<Api<S>> = Arc::downgrade(api);
             let wiring = Wiring {
                 store,
                 aead: Arc::new(move || weak.upgrade().and_then(|api| api.aead())),
@@ -88,8 +89,8 @@ pub(super) async fn accounts(api: &Arc<Api>) -> Result<Arc<Accounts>, Stop> {
     Ok(Arc::clone(held))
 }
 
-pub(super) async fn serve(
-    api: &Arc<Api>,
+pub(super) async fn serve<S: Services>(
+    api: &Arc<Api<S>>,
     request: axum::extract::Request,
     route: Route,
 ) -> Result<Response, axum::extract::Request> {
@@ -112,7 +113,7 @@ fn surface(parts: &Parts) -> Surface {
     Surface::of(parts.headers.get("X-WordPerch-Surface").and_then(|v| v.to_str().ok()))
 }
 
-pub(super) async fn reader(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<String, Stop> {
+pub(super) async fn reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<String, Stop> {
     let token = token(api, parts, display).await?;
     let grant = api
         .db(move |store| accounts::signed_in(store, token.as_deref(), display, now()))
@@ -120,7 +121,7 @@ pub(super) async fn reader(api: &Arc<Api>, parts: &Parts, display: bool) -> Resu
     Ok(grant.id)
 }
 
-async fn signer(api: &Arc<Api>, parts: &Parts) -> Result<(String, Surface), Stop> {
+async fn signer<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(String, Surface), Stop> {
     if cookie(&parts.headers, READER_COOKIE).is_none() {
         let (status, code) = if cookie(&parts.headers, DISPLAY_COOKIE).is_some() {
             (StatusCode::FORBIDDEN, "ai_sign_in_on_tv")
@@ -132,7 +133,7 @@ async fn signer(api: &Arc<Api>, parts: &Parts) -> Result<(String, Surface), Stop
     Ok((reader(api, parts, false).await?, surface(parts)))
 }
 
-async fn entry(api: &Arc<Api>, provider: &str) -> Result<Entry, Stop> {
+async fn entry<S: Services>(api: &Arc<Api<S>>, provider: &str) -> Result<Entry, Stop> {
     let accounts = accounts(api).await?;
     let provider = provider.to_owned();
     Ok(api.db(move |_| accounts.get(&provider)).await?)
@@ -167,7 +168,7 @@ struct Connections {
     sign_in_here: bool,
 }
 
-async fn list(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let mine = cookie(&parts.headers, READER_COOKIE).is_some();
     if !mine && cookie(&parts.headers, DISPLAY_COOKIE).is_none() {
         return Err(Stop::Reply(error(StatusCode::UNAUTHORIZED, "sign_in_required")));
@@ -252,7 +253,7 @@ struct Account {
     state: &'static str,
 }
 
-async fn begin(api: &Arc<Api>, parts: &Parts, provider: &str) -> Result<Response, Stop> {
+async fn begin<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: &str) -> Result<Response, Stop> {
     guarded(trusted(api, parts))?;
     let (reader, surface) = signer(api, parts).await?;
     let entry = entry(api, provider).await?;
@@ -266,7 +267,12 @@ struct Code {
     code: String,
 }
 
-async fn complete(api: &Arc<Api>, call: &mut Call, provider: &str, flow: &str) -> Result<Response, Stop> {
+async fn complete<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    provider: &str,
+    flow: &str,
+) -> Result<Response, Stop> {
     guarded(trusted(api, &call.parts))?;
     let (reader, surface) = signer(api, &call.parts).await?;
     let entry = entry(api, provider).await?;
@@ -279,7 +285,7 @@ async fn complete(api: &Arc<Api>, call: &mut Call, provider: &str, flow: &str) -
     }))
 }
 
-async fn progress(api: &Arc<Api>, parts: &Parts, provider: &str, flow: &str) -> Result<Response, Stop> {
+async fn progress<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: &str, flow: &str) -> Result<Response, Stop> {
     let (reader, _) = signer(api, parts).await?;
     let entry = entry(api, provider).await?;
     Ok(ok(&Account {
@@ -288,7 +294,7 @@ async fn progress(api: &Arc<Api>, parts: &Parts, provider: &str, flow: &str) -> 
     }))
 }
 
-async fn cancel(api: &Arc<Api>, parts: &Parts, provider: &str, flow: &str) -> Result<Response, Stop> {
+async fn cancel<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: &str, flow: &str) -> Result<Response, Stop> {
     guarded(trusted(api, parts))?;
     let (reader, _) = signer(api, parts).await?;
     entry(api, provider).await?.connections.cancel_sign_in(&reader, flow);
@@ -302,7 +308,7 @@ struct Handoff {
     expires_at: i64,
 }
 
-async fn handoff(api: &Arc<Api>, parts: &Parts, provider: &str) -> Result<Response, Stop> {
+async fn handoff<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: &str) -> Result<Response, Stop> {
     guarded(trusted(api, parts))?;
     let (reader, surface) = if cookie(&parts.headers, READER_COOKIE).is_some() {
         signer(api, parts).await?
@@ -324,7 +330,7 @@ struct Redeem {
     reference: String,
 }
 
-async fn redeem(api: &Arc<Api>, call: &mut Call, provider: &str) -> Result<Response, Stop> {
+async fn redeem<S: Services>(api: &Arc<Api<S>>, call: &mut Call, provider: &str) -> Result<Response, Stop> {
     guarded(trusted(api, &call.parts))?;
     let (reader, surface) = signer(api, &call.parts).await?;
     let entry = entry(api, provider).await?;
@@ -339,7 +345,7 @@ struct Disconnected {
     removed: bool,
 }
 
-async fn disconnect(api: &Arc<Api>, parts: &Parts, provider: &str) -> Result<Response, Stop> {
+async fn disconnect<S: Services>(api: &Arc<Api<S>>, parts: &Parts, provider: &str) -> Result<Response, Stop> {
     guarded(trusted(api, parts))?;
     let (reader, _) = signer(api, parts).await?;
     let entry = entry(api, provider).await?;

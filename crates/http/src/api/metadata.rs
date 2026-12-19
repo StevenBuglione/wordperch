@@ -13,6 +13,7 @@ use super::account::{Call, Private, Stop, act, early, finish, library, ok, owner
 use super::book::{checked_edition, in_edition};
 use super::catalog::reader;
 use super::edition::permitted;
+use crate::Services;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -117,7 +118,7 @@ fn field_route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let result = match route {
@@ -146,11 +147,11 @@ fn checked(id: &str, code: &'static str) -> Result<(), Stop> {
     }
 }
 
-async fn served(api: &Arc<Api>) -> Result<(), Stop> {
+async fn served<S: Services>(api: &Arc<Api<S>>) -> Result<(), Stop> {
     early(library(api).await)
 }
 
-async fn reader_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<Response, Stop> {
+async fn reader_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route) -> Result<Response, Stop> {
     let change = !matches!(
         route,
         Route::Batches | Route::Batch(_) | Route::Job(_) | Route::Schedules | Route::Schedule(_)
@@ -208,7 +209,11 @@ async fn reader_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<R
     }
 }
 
-async fn no_provider(api: &Arc<Api>, token: Option<String>, provider: Option<String>) -> Result<Response, Stop> {
+async fn no_provider<S: Services>(
+    api: &Arc<Api<S>>,
+    token: Option<String>,
+    provider: Option<String>,
+) -> Result<Response, Stop> {
     api.db(move |store| wordperch_accounts::reader::signed_in(store, token.as_deref(), false, wordperch_store::now()))
         .await?;
     Err(Stop::Fail(metadata::no_provider(provider.as_deref())))
@@ -225,8 +230,8 @@ fn zoned<T: serde::Serialize>(answer: Zoned<T>) -> Response {
     }
 }
 
-async fn schedule_route(
-    api: &Arc<Api>,
+async fn schedule_route<S: Services>(
+    api: &Arc<Api<S>>,
     call: &mut Call,
     token: Option<String>,
     route: Route,
@@ -267,7 +272,7 @@ async fn schedule_route(
     }
 }
 
-async fn owner_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<Response, Stop> {
+async fn owner_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route) -> Result<Response, Stop> {
     let change = matches!(route, Route::SetCurator(_) | Route::AdminJob { .. });
     if change && !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -307,8 +312,8 @@ async fn owner_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<Re
     }
 }
 
-async fn curators(
-    api: &Arc<Api>,
+async fn curators<S: Services>(
+    api: &Arc<Api<S>>,
     cookie: Option<String>,
     change: Option<(String, bool)>,
 ) -> Result<Vec<grants::Curator>, Stop> {
@@ -330,8 +335,8 @@ async fn curators(
         .await?)
 }
 
-async fn on_edition<T: Send + 'static>(
-    api: &Arc<Api>,
+async fn on_edition<S: Services, T: Send + 'static>(
+    api: &Arc<Api<S>>,
     token: Option<String>,
     edition: String,
     block: impl FnOnce(&rusqlite::Connection, &str, &str, i64) -> wordperch_store::Result<T> + Send + 'static,
@@ -341,7 +346,7 @@ async fn on_edition<T: Send + 'static>(
     in_edition(api, &reader, move |db, user, now| block(db, user, &edition, now)).await
 }
 
-async fn fields_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<Response, Stop> {
+async fn fields_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route) -> Result<Response, Stop> {
     match route {
         Route::Fields(edition) => {
             let token = early(token(api, &call.parts, false).await)?;
@@ -371,7 +376,7 @@ async fn fields_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<R
     }
 }
 
-async fn export(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn export<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -395,7 +400,7 @@ async fn export(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
 
 const MAX_BUNDLE: usize = 4 * 1024 * 1024;
 
-async fn import(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn import<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     permitted(api, &call.parts, |p| p.upload).await?;
     if !trusted(api, &call.parts) {
         return Err(untrusted());

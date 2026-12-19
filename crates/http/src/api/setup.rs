@@ -9,8 +9,9 @@ use wordperch_core::utf16;
 
 use super::Api;
 use super::support::{Cookie, body, cookie_first, error, failure, private_json, text};
+use crate::Services;
 
-pub(super) async fn status(api: &Arc<Api>) -> Result<Response, Request> {
+pub(super) async fn status<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Request> {
     let claimed = api.db(|store| store.read(|db| Ok(owner::name(db)?.is_some()))).await;
     Ok(match claimed {
         Ok(claimed) => private_json(
@@ -28,7 +29,7 @@ struct ClaimRequest {
     name: String,
 }
 
-pub(super) async fn claim(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn claim<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     let origin = request
         .headers()
         .get(header::ORIGIN)

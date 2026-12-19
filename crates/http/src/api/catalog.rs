@@ -19,6 +19,8 @@ use zeroize::Zeroizing;
 
 use super::account::{Call, Private, Stop, early, finish, ok, token};
 use super::{Api, browse, lists};
+use crate::Services;
+use wordperch_jobs_api::{Queue as _, Submission};
 
 const KEY_REJECTED: &str = "upstream_key_rejected";
 const FRESH_SECONDS: i64 = 15 * 60;
@@ -86,7 +88,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let (private, result) = match route {
@@ -128,7 +130,11 @@ pub(super) struct Reader {
     pub(super) key_libraries: Option<Vec<String>>,
 }
 
-pub(super) async fn reader(api: &Arc<Api>, token: Option<String>, display: bool) -> Result<Reader, Stop> {
+pub(super) async fn reader<S: Services>(
+    api: &Arc<Api<S>>,
+    token: Option<String>,
+    display: bool,
+) -> Result<Reader, Stop> {
     Ok(api
         .db(move |store| {
             let now = now();
@@ -160,7 +166,7 @@ pub(super) async fn reader(api: &Arc<Api>, token: Option<String>, display: bool)
         .await?)
 }
 
-pub(super) async fn scheduled(api: &Arc<Api>, principal: &str) -> Result<Reader, Stop> {
+pub(super) async fn scheduled<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reader, Stop> {
     let p = principal.to_owned();
     Ok(api
         .db(move |store| {
@@ -212,14 +218,14 @@ impl Upstream {
     }
 }
 
-pub(super) async fn with_upstream(api: &Arc<Api>, reader: &Reader) -> Result<Upstream, Stop> {
+pub(super) async fn with_upstream<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Upstream, Stop> {
     with_upstream_and(api, reader, |_, _| std::future::ready(()))
         .await
         .map(|(upstream, ())| upstream)
 }
 
-pub(super) async fn with_upstream_and<T, F>(
-    api: &Arc<Api>,
+pub(super) async fn with_upstream_and<S: Services, T, F>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     also: impl FnOnce(Kavita, Zeroizing<String>) -> F,
 ) -> Result<(Upstream, T), Stop>
@@ -268,14 +274,14 @@ where
     }
 }
 
-pub(super) fn format_checked(api: &Api, connection: &str, principal: &str) -> bool {
+pub(super) fn format_checked<S: Services>(api: &Api<S>, connection: &str, principal: &str) -> bool {
     api.format_checked
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .insert(format!("{connection}/{principal}"))
 }
 
-pub(super) async fn library_failed(api: &Arc<Api>, reader: &Reader, code: &'static str) -> Stop {
+pub(super) async fn library_failed<S: Services>(api: &Arc<Api<S>>, reader: &Reader, code: &'static str) -> Stop {
     if code == KEY_REJECTED {
         let l = reader.linked.clone();
         if let Err(stop) = api
@@ -288,8 +294,8 @@ pub(super) async fn library_failed(api: &Arc<Api>, reader: &Reader, code: &'stat
     Stop::Library(code)
 }
 
-async fn reach(
-    api: &Arc<Api>,
+async fn reach<S: Services>(
+    api: &Arc<Api<S>>,
     kavita: &Kavita,
     reader: &Reader,
     key: &str,
@@ -351,7 +357,7 @@ async fn reach(
     Ok((listed, account.can_download && download, account.age_limit))
 }
 
-async fn refresh(api: &Arc<Api>, connection: &str, principal: &str) -> Result<(), Stop> {
+async fn refresh<S: Services>(api: &Arc<Api<S>>, connection: &str, principal: &str) -> Result<(), Stop> {
     let first = format_checked(api, connection, principal);
     let (c, p) = (connection.to_owned(), principal.to_owned());
     let id = wordperch_store::uuid()?;
@@ -376,7 +382,17 @@ async fn refresh(api: &Arc<Api>, connection: &str, principal: &str) -> Result<()
                 }
             }
             let subject = format!("{c}/{p}");
-            wordperch_jobs::submit(tx, &id, "catalog_sync", &subject, "Sync the library", Some(&p), now)?;
+            S::Jobs::submit(
+                tx,
+                Submission {
+                    id: &id,
+                    kind: "catalog_sync",
+                    subject: &subject,
+                    title: "Sync the library",
+                    principal: Some(&p),
+                },
+                now,
+            )?;
             Ok(())
         })
     })
@@ -384,7 +400,7 @@ async fn refresh(api: &Arc<Api>, connection: &str, principal: &str) -> Result<()
     Ok(())
 }
 
-pub(super) async fn current(api: &Arc<Api>, reader: &Reader) -> Result<(), Stop> {
+pub(super) async fn current<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<(), Stop> {
     let (g, l, c, scheduled) = (
         reader.grant.clone(),
         reader.linked.clone(),
@@ -417,7 +433,7 @@ struct Capabilities {
     reason: Option<&'static str>,
 }
 
-async fn capabilities(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn capabilities<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = early(token(api, parts, false).await)?;
     let reader = reader(api, token, false).await?;
     let upstream = with_upstream(api, &reader).await?;
@@ -437,7 +453,7 @@ async fn capabilities(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     }))
 }
 
-async fn my_keys(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn my_keys<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = early(token(api, parts, false).await)?;
     let principal = match reader(api, token.clone(), false).await {
         Ok(reader) => reader.grant.id,
@@ -471,7 +487,7 @@ struct Drafts {
     drafts: Vec<notes::Draft>,
 }
 
-async fn note_drafts(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn note_drafts<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = early(token(api, parts, false).await)?;
     let reader = reader(api, token, false).await?;
     let upstream = with_upstream(api, &reader).await?;
@@ -498,7 +514,7 @@ struct Suggestions {
     suggestions: Vec<suggestions::Suggestion>,
 }
 
-async fn note_suggestions(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn note_suggestions<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = early(token(api, parts, false).await)?;
     let book =
         super::support::query(&parts.uri, "book").filter(|b| (1..=64).contains(&wordperch_core::utf16::utf16_len(b)));
@@ -528,7 +544,7 @@ async fn note_suggestions(api: &Arc<Api>, parts: &Parts) -> Result<Response, Sto
     Ok(ok(&Suggestions { suggestions: shown }))
 }
 
-async fn inbox(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+async fn inbox<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;
     let upstream = with_upstream(api, &reader).await?;

@@ -189,6 +189,9 @@ def forget(target, where, files):
     gone = sorted(p for p in sent - now if b".." not in p.split(b"/") and not p.startswith(b"/"))
     if gone:
         subprocess.run([*SSH, target, f"cd {shlex.quote(where)} && xargs -0 rm -f --"], input=b"\0".join(gone), check=True)
+        parents = sorted({p.rsplit(b"/", 1)[0] for p in gone if b"/" in p}, key=len, reverse=True)
+        prune = "xargs -0 -r rmdir -p --ignore-fail-on-non-empty -- 2>/dev/null; true"
+        subprocess.run([*SSH, target, f"cd {shlex.quote(where)} && {prune}"], input=b"\0".join(parents), check=True)
     subprocess.run([*SSH, target, f"cat > {shlex.quote(where)}/{MANIFEST}"], input=b"\0".join(sorted(now)), check=True)
 
 

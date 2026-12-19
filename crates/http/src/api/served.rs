@@ -5,12 +5,13 @@ use wordperch_store::Error;
 
 use super::Api;
 use super::account::Stop;
+use crate::Services;
 
 pub(super) fn unavailable() -> Stop {
     Stop::Fail(Error::Failure("reader_unavailable"))
 }
 
-impl Api {
+impl<S: Services> Api<S> {
     pub(crate) async fn serves_library(&self) -> bool {
         if self.served.load(Ordering::Acquire) {
             return true;
@@ -79,7 +80,7 @@ pub(super) mod tests {
         db
     }
 
-    pub(in crate::api) fn api(state: &Path, key: bool, kavita_url: Option<&str>) -> Api {
+    pub(in crate::api) fn api(state: &Path, key: bool, kavita_url: Option<&str>) -> Api<crate::Tested> {
         let key_file = state.join("key");
         if key && !key_file.exists() {
             wordperch_crypto::tink::Keyset::generate()
@@ -106,7 +107,7 @@ pub(super) mod tests {
             ai: crate::AiOptions::default(),
             plugins: crate::api::Plugins::default(),
         };
-        Api::new(config, String::new(), Startup::default())
+        Api::<crate::Tested>::new(config, String::new(), Startup::default())
     }
 
     fn sources(db: &rusqlite::Connection) -> Vec<String> {

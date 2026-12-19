@@ -13,6 +13,7 @@ use wordperch_store::Error;
 
 use super::Api;
 use super::support::{body, cookie, error, failure, failure_after_private, private, private_json, text};
+use crate::Services;
 
 pub(super) const OWNER_COOKIE: &str = "wordperch-owner";
 pub(super) const READER_COOKIE: &str = "wordperch-reader";
@@ -24,7 +25,7 @@ pub(crate) struct Identity {
     generation: AtomicU64,
 }
 
-impl Api {
+impl<S: Services> Api<S> {
     pub(super) async fn installation_key(&self) -> Option<Arc<Aead>> {
         if !self.serves_library().await {
             return None;
@@ -109,7 +110,7 @@ fn origin(headers: &HeaderMap) -> Option<&str> {
     headers.get(header::ORIGIN).and_then(|v| v.to_str().ok())
 }
 
-async fn owner(api: &Arc<Api>, headers: &HeaderMap) -> Result<(), Response> {
+async fn owner<S: Services>(api: &Arc<Api<S>>, headers: &HeaderMap) -> Result<(), Response> {
     match api
         .owner_signed_in(cookie(headers, OWNER_COOKIE).map(str::to_owned))
         .await
@@ -120,14 +121,14 @@ async fn owner(api: &Arc<Api>, headers: &HeaderMap) -> Result<(), Response> {
     }
 }
 
-async fn source_owner(api: &Arc<Api>, headers: &HeaderMap) -> Result<(), Response> {
+async fn source_owner<S: Services>(api: &Arc<Api<S>>, headers: &HeaderMap) -> Result<(), Response> {
     if !api.trusted(origin(headers)) {
         return Err(error(StatusCode::FORBIDDEN, "untrusted_origin"));
     }
     owner(api, headers).await
 }
 
-async fn setup(api: &Arc<Api>, key: Option<Arc<Aead>>) -> Response {
+async fn setup<S: Services>(api: &Arc<Api<S>>, key: Option<Arc<Aead>>) -> Response {
     let reader = api.clone();
     let page = api
         .db(move |store| store.read(|db| identity::setup(db, &reader.config.identity, key.as_deref())))
@@ -135,7 +136,7 @@ async fn setup(api: &Arc<Api>, key: Option<Arc<Aead>>) -> Response {
     page.map_or_else(|e| failure(&e), |page| private_json(StatusCode::OK, &page))
 }
 
-async fn signed_in_reader(api: &Arc<Api>, headers: &HeaderMap) -> Result<String, Response> {
+async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, headers: &HeaderMap) -> Result<String, Response> {
     if !api.serves_library().await {
         return Err(failure(&Error::Failure("reader_unavailable")));
     }
@@ -147,7 +148,7 @@ async fn signed_in_reader(api: &Arc<Api>, headers: &HeaderMap) -> Result<String,
     }
 }
 
-pub(super) async fn methods(api: &Arc<Api>) -> Response {
+pub(super) async fn methods<S: Services>(api: &Arc<Api<S>>) -> Response {
     let key = api.installation_key().await;
     let reader = api.clone();
     let answer = api
@@ -166,7 +167,7 @@ pub(super) async fn methods(api: &Arc<Api>) -> Response {
     )
 }
 
-pub(super) async fn mine(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn mine<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     let principal = match signed_in_reader(api, request.headers()).await {
         Err(refused) => return refused,
         Ok(principal) => principal,
@@ -193,7 +194,7 @@ pub(super) async fn mine(api: &Arc<Api>, request: Request) -> Response {
     answer.map_or_else(|e| failure(&e), |body| private_json(StatusCode::OK, &body))
 }
 
-pub(super) async fn unlink(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn unlink<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     if !api.trusted(origin(request.headers())) {
         return error(StatusCode::FORBIDDEN, "untrusted_origin");
     }
@@ -214,7 +215,7 @@ pub(super) async fn unlink(api: &Arc<Api>, request: Request) -> Response {
     }
 }
 
-pub(super) async fn admin(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn admin<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     if let Err(refused) = owner(api, request.headers()).await {
         return refused;
     }
@@ -227,7 +228,7 @@ async fn input<T: serde::de::DeserializeOwned>(request: Request, maximum: usize,
     serde_json::from_str(text(&bytes)?).map_err(|_| error(StatusCode::BAD_REQUEST, code))
 }
 
-pub(super) async fn save(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn save<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     if let Err(refused) = source_owner(api, request.headers()).await {
         return refused;
     }
@@ -278,7 +279,7 @@ pub(super) async fn save(api: &Arc<Api>, request: Request) -> Response {
     setup(api, key).await
 }
 
-pub(super) async fn remove(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn remove<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     if let Err(refused) = source_owner(api, request.headers()).await {
         return refused;
     }
@@ -296,7 +297,7 @@ pub(super) async fn remove(api: &Arc<Api>, request: Request) -> Response {
     setup(api, key).await
 }
 
-pub(super) async fn password(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn password<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     if let Err(refused) = source_owner(api, request.headers()).await {
         return refused;
     }
@@ -321,7 +322,7 @@ pub(super) async fn password(api: &Arc<Api>, request: Request) -> Response {
     setup(api, key).await
 }
 
-pub(super) async fn groups(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn groups<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     if let Err(refused) = source_owner(api, request.headers()).await {
         return refused;
     }

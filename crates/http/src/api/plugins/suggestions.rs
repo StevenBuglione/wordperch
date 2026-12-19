@@ -10,11 +10,17 @@ use wordperch_plugins::bindings::wordperch::plugin::types::BookQuery;
 use wordperch_plugins::{CallError, LOOKUP_TIMEOUT};
 
 use super::{Plugins, Who, cookie_reader, reader_token};
+use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
 use crate::api::support::private_json;
 
-pub(super) async fn serve(api: &Arc<Api>, plugins: &Plugins, parts: &Parts, book: String) -> Result<Response, Stop> {
+pub(super) async fn serve<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins,
+    parts: &Parts,
+    book: String,
+) -> Result<Response, Stop> {
     let token = reader_token(api, parts).await?;
     let reader = cookie_reader(api, token).await?;
     let title = crate::api::book::with_book_titled(api, &reader, &book).await?;

@@ -14,6 +14,7 @@ use super::sessions::reader_profile;
 use super::support::{
     Cookie, body, cookie, cookie_first, error, failure, failure_after_private, library_failure, private_json, text,
 };
+use crate::Services;
 
 const READER_COOKIE_SECONDS: i64 = 400 * 24 * 60 * 60;
 
@@ -23,7 +24,7 @@ pub(super) struct Ready {
     password: bool,
 }
 
-pub(super) async fn prepare(api: &Arc<Api>) -> Ready {
+pub(super) async fn prepare<S: Services>(api: &Arc<Api<S>>) -> Ready {
     let allow_new = api.config.admit_readers;
     let unserved = Ready {
         upstream: None,
@@ -125,7 +126,7 @@ fn credentials(text: &str) -> Result<Credentials, Response> {
     })
 }
 
-pub(super) async fn sign_in(api: &Arc<Api>, request: Request, ready: Ready) -> Response {
+pub(super) async fn sign_in<S: Services>(api: &Arc<Api<S>>, request: Request, ready: Ready) -> Response {
     let origin = request
         .headers()
         .get(header::ORIGIN)
@@ -229,7 +230,7 @@ struct Invite {
     upstream_name: String,
 }
 
-pub(super) async fn invite(api: &Arc<Api>, request: Request) -> Result<Response, Request> {
+pub(super) async fn invite<S: Services>(api: &Arc<Api<S>>, request: Request) -> Result<Response, Request> {
     if !api.trusted(request.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok())) {
         return Ok(error(StatusCode::FORBIDDEN, "untrusted_origin"));
     }
@@ -265,7 +266,7 @@ pub(super) async fn invite(api: &Arc<Api>, request: Request) -> Result<Response,
     ))
 }
 
-async fn owner_session(api: &Arc<Api>, token: Option<String>) -> Result<(), Response> {
+async fn owner_session<S: Services>(api: &Arc<Api<S>>, token: Option<String>) -> Result<(), Response> {
     let found = api
         .db(move |store| store.read(|db| owner::for_session(db, token.as_deref(), wordperch_store::now())))
         .await;
@@ -276,7 +277,7 @@ async fn owner_session(api: &Arc<Api>, token: Option<String>) -> Result<(), Resp
     }
 }
 
-pub(super) async fn setup_progress(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn setup_progress<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     let token = cookie(request.headers(), "wordperch-owner").map(str::to_owned);
     if let Err(refused) = owner_session(api, token).await {
         return refused;
@@ -285,7 +286,7 @@ pub(super) async fn setup_progress(api: &Arc<Api>, request: Request) -> Response
     progress.map_or_else(|e| failure_after_private(&e), |p| private_json(StatusCode::OK, &p))
 }
 
-pub(super) async fn setup_change(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn setup_change<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     if !api.trusted(request.headers().get(header::ORIGIN).and_then(|v| v.to_str().ok())) {
         return error(StatusCode::FORBIDDEN, "untrusted_origin");
     }

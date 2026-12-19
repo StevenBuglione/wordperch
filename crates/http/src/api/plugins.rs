@@ -17,13 +17,14 @@ use axum::response::Response;
 use serde::de::DeserializeOwned;
 use wordperch_accounts::owner;
 use wordperch_plugins::registry::Registries;
-use wordperch_plugins::{Host, Options, Services};
+use wordperch_plugins::{Host, Options, Services as PluginServices};
 use wordperch_store::Error;
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, trusted, untrusted};
 use super::catalog::Reader;
 use super::support::{cookie, error, internal, is_json};
+use crate::Services;
 
 const READER_COOKIE: &str = "wordperch-reader";
 const DISPLAY_COOKIE: &str = "wordperch-display";
@@ -38,7 +39,7 @@ pub(super) struct Plugins {
     books: Arc<library::Books>,
 }
 
-impl Api {
+impl<S: Services> Api<S> {
     pub(super) async fn plugin_host(self: &Arc<Self>) -> Option<Host> {
         self.running_plugins().await.map(|plugins| plugins.host)
     }
@@ -64,10 +65,10 @@ impl Api {
     }
 }
 
-async fn build(api: &Arc<Api>) -> Result<Plugins, String> {
+async fn build<S: Services>(api: &Arc<Api<S>>) -> Result<Plugins, String> {
     let store = api.store().map_err(|e| e.to_string())?;
     let books = Arc::new(library::Books::new(store.clone()));
-    let mut services = Services::new(store.clone()).map_err(|e| e.to_string())?;
+    let mut services = PluginServices::new(store.clone()).map_err(|e| e.to_string())?;
     services.library = books.clone();
     let registries = Registries::new(store).map_err(|failure| failure.detail)?;
     let folder = api.config.plugins.folder.clone();
@@ -90,7 +91,7 @@ async fn build(api: &Arc<Api>) -> Result<Plugins, String> {
 pub async fn install_stopped(config: &super::ApiConfig, bytes: Vec<u8>, grants: &[String]) -> Result<String, String> {
     let store = wordperch_store::Store::open(config.state.join(wordperch_store::DATABASE_FILE))
         .map_err(|e| format!("the database: {e}"))?;
-    let services = Services::new(Arc::new(store)).map_err(|e| e.to_string())?;
+    let services = PluginServices::new(Arc::new(store)).map_err(|e| e.to_string())?;
     let folder = config.plugins.folder.clone();
     let host = tokio::task::spawn_blocking(move || Host::new(folder, services, Options::from_env()))
         .await
@@ -138,7 +139,7 @@ async fn place(
     host.approve(&id, grants).await
 }
 
-pub(super) fn start(api: &Arc<Api>) {
+pub(super) fn start<S: Services>(api: &Arc<Api<S>>) {
     let api = api.clone();
     tokio::spawn(async move {
         api.plugin_host().await;
@@ -255,7 +256,7 @@ fn endpoint_route(method: &Method, rest: &str) -> Option<Route> {
     Some(Route::Endpoint(super::segment(id)?, segments))
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let Some(plugins) = api.running_plugins().await else {
         return Ok(axum::response::IntoResponse::into_response(StatusCode::NOT_FOUND));
     };
@@ -313,7 +314,7 @@ impl Who {
     }
 }
 
-pub(super) async fn caller(api: &Arc<Api>, parts: &Parts) -> Result<Who, Stop> {
+pub(super) async fn caller<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Who, Stop> {
     if owner_signed_in(api, parts).await? {
         return Ok(Who::Owner);
     }
@@ -334,7 +335,7 @@ pub(super) async fn caller(api: &Arc<Api>, parts: &Parts) -> Result<Who, Stop> {
     })
 }
 
-async fn reader_token(api: &Arc<Api>, parts: &Parts) -> Result<Option<String>, Stop> {
+async fn reader_token<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Option<String>, Stop> {
     if api.serves_library().await {
         Ok(cookie(&parts.headers, READER_COOKIE).map(str::to_owned))
     } else {
@@ -342,11 +343,11 @@ async fn reader_token(api: &Arc<Api>, parts: &Parts) -> Result<Option<String>, S
     }
 }
 
-async fn cookie_reader(api: &Arc<Api>, token: Option<String>) -> Result<Reader, Stop> {
+async fn cookie_reader<S: Services>(api: &Arc<Api<S>>, token: Option<String>) -> Result<Reader, Stop> {
     super::catalog::reader(api, token, false).await
 }
 
-async fn owner_signed_in(api: &Arc<Api>, parts: &Parts) -> Result<bool, Stop> {
+async fn owner_signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<bool, Stop> {
     let token = cookie(&parts.headers, super::keys::OWNER_COOKIE).map(str::to_owned);
     Ok(api
         .db(move |store| store.read(|db| owner::for_session(db, token.as_deref(), wordperch_store::now())))
@@ -354,7 +355,7 @@ async fn owner_signed_in(api: &Arc<Api>, parts: &Parts) -> Result<bool, Stop> {
         .is_some())
 }
 
-async fn owner_only(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
+async fn owner_only<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
     if owner_signed_in(api, parts).await? {
         Ok(())
     } else {
@@ -362,14 +363,14 @@ async fn owner_only(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
     }
 }
 
-async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
+async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
     owner_only(api, parts).await
 }
 
-fn trusted_mutation(api: &Api, parts: &Parts) -> Result<(), Stop> {
+fn trusted_mutation<S: Services>(api: &Api<S>, parts: &Parts) -> Result<(), Stop> {
     if trusted(api, parts) { Ok(()) } else { Err(untrusted()) }
 }
 

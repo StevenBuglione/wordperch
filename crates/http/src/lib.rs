@@ -31,20 +31,20 @@ pub struct FrontDoor {
     pub startup: api::Startup,
 }
 
-pub fn router(front: FrontDoor) -> Router {
-    serving(front).0
+pub fn router<S: Services>(front: FrontDoor) -> Router {
+    serving::<S>(front).0
 }
 
 #[derive(Debug)]
-pub struct Closer(Arc<api::Api>);
+pub struct Closer<S: Services>(Arc<api::Api<S>>);
 
-impl Closer {
+impl<S: Services> Closer<S> {
     pub async fn close(self) {
         self.0.close_plugins().await;
     }
 }
 
-pub fn serving(front: FrontDoor) -> (Router, Closer) {
+pub fn serving<S: Services>(front: FrontDoor) -> (Router, Closer<S>) {
     let api = Arc::new(api::Api::new(front.api, front.base.clone(), front.startup));
     api.start();
     let state = Arc::new(Shared {
@@ -54,18 +54,18 @@ pub fn serving(front: FrontDoor) -> (Router, Closer) {
         release: front.release,
     });
     let closer = Closer(state.api.clone());
-    (Router::new().fallback(serve).with_state(state), closer)
+    (Router::new().fallback(serve::<S>).with_state(state), closer)
 }
 
 #[derive(Debug)]
-struct Shared {
+struct Shared<S: Services> {
     base: String,
     release: Release,
     reader: reader::Reader,
-    api: Arc<api::Api>,
+    api: Arc<api::Api<S>>,
 }
 
-async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
+async fn serve<S: Services>(State(state): State<Arc<Shared<S>>>, request: Request) -> Response {
     let api = &state.api;
     let request = api.respell(request);
     let request = match fixed(&state, request).await {
@@ -83,7 +83,7 @@ async fn serve(State(state): State<Arc<Shared>>, request: Request) -> Response {
     Box::pin(api.fallback(request)).await
 }
 
-async fn fixed(state: &Shared, request: Request) -> Result<Response, Box<Request>> {
+async fn fixed<S: Services>(state: &Shared<S>, request: Request) -> Result<Response, Box<Request>> {
     if request.method() != Method::GET || !fixed_path(&state.base, request.uri().path()) {
         return Err(Box::new(request));
     }
@@ -133,4 +133,21 @@ fn json(status: StatusCode, body: String) -> Response {
         .headers_mut()
         .insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
     response
+}
+
+pub trait Services: Send + Sync + 'static {
+    type Jobs: wordperch_jobs_api::Queue<wordperch_store::Sqlite>
+        + wordperch_jobs_api::Backup<wordperch_store::Sqlite>
+        + Send
+        + Sync
+        + 'static;
+}
+
+#[cfg(test)]
+#[derive(Debug)]
+pub(crate) struct Tested;
+
+#[cfg(test)]
+impl Services for Tested {
+    type Jobs = wordperch_jobs::Jobs;
 }

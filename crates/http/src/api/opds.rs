@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::Services;
 use crate::opds::{ACQUISITION, EPUB, Feed, NAVIGATION, Navigation, SEARCH_TYPE, segment};
 use axum::body::Body;
 use axum::extract::Request;
@@ -66,7 +67,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
     if matches!(route, Route::Redirect) {
@@ -76,7 +77,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(Private::Before, result))
 }
 
-fn redirect(api: &Api) -> Response {
+fn redirect<S: Services>(api: &Api<S>) -> Response {
     let mut reply = StatusCode::MOVED_PERMANENTLY.into_response();
     if let Ok(location) = HeaderValue::from_str(&format!("{}/opds/", api.base)) {
         reply.headers_mut().insert(header::LOCATION, location);
@@ -84,7 +85,7 @@ fn redirect(api: &Api) -> Response {
     reply
 }
 
-async fn answer(api: &Arc<Api>, parts: &Parts, route: Route) -> Result<Response, Stop> {
+async fn answer<S: Services>(api: &Arc<Api<S>>, parts: &Parts, route: Route) -> Result<Response, Stop> {
     library(api).await?;
     let cursor = param(parts, "cursor").filter(|c| utf16::utf16_len(c) <= MAX_CURSOR);
     let access = authenticate(api, parts).await?;
@@ -112,7 +113,7 @@ struct Access {
     password: String,
 }
 
-async fn authenticate(api: &Arc<Api>, parts: &Parts) -> Result<Access, Stop> {
+async fn authenticate<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Access, Stop> {
     let header = parts.headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok());
     let Some((login, secret)) = crate::opds::basic(header) else {
         return Err(refused());
@@ -174,7 +175,7 @@ fn refused() -> Stop {
     Stop::Reply(reply)
 }
 
-fn feed(api: &Api, path: &str, id: &str, title: &str, kind: &str) -> Feed {
+fn feed<S: Services>(api: &Api<S>, path: &str, id: &str, title: &str, kind: &str) -> Feed {
     Feed::new(&api.base, path, &format!("urn:wordperch:opds:{id}"), title, kind, now())
 }
 
@@ -191,7 +192,7 @@ fn render(feed: &Feed) -> Response {
     reply(feed.render(), &feed.kind)
 }
 
-fn root(api: &Api) -> Response {
+fn root<S: Services>(api: &Api<S>) -> Response {
     let mut out = feed(api, "", "root", "WordPerch", NAVIGATION);
     let entries = [
         (
@@ -237,7 +238,12 @@ fn root(api: &Api) -> Response {
     render(&out)
 }
 
-async fn shelf(api: &Arc<Api>, principal: &str, reading: bool, cursor: Option<&str>) -> Result<Response, Stop> {
+async fn shelf<S: Services>(
+    api: &Arc<Api<S>>,
+    principal: &str,
+    reading: bool,
+    cursor: Option<&str>,
+) -> Result<Response, Stop> {
     let reader = scheduled(api, principal).await?;
     let (path, title, status) = if reading {
         ("reading", "Continue reading", "reading")
@@ -265,7 +271,7 @@ fn counted(n: i64, one: &str, many: &str) -> String {
     }
 }
 
-async fn series(api: &Arc<Api>, principal: &str) -> Result<Response, Stop> {
+async fn series<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Response, Stop> {
     let reader = scheduled(api, principal).await?;
     let all = browse::series_list(api, &reader).await?;
     let mut out = feed(api, "series", "series", "Series", NAVIGATION);
@@ -289,7 +295,7 @@ async fn series(api: &Arc<Api>, principal: &str) -> Result<Response, Stop> {
     Ok(render(&out))
 }
 
-async fn authors(api: &Arc<Api>, principal: &str) -> Result<Response, Stop> {
+async fn authors<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Response, Stop> {
     let reader = scheduled(api, principal).await?;
     let all = browse::author_list(api, &reader).await?;
     let mut out = feed(api, "authors", "authors", "Authors", NAVIGATION);
@@ -322,7 +328,7 @@ fn provider_id(id: &str, missing: &'static str) -> Result<(), Stop> {
     }
 }
 
-async fn series_books(api: &Arc<Api>, principal: &str, id: String) -> Result<Response, Stop> {
+async fn series_books<S: Services>(api: &Arc<Api<S>>, principal: &str, id: String) -> Result<Response, Stop> {
     provider_id(&id, "series_not_found")?;
     let reader = scheduled(api, principal).await?;
     let detail = browse::app_series(api, &reader, id.clone()).await?;
@@ -341,7 +347,7 @@ async fn series_books(api: &Arc<Api>, principal: &str, id: String) -> Result<Res
     Ok(render(&out))
 }
 
-async fn author_books(api: &Arc<Api>, principal: &str, id: String) -> Result<Response, Stop> {
+async fn author_books<S: Services>(api: &Arc<Api<S>>, principal: &str, id: String) -> Result<Response, Stop> {
     provider_id(&id, "author_not_found")?;
     let reader = scheduled(api, principal).await?;
     let detail = browse::app_author(api, &reader, id.clone()).await?;
@@ -360,7 +366,7 @@ async fn author_books(api: &Arc<Api>, principal: &str, id: String) -> Result<Res
     Ok(render(&out))
 }
 
-async fn search(api: &Arc<Api>, principal: &str, parts: &Parts) -> Result<Response, Stop> {
+async fn search<S: Services>(api: &Arc<Api<S>>, principal: &str, parts: &Parts) -> Result<Response, Stop> {
     let query = utf16::trim(&param(parts, "q").unwrap_or_default()).to_owned();
     if utf16::utf16_len(&query) > MAX_QUERY {
         return Err(Stop::Fail(Error::Failure("invalid_catalog_query")));
@@ -386,7 +392,7 @@ async fn search(api: &Arc<Api>, principal: &str, parts: &Parts) -> Result<Respon
     Ok(render(&out))
 }
 
-async fn cover(api: &Arc<Api>, principal: &str, id: &str) -> Result<Response, Stop> {
+async fn cover<S: Services>(api: &Arc<Api<S>>, principal: &str, id: &str) -> Result<Response, Stop> {
     provider_id(id, "book_not_found")?;
     let reader = scheduled(api, principal).await?;
     let cover = book::book_cover(api, &reader, id).await?;
@@ -398,7 +404,7 @@ async fn cover(api: &Arc<Api>, principal: &str, id: &str) -> Result<Response, St
     Ok(reply)
 }
 
-async fn file(api: &Arc<Api>, access: &Access, id: &str) -> Result<Response, Stop> {
+async fn file<S: Services>(api: &Arc<Api<S>>, access: &Access, id: &str) -> Result<Response, Stop> {
     provider_id(id, "book_not_found")?;
     let reader = scheduled(api, &access.principal).await?;
     let copy = prepare::prepare(api, &reader, id, true).await?;

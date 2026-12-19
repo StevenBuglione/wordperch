@@ -1,3 +1,5 @@
+mod excerpt;
+
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -25,6 +27,8 @@ use super::super::account::{Stop, early, ok, token};
 use super::super::catalog::{Reader, reader, with_upstream};
 use super::super::support::{error, query as param};
 use super::{State, live};
+use crate::Services;
+use excerpt::{last_line, study_title};
 
 pub(super) struct Ask {
     pub(super) reader: Reader,
@@ -86,7 +90,7 @@ fn int(parts: &Parts, name: &str) -> Option<i64> {
 
 const MAX_QUERY: usize = 100;
 
-pub(super) async fn home(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+pub(super) async fn home<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let query = utf16::trim(&param(&parts.uri, "query").unwrap_or_default()).to_owned();
     if !display && utf16::utf16_len(&query) > MAX_QUERY {
         return Err(Stop::Reply(error(
@@ -148,15 +152,15 @@ pub(super) async fn home(api: &Arc<Api>, parts: &Parts, display: bool) -> Result
     Ok(ok(&home))
 }
 
-async fn ready(api: &Arc<Api>, reader: &Reader) -> Result<bool, Stop> {
+async fn ready<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<bool, Stop> {
     let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
     Ok(api
         .db(move |store| store.read(|db| Ok(sync::ready(db, &p, &c)?)))
         .await?)
 }
 
-async fn newest(
-    api: &Arc<Api>,
+async fn newest<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     view: &View,
     libraries: &[(String, String)],
@@ -190,7 +194,11 @@ async fn newest(
         .await?)
 }
 
-async fn edition(api: &Arc<Api>, reader: &Reader, offset: Option<i64>) -> Result<(Date, Option<Edition>), Stop> {
+async fn edition<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    offset: Option<i64>,
+) -> Result<(Date, Option<Edition>), Stop> {
     let connection = reader.connection.clone();
     let now = now();
     let day = match offset.filter(|o| (-840..=840).contains(o)) {
@@ -204,7 +212,7 @@ async fn edition(api: &Arc<Api>, reader: &Reader, offset: Option<i64>) -> Result
     Ok((day, edition))
 }
 
-async fn offline_home(api: &Arc<Api>, reader: Reader) -> Result<Response, Stop> {
+async fn offline_home<S: Services>(api: &Arc<Api<S>>, reader: Reader) -> Result<Response, Stop> {
     let originals = api.prepare.dirs.originals();
     let home = api
         .db(move |store| {
@@ -666,20 +674,6 @@ fn catch_up(tx: &Connection, principal: &str, book: &Book) -> wordperch_store::R
         });
     }
     Ok(cards)
-}
-
-fn last_line(body: &str) -> Option<String> {
-    utf16::lines(body)
-        .into_iter()
-        .rev()
-        .find(|l| !utf16::is_blank(l))
-        .map(str::to_owned)
-}
-
-fn study_title(body: &str) -> String {
-    let first = utf16::lines(body).first().map_or("", |l| utf16::trim(l));
-    let first = utf16::trim(first.strip_prefix('#').unwrap_or(first));
-    utf16::take(if first.is_empty() { "Study note" } else { first }, 80).into_owned()
 }
 
 fn shelves(

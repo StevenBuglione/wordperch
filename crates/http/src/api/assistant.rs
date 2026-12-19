@@ -16,6 +16,7 @@ use super::book::{checked_edition, in_edition, with_book};
 use super::catalog::{Reader, reader};
 use super::edition::permitted;
 use super::reading::param;
+use crate::Services;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -49,7 +50,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let (private, result) = match route {
@@ -71,12 +72,12 @@ fn int_param(parts: &Parts, name: &str) -> Option<i32> {
     param(parts, name).and_then(|v| wordperch_core::java::number::to_int_or_null(&v))
 }
 
-async fn early_token(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
+async fn early_token<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
     early(token(api, parts, display).await)
 }
 
-async fn read_current<T: Send + 'static>(
-    api: &Arc<Api>,
+async fn read_current<S: Services, T: Send + 'static>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     block: impl FnOnce(&rusqlite::Connection, &str) -> wordperch_store::Result<T> + Send + 'static,
 ) -> Result<T, Stop> {
@@ -93,7 +94,12 @@ async fn read_current<T: Send + 'static>(
         .await?)
 }
 
-async fn read_scope(api: &Arc<Api>, token: Option<String>, display: bool, book: &str) -> Result<(Reader, Scope), Stop> {
+async fn read_scope<S: Services>(
+    api: &Arc<Api<S>>,
+    token: Option<String>,
+    display: bool,
+    book: &str,
+) -> Result<(Reader, Scope), Stop> {
     let reader = reader(api, token, display).await?;
     with_book(api, &reader, book).await?;
     let edition = super::books::edition(api, &reader, book).await?;
@@ -105,7 +111,12 @@ async fn read_scope(api: &Arc<Api>, token: Option<String>, display: bool, book: 
     Ok((reader, scope))
 }
 
-async fn xray_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool) -> Result<Response, Stop> {
+async fn xray_route<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    book: String,
+    display: bool,
+) -> Result<Response, Stop> {
     let token = early_token(api, parts, display).await?;
     let which = param(parts, "scope").unwrap_or_else(|| "book".to_owned());
     let href = param(parts, "href");
@@ -122,7 +133,12 @@ async fn xray_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool) 
     Ok(ok(&index))
 }
 
-async fn debrief_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool) -> Result<Response, Stop> {
+async fn debrief_route<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    book: String,
+    display: bool,
+) -> Result<Response, Stop> {
     let token = early_token(api, parts, display).await?;
     let chapter = early(int_param(parts, "chapter").ok_or(refused("invalid_xray")))?;
     if !(1..=2000).contains(&chapter) {
@@ -132,7 +148,12 @@ async fn debrief_route(api: &Arc<Api>, parts: &Parts, book: String, display: boo
     Ok(ok(&debrief::chapter_debrief(&scope, chapter)))
 }
 
-async fn recap_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool) -> Result<Response, Stop> {
+async fn recap_route<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    book: String,
+    display: bool,
+) -> Result<Response, Stop> {
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;
     with_book(api, &reader, &book).await?;
@@ -140,7 +161,7 @@ async fn recap_route(api: &Arc<Api>, parts: &Parts, book: String, display: bool)
     Ok(ok(&scopes))
 }
 
-async fn search_route(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn search_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = early_token(api, parts, false).await?;
     let query = utf16::trim(&param(parts, "q").unwrap_or_default()).to_owned();
     if utf16::utf16_len(&query) > 200 {
@@ -154,7 +175,7 @@ async fn search_route(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     Ok(ok(&hits))
 }
 
-async fn turn_route(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn turn_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     permitted(api, &call.parts, |p| p.intelligence).await?;
     if !trusted(api, &call.parts) {
         return Err(untrusted());
@@ -184,7 +205,7 @@ async fn turn_route(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(ok(&response))
 }
 
-async fn clear_route(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn clear_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }

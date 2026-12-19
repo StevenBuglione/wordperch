@@ -13,6 +13,7 @@ use wordperch_store::Error;
 use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, owner, trusted, untrusted};
 use super::support::failure;
+use crate::Services;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -58,7 +59,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let (private, result) = match route {
@@ -75,14 +76,14 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
+async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
     owner(api, parts).await
 }
 
-async fn matches(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn matches<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
     let names = api
         .db(|store| store.read(|db| Ok(members::names(db)?)))
@@ -99,7 +100,7 @@ struct WorkSplit {
     work: String,
 }
 
-async fn split(api: &Arc<Api>, parts: &Parts, work: String, copy: String) -> Result<Response, Stop> {
+async fn split<S: Services>(api: &Arc<Api<S>>, parts: &Parts, work: String, copy: String) -> Result<Response, Stop> {
     source_owner(api, parts).await?;
     let now = wordperch_store::now();
     let split = api
@@ -116,7 +117,7 @@ struct WorkPair {
     b: String,
 }
 
-async fn decide(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn decide<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     let pair: WorkPair = call.json(2_048, "invalid_decision").await?;
     let fits = |id: &str| (1..=128).contains(&utf16::utf16_len(id));
@@ -129,14 +130,14 @@ async fn decide(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
-async fn reverse(api: &Arc<Api>, parts: &Parts, a: String, b: String) -> Result<Response, Stop> {
+async fn reverse<S: Services>(api: &Arc<Api<S>>, parts: &Parts, a: String, b: String) -> Result<Response, Stop> {
     source_owner(api, parts).await?;
     api.db(move |store| store.write(|tx| works::reverse(tx, &a, &b)))
         .await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
-async fn libraries(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn libraries<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
     let served = api.serves_library().await;
     let list = api
@@ -158,7 +159,7 @@ struct NewLibrary {
     reader_accounts: bool,
 }
 
-async fn add_library(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn add_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     let _: NewLibrary = call.json(8_192, "invalid_library").await?;
     Err(Stop::Fail(Error::Failure("invalid_library")))
@@ -179,13 +180,13 @@ struct LibraryChange {
     reader_accounts: Option<bool>,
 }
 
-async fn order_libraries(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn order_libraries<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     let order: LibraryOrder = call.json(65_536, "invalid_library").await?;
     change_members(api, move |tx, now| members::order(tx, &order.ids, now)).await
 }
 
-async fn change_library(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
+async fn change_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     let change: LibraryChange = call.json(2_048, "invalid_library").await?;
     change_members(api, move |tx, now| {
@@ -194,13 +195,13 @@ async fn change_library(api: &Arc<Api>, call: &mut Call, id: String) -> Result<R
     .await
 }
 
-async fn remove_library(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+async fn remove_library<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     source_owner(api, parts).await?;
     change_members(api, move |tx, now| members::remove(tx, &id, now)).await
 }
 
-async fn change_members(
-    api: &Arc<Api>,
+async fn change_members<S: Services>(
+    api: &Arc<Api<S>>,
     change: impl FnOnce(&rusqlite::Transaction<'_>, i64) -> wordperch_store::Result<()> + Send + 'static,
 ) -> Result<Response, Stop> {
     let _setup = api.library_setup.lock().await;

@@ -8,6 +8,7 @@ use wordperch_intelligence::settings::{self, Change};
 use wordperch_intelligence::usage;
 use wordperch_store::{Error, now};
 
+use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Private, Stop, ok, owner, trusted, untrusted};
 use crate::api::support::{cookie, error, failure};
@@ -16,7 +17,7 @@ const READER_COOKIE: &str = "wordperch-reader";
 
 type Answer = (Private, Result<Response, Stop>);
 
-pub(super) async fn usage(api: &Arc<Api>, parts: &Parts) -> Answer {
+pub(super) async fn usage<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Answer {
     let answer = async {
         owner(api, parts).await?;
         let totals = api.db(|store| store.read(|db| usage::readers(db, now()))).await?;
@@ -25,14 +26,14 @@ pub(super) async fn usage(api: &Arc<Api>, parts: &Parts) -> Answer {
     (Private::Before, answer.await)
 }
 
-async fn current(api: &Arc<Api>) -> Result<settings::Body, Stop> {
+async fn current<S: Services>(api: &Arc<Api<S>>) -> Result<settings::Body, Stop> {
     let providers = api.config.ai.providers.clone();
     Ok(api
         .db(move |store| store.read(|db| settings::read(db, &providers)))
         .await?)
 }
 
-pub(super) async fn settings(api: &Arc<Api>, parts: &Parts) -> Answer {
+pub(super) async fn settings<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Answer {
     let answer = async {
         owner(api, parts).await?;
         Ok(ok(&current(api).await?))
@@ -44,7 +45,7 @@ fn conflict(code: &str) -> Stop {
     Stop::Reply(error(StatusCode::CONFLICT, code))
 }
 
-async fn operator(api: &Arc<Api>, parts: &Parts) -> Result<Option<String>, Stop> {
+async fn operator<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Option<String>, Stop> {
     if !api.serves_library().await {
         return Ok(None);
     }
@@ -55,11 +56,11 @@ async fn operator(api: &Arc<Api>, parts: &Parts) -> Result<Option<String>, Stop>
     Ok(grant.ok().map(|g| g.id))
 }
 
-pub(super) async fn change(api: &Arc<Api>, call: &mut Call) -> Answer {
+pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Answer {
     (Private::Before, change_settings(api, call).await)
 }
 
-async fn change_settings(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn change_settings<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }

@@ -19,6 +19,7 @@ pub(crate) use tree::{Tree, decoded};
 use super::account::Stop;
 use super::support::{self, error};
 use super::{Api, edition, script_keys};
+use crate::Services;
 
 #[derive(Debug, Clone)]
 pub(crate) struct Respelled(pub(crate) Uri);
@@ -35,7 +36,7 @@ impl Respelled {
     }
 }
 
-impl Api {
+impl<S: Services> Api<S> {
     pub(crate) fn respell(&self, mut request: Request) -> Request {
         let path = request.uri().path();
         if !(path.contains('%') || path.contains("//")) || support::malformed_escape(path) {

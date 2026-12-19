@@ -10,6 +10,7 @@ use wordperch_plugins::{Caller, RENDER_TIMEOUT};
 use wordperch_study::grants;
 
 use super::{Plugins, cookie_reader, reader_token};
+use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
 use crate::api::support::{failure_after_private, private_json};
@@ -50,7 +51,7 @@ fn valid(id: &str, model: &str) -> bool {
     id_ok && model_ok
 }
 
-pub(super) async fn serve(api: &Arc<Api>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
     let token = reader_token(api, parts).await?;
     let key = match token.as_deref() {
         Some(key) if keys::token_shaped(key) => {

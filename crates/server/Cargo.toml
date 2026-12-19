@@ -31,6 +31,7 @@ wordperch-accounts = { path = "../accounts" }
 wordperch-crypto = { path = "../crypto" }
 wordperch-core = { path = "../core" }
 wordperch-http = { path = "../http" }
+wordperch-jobs = { path = "../jobs" }
 wordperch-intelligence = { path = "../intelligence" }
 wordperch-notify = { path = "../notify" }
 wordperch-store = { path = "../store" }
@@ -39,6 +40,9 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 [dev-dependencies]
 tempfile = "3"
 wordperch-testkit = { path = "../testkit" }
+
+[lib]
+path = "src/lib.rs"
 
 [[bin]]
 name = "wordperch"

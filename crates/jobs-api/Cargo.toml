@@ -1,0 +1,22 @@
+[package]
+name = "wordperch-jobs-api"
+description = "The server job queue's contract: its types and the operations a queue offers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[package.metadata.wordperch]
+layer = "api"
+
+[lints]
+workspace = true
+
+[features]
+contract = []
+
+[dependencies]
+serde.workspace = true
+wordperch-core = { path = "../core" }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }

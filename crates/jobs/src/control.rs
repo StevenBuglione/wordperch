@@ -1,34 +1,6 @@
 use rusqlite::{Connection, OptionalExtension as _, params};
 
-use crate::kinds::Registered;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Action {
-    Pause,
-    Resume,
-    Cancel,
-    Up,
-    Down,
-}
-
-impl Action {
-    pub fn parse(name: &str) -> Option<Self> {
-        Some(match name {
-            "pause" => Self::Pause,
-            "resume" => Self::Resume,
-            "cancel" => Self::Cancel,
-            "up" => Self::Up,
-            "down" => Self::Down,
-            _ => return None,
-        })
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Controlled {
-    Done { stop: bool },
-    Unavailable,
-}
+use wordperch_jobs_api::{Action, Controlled, Registered};
 
 pub fn control(
     db: &Connection,

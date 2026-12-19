@@ -5,12 +5,13 @@ use std::time::Duration;
 
 use serde_json::Value;
 use wordperch_content::{comic, pdf};
-use wordperch_jobs::{Run, Share};
+use wordperch_jobs_api::{Queue as _, Run, Share, Submission};
 use wordperch_store::now;
 
 use super::files::{self, Dirs};
 use super::format::{self, Format, Unread};
 use super::lock;
+use crate::Services;
 use crate::api::Api;
 
 pub(in crate::api) const PDF_PAGES_JOB: &str = "pdf_pages";
@@ -157,14 +158,17 @@ fn layout_file(comic: bool) -> &'static str {
 
 const COMIC_LAYOUT_FILE: &str = "layout-1.json";
 
-fn helper(api: &Api) -> Result<&wordperch_content::helper::Helper, Unread> {
+fn helper<S: Services>(api: &Api<S>) -> Result<&wordperch_content::helper::Helper, Unread> {
     api.prepare
         .helper
         .as_ref()
         .ok_or(Unread::Internal("no content helper".into()))
 }
 
-async fn gated<T: Send + 'static>(api: &Arc<Api>, work: impl FnOnce(&Api) -> T + Send + 'static) -> Result<T, Unread> {
+async fn gated<S: Services, T: Send + 'static>(
+    api: &Arc<Api<S>>,
+    work: impl FnOnce(&Api<S>) -> T + Send + 'static,
+) -> Result<T, Unread> {
     let _permit = api
         .prepare
         .pages
@@ -178,7 +182,7 @@ async fn gated<T: Send + 'static>(api: &Arc<Api>, work: impl FnOnce(&Api) -> T +
         .map_err(|e| Unread::Internal(e.to_string()))
 }
 
-pub(in crate::api) async fn layout(api: &Arc<Api>, digest: &str) -> Result<Arc<Layout>, Unread> {
+pub(in crate::api) async fn layout<S: Services>(api: &Arc<Api<S>>, digest: &str) -> Result<Arc<Layout>, Unread> {
     if let Some(layout) = lock(&api.prepare.pages.layouts).get(digest) {
         return Ok(layout);
     }
@@ -223,8 +227,8 @@ pub(in crate::api) async fn layout(api: &Arc<Api>, digest: &str) -> Result<Arc<L
         .ok_or_else(|| Unread::Internal("unreadable layout".into()))
 }
 
-pub(in crate::api) async fn comic_issue(
-    api: &Arc<Api>,
+pub(in crate::api) async fn comic_issue<S: Services>(
+    api: &Arc<Api<S>>,
     digest: &str,
 ) -> Result<Option<(String, Option<String>)>, Unread> {
     let original = api.prepare.dirs.original(digest);
@@ -238,7 +242,14 @@ pub(in crate::api) async fn comic_issue(
     }
 }
 
-fn draw(api: &Api, digest: &str, layout: &Layout, page: usize, width: u32, target: &Path) -> Result<Vec<u8>, Unread> {
+fn draw<S: Services>(
+    api: &Api<S>,
+    digest: &str,
+    layout: &Layout,
+    page: usize,
+    width: u32,
+    target: &Path,
+) -> Result<Vec<u8>, Unread> {
     let helper = helper(api)?;
     let original = api.prepare.dirs.original(digest);
     let dir = target.parent().ok_or(Unread::Internal("no page directory".into()))?;
@@ -260,8 +271,8 @@ fn draw(api: &Api, digest: &str, layout: &Layout, page: usize, width: u32, targe
     std::fs::read(target).map_err(|e| Unread::Internal(e.to_string()))
 }
 
-pub(in crate::api) async fn page(
-    api: &Arc<Api>,
+pub(in crate::api) async fn page<S: Services>(
+    api: &Arc<Api<S>>,
     digest: &str,
     layout: &Arc<Layout>,
     page: usize,
@@ -281,7 +292,7 @@ pub(in crate::api) async fn page(
     .await?
 }
 
-pub(in crate::api) async fn words(api: &Arc<Api>, digest: &str, page: usize) -> Result<String, Unread> {
+pub(in crate::api) async fn words<S: Services>(api: &Arc<Api<S>>, digest: &str, page: usize) -> Result<String, Unread> {
     let dir = api.prepare.dirs.pages(digest);
     let read = move |dir: &Path| {
         std::fs::read_to_string(dir.join(pdf::words_file(page)))
@@ -310,8 +321,8 @@ pub(in crate::api) async fn words(api: &Arc<Api>, digest: &str, page: usize) -> 
     .await?
 }
 
-pub(in crate::api) async fn queue_rest(
-    api: &Arc<Api>,
+pub(in crate::api) async fn queue_rest<S: Services>(
+    api: &Arc<Api<S>>,
     principal: &str,
     digest: &str,
     width: u32,
@@ -326,25 +337,21 @@ pub(in crate::api) async fn queue_rest(
     let queued = api
         .db(move |store| {
             let wanted = store.read(|db| {
-                Ok::<_, wordperch_store::Error>(wordperch_jobs::wants(
-                    db,
-                    PDF_PAGES_JOB,
-                    &subject,
-                    PAGES_JOB_SECONDS,
-                    now(),
-                )?)
+                Ok::<_, wordperch_store::Error>(S::Jobs::wants(db, PDF_PAGES_JOB, &subject, PAGES_JOB_SECONDS, now())?)
             })?;
             if !wanted {
                 return Ok(());
             }
             store.write(|tx| {
-                wordperch_jobs::submit_unless_finished(
+                S::Jobs::submit_unless_finished(
                     tx,
-                    &id,
-                    PDF_PAGES_JOB,
-                    &subject,
-                    &title,
-                    Some(&p),
+                    Submission {
+                        id: &id,
+                        kind: PDF_PAGES_JOB,
+                        subject: &subject,
+                        title: &title,
+                        principal: Some(&p),
+                    },
                     PAGES_JOB_SECONDS,
                     now(),
                 )?;
@@ -357,7 +364,7 @@ pub(in crate::api) async fn queue_rest(
     }
 }
 
-pub(in crate::api) fn spawn(api: &Arc<Api>) {
+pub(in crate::api) fn spawn<S: Services>(api: &Arc<Api<S>>) {
     let api = api.clone();
     tokio::spawn(async move {
         let share = Share {
@@ -370,7 +377,7 @@ pub(in crate::api) fn spawn(api: &Arc<Api>) {
             if !api.serves_library().await {
                 continue;
             }
-            let waiting = api.db(move |store| store.read(|db| Ok(wordperch_jobs::waiting(db, share)?)));
+            let waiting = api.db(move |store| store.read(|db| Ok(S::Jobs::waiting(db, share)?)));
             if !waiting.await.unwrap_or(false) {
                 continue;
             }
@@ -379,7 +386,7 @@ pub(in crate::api) fn spawn(api: &Arc<Api>) {
             };
             let token = token[..32].to_owned();
             let claimed = api
-                .db(move |store| store.write(|tx| Ok(wordperch_jobs::claim(tx, share, &token, now())?)))
+                .db(move |store| store.write(|tx| Ok(S::Jobs::claim(tx, share, &token, now())?)))
                 .await;
             if let Ok(Some(run)) = claimed {
                 launch(&api, &run).await;
@@ -393,7 +400,7 @@ enum Ended {
     Superseded,
 }
 
-async fn launch(api: &Arc<Api>, run: &Run) {
+async fn launch<S: Services>(api: &Arc<Api<S>>, run: &Run) {
     let ended = match draw_all(api, run).await {
         Ok(()) => Some(("done", None)),
         Err(Ended::Failed(reason)) => Some(("failed", Some(reason))),
@@ -404,8 +411,8 @@ async fn launch(api: &Arc<Api>, run: &Run) {
         .db(move |store| {
             store.write(|tx| {
                 match ended {
-                    Some((state, failure)) => wordperch_jobs::finish(tx, &run, state, failure, now())?,
-                    None => wordperch_jobs::release(tx, &run)?,
+                    Some((state, failure)) => S::Jobs::finish(tx, &run, state, failure, now())?,
+                    None => S::Jobs::release(tx, &run)?,
                 }
                 Ok(())
             })
@@ -416,28 +423,24 @@ async fn launch(api: &Arc<Api>, run: &Run) {
     }
 }
 
-async fn report(api: &Arc<Api>, run: &Run, done: usize, total: usize, checkpoint: Option<String>) -> Result<(), Ended> {
+async fn report<S: Services>(
+    api: &Arc<Api<S>>,
+    run: &Run,
+    done: usize,
+    total: usize,
+    checkpoint: Option<String>,
+) -> Result<(), Ended> {
     let run = run.clone();
     let count = |n: usize| i64::try_from(n).unwrap_or(i64::MAX);
     let (done, total) = (count(done), count(total));
     let kept = api
-        .db(move |store| {
-            store.write(|tx| {
-                Ok(wordperch_jobs::report(
-                    tx,
-                    &run,
-                    done,
-                    Some(total),
-                    checkpoint.as_deref(),
-                )?)
-            })
-        })
+        .db(move |store| store.write(|tx| Ok(S::Jobs::report(tx, &run, done, Some(total), checkpoint.as_deref())?)))
         .await
         .unwrap_or(false);
     if kept { Ok(()) } else { Err(Ended::Superseded) }
 }
 
-async fn draw_all(api: &Arc<Api>, run: &Run) -> Result<(), Ended> {
+async fn draw_all<S: Services>(api: &Arc<Api<S>>, run: &Run) -> Result<(), Ended> {
     let (digest, width) = run.subject.split_once('/').unwrap_or((&run.subject, ""));
     let width = width
         .parse::<u32>()

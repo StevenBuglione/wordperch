@@ -1,3 +1,5 @@
+mod quote;
+
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -12,7 +14,7 @@ use wordperch_library::{bookmarks, notes};
 use wordperch_mcp::json::Json;
 use wordperch_mcp::rpc::{self, Arguments, Bad, Call};
 use wordperch_mcp::tokens::{self, AgentAccess};
-use wordperch_mcp::tools::{AGENT_BOOK_CHARS, AGENT_PASSAGE_CHARS, CARDS, MAX_CARD, explain};
+use wordperch_mcp::tools::{AGENT_PASSAGE_CHARS, CARDS, MAX_CARD, explain};
 use wordperch_mcp::turn::{ToolEvent, TurnGrant};
 use wordperch_reading::{evidence, position};
 use wordperch_store::{Error, now};
@@ -23,6 +25,8 @@ use super::super::book::{in_edition, with_book, with_book_titled};
 use super::super::browse;
 use super::super::catalog::{Reader, scheduled, with_upstream};
 use super::super::detail::book_detail;
+use crate::Services;
+use quote::{find_read, is_high_surrogate, quote, unit};
 
 enum Fail {
     Stop(Stop),
@@ -51,7 +55,7 @@ fn failure(code: &'static str) -> Fail {
     Fail::Stop(Stop::Fail(Error::Failure(code)))
 }
 
-pub(super) async fn agent(api: &Arc<Api>, access: &AgentAccess, call: &Call) -> Result<String, Stop> {
+pub(super) async fn agent<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, call: &Call) -> Result<String, Stop> {
     match run(api, access, call).await {
         Ok(result) => Ok(result),
         Err(Fail::Bad(Bad::Arguments(text))) => Ok(rpc::tool_error(&text, None)),
@@ -61,7 +65,7 @@ pub(super) async fn agent(api: &Arc<Api>, access: &AgentAccess, call: &Call) -> 
     }
 }
 
-async fn run(api: &Arc<Api>, access: &AgentAccess, call: &Call) -> Result<String, Fail> {
+async fn run<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, call: &Call) -> Result<String, Fail> {
     let args = Arguments::new(&call.arguments, &call.tool)?;
     let structured = match call.tool.name {
         "search_library" => search(api, access, &args).await?,
@@ -154,7 +158,11 @@ impl AgentBook {
     }
 }
 
-async fn agent_book(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Result<AgentBook, Fail> {
+async fn agent_book<S: Services>(
+    api: &Arc<Api<S>>,
+    access: &AgentAccess,
+    args: &Arguments<'_>,
+) -> Result<AgentBook, Fail> {
     let id = args.required("book_id", 200)?;
     let reader = scheduled(api, &access.principal).await?;
     let detail = book_detail(api, &reader, &id, false).await?;
@@ -217,7 +225,7 @@ async fn agent_book(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) 
     })
 }
 
-async fn search(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
+async fn search<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
     let query = args
         .string("query", 100)?
         .map_or_else(String::new, |q| utf16::trim(&q).to_owned());
@@ -261,7 +269,7 @@ fn agent_note(note: &notes::Note, title: Option<String>) -> Value {
     Value::Object(out)
 }
 
-async fn visible(api: &Arc<Api>, reader: &Reader, ids: Vec<String>) -> Result<HashSet<String>, Stop> {
+async fn visible<S: Services>(api: &Arc<Api<S>>, reader: &Reader, ids: Vec<String>) -> Result<HashSet<String>, Stop> {
     if ids.is_empty() {
         return Ok(HashSet::new());
     }
@@ -305,7 +313,11 @@ async fn visible(api: &Arc<Api>, reader: &Reader, ids: Vec<String>) -> Result<Ha
     Ok(out)
 }
 
-async fn titles(api: &Arc<Api>, reader: &Reader, books: Vec<String>) -> Result<Vec<Option<String>>, Stop> {
+async fn titles<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    books: Vec<String>,
+) -> Result<Vec<Option<String>>, Stop> {
     let c = reader.connection.clone();
     Ok(api
         .db(move |store| {
@@ -343,7 +355,12 @@ fn recent(db: &Connection, principal: &str, limit: i32) -> rusqlite::Result<Vec<
     .collect()
 }
 
-async fn notes_of(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>, words: bool) -> Result<String, Fail> {
+async fn notes_of<S: Services>(
+    api: &Arc<Api<S>>,
+    access: &AgentAccess,
+    args: &Arguments<'_>,
+    words: bool,
+) -> Result<String, Fail> {
     let book = args.string("book_id", 200)?.filter(|b| !utf16::is_blank(b));
     let limit = args.int("limit", 1, 100)?.unwrap_or(30);
     let reader = scheduled(api, &access.principal).await?;
@@ -390,7 +407,7 @@ fn distinct<'a>(ids: impl Iterator<Item = &'a String>) -> Vec<String> {
     out
 }
 
-async fn note(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
+async fn note<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
     let id = args.required("note_id", 64)?;
     let reader = scheduled(api, &access.principal).await?;
     let p = access.principal.clone();
@@ -413,7 +430,7 @@ async fn note(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Res
     Ok(agent_note(&note, title).to_string())
 }
 
-async fn cards(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
+async fn cards<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
     let due = args.flag("due_only")?.unwrap_or(false);
     let limit = args.int("limit", 1, 100)?.unwrap_or(30);
     let reader = scheduled(api, &access.principal).await?;
@@ -489,7 +506,7 @@ fn study_cards(
     Ok(kept)
 }
 
-async fn passage(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
+async fn passage<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
     let book = args.required("book_id", 200)?;
     let section = args
         .int("section", 0, 100_000)?
@@ -517,92 +534,11 @@ struct Ask {
     length: i32,
 }
 
-fn quote(
-    db: &Connection,
-    principal: &str,
+async fn create_note<S: Services>(
+    api: &Arc<Api<S>>,
     access: &AgentAccess,
-    book: &str,
-    title: &str,
-    ask: Ask,
-    now: i64,
-) -> wordperch_store::Result<String> {
-    if private_book(db, principal, book)? {
-        return Err(Error::Failure("book_private_from_ai"));
-    }
-    let edition = notes::edition_for(db, principal, book)?.ok_or(Error::Failure("passage_not_read"))?;
-    let hrefs = position::section_hrefs(db, &edition)?;
-    let href = usize::try_from(ask.section)
-        .ok()
-        .and_then(|i| hrefs.get(i))
-        .ok_or(Error::Failure("invalid_passage"))?;
-    let readable = evidence::confirmed_reach(db, principal, &edition)?.prefix(href);
-    if ask.offset >= readable {
-        return Err(Error::Failure("passage_not_read"));
-    }
-    let used = tokens::quoted(db, &access.token, book, now - 86_400)?;
-    let allowed = ask.length.min(readable - ask.offset).min(AGENT_BOOK_CHARS - used);
-    if allowed <= 0 {
-        return Err(Error::Failure("passage_allowance_used"));
-    }
-    let text: Vec<u16> = evidence::evidence_text(db, &edition, href)?.encode_utf16().collect();
-    let length = i32::try_from(text.len()).unwrap_or(i32::MAX);
-    if ask.offset > length {
-        return Err(Error::Internal("the passage starts past its section"));
-    }
-    let mut end = (ask.offset + allowed).min(length);
-    if end < length && end > ask.offset && is_high_surrogate(text[unit(end - 1)]) {
-        end -= 1;
-    }
-    let quoted = utf16::from_units(&text[unit(ask.offset)..unit(end)]);
-    let size = end - ask.offset;
-    let summary = format!("Quoted {size} characters from {title}");
-    tokens::log(db, access, "get_passage", Some(book), &summary, size, now)?;
-    Ok(json!({
-        "bookId": book,
-        "title": title,
-        "section": ask.section,
-        "start": ask.offset,
-        "end": end,
-        "text": quoted,
-        "more": end < readable,
-        "allowanceLeft": AGENT_BOOK_CHARS - used - size,
-    })
-    .to_string())
-}
-
-fn unit(at: i32) -> usize {
-    usize::try_from(at).unwrap_or(0)
-}
-
-const fn is_high_surrogate(u: u16) -> bool {
-    matches!(u, 0xD800..=0xDBFF)
-}
-
-fn find_read(
-    db: &Connection,
-    principal: &str,
-    edition: &str,
-    quote: &str,
-) -> wordperch_store::Result<Option<(String, i32, i32)>> {
-    let reach = evidence::confirmed_reach(db, principal, edition)?;
-    let wanted: Vec<u16> = quote.encode_utf16().collect();
-    for href in position::section_hrefs(db, edition)? {
-        let readable = reach.prefix(&href);
-        if readable <= 0 {
-            continue;
-        }
-        let text: Vec<u16> = evidence::evidence_text(db, edition, &href)?.encode_utf16().collect();
-        let read = &text[..unit(readable).min(text.len())];
-        if let Some(at) = read.windows(wanted.len()).position(|w| w == wanted.as_slice()) {
-            let at = i32::try_from(at).unwrap_or(i32::MAX);
-            let end = at + i32::try_from(wanted.len()).unwrap_or(0);
-            return Ok(Some((href, at, end)));
-        }
-    }
-    Ok(None)
-}
-
-async fn create_note(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
+    args: &Arguments<'_>,
+) -> Result<String, Fail> {
     let book = args.required("book_id", 200)?;
     let quote = args.required("quote", 1000)?;
     let body = args.required("note", 4000)?;
@@ -658,7 +594,7 @@ async fn create_note(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>)
     Ok(Value::Object(out).to_string())
 }
 
-async fn bookmark(api: &Arc<Api>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
+async fn bookmark<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Arguments<'_>) -> Result<String, Fail> {
     let book = args.required("book_id", 200)?;
     let quote = args.string("quote", 1000)?.filter(|q| !utf16::is_blank(q));
     if !access.allow_changes {

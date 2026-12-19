@@ -1,3 +1,5 @@
+mod replies;
+
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -13,12 +15,14 @@ use wordperch_store::{Error, now};
 
 use super::format::{self, Format, Unread};
 use super::{files, lock, pages};
+use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Private, Stop, early, finish, library, ok, token, trusted, untrusted};
 use crate::api::book::{checked_edition, in_edition, refused};
 use crate::api::catalog::{Reader, reader};
 use crate::api::reading::param;
 use crate::api::support::private;
+use replies::{layout_reply, markup_reply};
 
 #[derive(Debug, Clone)]
 pub(in crate::api) enum Route {
@@ -82,7 +86,11 @@ pub(in crate::api) fn edition_route(method: &Method, display: bool, edition: &st
     })
 }
 
-pub(in crate::api) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(in crate::api) async fn serve<S: Services>(
+    api: &Arc<Api<S>>,
+    request: Request,
+    route: Route,
+) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
     let p = &call.parts;
@@ -106,7 +114,7 @@ fn unread(stop: Unread) -> Stop {
     }
 }
 
-async fn prepare(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response, Stop> {
+async fn prepare<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -122,7 +130,7 @@ struct Prepared {
     title: String,
 }
 
-async fn prepared_file(api: &Arc<Api>, reader: Reader, edition: &str) -> Result<Prepared, Stop> {
+async fn prepared_file<S: Services>(api: &Arc<Api<S>>, reader: Reader, edition: &str) -> Result<Prepared, Stop> {
     let opened = checked_edition(api, &reader, edition, false).await?;
     let e = edition.to_owned();
     let (digest, version) = in_edition(api, &reader, move |db, _, _| {
@@ -149,7 +157,7 @@ async fn prepared_file(api: &Arc<Api>, reader: Reader, edition: &str) -> Result<
     })
 }
 
-async fn signed(api: &Arc<Api>, token: Option<String>, display: bool) -> Result<Reader, Stop> {
+async fn signed<S: Services>(api: &Arc<Api<S>>, token: Option<String>, display: bool) -> Result<Reader, Stop> {
     reader(api, token, display).await
 }
 
@@ -159,7 +167,12 @@ fn bounded(parts: &Parts, name: &str) -> Result<String, Stop> {
         .ok_or_else(|| Stop::Reply(crate::api::support::failure(&Error::Failure("invalid_markup"))))
 }
 
-async fn markup(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) -> Result<Response, Stop> {
+async fn markup<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    edition: String,
+) -> Result<Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let href = bounded(parts, "href")?;
     let reader = signed(api, token, display).await?;
@@ -178,7 +191,7 @@ async fn markup(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) -
     Ok(json_body(found.as_str().to_owned()))
 }
 
-fn readable(api: &Api, digest: &str, kind: Format) -> Result<std::path::PathBuf, Unread> {
+fn readable<S: Services>(api: &Api<S>, digest: &str, kind: Format) -> Result<std::path::PathBuf, Unread> {
     let original = api.prepare.dirs.original(digest);
     let Format::Ebook(ebook) = kind else {
         return Ok(original);
@@ -192,54 +205,11 @@ fn readable(api: &Api, digest: &str, kind: Format) -> Result<std::path::PathBuf,
     }
     Ok(target)
 }
-
-#[derive(serde::Deserialize, serde::Serialize)]
-struct MarkupReply {
-    href: String,
-    marks: Vec<MarkReply>,
-}
-
-#[derive(serde::Deserialize, serde::Serialize)]
-struct MarkReply {
-    start: i64,
-    end: i64,
-    kind: String,
-    level: Option<i64>,
-    note: Option<String>,
-    image: Option<String>,
-    alt: Option<String>,
-}
-
-#[derive(serde::Deserialize, serde::Serialize)]
-struct LayoutReply<'a> {
-    #[serde(borrow)]
-    text: &'a serde_json::value::RawValue,
-    #[serde(borrow)]
-    widths: &'a serde_json::value::RawValue,
-    #[serde(borrow)]
-    pages: &'a serde_json::value::RawValue,
-    #[serde(default)]
-    comic: bool,
-    direction: Option<String>,
-    series: Option<String>,
-    number: Option<String>,
-}
-
-fn layout_reply(json: &str) -> Result<String, Unread> {
-    let reply: LayoutReply<'_> = serde_json::from_str(json).map_err(|e| Unread::Internal(e.to_string()))?;
-    serde_json::to_string(&reply).map_err(|e| Unread::Internal(e.to_string()))
-}
-
-fn markup_reply(json: &str) -> Result<String, Unread> {
-    let reply: MarkupReply = serde_json::from_str(json).map_err(|e| Unread::Internal(e.to_string()))?;
-    serde_json::to_string(&reply).map_err(|e| Unread::Internal(e.to_string()))
-}
-
-fn chapter_markup(api: &Api, digest: &str, href: &str) -> Result<String, Unread> {
+fn chapter_markup<S: Services>(api: &Api<S>, digest: &str, href: &str) -> Result<String, Unread> {
     markup_reply(&stored_markup(api, digest, href)?)
 }
 
-fn stored_markup(api: &Api, digest: &str, href: &str) -> Result<String, Unread> {
+fn stored_markup<S: Services>(api: &Api<S>, digest: &str, href: &str) -> Result<String, Unread> {
     let original = api.prepare.dirs.original(digest);
     let kind = format::kept(&original).map_err(|e| Unread::Internal(e.to_string()))?;
     match kind {
@@ -269,7 +239,12 @@ fn json_body(body: String) -> Response {
     reply
 }
 
-async fn image(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) -> Result<Response, Stop> {
+async fn image<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    edition: String,
+) -> Result<Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let entry = bounded(parts, "path")?;
     let reader = signed(api, token, display).await?;
@@ -292,7 +267,12 @@ async fn image(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) ->
     Ok(reply)
 }
 
-async fn layout(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) -> Result<Response, Stop> {
+async fn layout<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    edition: String,
+) -> Result<Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let reader = signed(api, token, display).await?;
     let prepared = prepared_file(api, reader, &edition).await?;
@@ -305,8 +285,8 @@ fn number(raw: Option<&str>) -> Result<i32, Stop> {
         .ok_or_else(|| refused("invalid_page_request"))
 }
 
-async fn page_image(
-    api: &Arc<Api>,
+async fn page_image<S: Services>(
+    api: &Arc<Api<S>>,
     parts: &Parts,
     display: bool,
     edition: String,
@@ -364,7 +344,13 @@ fn page_reply(status: StatusCode, tag: &str, body: Option<(Vec<u8>, &'static str
     reply
 }
 
-async fn words(api: &Arc<Api>, parts: &Parts, display: bool, edition: String, page: &str) -> Result<Response, Stop> {
+async fn words<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    edition: String,
+    page: &str,
+) -> Result<Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let page = number(Some(page))?;
     let reader = signed(api, token, display).await?;
@@ -444,7 +430,11 @@ impl Original {
     }
 }
 
-pub(in crate::api) async fn original_for(api: &Arc<Api>, reader: &Reader, edition: &str) -> Result<Original, Stop> {
+pub(in crate::api) async fn original_for<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    edition: &str,
+) -> Result<Original, Stop> {
     let (p, e) = (reader.grant.id.clone(), edition.to_owned());
     let borrowed = api
         .db(move |store| {
@@ -507,7 +497,7 @@ pub(in crate::api) async fn original_for(api: &Arc<Api>, reader: &Reader, editio
     })
 }
 
-fn whole(api: &Api, digest: &str) -> Option<(u64, Format)> {
+fn whole<S: Services>(api: &Api<S>, digest: &str) -> Option<(u64, Format)> {
     use sha2::Digest as _;
     use std::io::Read as _;
     let path = api.prepare.dirs.original(digest);
@@ -534,7 +524,7 @@ fn whole(api: &Api, digest: &str) -> Option<(u64, Format)> {
     Some((size, format::kept(&path).ok()?))
 }
 
-async fn content_link(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
+async fn content_link<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -553,7 +543,7 @@ async fn content_link(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<
     ))
 }
 
-async fn content(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
+async fn content<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     library(api).await.map_err(|stop| match stop {
         Stop::Fail(e) => Stop::Reply(crate::api::support::failure(&e)),
         other => other,

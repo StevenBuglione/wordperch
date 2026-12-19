@@ -14,6 +14,7 @@ use wordperch_plugins::{CALL_TIMEOUT, CallError, RENDER_TIMEOUT, Running};
 use wordperch_store::Error;
 
 use super::{Plugins, Who, caller, source_request, trusted_mutation};
+use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop};
 use crate::api::support::{error, private, private_json, query};
@@ -33,7 +34,7 @@ struct Views {
     views: Vec<ViewOut>,
 }
 
-pub(super) async fn list(api: &Arc<Api>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
+pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
     let Some(slot) = slot(query(&parts.uri, "slot").as_deref()) else {
         return Err(Stop::Reply(error(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -103,8 +104,8 @@ fn readable(running: &Running, book: Option<&BookQuery>) -> Option<BookQuery> {
     book.filter(|_| running.granted().contains(LIBRARY_READ)).cloned()
 }
 
-async fn view_book(
-    api: &Arc<Api>,
+async fn view_book<S: Services>(
+    api: &Arc<Api<S>>,
     plugins: &Plugins,
     slot: ViewSlot,
     who: &Who,
@@ -153,8 +154,8 @@ fn action_name(action: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-pub(super) async fn act(
-    api: &Arc<Api>,
+pub(super) async fn act<S: Services>(
+    api: &Arc<Api<S>>,
     plugins: &Plugins,
     call: &mut Call,
     id: String,

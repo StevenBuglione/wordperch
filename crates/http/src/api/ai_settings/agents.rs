@@ -8,6 +8,7 @@ use wordperch_core::utf16;
 use wordperch_intelligence::agent_tokens::{self, Change, Input};
 use wordperch_store::now;
 
+use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Private, Stop, early, library, no_content, ok, trusted, untrusted};
 use crate::api::edition::permitted;
@@ -17,7 +18,7 @@ const READER_COOKIE: &str = "wordperch-reader";
 
 type Answer = (Private, Result<Response, Stop>);
 
-async fn principal(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
+async fn principal<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<String, Stop> {
     library(api).await?;
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
     let grant = api
@@ -34,7 +35,7 @@ fn token_id(id: &str) -> Result<(), Stop> {
     })
 }
 
-pub(super) async fn list(api: &Arc<Api>, parts: &Parts) -> Answer {
+pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Answer {
     let answer = async {
         let principal = early(principal(api, parts).await)?;
         let list = api
@@ -45,7 +46,7 @@ pub(super) async fn list(api: &Arc<Api>, parts: &Parts) -> Answer {
     (Private::Before, answer.await)
 }
 
-pub(super) async fn create(api: &Arc<Api>, call: &mut Call) -> Answer {
+pub(super) async fn create<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Answer {
     let answer = async {
         permitted(api, &call.parts, |p| p.intelligence).await?;
         if !trusted(api, &call.parts) {
@@ -63,7 +64,7 @@ pub(super) async fn create(api: &Arc<Api>, call: &mut Call) -> Answer {
     (Private::Before, answer.await)
 }
 
-pub(super) async fn change(api: &Arc<Api>, call: &mut Call, id: String) -> Answer {
+pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Answer {
     let answer = async {
         permitted(api, &call.parts, |p| p.intelligence).await?;
         if !trusted(api, &call.parts) {
@@ -80,7 +81,7 @@ pub(super) async fn change(api: &Arc<Api>, call: &mut Call, id: String) -> Answe
     (Private::Before, answer.await)
 }
 
-pub(super) async fn revoke(api: &Arc<Api>, parts: &Parts, id: String) -> Answer {
+pub(super) async fn revoke<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Answer {
     let answer = async {
         if !trusted(api, parts) {
             return Err(untrusted());

@@ -7,12 +7,15 @@ use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use tokio::sync::Notify;
 use wordperch_accounts::reader;
-use wordperch_jobs::{Action, Controlled, Registered, Run, ServerJobs, Share, backup};
+use wordperch_jobs_api::{
+    Action, Backup as _, Controlled, Queue as _, Registered, Run, ServerJobs, Share, Submission, backup,
+};
 use wordperch_store::{Error, now};
 
 use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, owner, token, trusted, untrusted};
 use super::support::error;
+use crate::Services;
 
 static WAKE: Notify = Notify::const_new();
 
@@ -41,7 +44,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
     let result = match route {
@@ -53,46 +56,48 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(Private::After, result))
 }
 
-async fn registered(api: &Api) -> Registered {
+async fn registered<S: Services>(api: &Api<S>) -> Registered {
     Registered {
         library: api.serves_library().await,
         catalog_syncs: true,
     }
 }
 
-async fn listed(api: &Arc<Api>, registered: Registered) -> Result<Response, Stop> {
+async fn listed<S: Services>(api: &Arc<Api<S>>, registered: Registered) -> Result<Response, Stop> {
     let jobs = api
-        .db(move |store| store.read(|db| Ok(wordperch_jobs::list(db, registered, now())?)))
+        .db(move |store| store.read(|db| Ok(S::Jobs::list(db, registered, now())?)))
         .await?;
     Ok(ok(&ServerJobs { jobs }))
 }
 
-async fn admin(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn admin<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
     let registered = registered(api).await;
     listed(api, registered).await
 }
 
-async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
+async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
     owner(api, parts).await
 }
 
-async fn start_backup(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn start_backup<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     source_owner(api, parts).await?;
     let registered = registered(api).await;
     let id = wordperch_store::uuid()?;
     api.db(move |store| {
         store.write(|tx| {
-            Ok(wordperch_jobs::submit(
+            Ok(S::Jobs::submit(
                 tx,
-                &id,
-                backup::KIND,
-                backup::SUBJECT,
-                backup::TITLE,
-                None,
+                Submission {
+                    id: &id,
+                    kind: backup::KIND,
+                    subject: backup::SUBJECT,
+                    title: backup::TITLE,
+                    principal: None,
+                },
                 now(),
             )?)
         })
@@ -102,14 +107,14 @@ async fn start_backup(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     listed(api, registered).await
 }
 
-async fn control(api: &Arc<Api>, parts: &Parts, id: String, action: String) -> Result<Response, Stop> {
+async fn control<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String, action: String) -> Result<Response, Stop> {
     source_owner(api, parts).await?;
     let Some(action) = Action::parse(&action) else {
         return Err(Stop::Reply(error(StatusCode::NOT_FOUND, "job_action_unknown")));
     };
     let registered = registered(api).await;
     let done = api
-        .db(move |store| store.write(|tx| Ok(wordperch_jobs::control(tx, &id, action, registered, now())?)))
+        .db(move |store| store.write(|tx| Ok(S::Jobs::control(tx, &id, action, registered, now())?)))
         .await?;
     if done == Controlled::Unavailable {
         return Err(Stop::Reply(error(StatusCode::CONFLICT, "job_action_unavailable")));
@@ -118,14 +123,14 @@ async fn control(api: &Arc<Api>, parts: &Parts, id: String, action: String) -> R
     listed(api, registered).await
 }
 
-async fn mine(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+async fn mine<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let token = token(api, parts, display).await?;
     let registered = registered(api).await;
     let jobs = api
         .db(move |store| {
             let now = now();
             let grant = reader::signed_in(store, token.as_deref(), display, now)?;
-            store.read(|db| Ok(wordperch_jobs::for_reader(db, &grant.id, registered, now)?))
+            store.read(|db| Ok(S::Jobs::for_reader(db, &grant.id, registered, now)?))
         })
         .await?;
     Ok(ok(&ServerJobs { jobs }))
@@ -151,7 +156,7 @@ impl Queue {
     }
 }
 
-pub(super) fn spawn(api: &Arc<Api>) {
+pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
     let api = api.clone();
     tokio::spawn(async move {
         let share = Share {
@@ -161,9 +166,7 @@ pub(super) fn spawn(api: &Arc<Api>) {
         let mut pruned: Option<Instant> = None;
         loop {
             if !*api.queue.started.borrow() {
-                let recovered = api
-                    .db(|store| store.write(|tx| Ok(wordperch_jobs::recover(tx, now())?)))
-                    .await;
+                let recovered = api.db(|store| store.write(|tx| Ok(S::Jobs::recover(tx, now())?))).await;
                 match recovered {
                     Ok(count) => {
                         if count > 0 {
@@ -175,9 +178,7 @@ pub(super) fn spawn(api: &Arc<Api>) {
                 }
             }
             if pruned.is_none_or(|at| at.elapsed() >= Duration::from_secs(3_600)) {
-                let _ = api
-                    .db(|store| store.write(|tx| Ok(wordperch_jobs::prune(tx, now())?)))
-                    .await;
+                let _ = api.db(|store| store.write(|tx| Ok(S::Jobs::prune(tx, now())?))).await;
                 pruned = Some(Instant::now());
             }
             if *api.queue.started.borrow() {
@@ -188,8 +189,8 @@ pub(super) fn spawn(api: &Arc<Api>) {
     });
 }
 
-async fn run_waiting_backup(api: &Arc<Api>, share: Share<'static>) {
-    let waiting = api.db(move |store| store.read(|db| Ok(wordperch_jobs::waiting(db, share)?)));
+async fn run_waiting_backup<S: Services>(api: &Arc<Api<S>>, share: Share<'static>) {
+    let waiting = api.db(move |store| store.read(|db| Ok(S::Jobs::waiting(db, share)?)));
     if !waiting.await.unwrap_or(false) {
         return;
     }
@@ -198,22 +199,22 @@ async fn run_waiting_backup(api: &Arc<Api>, share: Share<'static>) {
     };
     let token = token[..32].to_owned();
     let claimed = api
-        .db(move |store| store.write(|tx| Ok(wordperch_jobs::claim(tx, share, &token, now())?)))
+        .db(move |store| store.write(|tx| Ok(S::Jobs::claim(tx, share, &token, now())?)))
         .await;
     if let Ok(Some(run)) = claimed {
         run_backup(api, run).await;
     }
 }
 
-async fn run_backup(api: &Arc<Api>, run: Run) {
+async fn run_backup<S: Services>(api: &Arc<Api<S>>, run: Run) {
     let (directory, assets) = (api.config.backups.clone(), api.config.assets.clone());
     let progress_run = run.clone();
     let ended = api
         .db(move |store| {
             let mut broken = false;
-            let result = backup::run(store, &directory, &assets, &mut |done, total| {
-                let reported = store
-                    .write(|tx| Ok::<_, Error>(wordperch_jobs::report(tx, &progress_run, done, Some(total), None)?));
+            let result = S::Jobs::run(store, &directory, &assets, &mut |done, total| {
+                let reported =
+                    store.write(|tx| Ok::<_, Error>(S::Jobs::report(tx, &progress_run, done, Some(total), None)?));
                 broken |= reported.is_err();
                 reported.unwrap_or(false)
             });
@@ -232,11 +233,11 @@ async fn run_backup(api: &Arc<Api>, run: Run) {
         .db(move |store| {
             store.write(|tx| {
                 match ended {
-                    Ok(()) => wordperch_jobs::finish(tx, &run, "done", None, now())?,
+                    Ok(()) => S::Jobs::finish(tx, &run, "done", None, now())?,
                     Err(backup::Ended::Failed(reason)) => {
-                        wordperch_jobs::finish(tx, &run, "failed", Some(reason), now())?;
+                        S::Jobs::finish(tx, &run, "failed", Some(reason), now())?;
                     }
-                    Err(backup::Ended::Superseded) => wordperch_jobs::release(tx, &run)?,
+                    Err(backup::Ended::Superseded) => S::Jobs::release(tx, &run)?,
                 }
                 Ok(())
             })

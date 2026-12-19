@@ -17,6 +17,7 @@ use super::super::book::{book_copy, closed};
 use super::super::catalog::{Reader, current, library_failed};
 use super::super::prepare;
 use super::page::SectionInfo;
+use crate::Services;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -33,7 +34,7 @@ pub(super) struct BookOpen {
     layout: Option<String>,
 }
 
-async fn live(api: &Arc<Api>, reader: &Reader, book: &str) -> Option<ProgressLocator> {
+async fn live<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Option<ProgressLocator> {
     let (c, b) = (reader.connection.clone(), book.to_owned());
     let chapter = api
         .db(move |store| {
@@ -81,7 +82,7 @@ fn creator(fields: &str) -> Option<String> {
     }
 }
 
-pub(super) async fn open(api: &Arc<Api>, reader: &Reader, id: &str) -> Result<BookOpen, Stop> {
+pub(super) async fn open<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str) -> Result<BookOpen, Stop> {
     let copy = prepare::prepare(api, reader, id, true).await?;
     let live = live(api, reader, id).await;
     let reader = reader.clone();

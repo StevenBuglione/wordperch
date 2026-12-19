@@ -28,6 +28,7 @@ use super::Api;
 use super::account::{Call, Private, Stop, act, early, finish, id_in, token, trusted, untrusted};
 use super::reading::param;
 use super::support::private;
+use crate::Services;
 
 const PING: Duration = Duration::from_secs(25);
 const BEHIND: usize = 256;
@@ -105,7 +106,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let ndjson_only = ndjson_only(&call.parts);
@@ -133,7 +134,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(if ndjson_only { refused_json(reply) } else { reply })
 }
 
-pub(super) async fn accounts_possible(api: &Arc<Api>) -> bool {
+pub(super) async fn accounts_possible<S: Services>(api: &Arc<Api<S>>) -> bool {
     if api.config.intelligence.ai_providers {
         return true;
     }
@@ -199,7 +200,7 @@ pub(super) fn again(stop: Stop) -> Stop {
     }
 }
 
-pub(super) fn trust(api: &Api, parts: &Parts) -> Result<(), Stop> {
+pub(super) fn trust<S: Services>(api: &Api<S>, parts: &Parts) -> Result<(), Stop> {
     if trusted(api, parts) {
         Ok(())
     } else {
@@ -207,18 +208,26 @@ pub(super) fn trust(api: &Api, parts: &Parts) -> Result<(), Stop> {
     }
 }
 
-async fn reader_id(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<(String, Option<String>), Stop> {
+async fn reader_id<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+) -> Result<(String, Option<String>), Stop> {
     let token = token(api, parts, display).await?;
     let id = act(api, token.clone(), display, false, |_, grant, _| Ok(grant.id.clone())).await?;
     Ok((id, token))
 }
 
-async fn early_reader(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<(String, Option<String>), Stop> {
+async fn early_reader<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+) -> Result<(String, Option<String>), Stop> {
     early(reader_id(api, parts, display).await)
 }
 
-async fn on_threads<T: Send + 'static>(
-    api: &Arc<Api>,
+async fn on_threads<S: Services, T: Send + 'static>(
+    api: &Arc<Api<S>>,
     work: impl FnOnce(&Arc<Threads>) -> wordperch_store::Result<T> + Send + 'static,
 ) -> Result<T, Stop> {
     let threads = api.threads()?;
@@ -234,7 +243,7 @@ fn accounts(
     move |db| ReaderAccounts::read(db, &reader, ids.clone())
 }
 
-async fn account_ids(api: &Arc<Api>, reader: &str) -> Result<Vec<String>, Stop> {
+async fn account_ids<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Result<Vec<String>, Stop> {
     let routes = super::running::routes_for(api, reader).await?;
     Ok(routes.iter().map(|r| r.choice_id()).collect())
 }
@@ -248,20 +257,30 @@ fn reply(value: &impl Wire) -> Response {
     response
 }
 
-async fn tasks_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+async fn tasks_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let (reader, _) = early_reader(api, parts, display).await?;
     let list = on_threads(api, move |t| t.tasks().list(&reader)).await?;
     Ok(reply(&list))
 }
 
-async fn task_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) -> Result<Response, Stop> {
+async fn task_route<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    id: String,
+    display: bool,
+) -> Result<Response, Stop> {
     let (reader, _) = early_reader(api, parts, display).await?;
     early(id_in(&id, 1..=64, "ai_task_not_found"))?;
     let task = on_threads(api, move |t| t.tasks().get(&reader, &id)).await?;
     Ok(reply(&task.ok_or(Error::Failure("ai_task_not_found"))?))
 }
 
-async fn cancel_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) -> Result<Response, Stop> {
+async fn cancel_route<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    id: String,
+    display: bool,
+) -> Result<Response, Stop> {
     trust(api, parts)?;
     let (reader, _) = reader_id(api, parts, display).await?;
     id_in(&id, 1..=64, "ai_task_not_found")?;
@@ -274,7 +293,7 @@ async fn cancel_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) 
     Ok(reply(&task))
 }
 
-async fn events_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+async fn events_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let (reader, _) = early_reader(api, parts, display).await?;
     let mut feed = on_threads(api, move |t| t.tasks().subscribe(&reader)).await?;
     let (mut writer, out) = tokio::io::duplex(64 * 1024);
@@ -308,7 +327,7 @@ async fn events_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Re
     Ok(response)
 }
 
-async fn threads_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+async fn threads_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let (reader, _) = early_reader(api, parts, display).await?;
     let filter = Filter {
         book: param(parts, "book"),
@@ -326,7 +345,7 @@ async fn threads_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<R
     Ok(reply(&list))
 }
 
-async fn create_route(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Response, Stop> {
+async fn create_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool) -> Result<Response, Stop> {
     trust(api, &call.parts)?;
     let (reader, token) = reader_id(api, &call.parts, display).await?;
     let input: NewThread = call.json(4096, "invalid_ai_thread").await.map_err(again)?;
@@ -352,7 +371,7 @@ async fn create_route(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<
     Ok(reply(&thread))
 }
 
-async fn models_route(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+async fn models_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let (reader, token) = early_reader(api, parts, display).await?;
     let routes = super::running::routes_for(api, &reader).await?;
     let states = futures_util::future::join_all(routes.iter().map(|route| {
@@ -424,7 +443,7 @@ impl OpenRouterModels {
     }
 }
 
-async fn favorites_route(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Response, Stop> {
+async fn favorites_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool) -> Result<Response, Stop> {
     trust(api, &call.parts)?;
     let (reader, _) = reader_id(api, &call.parts, display).await?;
     let input: Favorites = call.json(16_384, "invalid_preferences").await.map_err(again)?;
@@ -433,7 +452,12 @@ async fn favorites_route(api: &Arc<Api>, call: &mut Call, display: bool) -> Resu
     Ok(reply(&input))
 }
 
-async fn thread_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) -> Result<Response, Stop> {
+async fn thread_route<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    id: String,
+    display: bool,
+) -> Result<Response, Stop> {
     let (reader, _) = early_reader(api, parts, display).await?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
     let ids = account_ids(api, &reader).await?;
@@ -446,7 +470,12 @@ async fn thread_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) 
     Ok(reply(&page))
 }
 
-async fn change_route(api: &Arc<Api>, call: &mut Call, id: String, display: bool) -> Result<Response, Stop> {
+async fn change_route<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    id: String,
+    display: bool,
+) -> Result<Response, Stop> {
     trust(api, &call.parts)?;
     let (reader, _) = reader_id(api, &call.parts, display).await?;
     let input: ThreadChange = call.json(4096, "invalid_ai_thread").await.map_err(again)?;
@@ -459,7 +488,12 @@ async fn change_route(api: &Arc<Api>, call: &mut Call, id: String, display: bool
     Ok(reply(&thread))
 }
 
-async fn delete_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) -> Result<Response, Stop> {
+async fn delete_route<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    id: String,
+    display: bool,
+) -> Result<Response, Stop> {
     trust(api, parts)?;
     let (reader, _) = reader_id(api, parts, display).await?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
@@ -473,7 +507,12 @@ async fn delete_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) 
     Ok(response)
 }
 
-async fn stop_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) -> Result<Response, Stop> {
+async fn stop_route<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    id: String,
+    display: bool,
+) -> Result<Response, Stop> {
     trust(api, parts)?;
     let (reader, _) = reader_id(api, parts, display).await?;
     id_in(&id, 1..=64, "ai_thread_not_found")?;
@@ -485,7 +524,12 @@ async fn stop_route(api: &Arc<Api>, parts: &Parts, id: String, display: bool) ->
     Ok(reply(&thread))
 }
 
-async fn send_route(api: &Arc<Api>, call: &mut Call, id: String, display: bool) -> Result<Response, Stop> {
+async fn send_route<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    id: String,
+    display: bool,
+) -> Result<Response, Stop> {
     trust(api, &call.parts)?;
     let (reader, token) = reader_id(api, &call.parts, display).await?;
     let input: Outgoing = call.json(16_384, "invalid_question").await.map_err(again)?;
@@ -497,7 +541,7 @@ async fn send_route(api: &Arc<Api>, call: &mut Call, id: String, display: bool) 
     Ok(reply(&sent))
 }
 
-fn answers(api: Arc<Api>, token: Option<String>, display: bool) -> Answerer {
+fn answers<S: Services>(api: Arc<Api<S>>, token: Option<String>, display: bool) -> Answerer {
     Arc::new(move |question: Question| {
         let (api, token) = (api.clone(), token.clone());
         Box::pin(async move { thread_answer(&api, token, display, question).await.map_err(failed) })
@@ -512,8 +556,8 @@ fn failed(stop: Stop) -> Error {
     }
 }
 
-async fn thread_answer(
-    api: &Arc<Api>,
+async fn thread_answer<S: Services>(
+    api: &Arc<Api<S>>,
     token: Option<String>,
     display: bool,
     question: Question,
@@ -577,13 +621,13 @@ async fn thread_answer(
     }
 }
 
-async fn admin_route(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn admin_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     super::account::owner(api, parts).await?;
     let tasks = on_threads(api, |t| t.tasks().admin()).await?;
     Ok(reply(&tasks))
 }
 
-async fn admin_cancel_route(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+async fn admin_cancel_route<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     trust(api, parts)?;
     super::account::owner(api, parts).await.map_err(again)?;
     id_in(&id, 1..=64, "ai_task_not_found")?;
@@ -625,75 +669,4 @@ pub(super) fn sweep_late(store: &wordperch_store::Store) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn accept(value: &str) -> Parts {
-        let request = axum::http::Request::builder()
-            .header(header::ACCEPT, value)
-            .body(())
-            .unwrap();
-        request.into_parts().0
-    }
-
-    #[test]
-    fn only_a_request_that_takes_no_json_is_refused_json() {
-        for value in [
-            "application/x-ndjson",
-            "text/plain",
-            "text/*",
-            "application/x-ndjson, text/plain;q=0.5",
-        ] {
-            assert!(ndjson_only(&accept(value)), "{value}");
-        }
-        for value in [
-            "application/json",
-            "APPLICATION/JSON",
-            "application/*",
-            "*/*",
-            "application/x-ndjson, */*;q=0.1",
-        ] {
-            assert!(!ndjson_only(&accept(value)), "{value}");
-        }
-        let none = axum::http::Request::builder().body(()).unwrap().into_parts().0;
-        assert!(!ndjson_only(&none));
-    }
-
-    #[test]
-    fn routes_are_matched_by_path_and_method() {
-        let get = &Method::GET;
-        assert!(matches!(
-            route(get, "me/ai/tasks/events"),
-            Some(Route::Events { display: false })
-        ));
-        assert!(matches!(
-            route(get, "display/me/ai/tasks"),
-            Some(Route::Tasks { display: true })
-        ));
-        assert!(matches!(route(get, "me/ai/tasks/a%20b"), Some(Route::Task { id, .. }) if id == "a b"));
-        assert!(matches!(
-            route(&Method::POST, "me/ai/threads/t/stop"),
-            Some(Route::Stop { .. })
-        ));
-        assert!(matches!(
-            route(&Method::POST, "display/me/ai/threads/t/messages"),
-            Some(Route::Send { display: true, .. })
-        ));
-        assert!(matches!(route(get, "admin/ai/tasks"), Some(Route::Admin)));
-        assert!(matches!(
-            route(&Method::POST, "admin/ai/tasks/a%20b/cancel"),
-            Some(Route::AdminCancel { id }) if id == "a b"
-        ));
-        for (method, path) in [
-            (get, "me/ai/tasks/"),
-            (get, "me/ai/openrouter"),
-            (get, "me/ai/tasks/a/b"),
-            (&Method::GET, "admin/ai/tasks/"),
-            (&Method::POST, "admin/ai/tasks"),
-            (&Method::POST, "admin/ai/tasks/a/b/cancel"),
-            (&Method::GET, "display/admin/ai/tasks"),
-        ] {
-            assert!(route(method, path).is_none(), "{path}");
-        }
-    }
-}
+mod tests;

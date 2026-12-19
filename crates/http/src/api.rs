@@ -54,6 +54,7 @@ mod sign_in;
 mod study;
 mod study_ops;
 pub(crate) mod support;
+mod table;
 mod tv;
 mod voice;
 mod writer;
@@ -66,6 +67,9 @@ use axum::extract::Request;
 use axum::http::Method;
 use axum::response::Response;
 use wordperch_store::Store;
+
+use crate::Services;
+use table::{admits, intelligence, pages, segment};
 
 #[derive(Debug)]
 pub struct ApiConfig {
@@ -115,7 +119,7 @@ impl Startup {
 }
 
 #[derive(Debug)]
-pub struct Api {
+pub struct Api<S: Services> {
     config: ApiConfig,
     base: String,
     routes: fallback::Tree,
@@ -145,6 +149,7 @@ pub struct Api {
     queue: jobs::Queue,
     home: home::State,
     started: std::time::Instant,
+    services: std::marker::PhantomData<fn() -> S>,
 }
 
 #[derive(Debug, Clone)]
@@ -233,36 +238,7 @@ impl Route {
     }
 }
 
-fn admits(route: &Route, request: &Request) -> bool {
-    !matches!(route, Route::Voice(voice::Route::Live)) || fallback::upgrading(request.headers())
-}
-
-fn pages(method: &Method, local: &str) -> Option<Route> {
-    home::route(method, local)
-        .map(Route::Home)
-        .or_else(|| detail::route(method, local).map(Route::BookPage))
-}
-
-fn intelligence(method: &Method, local: &str) -> Option<Route> {
-    ai::route(method, local)
-        .map(Route::Ai)
-        .or_else(|| ai_accounts::route(method, local).map(Route::AiAccounts))
-        .or_else(|| voice::route(method, local).map(Route::Voice))
-        .or_else(|| ask::route(method, local).map(Route::Ask))
-        .or_else(|| study_ops::route(method, local).map(Route::StudyOps))
-}
-
-fn segment(raw: &str) -> Option<String> {
-    if raw.is_empty() || raw.contains('/') {
-        return None;
-    }
-    percent_encoding::percent_decode_str(raw)
-        .decode_utf8()
-        .ok()
-        .map(std::borrow::Cow::into_owned)
-}
-
-impl Api {
+impl<S: Services> Api<S> {
     pub(crate) fn new(config: ApiConfig, base: String, startup: Startup) -> Self {
         let config_assets = config.assets.clone();
         let sweep_pending = !startup.ai_swept;
@@ -296,6 +272,7 @@ impl Api {
             queue: jobs::Queue::default(),
             home: home::State::default(),
             started: std::time::Instant::now(),
+            services: std::marker::PhantomData,
         }
     }
 

@@ -1,4 +1,5 @@
 pub(super) mod access;
+mod eviction;
 mod files;
 mod format;
 mod pages;
@@ -20,8 +21,8 @@ use wordperch_store::{Error, now};
 
 pub(in crate::api) use files::Dirs;
 
-pub(in crate::api) async fn comic_issue(
-    api: &Arc<Api>,
+pub(in crate::api) async fn comic_issue<S: Services>(
+    api: &Arc<Api<S>>,
     digest: &str,
 ) -> Result<Option<(String, Option<String>)>, Stop> {
     pages::comic_issue(api, digest).await.map_err(|unread| match unread {
@@ -34,7 +35,9 @@ use super::Api;
 use super::account::Stop;
 use super::book::{WHOLE_SERIES, refused};
 use super::catalog::Reader;
+use crate::Services;
 use access::Readable;
+use eviction::evict;
 use format::Unread;
 
 const VERIFIED_SECONDS: i64 = 3600;
@@ -123,8 +126,8 @@ struct Staged {
     reused: bool,
 }
 
-pub(in crate::api) async fn prepare(
-    api: &Arc<Api>,
+pub(in crate::api) async fn prepare<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
     next: bool,
@@ -190,13 +193,17 @@ struct StoreInput {
     existing: Option<String>,
 }
 
-async fn stage(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Staged, Stop> {
+async fn stage<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Result<Staged, Stop> {
     let mut readable = access::open(api, reader, book).await?;
     let result = fetch(api, reader, book, &mut readable).await;
     access::close(api, reader, book, &readable, result).await
 }
 
-async fn revision(api: &Arc<Api>, reader: &Reader, readable: &Readable) -> Result<Option<String>, Stop> {
+async fn revision<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    readable: &Readable,
+) -> Result<Option<String>, Stop> {
     if !readable.own {
         return Ok(None);
     }
@@ -217,7 +224,12 @@ async fn revision(api: &Arc<Api>, reader: &Reader, readable: &Readable) -> Resul
         .await?)
 }
 
-async fn fetch(api: &Arc<Api>, reader: &Reader, book: &str, readable: &mut Readable) -> Result<Staged, Stop> {
+async fn fetch<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+    readable: &mut Readable,
+) -> Result<Staged, Stop> {
     let revision = revision(api, reader, readable).await?;
     if let Some(staged) = reuse(api, reader, book, readable, revision.as_ref()) {
         return Ok(staged);
@@ -253,8 +265,8 @@ fn internal(error: impl std::fmt::Display) -> Stop {
     Stop::Fail(Error::Internal("the book could not be prepared"))
 }
 
-async fn download(
-    api: &Arc<Api>,
+async fn download<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     readable: &Readable,
     chapter: &str,
@@ -272,8 +284,8 @@ async fn download(
     }
 }
 
-fn reuse(
-    api: &Arc<Api>,
+fn reuse<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
     readable: &Readable,
@@ -299,7 +311,7 @@ fn reuse(
     })
 }
 
-fn check_reused(api: &Arc<Api>, reader: &Reader, book: &str, readable: &Readable, digest: &str) {
+fn check_reused<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str, readable: &Readable, digest: &str) {
     {
         let mut checks = lock(&api.prepare.checks);
         if checks.get(book).is_some_and(|last| last.elapsed() < COPY_CHECK) {
@@ -344,8 +356,8 @@ fn check_reused(api: &Arc<Api>, reader: &Reader, book: &str, readable: &Readable
     });
 }
 
-async fn settle(
-    api: &Arc<Api>,
+async fn settle<S: Services>(
+    api: &Arc<Api<S>>,
     book: &str,
     path: &std::path::Path,
     digest: String,
@@ -435,7 +447,12 @@ pub(in crate::api) fn still(db: &Connection, reader: &Reader) -> wordperch_store
     }
 }
 
-async fn store(api: &Arc<Api>, reader: &Reader, book: &str, input: StoreInput) -> Result<ReadingCopy, Stop> {
+async fn store<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+    input: StoreInput,
+) -> Result<ReadingCopy, Stop> {
     let id = wordperch_store::uuid()?;
     let (reader, book) = (reader.clone(), book.to_owned());
     let dirs = api.prepare.dirs.clone();
@@ -486,7 +503,11 @@ async fn store(api: &Arc<Api>, reader: &Reader, book: &str, input: StoreInput) -
         .await?)
 }
 
-async fn offline_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Option<ReadingCopy>, Stop> {
+async fn offline_copy<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+) -> Result<Option<ReadingCopy>, Stop> {
     let (reader, book) = (reader.clone(), book.to_owned());
     let originals = api.prepare.dirs.originals();
     let copy = api
@@ -530,7 +551,7 @@ async fn offline_copy(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Opt
     Ok(Some(copy))
 }
 
-fn prefetch(api: &Arc<Api>, reader: &Reader, book: &str) {
+fn prefetch<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) {
     let (api, reader, book) = (api.clone(), reader.clone(), book.to_owned());
     tokio::spawn(async move {
         let Some(next) = super::browse::next_in_series(&api, &reader, &book).await else {
@@ -558,81 +579,7 @@ fn prefetch(api: &Arc<Api>, reader: &Reader, book: &str) {
     });
 }
 
-fn continuing(db: &Connection, connection: &str) -> wordperch_store::Result<HashSet<String>> {
-    let readers: Vec<String> = db
-        .prepare("SELECT id FROM library_reader WHERE active=1 AND connection_id=?")?
-        .query_map([connection], |r| r.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
-    let mut works = HashSet::new();
-    for reader in readers {
-        let states = wordperch_library::catalog::states::reading_states(db, &reader, connection)?;
-        works.extend(
-            states
-                .into_iter()
-                .filter(|(_, s)| s.status == "reading")
-                .map(|(w, _)| w),
-        );
-    }
-    let mut digests = HashSet::new();
-    let mut statement = db.prepare("SELECT DISTINCT source_sha256 FROM reading_edition WHERE series_id=?")?;
-    for work in works {
-        for sha in statement.query_map([work], |r| r.get::<_, String>(0))? {
-            digests.insert(sha?);
-        }
-    }
-    Ok(digests)
-}
-
-fn cap(db: &Connection) -> wordperch_store::Result<i64> {
-    let chosen: Option<String> = db
-        .query_row(
-            "SELECT value FROM server_setting WHERE name='offline_cache_gb'",
-            [],
-            |r| r.get(0),
-        )
-        .optional()?;
-    let gb = chosen
-        .and_then(|v| v.parse::<i64>().ok())
-        .filter(|gb| [1, 2, 5, 10, 20, 50, 100].contains(gb))
-        .unwrap_or(5);
-    Ok(gb * 1_000_000_000)
-}
-
-pub(in crate::api) async fn evict(api: &Arc<Api>, keep: Option<&str>) {
-    let _one = api.prepare.evicting.lock().await;
-    let (state, keep) = (api.clone(), keep.map(str::to_owned));
-    let evicted = api
-        .db(move |store| {
-            let dirs = &state.prepare.dirs;
-            let (candidates, used, cap) = store.write(|tx| {
-                let now = now();
-                offline::reconcile(tx, &dirs.originals(), now)?;
-                let connection = accounts::active_connection(tx)?.unwrap_or_default();
-                let mut protected = continuing(tx, &connection)?;
-                protected.extend(keep.clone());
-                Ok::<_, Error>((offline::candidates(tx, &protected)?, offline::used(tx)?, cap(tx)?))
-            })?;
-            let mut total = used;
-            for candidate in candidates {
-                if total <= cap {
-                    break;
-                }
-                let _guard = lock(&state.prepare.originals_lock);
-                if store.write(|tx| Ok::<_, Error>(offline::evict(tx, &candidate, now())?))? {
-                    let _ = std::fs::remove_file(dirs.original(&candidate.sha256));
-                    let _ = std::fs::remove_file(dirs.converted(&candidate.sha256));
-                }
-                total -= candidate.bytes;
-            }
-            Ok(())
-        })
-        .await;
-    if let Err(error) = evicted {
-        tracing::warn!(%error, "Kept originals could not be evicted");
-    }
-}
-
-pub(in crate::api) fn start(api: &Arc<Api>) {
+pub(in crate::api) fn start<S: Services>(api: &Arc<Api<S>>) {
     pages::spawn(api);
     let api = api.clone();
     tokio::spawn(async move {

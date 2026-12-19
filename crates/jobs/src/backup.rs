@@ -6,26 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use wordperch_store::Store;
 use wordperch_store::snapshot::{self, Manifest, STAGING_PREFIX, SnapshotError};
 
-pub const KIND: &str = "backup";
-pub const SUBJECT: &str = "server";
-pub const TITLE: &str = "Back up the server";
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Ended {
-    Failed(&'static str),
-    Superseded,
-}
-
-impl From<SnapshotError> for Ended {
-    fn from(error: SnapshotError) -> Self {
-        match error {
-            SnapshotError::Io(_) => Self::Failed("backup_write_failed"),
-            SnapshotError::Check(_) => Self::Failed("backup_check_failed"),
-            SnapshotError::Sqlite(_) | SnapshotError::Schema(_) => Self::Failed("unexpected_error"),
-            SnapshotError::Stopped => Self::Superseded,
-        }
-    }
-}
+pub use wordperch_jobs_api::backup::{Ended, KIND, SUBJECT, TITLE};
 
 pub fn run(
     store: &Store,
@@ -38,8 +19,9 @@ pub fn run(
     let step = &mut |done: u64, total: u64| progress(count(done), count(total));
     snapshot::write(store, &target, Some(assets), step, &|| {
         wordperch_core::java::instant_of(SystemTime::now())
-    })?;
-    let manifest = snapshot::verify(&target)?;
+    })
+    .map_err(|error| ended(&error))?;
+    let manifest = snapshot::verify(&target).map_err(|error| ended(&error))?;
     let steps = 1 + count(manifest.originals.len() as u64);
     if progress(steps, steps) {
         Ok(manifest)
@@ -91,5 +73,14 @@ pub fn destination(directory: &Path, seconds: i64) -> PathBuf {
             return path;
         }
         n += 1;
+    }
+}
+
+fn ended(error: &SnapshotError) -> Ended {
+    match error {
+        SnapshotError::Io(_) => Ended::Failed("backup_write_failed"),
+        SnapshotError::Check(_) => Ended::Failed("backup_check_failed"),
+        SnapshotError::Sqlite(_) | SnapshotError::Schema(_) => Ended::Failed("unexpected_error"),
+        SnapshotError::Stopped => Ended::Superseded,
     }
 }

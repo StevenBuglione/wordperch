@@ -4221,7 +4221,9 @@ name = "wordperch-architecture"
 version = "0.0.0"
 dependencies = [
  "cargo_metadata",
+ "quote",
  "serde_json",
+ "syn 2.0.119",
  "workspace-hack",
 ]
 
@@ -4354,6 +4356,7 @@ dependencies = [
  "wordperch-crypto",
  "wordperch-intelligence",
  "wordperch-jobs",
+ "wordperch-jobs-api",
  "wordperch-kavita",
  "wordperch-library",
  "wordperch-library-provider-api",
@@ -4411,7 +4414,17 @@ dependencies = [
  "serde_json",
  "tempfile",
  "wordperch-core",
+ "wordperch-jobs-api",
  "wordperch-store",
+ "workspace-hack",
+]
+
+[[package]]
+name = "wordperch-jobs-api"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "wordperch-core",
  "workspace-hack",
 ]
 
@@ -4589,6 +4602,7 @@ dependencies = [
  "wordperch-crypto",
  "wordperch-http",
  "wordperch-intelligence",
+ "wordperch-jobs",
  "wordperch-notify",
  "wordperch-store",
  "wordperch-testkit",

@@ -19,6 +19,7 @@ use super::account::{Stop, act, ok, token};
 use super::browse::{ShelfBook, shelf_book};
 use super::catalog::{Reader, Upstream, library_failed, reader, with_upstream};
 use super::support::query as param;
+use crate::Services;
 
 fn bounded(parts: &Parts, name: &str, max: usize) -> Option<String> {
     param(&parts.uri, name).filter(|v| (1..=max).contains(&utf16::utf16_len(v)))
@@ -28,7 +29,7 @@ pub(super) fn is_book(item: &ReadingListItem, series: &str, chapter: &str) -> bo
     item.series_id.to_string() == series && (chapter == WHOLE_SERIES || item.chapter_id.to_string() == chapter)
 }
 
-async fn lists(api: &Arc<Api>, reader: &Reader, upstream: &Upstream) -> Result<Vec<ReadingList>, Stop> {
+async fn lists<S: Services>(api: &Arc<Api<S>>, reader: &Reader, upstream: &Upstream) -> Result<Vec<ReadingList>, Stop> {
     let mut lists = match upstream.kavita.reading_lists(&upstream.key).await {
         Ok(lists) => lists,
         Err(failure) => return Err(library_failed(api, reader, failure.0).await),
@@ -42,7 +43,12 @@ async fn lists(api: &Arc<Api>, reader: &Reader, upstream: &Upstream) -> Result<V
     Ok(lists)
 }
 
-async fn items(api: &Arc<Api>, reader: &Reader, upstream: &Upstream, list: i32) -> Result<Vec<ReadingListItem>, Stop> {
+async fn items<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    upstream: &Upstream,
+    list: i32,
+) -> Result<Vec<ReadingListItem>, Stop> {
     match upstream
         .kavita
         .reading_list_items(&upstream.key, &list.to_string())
@@ -63,14 +69,22 @@ struct Summary {
     has: bool,
 }
 
-pub(super) async fn reading_lists(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+pub(super) async fn reading_lists<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+) -> Result<Response, Stop> {
     let book = bounded(parts, "book", 64);
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;
     summaries(api, &reader, book).await
 }
 
-pub(super) async fn upstream_of(api: &Arc<Api>, reader: &Reader, book: String) -> Result<(String, String), Stop> {
+pub(super) async fn upstream_of<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: String,
+) -> Result<(String, String), Stop> {
     let c = reader.connection.clone();
     let copy = api
         .db(move |store| store.read(|db| Ok(copies::of(db, &c, &book)?)))
@@ -79,7 +93,11 @@ pub(super) async fn upstream_of(api: &Arc<Api>, reader: &Reader, book: String) -
     Ok((copy.series, copy.chapter))
 }
 
-pub(super) async fn summaries(api: &Arc<Api>, reader: &Reader, book: Option<String>) -> Result<Response, Stop> {
+pub(super) async fn summaries<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: Option<String>,
+) -> Result<Response, Stop> {
     let target = match book {
         None => None,
         Some(book) => Some(upstream_of(api, reader, book).await?),
@@ -113,7 +131,12 @@ struct Detail {
     books: Vec<ShelfBook>,
 }
 
-pub(super) async fn reading_list(api: &Arc<Api>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
+pub(super) async fn reading_list<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    id: String,
+) -> Result<Response, Stop> {
     if !super::browse::provider_id(&id) {
         return Err(Stop::Reply(super::support::failure(&Error::Failure("list_not_found"))));
     }
@@ -173,7 +196,11 @@ pub(super) async fn reading_list(api: &Arc<Api>, parts: &Parts, display: bool, i
     }))
 }
 
-async fn lists_all(api: &Arc<Api>, reader: &Reader, upstream: &Upstream) -> Result<Vec<ReadingList>, Stop> {
+async fn lists_all<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    upstream: &Upstream,
+) -> Result<Vec<ReadingList>, Stop> {
     match upstream.kavita.reading_lists(&upstream.key).await {
         Ok(lists) => Ok(lists),
         Err(failure) => Err(library_failed(api, reader, failure.0).await),
@@ -190,7 +217,7 @@ struct ReaderShelves {
     libraries: Vec<serde_json::Value>,
 }
 
-pub(super) async fn my_shelves(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+pub(super) async fn my_shelves<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let book = bounded(parts, "book", 200);
     let token = token(api, parts, display).await?;
     let listed = act(api, token.clone(), display, false, move |db, g, _| {

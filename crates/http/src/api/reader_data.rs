@@ -18,6 +18,7 @@ use super::account::{
 use super::book::with_book;
 use super::catalog::{Reader, reader};
 use super::support::{Cookie, failure};
+use crate::Services;
 
 const MAX_UPLOAD: usize = 32 << 20;
 
@@ -37,7 +38,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let (private, result) = match route {
@@ -48,7 +49,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-async fn forget_study(api: &Arc<Api>, reader: &str, book: Option<&str>) -> Result<(), Stop> {
+async fn forget_study<S: Services>(api: &Arc<Api<S>>, reader: &str, book: Option<&str>) -> Result<(), Stop> {
     let removed = api.study.forget(reader, book);
     let reader = reader.to_owned();
     api.db(move |store| store.write(|db| wordperch_intelligence::assistant::forget_operations(db, &reader, &removed)))
@@ -56,7 +57,7 @@ async fn forget_study(api: &Arc<Api>, reader: &str, book: Option<&str>) -> Resul
     Ok(())
 }
 
-async fn forget_book(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response, Stop> {
+async fn forget_book<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -72,7 +73,7 @@ async fn forget_book(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Resp
     Ok(no_content())
 }
 
-async fn delete_profile(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn delete_profile<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -102,7 +103,7 @@ async fn delete_profile(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop>
     Ok(reply)
 }
 
-async fn import(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn import<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     let invalid = || Stop::Reply(failure(&Error::Failure("invalid_archive")));
     if !trusted(api, &call.parts) {
         drain(std::mem::take(&mut call.body), DRAIN).await;
@@ -155,7 +156,7 @@ async fn import(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(ok(&report))
 }
 
-async fn visible(api: &Arc<Api>, reader: &Reader, books: &[String]) -> Result<HashSet<String>, Stop> {
+async fn visible<S: Services>(api: &Arc<Api<S>>, reader: &Reader, books: &[String]) -> Result<HashSet<String>, Stop> {
     let mut visible = HashSet::new();
     for book in books {
         if with_book(api, reader, book).await.is_ok() {
@@ -165,8 +166,8 @@ async fn visible(api: &Arc<Api>, reader: &Reader, books: &[String]) -> Result<Ha
     Ok(visible)
 }
 
-async fn editions(
-    api: &Arc<Api>,
+async fn editions<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     archive: &Incoming,
     visible: &HashSet<String>,

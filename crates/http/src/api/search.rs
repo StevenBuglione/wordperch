@@ -19,6 +19,7 @@ use super::book::{with_book, with_book_titled};
 use super::browse::{AuthorRow, SeriesGroup, ShelfBook, live_search, series_groups, shelf_book, view};
 use super::catalog::{Reader, reader};
 use super::support::{error, failure, query as param};
+use crate::Services;
 
 const MAX_QUERY: usize = 100;
 const STARTED: usize = 6;
@@ -49,7 +50,7 @@ impl Results {
     }
 }
 
-pub(super) async fn search(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+pub(super) async fn search<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let query = utf16::trim(&param(&parts.uri, "query").unwrap_or_default()).to_owned();
     if utf16::utf16_len(&query) > MAX_QUERY {
@@ -63,7 +64,7 @@ pub(super) async fn search(api: &Arc<Api>, parts: &Parts, display: bool) -> Resu
     Ok(ok(&search_for(api, &reader, query).await?))
 }
 
-pub(super) async fn search_for(api: &Arc<Api>, reader: &Reader, q: String) -> Result<Results, Stop> {
+pub(super) async fn search_for<S: Services>(api: &Arc<Api<S>>, reader: &Reader, q: String) -> Result<Results, Stop> {
     if q.is_empty() {
         return Ok(Results::empty(q));
     }
@@ -147,8 +148,8 @@ fn catalog_results(
     Ok((results, started))
 }
 
-async fn people_named(
-    api: &Arc<Api>,
+async fn people_named<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     q: &str,
     mut started: Vec<String>,
@@ -169,8 +170,8 @@ async fn people_named(
     Ok(hits)
 }
 
-async fn people_in(
-    api: &Arc<Api>,
+async fn people_in<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     view: &View,
     book: &str,

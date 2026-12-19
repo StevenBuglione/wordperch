@@ -20,6 +20,7 @@ use super::book::{any_copy, with_book};
 use super::catalog::{Reader, reader};
 use super::edition::permitted;
 use super::prepare;
+use crate::Services;
 
 pub(in crate::api) use page::book_detail;
 
@@ -55,7 +56,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
     let p = &call.parts;
@@ -69,7 +70,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(Private::Before, result))
 }
 
-async fn signed_in(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Reader, Stop> {
+async fn signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Reader, Stop> {
     let token = early(token(api, parts, display).await)?;
     reader(api, token, display).await
 }
@@ -89,7 +90,7 @@ struct Shelf {
     status: &'static str,
 }
 
-async fn shelf(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response, Stop> {
+async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false).await?;
     let own = any_copy(api, &reader, &book).await?;
     let (p, c, b) = (reader.grant.id.clone(), reader.connection.clone(), book.clone());
@@ -115,17 +116,22 @@ async fn shelf(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response, 
     }))
 }
 
-async fn detail(api: &Arc<Api>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
+async fn detail<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display).await?;
     Ok(ok(&book_detail(api, &reader, &book, display).await?))
 }
 
-async fn next_issue(api: &Arc<Api>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
+async fn next_issue<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    book: String,
+) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display).await?;
     Ok(ok(&next::next_issue(api, &reader, &book).await?))
 }
 
-async fn open_book(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Response, Stop> {
+async fn open_book<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -133,7 +139,12 @@ async fn open_book(api: &Arc<Api>, parts: &Parts, book: String) -> Result<Respon
     Ok(ok(&open::open(api, &reader, &book).await?))
 }
 
-async fn read_to_place(api: &Arc<Api>, parts: &Parts, display: bool, book: String) -> Result<Response, Stop> {
+async fn read_to_place<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    book: String,
+) -> Result<Response, Stop> {
     permitted(api, parts, |p| p.intelligence).await?;
     if !trusted(api, parts) {
         return Err(untrusted());

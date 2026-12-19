@@ -14,10 +14,11 @@ use super::Api;
 use super::account::Stop;
 use super::book::with_book_titled;
 use super::catalog::Reader;
+use crate::Services;
 
 pub(super) const RUNS: bool = true;
 
-pub(super) async fn routes(api: &Arc<Api>) -> std::result::Result<Vec<Arc<AccountRoute>>, Stop> {
+pub(super) async fn routes<S: Services>(api: &Arc<Api<S>>) -> std::result::Result<Vec<Arc<AccountRoute>>, Stop> {
     if !super::ai::accounts_possible(api).await {
         return Ok(Vec::new());
     }
@@ -25,18 +26,21 @@ pub(super) async fn routes(api: &Arc<Api>) -> std::result::Result<Vec<Arc<Accoun
     Ok(api.db(move |_| accounts.routes()).await?)
 }
 
-pub(super) async fn routes_for(api: &Arc<Api>, reader: &str) -> std::result::Result<Vec<Arc<AccountRoute>>, Stop> {
+pub(super) async fn routes_for<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &str,
+) -> std::result::Result<Vec<Arc<AccountRoute>>, Stop> {
     let mut routes = routes(api).await?;
     routes.retain(|r| (r.entry.not_for)(reader).is_none());
     Ok(routes)
 }
 
-pub(super) fn tasks(api: &Arc<Api>) -> std::result::Result<Arc<Tasks>, Stop> {
+pub(super) fn tasks<S: Services>(api: &Arc<Api<S>>) -> std::result::Result<Arc<Tasks>, Stop> {
     Ok(Arc::clone(api.threads()?.tasks()))
 }
 
-pub(super) struct Calls {
-    pub(super) api: Arc<Api>,
+pub(super) struct Calls<S: Services> {
+    pub(super) api: Arc<Api<S>>,
     pub(super) reader: Reader,
     pub(super) book: String,
     pub(super) edition: String,
@@ -44,7 +48,7 @@ pub(super) struct Calls {
     pub(super) note: Option<String>,
 }
 
-impl Calls {
+impl<S: Services> Calls<S> {
     pub(super) fn gated<'a>(
         &'a self,
         tasks: &'a Arc<Tasks>,
@@ -69,7 +73,7 @@ impl Calls {
     }
 }
 
-impl gate::Library for Calls {
+impl<S: Services> gate::Library for Calls<S> {
     fn book_title<'a>(
         &'a self,
         _reader: &'a str,

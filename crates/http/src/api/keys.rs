@@ -9,6 +9,7 @@ use wordperch_store::Error;
 
 use super::Api;
 use super::support::{body, cookie, error, failure, failure_after_private, private_json, text};
+use crate::Services;
 
 pub(super) const OWNER_COOKIE: &str = "wordperch-owner";
 const READER_COOKIE: &str = "wordperch-reader";
@@ -25,7 +26,7 @@ fn key_id(id: &str) -> Result<(), Response> {
     }
 }
 
-async fn source_owner(api: &Arc<Api>, trusted: bool, token: Option<String>) -> Result<(), Response> {
+async fn source_owner<S: Services>(api: &Arc<Api<S>>, trusted: bool, token: Option<String>) -> Result<(), Response> {
     if !trusted {
         return Err(error(StatusCode::FORBIDDEN, "untrusted_origin"));
     }
@@ -40,7 +41,7 @@ fn reader_token(request: &Request) -> Option<String> {
     cookie(request.headers(), READER_COOKIE).map(str::to_owned)
 }
 
-pub(super) async fn owner_session(api: &Arc<Api>, token: Option<String>) -> Result<(), Response> {
+pub(super) async fn owner_session<S: Services>(api: &Arc<Api<S>>, token: Option<String>) -> Result<(), Response> {
     let found = api
         .db(move |store| store.read(|db| owner::for_session(db, token.as_deref(), wordperch_store::now())))
         .await;
@@ -51,7 +52,7 @@ pub(super) async fn owner_session(api: &Arc<Api>, token: Option<String>) -> Resu
     }
 }
 
-async fn signed_in_reader(api: &Arc<Api>, token: Option<String>) -> Result<String, Response> {
+async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, token: Option<String>) -> Result<String, Response> {
     if !api.serves_library().await {
         return Err(failure(&Error::Failure("reader_unavailable")));
     }
@@ -81,7 +82,7 @@ async fn input(request: Request) -> Result<keys::Input, Response> {
     serde_json::from_str(text(&bytes)?).map_err(|_| error(StatusCode::BAD_REQUEST, "invalid_api_key"))
 }
 
-async fn create(api: &Arc<Api>, principal: Option<String>, input: keys::Input) -> Response {
+async fn create<S: Services>(api: &Arc<Api<S>>, principal: Option<String>, input: keys::Input) -> Response {
     let created = api
         .db(move |store| store.write(|tx| keys::create(tx, principal.as_deref(), &input, wordperch_store::now())))
         .await;
@@ -91,14 +92,14 @@ async fn create(api: &Arc<Api>, principal: Option<String>, input: keys::Input) -
     )
 }
 
-async fn revoke(api: &Arc<Api>, principal: Option<String>, id: String) -> Response {
+async fn revoke<S: Services>(api: &Arc<Api<S>>, principal: Option<String>, id: String) -> Response {
     let done = api
         .db(move |store| store.write(|tx| keys::revoke(tx, principal.as_deref(), &id, wordperch_store::now())))
         .await;
     done.map_or_else(|e| failure(&e), |()| StatusCode::NO_CONTENT.into_response())
 }
 
-pub(super) async fn admin_list(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn admin_list<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     if let Err(refused) = owner_session(api, owner_token(&request)).await {
         return refused;
     }
@@ -108,7 +109,7 @@ pub(super) async fn admin_list(api: &Arc<Api>, request: Request) -> Response {
     list.map_or_else(|e| failure(&e), |list| private_json(StatusCode::OK, &list))
 }
 
-pub(super) async fn admin_create(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn admin_create<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     if let Err(refused) = source_owner(api, api.trusted(origin(&request)), owner_token(&request)).await {
         return refused;
     }
@@ -118,7 +119,7 @@ pub(super) async fn admin_create(api: &Arc<Api>, request: Request) -> Response {
     }
 }
 
-pub(super) async fn admin_revoke(api: &Arc<Api>, request: Request, id: String) -> Response {
+pub(super) async fn admin_revoke<S: Services>(api: &Arc<Api<S>>, request: Request, id: String) -> Response {
     if let Err(refused) = source_owner(api, api.trusted(origin(&request)), owner_token(&request)).await {
         return refused;
     }
@@ -128,7 +129,7 @@ pub(super) async fn admin_revoke(api: &Arc<Api>, request: Request, id: String) -
     revoke(api, None, id).await
 }
 
-pub(super) async fn reader_create(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn reader_create<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     if !api.trusted(origin(&request)) {
         return error(StatusCode::FORBIDDEN, "untrusted_origin");
     }
@@ -142,7 +143,7 @@ pub(super) async fn reader_create(api: &Arc<Api>, request: Request) -> Response 
     }
 }
 
-pub(super) async fn reader_revoke(api: &Arc<Api>, request: Request, id: String) -> Response {
+pub(super) async fn reader_revoke<S: Services>(api: &Arc<Api<S>>, request: Request, id: String) -> Response {
     if !api.trusted(origin(&request)) {
         return error(StatusCode::FORBIDDEN, "untrusted_origin");
     }

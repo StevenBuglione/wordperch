@@ -21,6 +21,7 @@ use super::account::{Call, Private, Stop, finish, no_content, ok, trusted, untru
 use super::book::with_book;
 use super::catalog::{scheduled, with_upstream};
 use super::support::{cookie, failure_after_private, private_json};
+use crate::Services;
 
 const READER_COOKIE: &str = "wordperch-reader";
 const DELIVERY_TIMEOUT: Duration = Duration::from_secs(90);
@@ -57,7 +58,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let result = match route {
@@ -79,7 +80,7 @@ fn privately(stop: Stop) -> Stop {
     }
 }
 
-async fn principal(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
+async fn principal<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<String, Stop> {
     if !api.serves_library().await {
         return Err(Stop::Fail(Error::Failure("reader_unavailable")));
     }
@@ -99,7 +100,7 @@ fn id(id: &str) -> Result<(), Stop> {
     }
 }
 
-async fn hook_targets(api: &Arc<Api>, reader: &str) -> Result<Vec<Target>, Stop> {
+async fn hook_targets<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Result<Vec<Target>, Stop> {
     let running = api.plugin_host().await.hooks();
     let reader = reader.to_owned();
     Ok(api
@@ -107,7 +108,7 @@ async fn hook_targets(api: &Arc<Api>, reader: &str) -> Result<Vec<Target>, Stop>
         .await?)
 }
 
-async fn list(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let reader = principal(api, parts).await?;
     let mut targets = store::built_in_targets(&api.config.automation, api.aead().is_some());
     targets.extend(hook_targets(api, &reader).await.map_err(privately)?);
@@ -118,7 +119,7 @@ async fn list(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     Ok(ok(&List { automations, targets }))
 }
 
-async fn create(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn create<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -157,7 +158,7 @@ async fn create(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(private_json(StatusCode::CREATED, &created))
 }
 
-async fn change(api: &Arc<Api>, call: &mut Call, automation: String) -> Result<Response, Stop> {
+async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call, automation: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -178,7 +179,7 @@ async fn change(api: &Arc<Api>, call: &mut Call, automation: String) -> Result<R
     Ok(ok(&changed))
 }
 
-async fn delete(api: &Arc<Api>, parts: &Parts, automation: String) -> Result<Response, Stop> {
+async fn delete<S: Services>(api: &Arc<Api<S>>, parts: &Parts, automation: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -191,7 +192,7 @@ async fn delete(api: &Arc<Api>, parts: &Parts, automation: String) -> Result<Res
     Ok(no_content())
 }
 
-async fn deliveries(api: &Arc<Api>, parts: &Parts, automation: String) -> Result<Response, Stop> {
+async fn deliveries<S: Services>(api: &Arc<Api<S>>, parts: &Parts, automation: String) -> Result<Response, Stop> {
     let reader = principal(api, parts).await?;
     id(&automation)?;
     let deliveries = api
@@ -201,7 +202,7 @@ async fn deliveries(api: &Arc<Api>, parts: &Parts, automation: String) -> Result
     Ok(ok(&Deliveries { deliveries }))
 }
 
-async fn retry(api: &Arc<Api>, parts: &Parts, automation: String) -> Result<Response, Stop> {
+async fn retry<S: Services>(api: &Arc<Api<S>>, parts: &Parts, automation: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -219,7 +220,7 @@ async fn retry(api: &Arc<Api>, parts: &Parts, automation: String) -> Result<Resp
     Ok(ok(&view))
 }
 
-async fn test(api: &Arc<Api>, parts: &Parts, automation: String) -> Result<Response, Stop> {
+async fn test<S: Services>(api: &Arc<Api<S>>, parts: &Parts, automation: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -248,7 +249,7 @@ async fn test(api: &Arc<Api>, parts: &Parts, automation: String) -> Result<Respo
     }))
 }
 
-async fn try_target(api: &Arc<Api>, record: &Record, secret: Option<String>) -> Result<Outcome, Stop> {
+async fn try_target<S: Services>(api: &Arc<Api<S>>, record: &Record, secret: Option<String>) -> Result<Outcome, Stop> {
     let options = &api.config.automation;
     match record.target.as_str() {
         HOOK => {
@@ -288,7 +289,7 @@ async fn guarded(work: impl Future<Output = Result<Outcome, Stop>>) -> Outcome {
     }
 }
 
-pub(super) fn spawn(api: &Arc<Api>) {
+pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
     let api = api.clone();
     tokio::spawn(async move {
         loop {
@@ -300,14 +301,14 @@ pub(super) fn spawn(api: &Arc<Api>) {
     });
 }
 
-async fn hook_chosen(api: &Arc<Api>, record: &Record) -> Result<bool, Stop> {
+async fn hook_chosen<S: Services>(api: &Arc<Api<S>>, record: &Record) -> Result<bool, Stop> {
     let record = record.clone();
     Ok(api
         .db(move |store| store.read(|db| hooks::record_chosen(db, &record)))
         .await?)
 }
 
-async fn round(api: &Arc<Api>) -> Result<(), Stop> {
+async fn round<S: Services>(api: &Arc<Api<S>>) -> Result<(), Stop> {
     let due = api
         .db(move |store| store.read(|db| store::due(db, now(), 20, true)))
         .await?;
@@ -344,7 +345,12 @@ async fn round(api: &Arc<Api>) -> Result<(), Stop> {
     Ok(())
 }
 
-async fn deliver(api: &Arc<Api>, record: &Record, row: &EventRow, secret: Option<String>) -> Result<Outcome, Stop> {
+async fn deliver<S: Services>(
+    api: &Arc<Api<S>>,
+    record: &Record,
+    row: &EventRow,
+    secret: Option<String>,
+) -> Result<Outcome, Stop> {
     let event = match build(api, record, row).await? {
         Ok(event) => event,
         Err(reason) => return Ok(Outcome::Skipped(reason.into())),
@@ -361,7 +367,7 @@ async fn deliver(api: &Arc<Api>, record: &Record, row: &EventRow, secret: Option
     }
 }
 
-async fn markdown(api: &Arc<Api>, record: &Record, event: Event) -> Result<Outcome, Stop> {
+async fn markdown<S: Services>(api: &Arc<Api<S>>, record: &Record, event: Event) -> Result<Outcome, Stop> {
     let Some(folder) = targets::markdown_folder(api.config.automation.export_root.as_deref(), record) else {
         return Ok(Outcome::Failed(
             "The owner no longer exports to a folder on this server.".into(),
@@ -415,7 +421,11 @@ fn number(row: &EventRow, key: &str) -> Option<i32> {
         .and_then(|t| t.parse().ok())
 }
 
-async fn build(api: &Arc<Api>, record: &Record, row: &EventRow) -> Result<Result<Event, &'static str>, Stop> {
+async fn build<S: Services>(
+    api: &Arc<Api<S>>,
+    record: &Record,
+    row: &EventRow,
+) -> Result<Result<Event, &'static str>, Stop> {
     if !record.events.contains(&row.kind) {
         return Ok(Err("No longer chosen."));
     }
@@ -471,7 +481,7 @@ fn event(db: &Connection, row: &EventRow, book: Book) -> rusqlite::Result<Result
     Ok(Ok(event))
 }
 
-async fn automation_book(api: &Arc<Api>, principal: &str, book: &str) -> Result<Option<Book>, Stop> {
+async fn automation_book<S: Services>(api: &Arc<Api<S>>, principal: &str, book: &str) -> Result<Option<Book>, Stop> {
     let reader = match scheduled(api, principal).await {
         Ok(reader) => reader,
         Err(Stop::Fail(Error::Failure(_))) => return Ok(None),

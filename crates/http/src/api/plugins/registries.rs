@@ -11,6 +11,7 @@ use wordperch_store::Error;
 use super::{
     Plugins, READER_COOKIE, blocking, cookie_reader, owner_only, source_owner, source_request, trusted_mutation,
 };
+use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop};
 use crate::api::support::{cookie, error, failure, private, private_json};
@@ -29,14 +30,14 @@ fn answer<T: Serialize>(status: StatusCode, value: &T) -> Response {
     private_json(status, value)
 }
 
-pub(super) async fn list(api: &Arc<Api>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
+pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
     owner_only(api, parts).await?;
     let registries = plugins.registries.clone();
     let list = blocking(move || registries.registries()).await?;
     Ok(answer(StatusCode::OK, &list))
 }
 
-pub(super) async fn add(api: &Arc<Api>, plugins: &Plugins, call: &mut Call) -> Result<Response, Stop> {
+pub(super) async fn add<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     let input: RegistryInput = source_request(call, "invalid_registry", 16_384).await?;
     let registries = plugins.registries.clone();
@@ -44,7 +45,12 @@ pub(super) async fn add(api: &Arc<Api>, plugins: &Plugins, call: &mut Call) -> R
     Ok(answer(StatusCode::CREATED, &added))
 }
 
-pub(super) async fn remove(api: &Arc<Api>, plugins: &Plugins, parts: &Parts, id: String) -> Result<Response, Stop> {
+pub(super) async fn remove<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins,
+    parts: &Parts,
+    id: String,
+) -> Result<Response, Stop> {
     source_owner(api, parts).await?;
     let registries = plugins.registries.clone();
     let removed = blocking(move || registries.remove(&id)).await?;
@@ -58,13 +64,23 @@ pub(super) async fn remove(api: &Arc<Api>, plugins: &Plugins, parts: &Parts, id:
     Ok(reply)
 }
 
-pub(super) async fn listing(api: &Arc<Api>, plugins: &Plugins, parts: &Parts, id: String) -> Result<Response, Stop> {
+pub(super) async fn listing<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins,
+    parts: &Parts,
+    id: String,
+) -> Result<Response, Stop> {
     owner_only(api, parts).await?;
     let listing = plugins.registries.listing(&id, &plugins.host).await.map_err(refused)?;
     Ok(answer(StatusCode::OK, &listing))
 }
 
-pub(super) async fn install(api: &Arc<Api>, plugins: &Plugins, call: &mut Call, id: String) -> Result<Response, Stop> {
+pub(super) async fn install<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins,
+    call: &mut Call,
+    id: String,
+) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     let request: InstallRequest = source_request(call, "invalid_plugin_request", 16_384).await?;
     let installed = plugins
@@ -75,7 +91,7 @@ pub(super) async fn install(api: &Arc<Api>, plugins: &Plugins, call: &mut Call, 
     Ok(answer(StatusCode::CREATED, &installed))
 }
 
-async fn signed_in_reader(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
+async fn signed_in_reader<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<String, Stop> {
     let token = cookie(&parts.headers, READER_COOKIE).map(str::to_owned);
     let served = api.serves_library().await;
     let Some(token) = token.filter(|_| served) else {
@@ -84,14 +100,19 @@ async fn signed_in_reader(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop>
     Ok(cookie_reader(api, Some(token)).await?.grant.id)
 }
 
-pub(super) async fn mine(api: &Arc<Api>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
+pub(super) async fn mine<S: Services>(api: &Arc<Api<S>>, plugins: &Plugins, parts: &Parts) -> Result<Response, Stop> {
     let reader = signed_in_reader(api, parts).await?;
     let (registries, host) = (plugins.registries.clone(), plugins.host.clone());
     let listed = blocking(move || registries.for_reader(&reader, &host)).await?;
     Ok(answer(StatusCode::OK, &listed))
 }
 
-pub(super) async fn choose(api: &Arc<Api>, plugins: &Plugins, call: &mut Call, id: String) -> Result<Response, Stop> {
+pub(super) async fn choose<S: Services>(
+    api: &Arc<Api<S>>,
+    plugins: &Plugins,
+    call: &mut Call,
+    id: String,
+) -> Result<Response, Stop> {
     trusted_mutation(api, &call.parts)?;
     let reader = signed_in_reader(api, &call.parts).await?;
     let change: ReaderPluginChange = source_request(call, "invalid_plugin_request", 2048).await?;

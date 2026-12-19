@@ -17,6 +17,7 @@ use super::catalog::{Reader, reader};
 use super::reading::{href, private_no_content};
 use super::support::cookie;
 use super::tv::{href_fits, phone};
+use crate::Services;
 
 const DISPLAY_COOKIE: &str = "wordperch-display";
 
@@ -46,7 +47,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let result = match route {
@@ -64,7 +65,7 @@ enum Side {
     Tv(Option<String>),
 }
 
-async fn side(api: &Arc<Api>, parts: &Parts, edition: Option<String>) -> Result<Side, Stop> {
+async fn side<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: Option<String>) -> Result<Side, Stop> {
     if let Some(edition) = edition {
         let token = token(api, parts, false).await?;
         return Ok(Side::Web { edition, token });
@@ -85,8 +86,8 @@ fn invalid() -> Stop {
     Stop::Fail(Error::Failure("invalid_shared_command"))
 }
 
-async fn with_shared<T: Send + 'static>(
-    api: &Arc<Api>,
+async fn with_shared<S: Services, T: Send + 'static>(
+    api: &Arc<Api<S>>,
     side: Side,
     action: impl FnOnce(&rusqlite::Connection, &str, &Access, i64) -> wordperch_store::Result<T> + Send + 'static,
 ) -> Result<Option<T>, Stop> {
@@ -133,7 +134,7 @@ enum Again {
     Tv([u8; 32]),
 }
 
-async fn read(api: &Arc<Api>, parts: &Parts, edition: Option<String>) -> Result<Response, Stop> {
+async fn read<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: Option<String>) -> Result<Response, Stop> {
     let side = side(api, parts, edition).await?;
     let boot = api.config.boot.clone();
     let session = with_shared(api, side, move |db, _, access, now| {
@@ -143,7 +144,7 @@ async fn read(api: &Arc<Api>, parts: &Parts, edition: Option<String>) -> Result<
     Ok(session.map_or_else(private_no_content, |session| ok(&session)))
 }
 
-async fn text(api: &Arc<Api>, parts: &Parts, edition: Option<String>) -> Result<Response, Stop> {
+async fn text<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: Option<String>) -> Result<Response, Stop> {
     let side = side(api, parts, edition).await?;
     let href = href(parts).filter(|h| href_fits(h)).ok_or_else(invalid)?;
     let text = with_shared(api, side, move |db, _, access, _| sessions::text(db, access, &href)).await?;
@@ -165,7 +166,7 @@ struct CommandBody {
     observed_end: Option<i32>,
 }
 
-async fn command(api: &Arc<Api>, call: &mut Call, edition: Option<String>) -> Result<Response, Stop> {
+async fn command<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition: Option<String>) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -201,7 +202,7 @@ struct StartBody {
     wpm: i32,
 }
 
-async fn start(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Response, Stop> {
+async fn start<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -227,7 +228,7 @@ async fn start(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Respo
     Ok(ok(&snapshot))
 }
 
-async fn stop(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
+async fn stop<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }

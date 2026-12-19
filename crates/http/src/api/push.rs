@@ -21,6 +21,7 @@ use wordperch_store::{Error, now};
 use super::Api;
 use super::account::{Call, Private, Stop, act, finish, no_content, ok, token, trusted, untrusted};
 use super::catalog::{Reader, scheduled, with_upstream};
+use crate::Services;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -43,7 +44,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let (private, result) = match route {
@@ -55,14 +56,14 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-async fn vapid_key(api: &Arc<Api>) -> Result<VapidKey, Stop> {
+async fn vapid_key<S: Services>(api: &Arc<Api<S>>) -> Result<VapidKey, Stop> {
     let aead = api.aead().ok_or_else(super::served::unavailable)?;
     Ok(api
         .db(move |store| store.write(|tx| vapid::get_or_create(tx, &aead)))
         .await?)
 }
 
-async fn config(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn config<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = token(api, parts, false).await?;
     api.db(move |store| reader::signed_in(store, token.as_deref(), false, now()))
         .await?;
@@ -73,7 +74,7 @@ async fn config(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     }))
 }
 
-async fn save(api: &Arc<Api>, call: &mut Call, device: String) -> Result<Response, Stop> {
+async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, device: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -103,7 +104,7 @@ async fn save(api: &Arc<Api>, call: &mut Call, device: String) -> Result<Respons
     Ok(no_content())
 }
 
-async fn remove(api: &Arc<Api>, parts: &Parts, device: String) -> Result<Response, Stop> {
+async fn remove<S: Services>(api: &Arc<Api<S>>, parts: &Parts, device: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -118,7 +119,7 @@ async fn remove(api: &Arc<Api>, parts: &Parts, device: String) -> Result<Respons
     Ok(no_content())
 }
 
-async fn test(api: &Arc<Api>, parts: &Parts, device: String) -> Result<Response, Stop> {
+async fn test<S: Services>(api: &Arc<Api<S>>, parts: &Parts, device: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -141,8 +142,8 @@ async fn test(api: &Arc<Api>, parts: &Parts, device: String) -> Result<Response,
     }))
 }
 
-async fn record(
-    api: &Arc<Api>,
+async fn record<S: Services>(
+    api: &Arc<Api<S>>,
     device: Device,
     outcome: Outcome,
     error: Option<String>,
@@ -163,7 +164,7 @@ async fn record(
     Ok(())
 }
 
-pub(super) fn spawn(api: &Arc<Api>) {
+pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
     let api = api.clone();
     tokio::spawn(async move {
         loop {
@@ -185,7 +186,7 @@ enum Reach {
     Inbox(Inbox),
 }
 
-async fn round(api: &Arc<Api>) -> Result<(), Stop> {
+async fn round<S: Services>(api: &Arc<Api<S>>) -> Result<(), Stop> {
     let start = now();
     let principals = api
         .db(move |store| store.write(|tx| Ok(devices::principals(tx, start)?)))
@@ -223,8 +224,8 @@ async fn round(api: &Arc<Api>) -> Result<(), Stop> {
     Ok(())
 }
 
-async fn deliver(
-    api: &Arc<Api>,
+async fn deliver<S: Services>(
+    api: &Arc<Api<S>>,
     key: &mut Option<VapidKey>,
     device: &Device,
     messages: &[Message],
@@ -244,7 +245,7 @@ async fn deliver(
     Ok((Outcome::Sent, None))
 }
 
-async fn reach(api: &Arc<Api>, principal: &str) -> Result<Reach, Stop> {
+async fn reach<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reach, Stop> {
     let reader = match scheduled(api, principal).await {
         Ok(reader) => reader,
         Err(Stop::Fail(Error::Failure(_))) => return Ok(Reach::Gone),

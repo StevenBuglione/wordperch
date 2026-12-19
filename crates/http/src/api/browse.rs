@@ -1,4 +1,5 @@
 mod live;
+mod rank;
 
 pub(super) use live::writers_of as live_writers;
 
@@ -23,6 +24,8 @@ use super::Api;
 use super::account::{Stop, early, ok, token};
 use super::catalog::{Reader, Upstream, reader, with_upstream};
 use super::support::{error, query as param};
+use crate::Services;
+use rank::{first_max, in_series_order, most};
 
 const MAX_CURSOR: usize = 1024;
 const MAX_ID: usize = 256 + 19;
@@ -258,7 +261,7 @@ fn key_json(key: &Key) -> Value {
     }
 }
 
-fn encode(api: &Api, reader: &Reader, scope: &str, cursor: &Cursor) -> Result<String, Stop> {
+fn encode<S: Services>(api: &Api<S>, reader: &Reader, scope: &str, cursor: &Cursor) -> Result<String, Stop> {
     let aead = api.aead().ok_or_else(super::served::unavailable)?;
     let mut body = serde_json::Map::new();
     body.insert("p".into(), json!(cursor.page));
@@ -273,7 +276,7 @@ fn encode(api: &Api, reader: &Reader, scope: &str, cursor: &Cursor) -> Result<St
     Ok(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(sealed))
 }
 
-fn decode(api: &Api, reader: &Reader, scope: &str, value: &str) -> Result<Cursor, Stop> {
+fn decode<S: Services>(api: &Api<S>, reader: &Reader, scope: &str, value: &str) -> Result<Cursor, Stop> {
     let invalid = || Stop::Fail(Error::Failure("invalid_catalog_cursor"));
     let shaped = (24..=MAX_CURSOR).contains(&value.len())
         && value
@@ -326,14 +329,14 @@ fn int_long(text: &str) -> Option<i64> {
     utf16::to_long(text)
 }
 
-async fn ready(api: &Arc<Api>, reader: &Reader) -> Result<bool, Stop> {
+async fn ready<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<bool, Stop> {
     let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
     Ok(api
         .db(move |store| store.read(|db| Ok(sync::ready(db, &p, &c)?)))
         .await?)
 }
 
-pub(super) async fn view(api: &Arc<Api>, reader: &Reader) -> Result<(Upstream, View, bool), Stop> {
+pub(super) async fn view<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<(Upstream, View, bool), Stop> {
     let upstream = with_upstream(api, reader).await?;
     let view = upstream.view(&reader.connection);
     let is_ready = ready(api, reader).await?;
@@ -351,7 +354,11 @@ fn split(states: &HashMap<String, BookState>) -> (Vec<String>, Vec<String>) {
     (of("reading"), of("finished"))
 }
 
-pub(super) async fn books(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<axum::response::Response, Stop> {
+pub(super) async fn books<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+) -> Result<axum::response::Response, Stop> {
     let shown = if display {
         Some(early(token(api, parts, true).await)?)
     } else {
@@ -377,8 +384,8 @@ pub(super) async fn books(api: &Arc<Api>, parts: &Parts, display: bool) -> Resul
     Ok(ok(&any_shelf(api, &reader, &ask, cursor.as_deref(), &bound).await?))
 }
 
-async fn any_shelf(
-    api: &Arc<Api>,
+async fn any_shelf<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     ask: &Ask,
     cursor: Option<&str>,
@@ -396,8 +403,8 @@ async fn any_shelf(
     }
 }
 
-pub(super) async fn app_shelf(
-    api: &Arc<Api>,
+pub(super) async fn app_shelf<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     status: &str,
     cursor: Option<&str>,
@@ -415,8 +422,8 @@ pub(super) async fn app_shelf(
     Ok((shelf.books, shelf.next_cursor))
 }
 
-async fn catalog_shelf(
-    api: &Arc<Api>,
+async fn catalog_shelf<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     ask: &Ask,
     cursor: Option<&str>,
@@ -710,44 +717,6 @@ pub(super) fn missing(owned: &[Option<f64>], expected: Option<i32>) -> Vec<i64> 
     if gaps.len() > 100 { Vec::new() } else { gaps }
 }
 
-fn in_series_order(mut rows: Vec<Book>) -> Vec<Book> {
-    rows.sort_by(|a, b| match (a.number, b.number) {
-        (Some(x), Some(y)) => x.total_cmp(&y),
-        (None, Some(_)) => std::cmp::Ordering::Greater,
-        (Some(_), None) => std::cmp::Ordering::Less,
-        (None, None) => std::cmp::Ordering::Equal,
-    });
-    rows
-}
-
-fn most<T: PartialEq + Clone>(items: impl IntoIterator<Item = T>) -> Option<T> {
-    let mut counts: Vec<(T, usize)> = Vec::new();
-    for item in items {
-        match counts.iter_mut().find(|(known, _)| *known == item) {
-            Some((_, n)) => *n += 1,
-            None => counts.push((item, 1)),
-        }
-    }
-    let mut best: Option<(T, usize)> = None;
-    for (item, n) in counts {
-        if best.as_ref().is_none_or(|(_, b)| n > *b) {
-            best = Some((item, n));
-        }
-    }
-    best.map(|(item, _)| item)
-}
-
-fn first_max<T>(items: impl IntoIterator<Item = T>, key: impl Fn(&T) -> i64) -> Option<T> {
-    let mut best: Option<(T, i64)> = None;
-    for item in items {
-        let k = key(&item);
-        if best.as_ref().is_none_or(|(_, b)| k > *b) {
-            best = Some((item, k));
-        }
-    }
-    best.map(|(item, _)| item)
-}
-
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct SeriesGroup {
@@ -807,14 +776,18 @@ pub(super) fn series_groups(
         .collect())
 }
 
-pub(super) async fn series(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<axum::response::Response, Stop> {
+pub(super) async fn series<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+) -> Result<axum::response::Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let reader = reader(api, token, display).await?;
     let series = series_list(api, &reader).await?;
     Ok(ok(&json!({ "series": series })))
 }
 
-pub(super) async fn series_list(api: &Arc<Api>, reader: &Reader) -> Result<Vec<SeriesGroup>, Stop> {
+pub(super) async fn series_list<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Vec<SeriesGroup>, Stop> {
     let (_, view, is_ready) = view(api, reader).await?;
     if !is_ready {
         return live::series(api, reader).await;
@@ -843,14 +816,18 @@ pub(super) struct AuthorRow {
     pub(super) status: &'static str,
 }
 
-pub(super) async fn authors(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<axum::response::Response, Stop> {
+pub(super) async fn authors<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+) -> Result<axum::response::Response, Stop> {
     let token = early(token(api, parts, display).await)?;
     let reader = reader(api, token, display).await?;
     let authors = author_list(api, &reader).await?;
     Ok(ok(&json!({ "authors": authors })))
 }
 
-pub(super) async fn author_list(api: &Arc<Api>, reader: &Reader) -> Result<Vec<AuthorRow>, Stop> {
+pub(super) async fn author_list<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Vec<AuthorRow>, Stop> {
     let (_, view, is_ready) = view(api, reader).await?;
     if !is_ready {
         return live::authors(api, reader).await;
@@ -923,8 +900,8 @@ pub(super) struct SeriesDetail {
     missing: Vec<i64>,
 }
 
-async fn detail_reader(
-    api: &Arc<Api>,
+async fn detail_reader<S: Services>(
+    api: &Arc<Api<S>>,
     parts: &Parts,
     display: bool,
     id: &str,
@@ -939,7 +916,7 @@ async fn detail_reader(
     Ok((reader, upstream, view))
 }
 
-async fn detail_view(api: &Arc<Api>, reader: &Reader) -> Result<(Upstream, View), Stop> {
+async fn detail_view<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<(Upstream, View), Stop> {
     let (upstream, view, is_ready) = view(api, reader).await?;
     if !is_ready {
         return Err(Stop::Fail(Error::Failure("catalog_not_ready")));
@@ -947,8 +924,8 @@ async fn detail_view(api: &Arc<Api>, reader: &Reader) -> Result<(Upstream, View)
     Ok((upstream, view))
 }
 
-pub(super) async fn series_detail(
-    api: &Arc<Api>,
+pub(super) async fn series_detail<S: Services>(
+    api: &Arc<Api<S>>,
     parts: &Parts,
     display: bool,
     id: String,
@@ -957,13 +934,17 @@ pub(super) async fn series_detail(
     Ok(ok(&series_of(api, &reader, upstream, view, id).await?))
 }
 
-pub(super) async fn app_series(api: &Arc<Api>, reader: &Reader, id: String) -> Result<SeriesDetail, Stop> {
+pub(super) async fn app_series<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    id: String,
+) -> Result<SeriesDetail, Stop> {
     let (upstream, view) = detail_view(api, reader).await?;
     series_of(api, reader, upstream, view, id).await
 }
 
-async fn series_of(
-    api: &Arc<Api>,
+async fn series_of<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     upstream: Upstream,
     view: View,
@@ -1046,7 +1027,12 @@ fn series_page(
     Ok((detail, hide))
 }
 
-async fn series_total(api: &Arc<Api>, reader: &Reader, upstream: &Upstream, id: &str) -> Result<Option<i32>, Stop> {
+async fn series_total<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    upstream: &Upstream,
+    id: &str,
+) -> Result<Option<i32>, Stop> {
     let now = now();
     let (i, c) = (id.to_owned(), reader.connection.clone());
     let known = api
@@ -1079,8 +1065,8 @@ pub(super) struct AuthorDetail {
     series: i64,
 }
 
-pub(super) async fn author_detail(
-    api: &Arc<Api>,
+pub(super) async fn author_detail<S: Services>(
+    api: &Arc<Api<S>>,
     parts: &Parts,
     display: bool,
     id: String,
@@ -1089,13 +1075,17 @@ pub(super) async fn author_detail(
     Ok(ok(&author_of(api, &reader, &upstream, view, id).await?))
 }
 
-pub(super) async fn app_author(api: &Arc<Api>, reader: &Reader, id: String) -> Result<AuthorDetail, Stop> {
+pub(super) async fn app_author<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    id: String,
+) -> Result<AuthorDetail, Stop> {
     let (upstream, view) = detail_view(api, reader).await?;
     author_of(api, reader, &upstream, view, id).await
 }
 
-async fn author_of(
-    api: &Arc<Api>,
+async fn author_of<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     upstream: &Upstream,
     view: View,
@@ -1159,7 +1149,11 @@ async fn author_of(
     Ok(detail)
 }
 
-pub(super) async fn app_search(api: &Arc<Api>, reader: &Reader, text: String) -> Result<Vec<ShelfBook>, Stop> {
+pub(super) async fn app_search<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    text: String,
+) -> Result<Vec<ShelfBook>, Stop> {
     if text.is_empty() {
         return Ok(Vec::new());
     }
@@ -1169,11 +1163,18 @@ pub(super) async fn app_search(api: &Arc<Api>, reader: &Reader, text: String) ->
     Ok(super::search::search_for(api, reader, text).await?.books)
 }
 
-pub(super) async fn live_search(api: &Arc<Api>, reader: &Reader, text: String) -> Result<Vec<ShelfBook>, Stop> {
+pub(super) async fn live_search<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    text: String,
+) -> Result<Vec<ShelfBook>, Stop> {
     live::search(api, reader, text).await
 }
 
-pub(super) async fn preview(api: &Arc<Api>, call: &mut super::account::Call) -> Result<axum::response::Response, Stop> {
+pub(super) async fn preview<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut super::account::Call,
+) -> Result<axum::response::Response, Stop> {
     if !super::account::trusted(api, &call.parts) {
         return Err(super::account::untrusted());
     }
@@ -1210,7 +1211,7 @@ pub(super) async fn preview(api: &Arc<Api>, call: &mut super::account::Call) -> 
     Ok(ok(&json!({"books": page.total.unwrap_or(0), "sample": sample})))
 }
 
-pub(super) async fn next_in_series(api: &Arc<Api>, reader: &Reader, book: &str) -> Option<String> {
+pub(super) async fn next_in_series<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Option<String> {
     let (b, c) = (book.to_owned(), reader.connection.clone());
     let listed = api
         .db(move |store| store.read(|db| Ok(query::book(db, &c, &b)?)))
@@ -1246,31 +1247,4 @@ pub(super) async fn next_in_series(api: &Arc<Api>, reader: &Reader, book: &str) 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn finds_the_missing_volumes() {
-        let owned = |n: &[f64]| n.iter().map(|n| Some(*n)).collect::<Vec<_>>();
-        assert_eq!(missing(&owned(&[1.0, 2.0, 4.0, 5.0]), Some(6)), [3, 6]);
-        assert_eq!(missing(&owned(&[1.0, 2.5, 4.0]), None), [2, 3]);
-        assert_eq!(missing(&owned(&[0.0, 1.0]), None), Vec::<i64>::new());
-        assert_eq!(missing(&owned(&[1.0, 1999.0]), None), Vec::<i64>::new());
-        assert_eq!(missing(&owned(&[1.0, 200.0]), None), Vec::<i64>::new());
-        assert_eq!(missing(&[None], Some(3)), Vec::<i64>::new());
-        assert_eq!(missing(&owned(&[2.0]), Some(1001)), [1]);
-    }
-
-    #[test]
-    fn ties_keep_the_first_order() {
-        assert_eq!(most(["b", "a", "a", "b"]), Some("b"));
-        assert_eq!(first_max([(1, 3), (2, 5), (3, 5)], |p| p.1), Some((2, 5)));
-        assert_eq!(int("+42"), Some(42));
-        assert_eq!(int("2147483648"), None);
-        assert_eq!(int("4 2"), None);
-        assert_eq!(int("٤٢"), Some(42));
-        assert!(provider_id("2"));
-        assert!(!provider_id("a\u{1}b"));
-        assert!(!provider_id(&"x".repeat(276)));
-    }
-}
+mod tests;

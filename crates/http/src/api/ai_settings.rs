@@ -13,6 +13,7 @@ use serde::de::DeserializeOwned;
 
 use super::Api;
 use super::account::{Call, Stop, finish};
+use crate::Services;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -81,7 +82,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let (private, result) = match route {

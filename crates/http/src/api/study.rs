@@ -14,6 +14,7 @@ use super::book::{checked_edition, in_edition};
 use super::catalog::reader;
 use super::edition::permitted;
 use super::reading::{href, private_no_content};
+use crate::Services;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -68,8 +69,8 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-pub(super) async fn serve(
-    api: &Arc<Api>,
+pub(super) async fn serve<S: Services>(
+    api: &Arc<Api<S>>,
     request: axum::extract::Request,
     route: Route,
 ) -> Result<Response, axum::extract::Request> {
@@ -84,7 +85,7 @@ pub(super) async fn serve(
     Ok(finish(private, result))
 }
 
-async fn models(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn models<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     super::account::owner_session(api, parts).await?;
     Ok(ok(&[(); 0]))
 }
@@ -93,7 +94,7 @@ fn model(parts: &Parts) -> Option<String> {
     super::reading::param(parts, "model")
 }
 
-async fn grants(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn grants<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
     super::account::early(library(api).await)?;
     match model(parts) {
@@ -102,7 +103,7 @@ async fn grants(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     }
 }
 
-async fn change_grant(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn change_grant<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -140,7 +141,7 @@ fn job_id(id: &str) -> Result<(), Stop> {
     }
 }
 
-async fn edition_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<Response, Stop> {
+async fn edition_route<S: Services>(api: &Arc<Api<S>>, call: &mut Call, route: Route) -> Result<Response, Stop> {
     permitted(api, &call.parts, |p| p.intelligence).await?;
     let change = matches!(
         route,
@@ -198,7 +199,12 @@ async fn edition_route(api: &Arc<Api>, call: &mut Call, route: Route) -> Result<
     }
 }
 
-async fn jobs_route(api: &Arc<Api>, parts: &Parts, token: Option<String>, route: Route) -> Result<Response, Stop> {
+async fn jobs_route<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    token: Option<String>,
+    route: Route,
+) -> Result<Response, Stop> {
     match route {
         Route::LatestJob(edition) => {
             let wanted = href(parts)
@@ -230,8 +236,8 @@ async fn jobs_route(api: &Arc<Api>, parts: &Parts, token: Option<String>, route:
     }
 }
 
-async fn on_edition<T: Send + 'static>(
-    api: &Arc<Api>,
+async fn on_edition<S: Services, T: Send + 'static>(
+    api: &Arc<Api<S>>,
     token: Option<String>,
     edition: String,
     block: impl FnOnce(&rusqlite::Connection, &str, &str, i64) -> wordperch_store::Result<T> + Send + 'static,
@@ -255,7 +261,7 @@ fn markdown(note: &notes::Note) -> Response {
     reply
 }
 
-pub(super) fn spawn_sweep(api: &Arc<Api>) {
+pub(super) fn spawn_sweep<S: Services>(api: &Arc<Api<S>>) {
     let api = api.clone();
     tokio::spawn(async move {
         loop {

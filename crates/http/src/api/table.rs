@@ -1,0 +1,33 @@
+use axum::extract::Request;
+use axum::http::Method;
+
+use super::{Route, ai, ai_accounts, ask, detail, fallback, home, study_ops, voice};
+
+pub(super) fn admits(route: &Route, request: &Request) -> bool {
+    !matches!(route, Route::Voice(voice::Route::Live)) || fallback::upgrading(request.headers())
+}
+
+pub(super) fn pages(method: &Method, local: &str) -> Option<Route> {
+    home::route(method, local)
+        .map(Route::Home)
+        .or_else(|| detail::route(method, local).map(Route::BookPage))
+}
+
+pub(super) fn intelligence(method: &Method, local: &str) -> Option<Route> {
+    ai::route(method, local)
+        .map(Route::Ai)
+        .or_else(|| ai_accounts::route(method, local).map(Route::AiAccounts))
+        .or_else(|| voice::route(method, local).map(Route::Voice))
+        .or_else(|| ask::route(method, local).map(Route::Ask))
+        .or_else(|| study_ops::route(method, local).map(Route::StudyOps))
+}
+
+pub(super) fn segment(raw: &str) -> Option<String> {
+    if raw.is_empty() || raw.contains('/') {
+        return None;
+    }
+    percent_encoding::percent_decode_str(raw)
+        .decode_utf8()
+        .ok()
+        .map(std::borrow::Cow::into_owned)
+}

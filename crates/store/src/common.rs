@@ -66,3 +66,12 @@ pub fn column_bytes(value: rusqlite::types::ValueRef<'_>) -> Vec<u8> {
         | rusqlite::types::ValueRef::Real(_) => Vec::new(),
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sqlite;
+
+impl wordperch_core::db::Db for Sqlite {
+    type Conn = rusqlite::Connection;
+    type Store = crate::Store;
+    type Error = rusqlite::Error;
+}

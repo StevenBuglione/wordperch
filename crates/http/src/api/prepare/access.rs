@@ -5,6 +5,7 @@ use wordperch_library::loans::{self, Loan, Reason};
 use wordperch_library::{catalog::query, offline};
 use wordperch_store::{Error, now};
 
+use crate::Services;
 use crate::api::Api;
 use crate::api::account::Stop;
 use crate::api::book::{Order, Own, forget, own_copy, refused, remember};
@@ -39,8 +40,8 @@ impl Readable {
     }
 }
 
-pub(in crate::api) async fn action_failed(
-    api: &Arc<Api>,
+pub(in crate::api) async fn action_failed<S: Services>(
+    api: &Arc<Api<S>>,
     readable: &Readable,
     reader: &Reader,
     code: &'static str,
@@ -51,7 +52,11 @@ pub(in crate::api) async fn action_failed(
     library_failed(api, readable.account(reader), code).await
 }
 
-pub(in crate::api) async fn open(api: &Arc<Api>, reader: &Reader, book: &str) -> Result<Readable, Stop> {
+pub(in crate::api) async fn open<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+) -> Result<Readable, Stop> {
     let opened = async {
         let (p, b) = (reader.grant.id.clone(), book.to_owned());
         let loan = api
@@ -88,13 +93,13 @@ fn readable(own: Own, order: Order, mine: bool, loan: Option<(Loan, Reader)>) ->
     }
 }
 
-async fn with_loan(api: &Arc<Api>, reader: &Reader, loan: Loan) -> Result<Readable, Stop> {
+async fn with_loan<S: Services>(api: &Arc<Api<S>>, reader: &Reader, loan: Loan) -> Result<Readable, Stop> {
     let (own, order, lender) = lent_copy(api, reader, &loan).await?;
     Ok(readable(own, order, false, Some((loan, lender))))
 }
 
-pub(in crate::api) async fn lent_copy(
-    api: &Arc<Api>,
+pub(in crate::api) async fn lent_copy<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     loan: &Loan,
 ) -> Result<(Own, Order, Reader), Stop> {
@@ -130,7 +135,7 @@ pub(in crate::api) async fn lent_copy(
     }
 }
 
-pub(in crate::api) async fn lost(api: &Arc<Api>, loan: &Loan, stop: Stop) -> Stop {
+pub(in crate::api) async fn lost<S: Services>(api: &Arc<Api<S>>, loan: &Loan, stop: Stop) -> Stop {
     if matches!(stop, Stop::Fail(Error::Failure("book_not_found" | "download_denied")))
         && let Err(other) = end_loan(api, loan).await
     {
@@ -139,14 +144,20 @@ pub(in crate::api) async fn lost(api: &Arc<Api>, loan: &Loan, stop: Stop) -> Sto
     stop
 }
 
-async fn end_loan(api: &Arc<Api>, loan: &Loan) -> Result<(), Stop> {
+async fn end_loan<S: Services>(api: &Arc<Api<S>>, loan: &Loan) -> Result<(), Stop> {
     let loan = loan.clone();
     Ok(api
         .db(move |store| store.write(|tx| loans::end(tx, &loan, Reason::LenderLostAccess, now())))
         .await?)
 }
 
-async fn refused_access(api: &Arc<Api>, reader: &Reader, book: &str, loan: Option<&Loan>, stop: Stop) -> Stop {
+async fn refused_access<S: Services>(
+    api: &Arc<Api<S>>,
+    reader: &Reader,
+    book: &str,
+    loan: Option<&Loan>,
+    stop: Stop,
+) -> Stop {
     let stop = match loan {
         Some(loan) => lost(api, loan, stop).await,
         None => stop,
@@ -160,8 +171,8 @@ async fn refused_access(api: &Arc<Api>, reader: &Reader, book: &str, loan: Optio
     stop
 }
 
-pub(in crate::api) async fn close<T>(
-    api: &Arc<Api>,
+pub(in crate::api) async fn close<S: Services, T>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     book: &str,
     readable: &Readable,

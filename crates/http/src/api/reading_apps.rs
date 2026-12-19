@@ -11,6 +11,7 @@ use wordperch_store::Error;
 use super::Api;
 use super::account::{Call, Private, Stop, early, finish, id_in, no_content, ok, token, trusted, untrusted};
 use super::support::private_json;
+use crate::Services;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -28,7 +29,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let (private, result) = match route {
@@ -39,7 +40,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-async fn principal(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
+async fn principal<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<String, Stop> {
     let token = token(api, parts, false).await?;
     match super::catalog::reader(api, token, false).await {
         Ok(reader) => Ok(reader.grant.id),
@@ -48,7 +49,7 @@ async fn principal(api: &Arc<Api>, parts: &Parts) -> Result<String, Stop> {
     }
 }
 
-async fn list(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let principal = principal(api, parts).await?;
     let list = api
         .db(move |store| store.read(|db| reading_apps::list(db, &principal)))
@@ -62,7 +63,7 @@ struct Input {
     label: String,
 }
 
-async fn create(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn create<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -74,7 +75,7 @@ async fn create(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(private_json(StatusCode::CREATED, &created))
 }
 
-async fn revoke(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+async fn revoke<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }

@@ -17,6 +17,7 @@ use wordperch_store::Error;
 use super::Api;
 use super::account::{Call, Private, Stop, early, finish, id_in, library, no_content, ok, token, trusted, untrusted};
 use super::support::private;
+use crate::Services;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -92,7 +93,7 @@ fn with_id(method: &Method, local: &str) -> Option<Route> {
     segment(id).map(|id| Route::DeleteBookmark { display, id })
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let (private, result) = match route {
@@ -117,7 +118,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-async fn write_allowed(api: &Api, parts: &Parts) -> Result<(), Stop> {
+async fn write_allowed<S: Services>(api: &Api<S>, parts: &Parts) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -138,8 +139,8 @@ fn expected(parts: &Parts, name: &str) -> Option<Vec<u8>> {
     parts.headers.get(name).map(|v| v.as_bytes().to_vec())
 }
 
-async fn act<T: Send + 'static>(
-    api: &Arc<Api>,
+async fn act<S: Services, T: Send + 'static>(
+    api: &Arc<Api<S>>,
     token: Option<String>,
     display: bool,
     gate: Gate,
@@ -229,7 +230,7 @@ struct NoteChange {
     expected_revision: Option<i32>,
 }
 
-async fn change_note(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
+async fn change_note<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
     write_allowed(api, &call.parts).await?;
     path_id(&id, "note_not_found")?;
     let change: NoteChange = call.json(16_000, "invalid_note").await?;
@@ -245,7 +246,7 @@ async fn change_note(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Resp
     Ok(ok(&note))
 }
 
-async fn delete_note(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+async fn delete_note<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     write_allowed(api, parts).await?;
     id_in(&id, 36..=36, "note_not_found")?;
     let token = token(api, parts, false).await?;
@@ -260,7 +261,7 @@ async fn delete_note(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Respon
     Ok(no_content())
 }
 
-async fn revisions(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+async fn revisions<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     early(library(api).await)?;
     path_id(&id, "note_not_found")?;
     let token = token(api, parts, false).await?;
@@ -278,7 +279,7 @@ struct Restore {
     expected_revision: i32,
 }
 
-async fn restore_note(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
+async fn restore_note<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
     write_allowed(api, &call.parts).await?;
     path_id(&id, "note_not_found")?;
     let restore: Restore = call.json(1_000, "invalid_note").await?;
@@ -290,7 +291,7 @@ async fn restore_note(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Res
     Ok(ok(&note))
 }
 
-async fn leave_note(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+async fn leave_note<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     write_allowed(api, parts).await?;
     id_in(&id, 36..=36, "note_not_found")?;
     let token = token(api, parts, false).await?;
@@ -301,7 +302,7 @@ async fn leave_note(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Respons
     Ok(no_content())
 }
 
-async fn place_note(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
+async fn place_note<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
     write_allowed(api, &call.parts).await?;
     path_id(&id, "note_not_found")?;
     let place: notes::Place = call.json(2_000, "invalid_note").await?;
@@ -315,7 +316,7 @@ async fn place_note(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Respo
     Ok(ok(&note))
 }
 
-async fn accept(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn accept<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     write_allowed(api, &call.parts).await?;
     let request: suggestions::Accept = call.json(16_000, "invalid_note").await?;
     let token = token(api, &call.parts, false).await?;
@@ -326,7 +327,7 @@ async fn accept(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(ok(&accepted))
 }
 
-async fn skip(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+async fn skip<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     write_allowed(api, parts).await?;
     id_in(&id, 36..=36, "suggestion_not_found")?;
     let token = token(api, parts, false).await?;
@@ -337,7 +338,7 @@ async fn skip(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Sto
     Ok(no_content())
 }
 
-async fn discard_draft(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+async fn discard_draft<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     write_allowed(api, parts).await?;
     id_in(&id, 36..=36, "note_not_found")?;
     let token = token(api, parts, false).await?;
@@ -348,7 +349,7 @@ async fn discard_draft(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Resp
     Ok(no_content())
 }
 
-async fn notebook(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+async fn notebook<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     early(library(api).await)?;
     let query = Query::of(parts);
     let before = query.get("before");
@@ -384,7 +385,7 @@ async fn notebook(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Respon
     Ok(ok(&page))
 }
 
-async fn grade(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Response, Stop> {
+async fn grade<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool) -> Result<Response, Stop> {
     write_allowed(api, &call.parts).await?;
     let grade: notebook::Grade = call.json(512, "invalid_card_grade").await?;
     let header = if display {
@@ -404,7 +405,7 @@ async fn grade(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Respons
     Ok(ok(&review))
 }
 
-async fn highlights(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+async fn highlights<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     early(library(api).await)?;
     let query = Query::of(parts);
     let cursor = query.get("cursor").map(str::to_owned);
@@ -435,7 +436,7 @@ struct ExportLink {
     path: String,
 }
 
-async fn export_link(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn export_link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     write_allowed(api, &call.parts).await?;
     let request: ExportRequest = call.json(2_000, "invalid_export").await?;
     let checked = request.checked()?;
@@ -458,7 +459,7 @@ async fn export_link(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> 
     }))
 }
 
-async fn export(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn export<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     early(library(api).await)?;
     let query = Query::of(parts);
     let ticket = query.get("ticket").filter(|t| utf16::utf16_len(t) == 43);
@@ -499,7 +500,12 @@ async fn export(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     Ok(reply)
 }
 
-async fn delete_bookmark(api: &Arc<Api>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
+async fn delete_bookmark<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    id: String,
+) -> Result<Response, Stop> {
     write_allowed(api, parts).await?;
     let token = token(api, parts, display).await?;
     id_in(&id, 36..=36, "bookmark_not_found")?;
@@ -519,7 +525,7 @@ pub(super) struct Borrowed {
     pub(super) can_renew: bool,
 }
 
-async fn renew_loan(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+async fn renew_loan<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     write_allowed(api, parts).await?;
     path_id(&id, "loan_not_found")?;
     let token = token(api, parts, false).await?;
@@ -539,7 +545,7 @@ async fn renew_loan(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Respons
     Ok(ok(&loan))
 }
 
-async fn end_loan(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+async fn end_loan<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     write_allowed(api, parts).await?;
     id_in(&id, 36..=36, "loan_not_found")?;
     let token = token(api, parts, false).await?;

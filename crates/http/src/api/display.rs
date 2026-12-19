@@ -10,6 +10,7 @@ use wordperch_store::Error;
 
 use super::Api;
 use super::support::{Cookie, body, cookie, error, failure, private, private_json, text};
+use crate::Services;
 
 const DISPLAY_COOKIE: &str = "wordperch-display";
 const READER_COOKIE: &str = "wordperch-reader";
@@ -22,7 +23,7 @@ fn origin(request: &Request) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn untrusted(api: &Api, request: &Request) -> Option<Response> {
+fn untrusted<S: Services>(api: &Api<S>, request: &Request) -> Option<Response> {
     (!api.trusted(origin(request).as_deref())).then(|| error(StatusCode::FORBIDDEN, "untrusted_origin"))
 }
 
@@ -77,7 +78,7 @@ fn pairing_code(code: &str) -> Result<(), Error> {
     }
 }
 
-async fn require_library(api: &Api) -> Result<(), Response> {
+async fn require_library<S: Services>(api: &Api<S>) -> Result<(), Response> {
     if api.serves_library().await {
         Ok(())
     } else {
@@ -85,8 +86,8 @@ async fn require_library(api: &Api) -> Result<(), Response> {
     }
 }
 
-async fn manage<T: Send + 'static>(
-    api: &Arc<Api>,
+async fn manage<S: Services, T: Send + 'static>(
+    api: &Arc<Api<S>>,
     token: Option<String>,
     action: impl FnOnce(&rusqlite::Transaction<'_>, &str, i64) -> wordperch_store::Result<T> + Send + 'static,
 ) -> wordperch_store::Result<T> {
@@ -114,7 +115,7 @@ fn reply(result: wordperch_store::Result<Response>) -> Response {
     result.unwrap_or_else(|e| failure(&e))
 }
 
-pub(super) async fn create(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn create<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     if let Some(refused) = untrusted(api, &request) {
         return refused;
     }
@@ -138,7 +139,7 @@ pub(super) async fn create(api: &Arc<Api>, request: Request) -> Response {
     reply(code.map(|code| private_json(StatusCode::CREATED, &code)))
 }
 
-pub(super) async fn review(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn review<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     if let Some(refused) = untrusted(api, &request) {
         return refused;
     }
@@ -157,7 +158,7 @@ pub(super) async fn review(api: &Arc<Api>, request: Request) -> Response {
     reply(found.map(|candidate| private_json(StatusCode::OK, &candidate)))
 }
 
-pub(super) async fn approve(api: &Arc<Api>, request: Request, id: String) -> Response {
+pub(super) async fn approve<S: Services>(api: &Arc<Api<S>>, request: Request, id: String) -> Response {
     if let Some(refused) = untrusted(api, &request) {
         return refused;
     }
@@ -184,7 +185,7 @@ pub(super) async fn approve(api: &Arc<Api>, request: Request, id: String) -> Res
     reply(done.map(|()| no_content()))
 }
 
-pub(super) async fn cancel(api: &Arc<Api>, request: Request, id: String) -> Response {
+pub(super) async fn cancel<S: Services>(api: &Arc<Api<S>>, request: Request, id: String) -> Response {
     if let Some(refused) = untrusted(api, &request) {
         return refused;
     }
@@ -201,7 +202,7 @@ pub(super) async fn cancel(api: &Arc<Api>, request: Request, id: String) -> Resp
     reply(done.map(|()| no_content()))
 }
 
-pub(super) async fn exchange(api: &Arc<Api>, request: Request, id: String) -> Response {
+pub(super) async fn exchange<S: Services>(api: &Arc<Api<S>>, request: Request, id: String) -> Response {
     if let Some(refused) = untrusted(api, &request) {
         return refused;
     }
@@ -232,7 +233,7 @@ pub(super) async fn exchange(api: &Arc<Api>, request: Request, id: String) -> Re
     }))
 }
 
-pub(super) async fn current(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn current<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     let Some(token) = cookie(request.headers(), DISPLAY_COOKIE)
         .filter(|t| token_shaped(t))
         .map(str::to_owned)
@@ -245,7 +246,7 @@ pub(super) async fn current(api: &Arc<Api>, request: Request) -> Response {
     reply(found.map(|device| private_json(StatusCode::OK, &device)))
 }
 
-pub(super) async fn disconnect(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn disconnect<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     if let Some(refused) = untrusted(api, &request) {
         return refused;
     }
@@ -275,7 +276,7 @@ pub(super) async fn disconnect(api: &Arc<Api>, request: Request) -> Response {
     reply
 }
 
-pub(super) async fn list(api: &Arc<Api>, request: Request) -> Response {
+pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, request: Request) -> Response {
     let token = cookie(request.headers(), READER_COOKIE).map(str::to_owned);
     if let Err(refused) = require_library(api).await {
         return refused;
@@ -284,7 +285,7 @@ pub(super) async fn list(api: &Arc<Api>, request: Request) -> Response {
     reply(devices.map(|devices| private_json(StatusCode::OK, &devices)))
 }
 
-pub(super) async fn revoke(api: &Arc<Api>, request: Request, id: String) -> Response {
+pub(super) async fn revoke<S: Services>(api: &Arc<Api<S>>, request: Request, id: String) -> Response {
     if let Some(refused) = untrusted(api, &request) {
         return refused;
     }

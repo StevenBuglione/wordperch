@@ -13,6 +13,7 @@ use wordperch_store::Error;
 use super::Api;
 use super::account::{Call, Private, Stop, act, library, ok, token, trusted, untrusted};
 use super::support::{private, query};
+use crate::Services;
 
 const LIFETIME: i64 = 300;
 
@@ -38,11 +39,11 @@ impl Tickets {
     }
 }
 
-pub(super) async fn link(api: &Arc<Api>, call: &mut Call) -> (Private, Result<Response, Stop>) {
+pub(super) async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> (Private, Result<Response, Stop>) {
     (Private::After, make_link(api, call).await)
 }
 
-async fn make_link(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn make_link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -67,11 +68,11 @@ async fn make_link(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(ok(&json!({"path": format!("api/v2/me/export?ticket={ticket}")})))
 }
 
-pub(super) async fn download(api: &Arc<Api>, call: &mut Call) -> (Private, Result<Response, Stop>) {
+pub(super) async fn download<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> (Private, Result<Response, Stop>) {
     (Private::After, export_file(api, call).await)
 }
 
-async fn export_file(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn export_file<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     let ticket = query(&call.parts.uri, "ticket").filter(|t| utf16::utf16_len(t) == 43);
     let file = if let Some(ticket) = ticket {
         by_ticket(api, &ticket).await?
@@ -97,7 +98,7 @@ async fn export_file(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> 
     Ok(reply.into_response())
 }
 
-async fn by_ticket(api: &Arc<Api>, ticket: &str) -> Result<export::File, Stop> {
+async fn by_ticket<S: Services>(api: &Arc<Api<S>>, ticket: &str) -> Result<export::File, Stop> {
     library(api).await?;
     let (reader, expires, options) = api
         .exports

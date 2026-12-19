@@ -10,16 +10,17 @@ use wordperch_store::{Error, now};
 
 use super::super::Api;
 use super::super::account::{Call, Stop, library, ok, owner, trusted, untrusted};
+use crate::Services;
 
-async fn source_owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
+async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
     owner(api, parts).await
 }
 
-async fn answer<T: Send + 'static>(
-    api: &Arc<Api>,
+async fn answer<S: Services, T: Send + 'static>(
+    api: &Arc<Api<S>>,
     change: impl FnOnce(&rusqlite::Connection, &str, Date, i64) -> wordperch_store::Result<T> + Send + 'static,
 ) -> Result<Response, Stop> {
     let home = api
@@ -36,13 +37,13 @@ async fn answer<T: Send + 'static>(
     Ok(ok(&home))
 }
 
-pub(super) async fn view(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+pub(super) async fn view<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
     library(api).await?;
     answer(api, |_, _, _, _| Ok(())).await
 }
 
-pub(super) async fn change(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     library(api).await?;
     let change: Change = call.json(2048, "invalid_home_change").await?;
@@ -52,7 +53,7 @@ pub(super) async fn change(api: &Arc<Api>, call: &mut Call) -> Result<Response, 
     .await
 }
 
-pub(super) async fn add_date(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+pub(super) async fn add_date<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     library(api).await?;
     let input: DateInput = call.json(2048, "invalid_home_date").await?;
@@ -65,7 +66,7 @@ pub(super) async fn add_date(api: &Arc<Api>, call: &mut Call) -> Result<Response
     .await
 }
 
-pub(super) async fn remove_date(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+pub(super) async fn remove_date<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     source_owner(api, parts).await?;
     library(api).await?;
     let shaped = id.len() == 13

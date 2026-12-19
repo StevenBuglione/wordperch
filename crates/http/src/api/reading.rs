@@ -15,6 +15,7 @@ use super::account::{Call, Private, Stop, early, finish, library, ok, token, tru
 use super::book::{checked_edition, in_edition};
 use super::catalog::{Reader, reader};
 use super::support::{error, private, private_json};
+use crate::Services;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -86,7 +87,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let route = match route {
         Route::Stored(route) => return super::edition::serve(api, request, route).await,
         Route::Tv(route) => return super::tv::serve(api, request, route).await,
@@ -158,13 +159,18 @@ pub(super) fn private_no_content() -> Response {
     reply
 }
 
-pub(super) async fn signed_in(api: &Arc<Api>, parts: &Parts, display: bool, early_token: bool) -> Result<Reader, Stop> {
+pub(super) async fn signed_in<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    early_token: bool,
+) -> Result<Reader, Stop> {
     let token = token(api, parts, display).await;
     let token = if early_token { early(token)? } else { token? };
     reader(api, token, display).await
 }
 
-async fn progress(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
+async fn progress<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false, false).await?;
     let opened = checked_edition(api, &reader, &edition, true).await?;
     let connection = reader.connection.clone();
@@ -183,7 +189,7 @@ async fn progress(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Resp
     })
 }
 
-async fn tv_progress(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
+async fn tv_progress<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, true, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
     let place = in_edition(api, &reader, move |db, user, _| {
@@ -206,7 +212,7 @@ fn header_text(parts: &Parts, name: &str) -> Option<String> {
     super::support::header(&parts.headers, name)
 }
 
-async fn save_progress(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Response, Stop> {
+async fn save_progress<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -291,7 +297,7 @@ struct TvSaved {
     checkpoint: Checkpoint,
 }
 
-async fn save_tv_progress(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Response, Stop> {
+async fn save_tv_progress<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -349,7 +355,12 @@ struct RecoveryPreview {
     offset: i32,
 }
 
-async fn recovery(api: &Arc<Api>, call: &mut Call, step: Step, edition: String) -> Result<Response, Stop> {
+async fn recovery<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    step: Step,
+    edition: String,
+) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -418,7 +429,12 @@ fn completed(chapters: Vec<wordperch_core::reading::chapters::CompletedChapter>)
     })
 }
 
-async fn chapters(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) -> Result<Response, Stop> {
+async fn chapters<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    edition: String,
+) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
     let done = in_edition(api, &reader, move |db, user, _| {
@@ -435,7 +451,12 @@ struct CompleteBody {
     mode: String,
 }
 
-async fn complete(api: &Arc<Api>, call: &mut Call, display: bool, edition: String) -> Result<Response, Stop> {
+async fn complete<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    display: bool,
+    edition: String,
+) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -458,7 +479,12 @@ struct Reach {
     done: bool,
 }
 
-async fn reach(api: &Arc<Api>, parts: &Parts, display: bool, edition: String) -> Result<Response, Stop> {
+async fn reach<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    edition: String,
+) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, display, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
     let view = in_edition(api, &reader, move |db, user, _| evidence::reach(db, user, &edition)).await?;
@@ -489,7 +515,7 @@ struct Range {
     end: i32,
 }
 
-async fn ranges(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
+async fn ranges<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     early(library(api).await)?;
     let href = href(parts)
         .filter(|h| (1..=1024).contains(&utf16::utf16_len(h)))

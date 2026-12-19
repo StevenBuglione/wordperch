@@ -8,12 +8,13 @@ use wordperch_plugins::bindings::wordperch::plugin::types::{Access, Method as Pl
 use wordperch_plugins::{CALL_TIMEOUT, CallError};
 
 use super::{Plugins, Who, caller, source_text, trusted_mutation};
+use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Stop};
 use crate::api::support::{error, private, private_json};
 
-pub(in crate::api) async fn serve(
-    api: &Arc<Api>,
+pub(in crate::api) async fn serve<S: Services>(
+    api: &Arc<Api<S>>,
     plugins: &Plugins,
     call: &mut Call,
     id: String,

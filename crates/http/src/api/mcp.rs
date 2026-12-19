@@ -14,6 +14,7 @@ use wordperch_store::now;
 use super::Api;
 use super::account::{Private, Stop, finish};
 use super::support::private;
+use crate::Services;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -34,7 +35,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
 
 const MCP_PROTOCOL_VERSION: HeaderName = HeaderName::from_static("mcp-protocol-version");
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     if matches!(route, Route::NotAllowed) {
         let mut reply = respond(405, Some(rpc::POST_ONLY.to_owned()));
         reply
@@ -78,8 +79,8 @@ impl Headers {
     }
 }
 
-async fn answer(
-    api: &Arc<Api>,
+async fn answer<S: Services>(
+    api: &Arc<Api<S>>,
     served: bool,
     headers: &Headers,
     too_large: bool,
@@ -113,7 +114,7 @@ async fn answer(
     Ok(respond(status, body))
 }
 
-async fn agent_access(api: &Arc<Api>, token: &str) -> Result<Option<AgentAccess>, Stop> {
+async fn agent_access<S: Services>(api: &Arc<Api<S>>, token: &str) -> Result<Option<AgentAccess>, Stop> {
     let token = token.to_owned();
     Ok(api
         .db(move |store| {

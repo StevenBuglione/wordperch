@@ -24,6 +24,7 @@ use super::book::with_book;
 use super::catalog::{Reader, reader};
 use super::edition::permitted;
 use super::support::{json, private};
+use crate::Services;
 
 #[derive(Debug, Default)]
 pub(super) struct State {
@@ -107,7 +108,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let json_refused = super::ai::ndjson_only(&call.parts);
@@ -140,8 +141,8 @@ fn full(value: &impl Wire) -> Response {
     reply
 }
 
-async fn private_request<T: serde::de::DeserializeOwned>(
-    api: &Arc<Api>,
+async fn private_request<S: Services, T: serde::de::DeserializeOwned>(
+    api: &Arc<Api<S>>,
     call: &mut Call,
     maximum: usize,
 ) -> Result<T, Stop> {
@@ -149,7 +150,7 @@ async fn private_request<T: serde::de::DeserializeOwned>(
     call.json(maximum, "invalid_question").await.map_err(super::ai::again)
 }
 
-async fn signed_in(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Reader, Stop> {
+async fn signed_in<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Reader, Stop> {
     let token = token(api, parts, display).await?;
     reader(api, token, display).await
 }
@@ -159,7 +160,12 @@ fn session(operations: &Operations, reader: &Reader) -> Result<String, Stop> {
     Ok(operations.session(&reader.grant.id, reader.grant.display, &digest))
 }
 
-async fn prepare(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
+async fn prepare<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    book: String,
+    display: bool,
+) -> Result<Response, Stop> {
     let input: StudyRequest = private_request(api, call, 4096).await?;
     let invalid = !input.operation_id.as_deref().is_some_and(is_uuid)
         || !["quiz", "explain", "recap"].contains(&input.mode.as_str())
@@ -187,7 +193,13 @@ async fn prepare(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -
     Ok(full(&prepared))
 }
 
-async fn status(api: &Arc<Api>, parts: &Parts, id: String, display: bool, cancel: bool) -> Result<Response, Stop> {
+async fn status<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    id: String,
+    display: bool,
+    cancel: bool,
+) -> Result<Response, Stop> {
     if cancel && !trusted(api, parts) {
         return Err(super::ai::again(untrusted()));
     }
@@ -199,8 +211,8 @@ async fn status(api: &Arc<Api>, parts: &Parts, id: String, display: bool, cancel
     Ok(full(&ticket.ok_or_else(stale)?.status(cancel)))
 }
 
-async fn ticket(
-    api: &Arc<Api>,
+async fn ticket<S: Services>(
+    api: &Arc<Api<S>>,
     parts: &Parts,
     book: &str,
     run: &Run,
@@ -224,7 +236,7 @@ async fn ticket(
     Ok((reader, ticket))
 }
 
-async fn save(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
+async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
     let selection: Save = private_request(api, call, 512).await?;
     if !is_uuid(&selection.operation_id) {
         return Err(stale());
@@ -276,7 +288,12 @@ async fn save(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> R
     Ok(reply)
 }
 
-async fn restore(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
+async fn restore<S: Services>(
+    api: &Arc<Api<S>>,
+    call: &mut Call,
+    book: String,
+    display: bool,
+) -> Result<Response, Stop> {
     let input: Run = private_request(api, call, 512).await?;
     let (reader, ticket) = ticket(api, &call.parts, &book, &input, display).await?;
     let page = ticket.completed(now())?;
@@ -301,7 +318,7 @@ async fn restore(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -
     Ok(full(&page))
 }
 
-async fn run(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
+async fn run<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
     let input: Run = private_request(api, call, 512).await?;
     let (reader, ticket) = ticket(api, &call.parts, &book, &input, display).await?;
     ticket.confirm(input.confirmation.as_deref(), now())?;
@@ -323,7 +340,7 @@ async fn run(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Re
     Ok(reply)
 }
 
-async fn study(api: &Arc<Api>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
+async fn study<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, display: bool) -> Result<Response, Stop> {
     permitted(api, &call.parts, |p| p.intelligence).await?;
     if !trusted(api, &call.parts) {
         return Err(untrusted());

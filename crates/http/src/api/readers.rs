@@ -21,6 +21,7 @@ use super::Api;
 use super::account::{Call, Private, Stop, finish, ok, owner, owner_session, untrusted};
 use super::script_keys;
 use super::support::{error, failure_after_private};
+use crate::Services;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -51,7 +52,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     })
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let result = match route {
@@ -81,7 +82,7 @@ struct Overview {
     health: Health,
 }
 
-async fn overview(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn overview<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
     let served = api.serves_library().await;
     let counts = api
@@ -127,7 +128,7 @@ async fn overview(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     }))
 }
 
-async fn readers(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn readers<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
     let readers = api.db(|store| store.read(|db| owner_readers::list(db, now()))).await?;
     Ok(ok(&readers))
@@ -141,7 +142,7 @@ fn reader_id(id: &str) -> Result<(), Stop> {
     }
 }
 
-async fn source_owner(api: &Arc<Api>, parts: &Parts, id: &str) -> Result<(), Stop> {
+async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: &str) -> Result<(), Stop> {
     if !script_keys::owner_key(parts) {
         let origin = parts.headers.get(header::ORIGIN).and_then(|v| v.to_str().ok());
         if !api.trusted(origin) {
@@ -158,7 +159,7 @@ fn known(db: &rusqlite::Connection, id: &str) -> wordperch_store::Result<()> {
         .ok_or(Error::Failure("provider_reader_not_found"))
 }
 
-async fn permissions(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+async fn permissions<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     owner(api, parts).await?;
     reader_id(&id)?;
     page(api, id).await
@@ -221,7 +222,7 @@ impl PermissionsInput {
     }
 }
 
-async fn change_permissions(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
+async fn change_permissions<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
     source_owner(api, &call.parts, &id).await?;
     let input: PermissionsInput = call.json(16_384, "invalid_permissions").await?;
     if !input.valid() {
@@ -242,7 +243,7 @@ async fn change_permissions(api: &Arc<Api>, call: &mut Call, id: String) -> Resu
     page(api, id).await
 }
 
-async fn group_permissions(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+async fn group_permissions<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     source_owner(api, parts, &id).await?;
     let reader = id.clone();
     api.db(move |store| {
@@ -270,7 +271,7 @@ struct EmailInput {
     email: Option<String>,
 }
 
-async fn sign_in_email(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
+async fn sign_in_email<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
     source_owner(api, &call.parts, &id).await?;
     let input: EmailInput = call.json(1_024, "invalid_email").await?;
     let email = match input.email.filter(|e| !utf16::is_blank(e)) {
@@ -295,7 +296,7 @@ async fn sign_in_email(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Re
     page(api, id).await
 }
 
-async fn unlink(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+async fn unlink<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     source_owner(api, parts, &id).await?;
     let reader = id.clone();
     api.db(move |store| {
@@ -339,7 +340,7 @@ struct Facts {
     usage: wordperch_intelligence::usage::Summary,
 }
 
-async fn page(api: &Arc<Api>, id: String) -> Result<Response, Stop> {
+async fn page<S: Services>(api: &Arc<Api<S>>, id: String) -> Result<Response, Stop> {
     let reader = id.clone();
     let read = api
         .db(move |store| {
@@ -379,7 +380,7 @@ async fn page(api: &Arc<Api>, id: String) -> Result<Response, Stop> {
     }))
 }
 
-async fn kavita_libraries(api: &Arc<Api>, id: &str) -> Result<Option<Vec<Library>>, Stop> {
+async fn kavita_libraries<S: Services>(api: &Arc<Api<S>>, id: &str) -> Result<Option<Vec<Library>>, Stop> {
     if !api.serves_library().await {
         return Ok(None);
     }

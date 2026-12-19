@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use rusqlite::{OptionalExtension as _, Transaction};
 use wordperch_accounts::upstream::{self, KeyFailure, Linked};
-use wordperch_jobs::{Run, Share};
+use wordperch_jobs_api::{Queue as _, Run, Share};
 use wordperch_kavita::{Failure, Kavita};
 use wordperch_library::catalog::sync;
 use wordperch_library_provider_api::SeriesListing;
@@ -12,6 +12,7 @@ use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
 
 use super::Api;
+use crate::Services;
 
 const KIND: &str = "catalog_sync";
 const LANES: usize = 8;
@@ -51,7 +52,7 @@ impl From<Failure> for SyncStop {
     }
 }
 
-pub(super) fn spawn(api: &Arc<Api>) {
+pub(super) fn spawn<S: Services>(api: &Arc<Api<S>>) {
     let api = api.clone();
     tokio::spawn(async move {
         let running = Arc::new(Mutex::new(HashSet::<String>::new()));
@@ -68,7 +69,7 @@ pub(super) fn spawn(api: &Arc<Api>) {
     });
 }
 
-async fn round(api: &Arc<Api>, running: &Arc<Mutex<HashSet<String>>>) -> wordperch_store::Result<()> {
+async fn round<S: Services>(api: &Arc<Api<S>>, running: &Arc<Mutex<HashSet<String>>>) -> wordperch_store::Result<()> {
     let Some(connection) = api
         .db(|store| store.read(wordperch_accounts::reader::active_connection))
         .await?
@@ -80,14 +81,14 @@ async fn round(api: &Arc<Api>, running: &Arc<Mutex<HashSet<String>>>) -> wordper
         if lock(running).len() >= LANES {
             return Ok(());
         }
-        let waiting = api.db(move |store| store.read(|db| Ok(wordperch_jobs::waiting(db, share)?)));
+        let waiting = api.db(move |store| store.read(|db| Ok(S::Jobs::waiting(db, share)?)));
         if !waiting.await? {
             return Ok(());
         }
         let token = wordperch_crypto::tokens::secret_token().map_err(|e| Error::Random(e.to_string()))?;
         let token = token[..32].to_owned();
         let claimed = api
-            .db(move |store| store.write(|tx| Ok(wordperch_jobs::claim(tx, share, &token, now())?)))
+            .db(move |store| store.write(|tx| Ok(S::Jobs::claim(tx, share, &token, now())?)))
             .await?;
         let Some(run) = claimed else { return Ok(()) };
         lock(running).insert(run.id.clone());
@@ -103,7 +104,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-async fn launch(api: &Arc<Api>, connection: &str, run: &Run) {
+async fn launch<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) {
     let ended = match run_job(api, connection, run).await {
         Ok(()) => Some(("done", None)),
         Err(Stop::Failed(reason)) => Some(("failed", Some(reason))),
@@ -115,8 +116,8 @@ async fn launch(api: &Arc<Api>, connection: &str, run: &Run) {
         .db(move |store| {
             store.write(|tx| {
                 match &ended {
-                    Some((state, failure)) => wordperch_jobs::finish(tx, &run, state, failure.as_deref(), now())?,
-                    None => wordperch_jobs::release(tx, &run)?,
+                    Some((state, failure)) => S::Jobs::finish(tx, &run, state, failure.as_deref(), now())?,
+                    None => S::Jobs::release(tx, &run)?,
                 }
                 Ok(())
             })
@@ -127,7 +128,7 @@ async fn launch(api: &Arc<Api>, connection: &str, run: &Run) {
     }
 }
 
-async fn run_job(api: &Arc<Api>, connection: &str, run: &Run) -> Result<(), Stop> {
+async fn run_job<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) -> Result<(), Stop> {
     let subject_connection = run.subject.rsplit_once('/').map(|(c, _)| c);
     if subject_connection != Some(connection) {
         return Err(Stop::Failed("library_changed".into()));
@@ -142,7 +143,7 @@ async fn run_job(api: &Arc<Api>, connection: &str, run: &Run) -> Result<(), Stop
         Err(SyncStop::Superseded) => {
             let (c, p, subject) = (connection.to_owned(), principal.clone(), run.subject.clone());
             let _ = write(api, move |tx| {
-                let open = wordperch_jobs::open_state(tx, KIND, &subject)?;
+                let open = S::Jobs::open_state(tx, KIND, &subject)?;
                 Ok(sync::stopped(
                     tx,
                     &p,
@@ -170,7 +171,7 @@ async fn run_job(api: &Arc<Api>, connection: &str, run: &Run) -> Result<(), Stop
 
 type Inputs = (Kavita, Zeroizing<String>, Vec<String>, bool);
 
-async fn resolve(api: &Arc<Api>, connection: &str, principal: &str) -> Result<Inputs, Stop> {
+async fn resolve<S: Services>(api: &Arc<Api<S>>, connection: &str, principal: &str) -> Result<Inputs, Stop> {
     match with_upstream(api, connection, principal).await {
         Ok(Some(inputs)) => Ok(inputs),
         Ok(None) | Err(Reach::Reader) => Err(Stop::Failed("reader_signed_out".into())),
@@ -202,7 +203,11 @@ impl From<Error> for Reach {
     }
 }
 
-pub(super) async fn with_upstream(api: &Arc<Api>, connection: &str, principal: &str) -> Result<Option<Inputs>, Reach> {
+pub(super) async fn with_upstream<S: Services>(
+    api: &Arc<Api<S>>,
+    connection: &str,
+    principal: &str,
+) -> Result<Option<Inputs>, Reach> {
     let aead = api.aead().ok_or(Reach::Reader)?;
     let (c, p) = (connection.to_owned(), principal.to_owned());
     let (linked, base) = api
@@ -238,8 +243,8 @@ pub(super) async fn with_upstream(api: &Arc<Api>, connection: &str, principal: &
     }
 }
 
-async fn reach(
-    api: &Arc<Api>,
+async fn reach<S: Services>(
+    api: &Arc<Api<S>>,
     kavita: &Kavita,
     connection: &str,
     linked: &Linked,
@@ -271,15 +276,15 @@ async fn reach(
     Ok((!allowed.is_empty()).then_some((allowed, restricted)))
 }
 
-async fn write<T: Send + 'static>(
-    api: &Arc<Api>,
+async fn write<S: Services, T: Send + 'static>(
+    api: &Arc<Api<S>>,
     work: impl FnOnce(&Transaction<'_>) -> wordperch_store::Result<T> + Send + 'static,
 ) -> wordperch_store::Result<T> {
     api.db(move |store| store.write(work)).await
 }
 
-async fn catalog_write<T: Send + 'static>(
-    api: &Arc<Api>,
+async fn catalog_write<S: Services, T: Send + 'static>(
+    api: &Arc<Api<S>>,
     work: impl FnOnce(&Transaction<'_>) -> wordperch_store::Result<T> + Send + 'static,
 ) -> Result<T, SyncStop> {
     let result = write(api, work).await?;
@@ -287,10 +292,10 @@ async fn catalog_write<T: Send + 'static>(
     Ok(result)
 }
 
-async fn progress(api: &Arc<Api>, run: &Run, done: usize, total: usize) -> Result<(), SyncStop> {
+async fn progress<S: Services>(api: &Arc<Api<S>>, run: &Run, done: usize, total: usize) -> Result<(), SyncStop> {
     let run = run.clone();
     let current = write(api, move |tx| {
-        Ok(wordperch_jobs::report(tx, &run, count(done), Some(count(total)), None)?)
+        Ok(S::Jobs::report(tx, &run, count(done), Some(count(total)), None)?)
     })
     .await?;
     if current { Ok(()) } else { Err(SyncStop::Superseded) }
@@ -307,8 +312,8 @@ fn millis() -> i64 {
 }
 
 #[expect(clippy::too_many_arguments, reason = "the sync's inputs, as the job resolved them")]
-async fn sync_now(
-    api: &Arc<Api>,
+async fn sync_now<S: Services>(
+    api: &Arc<Api<S>>,
     kavita: &Kavita,
     connection: &str,
     principal: &str,
@@ -352,7 +357,7 @@ async fn sync_now(
     catalog_write(api, move |tx| {
         let now = now();
         sync::finish(tx, &p, &c, generation, restricted, &l, now)?;
-        wordperch_jobs::finish(tx, &r, "done", None, now)?;
+        S::Jobs::finish(tx, &r, "done", None, now)?;
         Ok(())
     })
     .await?;
@@ -361,8 +366,8 @@ async fn sync_now(
 }
 
 #[expect(clippy::too_many_arguments, reason = "the sync's state, passed along")]
-async fn read_again(
-    api: &Arc<Api>,
+async fn read_again<S: Services>(
+    api: &Arc<Api<S>>,
     kavita: &Kavita,
     connection: &str,
     principal: &str,

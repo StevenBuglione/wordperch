@@ -7,6 +7,7 @@ use wordperch_accounts::{kavita, reader as accounts, upstream, vault};
 use wordperch_core::utf16;
 use wordperch_store::{Error, now};
 
+use crate::Services;
 use crate::api::Api;
 use crate::api::account::{Call, Private, Stop, early, id_in, no_content, ok, token, trusted, untrusted};
 use crate::api::support::library_failure;
@@ -38,7 +39,7 @@ struct Input {
     label: Option<String>,
 }
 
-async fn principal(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<String, Stop> {
+async fn principal<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<String, Stop> {
     let token = token(api, parts, display).await?;
     let grant = api
         .db(move |store| accounts::signed_in(store, token.as_deref(), display, now()))
@@ -46,7 +47,7 @@ async fn principal(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Strin
     Ok(grant.id)
 }
 
-pub(super) async fn list(api: &Arc<Api>, parts: &Parts, display: bool) -> Answer {
+pub(super) async fn list<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Answer {
     let answer = async {
         let principal = principal(api, parts, display).await?;
         let credentials = api
@@ -67,7 +68,7 @@ pub(super) async fn list(api: &Arc<Api>, parts: &Parts, display: bool) -> Answer
     (Private::After, answer.await)
 }
 
-pub(super) async fn link(api: &Arc<Api>, call: &mut Call, kind: &str, provider: &str) -> Answer {
+pub(super) async fn link<S: Services>(api: &Arc<Api<S>>, call: &mut Call, kind: &str, provider: &str) -> Answer {
     let answer = async {
         if !trusted(api, &call.parts) {
             return Err(untrusted());
@@ -112,7 +113,11 @@ fn status_of(
         .ok_or(Error::Internal(wordperch_core::thrown::NO_MATCH))
 }
 
-async fn relink_kavita(api: &Arc<Api>, parts: &Parts, key: zeroize::Zeroizing<String>) -> Result<vault::Status, Stop> {
+async fn relink_kavita<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    key: zeroize::Zeroizing<String>,
+) -> Result<vault::Status, Stop> {
     let token = token(api, parts, false).await?;
     let (grant, linked, connection, base) = api
         .db(move |store| {
@@ -157,7 +162,7 @@ async fn relink_kavita(api: &Arc<Api>, parts: &Parts, key: zeroize::Zeroizing<St
         .await?)
 }
 
-pub(super) async fn unlink(api: &Arc<Api>, parts: &Parts, handle: String) -> Answer {
+pub(super) async fn unlink<S: Services>(api: &Arc<Api<S>>, parts: &Parts, handle: String) -> Answer {
     let answer = async {
         if !trusted(api, parts) {
             return Err(untrusted());

@@ -8,6 +8,7 @@ use super::super::Api;
 use super::super::account::Stop;
 use super::super::browse::live_writers;
 use super::super::catalog::{Reader, Upstream, library_failed};
+use crate::Services;
 
 const LISTED: usize = 48;
 
@@ -19,8 +20,8 @@ fn series(row: SeriesRef) -> Series {
     }
 }
 
-pub(super) async fn rows(
-    api: &Arc<Api>,
+pub(super) async fn rows<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     upstream: &Upstream,
     query: &str,
@@ -43,8 +44,8 @@ pub(super) async fn rows(
     Ok((rows, writers))
 }
 
-async fn newest(
-    api: &Arc<Api>,
+async fn newest<S: Services>(
+    api: &Arc<Api<S>>,
     reader: &Reader,
     upstream: &Upstream,
     theirs: &impl Fn(&Series) -> bool,

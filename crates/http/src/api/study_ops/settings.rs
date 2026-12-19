@@ -10,6 +10,7 @@ use wordperch_intelligence::study::settings::{self as intelligence, Change};
 use wordperch_store::Error;
 
 use super::{Api, Call, Private, Stop, act, early, json, private, reader, token, trusted, untrusted};
+use crate::Services;
 use crate::api::book::with_book;
 use crate::api::edition::permitted;
 use crate::api::reading::param;
@@ -24,7 +25,7 @@ fn answer(state: &Value) -> Response {
     reply
 }
 
-async fn options(api: &Arc<Api>, reader: &str) -> Result<Vec<ModelOption>, Stop> {
+async fn options<S: Services>(api: &Arc<Api<S>>, reader: &str) -> Result<Vec<ModelOption>, Stop> {
     let routes = crate::api::running::routes_for(api, reader).await?;
     let states = futures_util::future::join_all(routes.iter().map(|route| async move {
         match route.connections().status(reader).await {
@@ -37,8 +38,8 @@ async fn options(api: &Arc<Api>, reader: &str) -> Result<Vec<ModelOption>, Stop>
     Ok(routes.iter().zip(states).map(|(r, state)| r.option(state)).collect())
 }
 
-async fn intelligence_state(
-    api: &Arc<Api>,
+async fn intelligence_state<S: Services>(
+    api: &Arc<Api<S>>,
     parts: &Parts,
     display: bool,
     book: Option<String>,
@@ -67,7 +68,11 @@ async fn intelligence_state(
     Ok(answer(&state))
 }
 
-pub(super) async fn show(api: &Arc<Api>, parts: &Parts, display: bool) -> (Private, Result<Response, Stop>) {
+pub(super) async fn show<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+) -> (Private, Result<Response, Stop>) {
     let shown = async {
         early(token(api, parts, false).await)?;
         let book = param(parts, "book");
@@ -76,7 +81,7 @@ pub(super) async fn show(api: &Arc<Api>, parts: &Parts, display: bool) -> (Priva
     (Private::Before, shown.await)
 }
 
-pub(super) async fn change(api: &Arc<Api>, call: &mut Call) -> (Private, Result<Response, Stop>) {
+pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> (Private, Result<Response, Stop>) {
     let changed = async {
         permitted(api, &call.parts, |p| p.intelligence).await?;
         if !trusted(api, &call.parts) {

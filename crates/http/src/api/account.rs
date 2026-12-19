@@ -1,3 +1,5 @@
+mod shelf_routes;
+
 use std::sync::Arc;
 
 use axum::body::{Body, Bytes, to_bytes};
@@ -17,6 +19,10 @@ use wordperch_store::Error;
 
 use super::Api;
 use super::support::{cookie, error, failure, failure_after_private, is_json, library_failure, private, private_json};
+use crate::Services;
+use shelf_routes::{
+    change_shelf_books, create_shelf, order_shelf_books, order_shelves, remove_shelf, shelf_id, update_shelf,
+};
 
 const DISPLAY_COOKIE: &str = "wordperch-display";
 const READER_COOKIE: &str = "wordperch-reader";
@@ -164,7 +170,7 @@ impl Call {
     }
 }
 
-pub(super) fn trusted(api: &Api, parts: &Parts) -> bool {
+pub(super) fn trusted<S: Services>(api: &Api<S>, parts: &Parts) -> bool {
     super::script_keys::carried(parts) || api.trusted(parts.headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()))
 }
 
@@ -201,7 +207,7 @@ pub(super) fn finish(private: Private, result: Result<Response, Stop>) -> Respon
     }
 }
 
-pub(super) async fn token(api: &Api, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
+pub(super) async fn token<S: Services>(api: &Api<S>, parts: &Parts, display: bool) -> Result<Option<String>, Stop> {
     if !api.serves_library().await {
         return Err(Stop::Fail(Error::Failure("reader_unavailable")));
     }
@@ -218,8 +224,8 @@ pub(super) async fn token(api: &Api, parts: &Parts, display: bool) -> Result<Opt
     Ok(cookie(headers, READER_COOKIE).map(str::to_owned))
 }
 
-pub(super) async fn act<T: Send + 'static>(
-    api: &Arc<Api>,
+pub(super) async fn act<S: Services, T: Send + 'static>(
+    api: &Arc<Api<S>>,
     token: Option<String>,
     display: bool,
     write: bool,
@@ -265,7 +271,7 @@ pub(super) fn untrusted() -> Stop {
     Stop::Reply(error(StatusCode::FORBIDDEN, "untrusted_origin"))
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let (private, result) = match route {
@@ -316,8 +322,8 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-async fn read<T: Serialize + Send + 'static>(
-    api: &Arc<Api>,
+async fn read<S: Services, T: Serialize + Send + 'static>(
+    api: &Arc<Api<S>>,
     parts: &Parts,
     display: bool,
     block: impl FnOnce(&Connection, &Grant) -> wordperch_store::Result<T> + Send + 'static,
@@ -327,7 +333,7 @@ async fn read<T: Serialize + Send + 'static>(
     Ok(ok(&value))
 }
 
-async fn change_preferences(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Response, Stop> {
+async fn change_preferences<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -341,7 +347,7 @@ async fn change_preferences(api: &Arc<Api>, call: &mut Call, display: bool) -> R
     Ok(ok(&changed))
 }
 
-async fn reading_stats(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+async fn reading_stats<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     let zone = super::support::query(&parts.uri, "zone");
     let zone = wordperch_core::java::zone(zone.as_deref());
     let token = token(api, parts, display).await?;
@@ -355,7 +361,7 @@ async fn reading_stats(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<R
     Ok(ok(&stats))
 }
 
-async fn set_goals(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn set_goals<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -368,7 +374,7 @@ async fn set_goals(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
     Ok(ok(&goals))
 }
 
-async fn font_file(api: &Arc<Api>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
+async fn font_file<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
     id_in(&id, 8..=64, "font_not_found")?;
     let token = token(api, parts, display).await?;
     let (bytes, sha) = act(api, token, display, false, move |db, g, _| fonts::data(db, &g.id, &id)).await?;
@@ -387,13 +393,13 @@ async fn font_file(api: &Arc<Api>, parts: &Parts, display: bool, id: String) -> 
     Ok(reply)
 }
 
-async fn add_font(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn add_font<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     let result = add_checked_font(api, call).await;
     drain(std::mem::take(&mut call.body), DRAIN).await;
     result
 }
 
-async fn add_checked_font(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn add_checked_font<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -464,7 +470,7 @@ fn font_name(parts: &Parts) -> String {
     super::support::query(&parts.uri, "name").unwrap_or_default()
 }
 
-async fn rename_font(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
+async fn rename_font<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -481,7 +487,7 @@ async fn rename_font(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Resp
     Ok(ok(&listed))
 }
 
-async fn remove_font(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+async fn remove_font<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -491,7 +497,7 @@ async fn remove_font(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Respon
     Ok(no_content())
 }
 
-async fn shelf(api: &Arc<Api>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
+async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
     shelf_id(&id)?;
     let token = token(api, parts, display).await?;
     let shelf = act(api, token, display, false, move |db, g, _| {
@@ -502,7 +508,12 @@ async fn shelf(api: &Arc<Api>, parts: &Parts, display: bool, id: String) -> Resu
     Ok(ok(&shelf))
 }
 
-async fn book_marks(api: &Arc<Api>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
+async fn book_marks<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    display: bool,
+    id: String,
+) -> Result<Response, Stop> {
     early(id_in(&id, 1..=64, "book_not_found"))?;
     let token = token(api, parts, display).await?;
     let marks = act(api, token, display, false, move |db, g, _| {
@@ -512,7 +523,7 @@ async fn book_marks(api: &Arc<Api>, parts: &Parts, display: bool, id: String) ->
     Ok(ok(&marks))
 }
 
-async fn up_next(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Response, Stop> {
+async fn up_next<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -528,7 +539,7 @@ async fn up_next(api: &Arc<Api>, call: &mut Call, display: bool) -> Result<Respo
     Ok(no_content())
 }
 
-async fn inbox_seen(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Response, Stop> {
+async fn inbox_seen<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -540,7 +551,7 @@ async fn inbox_seen(api: &Arc<Api>, parts: &Parts, display: bool) -> Result<Resp
     Ok(no_content())
 }
 
-async fn device_now(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
+async fn device_now<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     let token = token(api, parts, false).await?;
     if !remote::is_uuid(&id) {
         return Err(Stop::Fail(Error::Failure("invalid_display_request")));
@@ -552,7 +563,7 @@ async fn device_now(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Respons
     Ok(ok(&now))
 }
 
-async fn library_accounts(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn library_accounts<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = token(api, parts, false).await?;
     api.db(move |store| reader::signed_in(store, token.as_deref(), false, wordperch_store::now()))
         .await?;
@@ -571,7 +582,7 @@ struct Credential {
     label: Option<String>,
 }
 
-async fn link_library(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn link_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -585,7 +596,7 @@ async fn link_library(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop>
     Err(Stop::Fail(Error::Failure("library_not_found")))
 }
 
-async fn unlink_library(api: &Arc<Api>, parts: &Parts, key: String) -> Result<Response, Stop> {
+async fn unlink_library<S: Services>(api: &Arc<Api<S>>, parts: &Parts, key: String) -> Result<Response, Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -599,101 +610,19 @@ async fn unlink_library(api: &Arc<Api>, parts: &Parts, key: String) -> Result<Re
     Ok(ok(&serde_json::json!({ "libraries": [] })))
 }
 
-fn shelf_id(id: &str) -> Result<(), Stop> {
-    early(id_in(id, 8..=64, "shelf_not_found"))
-}
-
-async fn create_shelf(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
-    let input: shelves::Input = call.json(20_000, "invalid_shelf").await?;
-    let token = token(api, &call.parts, false).await?;
-    let shelf = act(api, token, false, true, move |db, g, now| {
-        shelves::create(db, &g.id, &input, now)
-    })
-    .await?;
-    Ok(ok(&shelf))
-}
-
-async fn order_shelves(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
-    let order: shelves::Order = call.json(20_000, "invalid_shelf_order").await?;
-    let token = token(api, &call.parts, false).await?;
-    act(api, token, false, true, move |db, g, _| {
-        shelves::order(db, &g.id, &order)
-    })
-    .await?;
-    Ok(no_content())
-}
-
-async fn update_shelf(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
-    shelf_id(&id)?;
-    let input: shelves::Input = call.json(20_000, "invalid_shelf").await?;
-    let token = token(api, &call.parts, false).await?;
-    let shelf = act(api, token, false, true, move |db, g, now| {
-        shelves::update(db, &g.id, &id, &input, now)
-    })
-    .await?;
-    Ok(ok(&shelf))
-}
-
-async fn remove_shelf(api: &Arc<Api>, parts: &Parts, id: String) -> Result<Response, Stop> {
-    if !trusted(api, parts) {
-        return Err(untrusted());
-    }
-    shelf_id(&id)?;
-    let token = token(api, parts, false).await?;
-    act(api, token, false, true, move |db, g, _| shelves::remove(db, &g.id, &id)).await?;
-    Ok(no_content())
-}
-
-async fn change_shelf_books(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
-    shelf_id(&id)?;
-    let change: shelves::BooksChange = call.json(200_000, "invalid_shelf").await?;
-    let token = token(api, &call.parts, false).await?;
-    let shelf = act(api, token, false, true, move |db, g, now| {
-        shelves::change_books(db, &g.id, &id, &change, now)
-    })
-    .await?;
-    Ok(ok(&shelf))
-}
-
-async fn order_shelf_books(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
-    if !trusted(api, &call.parts) {
-        return Err(untrusted());
-    }
-    shelf_id(&id)?;
-    let order: shelves::Order = call.json(1_100_000, "invalid_shelf_order").await?;
-    let token = token(api, &call.parts, false).await?;
-    act(api, token, false, true, move |db, g, now| {
-        shelves::order_books(db, &g.id, &id, &order, now)
-    })
-    .await?;
-    Ok(no_content())
-}
-
-pub(super) async fn owner(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
+pub(super) async fn owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
     if super::script_keys::owner_key(parts) {
         return Ok(());
     }
     owner_session(api, parts).await
 }
 
-pub(super) async fn owner_session(api: &Arc<Api>, parts: &Parts) -> Result<(), Stop> {
+pub(super) async fn owner_session<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(), Stop> {
     let token = cookie(&parts.headers, super::keys::OWNER_COOKIE).map(str::to_owned);
     super::keys::owner_session(api, token).await.map_err(Stop::Reply)
 }
 
-pub(super) async fn library(api: &Api) -> Result<(), Stop> {
+pub(super) async fn library<S: Services>(api: &Api<S>) -> Result<(), Stop> {
     if api.serves_library().await {
         Ok(())
     } else {
@@ -701,14 +630,14 @@ pub(super) async fn library(api: &Api) -> Result<(), Stop> {
     }
 }
 
-async fn feedback_list(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn feedback_list<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
     library(api).await?;
     let list = api.db(|store| store.read(|db| Ok(feedback::list(db)?))).await?;
     Ok(ok(&list))
 }
 
-async fn source_owner(api: &Arc<Api>, parts: &Parts, id: &str) -> Result<(), Stop> {
+async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: &str) -> Result<(), Stop> {
     if !trusted(api, parts) {
         return Err(untrusted());
     }
@@ -716,7 +645,7 @@ async fn source_owner(api: &Arc<Api>, parts: &Parts, id: &str) -> Result<(), Sto
     id_in(id, 36..=36, "feedback_not_found")
 }
 
-async fn mark_feedback(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
+async fn mark_feedback<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
     source_owner(api, &call.parts, &id).await?;
     let change: feedback::Change = call.json(2_048, "invalid_feedback").await?;
     library(api).await?;
@@ -725,7 +654,7 @@ async fn mark_feedback(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Re
     Ok(no_content())
 }
 
-async fn reply_feedback(api: &Arc<Api>, call: &mut Call, id: String) -> Result<Response, Stop> {
+async fn reply_feedback<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
     source_owner(api, &call.parts, &id).await?;
     let reply: feedback::Reply = call.json(2_048, "invalid_feedback").await?;
     library(api).await?;

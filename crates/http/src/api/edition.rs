@@ -15,6 +15,7 @@ use super::account::{Call, Private, Stop, early, finish, ok, token};
 use super::book::{checked_edition, in_edition};
 use super::reading::{href, private_no_content, signed_in};
 use super::support::{cookie, error};
+use crate::Services;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -43,7 +44,7 @@ pub(super) fn route(method: &Method, display: bool, edition: &str, action: &str)
     })
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
     let (private, result) = match route {
@@ -56,21 +57,26 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(private, result))
 }
 
-async fn manifest(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
+async fn manifest<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
     let manifest = in_edition(api, &reader, move |db, _, _| stored::manifest(db, &edition)).await?;
     Ok(ok(&manifest))
 }
 
-async fn block(api: &Arc<Api>, parts: &Parts, edition: String, id: String) -> Result<Response, Stop> {
+async fn block<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String, id: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false, true).await?;
     checked_edition(api, &reader, &edition, false).await?;
     let block = in_edition(api, &reader, move |db, _, _| stored::block(db, &edition, &id)).await?;
     Ok(ok(&block))
 }
 
-async fn publication(api: &Arc<Api>, parts: &Parts, edition: String, export: bool) -> Result<Response, Stop> {
+async fn publication<S: Services>(
+    api: &Arc<Api<S>>,
+    parts: &Parts,
+    edition: String,
+    export: bool,
+) -> Result<Response, Stop> {
     if export {
         permitted(api, parts, |p| p.download).await?;
     }
@@ -95,8 +101,8 @@ async fn publication(api: &Arc<Api>, parts: &Parts, edition: String, export: boo
 const READER_COOKIE: &str = "wordperch-reader";
 const DISPLAY_COOKIE: &str = "wordperch-display";
 
-pub(super) async fn permitted(
-    api: &Arc<Api>,
+pub(super) async fn permitted<S: Services>(
+    api: &Arc<Api<S>>,
     parts: &Parts,
     allows: fn(&permissions::ReaderPermissions) -> bool,
 ) -> Result<(), Stop> {
@@ -106,8 +112,8 @@ pub(super) async fn permitted(
     checked(api, parts, allows).await
 }
 
-pub(super) async fn checked(
-    api: &Arc<Api>,
+pub(super) async fn checked<S: Services>(
+    api: &Arc<Api<S>>,
     parts: &Parts,
     allows: fn(&permissions::ReaderPermissions) -> bool,
 ) -> Result<(), Stop> {
@@ -150,7 +156,7 @@ fn principal(db: &Connection, sql: &str, token: Option<&str>, now: i64) -> wordp
         .optional()?)
 }
 
-async fn section(api: &Arc<Api>, parts: &Parts, edition: String) -> Result<Response, Stop> {
+async fn section<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String) -> Result<Response, Stop> {
     let token = early(token(api, parts, true).await)?;
     let wanted = early(
         href(parts)

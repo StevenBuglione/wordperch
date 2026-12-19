@@ -9,6 +9,7 @@ use wordperch_agents::host::{AgentHost, Env};
 use super::Api;
 use super::account::{Call, Private, finish, ok, owner};
 use super::support::{error, private, private_json};
+use crate::Services;
 
 #[expect(clippy::expect_used, reason = "fixed pattern")]
 static PROGRAM: LazyLock<Regex> = LazyLock::new(|| Regex::new("^[a-z][a-z0-9-]{0,31}$").expect("pattern"));
@@ -41,7 +42,7 @@ impl Agents {
         Self(tokio::sync::OnceCell::new_with(host))
     }
 
-    pub(super) async fn host(&self, api: &Api) -> Option<Arc<AgentHost>> {
+    pub(super) async fn host<S: Services>(&self, api: &Api<S>) -> Option<Arc<AgentHost>> {
         let host = self.0.get_or_try_init(|| build(&api.config.state, false)).await;
         match host {
             Ok(host) => Some(Arc::clone(host)),
@@ -74,15 +75,15 @@ pub(super) async fn before_serving(state: &std::path::Path) -> Option<Arc<AgentH
     }
 }
 
-pub(super) fn start(api: &Arc<Api>) {
+pub(super) fn start<S: Services>(api: &Arc<Api<S>>) {
     let api = Arc::clone(api);
     tokio::spawn(async move {
         let _ = api.agent_host.host(&api).await;
     });
 }
 
-pub(super) async fn serve(
-    api: &Arc<Api>,
+pub(super) async fn serve<S: Services>(
+    api: &Arc<Api<S>>,
     request: axum::extract::Request,
     route: Route,
 ) -> Result<Response, axum::extract::Request> {

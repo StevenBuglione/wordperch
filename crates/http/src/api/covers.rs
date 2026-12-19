@@ -16,6 +16,7 @@ use super::account::{Call, Private, Stop, finish, token};
 use super::book::book_cover;
 use super::catalog::reader;
 use super::support::{error, internal, json, private};
+use crate::Services;
 
 const DEFAULT_NAME: &str = "Home Library";
 
@@ -54,7 +55,7 @@ fn cover_of(local: &str) -> Option<Route> {
     })
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let call = Call { parts, body };
     let result = match route {
@@ -65,7 +66,7 @@ pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Res
     Ok(finish(Private::After, result))
 }
 
-async fn cover(api: &Arc<Api>, parts: &Parts, display: bool, book: &str) -> Result<Response, Stop> {
+async fn cover<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, book: &str) -> Result<Response, Stop> {
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;
     let cover = book_cover(api, &reader, book).await?;
@@ -85,7 +86,13 @@ async fn cover(api: &Arc<Api>, parts: &Parts, display: bool, book: &str) -> Resu
     Ok(reply)
 }
 
-async fn show_on_wall(api: &Arc<Api>, connection: Option<String>, book: &str, content_type: &str, bytes: &[u8]) {
+async fn show_on_wall<S: Services>(
+    api: &Arc<Api<S>>,
+    connection: Option<String>,
+    book: &str,
+    content_type: &str,
+    bytes: &[u8],
+) {
     let (b, t, image, assets) = (
         book.to_owned(),
         content_type.to_owned(),
@@ -126,7 +133,7 @@ fn setting(db: &Connection, name: &str) -> wordperch_store::Result<Option<String
         .optional()?)
 }
 
-async fn wall(api: &Arc<Api>) -> Result<Option<Showcase>, Stop> {
+async fn wall<S: Services>(api: &Arc<Api<S>>) -> Result<Option<Showcase>, Stop> {
     if !api.serves_library().await {
         return Ok(None);
     }
@@ -143,7 +150,7 @@ async fn wall(api: &Arc<Api>) -> Result<Option<Showcase>, Stop> {
         .await?)
 }
 
-async fn showcase(api: &Arc<Api>) -> Result<Response, Stop> {
+async fn showcase<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
     let slots = match wall(api).await? {
         Some(wall) => tokio::task::spawn_blocking(move || wall.slots())
             .await
@@ -162,7 +169,7 @@ async fn showcase(api: &Arc<Api>) -> Result<Response, Stop> {
     Ok(reply)
 }
 
-async fn showcase_cover(api: &Arc<Api>, slot: &str) -> Result<Response, Stop> {
+async fn showcase_cover<S: Services>(api: &Arc<Api<S>>, slot: &str) -> Result<Response, Stop> {
     let wall = wall(api).await?;
     let (Some(wall), Some(slot)) = (wall, wordperch_core::java::number::to_int_or_null(slot)) else {
         return Ok(error(StatusCode::NOT_FOUND, "book_not_found"));

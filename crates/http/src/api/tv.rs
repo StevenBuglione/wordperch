@@ -18,6 +18,7 @@ use super::book::{checked_edition, in_edition, with_book};
 use super::catalog::{Reader, reader};
 use super::reading::private_no_content;
 use super::support::private;
+use crate::Services;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -45,7 +46,7 @@ pub(super) fn route(method: &Method, local: &str) -> Option<Route> {
     }
 }
 
-pub(super) async fn serve(api: &Arc<Api>, request: Request, route: Route) -> Result<Response, Request> {
+pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, route: Route) -> Result<Response, Request> {
     let (parts, body) = request.into_parts();
     let mut call = Call { parts, body };
     let (private, result) = match route {
@@ -85,7 +86,7 @@ fn invalid() -> Stop {
     Stop::Fail(Error::Failure("invalid_display_request"))
 }
 
-async fn share(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Response, Stop> {
+async fn share<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -110,7 +111,7 @@ async fn share(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Respo
     Ok(ok(&revision))
 }
 
-async fn move_word(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<Response, Stop> {
+async fn move_word<S: Services>(api: &Arc<Api<S>>, call: &mut Call, edition: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -139,7 +140,7 @@ async fn move_word(api: &Arc<Api>, call: &mut Call, edition: String) -> Result<R
     Ok(ok(&revision))
 }
 
-async fn reading(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
+async fn reading<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     let token = token(api, parts, true)
         .await?
         .ok_or(Stop::Fail(Error::Failure("sign_in_required")))?;
@@ -181,7 +182,7 @@ async fn reading(api: &Arc<Api>, parts: &Parts) -> Result<Response, Stop> {
     Ok(shown.map_or_else(private_no_content, |shown| ok(&shown)))
 }
 
-pub(super) async fn phone(api: &Arc<Api>, session: Vec<u8>) -> Result<Reader, Stop> {
+pub(super) async fn phone<S: Services>(api: &Arc<Api<S>>, session: Vec<u8>) -> Result<Reader, Stop> {
     Ok(api
         .db(move |store| {
             let now = now();
@@ -230,7 +231,7 @@ struct Requests {
     commands: Vec<remote::Request>,
 }
 
-async fn report(api: &Arc<Api>, call: &mut Call) -> Result<Response, Stop> {
+async fn report<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }
@@ -271,7 +272,7 @@ struct RequestBody {
     action: String,
 }
 
-async fn ask(api: &Arc<Api>, call: &mut Call, device: String) -> Result<Response, Stop> {
+async fn ask<S: Services>(api: &Arc<Api<S>>, call: &mut Call, device: String) -> Result<Response, Stop> {
     if !trusted(api, &call.parts) {
         return Err(untrusted());
     }

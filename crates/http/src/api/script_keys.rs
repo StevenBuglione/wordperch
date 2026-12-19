@@ -8,6 +8,7 @@ use wordperch_accounts::keys::{self, Access};
 
 use super::Api;
 use super::support::{error, failure};
+use crate::Services;
 
 #[derive(Clone, Debug)]
 pub(super) struct KeyUse {
@@ -25,7 +26,10 @@ pub(super) fn keyed(headers: &HeaderMap) -> bool {
     bearer(headers).is_some()
 }
 
-pub(super) async fn check(api: &Arc<Api>, mut request: Request) -> Result<(Request, Option<KeyUse>), Response> {
+pub(super) async fn check<S: Services>(
+    api: &Arc<Api<S>>,
+    mut request: Request,
+) -> Result<(Request, Option<KeyUse>), Response> {
     let Some(token) = bearer(request.headers()).map(str::to_owned) else {
         return Ok((request, None));
     };
@@ -65,7 +69,7 @@ pub(super) async fn check(api: &Arc<Api>, mut request: Request) -> Result<(Reque
     Ok((request, Some(key)))
 }
 
-pub(super) fn logged(api: &Arc<Api>, key: Option<KeyUse>, reply: Response) -> Response {
+pub(super) fn logged<S: Services>(api: &Arc<Api<S>>, key: Option<KeyUse>, reply: Response) -> Response {
     if let Some(key) = key {
         let (api, status) = (api.clone(), reply.status());
         tokio::spawn(async move { key.logged(&api, status).await });
@@ -82,7 +86,7 @@ impl KeyUse {
         self.access.principal.clone()
     }
 
-    async fn logged(&self, api: &Arc<Api>, status: StatusCode) {
+    async fn logged<S: Services>(&self, api: &Arc<Api<S>>, status: StatusCode) {
         let (access, method, path) = (self.access.clone(), self.method.clone(), self.path.clone());
         let written = api
             .db(move |store| {
