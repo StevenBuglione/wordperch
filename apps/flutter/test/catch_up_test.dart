@@ -74,7 +74,12 @@ void main() {
       addTearDown(t.view.reset);
       final writes = <Json>[];
       final catalog = models();
-      ((catalog['accounts'] as List).first['models'] as List).last['free'] =
+      ((catalog['accounts'] as List)
+                      .cast<Map<String, dynamic>>()
+                      .first['models']
+                  as List)
+              .cast<Map<String, dynamic>>()
+              .last['free'] =
           false;
       final api = fixture(
         tv: d.couch,
@@ -114,7 +119,12 @@ void main() {
       expect(writes.length, 2);
       expect(writes.first['book'], 'test');
       expect(writes.last['text'], CatchUpAsk.resume.prompt);
-      expect((writes.last['context'] as List).single['book'], 'test');
+      expect(
+        (writes.last['context'] as List)
+            .cast<Map<String, dynamic>>()
+            .single['book'],
+        'test',
+      );
       await t.pumpAndSettle();
       expect(writes.length, 2);
       await t.pumpWidget(const SizedBox.shrink());

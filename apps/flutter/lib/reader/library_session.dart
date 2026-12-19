@@ -121,7 +121,9 @@ class LibrarySession extends ChangeNotifier {
       ReadingSettings.open(id, reader: reader.id).then((s) => s.way);
   Future<MemoryImage?> cover(String id) {
     final found = _covers.remove(id);
-    if (_covers.length >= 36) _covers.remove(_covers.keys.first);
+    if (_covers.length >= 36) {
+      final _ = _covers.remove(_covers.keys.first);
+    }
     return _covers[id] = found ?? _load(id);
   }
 

@@ -1,7 +1,6 @@
 import 'package:collection/collection.dart';
 
-import '../data/api.dart';
-import '../data/discovery.dart' show items;
+import 'wire_values.dart';
 
 List<String> _strings(Object? values) =>
     List<String>.from(values as List? ?? []);

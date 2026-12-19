@@ -1,0 +1,94 @@
+# WordPerch Studio
+
+[Objective #282](https://github.com/StevenBuglione/wordperch/issues/282) tracks delivery. The design under review must be the screen a reader receives. Review data is disposable. A screenshot, mock response or TV-sized viewport alone cannot qualify a feature.
+
+## Delivery record
+
+| Work | Outcome | Evidence required |
+| --- | --- | --- |
+| [F0–F2](https://github.com/StevenBuglione/wordperch/issues/283) | Inventory, design system, ownership and dependency rules | Strict analyzer, layer checks, connected state and interaction tests |
+| [F3–F6](https://github.com/StevenBuglione/wordperch/issues/284) | Live Studio, real reader shell, gallery, comparison, journeys, Home, library and playback | Exercise application navigation and behavior on deterministic books |
+| [F7–F9](https://github.com/StevenBuglione/wordperch/issues/285) | Ask, Notebook, study, accounts and administration | Exercise the same controllers and editors, restricted capabilities and return paths |
+| [F10–F11](https://github.com/StevenBuglione/wordperch/issues/286) | Retire duplicate screens and qualify design iteration | Twelve layouts, behavior, visual and motion evidence, accessibility and isolated release check |
+
+## Inventory at d8310a226
+
+The [route inventory](../../tests/fixtures/flutter/routes.json) contains 207 review IDs and 21 reader routes. The original web review imported 111 files under features, of which 86 were exclusive to review. Its static dependency graph reached none of the 275 files under reader. Those counts describe imports including conditional alternatives, not runtime bundle contents. Keep the source of each screen explicit.
+
+| Area | Application owner under apps/flutter/lib/reader | State extremes and interactions |
+| --- | --- | --- |
+| Connect, SignIn, Pair, Setup, FinishOnWeb | application, access_page, setup_page, pair_screen, session_host | Signed out, expired, back, restricted reader and TV handoff |
+| Home | workspace, shelves, home_hero | New, resumed, offline, busy, failed, long titles, no art, retry, scroll to top |
+| Book, Shelf, Remote | details, book_sections, library_grid, search, collections, search_groups, remote_screen | Chapters, metadata, person, author, series, no results, filters, back, remembered query |
+| Reader, Finished | reading_page, reading_session, focus, page_controls, reading_dock, listen_view, printed_reader, finished_book | Page, Focus, Listen, chapter, X-Ray, labels, rate, play, pause, exit, restore, PDF and comic |
+| Ask, Chat, Debrief | ask, ask_controller, chat, book_ask, voice, study, debrief | Empty, passage, context, model, streaming, cancel, unavailable, citation, quiz, recap, drafts |
+| PlaceNotes, FinishNote, NoteSuggestions, NoteHistory, NoteProposal, Export | notebook, notes, highlights, annotation_editor, note_history, note_suggestions, export_page | Create from blank, edit, source, undo, linked material, conflict, review, private handoff |
+| Admin and settings | owner_page, admin, settings, reader_settings, intelligence | Reader and owner, preferences, denied, unavailable, sign-out |
+
+A concept that lacks a shipping action belongs to an explicitly marked experiment. A hypothetical voice editor, simulated AI results, generated character images or remote session do not prove live service availability. Keep production role checks, AppFlowy, storage and network boundaries intact. A review selector chooses a synthetic fixture only.
+
+## Change a component once
+
+- Start with the feature in reader. A screen owns composition and transient keyboard, scroll, animation and focus state. Keep repository and session lifecycle outside visual components. Prefer feature controllers and immutable values over a global observable.
+- The shell owns tab retention, Back and routes. WorkspaceFrame owns layout. SettingsHeader and the account menu belong to settings. SearchRoute owns the active query, revision and return target. LibraryTab keeps the grid mounted while searching.
+- The public kit exports tokens, motion, tones, access preferences, typography, materials, press behavior and actions from ui. Use the shared cover layout and image lighting. Supply cover art from the caller. A display preset sets constraints, never permissions. Explicit TV input wins over window width.
+- Data adapts the generated client. Domain code may consume generated schema values and pure wire values. It has no transport, UI or platform dependencies. Flutter platform integrations stay behind the application boundary. Review tooling must never be imported by a shipping entry point.
+- Keep accessible labels and keyboard paths when changing a widget. Prefer the existing named actions and focus behavior. Test resize with live state, larger type, reduced motion, light, dark and contrast settings. Test an unavailable action as well as a successful action.
+- Use hot reload for presentation. Reset scenarios to test initializers, loading and state recovery. Run focused checks while editing, then combine validation for the batch. Keep private captures, books, profiles and all release signing material out of version control.
+
+## Device matrix
+
+Use the twelve [display definitions](../../apps/flutter/lib/presets.dart) as the source for layout sizes. Cover phone portrait, small Android, phone landscape, iPad portrait and landscape, Android tablet portrait and landscape, small and large landscape, desktop, narrow web and TV. Check the directional remote independently of pointer, keyboard and touch. Preserve the user's place across resize. Simulated insets and browser keyboard events cannot establish physical-device latency, microphone behavior or accessibility hardware support.
+
+## Review a change
+
+Run `tools/dev/flutter-review dev 'display=web&scene=home'` to edit the reader directly in Chrome on loopback. Press **r** to hot reload a presentation change, or **R** to restart initializers. Resize the browser to inspect adaptive behavior. The display parameter sets the input class and insets. The full Studio frame also applies exact logical dimensions.
+
+Run `tools/dev/flutter-review build` once to assemble the interactive workspace, then `python3 -m http.server 19782 --bind 127.0.0.1 --directory apps/flutter/build/review`. Open [Studio](http://127.0.0.1:19782/#display=web&scene=home). When only the review shell changes, `tools/dev/flutter-review assemble` reuses the compiled reader. The private review host is a separate explicit deployment. Never point Studio at a reader installation.
+
+- Choose a screen, then change display. Resizing among touch and desktop presets preserves the mounted reader. Entering or leaving TV starts a separate display session. TV uses the display API allowlist, its own keyboard handling and its own player controls.
+- In **Live**, use the reader directly, or choose a journey and press Play. Steps activate application controls and check resulting widgets. Pause between steps, take over with a pointer or key, or reset. Play starts with the standard library. Step forward to inspect one interaction at a time.
+- Open **Gallery** to compare the chosen entry screen or replay a guided step. Studio paints one reader at a time and retains small images, so twelve Flutter engines never compete for memory. Select a thumbnail to interact. Browser performance and safe areas are simulations.
+- Select **Capture**, change appearance, type size or screen, then **Compare**. Choose side by side, wipe or difference. References stay in this tab per display. Discard or reload to clear. **Copy link** shares the starting screen, display, library, accessibility choices, selected journey and completed step. Reopening the link replays the required interactions. Unscripted navigation and the exact playback clock are local. It never includes draft text, a screenshot, a session or a real account.
+- The kit catalog uses the same actions, typography, focus, motion and surfaces as the reader. Try the Paper and High contrast settings. The component catalog sits alongside reader journeys because a component alone cannot demonstrate tab state, reading position or Back.
+
+### Why a small review host
+
+[Widgetbook](https://www.widgetbook.io/) is suitable for isolated widget variants. The central requirement here is controlling a full production Flutter application, its own Navigator, the TV focus chain, and one application session across resizes. Studio keeps the controls outside that tree and uses Flutter's own hot reload. This avoids a second application shell, theme, router and code generation pipeline. Reconsider a standalone component workbench if the catalog needs independent distribution.
+
+Studio starts ReaderApplication with a mock HTTP client and disposable device settings. No account bootstrap, remote socket, provider, real reading origin or host credentials are needed. The only permitted review origins serve synthetic assets. Do not enter personal data. New scenarios belong in lib/studio/catalog.dart and fixtures belong in lib/studio, never in a shipping widget. Use explicit empty, slow startup, retry, offline flag, missing art, long title and restricted capability fixtures for the states they affect. An offline flag simulates the library response only.
+
+## Inspect a workflow
+
+In **Ask about a book**, open the saved conversation, inspect its chapter citation, then return to Chats. Try sending a follow-up or choosing a different sample model. Explanations, quiz grading and recaps use checked study responses. The samples are illustrative and never contact an inference service. The conversations reset with the reader.
+
+In **Revisit a note**, select the saved bridge note. TV goes to its passage, while personal screens show the note or its companion pane. Try **Finish a draft** with sample text, then use Save. Open **Revision history** to inspect the earlier version and use the restore confirmation. These actions run the real editor and history controllers against per-session data.
+
+Open **Page**, reveal controls, then choose Talk on an eligible personal display. Speak plays a fixed exchange with a silent input and output. The text field also accepts a follow-up. Dictation supplies a sample question. Listen advances the reading cursor on a silent clock. No speech is recorded or sent. TV keeps the paired-display restrictions.
+
+**Administration** requires the **Sample owner** library fixture. Starting on the admin route as a reader does not grant access. The fixture serves read-only examples, rejects administrative writes and never issues real credentials. Try the regular reader and restricted Ask state too. Real provider connection, authentication, device pairing and synchronization remain outside Studio.
+
+## Verification record
+
+The first Studio review uses the beta client on the Flutter 3.47.4 toolchain. [Build and check commands](../../apps/flutter/README.md) reproduce these checks. Captures stay outside the checkout. There is no approved visual baseline yet.
+
+| Scope | Evidence |
+| --- | --- |
+| Dependency graph | The analyzer fails on infos. Both shipping entry points and Studio must reach ReaderApplication. Neither may reach the old experiment tree. Reader builds exclude review sources and sample covers at staging time. |
+| Flutter | 1,797 tests passed in the integrated batch. This includes the existing experiment tests. The component checks change and restore rendered pixels and exercise labelled actions at 150% type with motion disabled across all presets. |
+| Studio browser matrix | Chromium rendered 23 catalog entries across 12 presets, including Components and the guarded destinations. Each of the five journeys ran on all 12 presets. The 23 steps per preset check routing, Back, playback and interactions. The suite guards the network boundary and saves optional local captures. |
+| Browser input | The review includes a phone touch check, desktop scrolling and TV arrow-key paging. AppFlowy draft paste, multiline cursor navigation, undo, redo and composed input passed on the 11 personal presets in Chromium and WebKit. TV keeps private edits off the shared display. |
+| Design iteration | Capture Dark, switch to Paper, compare, discard, and restore. The workspace checks also cover a 12-display Gallery, a journey link at step two, replay, manual takeover, presentation and accessibility controls. A local component edit and reversal each hot-reloaded in under 200 ms on the development machine. |
+| Connected client | An isolated Rust server and a disposable Kavita fixture exercised the release web client. Page controls and Focus passed on the 11 personal browser presets. The Android ARM64 release package built locally. The browser TV preset uses display credentials from the fixture and exercises a separate focus path. |
+
+The first capture pass exposed intermediate cover placeholders and a slow WebKit gallery. The capture path now waits for book art on standard browse screens. The temporary Gallery renderer stays inside the viewport, inert and visually hidden. The focused reruns cover the affected screens. The page checks exercise continuous scrolling and verify the offset, and inspect pixel variation so a short word on a black Focus canvas remains valid.
+
+### Send useful feedback
+
+Choose a screen and display, or play a journey and pause after the interaction. Use **Copy link**. In a review, include the link, what you did next, what you saw and what you expected. Use a private channel for a link on a private network. For public issues, share only the fragment after the hash and the synthetic steps. Describe the input method and whether this happened in the frame, in a connected sample, or on hardware. A link restores reproducible input, never a private draft.
+
+Start a design change in the owning reader widget, hot reload it, then compare the affected presets and interactions. Keep new domain rules in tests outside the visual comparison. Rebuild the connected sample when changing a platform integration or an API boundary.
+
+### Limits
+
+Studio exposes real reader surfaces, plus a kit catalog. It does not recreate every historical idea as a product feature. See the [archived prototype](../../apps/flutter/lib/experiments/README.md) for unshipped rich documents and other concepts. Sample accounts cannot manage a real installation. The tests do not establish native rendering speed, physical remote or microphone behavior, assistive hardware support, live inference or synchronization. WebKit uses a CPU fallback in the review build. Validate those cases separately before distribution.

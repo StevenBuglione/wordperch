@@ -4,17 +4,17 @@ Browse the [project board](https://github.com/users/StevenBuglione/projects/1), 
 
 ## WordPerch 2.0
 
-Start with the [sample app](#run-a-sample-library) to work on a feature, or the [Flutter Playground](../../apps/flutter/README.md) for a visual change. An AI account and a personal book collection are both optional. For a self-hosted installation, use [Docker Compose](../../deploy/README.md).
+Start with the [sample app](#run-a-sample-library) to work on a feature, or the [WordPerch Studio](studio.md) for a visual change. An AI account and a personal book collection are both optional. For a self-hosted installation, use [Docker Compose](../../deploy/README.md).
 
 ### Find the code
 
-Develop the reader and Playground in [apps/flutter](../../apps/flutter). Follow the [architecture guide](flutter-architecture.md) and [client verification guide](flutter-client.md) for scope and platform checks. The [reader behaviour reference](../tv-redesign/ux-lockdown-handoff.md) describes sheets, Back and the review flow.
+Develop the reader and Studio in [apps/flutter](../../apps/flutter). Follow the [architecture guide](flutter-architecture.md) and [client verification guide](flutter-client.md) for scope and platform checks. The [reader behaviour reference](../tv-redesign/ux-lockdown-handoff.md) describes sheets, Back and the review flow.
 
 Follow a book from [Home](../../apps/flutter/lib/reader/home_hero.dart) to the [reader](../../apps/flutter/lib/reader/reading_page.dart), through the [Dart API client](../../apps/flutter/lib/data/api.dart) to the [Rust reading routes](../../crates/http/src/api/reading.rs).
 
 | If you are changing | Start here |
 | --- | --- |
-| A screen, route or gesture | [Reader](../../apps/flutter/lib/reader), [Playground](../../apps/flutter/lib/playground.dart) and [prototype features](../../apps/flutter/lib/features) |
+| A screen, route or gesture | [Reader](../../apps/flutter/lib/reader), [Studio entry point](../../apps/flutter/lib/studio.dart) and [sample scenarios](../../apps/flutter/lib/studio) |
 | Color, spacing or motion | [Shared kit](../../apps/flutter/lib/kit.dart) and [UI components](../../apps/flutter/lib/ui) |
 | Browser, phone, tablet or TV behavior | [Web host](../../apps/flutter/web_reader), [Android](../../apps/flutter/android), [Apple](../../apps/flutter/ios) and [native bridges](../../apps/flutter/lib/native) |
 | Reading positions, coverage, study or provider types | [Dart domain rules](../../apps/flutter/lib/domain) and [the server's rules](../../crates/core) |
@@ -54,7 +54,7 @@ To use an existing Kavita server, set `WORDPERCH_DEV_KAVITA` to its origin befor
 - **Web** · Run `tools/dev/flutter-reader` to build `apps/flutter/build/reader`. Test setup, administration, keyboard controls and offline launches in the browser.
 - **Android** · Use `tools/dev/flutter-native android` for an unsigned release package or `tools/dev/flutter-native emulator` for an isolated preview. For a connected development emulator, use `adb -s <serial> reverse tcp:18791 tcp:18791`. Leave the household TV’s tunnel on port 18790 untouched. Read the [native checks](flutter-client.md#native-checks) before connecting a device.
 - **iPhone and iPad** · On macOS, use `tools/dev/flutter-native simulator` or `tools/dev/flutter-native iphone`. The device package is unsigned. Signing and distribution are separate steps.
-- **Playground** · Use the [synthetic comparison](../../apps/flutter/README.md). Its fixtures and simulated actions stay out of the production reader.
+- **Studio** · Use the [interactive reader review](../../apps/flutter/README.md). Its fixtures and simulated actions stay out of the production reader.
 
 ### Check a change
 

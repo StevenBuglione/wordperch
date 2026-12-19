@@ -13,7 +13,7 @@ class WebHistory implements BrowserHistory {
   StreamSubscription<web.PopStateEvent>? _changes;
   @override
   void listen(HistoryEvent? change) {
-    _changes?.cancel();
+    unawaited(_changes?.cancel());
     _changes = change == null
         ? null
         : web.window.onPopState.listen((event) {

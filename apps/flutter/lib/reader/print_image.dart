@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -42,7 +43,7 @@ class _PrintImage extends State<PrintImage> {
   @override
   void initState() {
     super.initState();
-    loadWords();
+    unawaited(loadWords());
   }
 
   Future<void> loadWords() async {
@@ -66,7 +67,7 @@ class _PrintImage extends State<PrintImage> {
               ? context.words.clientWordsArenTAvailableOnThisPage
               : context.words.clientScannedPagesSupportBookmarksOnly,
         );
-        if (layout.hasText) loadWords();
+        if (layout.hasText) unawaited(loadWords());
       }
       return;
     }

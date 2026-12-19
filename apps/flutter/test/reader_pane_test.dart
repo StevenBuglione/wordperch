@@ -142,7 +142,12 @@ void main() {
           await t.testTextInput.receiveAction(TextInputAction.send);
           await t.pumpAndSettle();
           expect(writes, hasLength(3));
-          expect((writes.last['context'] as List).single['kind'], 'book');
+          expect(
+            (writes.last['context'] as List)
+                .cast<Map<String, dynamic>>()
+                .single['kind'],
+            'book',
+          );
           await t.binding.handlePopRoute();
           await t.pumpAndSettle();
           expect(

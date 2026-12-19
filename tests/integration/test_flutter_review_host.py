@@ -21,20 +21,26 @@ class HostTest(unittest.TestCase):
             root = Path(tmp)
             displays = [f"d{i}" for i in range(12)]
             (root / "manifest.json").write_text(json.dumps(dict(
-                displays=displays, scenes={"accounts": ["Accounts", ""]})))
-            for name in ["index.html", "review.js", "review.css", "flutter/index.html", "flutter/main.dart.js"]:
+                displays=displays, scenes=["home", "reader", "components"], journeys=["Test"], states=["standard"])))
+            for name in ["index.html", "review.js", "review.css", "flutter/index.html", "flutter/flutter_bootstrap.js",
+                         "flutter/assets/assets/river-gate.jpg", "flutter/assets/assets/library-review.jpg",
+                         "flutter/assets/assets/more-jackets.jpg", "flutter/canvaskit/canvaskit.wasm"]:
                 file = root / name
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_bytes(b"fixture")
             self.assertFalse(complete(root))
             assets = root / "flutter/assets/assets"
-            assets.mkdir(parents=True)
+            client = root / "flutter/main.dart.js"
+            client.write_bytes(b"wpStudio")
             for name in ["openai", "claude", "antigravity", "openrouter"]:
                 self.assertFalse(complete(root))
                 mark = assets / f"mark-{name}.svg"
                 mark.write_bytes(b"<svg/>")
             self.assertTrue(complete(root))
             self.assertEqual(HOST["TYPES"][mark.suffix], "image/svg+xml")
+            client.write_bytes(b"connected reader")
+            self.assertFalse(complete(root))
+            client.write_bytes(b"wpStudio")
             mark.write_bytes(b"")
             self.assertFalse(complete(root))
 

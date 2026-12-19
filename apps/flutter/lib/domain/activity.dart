@@ -1,5 +1,5 @@
-import '../data/api.dart';
 import 'task_state.dart';
+import 'wire_values.dart';
 
 enum JobAction {
   stop('Stop'),
@@ -119,7 +119,7 @@ class ActivityJob {
         ? '$seconds s'
         : '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
     final who = free ? 'free model' : provider?['model'] ?? provider?['label'];
-    final ahead = row['queue']?['position'] as int? ?? 0;
+    final ahead = (row['queue'] as Map?)?['position'] as int? ?? 0;
     return switch (status) {
       'running' || 'done' => [feature, ?who, elapsed].join(' · '),
       'queued' =>

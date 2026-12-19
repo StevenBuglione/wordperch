@@ -85,13 +85,15 @@ class _WordState extends State<_Word> {
   @override
   void initState() {
     super.initState();
-    definition.then(
-      (data) {
-        if (mounted) setState(() => result = data);
-      },
-      onError: (Object e) {
-        if (mounted) setState(() => error = humanError(e));
-      },
+    unawaited(
+      definition.then(
+        (data) {
+          if (mounted) setState(() => result = data);
+        },
+        onError: (Object e) {
+          if (mounted) setState(() => error = humanError(e));
+        },
+      ),
     );
   }
 

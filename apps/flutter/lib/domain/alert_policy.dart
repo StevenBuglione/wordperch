@@ -1,4 +1,4 @@
-import '../data/reader_account.dart';
+import 'news.dart';
 
 class AlertPolicy {
   AlertPolicy(this.form, this.values);

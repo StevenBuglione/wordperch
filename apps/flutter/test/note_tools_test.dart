@@ -2,10 +2,10 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wordperch_playground/app/destination.dart';
-import 'package:wordperch_playground/features/accounts/account_routes.dart';
-import 'package:wordperch_playground/features/notebook/note.dart';
-import 'package:wordperch_playground/features/notebook/note_tools.dart';
+import 'package:wordperch_playground/experiments/app/destination.dart';
+import 'package:wordperch_playground/experiments/features/accounts/account_routes.dart';
+import 'package:wordperch_playground/experiments/features/notebook/note.dart';
+import 'package:wordperch_playground/experiments/features/notebook/note_tools.dart';
 import 'package:wordperch_playground/presets.dart';
 
 import 'library_test.dart' show click, visit;

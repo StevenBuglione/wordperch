@@ -15,7 +15,9 @@ extension type _WebKit._(JSObject _) implements web.SpeechRecognition {
   external factory _WebKit();
 }
 
-Dictation create() => _SpeechPrompt();
+Dictation create() =>
+    (Zone.current[Dictation] as Dictation Function()?)?.call() ??
+    _SpeechPrompt();
 
 class _SpeechPrompt implements Dictation {
   web.SpeechRecognition? _current;

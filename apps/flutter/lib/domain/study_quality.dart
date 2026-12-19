@@ -1,5 +1,5 @@
-import '../data/api.dart';
 import 'study_page.dart';
+import 'wire_values.dart';
 
 final _sentenceBreak = RegExp(r'''(?<=[.!?…])\s+''', unicode: true);
 final _word = RegExp(

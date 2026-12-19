@@ -28,7 +28,7 @@ class _OnTv extends State<OnTv> {
     if (visible == active) return;
     active = visible;
     timer?.cancel();
-    if (active) load();
+    if (active) unawaited(load());
   }
 
   Future<void> load() async {

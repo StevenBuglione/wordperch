@@ -1,10 +1,11 @@
+import '../domain/wire_values.dart' show items;
 import 'api.dart';
 import 'api/calls.g.dart';
 import 'api/models.g.dart' as wire;
 import 'catalog.dart';
 
-List<Json> items(Json data, String field) =>
-    (data[field] as List? ?? const []).cast<Json>();
+export '../domain/wire_values.dart' show items;
+
 List<CatalogBook> booksIn(Json data, String field) =>
     items(data, field).map(CatalogBook.fromJson).toList();
 typedef BookRow = ({

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
@@ -18,7 +20,7 @@ class _BookPrivacySwitchState extends State<BookPrivacySwitch> {
   @override
   void initState() {
     super.initState();
-    if (!widget.store.api.isDisplay) update(initial: true);
+    if (!widget.store.api.isDisplay) unawaited(update(initial: true));
   }
 
   bool changed(Object error) =>
@@ -78,7 +80,7 @@ class _BookPrivacySwitchState extends State<BookPrivacySwitch> {
                   ? null
                   : (blocked) {
                       if (blocked) {
-                        update();
+                        unawaited(update());
                       } else {
                         setState(() => confirm = true);
                       }

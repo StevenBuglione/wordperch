@@ -1,4 +1,4 @@
-import '../data/api.dart';
+import 'wire_values.dart';
 
 class ReadingQuestion {
   const ReadingQuestion({

@@ -12,7 +12,7 @@ class TvPlaces {
   TvPlaces(this.reader, this.visible, this.offer) {
     reader.addListener(moved);
     playback = Timer.periodic(const Duration(seconds: 10), (_) {
-      if (reader.focus || reader.listening) persist();
+      if (reader.focus || reader.listening) unawaited(persist());
     });
     check = Timer.periodic(
       const Duration(seconds: 30),

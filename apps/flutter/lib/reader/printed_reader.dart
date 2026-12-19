@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -97,7 +99,7 @@ class _PrintedReader extends State<PrintedReader> {
           return;
         }
         if (sign > 0 && last && l.comic) {
-          p.finish();
+          unawaited(p.finish());
           return;
         }
         if (current + sign >= 0 && current + sign < views.length) {

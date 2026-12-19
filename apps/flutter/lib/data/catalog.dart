@@ -160,8 +160,15 @@ class Catalog {
       sort: sort == 'added' ? null : sort,
     ),
   );
-  Future<CatalogBook> book(String id) async =>
-      CatalogBook.shelf(await ApiCalls(api).bookDetail(id: id));
+  Future<CatalogBook> book(String id) async {
+    if (api.isDisplay) {
+      final value = CatalogBook.fromJson((await details(id))['book'] as Json);
+      if (value.id != id) throw const ApiFailure(409, 'book_changed');
+      return value;
+    }
+    return CatalogBook.shelf(await ApiCalls(api).bookDetail(id: id));
+  }
+
   Future<Json> details(String id) =>
       api.get(Operation.readerBookDetail, path: {'id': id});
   Future<Uint8List?> cover(String id) async {

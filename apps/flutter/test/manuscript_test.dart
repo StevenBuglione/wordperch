@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wordperch_playground/features/notebook/manuscript.dart';
-import 'package:wordperch_playground/features/notebook/paper.dart';
+import 'package:wordperch_playground/ui/editor/manuscript.dart';
+import 'package:wordperch_playground/ui/editor/paper.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

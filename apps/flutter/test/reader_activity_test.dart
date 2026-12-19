@@ -76,7 +76,8 @@ void main() {
     },
   );
   test('action depends on task, capability and destination', () {
-    expect(ActivityJob({...active, 'cancellable': false}).action(true), isNull);
+    final locked = {...active, 'cancellable': false};
+    expect(ActivityJob(locked).action(true), isNull);
     expect(const ActivityJob(active).action(true), JobAction.stop);
     expect(ActivityJob(waiting).action(true), JobAction.cancel);
     expect(ActivityJob(refused).action(false), JobAction.open);

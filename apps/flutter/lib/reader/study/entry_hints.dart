@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../domain/note_facts.dart';
 import '../../domain/study_entry.dart';
 import '../../domain/study_forms.dart';
-import '../../features/notebook/manuscript.dart';
 import '../../kit.dart';
+import '../../ui/editor/manuscript.dart';
 import '../i18n/language.dart';
 
 class EntryHints extends StatelessWidget {
@@ -80,7 +82,7 @@ class EntryHints extends StatelessWidget {
               ? value.length
               : hint.from + choice.length + 1;
           if (editor != null) {
-            editor.replacePlain(value, offset);
+            unawaited(editor.replacePlain(value, offset));
           } else {
             target.value = TextEditingValue(
               text: value,

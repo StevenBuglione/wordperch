@@ -141,7 +141,12 @@ void main() {
       final requests = <String>[];
       final writes = <Json>[];
       final catalog = models();
-      ((catalog['accounts'] as List).first['models'] as List).last['free'] =
+      ((catalog['accounts'] as List)
+                      .cast<Map<String, dynamic>>()
+                      .first['models']
+                  as List)
+              .cast<Map<String, dynamic>>()
+              .last['free'] =
           false;
       final api = fixture(
         tv: d.couch,
@@ -228,7 +233,12 @@ void main() {
       final message = writes.single;
       expect(message['text'], 'Which river?');
       if (d.couch) {
-        expect((message['context'] as List).single['upToChapter'], 4);
+        expect(
+          (message['context'] as List)
+              .cast<Map<String, dynamic>>()
+              .single['upToChapter'],
+          4,
+        );
         expect(requests.every((p) => p.startsWith('/api/v2/display/')), isTrue);
       } else {
         expect(message['context'], isEmpty);

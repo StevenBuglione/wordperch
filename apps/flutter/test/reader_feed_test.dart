@@ -103,7 +103,10 @@ void main() {
     step('Writing', 2000);
     final t = state.tasks['job']!;
     expect((t['steps'] as List).length, 2);
-    expect((t['steps'] as List).first['endedAt'], 2000);
+    expect(
+      (t['steps'] as List).cast<Map<String, dynamic>>().first['endedAt'],
+      2000,
+    );
     expect(stepsLine(t, 7000), 'Writing · 0:06');
     expect(
       stepsLine({

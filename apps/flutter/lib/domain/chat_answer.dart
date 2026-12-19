@@ -1,6 +1,5 @@
-import '../data/api.dart';
-import '../data/discovery.dart' show items;
 import 'chat_history.dart';
+import 'wire_values.dart';
 
 Iterable<Json> parts(Json message, String type) =>
     items(message, 'parts').where((p) => p['type'] == type);

@@ -24,6 +24,7 @@ cp -R lib pubspec.yaml pubspec.lock assets "$stage"
 cp -R web_reader "$stage/web"
 cp -R ../../design/brand/web/{brand,manifest.webmanifest} "$stage/web/"
 rm -f "$stage"/assets/*.jpg
+rm -rf "$stage"/lib/{studio,studio.dart,experiments,main.dart}
 (
   cd "$stage"
   flutter pub get --enforce-lockfile

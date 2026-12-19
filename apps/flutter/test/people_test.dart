@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:wordperch_playground/app/destination.dart';
+import 'package:wordperch_playground/experiments/app/destination.dart';
+import 'package:wordperch_playground/experiments/ui/person_badge.dart';
 import 'package:wordperch_playground/kit.dart' show Press;
 import 'package:wordperch_playground/presets.dart';
-import 'package:wordperch_playground/ui/person_badge.dart';
 
 import 'library_test.dart' show click, visit;
 import 'review_test.dart' show button;

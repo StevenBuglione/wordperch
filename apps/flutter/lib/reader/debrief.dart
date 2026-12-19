@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
@@ -53,18 +55,20 @@ class _Debrief extends State<Debrief> {
 
   void ask(String prompt) {
     if (!widget.session.reader.canAsk) return;
-    showPage<void>(
-      context,
-      Subpage(
-        context.words.appTabAsk,
-        AskPage(
-          widget.session,
-          book: widget.book,
-          question: prompt,
-          askNow: true,
+    unawaited(
+      showPage<void>(
+        context,
+        Subpage(
+          context.words.appTabAsk,
+          AskPage(
+            widget.session,
+            book: widget.book,
+            question: prompt,
+            askNow: true,
+          ),
         ),
+        location: ReaderLocation(['ask', widget.book.id], 'Ask'),
       ),
-      location: ReaderLocation(['ask', widget.book.id], 'Ask'),
     );
   }
 

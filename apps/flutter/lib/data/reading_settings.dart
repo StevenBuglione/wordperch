@@ -3,6 +3,7 @@ import 'dart:async';
 import '../domain/home_rows.dart';
 import '../domain/personalization.dart';
 import '../domain/reading_pace.dart';
+import 'device_storage.dart';
 import 'native_settings.dart'
     if (dart.library.js_interop) 'web_settings.dart'
     as host;
@@ -76,6 +77,10 @@ class ReadingSettings {
     Future<SettingMap> Function(List<String>) read = host.read,
     Future<void> Function(Changes) write = host.write,
   }) async {
+    if (DeviceStorage.ephemeral case final storage?) {
+      read = storage.read;
+      write = storage.write;
+    }
     final wayKey = reader != null && book != null
         ? 'reader.mode.$reader.$book'
         : null;

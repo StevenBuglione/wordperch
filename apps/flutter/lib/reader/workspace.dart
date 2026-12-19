@@ -13,9 +13,7 @@ import '../domain/personalization.dart';
 import '../domain/reader_citation.dart';
 import '../domain/study_shortcuts.dart';
 import '../kit.dart';
-import '../ui/wp_glyph.dart';
 import 'activity_page.dart';
-import 'artwork.dart';
 import 'ask.dart';
 import 'book_ask/page.dart';
 import 'chat/ask_workspace.dart';
@@ -27,9 +25,7 @@ import 'highlights/view.dart';
 import 'i18n/language.dart';
 import 'inbox.dart';
 import 'intelligence/activity_button.dart';
-import 'library_grid.dart';
 import 'library_session.dart';
-import 'navigation_ask.dart';
 import 'notebook.dart';
 import 'notebook_views.dart';
 import 'primary_bar.dart';
@@ -37,10 +33,13 @@ import 'reader_exit.dart';
 import 'reader_settings.dart';
 import 'reading_page.dart';
 import 'resume_strip.dart';
-import 'search/library_search.dart';
+import 'search/library_tab.dart';
+import 'search/search_route.dart';
 import 'search_groups.dart';
+import 'settings/account_menu.dart';
 import 'shelves.dart';
 import 'tv_link.dart';
+import 'workspace_frame.dart';
 import 'workspace_links.dart';
 
 class Workspace extends StatefulWidget {
@@ -90,7 +89,7 @@ class _Workspace extends State<Workspace> {
     askLink,
     settings,
   );
-  String? query;
+  final search = SearchRoute();
   bool highlights = false;
   final resume = FocusNode(debugLabel: 'Home primary');
   late final homeTab = FocusNode(
@@ -132,7 +131,7 @@ class _Workspace extends State<Workspace> {
     if (!due && saved == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && selected == Destination.notebook && !highlights) {
-        notebookKey.currentState?.shortcut(due: due, saved: saved);
+        unawaited(notebookKey.currentState?.shortcut(due: due, saved: saved));
       }
     });
   }
@@ -167,7 +166,6 @@ class _Workspace extends State<Workspace> {
     );
   }
 
-  int libraryEpoch = 0;
   bool showingHistory = false;
   String? activeChat;
 
@@ -183,16 +181,12 @@ class _Workspace extends State<Workspace> {
     }
   }
 
-  bool fromHome = false;
-  bool browsed = false;
-
   void leaveSearch() {
-    if (!fromHome) {
+    if (!search.returnHome) {
       selectLink(const ReaderLocation(['library'], 'Library'));
       return;
     }
-    query = null;
-    fromHome = false;
+    search.leave();
     tab(Destination.home);
   }
 
@@ -203,10 +197,10 @@ class _Workspace extends State<Workspace> {
         tab(Destination.byId(link.key), reopen: true);
       case 'library':
       case 'search':
-        if (link.key == 'search' || query != null) {
-          if (query == null) fromHome = selected == Destination.home;
-          query = link.key == 'search' ? link.id ?? '' : null;
-          libraryEpoch++;
+        if (link.key == 'search') {
+          search.enter(link.id ?? '', fromHome: selected == Destination.home);
+        } else {
+          search.leave();
         }
         tab(Destination.library, reopen: true);
       case 'notebook':
@@ -222,15 +216,17 @@ class _Workspace extends State<Workspace> {
     if (link.key == 'chats' || book == null) {
       showingHistory = link.key == 'chats';
       tab(Destination.ask, reopen: true);
-      if (showingHistory && link.id != null) openChat(link.id);
+      if (showingHistory && link.id != null) unawaited(openChat(link.id));
       return;
     }
     tab(Destination.home);
     final draft = link.parts.length > 2 ? link.parts.skip(2).join(':') : null;
-    showPage<void>(
-      context,
-      BookAskPage(session, book, draft),
-      location: link.public,
+    unawaited(
+      showPage<void>(
+        context,
+        BookAskPage(session, book, draft),
+        location: link.public,
+      ),
     );
   }
 
@@ -268,10 +264,7 @@ class _Workspace extends State<Workspace> {
     Destination.series || Destination.authors => ReaderLocation([
       value.id,
     ], value.title(context.words)),
-    Destination.library =>
-      query == null
-          ? const ReaderLocation(['library'], 'Library')
-          : ReaderLocation(['search', if (query!.isNotEmpty) query!], 'Search'),
+    Destination.library => search.location,
     Destination.notebook => ReaderLocation([
       highlights ? 'highlights' : 'notebook',
     ], 'Notebook'),
@@ -312,14 +305,21 @@ class _Workspace extends State<Workspace> {
       final scan = widget.takePair?.call();
       final handoff = widget.takeHandoff?.call();
       if (handoff != null && widget.reader.canAsk) {
-        links.visit(
-          const ReaderLocation(['settings', 'intelligence']),
-          handoff: handoff,
+        unawaited(
+          links.visit(
+            const ReaderLocation(['settings', 'intelligence']),
+            handoff: handoff,
+          ),
         );
       } else if (scan != null) {
-        links.visit(const ReaderLocation(['settings', 'devices']), scan: scan);
+        unawaited(
+          links.visit(
+            const ReaderLocation(['settings', 'devices']),
+            scan: scan,
+          ),
+        );
       } else if (widget.initial.key != 'home') {
-        links.visit(widget.initial);
+        unawaited(links.visit(widget.initial));
       }
     });
     if (widget.access.api.isDisplay) {
@@ -418,7 +418,7 @@ class _Workspace extends State<Workspace> {
     if (!session.api.isDisplay) FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       if (selected != next) resumeHidden = false;
-      if (next == Destination.library && query == null) browsed = true;
+      if (next == Destination.library) search.visitLibrary();
       selected = next;
       used.add(next);
     });
@@ -431,116 +431,40 @@ class _Workspace extends State<Workspace> {
       Navigator.of(context).popUntil((route) => route.isFirst);
       tab(Destination.notebook, reopen: true);
     },
-    header: Builder(
-      builder: (context) {
-        final prefs =
-            StyleScope.of(context)?.settings.chrome ?? Personalization.defaults;
-        final chats = widget.reader.canAsk;
-        void leave() =>
-            Navigator.of(context).popUntil((route) => route.isFirst);
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Row(
-            children: [
-              if (MediaQuery.sizeOf(context).width >= 860)
-                const SizedBox(width: 96),
-              Expanded(
-                child: Center(
-                  child: PrimaryBar(
-                    prefs: prefs,
-                    selected: null,
-                    select: (next) {
-                      leave();
-                      tab(next, reopen: true);
-                    },
-                    homeTab: homeTab,
-                    notebookTab: notebookTab,
-                    chats: chats,
-                    ask: chats && prefs.enabled('ask')
-                        ? NavigationAsk((book, spoken) {
-                            leave();
-                            askFromBar(book, spoken);
-                          })
-                        : null,
-                  ),
-                ),
-              ),
-              circle(
-                context.words.appTabInbox,
-                Icons.notifications_none_rounded,
-                () => showPage<void>(
-                  context,
-                  Inbox(session, open),
-                  location: const ReaderLocation(['inbox'], 'Inbox'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              AccountBadge(widget.reader.name, profile),
-            ],
-          ),
-        );
-      },
+    header: SettingsHeader(
+      session: session,
+      select: (next) => tab(next, reopen: true),
+      open: open,
+      homeTab: homeTab,
+      notebookTab: notebookTab,
+      askFromBar: askFromBar,
+      profile: profile,
     ),
   );
 
   Future<void> profile() async {
-    final item = await showPanel<String>(
+    final item = await chooseAccountAction(
       context,
-      Builder(
-        builder: (c) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const WpGlyph(Icons.person_outline),
-              title: Text(widget.reader.name),
-              subtitle: Text(context.words.clientReadingAccount),
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.inbox_outlined),
-              title: Text(context.words.appTabInbox),
-              onTap: () => Navigator.pop(c, 'inbox'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.insights),
-              title: Text(context.words.clientReadingActivity),
-              onTap: () => Navigator.pop(c, 'activity'),
-            ),
-            ListTile(
-              leading: const WpGlyph(Icons.settings_outlined),
-              title: Text(context.words.settingsTitle),
-              onTap: () => Navigator.pop(c, 'settings'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.logout),
-              title: Text(
-                widget.access.api.isDisplay
-                    ? context.words.clientDisconnectTV
-                    : context.words.settingsSignOut,
-              ),
-              onTap: () => Navigator.pop(c, 'exit'),
-            ),
-          ],
-        ),
-      ),
+      widget.reader.name,
+      tv: session.api.isDisplay,
     );
     if (!mounted) return;
-    if (item == 'inbox') {
+    if (item == AccountAction.inbox) {
       await showPage<void>(
         context,
         Inbox(session, open),
         location: const ReaderLocation(['inbox'], 'Inbox'),
       );
-    } else if (item == 'activity') {
+    } else if (item == AccountAction.activity) {
       await showPage<void>(context, ActivityPage(session, open));
-    } else if (item == 'settings') {
+    } else if (item == AccountAction.settings) {
       await showPage<void>(
         context,
         settings(),
         location: const ReaderLocation(['settings'], 'Settings'),
       );
     }
-    if (item == 'exit' && mounted) {
+    if (item == AccountAction.exit && mounted) {
       await signOutReader(context, session, widget.exit);
     }
   }
@@ -604,56 +528,36 @@ class _Workspace extends State<Workspace> {
         resume: displayOf(context).couch ? resume : null,
       ),
     ),
-    Destination.library => IndexedStack(
-      index: query == null ? 0 : 1,
-      children: [
-        if (browsed || query == null)
-          ExcludeFocus(
-            excluding: query != null,
-            child: TickerMode(
-              enabled: query == null,
-              child: LibraryGrid(
-                session,
-                open,
-                read: read,
-                search: () => selectLink(const ReaderLocation(['search'])),
-              ),
-            ),
-          )
-        else
-          const SizedBox.shrink(),
-        if (query != null)
-          LibrarySearch(
-            session,
-            open,
-            key: ValueKey(libraryEpoch),
-            initial: query!,
-            back: leaveSearch,
-            close: () => selectLink(const ReaderLocation(['library'])),
-            change: (term) {
-              query = term;
-              if (selected == Destination.library) {
-                routes?.root(address(selected));
-              }
-            },
-            last: lastBook,
-            ask: (book, question) => openChat(
-              null,
-              book: book,
-              question: question,
-              askNow: question != null,
-            ),
-            visit: (book, href, quote, person) => read(
-              book,
-              href,
-              session.api.isDisplay && href != null && quote != null
-                  ? ReaderCitation(book.id, href, quote)
-                  : null,
-              false,
-              person,
-            ),
-          ),
-      ],
+    Destination.library => LibraryTab(
+      session,
+      search,
+      open: open,
+      read: read,
+      search: () => selectLink(const ReaderLocation(['search'])),
+      back: leaveSearch,
+      close: () => selectLink(const ReaderLocation(['library'])),
+      change: (term) {
+        search.edit(term);
+        if (selected == Destination.library) {
+          routes?.root(address(selected));
+        }
+      },
+      last: lastBook,
+      ask: (book, question) => openChat(
+        null,
+        book: book,
+        question: question,
+        askNow: question != null,
+      ),
+      visit: (book, href, quote, person) => read(
+        book,
+        href,
+        session.api.isDisplay && href != null && quote != null
+            ? ReaderCitation(book.id, href, quote)
+            : null,
+        false,
+        person,
+      ),
     ),
     Destination.ask => AskWorkspace(
       session,
@@ -714,13 +618,15 @@ class _Workspace extends State<Workspace> {
         !d.short &&
         !resumeHidden &&
         prefs.enabled('resume', fallback: false) &&
-        (selected == Destination.library && query == null ||
+        (selected == Destination.library && !search.searching ||
             selected == Destination.home && scrolled);
     final nav = PrimaryBar(
       prefs: prefs,
       selected: selected,
       select: (next) {
-        if (next == Destination.library && selected == next && query != null) {
+        if (next == Destination.library &&
+            selected == next &&
+            search.searching) {
           selectLink(const ReaderLocation(['library'], 'Library'));
         } else {
           tab(next);
@@ -761,159 +667,39 @@ class _Workspace extends State<Workspace> {
           ),
       ],
     );
-    final controls = Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: d.couch ? 16 : 8,
-      children: [
-        activity,
-        if (d.mobile)
-          circle(
-            context.words.appTabSearch,
-            Icons.search,
-            () => selectLink(const ReaderLocation(['search'])),
-          ),
-        account,
-      ],
+    return WorkspaceFrame(
+      session: session,
+      selected: selected,
+      scrolled: scrolled,
+      expandedNote: expandedNote,
+      nav: nav,
+      body: body,
+      account: account,
+      activity: activity,
+      search: () => selectLink(const ReaderLocation(['search'])),
+      back: back,
     );
-    final phone = Stack(
-      fit: StackFit.expand,
-      children: [
-        body,
-        if (selected == Destination.home && !scrolled) ...[
-          if (!d.short)
-            Positioned(top: 8, right: 16, child: controls)
-          else
-            Positioned(
-              top: 8,
-              right: 8,
-              child: Column(
-                spacing: 8,
-                children: [
-                  account,
-                  activity,
-                  circle(
-                    context.words.appTabSearch,
-                    Icons.search,
-                    () => selectLink(const ReaderLocation(['search'])),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ],
-    );
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (selected == Destination.home ||
-            selected == Destination.ask ||
-            selected == Destination.notebook ||
-            selected == Destination.library)
-          Positioned.fill(
-            child: IgnorePointer(
-              child: ListenableBuilder(
-                listenable: session,
-                builder: (_, _) => FutureBuilder(
-                  future: session.home,
-                  builder: (_, snapshot) => BookLight(
-                    session,
-                    snapshot.data?.featured,
-                    const SizedBox.expand(),
-                    dim: selected == Destination.home
-                        ? .32
-                        : selected == Destination.ask
-                        ? .55
-                        : .78,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        PopScope(
-          canPop: selected == Destination.home,
-          onPopInvokedWithResult: (popped, _) {
-            if (popped) return;
-            if (selected == Destination.ask && showingHistory) {
-              showHistory(false);
-              return;
-            }
-            if (selected == Destination.library && query != null) {
-              leaveSearch();
-              return;
-            }
-            if (selected == Destination.notebook && highlights) {
-              if (highlightView.currentState?.clear() != true) {
-                setHighlights(false);
-              }
-              return;
-            }
-            if (selected == Destination.notebook &&
-                notebookKey.currentState?.back() == true) {
-              return;
-            }
-            tab(Destination.home);
-          },
-          child: d.short
-              ? Row(
-                  children: [
-                    if (!expandedNote) ...[gap(6), nav],
-                    Expanded(child: phone),
-                  ],
-                )
-              : Column(
-                  children: [
-                    if (!d.mobile && !expandedNote)
-                      SizedBox(
-                        height: d.couch ? 102 : 78,
-                        child: LayoutBuilder(
-                          builder: (context, box) {
-                            final wide = d.w >= 960;
-                            final room = d.couch
-                                ? 320.0
-                                : wide
-                                ? 108.0
-                                : (d.w < 720 ? 64.0 : 108.0);
-                            return Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: d.couch
-                                    ? 64
-                                    : wide
-                                    ? 36
-                                    : 16,
-                              ),
-                              child: Row(
-                                children: [
-                                  if (wide) gap(room),
-                                  Expanded(
-                                    child: Align(
-                                      alignment: wide
-                                          ? Alignment.center
-                                          : Alignment.centerLeft,
-                                      child: nav,
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: room,
-                                    child: Align(
-                                      alignment: Alignment.centerRight,
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: controls,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    Expanded(child: d.mobile ? phone : body),
-                    if (d.mobile && !expandedNote) nav,
-                  ],
-                ),
-        ),
-      ],
-    );
+  }
+
+  void back() {
+    if (selected == Destination.ask && showingHistory) {
+      showHistory(false);
+      return;
+    }
+    if (selected == Destination.library && search.searching) {
+      leaveSearch();
+      return;
+    }
+    if (selected == Destination.notebook && highlights) {
+      if (highlightView.currentState?.clear() != true) {
+        setHighlights(false);
+      }
+      return;
+    }
+    if (selected == Destination.notebook &&
+        notebookKey.currentState?.back() == true) {
+      return;
+    }
+    tab(Destination.home);
   }
 }

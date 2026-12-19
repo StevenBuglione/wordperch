@@ -1,5 +1,6 @@
-"""Check AppFlowy multiline editing on the synthetic release Playground only."""
+"""Check AppFlowy multiline editing on the Studio draft editor only."""
 import json
+import shutil
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -7,12 +8,6 @@ from playwright.sync_api import sync_playwright
 
 REVIEW = Path(__file__).resolve().parents[2] / "apps/flutter/build/review"
 BASE = "https://editor.test/"
-# The first paragraph on the blank reference page, in preset CSS pixels.
-# Do not activate semantics to locate it. Doing so can select an alternate
-# accessible editor instead of testing the normal keyboard input path.
-ROW = dict(phone=232, small=206, landscape=178, pad=342, tablet=342,
-           android=336, slate=336, mini=334, large=342, web=310, compact=245)
-
 FIXTURE = r"""
 window.addEventListener('flutter-first-frame', () => { window.painted = true; });
 const text = 'First line\nSecond line';
@@ -24,9 +19,7 @@ Object.defineProperty(navigator, 'clipboard', {value: {
 
 
 def verify(browser, catalog, display):
-    frame = catalog["frames"][display]["blank"]
-    assert frame == ("phone" if display == "tv" else display)
-    _, width, height = catalog["displays"][frame]
+    _, width, height = catalog["displays"][display]
     page = browser.new_page(viewport={"width": int(width), "height": int(height)}, service_workers="block")
     page.set_default_timeout(12000)
     errors = []
@@ -53,10 +46,11 @@ def verify(browser, catalog, display):
     try:
         page.route("**/*", files)
         page.add_init_script(FIXTURE)
-        page.goto(f"{BASE}index.html?display={display}&scene=blank&still=1")
+        page.goto(f"{BASE}index.html?display={display}&scene=draft&motion=reduced")
         page.wait_for_function("window.painted === true")
-        page.wait_for_timeout(300)
-        page.mouse.click(width / 2, ROW[frame])
+        value("A question for the next chapter")
+        page.keyboard.press("Control+a")
+        page.keyboard.press("Backspace")
         value("")
         # Let the editor finish handling the initial tap before typing.
         page.wait_for_timeout(300)
@@ -91,9 +85,12 @@ def verify(browser, catalog, display):
 
 if __name__ == "__main__":
     catalog = json.loads((REVIEW / "manifest.json").read_text())
-    assert set(catalog["displays"]) == {*ROW, "tv"}
+    assert "draft" in catalog["scenes"]
     with sync_playwright() as playwright:
         for engine in (playwright.chromium, playwright.webkit):
-            with engine.launch() as browser:
+            options = (dict(executable_path=shutil.which("chromium"), args=["--enable-unsafe-swiftshader"])
+                       if engine.name == "chromium" else {})
+            with engine.launch(**options) as browser:
                 for display in catalog["displays"]:
-                    verify(browser, catalog, display)
+                    if display != "tv":
+                        verify(browser, catalog, display)

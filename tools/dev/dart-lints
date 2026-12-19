@@ -1,61 +1,7 @@
 #!/usr/bin/env python3
-import json
-import re
+"""Run the SDK analyzer without parsing, filtering or baselining its output."""
 import subprocess
-import sys
-from collections import defaultdict
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-APP = ROOT / "apps/flutter"
-BASELINE = ROOT / "tools/dev/dart-lints-baseline.json"
-FINDING = re.compile(r"^\s*(info|warning|error) • .* • ([^ ]+):\d+:\d+ • ([a-z_]+)$")
-
-
-def findings():
-    run = subprocess.run(
-        ["flutter", "analyze", "--no-pub", "--no-fatal-infos", "--no-fatal-warnings"],
-        cwd=APP,
-        capture_output=True,
-        text=True,
-    )
-    counts = defaultdict(lambda: defaultdict(int))
-    severe = []
-    for line in (run.stdout + run.stderr).splitlines():
-        match = FINDING.match(line)
-        if not match:
-            continue
-        level, path, rule = match.groups()
-        if level == "error":
-            severe.append(line.strip())
-        counts[path][rule] += 1
-    return {path: dict(rules) for path, rules in sorted(counts.items())}, severe
-
-
-def main():
-    record = "--record" in sys.argv
-    counts, severe = findings()
-    if severe:
-        print("\n".join(severe), file=sys.stderr)
-        print("dart-lints: analyzer errors are never baselined", file=sys.stderr)
-        return 1
-    if record:
-        BASELINE.write_text(json.dumps(counts, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        print(f"dart-lints: recorded {sum(sum(r.values()) for r in counts.values())} findings")
-        return 0
-    baseline = json.loads(BASELINE.read_text(encoding="utf-8"))
-    over = [
-        f"{path}: {rule}: {count} (baseline {baseline.get(path, {}).get(rule, 0)})"
-        for path, rules in counts.items()
-        for rule, count in rules.items()
-        if count > baseline.get(path, {}).get(rule, 0)
-    ]
-    if over:
-        print("\n".join(over), file=sys.stderr)
-        print("dart-lints: new analyzer findings. Fix them: Dart has no suppression comments here", file=sys.stderr)
-        return 1
-    print(f"dart-lints: {sum(sum(r.values()) for r in counts.values())} findings, none above the baseline")
-    return 0
-
-
-sys.exit(main())
+APP = Path(__file__).resolve().parents[2] / 'apps/flutter'
+raise SystemExit(subprocess.run(['dart', 'analyze', '--fatal-infos'], cwd=APP).returncode)

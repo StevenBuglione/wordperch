@@ -124,7 +124,7 @@ class _AccountSignInState extends State<AccountSignIn> {
     final value = field.text.trim();
     field.clear();
     FocusManager.instance.primaryFocus?.unfocus();
-    flow.submit(value);
+    unawaited(flow.submit(value));
   }
 
   @override

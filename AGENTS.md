@@ -47,11 +47,11 @@ Follow [Rust architecture](docs/contributing/rust-architecture.md). Each domain 
 
 ## WordPerch UI and web ownership
 
-Flutter is the only maintained UI for the browser, Android, TV, iPhone, iPad and the Playground. Work in [apps/flutter](apps/flutter) following the [architecture guide](docs/contributing/flutter-architecture.md). Run `tools/dev/flutter-review check` for Flutter changes and `tools/dev/flutter-review build` for the Playground review. Keep the Playground synthetic. Preserve the database migrations in `crates/store/migrations`.
+Flutter is the only maintained UI for the browser, Android, TV, iPhone, iPad and [WordPerch Studio](docs/contributing/studio.md). Work in [apps/flutter](apps/flutter) following the [architecture guide](docs/contributing/flutter-architecture.md). Run `tools/dev/flutter-review check` for Flutter changes and `tools/dev/flutter-review build` for the Studio review. Use `tools/dev/flutter-review dev` for hot reload. Batch checks after related changes. Preserve the database migrations in `crates/store/migrations`.
 
 The Rust server serves the web reader at `/reader/`. Keep distribution, live provider qualification and device installation separate from feature work.
 
-- Keep fixes scoped to existing behavior. Keep simulated behavior in the Playground. Use AppFlowy Editor for the existing Notebook editor.
+- Keep fixes scoped to existing behavior. Build features once in the reader. Studio mounts the same application with disposable data in `lib/studio`. Keep the archived Playground in `lib/experiments` out of Studio and release builds. Use AppFlowy Editor for the existing Notebook editor.
 - Put reader screens in `apps/flutter/lib/reader`, reusable widgets in the Flutter kit and `lib/ui`, deterministic rules in `lib/domain` and API adapters in `lib/data`. Use `apps/flutter/web_reader` for browser integration and the native hosts for platform bridges.
 - Keep the server, shared contracts, API formats, account boundaries and database migrations intact. Put original test inputs in `tests/fixtures` and end-to-end checks in `tests/integration`. Run `./tools/verify fixture-parity` when reading positions or coverage change.
 - Build the reader with `tools/dev/flutter-reader`. Exercise it against an isolated server with `./tools/verify household` after the [sample build](docs/contributing/README.md#run-a-sample-library). Follow the [client verification guide](docs/contributing/flutter-client.md) for browser, accessibility, native device and upgrade tests.

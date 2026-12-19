@@ -234,7 +234,7 @@ void main() {
     () async {
       await save();
       final json = jsonDecode(files.data['book-test']!) as Json;
-      json['texts']['b'] = 'altered';
+      (json['texts'] as Map)['b'] = 'altered';
       files.data['book-test'] = jsonEncode(json);
       final api = fixture();
       await expectLater(

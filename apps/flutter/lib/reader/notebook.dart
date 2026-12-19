@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -114,9 +116,9 @@ class NotebookPageState extends State<NotebookPage> {
     super.initState();
     widget.session.addListener(refresh);
     FocusManager.instance.addEarlyKeyEventHandler(_shortcut);
-    index.restorePins();
+    unawaited(index.restorePins());
     index.reset();
-    index.load(all: true);
+    unawaited(index.load(all: true));
   }
 
   @override
@@ -141,7 +143,7 @@ class NotebookPageState extends State<NotebookPage> {
   void refresh() {
     _suggestionCount = null;
     index.reset();
-    index.load(all: true);
+    unawaited(index.load(all: true));
   }
 
   KeyEventResult _shortcut(KeyEvent event) {
@@ -458,7 +460,7 @@ class NotebookPageState extends State<NotebookPage> {
             return;
           }
           select(n);
-          if (tv && n['href'] != null) route(n);
+          if (tv && n['href'] != null) unawaited(route(n));
         },
         peek: (n) {
           if (mounted && n['id'] != selected) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -93,15 +94,17 @@ class _FocusFrameState extends State<FocusFrame> {
               : math.min(height * .055, 62.0);
           void display() {
             final depth = lower.currentContext?.size?.height ?? 120;
-            focusMenu(
-              c,
-              r,
-              more: false,
-              inset: EdgeInsets.fromLTRB(
-                12,
-                12,
-                margin,
-                short ? 14 : math.min(depth + bottom + 12, height * .43),
+            unawaited(
+              focusMenu(
+                c,
+                r,
+                more: false,
+                inset: EdgeInsets.fromLTRB(
+                  12,
+                  12,
+                  margin,
+                  short ? 14 : math.min(depth + bottom + 12, height * .43),
+                ),
               ),
             );
           }

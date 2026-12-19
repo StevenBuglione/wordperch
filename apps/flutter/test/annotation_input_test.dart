@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:wordperch_playground/features/notebook/manuscript_view.dart';
 import 'package:wordperch_playground/reader/application.dart';
+import 'package:wordperch_playground/ui/editor/manuscript_view.dart';
 
 import 'library_test.dart' show click;
 import 'notebook_connected_test.dart' show entry;

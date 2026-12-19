@@ -57,7 +57,7 @@ class _AccountReviewState extends State<AccountReview> {
       const Duration(milliseconds: 250),
       () => setState(() => visible = true),
     );
-    scan();
+    unawaited(scan());
   }
 
   Future<void> scan() async {
@@ -106,7 +106,7 @@ class _AccountReviewState extends State<AccountReview> {
       controller = null;
       rows = null;
     });
-    scan();
+    unawaited(scan());
   }
 
   @override

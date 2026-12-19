@@ -21,7 +21,7 @@ bool validLimits(Json rights) {
 }
 
 String usageLabel(Json u) {
-  final limit = u['limits']?['monthly'];
+  final limit = (u['limits'] as Json?)?['monthly'];
   return '${u['month'] ?? 0}${limit == null ? "" : " of $limit"} requests in 30 days';
 }
 

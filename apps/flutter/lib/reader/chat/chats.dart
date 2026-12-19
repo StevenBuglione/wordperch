@@ -50,7 +50,7 @@ class _ChatsState extends State<Chats> {
   void initState() {
     super.initState();
     subscription = widget.feed?.conversation.listen(event);
-    reload();
+    unawaited(reload());
   }
 
   @override
@@ -58,7 +58,7 @@ class _ChatsState extends State<Chats> {
     super.didUpdateWidget(old);
     if (old.active != widget.active) {
       if (widget.active) {
-        reload();
+        unawaited(reload());
       } else {
         cancel();
       }
@@ -74,7 +74,7 @@ class _ChatsState extends State<Chats> {
   @override
   void dispose() {
     cancel();
-    subscription?.cancel();
+    unawaited(subscription?.cancel());
     scroll.dispose();
     super.dispose();
   }
@@ -107,7 +107,7 @@ class _ChatsState extends State<Chats> {
       if (live) {
         timer = Timer.periodic(const Duration(seconds: 1), (tick) {
           if (tick.tick % 3 == 0 && widget.feed?.connected != true) {
-            reload();
+            unawaited(reload());
           } else {
             setState(() => now = DateTime.now().millisecondsSinceEpoch);
           }

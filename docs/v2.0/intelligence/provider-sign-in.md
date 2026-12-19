@@ -52,7 +52,7 @@ Tests use stand-in providers with synthetic tokens. No real provider or account 
 
 - The AI accounts [conformance suite](../../../crates/conformance/src/suite/ai_accounts.rs) runs against the server: a reader's AI accounts are listed for them and their TV, a reader connects an OpenRouter key and signs out, and a TV hands a sign-in to the reader's phone.
 - [`providers_readers.rs`](../../../crates/intelligence/tests/providers_readers.rs): sign-ins belong to one reader and expire, and a QR reference is redeemed once, by the same reader.
-- [`providers_codex.rs`](../../../crates/intelligence/tests/providers_codex.rs): a device sign-in connects the reader, a waiting sign-in holds the reader's step until cancelled, the device prompt is read only from OpenAI's hosts, a refreshed sign-in is written back only for the same account, and a refused sign-in asks the reader to sign in again.
+- [`providers_codex.rs`](../../../crates/server/tests/intelligence_providers_codex.rs): a device sign-in connects the reader, a waiting sign-in holds the reader's step until cancelled, the device prompt is read only from OpenAI's hosts, a refreshed sign-in is written back only for the same account, and a refused sign-in asks the reader to sign in again.
 - `DeviceSignIn::problems` in the provider contract kit ([`declaration.rs`](../../../crates/testkit/src/provider/declaration.rs)) refuses device sign-in endpoints off their host or over http, and a declaration with both or neither of a client id and a registration endpoint.
 - [`reader_accounts_test.dart`](../../../apps/flutter/test/reader_accounts_test.dart) checks each device's connection sheet and its states in the Flutter client.
 
@@ -76,7 +76,7 @@ The generic device-code route for a declared provider, with one-time client regi
   - **Open Claude** opens `claude.ai` as an ordinary link.
 - **The phone that scans.** Before it starts anything, it shows the reader's name, Claude and `claude.ai`, and asks the reader to continue. The server refuses another reader's phone. The screen that showed the code turns Connected, or Expired.
 - **While Explain runs.** The request card reads "Explain with Claude" and "Uses your Claude plan · 1 passage", with Stop beside it.
-- **Verified with a stand-in Claude** in a fake engine, with no real account ([`providers_claude.rs`](../../../crates/intelligence/tests/providers_claude.rs), [`providers_readers.rs`](../../../crates/intelligence/tests/providers_readers.rs) and the AI settings [conformance suite](../../../crates/conformance/src/suite/ai_settings.rs)):
+- **Verified with a stand-in Claude** in a fake engine, with no real account ([`providers_claude.rs`](../../../crates/server/tests/intelligence_providers_claude.rs), [`providers_readers.rs`](../../../crates/intelligence/tests/providers_readers.rs) and the AI settings [conformance suite](../../../crates/conformance/src/suite/ai_settings.rs)):
   - the switch is off by default and hides every route;
   - each of readers A and B signs in to their own profile only;
   - a wrong code ends the sign-in;

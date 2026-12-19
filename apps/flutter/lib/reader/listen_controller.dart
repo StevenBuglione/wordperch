@@ -70,7 +70,7 @@ class ListenController extends ChangeNotifier {
       r.seek(0);
       preview();
     }
-    _play();
+    unawaited(_play());
   }
 
   void chooseRate(double next) {
@@ -79,7 +79,7 @@ class ListenController extends ChangeNotifier {
     pause();
     r.look.setRate(next);
     if (resume) {
-      _play();
+      unawaited(_play());
     } else {
       _notify();
     }
@@ -120,7 +120,7 @@ class ListenController extends ChangeNotifier {
     error = null;
     preview();
     if (resume) {
-      _play();
+      unawaited(_play());
     } else {
       _notify();
     }
@@ -191,7 +191,7 @@ class ListenController extends ChangeNotifier {
           }
           if (--remaining == 0) {
             timer.cancel();
-            advance();
+            unawaited(advance());
           }
           _notify();
         });

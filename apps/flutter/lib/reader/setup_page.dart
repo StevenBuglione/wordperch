@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/access.dart';
@@ -30,7 +32,7 @@ class _SetupPageState extends State<SetupPage> {
   @override
   void initState() {
     super.initState();
-    state.refresh();
+    unawaited(state.refresh());
   }
 
   @override

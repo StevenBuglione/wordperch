@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -59,7 +61,7 @@ class _AskPage extends State<AskPage> {
     final ready = controller.refreshModels();
     if (widget.book != null) controller.reset(widget.book);
     controller.draft.text = widget.question ?? '';
-    if (widget.thread case final id?) controller.load(id);
+    if (widget.thread case final id?) unawaited(controller.load(id));
     final first = widget.question;
     if (widget.askNow && first != null && widget.thread == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {

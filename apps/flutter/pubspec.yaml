@@ -1,5 +1,5 @@
 name: wordperch_playground
-description: WordPerch Flutter reader and isolated design Playground.
+description: WordPerch Flutter reader and WordPerch Studio.
 publish_to: none
 environment:
   sdk: '>=3.10.0 <4.0.0'
@@ -8,6 +8,7 @@ dependencies:
     git:
       url: https://github.com/AppFlowy-IO/appflowy-editor.git
       ref: 81427fbf5bb9a744bf59d5559a1dd57c8902ecc6
+  characters: ^1.4.1
   collection: ^1.19.1
   crypto: ^3.0.8
   cupertino_icons: ^2.0.0

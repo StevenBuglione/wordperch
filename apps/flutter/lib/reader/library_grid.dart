@@ -87,7 +87,7 @@ class _LibraryGrid extends State<LibraryGrid> {
     widget.session.addListener(refresh);
     scroll.addListener(more);
     unawaited(facets());
-    load();
+    unawaited(load());
   }
 
   @override
@@ -102,7 +102,7 @@ class _LibraryGrid extends State<LibraryGrid> {
         problem == null &&
         cursor != null &&
         scroll.position.extentAfter < 600) {
-      load();
+      unawaited(load());
     }
   }
 
@@ -113,7 +113,7 @@ class _LibraryGrid extends State<LibraryGrid> {
       return;
     }
     generation++;
-    load(replace: true);
+    unawaited(load(replace: true));
   }
 
   void reset() {
@@ -124,7 +124,7 @@ class _LibraryGrid extends State<LibraryGrid> {
     index = null;
     problem = null;
     if (scroll.hasClients) scroll.jumpTo(0);
-    load();
+    unawaited(load());
   }
 
   Future<void> load({bool replace = false}) async {

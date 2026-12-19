@@ -86,7 +86,7 @@ The [Rust server](crates) connects to Kavita and serves the browser reader at `/
 
 Choose a [task ready to start](https://github.com/users/StevenBuglione/projects/1/views/2), [propose an improvement](https://github.com/StevenBuglione/wordperch/issues/new/choose) or see the [release plan](https://github.com/users/StevenBuglione/projects/1/views/4). Our [planning guide](docs/contributing/planning.md) explains how we track progress and review changes.
 
-Start with the [code map](docs/contributing/README.md#find-the-code), [run a sample library](docs/contributing/README.md#run-a-sample-library) or [open the Playground](apps/flutter/README.md). [Install Lefthook](docs/contributing/releases.md#install-the-git-hooks) and run checks locally. GitHub Actions runs only Google Release Please to prepare release notes, version changes and GitHub prereleases.
+Start with the [code map](docs/contributing/README.md#find-the-code), [run a sample library](docs/contributing/README.md#run-a-sample-library) or [open WordPerch Studio](apps/flutter/README.md). [Install Lefthook](docs/contributing/releases.md#install-the-git-hooks) and run checks locally. GitHub Actions runs only Google Release Please to prepare release notes, version changes and GitHub prereleases.
 
 Read [how WordPerch handles your data](PRIVACY.md) before connecting a private library or optional service.
 

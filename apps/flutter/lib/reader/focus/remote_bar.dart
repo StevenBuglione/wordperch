@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/catalog.dart';
@@ -71,19 +73,21 @@ class RemoteBar extends StatelessWidget {
         : w.readerNumberedChapter(chapter);
     void menu(bool more) {
       if (listen != null) {
-        listen!.menu(context, book.title, more, compact);
+        unawaited(listen!.menu(context, book.title, more, compact));
         return;
       }
       if (page != null) {
         page!.menu(more, compact);
         return;
       }
-      focusMenu(
-        context,
-        r,
-        more: more,
-        tv: true,
-        inset: EdgeInsets.fromLTRB(92, 60, 92, compact ? 334 : 386),
+      unawaited(
+        focusMenu(
+          context,
+          r,
+          more: more,
+          tv: true,
+          inset: EdgeInsets.fromLTRB(92, 60, 92, compact ? 334 : 386),
+        ),
       );
     }
 

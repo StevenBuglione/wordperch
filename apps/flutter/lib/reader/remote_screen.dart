@@ -19,10 +19,12 @@ void showRemote(
   String id,
   String name,
 ) {
-  showPage<void>(
-    context,
-    RemoteScreen(session, id, name),
-    location: ReaderLocation(['remote', id], 'Remote'),
+  unawaited(
+    showPage<void>(
+      context,
+      RemoteScreen(session, id, name),
+      location: ReaderLocation(['remote', id], 'Remote'),
+    ),
   );
 }
 
@@ -45,7 +47,7 @@ class _RemoteScreen extends State<RemoteScreen> {
   @override
   void initState() {
     super.initState();
-    poll();
+    unawaited(poll());
   }
 
   @override

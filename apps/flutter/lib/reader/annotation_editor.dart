@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:appflowy_editor/appflowy_editor.dart' as af;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
@@ -10,9 +12,9 @@ import '../data/notebook.dart';
 import '../data/notes.dart';
 import '../domain/study_entry.dart';
 import '../domain/study_forms.dart';
-import '../features/notebook/manuscript.dart';
-import '../features/notebook/manuscript_view.dart';
 import '../kit.dart';
+import '../ui/editor/manuscript.dart';
+import '../ui/editor/manuscript_view.dart';
 import '../ui/wp_glyph.dart';
 import 'components.dart';
 import 'i18n/language.dart';
@@ -86,7 +88,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
         defaultTargetPlatform == TargetPlatform.android) {
       FocusManager.instance.addEarlyKeyEventHandler(_selectAll);
     }
-    loadPeople();
+    unawaited(loadPeople());
   }
 
   KeyEventResult _selectAll(KeyEvent event) {
@@ -352,7 +354,7 @@ class _AnnotationEditor extends State<AnnotationEditor> {
     final editor = PopScope<bool>(
       canPop: false,
       onPopInvokedWithResult: (did, _) {
-        if (!did) leave();
+        if (!did) unawaited(leave());
       },
       child: Scaffold(
         appBar: AppBar(
@@ -454,7 +456,6 @@ class _AnnotationEditor extends State<AnnotationEditor> {
                           manuscript,
                           displayOf(context),
                           scroll,
-                          (_) {},
                           plainHint: format.hint(context.words),
                           focus: fieldFocus,
                           autoFocus: autoFocus && format == EntryFormat.note,

@@ -21,7 +21,7 @@ import '../domain/reader_citation.dart';
 import '../domain/reading_pace.dart';
 import '../domain/study_forms.dart';
 import '../domain/text_anchor.dart';
-import '../features/reader/reading_controller.dart';
+import '../ui/reader_preferences.dart';
 import 'chapter_style.dart';
 import 'focus/playback.dart';
 

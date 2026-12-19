@@ -24,7 +24,7 @@ class _RecentActivityState extends State<RecentActivity> {
   @override
   void initState() {
     super.initState();
-    if (!widget.store.api.isDisplay) reload();
+    if (!widget.store.api.isDisplay) unawaited(reload());
   }
 
   @override

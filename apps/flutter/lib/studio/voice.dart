@@ -1,0 +1,83 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import '../data/api.dart';
+import '../data/voice_wire.dart';
+import '../reader/voice/audio.dart';
+import '../reader/voice/conversation.dart';
+
+Conversation sampleConversation(String account) =>
+    Conversation(() async => _Voice(), _SilentAudio(), account);
+
+class _SilentAudio implements VoiceAudio {
+  @override
+  Future<bool> hear(void Function(Uint8List) chunk) async => true;
+  @override
+  void stopHearing() {}
+  @override
+  void play(Uint8List pcm, void Function() drained) => drained();
+  @override
+  void silence() {}
+  @override
+  void release() {}
+}
+
+class _Voice implements VoiceWire {
+  final _frames = StreamController<Object>();
+  final _pending = <Timer>[];
+  @override
+  Stream<Object> get frames => _frames.stream;
+  void _cancel() {
+    for (final timer in _pending) {
+      timer.cancel();
+    }
+    _pending.clear();
+  }
+
+  @override
+  void close() {
+    _cancel();
+    unawaited(_frames.close());
+  }
+
+  void _emit(int ms, String type, [String? text]) {
+    _pending.add(
+      Timer(Duration(milliseconds: ms), () {
+        if (!_frames.isClosed) {
+          _frames.add(
+            jsonEncode({
+              'type': type,
+              if (text != null) ...{'text': text, 'final': true},
+            }),
+          );
+        }
+      }),
+    );
+  }
+
+  @override
+  void send(Object message) {
+    if (message is! String) return;
+    final type = (jsonDecode(message) as Json)['type'];
+    switch (type) {
+      case 'open':
+        _emit(240, 'connected');
+      case 'listen':
+        _emit(1100, 'heard', 'What changed at the crossing?');
+        _emit(
+          2050,
+          'answer',
+          'The river is wider now. The missing bridge means the old map can no longer guide the way.',
+        );
+      case 'text':
+        _emit(
+          760,
+          'answer',
+          'Look at the bridge on the old map and compare it with the river in front of Mara.',
+        );
+      case 'cancel' || 'end':
+        _cancel();
+    }
+  }
+}

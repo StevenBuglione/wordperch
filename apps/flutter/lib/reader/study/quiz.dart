@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/api.dart';
@@ -264,7 +266,7 @@ class _StudyQuizState extends State<StudyQuiz> {
                     sending,
                     (i) {
                       if (!ordered) {
-                        send([i]);
+                        unawaited(send([i]));
                         return;
                       }
                       setState(

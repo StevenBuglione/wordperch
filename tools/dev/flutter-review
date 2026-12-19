@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Assemble only synthetic assets: the Playground build, its review shell and the scene manifest.
+# Assemble only synthetic assets: the Studio build, its review shell and the scene manifest.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 app="$root/apps/flutter"
@@ -16,7 +16,7 @@ prepare() {
 }
 assemble() {
   cd "$app"
-  [[ -f build/web/main.dart.js ]] || {
+  [[ -f build/web/main.dart.js ]] && grep -Fq wpStudio build/web/main.dart.js || {
     echo 'Run tools/dev/flutter-review build first.' >&2
     exit 1
   }
@@ -34,11 +34,17 @@ PY
 case "${1:-help}" in
   prepare) prepare ;;
   check) prepare; python3 "$root/tools/i18n/flutter_catalog.py" --check; dart format --output=none --set-exit-if-changed $(find lib tool test -name '*.dart' ! -name '*.g.dart'); python3 "$root/tools/dev/dart-lints"; dart run tool/layers.dart; flutter test --no-pub ;;
+  dev)
+    prepare
+    export CHROME_EXECUTABLE="${CHROME_EXECUTABLE:-$(command -v chromium || command -v google-chrome || true)}"
+    port=${STUDIO_PORT:-19781}
+    exec flutter run --no-pub --hot -d chrome --target=lib/studio.dart --no-web-resources-cdn \
+      --web-hostname=127.0.0.1 --web-port="$port" --web-launch-url="http://127.0.0.1:$port/?${2:-display=web&scene=home}" ;;
   build)
     prepare
     flutter build web --release --no-pub --no-web-resources-cdn --no-wasm-dry-run
     assemble ;;
   assemble) assemble ;;
   start|stop|status) exec python3 "$root/tools/dev/flutter-review-host" "$1" ;;
-  *) echo "Usage: $0 {prepare|check|build|assemble|start|stop|status}" >&2; exit 2 ;;
+  *) echo "Usage: $0 {prepare|dev|check|build|assemble|start|stop|status}" >&2; exit 2 ;;
 esac

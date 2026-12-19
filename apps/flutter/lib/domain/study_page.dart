@@ -1,5 +1,4 @@
-import '../data/api.dart';
-import '../data/discovery.dart' show items;
+import 'wire_values.dart';
 
 const explanationKinds = {
   'Meaning',

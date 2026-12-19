@@ -13,7 +13,7 @@ window.addEventListener("message", e => {
 const webKit = /AppleWebKit/.test(navigator.userAgent) && !/(Chrome|Chromium|Edg)\//.test(navigator.userAgent);
 _flutter.loader.load({config: {canvasKitBaseUrl: "canvaskit/", canvasKitForceCpuOnly: webKit}});
 for (const event of ["pointerdown", "keydown"]) {
-  window.addEventListener(event, () => {
-    if (parent !== window) parent.postMessage({interacting: true}, location.origin);
+  window.addEventListener(event, e => {
+    if (parent !== window) parent.postMessage({interacting: true, escape: e.key === "Escape"}, location.origin);
   }, {capture: true});
 }
