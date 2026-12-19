@@ -159,8 +159,8 @@ pub fn complete_chapter<L: wordperch_reading_api::library::Library<wordperch_sto
         ranges: &ranges,
         recorded: &recorded,
     };
-    let completion = chapters::complete_chapter(progress, kind, href, mode, now)
-        .map_err(|Failure(code)| Error::Failure(code))?;
+    let completion =
+        chapters::complete_chapter(progress, kind, href, mode, now).map_err(|Failure(code)| Error::Failure(code))?;
     if let Some(changed) = &completion.changed {
         db.execute(
             "INSERT INTO reader_chapter_completion(principal_id, edition_id, href, completed_at, mode) VALUES(?,?,?,?,?)
@@ -308,14 +308,7 @@ pub fn acknowledge(
         None => None,
     };
     let claim = rules::WriterClaim { boot, session, edition };
-    let decided = rules::acknowledge(
-        row.as_ref(),
-        claim,
-        batch,
-        revision,
-        text.as_deref(),
-        now_ms,
-    )?;
+    let decided = rules::acknowledge(row.as_ref(), claim, batch, revision, text.as_deref(), now_ms)?;
     let (range, elapsed, ack) = match decided {
         Acknowledgement::Replayed(ack) => return Ok(ack),
         Acknowledgement::Recorded { range, elapsed, ack } => (range, elapsed, ack),
