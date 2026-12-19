@@ -1,13 +1,11 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
+use wordperch_accounts_api::reader::Reader as _;
 use wordperch_reading_api::export::Export as _;
 
 use axum::body::Body;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
-use rusqlite::OptionalExtension as _;
 use serde_json::json;
 use wordperch_core::utf16;
 use wordperch_reading_api::export;
@@ -115,13 +113,7 @@ async fn by_ticket<S: Services>(api: &Arc<Api<S>>, ticket: &str) -> Result<expor
                 return Err(Error::Failure("sign_in_required"));
             }
             store.read(|db| {
-                let name: Option<String> = db
-                    .query_row(
-                        "SELECT name FROM library_reader WHERE id=? AND active=1",
-                        [&reader],
-                        |r| r.get(0),
-                    )
-                    .optional()?;
+                let name = S::AccountsReader::active_name(db, &reader)?;
                 let name = name.ok_or(Error::Failure("sign_in_required"))?;
                 S::ReadingExport::export(db, &reader, &name, now, &options)
             })

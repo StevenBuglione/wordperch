@@ -1,14 +1,14 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use std::sync::Arc;
 use std::time::Duration;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::events::Events as _;
+use wordperch_library_api::notebook::Notebook as _;
 use wordperch_library_api::notes::Notes as _;
 use wordperch_notify_api::automations::Automations as _;
 use wordperch_notify_api::hooks::HooksCalls as _;
 use wordperch_notify_api::targets::Targets as _;
+use wordperch_reading_api::marks::MarksCalls as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -396,7 +396,7 @@ async fn markdown<S: Services>(api: &Arc<Api<S>>, record: &Record, event: Event)
     };
     let (r, b) = (record.clone(), event.book.id.clone());
     let (notes, finished) = api
-        .db(move |store| store.read(|db| Ok(markdown_notes::<S>(db, &r, &b)?)))
+        .db(move |store| store.read(|db| markdown_notes::<S>(db, &r, &b)))
         .await?;
     tokio::task::spawn_blocking(move || S::NotifyTargets::write_markdown(&folder, &event, &notes, finished, now()))
         .await
@@ -408,29 +408,18 @@ fn markdown_notes<S: Services>(
     db: &Connection,
     record: &Record,
     book: &str,
-) -> rusqlite::Result<(Vec<Note>, Option<i64>)> {
+) -> wordperch_store::Result<(Vec<Note>, Option<i64>)> {
     let private = S::LibraryEvents::private_book(db, &record.principal, book)?;
     let notes = if private || !S::NotifyTargets::lists_notes(record) {
         Vec::new()
     } else {
-        let mut statement = db.prepare(
-            "SELECT quote, body, chapter FROM reader_note WHERE principal_id=? AND book_id=? AND placement IS NOT 'left'
-             ORDER BY chapter IS NULL, chapter, href, start_offset, created_at",
-        )?;
-        let rows = statement.query_map([record.principal.as_str(), book], |r| {
-            Ok(Note {
-                quote: r.get(0)?,
-                body: r.get(1)?,
-                chapter: r.get(2)?,
-            })
-        })?;
-        S::NotifyTargets::chosen_notes(record, rows.collect::<rusqlite::Result<_>>()?)
+        let notes = S::LibraryNotebook::notes_in_order(db, &record.principal, book)?
+            .into_iter()
+            .map(|(quote, body, chapter)| Note { quote, body, chapter })
+            .collect();
+        S::NotifyTargets::chosen_notes(record, notes)
     };
-    let finished = db.query_row(
-        "SELECT MAX(at) FROM reader_finish_event WHERE principal_id=? AND book_id=?",
-        [record.principal.as_str(), book],
-        |r| r.get(0),
-    )?;
+    let finished = S::ReadingMarks::finished_at(db, &record.principal, book)?;
     Ok((notes, finished))
 }
 

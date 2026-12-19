@@ -46,9 +46,15 @@ edition::# [derive (Debug , Serialize)] pub struct TextBlock { pub descriptor : 
 edition::# [derive (Debug)] pub enum Metadata { Found (PublicationExport) , None , }
 edition::trait Edition< D : Db >
 edition::trait Edition< D : Db >::fn block (db : & D :: Conn , edition : & str , id : & str) -> Result < TextBlock , D :: Failure >
+edition::trait Edition< D : Db >::fn fields (db : & D :: Conn , edition : & str) -> Result < Option < String > , D :: Failure >
 edition::trait Edition< D : Db >::fn manifest (db : & D :: Conn , edition : & str) -> Result < Manifest , D :: Failure >
 edition::trait Edition< D : Db >::fn publication (db : & D :: Conn , edition : & str) -> Result < Metadata , D :: Failure >
+edition::trait Edition< D : Db >::fn resource (db : & D :: Conn , edition : & str , href : & str) -> Result < Option < (String , String) > , D :: Failure >
+edition::trait Edition< D : Db >::fn resource_lengths (db : & D :: Conn , edition : & str) -> Result < Vec < (String , i32) > , D :: Failure >
 edition::trait Edition< D : Db >::fn section (db : & D :: Conn , edition : & str , href : & str) -> Result < Section , D :: Failure >
+edition::trait Edition< D : Db >::fn series (db : & D :: Conn , edition : & str) -> Result < Option < String > , D :: Failure >
+edition::trait Edition< D : Db >::fn series_digests (db : & D :: Conn , series : & str) -> Result < Vec < String > , D :: Failure >
+edition::trait Edition< D : Db >::fn source (db : & D :: Conn , edition : & str) -> Result < Option < (String , String) > , D :: Failure >
 evidence::# [derive (Debug , Clone , Copy)] pub struct Start < 'a > { pub href : & 'a str , pub offset : i32 , pub base_revision : i32 , }
 evidence::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Lease { pub epoch : String , pub expires_at : i64 , pub offset : i32 , }
 evidence::trait Evidence< D : Db >
@@ -111,6 +117,8 @@ marks::# [derive (Debug , Clone , Default , Serialize)] pub struct Marks { pub f
 marks::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields)] pub struct UpNextOrder { pub books : Vec < String > , }
 marks::impl UpNextOrder::fn valid (& self) -> bool
 marks::trait MarksCalls< D : Db >
+marks::trait MarksCalls< D : Db >::fn finish_order (db : & D :: Conn , principal : & str) -> Result < Vec < String > , D :: Failure >
+marks::trait MarksCalls< D : Db >::fn finished_at (db : & D :: Conn , principal : & str , book : & str) -> Result < Option < i64 > , D :: Failure >
 marks::trait MarksCalls< D : Db >::fn mark (db : & D :: Conn , principal : & str , book : & str , change : & Change , now : i64) -> Result < Marks , D :: Failure >
 marks::trait MarksCalls< D : Db >::fn marked (db : & D :: Conn , principal : & str , mark : & str) -> Result < Vec < String > , D :: Error >
 marks::trait MarksCalls< D : Db >::fn marks (db : & D :: Conn , principal : & str , book : & str) -> Result < Marks , D :: Error >

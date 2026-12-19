@@ -212,6 +212,23 @@ pub fn markdown(note: &Note) -> String {
     out
 }
 
+pub fn recent_saved(db: &Connection, reader: &str, edition: &str) -> Result<Vec<wordperch_study_api::notes::Saved>> {
+    Ok(db
+        .prepare(
+            "SELECT id, href, content, created_at FROM saved_study_note WHERE principal_id = ? AND edition_id = ?
+            ORDER BY created_at DESC LIMIT 24",
+        )?
+        .query_map([reader, edition], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+pub fn saved_counts(db: &Connection, reader: &str, edition: &str) -> Result<Vec<(String, i32)>> {
+    Ok(db
+        .prepare("SELECT href, COUNT(*) FROM saved_study_note WHERE principal_id = ? AND edition_id = ? GROUP BY href")?
+        .query_map([reader, edition], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

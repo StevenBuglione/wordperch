@@ -1,5 +1,4 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
+use wordperch_accounts_api::display::Display as _;
 mod lending;
 
 use std::sync::Arc;
@@ -263,11 +262,7 @@ async fn add_draft<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String
     let device = reader.device.clone();
     let draft = in_book(api, &reader, true, move |db, g, now| {
         let name: Option<String> = match &device {
-            Some(id) => rusqlite::OptionalExtension::optional(db.query_row(
-                "SELECT name FROM display_device WHERE id=?",
-                [id],
-                |r| r.get(0),
-            ))?,
+            Some(id) => S::AccountsDisplay::device_name(db, id)?,
             None => None,
         };
         let input = placed::<S>(db, &edition, &input)?;

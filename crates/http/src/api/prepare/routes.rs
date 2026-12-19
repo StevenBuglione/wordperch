@@ -1,5 +1,4 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
+use wordperch_reading_api::edition::Edition as _;
 mod replies;
 
 use std::sync::Arc;
@@ -11,7 +10,6 @@ use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
-use rusqlite::OptionalExtension as _;
 use serde_json::json;
 use wordperch_content::{comic, ebooks, epub, pdf};
 use wordperch_core::utf16;
@@ -138,11 +136,7 @@ async fn prepared_file<S: Services>(api: &Arc<Api<S>>, reader: Reader, edition: 
     let opened = checked_edition(api, &reader, edition, false).await?;
     let e = edition.to_owned();
     let (digest, version) = in_edition(api, &reader, move |db, _, _| {
-        Ok(db.query_row(
-            "SELECT source_sha256, text_version FROM reading_edition WHERE id=?",
-            [&e],
-            |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
-        )?)
+        S::ReadingEdition::source(db, &e)?.ok_or_else(|| Error::from(rusqlite::Error::QueryReturnedNoRows))
     })
     .await?;
     if !S::LibraryOffline::is_digest(&digest) {
@@ -443,9 +437,7 @@ pub(in crate::api) async fn original_for<S: Services>(
     let borrowed = api
         .db(move |store| {
             store.write(|tx| {
-                let work: Option<String> = tx
-                    .query_row("SELECT series_id FROM reading_edition WHERE id=?", [&e], |r| r.get(0))
-                    .optional()?;
+                let work = S::ReadingEdition::series(tx, &e)?;
                 Ok(match work {
                     Some(work) => S::LibraryLoans::open(tx, &p, &work, now())?.is_some(),
                     None => false,
@@ -459,14 +451,9 @@ pub(in crate::api) async fn original_for<S: Services>(
     checked_edition(api, reader, edition, false).await?;
     let e = edition.to_owned();
     let (digest, title) = in_edition(api, reader, move |db, _, _| {
-        let digest: String = db.query_row("SELECT source_sha256 FROM reading_edition WHERE id=?", [&e], |r| {
-            r.get(0)
-        })?;
-        let fields: Option<String> = db
-            .query_row("SELECT fields FROM edition_metadata WHERE edition_id=?", [&e], |r| {
-                r.get(0)
-            })
-            .optional()?;
+        let (digest, _) =
+            S::ReadingEdition::source(db, &e)?.ok_or_else(|| Error::from(rusqlite::Error::QueryReturnedNoRows))?;
+        let fields = S::ReadingEdition::fields(db, &e)?;
         let title = fields
             .and_then(|f| serde_json::from_str::<serde_json::Value>(&f).ok())
             .and_then(|v| v.get("title").and_then(serde_json::Value::as_str).map(str::to_owned));

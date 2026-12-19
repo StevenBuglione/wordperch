@@ -1,13 +1,12 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_library_api::catalog::sync::Sync as _;
+use wordperch_library_api::source::SourceCalls as _;
 
-use rusqlite::{OptionalExtension as _, Transaction};
+use rusqlite::Transaction;
 use wordperch_accounts_api::upstream::{KeyFailure, Linked};
 use wordperch_jobs_api::{Queue as _, Run, Share};
 use wordperch_kavita_api::Failure;
@@ -220,9 +219,7 @@ pub(super) async fn with_upstream<S: Services>(
         .db(move |store| {
             store.read(|db| {
                 let linked = S::AccountsUpstream::scheduled(db, &p, &c)?;
-                let base: Option<String> = db
-                    .query_row("SELECT base_url FROM library_connection WHERE id=?", [&c], |r| r.get(0))
-                    .optional()?;
+                let base = S::LibrarySource::base_url(db, &c)?;
                 Ok((linked, base))
             })
         })

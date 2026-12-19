@@ -54,11 +54,6 @@ pub(crate) const BUILT: &[Allowed] = &[
         "one `SELECT *` per table the dump lists from sqlite_master",
     ),
     allow(
-        "crates/http/src/api/edition.rs",
-        "principal",
-        "a helper given whole statements: its callers' literals are checked where they are written",
-    ),
-    allow(
         "crates/intelligence/src/providers/opencode.rs",
         "OpenCodeProvider::attempt",
         "not a database call: a provider route's `prepare`",

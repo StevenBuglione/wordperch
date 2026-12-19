@@ -1,5 +1,3 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use crate::Services;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -91,10 +89,7 @@ fn history<S: Services>(db: &Connection, ask: &Ask, listed: &Listed) -> Result<H
             started.push(book.id.clone());
         }
     }
-    let events: Vec<String> = db
-        .prepare("SELECT book_id, at FROM reader_finish_event WHERE principal_id=? ORDER BY at")?
-        .query_map([principal], |r| r.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
+    let events = S::ReadingMarks::finish_order(db, principal)?;
     let last = events.into_iter().rev().find(|id| finished.contains(id)).or_else(|| {
         let mut best: Option<(&String, i64)> = None;
         for id in finished.iter().filter(|id| last_read(&listed.progress, id) > 0) {

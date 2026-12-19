@@ -40,10 +40,10 @@ Async trait methods return `impl Future<Output = ...> + Send`. `async-trait` is 
 - **Layers and boundaries** (`tests/boundaries.rs`, `tests/rules.rs`, `tests/confinement.rs`): a dependency that crosses the table above, a member without a layer, workspace lint settings or edition 2024, and a banned crate (`async-trait`, `lazy_static`, `once_cell`, `openssl`).
 - **Contracts** (`tests/public_api.rs`): every api crate's public surface is snapshotted in `public-api.txt`, and a change fails until the snapshot is updated with `UPDATE_PUBLIC_API=1`. Every api crate that has an implementation ships a `contract` feature, and the implementation runs it in `tests/contract.rs`.
 - **Comments** (`cargo xtask comments`): none in Rust, Dart, Kotlin or Swift.
-- **Sources** (`tests/sources.rs`): no file over 600 lines; no `pub use` glob; no process launcher outside the content helper; no SQL in `http` outside the files in `crates/http/sql-exempt.json`, enforced by `crates/http/clippy.toml`.
+- **Sources** (`tests/sources.rs`): no file over 600 lines; no `pub use` glob; no process launcher outside the content helper; no SQL in `http` except in its test modules, enforced by `crates/http/clippy.toml`.
 - **Lints** (`cargo xtask lints`): the workspace lint set, with `pedantic` and the restriction lints in `Cargo.toml`. A lint is silenced only by `#[expect(lint, reason = "...")]`.
 
-Some files still break a rule from before it existed. They are listed in a baseline: `tools/dev/lints-baseline.json`, `long_files` and `glob_reexports` in `crates/architecture/allowlist.json`, and `crates/http/sql-exempt.json`. `tools/dev/ratchet` fails the gate if any baseline grows. A test also fails when a listed entry is fixed, until the entry is removed, so the lists only shrink.
+Some files still break a rule from before it existed. They are listed in a baseline: `tools/dev/lints-baseline.json`, and `long_files` and `glob_reexports` in `crates/architecture/allowlist.json`. `tools/dev/ratchet` fails the gate if any baseline grows. A test also fails when a listed entry is fixed, until the entry is removed, so the lists only shrink.
 
 ## Adding a domain
 

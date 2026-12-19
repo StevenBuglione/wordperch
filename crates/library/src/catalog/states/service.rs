@@ -3,6 +3,11 @@ use wordperch_store::Sqlite;
 
 impl wordperch_library_api::catalog::states::States<Sqlite> for crate::Library {
     #[inline]
+    fn series_changed_at(db: &Connection, connection: &str, series: &str) -> rusqlite::Result<Option<String>> {
+        super::series_changed_at(db, connection, series)
+    }
+
+    #[inline]
     fn minutes_for(chars: i64) -> i32 {
         super::minutes_for(chars)
     }

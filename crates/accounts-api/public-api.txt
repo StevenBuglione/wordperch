@@ -19,6 +19,9 @@ display::trait Display< D : Db >::fn approve (db : & D :: Tx < '_ > , user : & s
 display::trait Display< D : Db >::fn cancel (db : & D :: Tx < '_ > , id : & str , proof : & str) -> Result < () , D :: Failure >
 display::trait Display< D : Db >::fn create (db : & D :: Tx < '_ > , name : & str , now : i64) -> Result < Code , D :: Failure >
 display::trait Display< D : Db >::fn current (db : & D :: Conn , token : & str , now : i64) -> Result < Device , D :: Failure >
+display::trait Display< D : Db >::fn device_for (db : & D :: Conn , verifier : & [u8]) -> Result < Option < String > , D :: Failure >
+display::trait Display< D : Db >::fn device_name (db : & D :: Conn , id : & str) -> Result < Option < String > , D :: Failure >
+display::trait Display< D : Db >::fn device_principal (db : & D :: Conn , verifier : & [u8] , now : i64) -> Result < Option < String > , D :: Failure >
 display::trait Display< D : Db >::fn inspect (db : & D :: Conn , code : & str , now : i64) -> Result < Candidate , D :: Failure >
 display::trait Display< D : Db >::fn list (db : & D :: Conn , user : & str , now : i64) -> Result < Vec < Device > , D :: Failure >
 display::trait Display< D : Db >::fn record_provider_sign_in (db : & D :: Tx < '_ > , reader_token : & str , pairing : & str) -> Result < () , D :: Failure >
@@ -33,6 +36,8 @@ household::trait Household< D : Db >
 household::trait Household< D : Db >::fn change (tx : & D :: Tx < '_ > , change : & Change) -> Result < Progress , D :: Failure >
 household::trait Household< D : Db >::fn progress (db : & D :: Conn) -> Result < Progress , D :: Failure >
 household::trait Household< D : Db >::fn record_found (tx : & D :: Tx < '_ > , found : & Found) -> Result < () , D :: Failure >
+household::trait Household< D : Db >::fn set_setting (db : & D :: Conn , name : & str , value : & str) -> Result < () , D :: Failure >
+household::trait Household< D : Db >::fn setting (db : & D :: Conn , name : & str) -> Result < Option < String > , D :: Failure >
 identity::# [derive (Clone , PartialEq , Eq)] pub struct OidcSettings { pub issuer : String , pub client_id : String , pub client_secret : Option < String > , pub name : String , pub redirect_uri : String , pub scopes : Vec < String > , pub role_claim : String , pub reader_roles : Vec < String > , pub admin_roles : Vec < String > , pub allow_http : bool , pub check_seconds : i64 , pub confirmed_seconds : i64 , }
 identity::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub struct ServerUri < 'a > { pub scheme : & 'a str , pub host : & 'a str , pub port : Option < & 'a str > , pub rest : & 'a str , }
 identity::# [derive (Debug , Clone , Default)] pub struct Environment { pub provider : Option < OidcSettings > , pub callback_base : String , pub allow_http : bool , pub password_forced : bool , }
@@ -186,20 +191,29 @@ reader::impl Grant::fn session (& self) -> Result < [u8 ; 32] , wordperch_core :
 reader::trait Reader< D : Db >
 reader::trait Reader< D : Db >::fn account < T > (store : & D :: Store , grant : & Grant , write : bool , now : i64 , block : impl FnOnce (& D :: Conn) -> Result < T , D :: Failure > ,) -> Result < T , D :: Failure >
 reader::trait Reader< D : Db >::fn active_connection (db : & D :: Conn) -> Result < Option < String > , D :: Failure >
+reader::trait Reader< D : Db >::fn active_name (db : & D :: Conn , reader : & str) -> Result < Option < String > , D :: Failure >
+reader::trait Reader< D : Db >::fn active_on (db : & D :: Conn , connection : & str) -> Result < Vec < String > , D :: Failure >
 reader::trait Reader< D : Db >::fn for_digest (db : & D :: Conn , digest : & [u8] , connection : & str , now : i64) -> Result < Grant , D :: Failure >
 reader::trait Reader< D : Db >::fn grant (db : & D :: Conn , token : Option < & str > , connection : & str , now : i64) -> Result < Grant , D :: Failure >
+reader::trait Reader< D : Db >::fn installed (db : & D :: Conn) -> Result < bool , D :: Failure >
 reader::trait Reader< D : Db >::fn renew (db : & D :: Tx < '_ > , digest : & [u8 ; 32] , now : i64) -> Result < bool , D :: Failure >
+reader::trait Reader< D : Db >::fn session_principal (db : & D :: Conn , verifier : & [u8] , now : i64) -> Result < Option < String > , D :: Failure >
 reader::trait Reader< D : Db >::fn sign_out (db : & D :: Tx < '_ > , token : & str) -> Result < Option < String > , D :: Failure >
 reader::trait Reader< D : Db >::fn signed_in (store : & D :: Store , token : Option < & str > , display : bool , now : i64) -> Result < Grant , D :: Failure >
 reader::trait Reader< D : Db >::fn still_current (db : & D :: Conn , grant : & Grant , connection : & str , now : i64) -> Result < bool , D :: Failure >
+reading_apps::# [derive (Debug , Clone , Copy)] pub struct Fetch < 'a > { pub principal : & 'a str , pub password : & 'a str , pub book : & 'a str , pub title : & 'a str , }
+reading_apps::# [derive (Debug , Clone , PartialEq , Eq)] pub struct Login { pub id : String , pub principal : String , pub verifier : Vec < u8 > , pub last_used_at : Option < i64 > , }
 reading_apps::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Download { pub book_id : String , pub title : String , pub downloaded_at : i64 , }
 reading_apps::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Password { pub id : String , pub label : String , pub login : String , pub created_at : i64 , pub last_used_at : Option < i64 > , pub revoked_at : Option < i64 > , pub downloads : i64 , pub recent : Vec < Download > , }
 reading_apps::# [derive (Debug , Clone , Serialize)] pub struct Created { pub password : Password , pub secret : String , }
 reading_apps::# [derive (Debug , Clone , Serialize)] pub struct List { pub passwords : Vec < Password > , }
 reading_apps::trait ReadingApps< D : Db >
 reading_apps::trait ReadingApps< D : Db >::fn create (db : & D :: Conn , principal : & str , label : & str , now : i64) -> Result < Created , D :: Failure >
+reading_apps::trait ReadingApps< D : Db >::fn downloaded (db : & D :: Conn , fetch : & Fetch < '_ > , now : i64) -> Result < () , D :: Failure >
 reading_apps::trait ReadingApps< D : Db >::fn list (db : & D :: Conn , principal : & str) -> Result < List , D :: Failure >
+reading_apps::trait ReadingApps< D : Db >::fn password (db : & D :: Conn , login : & str , connection : & str) -> Result < Option < Login > , D :: Failure >
 reading_apps::trait ReadingApps< D : Db >::fn revoke (db : & D :: Conn , principal : & str , id : & str , now : i64) -> Result < () , D :: Failure >
+reading_apps::trait ReadingApps< D : Db >::fn used (db : & D :: Conn , password : & str , now : i64) -> Result < () , D :: Failure >
 trait Common< D : Db >
 trait Common< D : Db >::fn token_shaped (token : & str) -> bool
 upstream::# [derive (Debug , Clone , Copy , PartialEq , Eq)] pub enum KeyFailure { Reader (& 'static str) , Unexpected , }

@@ -1,6 +1,5 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use std::sync::Arc;
+use wordperch_accounts_api::household::Household as _;
 use wordperch_accounts_api::reader::Reader as _;
 
 use axum::body::Body;
@@ -8,7 +7,7 @@ use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use rusqlite::{Connection, OptionalExtension as _};
+use rusqlite::Connection;
 use wordperch_kavita_api::cover::COVER_TYPES;
 use wordperch_library_api::showcase::Covers as _;
 use wordperch_store::Error;
@@ -104,7 +103,7 @@ async fn show_on_wall<S: Services>(
     let kept = api
         .db(move |store| {
             let connection = store.read(|db| -> wordperch_store::Result<Option<String>> {
-                if !wall_on(db)? {
+                if !wall_on::<S>(db)? {
                     return Ok(None);
                 }
                 Ok(match connection {
@@ -125,14 +124,8 @@ async fn show_on_wall<S: Services>(
     }
 }
 
-fn wall_on(db: &Connection) -> wordperch_store::Result<bool> {
-    Ok(setting(db, "sign_in_covers")?.is_none_or(|v| v != "false"))
-}
-
-fn setting(db: &Connection, name: &str) -> wordperch_store::Result<Option<String>> {
-    Ok(db
-        .query_row("SELECT value FROM server_setting WHERE name=?", [name], |r| r.get(0))
-        .optional()?)
+fn wall_on<S: Services>(db: &Connection) -> wordperch_store::Result<bool> {
+    Ok(S::AccountsHousehold::setting(db, "sign_in_covers")?.is_none_or(|v| v != "false"))
 }
 
 async fn wall<S: Services>(api: &Arc<Api<S>>) -> Result<Option<S::LibraryShowcase>, Stop> {
@@ -143,7 +136,7 @@ async fn wall<S: Services>(api: &Arc<Api<S>>) -> Result<Option<S::LibraryShowcas
     Ok(api
         .db(move |store| {
             store.read(|db| -> wordperch_store::Result<Option<S::LibraryShowcase>> {
-                if !wall_on(db)? {
+                if !wall_on::<S>(db)? {
                     return Ok(None);
                 }
                 Ok(S::AccountsReader::active_connection(db)?.map(|c| S::LibraryShowcase::new(&assets, &c)))
@@ -160,7 +153,7 @@ async fn showcase<S: Services>(api: &Arc<Api<S>>) -> Result<Response, Stop> {
         None => Vec::new(),
     };
     let name = api
-        .db(|store| store.read(|db| setting(db, "server_name")))
+        .db(|store| store.read(|db| S::AccountsHousehold::setting(db, "server_name")))
         .await?
         .unwrap_or_else(|| DEFAULT_NAME.to_owned());
     let covers: Vec<String> = slots.into_iter().map(|s| format!("showcase/{s}")).collect();

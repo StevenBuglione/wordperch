@@ -1,15 +1,15 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use std::sync::Arc;
 use wordperch_accounts_api::Common as _;
+use wordperch_accounts_api::display::Display as _;
 use wordperch_accounts_api::permissions::Permissions as _;
+use wordperch_accounts_api::reader::Reader as _;
 use wordperch_reading_api::edition::Edition as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::Response;
-use rusqlite::{Connection, OptionalExtension as _};
+use rusqlite::Connection;
 use wordperch_accounts_api::permissions;
 use wordperch_crypto::tokens::verifier;
 use wordperch_reading_api::edition::Metadata;
@@ -134,21 +134,12 @@ pub(super) async fn checked<S: Services>(
     api.db(move |store| {
         store.read(|db| {
             let now = now();
-            let found = |sql: &str, token: Option<&str>| -> wordperch_store::Result<Option<String>> {
-                principal::<S>(db, sql, token, now)
-            };
             let principal = if let Some(keyed) = keyed {
                 keyed
-            } else if let Some(p) = found(
-                "SELECT reader_id FROM reader_session WHERE verifier=? AND expiry>?",
-                reader.as_deref(),
-            )? {
+            } else if let Some(p) = principal::<S>(db, false, reader.as_deref(), now)? {
                 Some(p)
             } else {
-                found(
-                    "SELECT principal_id FROM display_device WHERE verifier=? AND expires_at>?",
-                    display.as_deref(),
-                )?
+                principal::<S>(db, true, display.as_deref(), now)?
             };
             principal.map_or(Ok(true), |p| Ok(allows(&S::AccountsPermissions::read(db, &p)?)))
         })
@@ -160,16 +151,19 @@ pub(super) async fn checked<S: Services>(
 
 fn principal<S: Services>(
     db: &Connection,
-    sql: &str,
+    display: bool,
     token: Option<&str>,
     now: i64,
 ) -> wordperch_store::Result<Option<String>> {
     let Some(token) = token.filter(|t| S::Accounts::token_shaped(t)) else {
         return Ok(None);
     };
-    Ok(db
-        .query_row(sql, rusqlite::params![verifier(token).as_slice(), now], |r| r.get(0))
-        .optional()?)
+    let digest = verifier(token);
+    if display {
+        S::AccountsDisplay::device_principal(db, digest.as_slice(), now)
+    } else {
+        S::AccountsReader::session_principal(db, digest.as_slice(), now)
+    }
 }
 
 async fn section<S: Services>(api: &Arc<Api<S>>, parts: &Parts, edition: String) -> Result<Response, Stop> {

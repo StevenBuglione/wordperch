@@ -1,12 +1,10 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use std::sync::{Arc, LazyLock};
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::states::States as _;
 use wordperch_reading_api::account::Account as _;
+use wordperch_reading_api::edition::Edition as _;
 
 use regex::Regex;
-use rusqlite::OptionalExtension as _;
 use serde::Serialize;
 use wordperch_core::utf16;
 use wordperch_library_api::catalog::query::{Book, Query};
@@ -153,14 +151,7 @@ async fn comic<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str, hide: 
                 else {
                     return Ok(None);
                 };
-                Ok(db
-                    .query_row(
-                        "SELECT source_sha256 FROM reading_edition WHERE id=?",
-                        [&summary.edition],
-                        |row| row.get::<_, Option<String>>(0),
-                    )
-                    .optional()?
-                    .flatten())
+                Ok(S::ReadingEdition::source(db, &summary.edition)?.map(|(sha, _)| sha))
             })
         })
         .await?;

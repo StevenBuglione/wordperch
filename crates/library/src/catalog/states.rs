@@ -255,3 +255,14 @@ pub fn reading_states_ordered(
     }
     Ok((states, java::hash_set_order(put)))
 }
+
+pub fn series_changed_at(db: &Connection, connection: &str, series: &str) -> rusqlite::Result<Option<String>> {
+    Ok(db
+        .query_row(
+            "SELECT changed_at FROM catalog_series WHERE connection_id=? AND upstream_id=?",
+            [connection, series],
+            |r| r.get::<_, Option<String>>(0),
+        )
+        .optional()?
+        .flatten())
+}

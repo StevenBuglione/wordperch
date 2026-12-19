@@ -7,6 +7,7 @@ use wordperch_core::utf16;
 
 use crate::{Error, Result};
 pub use wordperch_accounts_api::reading_apps::{Created, Download, List, Password};
+use wordperch_accounts_api::reading_apps::{Fetch, Login};
 
 const ALPHABET: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
 const MAX_ACTIVE: i64 = 20;
@@ -118,6 +119,41 @@ pub fn revoke(db: &Connection, principal: &str, id: &str, now: i64) -> Result<()
             return Err(Error::Failure("reading_app_not_found"));
         }
     }
+    Ok(())
+}
+
+pub fn password(db: &Connection, login: &str, connection: &str) -> Result<Option<Login>> {
+    Ok(db
+        .query_row(
+            "SELECT p.id, p.principal_id, p.verifier, p.last_used_at FROM reading_app_password p
+             JOIN library_reader r ON r.id=p.principal_id
+             WHERE p.login=? AND p.revoked_at IS NULL AND r.active=1 AND r.connection_id=?",
+            [login, connection],
+            |r| {
+                Ok(Login {
+                    id: r.get(0)?,
+                    principal: r.get(1)?,
+                    verifier: r.get(2)?,
+                    last_used_at: r.get(3)?,
+                })
+            },
+        )
+        .optional()?)
+}
+
+pub fn used(db: &Connection, password: &str, now: i64) -> Result<()> {
+    db.execute(
+        "UPDATE reading_app_password SET last_used_at=? WHERE id=?",
+        params![now, password],
+    )?;
+    Ok(())
+}
+
+pub fn downloaded(db: &Connection, fetch: &Fetch<'_>, now: i64) -> Result<()> {
+    db.execute(
+        "INSERT INTO reading_app_download(principal_id,password_id,book_id,title,downloaded_at) VALUES(?,?,?,?,?)",
+        params![fetch.principal, fetch.password, fetch.book, fetch.title, now],
+    )?;
     Ok(())
 }
 

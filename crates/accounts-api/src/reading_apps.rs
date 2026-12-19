@@ -33,7 +33,26 @@ pub struct Created {
     pub secret: String,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct Fetch<'a> {
+    pub principal: &'a str,
+    pub password: &'a str,
+    pub book: &'a str,
+    pub title: &'a str,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Login {
+    pub id: String,
+    pub principal: String,
+    pub verifier: Vec<u8>,
+    pub last_used_at: Option<i64>,
+}
+
 pub trait ReadingApps<D: Db> {
+    fn password(db: &D::Conn, login: &str, connection: &str) -> Result<Option<Login>, D::Failure>;
+    fn used(db: &D::Conn, password: &str, now: i64) -> Result<(), D::Failure>;
+    fn downloaded(db: &D::Conn, fetch: &Fetch<'_>, now: i64) -> Result<(), D::Failure>;
     fn create(db: &D::Conn, principal: &str, label: &str, now: i64) -> Result<Created, D::Failure>;
     fn list(db: &D::Conn, principal: &str) -> Result<List, D::Failure>;
     fn revoke(db: &D::Conn, principal: &str, id: &str, now: i64) -> Result<(), D::Failure>;

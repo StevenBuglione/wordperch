@@ -49,7 +49,15 @@ fn add(list: &mut Vec<String>, step: &str) {
     }
 }
 
-fn setting(db: &Connection, name: &str) -> Result<Option<String>> {
+pub fn set_setting(db: &Connection, name: &str, value: &str) -> Result<()> {
+    db.execute(
+        "INSERT INTO server_setting(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
+        params![name, value],
+    )?;
+    Ok(())
+}
+
+pub fn setting(db: &Connection, name: &str) -> Result<Option<String>> {
     Ok(db
         .query_row("SELECT value FROM server_setting WHERE name=?", [name], |row| {
             row.get(0)

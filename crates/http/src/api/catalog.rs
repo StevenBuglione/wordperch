@@ -1,7 +1,6 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use std::collections::HashSet;
 use std::sync::Arc;
+use wordperch_accounts_api::display::Display as _;
 use wordperch_accounts_api::keys::Keys as _;
 use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_accounts_api::reader::Reader as _;
@@ -10,6 +9,7 @@ use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::catalog::sync::Sync as _;
 use wordperch_library_api::loans::Loans as _;
 use wordperch_library_api::notes::Notes as _;
+use wordperch_library_api::source::SourceCalls as _;
 use wordperch_library_api::suggestions::Suggestions as _;
 use wordperch_reading_api::inbox::InboxCalls as _;
 
@@ -17,7 +17,6 @@ use axum::extract::Request;
 use axum::http::Method;
 use axum::http::request::Parts;
 use axum::response::Response;
-use rusqlite::OptionalExtension as _;
 use serde::Serialize;
 use wordperch_accounts_api::keys;
 use wordperch_accounts_api::reader::Grant;
@@ -155,12 +154,7 @@ pub(super) async fn reader<S: Services>(
                 let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
                 let linked = S::AccountsUpstream::of_grant(db, &grant)?;
                 let device = if grant.display {
-                    db.query_row(
-                        "SELECT id FROM display_device WHERE verifier=?",
-                        [grant.digest.as_slice()],
-                        |r| r.get(0),
-                    )
-                    .optional()?
+                    S::AccountsDisplay::device_for(db, grant.digest.as_slice())?
                 } else {
                     None
                 };
@@ -250,13 +244,7 @@ where
     let aead = api.aead().ok_or_else(super::served::unavailable)?;
     let c = reader.connection.clone();
     let base: Option<String> = api
-        .db(move |store| {
-            store.read(|db| {
-                Ok(db
-                    .query_row("SELECT base_url FROM library_connection WHERE id=?", [&c], |r| r.get(0))
-                    .optional()?)
-            })
-        })
+        .db(move |store| store.read(|db| Ok(S::LibrarySource::base_url(db, &c)?)))
         .await?;
     let kavita = base
         .and_then(|b| api.kavita(&b))

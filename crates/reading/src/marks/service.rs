@@ -5,6 +5,16 @@ impl<L: wordperch_reading_api::library::Library<Sqlite>> wordperch_reading_api::
     for crate::Reading<L>
 {
     #[inline]
+    fn finished_at(db: &Connection, principal: &str, book: &str) -> Result<Option<i64>> {
+        super::finished_at(db, principal, book)
+    }
+
+    #[inline]
+    fn finish_order(db: &Connection, principal: &str) -> Result<Vec<String>> {
+        super::finish_order(db, principal)
+    }
+
+    #[inline]
     fn marks(db: &Connection, principal: &str, book: &str) -> rusqlite::Result<Marks> {
         super::marks(db, principal, book)
     }

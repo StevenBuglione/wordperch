@@ -1,8 +1,8 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
 use crate::hosts::{Answerer, ReaderAccounts, SharedAccounts, Threads};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
+use wordperch_accounts_api::household::Household as _;
 use wordperch_intelligence_api::catalog::{Favorites, OpenRouterList as _};
 use wordperch_intelligence_api::preferences::PreferencesCalls as _;
 use wordperch_intelligence_api::providers::readers::ReaderProviders as _;
@@ -22,7 +22,6 @@ use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use rusqlite::OptionalExtension as _;
 use tokio::io::AsyncWriteExt as _;
 use wordperch_core::utf16;
 use wordperch_intelligence_api::assistant::answers;
@@ -141,17 +140,7 @@ pub(super) async fn accounts_possible<S: Services>(api: &Arc<Api<S>>) -> bool {
         return true;
     }
     let setting = api
-        .db(|store| {
-            store.read(|db| {
-                Ok(db
-                    .query_row(
-                        "SELECT value FROM server_setting WHERE name='ai.reader_opencode'",
-                        [],
-                        |r| r.get::<_, String>(0),
-                    )
-                    .optional()?)
-            })
-        })
+        .db(|store| store.read(|db| S::AccountsHousehold::setting(db, "ai.reader_opencode")))
         .await;
     match setting {
         Ok(value) => value.as_deref() == Some("true"),

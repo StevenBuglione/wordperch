@@ -1,7 +1,6 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_accounts_api::reading_apps::ReadingApps as _;
 
 use crate::Services;
 use crate::opds::{ACQUISITION, EPUB, Feed, NAVIGATION, Navigation, SEARCH_TYPE, segment};
@@ -10,7 +9,8 @@ use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse as _, Response};
-use rusqlite::{Connection, OptionalExtension as _, params};
+use rusqlite::Connection;
+use wordperch_accounts_api::reading_apps::{Fetch, Login};
 use wordperch_core::utf16;
 use wordperch_store::{Error, now};
 
@@ -133,25 +133,16 @@ fn access<S: Services>(
     now: i64,
 ) -> wordperch_store::Result<Option<Access>> {
     let row = match S::AccountsReader::active_connection(db)? {
-        Some(connection) => db
-            .query_row(
-                "SELECT p.id, p.principal_id, p.verifier, p.last_used_at FROM reading_app_password p
-                 JOIN library_reader r ON r.id=p.principal_id
-                 WHERE p.login=? AND p.revoked_at IS NULL AND r.active=1 AND r.connection_id=?",
-                [login, connection.as_str()],
-                |r| {
-                    Ok((
-                        r.get::<_, String>(0)?,
-                        r.get::<_, String>(1)?,
-                        r.get::<_, Vec<u8>>(2)?,
-                        r.get::<_, Option<i64>>(3)?,
-                    ))
-                },
-            )
-            .optional()?,
+        Some(connection) => S::AccountsReadingApps::password(db, login, &connection)?,
         None => None,
     };
-    let Some((id, principal, verifier, last)) = row else {
+    let Some(Login {
+        id,
+        principal,
+        verifier,
+        last_used_at: last,
+    }) = row
+    else {
         let _ = wordperch_crypto::tokens::verifier_matches(secret, &[0; 32]);
         return Ok(None);
     };
@@ -159,10 +150,7 @@ fn access<S: Services>(
         return Ok(None);
     }
     if now - last.unwrap_or(0) >= 60 {
-        db.execute(
-            "UPDATE reading_app_password SET last_used_at=? WHERE id=?",
-            params![now, id],
-        )?;
+        S::AccountsReadingApps::used(db, &id, now)?;
     }
     Ok(Some(Access {
         principal,
@@ -424,12 +412,13 @@ async fn file<S: Services>(api: &Arc<Api<S>>, access: &Access, id: &str) -> Resu
     );
     api.db(move |store| {
         store.write(|tx| {
-            tx.execute(
-                "INSERT INTO reading_app_download(principal_id,password_id,book_id,title,downloaded_at) \
-                 VALUES(?,?,?,?,?)",
-                params![p, w, b, t, now()],
-            )?;
-            Ok(())
+            let fetch = Fetch {
+                principal: &p,
+                password: &w,
+                book: &b,
+                title: &t,
+            };
+            S::AccountsReadingApps::downloaded(tx, &fetch, now())
         })
     })
     .await?;

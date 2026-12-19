@@ -58,6 +58,12 @@ pub struct Section {
 }
 
 pub trait Edition<D: Db> {
+    fn source(db: &D::Conn, edition: &str) -> Result<Option<(String, String)>, D::Failure>;
+    fn series(db: &D::Conn, edition: &str) -> Result<Option<String>, D::Failure>;
+    fn series_digests(db: &D::Conn, series: &str) -> Result<Vec<String>, D::Failure>;
+    fn fields(db: &D::Conn, edition: &str) -> Result<Option<String>, D::Failure>;
+    fn resource_lengths(db: &D::Conn, edition: &str) -> Result<Vec<(String, i32)>, D::Failure>;
+    fn resource(db: &D::Conn, edition: &str, href: &str) -> Result<Option<(String, String)>, D::Failure>;
     fn manifest(db: &D::Conn, edition: &str) -> Result<Manifest, D::Failure>;
     fn block(db: &D::Conn, edition: &str, id: &str) -> Result<TextBlock, D::Failure>;
     fn publication(db: &D::Conn, edition: &str) -> Result<Metadata, D::Failure>;

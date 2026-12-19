@@ -1,5 +1,3 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use super::super::Api;
 use super::super::account::{Call, Stop, early, id_in, ok};
 use super::super::annotations::Borrowed;
@@ -11,6 +9,7 @@ use axum::response::Response;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
+use wordperch_accounts_api::household::Household as _;
 use wordperch_library_api::catalog::query;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::loans;
@@ -35,13 +34,8 @@ struct Lent {
     due_at: i64,
 }
 
-fn lending_on(db: &Connection) -> rusqlite::Result<bool> {
-    let value: Option<String> = rusqlite::OptionalExtension::optional(db.query_row(
-        "SELECT value FROM server_setting WHERE name='lending'",
-        [],
-        |r| r.get(0),
-    ))?;
-    Ok(value.as_deref() != Some("false"))
+fn lending_on<S: Services>(db: &Connection) -> wordperch_store::Result<bool> {
+    Ok(S::AccountsHousehold::setting(db, "lending")?.as_deref() != Some("false"))
 }
 
 pub(super) async fn book_loans<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
@@ -64,7 +58,7 @@ async fn loans_of<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: String)
                     due_at: loan.due_at,
                     can_renew: !loan.renewed,
                 };
-                Ok(Some((borrowed, lending_on(tx)?)))
+                Ok(Some((borrowed, lending_on::<S>(tx)?)))
             })
         })
         .await?;
@@ -84,7 +78,7 @@ async fn loans_of<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: String)
         .db(move |store| {
             store.write(|tx| {
                 let mine = S::LibraryLoans::lent(tx, &p, &book, now)?;
-                let enabled = lending_on(tx)?;
+                let enabled = lending_on::<S>(tx)?;
                 let mut except: Vec<&str> = mine.iter().map(|l| l.borrower.as_str()).collect();
                 except.push(&p);
                 let candidates = if enabled {
@@ -121,7 +115,7 @@ pub(super) async fn lend<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: 
     let (token, input): (_, LendInput) = write_request(api, call, false, 1_000, "invalid_loan").await?;
     let borrower = input.borrower;
     early(id_in(&borrower, 1..=64, "invalid_loan"))?;
-    if !api.db(|store| store.read(|db| Ok(lending_on(db)?))).await? {
+    if !api.db(|store| store.read(|db| lending_on::<S>(db))).await? {
         return Err(refused("lending_off"));
     }
     let lender = reader(api, token.clone(), false).await?;

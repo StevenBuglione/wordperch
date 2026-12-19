@@ -66,13 +66,16 @@ notes::# [derive (Debug , Clone , Serialize , Deserialize)] # [serde (rename_all
 notes::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Note { pub id : String , pub question : String , pub quote : String , pub href : String , pub start : i32 , pub end : i32 , pub created_at : i64 , pub revision : i32 , pub reflection : String , }
 notes::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCase")] pub struct Revision { pub revision : i32 , pub reflection : String , pub created_at : i64 , pub restored_from : Option < i32 > , }
 notes::impl Change::fn valid (& self) -> bool
+notes::pub type Saved = (String , String , String , i64) ;
 notes::trait Notes< D : Db >
 notes::trait Notes< D : Db >::fn change (db : & D :: Conn , reader : & str , edition : & str , id : & str , change : & Change , now : i64 ,) -> Result < Note , D :: Failure >
 notes::trait Notes< D : Db >::fn history (db : & D :: Conn , reader : & str , edition : & str , id : & str) -> Result < Vec < Revision > , D :: Failure >
 notes::trait Notes< D : Db >::fn list (db : & D :: Conn , reader : & str , edition : & str) -> Result < Vec < Note > , D :: Failure >
 notes::trait Notes< D : Db >::fn markdown (note : & Note) -> String
 notes::trait Notes< D : Db >::fn read (db : & D :: Conn , reader : & str , edition : & str , id : & str) -> Result < Note , D :: Failure >
+notes::trait Notes< D : Db >::fn recent_saved (db : & D :: Conn , reader : & str , edition : & str) -> Result < Vec < Saved > , D :: Failure >
 notes::trait Notes< D : Db >::fn save (db : & D :: Conn , reader : & str , edition : & str , job : & str , now : i64) -> Result < Note , D :: Failure >
+notes::trait Notes< D : Db >::fn saved_counts (db : & D :: Conn , reader : & str , edition : & str) -> Result < Vec < (String , i32) > , D :: Failure >
 pub use wordperch_core :: reading :: shared :: is_uuid ;
 reading::trait Reading< D : Db >
 reading::trait Reading< D : Db >::fn confirmed_reach (db : & D :: Conn , principal : & str , edition : & str) -> Result < ConfirmedReach , D :: Failure >

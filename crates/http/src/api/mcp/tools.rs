@@ -1,7 +1,7 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
+use wordperch_library_api::notebook::Notebook as _;
 mod quote;
 
-use rusqlite::{Connection, params};
+use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 use std::collections::HashSet;
@@ -342,28 +342,8 @@ async fn titles<S: Services>(
         .await?)
 }
 
-fn recent(db: &Connection, principal: &str, limit: i32) -> rusqlite::Result<Vec<notes::Note>> {
-    db.prepare(
-        "SELECT id, book_id, chapter, quote, body, created_at, updated_at FROM reader_note WHERE principal_id=?
-         AND (updated_at < ? OR (updated_at = ? AND id > ?)) ORDER BY updated_at DESC, id LIMIT ?",
-    )?
-    .query_map(params![principal, i64::MAX, i64::MAX, "", limit], |r| {
-        Ok(notes::Note {
-            id: r.get(0)?,
-            book_id: r.get(1)?,
-            href: String::new(),
-            start: 0,
-            end: 0,
-            quote: r.get(3)?,
-            body: r.get(4)?,
-            chapter: r.get(2)?,
-            created_at: r.get(5)?,
-            updated_at: r.get(6)?,
-            placement: None,
-            revision: 1,
-        })
-    })?
-    .collect()
+fn recent<S: Services>(db: &Connection, principal: &str, limit: i32) -> wordperch_store::Result<Vec<notes::Note>> {
+    S::LibraryNotebook::recent_notes(db, principal, limit)
 }
 
 async fn notes_of<S: Services>(
@@ -384,7 +364,7 @@ async fn notes_of<S: Services>(
             store.read(|db| {
                 let rows = match &book {
                     Some(book) => S::LibraryNotes::for_book(db, &p, book)?,
-                    None => recent(db, &p, (limit * 4).min(400))?,
+                    None => recent::<S>(db, &p, (limit * 4).min(400))?,
                 };
                 let mut kept = Vec::new();
                 for note in rows {
@@ -483,7 +463,7 @@ async fn cards<S: Services>(api: &Arc<Api<S>>, access: &AgentAccess, args: &Argu
     Ok(json!({ "cards": listed }).to_string())
 }
 
-type StudyCard = (String, String, Option<i32>, String, String, i32, i64);
+type StudyCard = wordperch_library_api::notebook::Card;
 
 fn study_cards<S: Services>(
     db: &Connection,
@@ -492,24 +472,7 @@ fn study_cards<S: Services>(
     limit: i32,
     now: i64,
 ) -> wordperch_store::Result<Vec<StudyCard>> {
-    let rows: Vec<StudyCard> = db
-        .prepare(
-            "SELECT n.id, n.book_id, n.chapter, n.quote, n.body, c.streak, c.due_at FROM ai_card_review c
-             JOIN reader_note n ON n.id=c.note_id AND n.principal_id=c.principal_id
-             WHERE c.principal_id=? AND (? = 0 OR c.due_at<=?) ORDER BY c.due_at, n.id LIMIT ?",
-        )?
-        .query_map(params![principal, i32::from(due), now, (limit * 4).min(400)], |r| {
-            Ok((
-                r.get(0)?,
-                r.get(1)?,
-                r.get(2)?,
-                r.get(3)?,
-                r.get(4)?,
-                r.get(5)?,
-                r.get(6)?,
-            ))
-        })?
-        .collect::<rusqlite::Result<_>>()?;
+    let rows: Vec<StudyCard> = S::LibraryNotebook::cards(db, principal, due, limit, now)?;
     let mut kept = Vec::new();
     for row in rows {
         if !S::LibraryEvents::private_book(db, principal, &row.1)? {

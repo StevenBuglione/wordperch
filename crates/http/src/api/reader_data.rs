@@ -1,10 +1,9 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_intelligence_api::assistant::history::HistoryCalls as _;
 use wordperch_library_api::notes::Notes as _;
+use wordperch_reading_api::edition::Edition as _;
 use wordperch_reading_api::forget::Forget as _;
 use wordperch_reading_api::restore::Restore as _;
 
@@ -187,11 +186,7 @@ async fn editions<S: Services>(
                     let Some(edition) = S::LibraryNotes::edition_for(db, &p, &b)? else {
                         return Ok(None);
                     };
-                    let sha: Option<String> = rusqlite::OptionalExtension::optional(db.query_row(
-                        "SELECT source_sha256 FROM reading_edition WHERE id=?",
-                        [&edition],
-                        |r| r.get(0),
-                    ))?;
+                    let sha = S::ReadingEdition::source(db, &edition)?.map(|(sha, _)| sha);
                     Ok(sha.map(|sha| (edition, sha)))
                 })
             })

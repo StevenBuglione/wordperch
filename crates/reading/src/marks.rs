@@ -131,3 +131,18 @@ pub fn start_over(db: &Connection, principal: &str, book: &str) -> rusqlite::Res
     )?;
     Ok(())
 }
+
+pub fn finished_at(db: &Connection, principal: &str, book: &str) -> Result<Option<i64>> {
+    Ok(db.query_row(
+        "SELECT MAX(at) FROM reader_finish_event WHERE principal_id=? AND book_id=?",
+        [principal, book],
+        |r| r.get(0),
+    )?)
+}
+
+pub fn finish_order(db: &Connection, principal: &str) -> Result<Vec<String>> {
+    Ok(db
+        .prepare("SELECT book_id, at FROM reader_finish_event WHERE principal_id=? ORDER BY at")?
+        .query_map([principal], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}

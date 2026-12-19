@@ -1,12 +1,10 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use std::sync::Arc;
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::catalog::query::QueryCalls as _;
 use wordperch_library_api::copies::Copies as _;
+use wordperch_reading_api::edition::Edition as _;
 use wordperch_reading_api::position::Position as _;
 
-use rusqlite::OptionalExtension as _;
 use serde::Serialize;
 use wordperch_core::reading::kavita::ProgressLocator;
 use wordperch_core::utf16;
@@ -96,10 +94,7 @@ pub(super) async fn open<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &s
                     return Err(Error::Failure("sign_in_required"));
                 }
                 let edition = copy.edition_id.as_str();
-                let lengths: Vec<(String, i32)> = db
-                    .prepare("SELECT href, LENGTH(text) FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
-                    .query_map([edition], |r| Ok((r.get(0)?, r.get::<_, Option<i32>>(1)?.unwrap_or(0))))?
-                    .collect::<rusqlite::Result<_>>()?;
+                let lengths = S::ReadingEdition::resource_lengths(db, edition)?;
                 let place = S::ReadingPosition::opening_place(
                     db,
                     &reader.grant.id,
@@ -119,23 +114,9 @@ pub(super) async fn open<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &s
                     .unwrap_or(&first.0)
                     .clone();
                 let offset = place.as_ref().filter(|p| p.href == href).map_or(0, |p| p.offset);
-                let (text, sha256): (String, String) = db
-                    .query_row(
-                        "SELECT text, sha256 FROM reading_resource WHERE edition_id=? AND href=?",
-                        [edition, &href],
-                        |r| Ok((r.get(0)?, r.get(1)?)),
-                    )
-                    .optional()?
-                    .ok_or(Error::Failure("book_not_found"))?;
-                let author = db
-                    .query_row(
-                        "SELECT fields FROM edition_metadata WHERE edition_id=?",
-                        [edition],
-                        |r| r.get::<_, Option<String>>(0),
-                    )
-                    .optional()?
-                    .flatten()
-                    .and_then(|f| creator(&f));
+                let (text, sha256) =
+                    S::ReadingEdition::resource(db, edition, &href)?.ok_or(Error::Failure("book_not_found"))?;
+                let author = S::ReadingEdition::fields(db, edition)?.and_then(|f| creator(&f));
                 let revision = S::ReadingPosition::checkpoint(db, &reader.grant.id, edition)?.map_or(0, |c| c.revision);
                 let length = i32::try_from(utf16::utf16_len(&text)).unwrap_or(i32::MAX);
                 Ok(BookOpen {

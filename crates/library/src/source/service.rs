@@ -3,6 +3,11 @@ use wordperch_store::Sqlite;
 
 impl wordperch_library_api::source::SourceCalls<Sqlite> for crate::Library {
     #[inline]
+    fn base_url(db: &Connection, connection: &str) -> rusqlite::Result<Option<String>> {
+        super::base_url(db, connection)
+    }
+
+    #[inline]
     fn origin(value: &str, allow_http: bool) -> Option<String> {
         super::origin(value, allow_http)
     }

@@ -40,6 +40,8 @@ pub struct Change {
 }
 
 pub trait MarksCalls<D: Db> {
+    fn finished_at(db: &D::Conn, principal: &str, book: &str) -> Result<Option<i64>, D::Failure>;
+    fn finish_order(db: &D::Conn, principal: &str) -> Result<Vec<String>, D::Failure>;
     fn marks(db: &D::Conn, principal: &str, book: &str) -> Result<Marks, D::Error>;
     fn marked(db: &D::Conn, principal: &str, mark: &str) -> Result<Vec<String>, D::Error>;
     fn reorder_up_next(db: &D::Conn, principal: &str, books: &[String], now: i64) -> Result<(), D::Error>;

@@ -44,6 +44,7 @@ pub struct Position {
 pub type OrderedStates = (HashMap<String, BookState>, Vec<String>);
 
 pub trait States<D: Db> {
+    fn series_changed_at(db: &D::Conn, connection: &str, series: &str) -> Result<Option<String>, D::Error>;
     fn minutes_for(chars: i64) -> i32;
     fn section_words(db: &D::Conn, edition: &str) -> Result<Vec<SectionWords>, D::Error>;
     fn position(db: &D::Conn, edition: &str, href: Option<&str>, offset: i32) -> Result<Position, D::Error>;

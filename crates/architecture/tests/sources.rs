@@ -1,6 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
-
-const HTTP_SQL_EXEMPT: &str = "crates/http/sql-exempt.json";
+use std::collections::BTreeMap;
 
 use wordperch_architecture::{ALLOWLIST, MAX_LINES, Workspace, allowed_counts, tracked_rust_files};
 
@@ -60,29 +58,25 @@ fn modules_do_not_reexport_globs() {
 }
 
 #[test]
-fn http_reaches_sql_only_in_its_exempt_files() {
+fn http_reaches_sql_only_in_its_tests() {
     let workspace = Workspace::load();
-    let listed: BTreeSet<String> = std::fs::read_to_string(workspace.root.join(HTTP_SQL_EXEMPT))
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default();
-    let found: BTreeSet<String> = tracked_rust_files(&workspace.root)
-        .into_iter()
-        .filter(|path| path.starts_with("crates/http/src"))
-        .filter(|path| {
-            std::fs::read_to_string(workspace.root.join(path)).is_ok_and(|text| text.contains("disallowed_methods"))
-        })
-        .map(|path| path.to_string_lossy().into_owned())
-        .collect();
-    let unlisted: Vec<&String> = found.difference(&listed).collect();
-    let fixed: Vec<&String> = listed.difference(&found).collect();
+    let mut outside_tests = Vec::new();
+    for path in tracked_rust_files(&workspace.root) {
+        if !path.starts_with("crates/http/src") {
+            continue;
+        }
+        let text = std::fs::read_to_string(workspace.root.join(&path)).unwrap_or_default();
+        let lines: Vec<&str> = text.lines().collect();
+        for (index, line) in lines.iter().enumerate() {
+            let in_test = index > 0 && lines.get(index - 1).is_some_and(|l| l.trim() == "#[cfg(test)]");
+            if line.contains("disallowed_methods") && !(in_test && line.trim_start().starts_with("#[expect(")) {
+                outside_tests.push(format!("{}:{}", path.display(), index + 1));
+            }
+        }
+    }
     assert!(
-        unlisted.is_empty(),
-        "move this SQL into its domain crate and call it through the api trait: {unlisted:#?}"
-    );
-    assert!(
-        fixed.is_empty(),
-        "remove these fixed entries from {HTTP_SQL_EXEMPT}: {fixed:#?}"
+        outside_tests.is_empty(),
+        "move this SQL into its domain crate and call it through the api trait: {outside_tests:#?}"
     );
 }
 

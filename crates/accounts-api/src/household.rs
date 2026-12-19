@@ -38,6 +38,8 @@ pub struct Change {
 }
 
 pub trait Household<D: Db> {
+    fn setting(db: &D::Conn, name: &str) -> Result<Option<String>, D::Failure>;
+    fn set_setting(db: &D::Conn, name: &str, value: &str) -> Result<(), D::Failure>;
     fn record_found(tx: &D::Tx<'_>, found: &Found) -> Result<(), D::Failure>;
     fn progress(db: &D::Conn) -> Result<Progress, D::Failure>;
     fn change(tx: &D::Tx<'_>, change: &Change) -> Result<Progress, D::Failure>;

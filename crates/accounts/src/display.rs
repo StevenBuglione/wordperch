@@ -164,6 +164,30 @@ pub fn revoke(db: &Transaction<'_>, user: &str, id: &str) -> Result<()> {
     Ok(())
 }
 
+pub fn device_for(db: &Connection, verifier: &[u8]) -> Result<Option<String>> {
+    Ok(db
+        .query_row("SELECT id FROM display_device WHERE verifier=?", [verifier], |r| {
+            r.get(0)
+        })
+        .optional()?)
+}
+
+pub fn device_name(db: &Connection, id: &str) -> Result<Option<String>> {
+    Ok(db
+        .query_row("SELECT name FROM display_device WHERE id=?", [id], |r| r.get(0))
+        .optional()?)
+}
+
+pub fn device_principal(db: &Connection, verifier: &[u8], now: i64) -> Result<Option<String>> {
+    Ok(db
+        .query_row(
+            "SELECT principal_id FROM display_device WHERE verifier=? AND expires_at>?",
+            params![verifier, now],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
 pub fn current(db: &Connection, token: &str, now: i64) -> Result<Device> {
     let digest = verifier(token);
     let mut device = db

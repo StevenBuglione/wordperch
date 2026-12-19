@@ -8,6 +8,7 @@ use wordperch_core::utf16;
 use wordperch_store::{Error, Result};
 
 use crate::notes::{self, Note};
+use wordperch_library_api::notebook::{Card, NoteText};
 pub use wordperch_library_api::notebook::{Entry, Grade, Page, Review};
 
 fn review_read(r: &Row<'_>, now: i64) -> rusqlite::Result<Review> {
@@ -282,6 +283,77 @@ fn collect(db: &Connection, principal: &str, page: (i64, i64, &str), full: Optio
     });
     out.truncate(usize::try_from(limit).unwrap_or(0));
     Ok(out)
+}
+
+pub fn notes_in_order(db: &Connection, principal: &str, book: &str) -> Result<Vec<NoteText>> {
+    Ok(db
+        .prepare(
+            "SELECT quote, body, chapter FROM reader_note WHERE principal_id=? AND book_id=? AND placement IS NOT 'left'
+             ORDER BY chapter IS NULL, chapter, href, start_offset, created_at",
+        )?
+        .query_map([principal, book], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+pub fn note_counts(db: &Connection, principal: &str, book: &str) -> Result<Vec<(String, i32)>> {
+    Ok(db
+        .prepare("SELECT href, COUNT(*) FROM reader_note WHERE principal_id = ? AND book_id = ? GROUP BY href")?
+        .query_map([principal, book], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+pub fn recent_notes(db: &Connection, principal: &str, limit: i32) -> Result<Vec<Note>> {
+    Ok(db
+        .prepare(
+            "SELECT id, book_id, chapter, quote, body, created_at, updated_at FROM reader_note WHERE principal_id=?
+             AND (updated_at < ? OR (updated_at = ? AND id > ?)) ORDER BY updated_at DESC, id LIMIT ?",
+        )?
+        .query_map(params![principal, i64::MAX, i64::MAX, "", limit], |r| {
+            Ok(Note {
+                id: r.get(0)?,
+                book_id: r.get(1)?,
+                href: String::new(),
+                start: 0,
+                end: 0,
+                quote: r.get(3)?,
+                body: r.get(4)?,
+                chapter: r.get(2)?,
+                created_at: r.get(5)?,
+                updated_at: r.get(6)?,
+                placement: None,
+                revision: 1,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+pub fn cards(db: &Connection, principal: &str, due: bool, limit: i32, now: i64) -> Result<Vec<Card>> {
+    Ok(db
+        .prepare(
+            "SELECT n.id, n.book_id, n.chapter, n.quote, n.body, c.streak, c.due_at FROM ai_card_review c
+             JOIN reader_note n ON n.id=c.note_id AND n.principal_id=c.principal_id
+             WHERE c.principal_id=? AND (? = 0 OR c.due_at<=?) ORDER BY c.due_at, n.id LIMIT ?",
+        )?
+        .query_map(params![principal, i32::from(due), now, (limit * 4).min(400)], |r| {
+            Ok((
+                r.get(0)?,
+                r.get(1)?,
+                r.get(2)?,
+                r.get(3)?,
+                r.get(4)?,
+                r.get(5)?,
+                r.get(6)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+pub fn cards_due(db: &Connection, principal: &str, now: i64) -> Result<i64> {
+    Ok(db.query_row(
+        "SELECT count(*) FROM ai_card_review WHERE principal_id=? AND due_at<=?",
+        params![principal, now],
+        |r| r.get(0),
+    )?)
 }
 
 #[cfg(test)]

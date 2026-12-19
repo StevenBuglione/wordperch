@@ -145,6 +145,58 @@ pub fn section(db: &Connection, edition: &str, href: &str) -> Result<Section> {
     .ok_or(Error::Failure("book_not_found"))
 }
 
+pub fn source(db: &Connection, edition: &str) -> Result<Option<(String, String)>> {
+    Ok(db
+        .query_row(
+            "SELECT source_sha256, text_version FROM reading_edition WHERE id=?",
+            [edition],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?)
+}
+
+pub fn series(db: &Connection, edition: &str) -> Result<Option<String>> {
+    Ok(db
+        .query_row("SELECT series_id FROM reading_edition WHERE id=?", [edition], |r| {
+            r.get(0)
+        })
+        .optional()?)
+}
+
+pub fn series_digests(db: &Connection, series: &str) -> Result<Vec<String>> {
+    Ok(db
+        .prepare("SELECT DISTINCT source_sha256 FROM reading_edition WHERE series_id=?")?
+        .query_map([series], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+pub fn fields(db: &Connection, edition: &str) -> Result<Option<String>> {
+    Ok(db
+        .query_row(
+            "SELECT fields FROM edition_metadata WHERE edition_id=?",
+            [edition],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
+pub fn resource_lengths(db: &Connection, edition: &str) -> Result<Vec<(String, i32)>> {
+    Ok(db
+        .prepare("SELECT href, LENGTH(text) FROM reading_resource WHERE edition_id=? ORDER BY rowid")?
+        .query_map([edition], |r| Ok((r.get(0)?, r.get::<_, Option<i32>>(1)?.unwrap_or(0))))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+pub fn resource(db: &Connection, edition: &str, href: &str) -> Result<Option<(String, String)>> {
+    Ok(db
+        .query_row(
+            "SELECT text, sha256 FROM reading_resource WHERE edition_id=? AND href=?",
+            [edition, href],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

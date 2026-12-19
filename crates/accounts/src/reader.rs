@@ -207,3 +207,37 @@ pub fn require_active(db: &Connection, connection: &str) -> Result<()> {
         Err(Error::Failure("source_changed"))
     }
 }
+
+pub fn active_name(db: &Connection, reader: &str) -> Result<Option<String>> {
+    Ok(db
+        .query_row(
+            "SELECT name FROM library_reader WHERE id=? AND active=1",
+            [reader],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
+pub fn active_on(db: &Connection, connection: &str) -> Result<Vec<String>> {
+    Ok(db
+        .prepare("SELECT id FROM library_reader WHERE active=1 AND connection_id=?")?
+        .query_map([connection], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+
+pub fn installed(db: &Connection) -> Result<bool> {
+    Ok(db
+        .query_row("SELECT 1 FROM installation WHERE singleton=1", [], |_| Ok(()))
+        .optional()?
+        .is_some())
+}
+
+pub fn session_principal(db: &Connection, verifier: &[u8], now: i64) -> Result<Option<String>> {
+    Ok(db
+        .query_row(
+            "SELECT reader_id FROM reader_session WHERE verifier=? AND expiry>?",
+            params![verifier, now],
+            |r| r.get(0),
+        )
+        .optional()?)
+}

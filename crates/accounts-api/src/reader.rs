@@ -35,6 +35,10 @@ pub struct Profile {
 }
 
 pub trait Reader<D: Db> {
+    fn session_principal(db: &D::Conn, verifier: &[u8], now: i64) -> Result<Option<String>, D::Failure>;
+    fn active_name(db: &D::Conn, reader: &str) -> Result<Option<String>, D::Failure>;
+    fn active_on(db: &D::Conn, connection: &str) -> Result<Vec<String>, D::Failure>;
+    fn installed(db: &D::Conn) -> Result<bool, D::Failure>;
     fn active_connection(db: &D::Conn) -> Result<Option<String>, D::Failure>;
     fn grant(db: &D::Conn, token: Option<&str>, connection: &str, now: i64) -> Result<Grant, D::Failure>;
     fn for_digest(db: &D::Conn, digest: &[u8], connection: &str, now: i64) -> Result<Grant, D::Failure>;

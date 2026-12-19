@@ -1,7 +1,6 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use wordperch_accounts_api::household::Household as _;
 use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::catalog::states::States as _;
 use wordperch_library_api::catalog::sync::Sync as _;
@@ -10,7 +9,7 @@ use wordperch_library_api::shelves::Shelves as _;
 
 use base64::Engine as _;
 use futures_util::StreamExt as _;
-use rusqlite::{Connection, OptionalExtension as _, params};
+use rusqlite::Connection;
 use serde_json::{Value, json};
 use wordperch_core::utf16;
 use wordperch_kavita_api::browse::Filter;
@@ -319,14 +318,9 @@ async fn remember_total<S: Services>(api: &Arc<Api<S>>, total: i32) {
     let kept = api
         .db(move |store| {
             store.write(|tx| {
-                let known: Option<String> = tx
-                    .query_row("SELECT value FROM server_setting WHERE name=?", [CATALOG_TOTAL], |r| r.get(0))
-                    .optional()?;
+                let known = S::AccountsHousehold::setting(tx, CATALOG_TOTAL)?;
                 if known.and_then(|v| v.parse::<i32>().ok()) != Some(total) {
-                    tx.execute(
-                        "INSERT INTO server_setting(name,value) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
-                        params![CATALOG_TOTAL, total.to_string()],
-                    )?;
+                    S::AccountsHousehold::set_setting(tx, CATALOG_TOTAL, &total.to_string())?;
                 }
                 Ok(())
             })

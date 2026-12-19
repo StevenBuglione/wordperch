@@ -1,5 +1,4 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
+use wordperch_accounts_api::reader::Reader as _;
 mod permission;
 mod tree;
 
@@ -13,7 +12,6 @@ use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, StatusCode, Uri, header};
 use axum::response::{IntoResponse as _, Response};
-use rusqlite::OptionalExtension as _;
 
 use tree::{Answer, Resolved};
 pub(crate) use tree::{Tree, decoded};
@@ -115,16 +113,7 @@ impl<S: Services> Api<S> {
     }
 
     async fn ready(self: &Arc<Self>) -> Response {
-        let healthy = self
-            .db(|store| {
-                store.read(|db| {
-                    Ok(db
-                        .query_row("SELECT 1 FROM installation WHERE singleton=1", [], |_| Ok(()))
-                        .optional()?
-                        .is_some())
-                })
-            })
-            .await;
+        let healthy = self.db(|store| store.read(S::AccountsReader::installed)).await;
         if healthy.unwrap_or(false) {
             crate::json(StatusCode::OK, r#"{"status":"ok"}"#.to_owned())
         } else {

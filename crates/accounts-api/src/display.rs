@@ -31,6 +31,9 @@ pub struct Device {
 }
 
 pub trait Display<D: Db> {
+    fn device_principal(db: &D::Conn, verifier: &[u8], now: i64) -> Result<Option<String>, D::Failure>;
+    fn device_for(db: &D::Conn, verifier: &[u8]) -> Result<Option<String>, D::Failure>;
+    fn device_name(db: &D::Conn, id: &str) -> Result<Option<String>, D::Failure>;
     fn create(db: &D::Tx<'_>, name: &str, now: i64) -> Result<Code, D::Failure>;
     fn inspect(db: &D::Conn, code: &str, now: i64) -> Result<Candidate, D::Failure>;
     fn approve(db: &D::Tx<'_>, user: &str, id: &str, code: &str, now: i64) -> Result<(), D::Failure>;

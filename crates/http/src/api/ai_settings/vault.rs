@@ -1,11 +1,10 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use std::sync::Arc;
 use wordperch_accounts_api::kavita::Kavita as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
 use wordperch_accounts_api::vault::Vault as _;
 use wordperch_kavita_api::client::Client as _;
+use wordperch_library_api::source::SourceCalls as _;
 
 use axum::http::request::Parts;
 use axum::response::Response;
@@ -134,11 +133,7 @@ async fn relink_kavita<S: Services>(
             store.read(|db| {
                 let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
                 let linked = S::AccountsUpstream::of_grant(db, &grant)?;
-                let base: Option<String> = rusqlite::OptionalExtension::optional(db.query_row(
-                    "SELECT base_url FROM library_connection WHERE id=?",
-                    [&connection],
-                    |r| r.get(0),
-                ))?;
+                let base = S::LibrarySource::base_url(db, &connection)?;
                 Ok((grant, linked, connection, base))
             })
         })

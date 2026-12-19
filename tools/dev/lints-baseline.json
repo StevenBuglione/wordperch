@@ -82,7 +82,7 @@
     "clippy::as_conversions": 9,
     "clippy::clone_on_ref_ptr": 67,
     "clippy::cognitive_complexity": 5,
-    "clippy::excessive_nesting": 45,
+    "clippy::excessive_nesting": 44,
     "clippy::indexing_slicing": 40,
     "clippy::rc_buffer": 6,
     "clippy::too_many_arguments": 7,

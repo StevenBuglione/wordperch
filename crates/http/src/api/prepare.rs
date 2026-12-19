@@ -1,5 +1,4 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
+use wordperch_library_api::catalog::states::States as _;
 pub(super) mod access;
 mod copies;
 mod eviction;
@@ -17,7 +16,7 @@ use wordperch_kavita_api::client::Client as _;
 use wordperch_library_api::offline::Offline as _;
 use wordperch_reading_api::prepared::Prepared as _;
 
-use rusqlite::{Connection, OptionalExtension as _};
+use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use wordperch_content::helper::{Helper, Limits};
 use wordperch_kavita_api::download::MAX_ORIGINAL_BYTES;
@@ -217,18 +216,7 @@ async fn revision<S: Services>(
     }
     let (c, s) = (reader.connection.clone(), readable.series.clone());
     Ok(api
-        .db(move |store| {
-            store.read(|db| {
-                Ok(db
-                    .query_row(
-                        "SELECT changed_at FROM catalog_series WHERE connection_id=? AND upstream_id=?",
-                        [&c, &s],
-                        |r| r.get::<_, Option<String>>(0),
-                    )
-                    .optional()?
-                    .flatten())
-            })
-        })
+        .db(move |store| store.read(|db| Ok(S::LibraryCatalogStates::series_changed_at(db, &c, &s)?)))
         .await?)
 }
 

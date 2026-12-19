@@ -47,6 +47,7 @@ pub struct Review {
 }
 
 pub trait SourceCalls<D: Db> {
+    fn base_url(db: &D::Conn, connection: &str) -> Result<Option<String>, D::Error>;
     fn origin(value: &str, allow_http: bool) -> Option<String>;
     fn active(db: &D::Conn) -> Result<Option<Source>, D::Error>;
     fn active_or_install(tx: &D::Tx<'_>, origin: &str) -> Result<Source, D::Failure>;

@@ -3,6 +3,21 @@ use wordperch_store::Sqlite;
 
 impl wordperch_accounts_api::display::Display<Sqlite> for crate::Accounts {
     #[inline]
+    fn device_principal(db: &Connection, verifier: &[u8], now: i64) -> Result<Option<String>> {
+        super::device_principal(db, verifier, now)
+    }
+
+    #[inline]
+    fn device_for(db: &Connection, verifier: &[u8]) -> Result<Option<String>> {
+        super::device_for(db, verifier)
+    }
+
+    #[inline]
+    fn device_name(db: &Connection, id: &str) -> Result<Option<String>> {
+        super::device_name(db, id)
+    }
+
+    #[inline]
     fn create(db: &Transaction<'_>, name: &str, now: i64) -> Result<Code> {
         super::create(db, name, now)
     }

@@ -1,11 +1,11 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
+use wordperch_accounts_api::display::Display as _;
 mod excerpt;
 mod rows;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::response::Response;
-use rusqlite::{Connection, OptionalExtension as _};
+use rusqlite::Connection;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
@@ -260,7 +260,7 @@ async fn offline_home<S: Services>(api: &Arc<Api<S>>, reader: Reader) -> Result<
                     .or_else(|| list.iter().find(|b| !leave_off.contains(&b.id)))
                     .cloned();
                 Ok(Home {
-                    device_name: device_name(db, &reader)?,
+                    device_name: device_name::<S>(db, &reader)?,
                     reader_name: reader.grant.name.clone(),
                     can_read: true,
                     reading: without(reading, featured.as_ref()),
@@ -300,12 +300,11 @@ fn leave_off<S: Services>(db: &Connection, principal: &str) -> rusqlite::Result<
     Ok(out)
 }
 
-fn device_name(db: &Connection, reader: &Reader) -> rusqlite::Result<Option<String>> {
+fn device_name<S: Services>(db: &Connection, reader: &Reader) -> wordperch_store::Result<Option<String>> {
     let Some(device) = &reader.device else {
         return Ok(None);
     };
-    db.query_row("SELECT name FROM display_device WHERE id=?", [device], |r| r.get(0))
-        .optional()
+    S::AccountsDisplay::device_name(db, device)
 }
 
 pub(super) type Progress = HashMap<String, KavitaProgress>;
@@ -511,7 +510,7 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
         Some(book) => catch_up::<S>(tx, principal, book)?,
         None => Vec::new(),
     };
-    catch_up.extend(cards_due(tx, principal, now)?);
+    catch_up.extend(cards_due::<S>(tx, principal, now)?);
     let rows = shelves::<S>(
         tx,
         ask,
@@ -521,7 +520,7 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
     )?;
     let passage = passage::<S>(tx, &listed.summaries, featured.as_ref())?;
     Ok(Home {
-        device_name: device_name(tx, &ask.reader)?,
+        device_name: device_name::<S>(tx, &ask.reader)?,
         reader_name: ask.reader.grant.name.clone(),
         can_read: ask.can_read,
         books: listed
@@ -543,12 +542,8 @@ fn assemble<S: Services>(tx: &Connection, state: &State, ask: &Ask) -> wordperch
     })
 }
 
-fn cards_due(tx: &Connection, principal: &str, now: i64) -> wordperch_store::Result<Option<CatchUp>> {
-    let due: i64 = tx.query_row(
-        "SELECT count(*) FROM ai_card_review WHERE principal_id=? AND due_at<=?",
-        rusqlite::params![principal, now],
-        |r| r.get(0),
-    )?;
+fn cards_due<S: Services>(tx: &Connection, principal: &str, now: i64) -> wordperch_store::Result<Option<CatchUp>> {
+    let due = S::LibraryNotebook::cards_due(tx, principal, now)?;
     Ok((due > 0).then(|| CatchUp {
         kind: "cards",
         title: if due == 1 {

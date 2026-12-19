@@ -3,6 +3,26 @@ use wordperch_store::Sqlite;
 
 impl wordperch_accounts_api::reader::Reader<Sqlite> for crate::Accounts {
     #[inline]
+    fn session_principal(db: &Connection, verifier: &[u8], now: i64) -> Result<Option<String>> {
+        super::session_principal(db, verifier, now)
+    }
+
+    #[inline]
+    fn active_name(db: &Connection, reader: &str) -> Result<Option<String>> {
+        super::active_name(db, reader)
+    }
+
+    #[inline]
+    fn active_on(db: &Connection, connection: &str) -> Result<Vec<String>> {
+        super::active_on(db, connection)
+    }
+
+    #[inline]
+    fn installed(db: &Connection) -> Result<bool> {
+        super::installed(db)
+    }
+
+    #[inline]
     fn active_connection(db: &Connection) -> Result<Option<String>> {
         super::active_connection(db)
     }

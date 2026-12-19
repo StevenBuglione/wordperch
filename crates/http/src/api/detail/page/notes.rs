@@ -1,31 +1,18 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use rusqlite::Connection;
 use wordperch_core::utf16;
 use wordperch_library_api::notes::Note;
+use wordperch_study_api::notes::Notes as _;
 
 use super::CinemaNote;
+use crate::Services;
 
-pub(super) fn study_notes(
+pub(super) fn study_notes<S: Services>(
     db: &Connection,
     principal: &str,
     edition: &str,
     title: &str,
 ) -> wordperch_store::Result<Vec<CinemaNote>> {
-    let rows = db
-        .prepare(
-            "SELECT id, href, content, created_at FROM saved_study_note WHERE principal_id = ? AND edition_id = ?
-            ORDER BY created_at DESC LIMIT 24",
-        )?
-        .query_map([principal, edition], |r| {
-            Ok((
-                r.get::<_, String>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, String>(2)?,
-                r.get::<_, i64>(3)?,
-            ))
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let rows = S::StudyNotes::recent_saved(db, principal, edition)?;
     Ok(rows
         .into_iter()
         .map(|(id, href, content, created_at)| {

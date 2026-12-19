@@ -1,7 +1,6 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use std::sync::Arc;
 use wordperch_accounts_api::Common as _;
+use wordperch_accounts_api::display::Display as _;
 use wordperch_reading_api::evidence::Evidence as _;
 use wordperch_reading_api::position::Position as _;
 
@@ -313,12 +312,7 @@ async fn save_tv_progress<S: Services>(api: &Arc<Api<S>>, call: &mut Call, editi
     checked_edition(api, &reader, &edition, false).await?;
     let (saved, place) = in_edition(api, &reader, move |db, user, _| {
         let name: Option<String> = match device {
-            Some(id) => {
-                use rusqlite::OptionalExtension as _;
-                db.query_row("SELECT name FROM display_device WHERE id=?", [id], |r| r.get(0))
-                    .optional()?
-                    .flatten()
-            }
+            Some(id) => S::AccountsDisplay::device_name(db, &id)?,
             None => None,
         };
         let label = rules::device_label(name.as_deref());

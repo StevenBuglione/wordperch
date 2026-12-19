@@ -52,6 +52,7 @@ catalog::states::trait States< D : Db >::fn position (db : & D :: Conn , edition
 catalog::states::trait States< D : Db >::fn reading_states (db : & D :: Conn , principal : & str , connection : & str) -> Result < HashMap < String , BookState > , D :: Error >
 catalog::states::trait States< D : Db >::fn reading_states_ordered (db : & D :: Conn , principal : & str , connection : & str) -> Result < OrderedStates , D :: Error >
 catalog::states::trait States< D : Db >::fn section_words (db : & D :: Conn , edition : & str) -> Result < Vec < SectionWords > , D :: Error >
+catalog::states::trait States< D : Db >::fn series_changed_at (db : & D :: Conn , connection : & str , series : & str) -> Result < Option < String > , D :: Error >
 catalog::states::trait States< D : Db >::fn started < S : std :: hash :: BuildHasher > (states : & HashMap < String , BookState , S > , order : & [String]) -> Vec < String >
 catalog::states::trait States< D : Db >::fn summaries (db : & D :: Conn , principal : & str , books : & [String]) -> Result < HashMap < String , Summary > , D :: Error >
 catalog::sync::# [derive (Debug , Clone , PartialEq , Eq)] pub struct SyncState { pub started_at : i64 , pub finished_at : Option < i64 > , pub series_total : i64 , pub series_done : i64 , pub failure : Option < String > , }
@@ -230,11 +231,18 @@ notebook::# [derive (Debug , Clone , Serialize)] # [serde (rename_all = "camelCa
 notebook::# [derive (Debug , Clone , Serialize)] pub struct Page { pub notes : Vec < Entry > , pub more : bool , pub forms : serde_json :: Value , }
 notebook::impl Entry::fn own (n : Note , book_title : String , review : Option < Review >) -> Self
 notebook::impl Entry::fn study (id : String , title : String , book_title : String , chapter : String , body : String , created_at : i64 ,) -> Self
+notebook::pub type Card = (String , String , Option < i32 > , String , String , i32 , i64) ;
+notebook::pub type NoteText = (String , String , Option < i32 >) ;
 notebook::trait Notebook< D : Db >
 notebook::trait Notebook< D : Db >::fn brief (db : & D :: Conn , principal : & str , limit : i64) -> Result < Vec < Entry > , D :: Failure >
+notebook::trait Notebook< D : Db >::fn cards (db : & D :: Conn , principal : & str , due : bool , limit : i32 , now : i64) -> Result < Vec < Card > , D :: Failure >
+notebook::trait Notebook< D : Db >::fn cards_due (db : & D :: Conn , principal : & str , now : i64) -> Result < i64 , D :: Failure >
 notebook::trait Notebook< D : Db >::fn entries (db : & D :: Conn , principal : & str , limit : i64 , before : i64 , after : & str , now : i64 ,) -> Result < Vec < Entry > , D :: Failure >
 notebook::trait Notebook< D : Db >::fn forms () -> serde_json :: Value
 notebook::trait Notebook< D : Db >::fn grade (db : & D :: Conn , principal : & str , input : & Grade , now : i64) -> Result < Review , D :: Failure >
+notebook::trait Notebook< D : Db >::fn note_counts (db : & D :: Conn , principal : & str , book : & str) -> Result < Vec < (String , i32) > , D :: Failure >
+notebook::trait Notebook< D : Db >::fn notes_in_order (db : & D :: Conn , principal : & str , book : & str) -> Result < Vec < NoteText > , D :: Failure >
+notebook::trait Notebook< D : Db >::fn recent_notes (db : & D :: Conn , principal : & str , limit : i32) -> Result < Vec < Note > , D :: Failure >
 notes::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields)] pub struct Input { pub href : String , pub start : i32 , pub end : i32 , pub quote : String , # [serde (default)] pub body : String , # [serde (default)] pub chapter : Option < i32 > , # [serde (default)] pub id : Option < String > , }
 notes::# [derive (Debug , Clone , Deserialize)] # [serde (deny_unknown_fields)] pub struct Place { pub href : String , pub start : i32 , pub end : i32 , }
 notes::# [derive (Debug , Clone , PartialEq , Eq , Serialize , Deserialize)] # [serde (rename_all = "camelCase")] pub struct Note { pub id : String , pub book_id : String , pub href : String , pub start : i32 , pub end : i32 , pub quote : String , pub body : String , # [serde (default)] pub chapter : Option < i32 > , pub created_at : i64 , pub updated_at : i64 , # [serde (default)] pub placement : Option < String > , # [serde (default = "first_revision")] pub revision : i32 , }
@@ -327,6 +335,7 @@ source::trait SourceCalls< D : Db >
 source::trait SourceCalls< D : Db >::fn activate (tx : & D :: Tx < '_ > , token : & str , id : & str , now : i64) -> Result < i64 , D :: Failure >
 source::trait SourceCalls< D : Db >::fn active (db : & D :: Conn) -> Result < Option < Source > , D :: Error >
 source::trait SourceCalls< D : Db >::fn active_or_install (tx : & D :: Tx < '_ > , origin : & str) -> Result < Source , D :: Failure >
+source::trait SourceCalls< D : Db >::fn base_url (db : & D :: Conn , connection : & str) -> Result < Option < String > , D :: Error >
 source::trait SourceCalls< D : Db >::fn connect (tx : & D :: Tx < '_ > , existing : Option < & str > , origin : & str , install_id : Option < & str > ,) -> Result < () , D :: Failure >
 source::trait SourceCalls< D : Db >::fn origin (value : & str , allow_http : bool) -> Option < String >
 source::trait SourceCalls< D : Db >::fn review (tx : & D :: Tx < '_ > , token : & str , next : & Reviewed < '_ > , now : i64) -> Result < Preview , D :: Failure >

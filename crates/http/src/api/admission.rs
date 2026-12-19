@@ -1,5 +1,3 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use std::sync::Arc;
 use wordperch_accounts_api::household::Household as _;
 use wordperch_accounts_api::identity::Identity as _;
@@ -7,6 +5,7 @@ use wordperch_accounts_api::invitations::Invitations as _;
 use wordperch_accounts_api::kavita::Kavita as _;
 use wordperch_accounts_api::owner::Owner as _;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_library_api::source::SourceCalls as _;
 
 use axum::extract::Request;
 use axum::http::{StatusCode, header};
@@ -48,11 +47,7 @@ pub(super) async fn prepare<S: Services>(api: &Arc<Api<S>>) -> Ready<S::KavitaCl
     let found = api
         .db(move |store| {
             store.read(|db| -> wordperch_store::Result<_> {
-                let base: Option<String> = rusqlite::OptionalExtension::optional(db.query_row(
-                    "SELECT c.base_url FROM library_connection c JOIN library_active_source a ON a.connection_id=c.id WHERE a.singleton=1",
-                    [],
-                    |row| row.get(0),
-                ))?;
+                let base = S::LibrarySource::active(db)?.map(|source| source.origin);
                 let password = S::AccountsIdentity::password_sign_in(db, &environment, Some(key.as_ref()))?;
                 Ok((base, password))
             })

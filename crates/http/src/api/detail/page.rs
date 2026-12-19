@@ -1,5 +1,5 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
+use wordperch_library_api::notebook::Notebook as _;
+use wordperch_study_api::notes::Notes as _;
 mod notes;
 
 use std::collections::{HashMap, HashSet};
@@ -461,7 +461,7 @@ fn load_book_detail<S: Services>(
             quote_href: f.quote_href,
         })
         .collect();
-    let mut notes = study_notes(db, principal, &edition, &book.title)?;
+    let mut notes = study_notes::<S>(db, principal, &edition, &book.title)?;
     notes.extend(own.iter().map(|n| note_card(n, &book.title)));
     Ok(BookDetail {
         book,
@@ -481,25 +481,10 @@ fn sections<S: Services>(
     edition: &str,
 ) -> wordperch_store::Result<Vec<SectionInfo>> {
     let mut counts: HashMap<String, i32> = HashMap::new();
-    for (sql, owner) in [
-        (
-            "SELECT href, COUNT(*) FROM saved_study_note WHERE principal_id = ? AND edition_id = ? GROUP BY href",
-            edition,
-        ),
-        (
-            "SELECT href, COUNT(*) FROM reader_note WHERE principal_id = ? AND book_id = ? GROUP BY href",
-            book,
-        ),
-    ] {
-        let rows = db
-            .prepare(sql)?
-            .query_map([principal, owner], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, i32>(1)?))
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        for (href, n) in rows {
-            *counts.entry(href).or_insert(0) += n;
-        }
+    let saved = S::StudyNotes::saved_counts(db, principal, edition)?;
+    let own = S::LibraryNotebook::note_counts(db, principal, book)?;
+    for (href, n) in saved.into_iter().chain(own) {
+        *counts.entry(href).or_insert(0) += n;
     }
     let done: HashSet<String> = S::ReadingEvidence::completed_chapters(db, principal, edition)?
         .into_iter()

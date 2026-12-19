@@ -1,5 +1,3 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use super::excerpt::{last_line, study_title};
 use crate::Services;
 use rusqlite::Connection;
@@ -9,6 +7,7 @@ use wordperch_library_api::home::cinema::{Book, CatchUp, Shelf};
 use wordperch_library_api::home::date::Date;
 use wordperch_library_api::{home::cinema::Cinema as _, notes::Notes as _};
 use wordperch_study_api::enrichments::Enrichments as _;
+use wordperch_study_api::notes::Notes as _;
 
 use super::{Ask, Listed};
 
@@ -36,18 +35,10 @@ pub(super) fn catch_up<S: Services>(
             body: S::LibraryHomeCinema::clip(&item.value_text, 160),
         });
     }
-    let study: Vec<String> = tx
-        .prepare(
-            "
-            SELECT content
-            FROM saved_study_note
-            WHERE principal_id = ? AND edition_id = ?
-            ORDER BY created_at DESC
-            LIMIT 24
-        ",
-        )?
-        .query_map([principal, edition.as_str()], |r| r.get::<_, String>(0))?
-        .collect::<rusqlite::Result<_>>()?;
+    let study: Vec<String> = S::StudyNotes::recent_saved(tx, principal, edition.as_str())?
+        .into_iter()
+        .map(|(_, _, content, _)| content)
+        .collect();
     let own = S::LibraryNotes::for_book(tx, principal, &book.id)?;
     let count = study.len() + own.len();
     let line = if let Some(content) = study.first() {

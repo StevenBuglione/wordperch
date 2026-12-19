@@ -1,7 +1,6 @@
-#![expect(clippy::disallowed_methods, reason = "this SQL moves into its domain crate")]
-
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
+use wordperch_accounts_api::display::Display as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_library_api::bookmarks::Bookmarks as _;
 use wordperch_library_api::highlights::Highlights as _;
@@ -15,7 +14,7 @@ use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{HeaderValue, Method, header};
 use axum::response::{IntoResponse as _, Response};
-use rusqlite::{Connection, OptionalExtension as _};
+use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use wordperch_accounts_api::reader::Grant;
 use wordperch_core::utf16;
@@ -163,15 +162,7 @@ async fn act<S: Services, T: Send + 'static>(
             if let Some(expected) = gate.expected {
                 let owner = if display {
                     store
-                        .read(|db| -> wordperch_store::Result<Option<String>> {
-                            Ok(db
-                                .query_row(
-                                    "SELECT id FROM display_device WHERE verifier=?",
-                                    [grant.digest.as_slice()],
-                                    |r| r.get(0),
-                                )
-                                .optional()?)
-                        })?
+                        .read(|db| S::AccountsDisplay::device_for(db, grant.digest.as_slice()))?
                         .ok_or(Error::Failure("sign_in_required"))?
                 } else {
                     grant.id.clone()

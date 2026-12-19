@@ -240,6 +240,15 @@ fn retire(db: &Connection, source: &str) -> rusqlite::Result<()> {
     Ok(())
 }
 
+pub fn base_url(db: &Connection, connection: &str) -> rusqlite::Result<Option<String>> {
+    db.query_row(
+        "SELECT base_url FROM library_connection WHERE id=?",
+        [connection],
+        |r| r.get(0),
+    )
+    .optional()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
