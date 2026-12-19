@@ -141,20 +141,6 @@ fn linker(engine: &Engine, test_imports: bool) -> wasmtime::Result<Linker<State>
     Ok(linker)
 }
 
-fn tick(engine: &Engine) {
-    let weak = engine.weak();
-    std::thread::Builder::new()
-        .name("plugin-epoch".into())
-        .spawn(move || {
-            while let Some(engine) = weak.upgrade() {
-                engine.increment_epoch();
-                drop(engine);
-                std::thread::park_timeout(Duration::from_millis(10));
-            }
-        })
-        .ok();
-}
-
 impl Host {
     pub fn new(directory: impl Into<PathBuf>, services: Services, options: Options) -> Result<Self, HostError> {
         let directory = directory.into();
@@ -162,7 +148,7 @@ impl Host {
         std::fs::create_dir_all(&incoming)?;
         let engine = crate::engine::engine().map_err(|error| HostError::Invalid(error.to_string()))?;
         let linker = linker(&engine, options.test_imports).map_err(|error| HostError::Invalid(error.to_string()))?;
-        tick(&engine);
+        crate::engine::tick(&engine, "plugin-epoch");
         Ok(Self(Arc::new(Inner {
             directory,
             incoming,

@@ -1,12 +1,11 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the conformance client is synchronous and waits on its own thread"
+)]
 pub fn pause(duration: Duration) {
-    let started = Instant::now();
-    while let Some(left) = duration.checked_sub(started.elapsed())
-        && !left.is_zero()
-    {
-        std::thread::park_timeout(left);
-    }
+    std::thread::sleep(duration);
 }
 
 #[cfg(test)]

@@ -125,9 +125,10 @@ pub fn kind(arguments: &[String]) -> &'static str {
     }
 }
 
-#[expect(clippy::needless_pass_by_value, reason = "passed to map_err")]
-pub(crate) fn sandboxed(failure: Error) -> ClaudeFailure {
-    ClaudeFailure::with(ClaudeProblem::Sandbox, failure.message())
+impl From<Error> for ClaudeFailure {
+    fn from(failure: Error) -> Self {
+        Self::with(ClaudeProblem::Sandbox, failure.message())
+    }
 }
 
 fn nonce() -> Result<String, ClaudeFailure> {
@@ -184,23 +185,33 @@ impl ClaudeContainers {
     }
 
     pub async fn has_volume(&self, reader: &str) -> Result<bool, ClaudeFailure> {
-        self.runtime.has_volume(PROVIDER, reader).await.map_err(sandboxed)
+        self.runtime
+            .has_volume(PROVIDER, reader)
+            .await
+            .map_err(ClaudeFailure::from)
     }
 
     pub async fn volume(&self, reader: &str) -> Result<String, ClaudeFailure> {
         self.runtime
             .volume(PROVIDER, reader, &self.prepare_image)
             .await
-            .map_err(sandboxed)
+            .map_err(ClaudeFailure::from)
     }
 
     pub async fn remove_volume(&self, reader: &str) -> Result<(), ClaudeFailure> {
-        self.runtime.remove_volume(PROVIDER, reader).await.map_err(sandboxed)
+        self.runtime
+            .remove_volume(PROVIDER, reader)
+            .await
+            .map_err(ClaudeFailure::from)
     }
 
     pub async fn sandbox_run(&self, volume: &str, arguments: &[String], nonce: &str) -> Result<Run, ClaudeFailure> {
-        let network = self.runtime.internal_network(PROVIDER).await.map_err(sandboxed)?;
-        let proxy = (self.proxy)(PROVIDER.to_owned()).await.map_err(sandboxed)?;
+        let network = self
+            .runtime
+            .internal_network(PROVIDER)
+            .await
+            .map_err(ClaudeFailure::from)?;
+        let proxy = (self.proxy)(PROVIDER.to_owned()).await.map_err(ClaudeFailure::from)?;
         let list: Vec<&str> = arguments.iter().map(String::as_str).collect();
         let mut run = Run::new(Role::Agent, &self.image, &list, PROVIDER);
         run.environment = environment();
@@ -220,7 +231,7 @@ impl ClaudeContainers {
     }
 
     pub async fn start(&self, sha256: &str, volume: &str, arguments: &[String]) -> Result<ClaudeRun, ClaudeFailure> {
-        let labels = self.runtime.labels(&self.image).await.map_err(sandboxed)?;
+        let labels = self.runtime.labels(&self.image).await.map_err(ClaudeFailure::from)?;
         if labels.get(LABEL).map(String::as_str) != Some(sha256) {
             return Err(ClaudeFailure::with(
                 ClaudeProblem::Sandbox,
@@ -229,7 +240,7 @@ impl ClaudeContainers {
         }
         if writes(arguments) {
             let run = self.sandbox_run(volume, arguments, "").await?;
-            let process = self.runtime.start(&run).await.map_err(sandboxed)?;
+            let process = self.runtime.start(&run).await.map_err(ClaudeFailure::from)?;
             return Ok(ClaudeRun::new(Arc::new(process), None));
         }
         if !labels.contains_key(LAUNCH_LABEL) {
@@ -243,7 +254,7 @@ impl ClaudeContainers {
             None => nonce()?,
         };
         let run = self.sandbox_run(volume, arguments, &nonce).await?;
-        let process = Arc::new(self.runtime.start(&run).await.map_err(sandboxed)?);
+        let process = Arc::new(self.runtime.start(&run).await.map_err(ClaudeFailure::from)?);
         let settled = self.report(&process, volume, &nonce);
         Ok(ClaudeRun::new(process, Some(settled)))
     }

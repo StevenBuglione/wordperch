@@ -161,8 +161,7 @@ fn plugins_folder(set: Option<String>, state: &std::path::Path) -> PathBuf {
 }
 
 fn main() -> anyhow::Result<ExitCode> {
-    #[expect(deprecated, reason = "ring is the provider the workspace allows")]
-    drop(rustls::crypto::ring::default_provider().install_default());
+    drop(wordperch_net::provider().install_default());
     let cli = Cli::parse();
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_env("WORDPERCH_LOG").unwrap_or_else(|_| "info".into()))

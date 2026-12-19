@@ -10,5 +10,6 @@ too-many-arguments-threshold = 6
 excessive-nesting-threshold = 4
 disallowed-methods = [
   { path = "std::thread::sleep", reason = "blocks a runtime thread: use tokio::time::sleep, or a blocking task" },
+  { path = "std::thread::park_timeout", reason = "a sleep by another name: use tokio::time::sleep, or std::thread::sleep with an expect naming the thread it blocks" },
   { path = "tokio::task::block_in_place", reason = "stalls the runtime: move the work to spawn_blocking" },
 ]

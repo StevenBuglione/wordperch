@@ -407,14 +407,9 @@ fn spawn(mode: &str, state: &Path, wrap: Option<&str>) -> Command {
     command
 }
 
+#[expect(clippy::disallowed_methods, reason = "a test process waits for its sibling")]
 fn pause(duration: Duration) {
-    let until = Instant::now() + duration;
-    while let Some(left) = until
-        .checked_duration_since(Instant::now())
-        .filter(|left| !left.is_zero())
-    {
-        std::thread::park_timeout(left);
-    }
+    std::thread::sleep(duration);
 }
 
 #[test]

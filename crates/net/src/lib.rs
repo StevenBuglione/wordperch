@@ -107,14 +107,19 @@ pub async fn check(host: &str, port: u16, policy: Policy) -> Option<Checked> {
     })
 }
 
+#[must_use]
+pub fn provider() -> rustls::crypto::CryptoProvider {
+    #[expect(
+        deprecated,
+        reason = "aws-lc-rs's OpenSSL licence isn't allowed, so ring, without post-quantum exchange"
+    )]
+    rustls::crypto::ring::default_provider()
+}
+
 pub fn tls() -> rustls::ClientConfig {
     static TLS: OnceLock<rustls::ClientConfig> = OnceLock::new();
     TLS.get_or_init(|| {
-        #[expect(
-            deprecated,
-            reason = "aws-lc-rs's OpenSSL licence isn't allowed, so ring, without post-quantum exchange"
-        )]
-        let provider = rustls::crypto::ring::default_provider();
+        let provider = provider();
         let mut roots = rustls::RootCertStore::empty();
         roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
         rustls::ClientConfig::builder_with_provider(Arc::new(provider))

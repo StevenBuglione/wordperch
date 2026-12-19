@@ -97,7 +97,7 @@ impl WasmLibraryProvider {
         let mut linker = Linker::new(&engine);
         LibraryPlugin::add_to_linker::<_, HasSelf<_>>(&mut linker, |state| state)
             .map_err(|e| Refusal(e.to_string()))?;
-        tick(&engine);
+        crate::engine::tick(&engine, "library-epoch");
         Ok(Self {
             engine,
             component,
@@ -172,17 +172,6 @@ fn failure(error: &wasmtime::Error) -> LibraryFailure {
         Some(Trap::Interrupt | Trap::OutOfFuel) => LibraryFailure::UNAVAILABLE,
         _ => LibraryFailure::CONTRACT,
     }
-}
-
-fn tick(engine: &Engine) {
-    let weak = engine.weak();
-    drop(std::thread::Builder::new().name("library-epoch".into()).spawn(move || {
-        while let Some(engine) = weak.upgrade() {
-            engine.increment_epoch();
-            drop(engine);
-            std::thread::park_timeout(Duration::from_millis(10));
-        }
-    }));
 }
 
 impl library_types::Host for State {}

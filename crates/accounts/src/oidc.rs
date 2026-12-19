@@ -43,11 +43,7 @@ fn http() -> Result<&'static reqwest::Client, Failure> {
     static CLIENT: OnceLock<Option<reqwest::Client>> = OnceLock::new();
     CLIENT
         .get_or_init(|| {
-            #[expect(
-                deprecated,
-                reason = "ring is the provider the workspace uses; aws-lc-rs is refused by cargo deny"
-            )]
-            let provider = Arc::new(rustls::crypto::ring::default_provider());
+            let provider = Arc::new(wordperch_net::provider());
             let roots = rustls::RootCertStore {
                 roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
             };

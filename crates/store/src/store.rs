@@ -291,7 +291,8 @@ mod tests {
     fn hold_a_reader(db: &Connection, busy: &AtomicUsize, most: &AtomicUsize) -> Result<i64> {
         let now = busy.fetch_add(1, Ordering::SeqCst) + 1;
         most.fetch_max(now, Ordering::SeqCst);
-        std::thread::park_timeout(Duration::from_millis(20));
+        #[expect(clippy::disallowed_methods, reason = "a test thread holds the reader open")]
+        std::thread::sleep(Duration::from_millis(20));
         busy.fetch_sub(1, Ordering::SeqCst);
         Ok(db.query_row("SELECT 1", [], |row| row.get::<_, i64>(0))?)
     }

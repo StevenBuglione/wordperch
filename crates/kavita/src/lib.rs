@@ -81,11 +81,7 @@ impl Kavita {
             }
             None => roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned()),
         }
-        #[expect(
-            deprecated,
-            reason = "aws-lc-rs's OpenSSL licence isn't allowed, so ring, without post-quantum exchange"
-        )]
-        let provider = rustls::crypto::ring::default_provider();
+        let provider = wordperch_net::provider();
         let tls = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
             .with_safe_default_protocol_versions()
             .map_err(|e| TrustError(e.to_string()))?

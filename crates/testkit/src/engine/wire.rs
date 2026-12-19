@@ -108,7 +108,11 @@ fn wait_while_running(attach: &Attach, until: Option<Instant>, state: &Mutex<Sta
             && !state.stopped.contains(&attach.container)
     };
     while running() && until.is_none_or(|until| Instant::now() < until) {
-        std::thread::park_timeout(Duration::from_millis(10));
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "each fake engine connection is served on a thread of its own"
+        )]
+        std::thread::sleep(Duration::from_millis(10));
     }
 }
 

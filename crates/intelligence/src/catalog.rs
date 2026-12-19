@@ -62,17 +62,24 @@ impl OpenRouterList {
     }
 }
 
-#[expect(
-    clippy::result_unit_err,
-    reason = "a list that can't be read is refused without a reason the caller uses"
-)]
-pub fn parse(body: &str) -> Result<Vec<Model>, ()> {
-    let value: Value = serde_json::from_str(body).map_err(|_| ())?;
-    let object = value.as_object().ok_or(())?;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Unreadable;
+
+impl std::fmt::Display for Unreadable {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str("the model list can't be read")
+    }
+}
+
+impl std::error::Error for Unreadable {}
+
+pub fn parse(body: &str) -> Result<Vec<Model>, Unreadable> {
+    let value: Value = serde_json::from_str(body).map_err(|_| Unreadable)?;
+    let object = value.as_object().ok_or(Unreadable)?;
     let Some(data) = object.get("data") else {
         return Ok(Vec::new());
     };
-    let data = data.as_array().ok_or(())?;
+    let data = data.as_array().ok_or(Unreadable)?;
     let mut models: Vec<Model> = Vec::new();
     for model in data.iter().filter_map(Value::as_object).filter_map(model) {
         if !models.iter().any(|m| m.id == model.id) {

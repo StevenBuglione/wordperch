@@ -38,9 +38,8 @@ fn put(db: &Connection, name: &str, value: &str) -> Result<()> {
     Ok(())
 }
 
-#[expect(clippy::needless_pass_by_value, reason = "read straight from `value`")]
-fn strict_bool(text: Option<String>) -> Option<bool> {
-    match text.as_deref() {
+fn strict_bool(text: Option<&str>) -> Option<bool> {
+    match text {
         Some("true") => Some(true),
         Some("false") => Some(false),
         _ => None,
@@ -55,12 +54,12 @@ pub fn codex_voice(db: &Connection) -> Result<Option<String>> {
     let Some(operator) = codex_operator(db)? else {
         return Ok(None);
     };
-    Ok((strict_bool(value(db, CODEX_VOICE)?) == Some(true)).then_some(operator))
+    Ok((strict_bool(value(db, CODEX_VOICE)?.as_deref()) == Some(true)).then_some(operator))
 }
 
 pub fn reader_open_code(db: &Connection) -> Result<ReaderOpenCode> {
     Ok(ReaderOpenCode {
-        on: strict_bool(value(db, READER_OPENCODE)?).unwrap_or(false),
+        on: strict_bool(value(db, READER_OPENCODE)?.as_deref()).unwrap_or(false),
         free_model: value(db, FREE_MODEL)?.unwrap_or_else(|| DEFAULT_FREE_MODEL.to_owned()),
         fixed: false,
     })
@@ -81,7 +80,7 @@ pub fn read(db: &Connection, providers: &Providers) -> Result<Body> {
             .optional()?,
         None => None,
     };
-    let voice = operator.is_some() && strict_bool(value(db, CODEX_VOICE)?) == Some(true);
+    let voice = operator.is_some() && strict_bool(value(db, CODEX_VOICE)?.as_deref()) == Some(true);
     let mut open_code = reader_open_code(db)?;
     if let Some(model) = &providers.openrouter {
         open_code = ReaderOpenCode {
@@ -91,7 +90,7 @@ pub fn read(db: &Connection, providers: &Providers) -> Result<Body> {
         };
     }
     Ok(Body {
-        sign_in_covers: strict_bool(value(db, SIGN_IN_COVERS)?).unwrap_or(true),
+        sign_in_covers: strict_bool(value(db, SIGN_IN_COVERS)?.as_deref()).unwrap_or(true),
         name: value(db, NAME)?.unwrap_or_else(|| DEFAULT_SERVER_NAME.to_owned()),
         offline_cache_gb: offline_cache_gb(db)?,
         offline_cache_used: db.query_row(
@@ -99,8 +98,8 @@ pub fn read(db: &Connection, providers: &Providers) -> Result<Body> {
             [],
             |row| row.get(0),
         )?,
-        lending: strict_bool(value(db, LENDING)?).unwrap_or(true),
-        claude_readers: strict_bool(value(db, CLAUDE_READERS)?).unwrap_or(false),
+        lending: strict_bool(value(db, LENDING)?.as_deref()).unwrap_or(true),
+        claude_readers: strict_bool(value(db, CLAUDE_READERS)?.as_deref()).unwrap_or(false),
         claude_offered: providers.claude,
         codex_operator: operator.is_some(),
         codex_operator_name: operator_name,

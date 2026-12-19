@@ -46,8 +46,7 @@ enum Command {
 }
 
 fn main() -> ExitCode {
-    #[expect(deprecated, reason = "ring is the provider the workspace allows")]
-    drop(rustls::crypto::ring::default_provider().install_default());
+    drop(wordperch_net::provider().install_default());
     match run() {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,

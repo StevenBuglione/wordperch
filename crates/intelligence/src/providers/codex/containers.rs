@@ -84,9 +84,10 @@ pub fn schema() -> String {
     .to_string()
 }
 
-#[expect(clippy::needless_pass_by_value, reason = "passed to map_err")]
-fn sandboxed(failure: Error) -> CodexFailure {
-    CodexFailure::new(CodexProblem::Sandbox, failure.message())
+impl From<Error> for CodexFailure {
+    fn from(failure: Error) -> Self {
+        Self::new(CodexProblem::Sandbox, failure.message())
+    }
 }
 
 #[derive(Clone)]
@@ -128,45 +129,49 @@ impl CodexContainers {
     }
 
     pub async fn fresh_volume(&self, reader: &str) -> Result<String, CodexFailure> {
-        self.clear(reader).await.map_err(sandboxed)?;
+        self.clear(reader).await.map_err(CodexFailure::from)?;
         self.runtime
             .volume(PROVIDER, reader, &self.prepare_image)
             .await
-            .map_err(sandboxed)
+            .map_err(CodexFailure::from)
     }
 
     pub async fn volume_with(&self, reader: &str, auth: &[u8]) -> Result<String, CodexFailure> {
-        self.clear(reader).await.map_err(sandboxed)?;
+        self.clear(reader).await.map_err(CodexFailure::from)?;
         let entry = TarEntry::new(AUTH, Some(auth.to_vec()), 0x180)
             .map_err(|e| CodexFailure::new(CodexProblem::Sandbox, e.0))?;
         let archive = zeroize::Zeroizing::new(tar::write(&[entry]));
         self.runtime
             .import_volume(PROVIDER, reader, &self.prepare_image, &archive)
             .await
-            .map_err(sandboxed)
+            .map_err(CodexFailure::from)
     }
 
     pub async fn read_auth(&self, reader: &str) -> Result<Option<Vec<u8>>, CodexFailure> {
         self.runtime
             .read_file(PROVIDER, reader, &self.image, AUTH, MAX_AUTH)
             .await
-            .map_err(sandboxed)
+            .map_err(CodexFailure::from)
     }
 
     pub async fn read_models(&self, reader: &str) -> Result<Option<Vec<u8>>, CodexFailure> {
         self.runtime
             .read_file(PROVIDER, reader, &self.image, MODELS, MAX_MODELS)
             .await
-            .map_err(sandboxed)
+            .map_err(CodexFailure::from)
     }
 
     pub async fn remove_volume(&self, reader: &str) -> Result<(), CodexFailure> {
-        self.clear(reader).await.map_err(sandboxed)
+        self.clear(reader).await.map_err(CodexFailure::from)
     }
 
     pub async fn sandbox_run(&self, volume: &str, arguments: &[String]) -> Result<Run, CodexFailure> {
-        let network = self.runtime.internal_network(PROVIDER).await.map_err(sandboxed)?;
-        let proxy = (self.proxy)(PROVIDER.to_owned()).await.map_err(sandboxed)?;
+        let network = self
+            .runtime
+            .internal_network(PROVIDER)
+            .await
+            .map_err(CodexFailure::from)?;
+        let proxy = (self.proxy)(PROVIDER.to_owned()).await.map_err(CodexFailure::from)?;
         let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
         let mut run = Run::new(Role::Agent, &self.image, &arguments, PROVIDER);
         run.entrypoint = Some(vec![BINARY.to_owned()]);
@@ -180,7 +185,7 @@ impl CodexContainers {
     }
 
     pub async fn start(&self, volume: &str, arguments: &[String]) -> Result<ContainerProcess, CodexFailure> {
-        let labels = self.runtime.labels(&self.image).await.map_err(sandboxed)?;
+        let labels = self.runtime.labels(&self.image).await.map_err(CodexFailure::from)?;
         if labels.get(PROGRAM_LABEL).map(String::as_str) != Some(PROVIDER) {
             return Err(CodexFailure::new(
                 CodexProblem::Sandbox,
@@ -188,6 +193,6 @@ impl CodexContainers {
             ));
         }
         let run = self.sandbox_run(volume, arguments).await?;
-        self.runtime.start(&run).await.map_err(sandboxed)
+        self.runtime.start(&run).await.map_err(CodexFailure::from)
     }
 }

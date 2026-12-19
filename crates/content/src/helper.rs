@@ -254,7 +254,11 @@ impl Helper {
                 drop(child.wait());
                 return Err(HelperError::TimedOut(self.limits.timeout));
             }
-            std::thread::park_timeout(pause.min(deadline - now));
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "the helper is waited for on a blocking thread, never on a runtime worker"
+            )]
+            std::thread::sleep(pause.min(deadline - now));
             pause = (pause * 2).min(Duration::from_millis(50));
         }
     }

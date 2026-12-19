@@ -10,11 +10,11 @@ pub use message::{Action, Message, Part, ToolCall};
 pub use thread::{Context, Event, Scope, SendResult, Thread, ThreadPage, Threads};
 
 macro_rules! wire_enum {
-    ($(#[$meta:meta])* $name:ident { $($variant:ident => $text:literal),+ $(,)? }) => {
+    ($(#[$meta:meta])* $name:ident { $($(#[$vmeta:meta])* $variant:ident => $text:literal),+ $(,)? }) => {
         $(#[$meta])*
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub enum $name {
-            $($variant),+
+            $($(#[$vmeta])* $variant),+
         }
 
         impl $name {
@@ -82,37 +82,19 @@ wire_enum!(
 );
 
 wire_enum!(
-    ReasoningState { Streaming => "streaming", Done => "done" }
+    #[derive(Default)]
+    ReasoningState { Streaming => "streaming", #[default] Done => "done" }
 );
 
 wire_enum!(
-    ReasoningSource { Raw => "raw", Summary => "summary" }
+    #[derive(Default)]
+    ReasoningSource { #[default] Raw => "raw", Summary => "summary" }
 );
 
 wire_enum!(
-    ToolState { Running => "running", Done => "done", Failed => "failed", Refused => "refused" }
+    #[derive(Default)]
+    ToolState { #[default] Running => "running", Done => "done", Failed => "failed", Refused => "refused" }
 );
-
-#[expect(clippy::derivable_impls, reason = "the macro makes the enum")]
-impl Default for ReasoningState {
-    fn default() -> Self {
-        Self::Done
-    }
-}
-
-#[expect(clippy::derivable_impls, reason = "the macro makes the enum")]
-impl Default for ReasoningSource {
-    fn default() -> Self {
-        Self::Raw
-    }
-}
-
-#[expect(clippy::derivable_impls, reason = "the macro makes the enum")]
-impl Default for ToolState {
-    fn default() -> Self {
-        Self::Running
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -4186,6 +4186,7 @@ dependencies = [
  "wordperch-accounts-api",
  "wordperch-core",
  "wordperch-crypto",
+ "wordperch-net",
  "wordperch-store",
  "workspace-hack",
  "zeroize",
@@ -4256,6 +4257,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tungstenite",
+ "wordperch-net",
  "wordperch-testkit",
  "workspace-hack",
 ]
@@ -4490,6 +4492,7 @@ dependencies = [
  "wordperch-core",
  "wordperch-kavita-api",
  "wordperch-library-provider-api",
+ "wordperch-net",
  "wordperch-testkit",
  "workspace-hack",
 ]
@@ -4749,6 +4752,7 @@ dependencies = [
  "wordperch-kavita",
  "wordperch-library",
  "wordperch-mcp",
+ "wordperch-net",
  "wordperch-notify",
  "wordperch-plugins",
  "wordperch-reading",
@@ -4826,6 +4830,7 @@ dependencies = [
  "wordperch-core",
  "wordperch-intelligence-api",
  "wordperch-library-provider-api",
+ "wordperch-net",
 ]
 
 [[package]]
