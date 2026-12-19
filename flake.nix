@@ -175,7 +175,7 @@
         src = pkgs.lib.fileset.toSource {
           root = ./.;
           fileset = pkgs.lib.fileset.unions [
-            (pluginSources pkgs.lib) ./rustfmt.toml ./tools/plugin-kit/new ./tools/plugin-kit/templates
+            (pluginSources pkgs.lib) ./clippy.toml ./rustfmt.toml ./tools/plugin-kit/new ./tools/plugin-kit/templates
           ];
         };
         cargoRoot = "plugins";
@@ -198,7 +198,7 @@
           packages=$(printf -- '--package %s ' "''${names[@]}")
           # The new members join Cargo.lock here; they add no crate the lock doesn't already have.
           cargo fmt --check $packages
-          cargo clippy --offline --all-targets $packages -- -D warnings
+          cargo clippy --offline --no-deps --all-targets $packages -- -D warnings
           cargo test --offline $packages
           mkdir -p "$out"
           for name in "''${names[@]}"; do

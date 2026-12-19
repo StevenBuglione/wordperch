@@ -106,10 +106,11 @@ mod tests {
             ViewAction::new("depth", request(ADA)).with_value("not-an-option"),
         )
         .expect("acted");
-        match &children(host.render(SETTINGS, request(ADA)).expect("rendered"))[1] {
-            ViewNode::Choice { selected, .. } => assert_eq!(selected, "searching", "an unknown value changes nothing"),
-            other => panic!("{other:?}"),
-        }
+        let rendered = children(host.render(SETTINGS, request(ADA)).expect("rendered"));
+        let ViewNode::Choice { selected, .. } = &rendered[1] else {
+            panic!("{:?}", rendered[1]);
+        };
+        assert_eq!(selected, "searching", "an unknown value changes nothing");
 
         let rows = host.storage();
         assert_eq!(rows[&format!("reader/{ADA}/summaries")], "true");

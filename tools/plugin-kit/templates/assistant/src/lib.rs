@@ -10,7 +10,7 @@ use wordperch_plugin::{
 struct __Name__;
 
 impl __Name__ {
-    fn assistant(&self, id: &str) -> Result<Assistant<StandInModel>, String> {
+    fn assistant(id: &str) -> Result<Assistant<StandInModel>, String> {
         if id == assistant::ID {
             Ok(Assistant::new(StandInModel))
         } else {
@@ -40,15 +40,15 @@ impl Plugin for __Name__ {
     }
 
     fn assistant_ready(&self, id: &str) -> bool {
-        self.assistant(id).is_ok_and(|assistant| assistant.ready())
+        Self::assistant(id).is_ok_and(|assistant| assistant.ready())
     }
 
     fn study_question(&self, id: &str, passage: Passage) -> Result<Question, String> {
-        self.assistant(id)?.study_question(&passage)
+        Self::assistant(id)?.study_question(&passage)
     }
 
     fn chapter_summary(&self, id: &str, passage: Passage, language: &str) -> Result<Summary, String> {
-        self.assistant(id)?.chapter_summary(&passage, language)
+        Self::assistant(id)?.chapter_summary(&passage, language)
     }
 }
 
