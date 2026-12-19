@@ -176,7 +176,7 @@ pub fn newest_series(
                     AND {})
                 ORDER BY s.added_at DESC, length(s.upstream_id) DESC, s.upstream_id DESC LIMIT ?
             ",
-        view.visible()
+        crate::catalog::query::view_visible(&view)
     );
     let mut args: Vec<rusqlite::types::Value> = vec![view.connection.clone().into()];
     args.extend(only.unwrap_or_default().iter().map(|id| id.clone().into()));

@@ -275,7 +275,10 @@ async fn reach<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reach,
                 let Grant { id, .. } = grant;
                 let borrowed: HashSet<String> = loans::borrowed(tx, &id, now)?.into_iter().map(|l| l.book).collect();
                 wordperch_reading::inbox::inbox(tx, &id, now, &mut |ids: &[String]| {
-                    let mut seen: HashSet<String> = view.visible_books(tx, ids)?.into_iter().collect();
+                    let mut seen: HashSet<String> =
+                        wordperch_library::catalog::query::view_visible_books(&view, tx, ids)?
+                            .into_iter()
+                            .collect();
                     seen.extend(ids.iter().filter(|id| borrowed.contains(*id)).cloned());
                     Ok(seen)
                 })

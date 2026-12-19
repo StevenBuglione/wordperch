@@ -88,65 +88,63 @@ fn hours(value: Option<JavaDouble>) -> bool {
     value.is_none_or(|JavaDouble(h)| (0.0..=10_000.0).contains(&h))
 }
 
-impl Rules {
-    pub fn valid(&self) -> bool {
-        let lists = [
-            &self.authors,
-            &self.series,
-            &self.genres,
-            &self.formats,
-            &self.states,
-            &self.ratings,
-            &self.libraries,
-        ];
-        lists.iter().all(|list| listed(list))
-            && self.formats.iter().all(|f| FORMATS.contains(&f.as_str()))
-            && self.states.iter().all(|s| STATES.contains(&s.as_str()))
-            && self.ratings.iter().all(|r| RATINGS.contains(&r.as_str()))
-            && self.added_within_days.is_none_or(|d| (1..=36_500).contains(&d))
-            && hours(self.min_hours)
-            && hours(self.max_hours)
-            && match (self.min_hours, self.max_hours) {
-                (Some(JavaDouble(min)), Some(JavaDouble(max))) => min <= max,
-                _ => true,
-            }
-    }
+pub fn rules_valid(this: &Rules) -> bool {
+    let lists = [
+        &this.authors,
+        &this.series,
+        &this.genres,
+        &this.formats,
+        &this.states,
+        &this.ratings,
+        &this.libraries,
+    ];
+    lists.iter().all(|list| listed(list))
+        && this.formats.iter().all(|f| FORMATS.contains(&f.as_str()))
+        && this.states.iter().all(|s| STATES.contains(&s.as_str()))
+        && this.ratings.iter().all(|r| RATINGS.contains(&r.as_str()))
+        && this.added_within_days.is_none_or(|d| (1..=36_500).contains(&d))
+        && hours(this.min_hours)
+        && hours(this.max_hours)
+        && match (this.min_hours, this.max_hours) {
+            (Some(JavaDouble(min)), Some(JavaDouble(max))) => min <= max,
+            _ => true,
+        }
+}
 
-    pub fn stored(&self) -> Result<String> {
-        serde_json::to_string(&Stored {
-            authors: &self.authors,
-            series: &self.series,
-            genres: &self.genres,
-            formats: &self.formats,
-            states: &self.states,
-            ratings: &self.ratings,
-            added_within_days: self.added_within_days,
-            min_hours: self.min_hours,
-            max_hours: self.max_hours,
-            libraries: &self.libraries,
-        })
-        .map_err(|_| Error::Internal("the shelf's rules could not be written"))
-    }
+pub fn rules_stored(this: &Rules) -> Result<String> {
+    serde_json::to_string(&Stored {
+        authors: &this.authors,
+        series: &this.series,
+        genres: &this.genres,
+        formats: &this.formats,
+        states: &this.states,
+        ratings: &this.ratings,
+        added_within_days: this.added_within_days,
+        min_hours: this.min_hours,
+        max_hours: this.max_hours,
+        libraries: &this.libraries,
+    })
+    .map_err(|_| Error::Internal("the shelf's rules could not be written"))
+}
 
-    pub fn read_stored(text: &str) -> Self {
-        let Ok(serde_json::Value::Object(mut fields)) = serde_json::from_str(text) else {
-            return Self::default();
-        };
-        let known = [
-            "authors",
-            "series",
-            "genres",
-            "formats",
-            "states",
-            "ratings",
-            "addedWithinDays",
-            "minHours",
-            "maxHours",
-            "libraries",
-        ];
-        fields.retain(|k, _| known.contains(&k.as_str()));
-        serde_json::from_value(serde_json::Value::Object(fields)).unwrap_or_default()
-    }
+pub fn rules_read_stored(text: &str) -> Rules {
+    let Ok(serde_json::Value::Object(mut fields)) = serde_json::from_str(text) else {
+        return Rules::default();
+    };
+    let known = [
+        "authors",
+        "series",
+        "genres",
+        "formats",
+        "states",
+        "ratings",
+        "addedWithinDays",
+        "minHours",
+        "maxHours",
+        "libraries",
+    ];
+    fields.retain(|k, _| known.contains(&k.as_str()));
+    serde_json::from_value(serde_json::Value::Object(fields)).unwrap_or_default()
 }
 
 fn collection() -> String {
@@ -171,36 +169,34 @@ pub struct Input {
     pub home: bool,
 }
 
-impl Input {
-    pub fn valid(&self) -> bool {
-        let smart = self.kind == SMART;
-        let sorted = self
-            .sort
-            .as_deref()
-            .is_none_or(|s| SORTS.contains(&s) || (!smart && s == "manual"));
-        (self.kind == COLLECTION || smart)
-            && (1..=80).contains(&utf16::utf16_len(utf16::trim(&self.name)))
-            && !self.name.chars().any(utf16::is_iso_control)
-            && self.description.as_deref().is_none_or(|d| utf16::utf16_len(d) <= 500)
-            && sorted
-            && smart == self.rules.is_some()
-            && self.rules.as_ref().is_none_or(Rules::valid)
-            && !(self.shared && smart)
-    }
+pub fn input_valid(this: &Input) -> bool {
+    let smart = this.kind == SMART;
+    let sorted = this
+        .sort
+        .as_deref()
+        .is_none_or(|s| SORTS.contains(&s) || (!smart && s == "manual"));
+    (this.kind == COLLECTION || smart)
+        && (1..=80).contains(&utf16::utf16_len(utf16::trim(&this.name)))
+        && !this.name.chars().any(utf16::is_iso_control)
+        && this.description.as_deref().is_none_or(|d| utf16::utf16_len(d) <= 500)
+        && sorted
+        && smart == this.rules.is_some()
+        && this.rules.as_ref().is_none_or(crate::shelves::rules_valid)
+        && !(this.shared && smart)
+}
 
-    fn sort(&self) -> &str {
-        self.sort
-            .as_deref()
-            .unwrap_or(if self.kind == SMART { "added" } else { "manual" })
-    }
+fn input_sort(this: &Input) -> &str {
+    this.sort
+        .as_deref()
+        .unwrap_or(if this.kind == SMART { "added" } else { "manual" })
+}
 
-    fn description(&self) -> Option<&str> {
-        self.description.as_deref().map(utf16::trim).filter(|d| !d.is_empty())
-    }
+fn input_description(this: &Input) -> Option<&str> {
+    this.description.as_deref().map(utf16::trim).filter(|d| !d.is_empty())
+}
 
-    fn stored_rules(&self) -> Result<Option<String>> {
-        self.rules.as_ref().map(Rules::stored).transpose()
-    }
+fn input_stored_rules(this: &Input) -> Result<Option<String>> {
+    this.rules.as_ref().map(crate::shelves::rules_stored).transpose()
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -292,7 +288,7 @@ fn shelf(
     Ok(Shelf {
         name: r.get(2)?,
         description: r.get(3)?,
-        rules: rules.as_deref().map(Rules::read_stored),
+        rules: rules.as_deref().map(crate::shelves::rules_read_stored),
         sort: r.get(5)?,
         shared: r.get::<_, i64>(6)? == 1,
         home: mine && r.get::<_, i64>(7)? == 1,
@@ -361,7 +357,7 @@ fn own(db: &Connection, principal: &str, id: &str) -> Result<Shelf> {
 }
 
 pub fn create(db: &Connection, principal: &str, input: &Input, now: i64) -> Result<Shelf> {
-    if !input.valid() {
+    if !crate::shelves::input_valid(&input) {
         return Err(Error::Failure("invalid_shelf"));
     }
     let (count, last): (i64, i64) = db.query_row(
@@ -381,9 +377,9 @@ pub fn create(db: &Connection, principal: &str, input: &Input, now: i64) -> Resu
             principal,
             input.kind,
             utf16::trim(&input.name),
-            input.description(),
-            input.stored_rules()?,
-            input.sort(),
+            crate::shelves::input_description(&input),
+            crate::shelves::input_stored_rules(&input)?,
+            crate::shelves::input_sort(&input),
             i64::from(input.shared),
             i64::from(input.home),
             last + 1,
@@ -395,7 +391,7 @@ pub fn create(db: &Connection, principal: &str, input: &Input, now: i64) -> Resu
 }
 
 pub fn update(db: &Connection, principal: &str, id: &str, input: &Input, now: i64) -> Result<Shelf> {
-    if !input.valid() {
+    if !crate::shelves::input_valid(&input) {
         return Err(Error::Failure("invalid_shelf"));
     }
     let current = own(db, principal, id)?;
@@ -406,9 +402,9 @@ pub fn update(db: &Connection, principal: &str, id: &str, input: &Input, now: i6
         "UPDATE reader_shelf SET name=?, description=?, rules=?, sort=?, shared=?, home=?, updated_at=? WHERE id=? AND principal_id=?",
         params![
             utf16::trim(&input.name),
-            input.description(),
-            input.stored_rules()?,
-            input.sort(),
+            crate::shelves::input_description(&input),
+            crate::shelves::input_stored_rules(&input)?,
+            crate::shelves::input_sort(&input),
             i64::from(input.shared),
             i64::from(input.home),
             now,
@@ -533,35 +529,38 @@ mod tests {
             ..Rules::default()
         };
         assert_eq!(
-            rules.stored().unwrap(),
+            crate::shelves::rules_stored(&rules).unwrap(),
             r#"{"genres":["Sci \"Fi\""],"minHours":1.0E-4,"maxHours":2.0}"#
         );
-        assert_eq!(Rules::default().stored().unwrap(), "{}");
+        assert_eq!(crate::shelves::rules_stored(&Rules::default()).unwrap(), "{}");
         let reply = serde_json::to_string(&rules).unwrap();
         assert!(
             reply.contains(r#""addedWithinDays":null,"minHours":1.0E-4,"maxHours":2.0,"libraries":[]"#),
             "{reply}"
         );
-        assert_eq!(Rules::read_stored(&rules.stored().unwrap()), rules);
         assert_eq!(
-            Rules::read_stored(r#"{"genres":["x"],"later":1}"#).genres,
+            crate::shelves::rules_read_stored(&crate::shelves::rules_stored(&rules).unwrap()),
+            rules
+        );
+        assert_eq!(
+            crate::shelves::rules_read_stored(r#"{"genres":["x"],"later":1}"#).genres,
             vec!["x".to_owned()]
         );
-        assert_eq!(Rules::read_stored("not json"), Rules::default());
+        assert_eq!(crate::shelves::rules_read_stored("not json"), Rules::default());
     }
 
     #[test]
     fn inputs_follow_the_shared_rules() {
         let input: Input = serde_json::from_str(r#"{"name":" Later "}"#).unwrap();
-        assert!(input.valid());
-        assert_eq!(input.sort(), "manual");
+        assert!(crate::shelves::input_valid(&input));
+        assert_eq!(crate::shelves::input_sort(&input), "manual");
         let smart: Input = serde_json::from_str(r#"{"kind":"smart","name":"S","rules":{},"sort":"manual"}"#).unwrap();
-        assert!(!smart.valid());
+        assert!(!crate::shelves::input_valid(&smart));
         let shared: Input = serde_json::from_str(r#"{"kind":"smart","name":"S","rules":{},"shared":true}"#).unwrap();
-        assert!(!shared.valid());
+        assert!(!crate::shelves::input_valid(&shared));
         assert!(serde_json::from_str::<Input>(r#"{"name":"x","other":1}"#).is_err());
         let rules: Rules = serde_json::from_str(r#"{"minHours":3,"maxHours":2}"#).unwrap();
-        assert!(!rules.valid());
+        assert!(!crate::shelves::rules_valid(&rules));
         let order = Order {
             ids: vec!["a".into(), "a".into()],
         };

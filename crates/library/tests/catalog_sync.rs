@@ -202,7 +202,7 @@ fn a_search_finds_writers_by_their_own_names_and_offers_a_spelling() {
     store
         .read(|db| -> wordperch_store::Result<()> {
             let names = |text: &str| -> Vec<(String, i64)> {
-                view.authors_matching(db, text)
+                wordperch_library::catalog::search::view_authors_matching(&view, db, text)
                     .unwrap()
                     .into_iter()
                     .map(|a| (a.name, a.books))
@@ -215,7 +215,7 @@ fn a_search_finds_writers_by_their_own_names_and_offers_a_spelling() {
             assert_eq!(names("ana marchand"), []);
             assert_eq!(names("wei chen"), [("chen wei".to_owned(), 1)]);
             assert_eq!(names("&&"), []);
-            let all = view.names(db)?;
+            let all = wordperch_library::catalog::search::view_names(&view, db)?;
             assert_eq!(
                 all,
                 [

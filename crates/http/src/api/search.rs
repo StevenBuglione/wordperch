@@ -109,13 +109,12 @@ fn catalog_results(
         limit: 30,
         ..Query::default()
     };
-    let books: Vec<ShelfBook> = view
-        .books(db, &asked)?
+    let books: Vec<ShelfBook> = wordperch_library::catalog::query::view_books(&view, db, &asked)?
         .rows
         .iter()
         .map(|b| shelf_book(b, libraries, states.get(&b.id)))
         .collect();
-    let mut writers = view.authors_matching(db, &q)?;
+    let mut writers = wordperch_library::catalog::search::view_authors_matching(&view, db, &q)?;
     writers.sort_by_key(|a| Reverse(a.books));
     let authors: Vec<AuthorRow> = writers
         .into_iter()
@@ -131,7 +130,7 @@ fn catalog_results(
         })
         .collect();
     let suggestion = if books.is_empty() && series.is_empty() && authors.is_empty() && utf16::utf16_len(&q) >= 3 {
-        search::nearest_spelling(&q, &view.names(db)?)
+        search::nearest_spelling(&q, &wordperch_library::catalog::search::view_names(&view, db)?)
     } else {
         None
     };
@@ -190,7 +189,7 @@ async fn people_in<S: Services>(
                 let Some(listed) = query::book(db, &c, &b)? else {
                     return Ok(None);
                 };
-                if !seen.allows(&listed) {
+                if !wordperch_library::catalog::query::view_allows(&seen, &listed) {
                     return Err(Error::Failure("book_not_found"));
                 }
                 let Some(edition) = wordperch_library::notes::edition_for(db, &g.id, &b)? else {

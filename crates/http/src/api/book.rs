@@ -275,7 +275,7 @@ pub(super) async fn own_copy<S: Services>(
     }
     if listed
         .as_ref()
-        .is_some_and(|l| !upstream.view(&reader.connection).allows(l))
+        .is_some_and(|l| !wordperch_library::catalog::query::view_allows(&upstream.view(&reader.connection), l))
     {
         return Err(hidden());
     }

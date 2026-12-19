@@ -176,7 +176,7 @@ pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &
                     limit: 500,
                     ..Query::default()
                 };
-                let rows = view.books(db, &query)?.rows;
+                let rows = wordperch_library::catalog::query::view_books(&view, db, &query)?.rows;
                 let shelf = rows
                     .iter()
                     .map(|r| shelf_book(r, &libraries, states.get(&r.id)))

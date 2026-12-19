@@ -412,7 +412,7 @@ async fn highlights<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool
     let cursor = query.get("cursor").map(str::to_owned);
     let filter = query.filter()?;
     let token = token(api, parts, display).await?;
-    let checked = filter.checked();
+    let checked = wordperch_library::highlights::filter_checked(&filter);
     let gate = Gate {
         refusal: checked.is_err().then_some("invalid_highlight_query"),
         ..Gate::default()
@@ -440,7 +440,7 @@ struct ExportLink {
 async fn export_link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     write_allowed(api, &call.parts).await?;
     let request: ExportRequest = call.json(2_000, "invalid_export").await?;
-    let checked = request.checked()?;
+    let checked = wordperch_library::highlights::export_request_checked(&request)?;
     let token = token(api, &call.parts, false).await?;
     let reader = api
         .db(move |store| {
@@ -481,7 +481,7 @@ async fn export<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respons
         api.db(move |store| {
             let now = wordperch_store::now();
             let grant = S::AccountsReader::signed_in(store, token.as_deref(), false, now)?;
-            let request = ExportRequest { format, filter }.checked()?;
+            let request = wordperch_library::highlights::export_request_checked(&ExportRequest { format, filter })?;
             store.read(|db| highlights::file(db, &grant.id, &request, now))
         })
         .await?

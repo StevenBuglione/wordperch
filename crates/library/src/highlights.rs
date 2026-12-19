@@ -23,27 +23,25 @@ pub struct Filter {
     pub to: Option<i64>,
 }
 
-impl Filter {
-    pub fn checked(&self) -> Result<Self> {
-        let tag = self.tag.as_deref().map(|t| t.strip_prefix('#').unwrap_or(t));
-        let refused = utf16::utf16_len(&self.q) > 200
-            || self
-                .book
-                .as_deref()
-                .is_some_and(|b| !(1..=64).contains(&utf16::utf16_len(b)))
-            || tag.is_some_and(|t| !(1..=40).contains(&utf16::utf16_len(t)))
-            || self.from.is_some_and(|f| f < 0)
-            || self.to.is_some_and(|t| t < 0)
-            || matches!((self.from, self.to), (Some(f), Some(t)) if t <= f);
-        if refused {
-            return Err(Error::Failure("invalid_highlight_query"));
-        }
-        Ok(Self {
-            q: utf16::trim(&self.q).to_owned(),
-            tag: tag.map(str::to_lowercase),
-            ..self.clone()
-        })
+pub fn filter_checked(this: &Filter) -> Result<Filter> {
+    let tag = this.tag.as_deref().map(|t| t.strip_prefix('#').unwrap_or(t));
+    let refused = utf16::utf16_len(&this.q) > 200
+        || this
+            .book
+            .as_deref()
+            .is_some_and(|b| !(1..=64).contains(&utf16::utf16_len(b)))
+        || tag.is_some_and(|t| !(1..=40).contains(&utf16::utf16_len(t)))
+        || this.from.is_some_and(|f| f < 0)
+        || this.to.is_some_and(|t| t < 0)
+        || matches ! ((this . from , this . to) , (Some (f) , Some (t)) if t <= f);
+    if refused {
+        return Err(Error::Failure("invalid_highlight_query"));
     }
+    Ok(Filter {
+        q: utf16::trim(&this.q).to_owned(),
+        tag: tag.map(str::to_lowercase),
+        ..this.clone()
+    })
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -54,16 +52,14 @@ pub struct ExportRequest {
     pub filter: Filter,
 }
 
-impl ExportRequest {
-    pub fn checked(&self) -> Result<Self> {
-        if !matches!(self.format.as_str(), "markdown" | "csv") {
-            return Err(Error::Failure("invalid_export"));
-        }
-        Ok(Self {
-            format: self.format.clone(),
-            filter: self.filter.checked()?,
-        })
+pub fn export_request_checked(this: &ExportRequest) -> Result<ExportRequest> {
+    if !matches!(this.format.as_str(), "markdown" | "csv") {
+        return Err(Error::Failure("invalid_export"));
     }
+    Ok(ExportRequest {
+        format: this.format.clone(),
+        filter: crate::highlights::filter_checked(&this.filter)?,
+    })
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -415,13 +411,13 @@ mod tests {
             q: "  waves ".into(),
             ..Filter::default()
         };
-        let checked = filter.checked().unwrap();
+        let checked = crate::highlights::filter_checked(&filter).unwrap();
         assert_eq!((checked.q.as_str(), checked.tag.as_deref()), ("waves", Some("sea")));
         let backwards = Filter {
             from: Some(5),
             to: Some(5),
             ..Filter::default()
         };
-        assert!(backwards.checked().is_err());
+        assert!(crate::highlights::filter_checked(&backwards).is_err());
     }
 }

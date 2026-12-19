@@ -693,7 +693,7 @@ fn restore_shelves(db: &Connection, principal: &str, archive: &Incoming, now: i6
             shared: a.shared,
             home: a.home,
         };
-        if !input.valid() {
+        if !wordperch_library::shelves::input_valid(&input) {
             continue;
         }
         if !have.insert((a.kind.clone(), utf16::trim(&a.name).to_lowercase())) {

@@ -410,7 +410,9 @@ fn in_progress(tx: &Connection, ask: &Ask, every: &[books::Book]) -> wordperch_s
     });
     let mut kavita_only = Vec::new();
     for (id, p) in elsewhere {
-        let Some(b) = query::book(tx, &ask.reader.connection, id)?.filter(|b| ask.view.allows(b)) else {
+        let Some(b) = query::book(tx, &ask.reader.connection, id)?
+            .filter(|b| wordperch_library::catalog::query::view_allows(&ask.view, b))
+        else {
             continue;
         };
         if started.iter().any(|(s, _)| s.id == b.id) {

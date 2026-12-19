@@ -18,41 +18,39 @@ pub struct Review {
     pub due: bool,
 }
 
-impl Review {
-    fn read(r: &Row<'_>, now: i64) -> rusqlite::Result<Self> {
-        let due_at: i64 = r.get("due_at")?;
-        Ok(Self {
-            id: r.get("id")?,
-            revision: r.get("revision")?,
-            streak: r.get("streak")?,
-            due_at,
-            due: due_at <= now,
-        })
-    }
+fn review_read(r: &Row<'_>, now: i64) -> rusqlite::Result<Review> {
+    let due_at: i64 = r.get("due_at")?;
+    Ok(Review {
+        id: r.get("id")?,
+        revision: r.get("revision")?,
+        streak: r.get("streak")?,
+        due_at,
+        due: due_at <= now,
+    })
+}
 
-    const fn days_if_recalled(&self) -> i64 {
-        match self.streak {
-            0 => 1,
-            1 => 3,
-            2 => 7,
-            3 => 14,
-            _ => 30,
-        }
+const fn review_days_if_recalled(this: &Review) -> i64 {
+    match this.streak {
+        0 => 1,
+        1 => 3,
+        2 => 7,
+        3 => 14,
+        _ => 30,
     }
+}
 
-    fn after(&self, recalled: bool, now: i64) -> Self {
-        Self {
-            id: self.id.clone(),
-            revision: self.revision + 1,
-            streak: if recalled { (self.streak + 1).min(5) } else { 0 },
-            due_at: now
-                + if recalled {
-                    self.days_if_recalled() * 86_400
-                } else {
-                    600
-                },
-            due: false,
-        }
+fn review_after(this: &Review, recalled: bool, now: i64) -> Review {
+    Review {
+        id: this.id.clone(),
+        revision: this.revision + 1,
+        streak: if recalled { (this.streak + 1).min(5) } else { 0 },
+        due_at: now
+            + if recalled {
+                crate::notebook::review_days_if_recalled(&this) * 86_400
+            } else {
+                600
+            },
+        due: false,
     }
 }
 
@@ -86,7 +84,7 @@ pub fn grade(db: &Connection, principal: &str, input: &Grade, now: i64) -> Resul
         .query_row(
             "SELECT * FROM ai_card_review WHERE principal_id=? AND id=?",
             [principal, &input.review_id],
-            |r| Review::read(r, now),
+            |r| crate::notebook::review_read(r, now),
         )
         .optional()?
         .ok_or(Error::Failure("note_not_found"))?;
@@ -106,7 +104,7 @@ pub fn grade(db: &Connection, principal: &str, input: &Grade, now: i64) -> Resul
     if input.revision != current.revision || !current.due {
         return Err(Error::Failure("card_review_changed"));
     }
-    let next = current.after(input.recalled, now);
+    let next = crate::notebook::review_after(&current, input.recalled, now);
     let changed = db.execute(
         "UPDATE ai_card_review SET revision=?, streak=?, due_at=? WHERE principal_id=? AND id=? AND revision=?",
         params![
@@ -313,7 +311,10 @@ fn reviews(
         "SELECT * FROM ai_card_review WHERE principal_id=? AND note_id IN ({slots})"
     ))?
     .query_map(rusqlite::params_from_iter(args), |r| {
-        Ok(((r.get("note_id")?, r.get("note_revision")?), Review::read(r, now)?))
+        Ok((
+            (r.get("note_id")?, r.get("note_revision")?),
+            crate::notebook::review_read(r, now)?,
+        ))
     })?
     .collect()
 }
@@ -380,12 +381,12 @@ mod tests {
             due_at: 0,
             due: true,
         };
-        let next = card.after(true, 100);
+        let next = crate::notebook::review_after(&card, true, 100);
         assert_eq!(
             (next.revision, next.streak, next.due_at, next.due),
             (3, 5, 100 + 30 * 86_400, false)
         );
-        assert_eq!(card.after(false, 100).due_at, 700);
+        assert_eq!(crate::notebook::review_after(&card, false, 100).due_at, 700);
         assert_eq!(metadata_title(r#"{"title":"Dune"}"#).as_deref(), Some("Dune"));
         assert_eq!(metadata_title(r#"{"title":null}"#).as_deref(), Some("null"));
         assert_eq!(metadata_title(r#"{"title":1e5}"#).as_deref(), Some("1e5"));

@@ -32,56 +32,54 @@ pub fn parse(id: &str) -> Option<&str> {
     id.strip_prefix("@/").filter(|rest| !rest.is_empty())
 }
 
-impl View {
-    pub fn visible(&self) -> String {
-        let libraries = if self.sections.is_empty() {
-            "0".to_owned()
-        } else {
-            format!(
-                "((b.connection_id={} AND s.library_id IN ({})))",
-                sql_list(std::slice::from_ref(&self.connection)),
-                sql_list(&self.sections)
-            )
-        };
-        match self.age.filter(|a| a.rating > 0) {
-            None => libraries,
-            Some(age) => format!(
-                "{libraries} AND (b.age_rating BETWEEN 1 AND {}{})",
-                age.rating,
-                if age.include_unrated {
-                    " OR b.age_rating <= 0"
-                } else {
-                    ""
-                }
-            ),
-        }
+pub fn view_visible(this: &View) -> String {
+    let libraries = if this.sections.is_empty() {
+        "0".to_owned()
+    } else {
+        format!(
+            "((b.connection_id={} AND s.library_id IN ({})))",
+            sql_list(std::slice::from_ref(&this.connection)),
+            sql_list(&this.sections)
+        )
+    };
+    match this.age.filter(|a| a.rating > 0) {
+        None => libraries,
+        Some(age) => format!(
+            "{libraries} AND (b.age_rating BETWEEN 1 AND {}{})",
+            age.rating,
+            if age.include_unrated {
+                " OR b.age_rating <= 0"
+            } else {
+                ""
+            }
+        ),
     }
+}
 
-    pub fn visible_books(&self, db: &Connection, ids: &[String]) -> rusqlite::Result<Vec<String>> {
-        let mut distinct: Vec<&String> = Vec::new();
-        for id in ids {
-            if !distinct.contains(&id) {
-                distinct.push(id);
-            }
+pub fn view_visible_books(this: &View, db: &Connection, ids: &[String]) -> rusqlite::Result<Vec<String>> {
+    let mut distinct: Vec<&String> = Vec::new();
+    for id in ids {
+        if !distinct.contains(&id) {
+            distinct.push(id);
         }
-        let mut seen = Vec::new();
-        for chunk in distinct.chunks(400) {
-            let marks = vec!["?"; chunk.len()].join(",");
-            let sql = format!(
-                "SELECT b.book_id {JOINED} WHERE {} AND b.book_id IN ({marks})",
-                self.visible()
-            );
-            let mut statement = db.prepare(&sql)?;
-            let rows = statement.query_map(rusqlite::params_from_iter(chunk.iter()), |r| r.get::<_, String>(0))?;
-            for row in rows {
-                let id = row?;
-                if !seen.contains(&id) {
-                    seen.push(id);
-                }
-            }
-        }
-        Ok(seen)
     }
+    let mut seen = Vec::new();
+    for chunk in distinct.chunks(400) {
+        let marks = vec!["?"; chunk.len()].join(",");
+        let sql = format!(
+            "SELECT b.book_id {JOINED} WHERE {} AND b.book_id IN ({marks})",
+            crate::catalog::query::view_visible(&this)
+        );
+        let mut statement = db.prepare(&sql)?;
+        let rows = statement.query_map(rusqlite::params_from_iter(chunk.iter()), |r| r.get::<_, String>(0))?;
+        for row in rows {
+            let id = row?;
+            if !seen.contains(&id) {
+                seen.push(id);
+            }
+        }
+    }
+    Ok(seen)
 }
 
 pub(super) const JOINED: &str =
@@ -172,29 +170,27 @@ pub enum Key {
     Text(String),
 }
 
-impl Key {
-    fn value(&self) -> Value {
-        match self {
-            Self::Int(n) => Value::Integer(*n),
-            Self::Real(n) => Value::Real(*n),
-            Self::Text(t) => Value::Text(t.clone()),
-        }
+fn key_value(this: &Key) -> Value {
+    match this {
+        Key::Int(n) => Value::Integer(*n),
+        Key::Real(n) => Value::Real(*n),
+        Key::Text(t) => Value::Text(t.clone()),
     }
+}
 
-    fn read(value: ValueRef<'_>) -> rusqlite::Result<Self> {
-        Ok(match value {
-            ValueRef::Integer(n) => Self::Int(n),
-            ValueRef::Real(n) => Self::Real(n),
-            ValueRef::Text(t) => Self::Text(String::from_utf8_lossy(t).into_owned()),
-            ValueRef::Null | ValueRef::Blob(_) => {
-                return Err(rusqlite::Error::InvalidColumnType(
-                    0,
-                    "an order key".into(),
-                    value.data_type(),
-                ));
-            }
-        })
-    }
+fn key_read(value: ValueRef<'_>) -> rusqlite::Result<Key> {
+    Ok(match value {
+        ValueRef::Integer(n) => Key::Int(n),
+        ValueRef::Real(n) => Key::Real(n),
+        ValueRef::Text(t) => Key::Text(String::from_utf8_lossy(t).into_owned()),
+        ValueRef::Null | ValueRef::Blob(_) => {
+            return Err(rusqlite::Error::InvalidColumnType(
+                0,
+                "an order key".into(),
+                value.data_type(),
+            ));
+        }
+    })
 }
 
 #[derive(Debug, Clone, Default)]
@@ -254,7 +250,8 @@ struct Sql {
 impl Sql {
     fn add(&mut self, sql: &str, values: impl IntoIterator<Item = Key>) -> &mut Self {
         self.text.push_str(sql);
-        self.args.extend(values.into_iter().map(|k| k.value()));
+        self.args
+            .extend(values.into_iter().map(|k| crate::catalog::query::key_value(&k)));
         self
     }
 
@@ -391,132 +388,130 @@ fn marks(n: usize) -> String {
     vec!["?"; n].join(",")
 }
 
-impl View {
-    fn condition(&self, query: &Query) -> Option<Sql> {
-        let mut sql = Sql::default();
-        sql.text(&self.visible());
-        if let Some(id) = &query.author {
-            let (from, person) = self.parsed(id);
-            sql.add(" AND b.connection_id=? AND EXISTS (SELECT 1 FROM catalog_writer w WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter AND w.person_id=?)", [Key::Text(from), Key::Text(person)]);
-        }
-        if let Some(id) = &query.series {
-            let (from, series) = self.parsed(id);
-            sql.add(
-                " AND b.connection_id=? AND b.upstream_series=?",
-                [Key::Text(from), Key::Text(series)],
-            );
-        }
-        if let Some(only) = &query.only {
-            let list = if only.is_empty() {
-                "NULL".to_owned()
-            } else {
-                marks(only.len())
-            };
-            sql.add(
-                &format!(" AND b.book_id IN ({list})"),
-                only.iter().map(|b| Key::Text(b.clone())),
-            );
-        }
-        if let Some(except) = query.except.as_ref().filter(|e| !e.is_empty()) {
-            sql.add(
-                &format!(" AND b.book_id NOT IN ({})", marks(except.len())),
-                except.iter().map(|b| Key::Text(b.clone())),
-            );
-        }
-        if let Some(rules) = &query.rules {
-            sql.add(&format!(" AND ({})", rules.sql), rules.args.iter().cloned());
-        }
-        if let Some(text) = query.text.as_deref().map(utf16::trim).filter(|t| !t.is_empty()) {
-            let matched = fts_query(text, None)?;
-            sql.add(
-                " AND b.rowid IN (SELECT rowid FROM catalog_search WHERE catalog_search MATCH ?)",
-                [Key::Text(matched)],
-            );
-        }
-        Some(sql)
+fn view_condition(this: &View, query: &Query) -> Option<Sql> {
+    let mut sql = Sql::default();
+    sql.text(&crate::catalog::query::view_visible(&this));
+    if let Some(id) = &query.author {
+        let (from, person) = crate::catalog::query::view_parsed(&this, id);
+        sql . add (" AND b.connection_id=? AND EXISTS (SELECT 1 FROM catalog_writer w WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter AND w.person_id=?)" , [Key :: Text (from) , Key :: Text (person)]) ;
     }
-
-    fn parsed(&self, id: &str) -> (String, String) {
-        parse(id).map_or_else(Default::default, |own| (self.connection.clone(), own.to_owned()))
-    }
-
-    pub fn books(&self, db: &Connection, query: &Query) -> rusqlite::Result<Page> {
-        let Some(condition) = self.condition(query) else {
-            return Ok(Page {
-                total: query.counted.then_some(0),
-                ..Page::default()
-            });
-        };
-        let total = if query.counted {
-            let mut sql = Sql::default();
-            sql.text(&format!("SELECT count(*) {JOINED} WHERE "));
-            sql.text.push_str(&condition.text);
-            sql.args.extend(condition.args.iter().cloned());
-            Some(db.query_row(&sql.text, rusqlite::params_from_iter(&sql.args), |r| r.get(0))?)
-        } else {
-            None
-        };
-        if query.limit <= 0 {
-            return Ok(Page {
-                total,
-                ..Page::default()
-            });
-        }
-        let parts = order_of(&query.sort, rank_of(query), query.collection.as_deref());
-        let keys = page_keys(db, &parts, &condition, query)?;
-        if keys.is_empty() {
-            return Ok(Page {
-                total,
-                ..Page::default()
-            });
-        }
-        let sql = format!(
-            "SELECT {BOOK_COLUMNS}, b.rowid, b.age_rating {JOINED} WHERE b.rowid IN ({})",
-            marks(keys.len())
+    if let Some(id) = &query.series {
+        let (from, series) = crate::catalog::query::view_parsed(&this, id);
+        sql.add(
+            " AND b.connection_id=? AND b.upstream_series=?",
+            [Key::Text(from), Key::Text(series)],
         );
-        let mut by_row: HashMap<i64, Book> = HashMap::new();
-        let mut statement = db.prepare(&sql)?;
-        let mut rows = statement.query(rusqlite::params_from_iter(keys.iter().map(|(row, _)| row)))?;
-        while let Some(r) = rows.next()? {
-            by_row.insert(r.get(21)?, read_book(r, 22)?);
-        }
-        let mut page = Page {
-            total,
-            ..Page::default()
-        };
-        for (row, key) in keys {
-            if let Some(book) = by_row.remove(&row) {
-                page.rows.push(book);
-                page.keys.push(key);
-            }
-        }
-        Ok(page)
     }
-
-    pub fn counts(&self, db: &Connection, query: &Query, groups: &[&[String]]) -> rusqlite::Result<Vec<i64>> {
-        let Some(condition) = self.condition(query) else {
-            return Ok(vec![0; groups.len() + 1]);
+    if let Some(only) = &query.only {
+        let list = if only.is_empty() {
+            "NULL".to_owned()
+        } else {
+            marks(only.len())
         };
+        sql.add(
+            &format!(" AND b.book_id IN ({list})"),
+            only.iter().map(|b| Key::Text(b.clone())),
+        );
+    }
+    if let Some(except) = query.except.as_ref().filter(|e| !e.is_empty()) {
+        sql.add(
+            &format!(" AND b.book_id NOT IN ({})", marks(except.len())),
+            except.iter().map(|b| Key::Text(b.clone())),
+        );
+    }
+    if let Some(rules) = &query.rules {
+        sql.add(&format!(" AND ({})", rules.sql), rules.args.iter().cloned());
+    }
+    if let Some(text) = query.text.as_deref().map(utf16::trim).filter(|t| !t.is_empty()) {
+        let matched = fts_query(text, None)?;
+        sql.add(
+            " AND b.rowid IN (SELECT rowid FROM catalog_search WHERE catalog_search MATCH ?)",
+            [Key::Text(matched)],
+        );
+    }
+    Some(sql)
+}
+
+fn view_parsed(this: &View, id: &str) -> (String, String) {
+    parse(id).map_or_else(Default::default, |own| (this.connection.clone(), own.to_owned()))
+}
+
+pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Page> {
+    let Some(condition) = crate::catalog::query::view_condition(&this, query) else {
+        return Ok(Page {
+            total: query.counted.then_some(0),
+            ..Page::default()
+        });
+    };
+    let total = if query.counted {
         let mut sql = Sql::default();
-        sql.text("SELECT count(*)");
-        for group in groups {
-            let list = if group.is_empty() {
-                "NULL".to_owned()
-            } else {
-                marks(group.len())
-            };
-            sql.add(
-                &format!(", COALESCE(sum(b.book_id IN ({list})), 0)"),
-                group.iter().map(|b| Key::Text(b.clone())),
-            );
-        }
-        sql.text(&format!(" {JOINED} WHERE "));
+        sql.text(&format!("SELECT count(*) {JOINED} WHERE "));
         sql.text.push_str(&condition.text);
         sql.args.extend(condition.args.iter().cloned());
-        db.query_row(&sql.text, rusqlite::params_from_iter(&sql.args), |r| {
-            (0..=groups.len()).map(|i| r.get(i)).collect()
-        })
+        Some(db.query_row(&sql.text, rusqlite::params_from_iter(&sql.args), |r| r.get(0))?)
+    } else {
+        None
+    };
+    if query.limit <= 0 {
+        return Ok(Page {
+            total,
+            ..Page::default()
+        });
     }
+    let parts = order_of(&query.sort, rank_of(query), query.collection.as_deref());
+    let keys = page_keys(db, &parts, &condition, query)?;
+    if keys.is_empty() {
+        return Ok(Page {
+            total,
+            ..Page::default()
+        });
+    }
+    let sql = format!(
+        "SELECT {BOOK_COLUMNS}, b.rowid, b.age_rating {JOINED} WHERE b.rowid IN ({})",
+        marks(keys.len())
+    );
+    let mut by_row: HashMap<i64, Book> = HashMap::new();
+    let mut statement = db.prepare(&sql)?;
+    let mut rows = statement.query(rusqlite::params_from_iter(keys.iter().map(|(row, _)| row)))?;
+    while let Some(r) = rows.next()? {
+        by_row.insert(r.get(21)?, read_book(r, 22)?);
+    }
+    let mut page = Page {
+        total,
+        ..Page::default()
+    };
+    for (row, key) in keys {
+        if let Some(book) = by_row.remove(&row) {
+            page.rows.push(book);
+            page.keys.push(key);
+        }
+    }
+    Ok(page)
+}
+
+pub fn view_counts(this: &View, db: &Connection, query: &Query, groups: &[&[String]]) -> rusqlite::Result<Vec<i64>> {
+    let Some(condition) = crate::catalog::query::view_condition(&this, query) else {
+        return Ok(vec![0; groups.len() + 1]);
+    };
+    let mut sql = Sql::default();
+    sql.text("SELECT count(*)");
+    for group in groups {
+        let list = if group.is_empty() {
+            "NULL".to_owned()
+        } else {
+            marks(group.len())
+        };
+        sql.add(
+            &format!(", COALESCE(sum(b.book_id IN ({list})), 0)"),
+            group.iter().map(|b| Key::Text(b.clone())),
+        );
+    }
+    sql.text(&format!(" {JOINED} WHERE "));
+    sql.text.push_str(&condition.text);
+    sql.args.extend(condition.args.iter().cloned());
+    db.query_row(&sql.text, rusqlite::params_from_iter(&sql.args), |r| {
+        (0..=groups.len()).map(|i| r.get(i)).collect()
+    })
 }
 
 fn rank_of(query: &Query) -> Option<Part> {
@@ -567,7 +562,7 @@ fn page_keys(
     let mut keys = Vec::new();
     while let Some(r) = rows.next()? {
         let key = (0..parts.len())
-            .map(|i| Key::read(r.get_ref(i + 1)?))
+            .map(|i| crate::catalog::query::key_read(r.get_ref(i + 1)?))
             .collect::<rusqlite::Result<Vec<_>>>()?;
         keys.push((r.get(0)?, key));
     }
@@ -594,99 +589,90 @@ pub struct Author {
     pub cover: Option<String>,
 }
 
-impl View {
-    pub fn series(&self, db: &Connection, matched: Option<&str>) -> rusqlite::Result<Vec<Series>> {
-        let filter = if matched.is_some() {
-            "AND (s.connection_id, s.upstream_id) IN (SELECT m.connection_id, m.upstream_series FROM catalog_search f
+pub fn view_series(this: &View, db: &Connection, matched: Option<&str>) -> rusqlite::Result<Vec<Series>> {
+    let filter = if matched.is_some() {
+        "AND (s.connection_id, s.upstream_id) IN (SELECT m.connection_id, m.upstream_series FROM catalog_search f
                 JOIN catalog_book m ON m.rowid = f.rowid WHERE catalog_search MATCH ?)"
-        } else {
-            ""
-        };
-        let sql = format!(
-            "SELECT s.upstream_id, s.name, count(*), min(b.release_year), max(b.release_year), s.added_at, s.first_book, s.author, s.connection_id
+    } else {
+        ""
+    };
+    let sql = format ! ("SELECT s.upstream_id, s.name, count(*), min(b.release_year), max(b.release_year), s.added_at, s.first_book, s.author, s.connection_id
             FROM catalog_series s JOIN catalog_book b ON b.connection_id=s.connection_id AND b.upstream_series=s.upstream_id
             WHERE s.book_count > 1 AND {}
             {filter}
-            GROUP BY s.connection_id, s.upstream_id ORDER BY s.sort_name, s.connection_id={} DESC",
-            self.visible(),
-            sql_list(std::slice::from_ref(&self.connection))
-        );
-        let mut statement = db.prepare(&sql)?;
-        let read = |r: &Row<'_>| {
-            Ok(Series {
-                id: qualify(&r.get::<_, String>(0)?),
-                name: r.get(1)?,
-                books: r.get(2)?,
-                author: r.get(7)?,
-                first_year: r.get(3)?,
-                last_year: r.get(4)?,
-                first_book: r.get(6)?,
-            })
-        };
-        match matched {
-            Some(m) => statement.query_map([m], read)?.collect(),
-            None => statement.query_map([], read)?.collect(),
-        }
+            GROUP BY s.connection_id, s.upstream_id ORDER BY s.sort_name, s.connection_id={} DESC" , crate::catalog::query::view_visible(&this) , sql_list (std :: slice :: from_ref (& this . connection))) ;
+    let mut statement = db.prepare(&sql)?;
+    let read = |r: &Row<'_>| {
+        Ok(Series {
+            id: qualify(&r.get::<_, String>(0)?),
+            name: r.get(1)?,
+            books: r.get(2)?,
+            author: r.get(7)?,
+            first_year: r.get(3)?,
+            last_year: r.get(4)?,
+            first_book: r.get(6)?,
+        })
+    };
+    match matched {
+        Some(m) => statement.query_map([m], read)?.collect(),
+        None => statement.query_map([], read)?.collect(),
     }
+}
 
-    pub fn authors(&self, db: &Connection) -> rusqlite::Result<Vec<Author>> {
-        self.authors_of(db, None)
+pub fn view_authors(this: &View, db: &Connection) -> rusqlite::Result<Vec<Author>> {
+    crate::catalog::query::view_authors_of(&this, db, None)
+}
+
+pub(super) fn view_authors_of(
+    this: &View,
+    db: &Connection,
+    only: Option<&[(String, String)]>,
+) -> rusqlite::Result<Vec<Author>> {
+    if only.is_some_and(<[_]>::is_empty) {
+        return Ok(Vec::new());
     }
-
-    pub(super) fn authors_of(
-        &self,
-        db: &Connection,
-        only: Option<&[(String, String)]>,
-    ) -> rusqlite::Result<Vec<Author>> {
-        if only.is_some_and(<[_]>::is_empty) {
-            return Ok(Vec::new());
-        }
-        let filter = only.map_or_else(String::new, |only| {
-            format!(
-                "AND (w.connection_id, w.person_id) IN (VALUES {})",
-                vec!["(?,?)"; only.len()].join(",")
-            )
-        });
-        let sql = format!(
-            "SELECT w.person_id, w.name, count(DISTINCT b.book_id), count(DISTINCT CASE WHEN s.book_count > 1 THEN s.upstream_id END), min(b.book_id),
+    let filter = only.map_or_else(String::new, |only| {
+        format!(
+            "AND (w.connection_id, w.person_id) IN (VALUES {})",
+            vec!["(?,?)"; only.len()].join(",")
+        )
+    });
+    let sql = format ! ("SELECT w.person_id, w.name, count(DISTINCT b.book_id), count(DISTINCT CASE WHEN s.book_count > 1 THEN s.upstream_id END), min(b.book_id),
                     w.connection_id
                 FROM catalog_writer w
                 JOIN catalog_book b ON b.connection_id=w.connection_id AND b.upstream_series=w.upstream_series AND b.upstream_chapter=w.upstream_chapter
                 JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
                 WHERE {}
                 {filter}
-                GROUP BY w.connection_id, w.person_id",
-            self.visible()
-        );
-        let args = only
-            .unwrap_or_default()
-            .iter()
-            .flat_map(|(from, person)| [from, person]);
-        let mut authors: Vec<Author> = db
-            .prepare(&sql)?
-            .query_map(rusqlite::params_from_iter(args), |r| {
-                Ok(Author {
-                    id: qualify(&r.get::<_, String>(0)?),
-                    name: r.get(1)?,
-                    books: r.get(2)?,
-                    series: r.get(3)?,
-                    cover: r.get(4)?,
-                })
-            })?
-            .collect::<rusqlite::Result<_>>()?;
-        authors.sort_by_cached_key(|a| (surname_key(&a.name), a.name.to_lowercase()));
-        Ok(authors)
-    }
+                GROUP BY w.connection_id, w.person_id" , crate::catalog::query::view_visible(&this)) ;
+    let args = only
+        .unwrap_or_default()
+        .iter()
+        .flat_map(|(from, person)| [from, person]);
+    let mut authors: Vec<Author> = db
+        .prepare(&sql)?
+        .query_map(rusqlite::params_from_iter(args), |r| {
+            Ok(Author {
+                id: qualify(&r.get::<_, String>(0)?),
+                name: r.get(1)?,
+                books: r.get(2)?,
+                series: r.get(3)?,
+                cover: r.get(4)?,
+            })
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    authors.sort_by_cached_key(|a| (surname_key(&a.name), a.name.to_lowercase()));
+    Ok(authors)
+}
 
-    pub fn allows(&self, book: &Book) -> bool {
-        if !self.sections.iter().any(|s| qualify(s) == book.library_id) {
-            return false;
-        }
-        match self.age.filter(|a| a.rating > 0) {
-            None => true,
-            Some(age) if book.age_rating <= 0 => age.include_unrated,
-            Some(age) => book.age_rating <= i64::from(age.rating),
-        }
+pub fn view_allows(this: &View, book: &Book) -> bool {
+    if !this.sections.iter().any(|s| qualify(s) == book.library_id) {
+        return false;
+    }
+    match this.age.filter(|a| a.rating > 0) {
+        None => true,
+        Some(age) if book.age_rating <= 0 => age.include_unrated,
+        Some(age) => book.age_rating <= i64::from(age.rating),
     }
 }
 

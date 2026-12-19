@@ -494,7 +494,7 @@ async fn automation_book<S: Services>(api: &Arc<Api<S>>, principal: &str, book: 
         .db(move |store| store.read(|db| Ok((sync::ready(db, &p, &c)?, query::book(db, &c, &b)?))))
         .await?;
     let visible = match &listed {
-        Some(listed) if ready => view.allows(listed),
+        Some(listed) if ready => wordperch_library::catalog::query::view_allows(&view, listed),
         _ => match with_book(api, &reader, book).await {
             Ok(()) => true,
             Err(Stop::Fail(Error::Failure(_))) => false,

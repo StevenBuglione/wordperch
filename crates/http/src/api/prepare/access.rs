@@ -117,7 +117,7 @@ pub(in crate::api) async fn lent_copy<S: Services>(
                 .collect(),
             age,
         };
-        if !view.allows(listed) {
+        if !wordperch_library::catalog::query::view_allows(&view, listed) {
             return Err(refused("book_not_found"));
         }
     }

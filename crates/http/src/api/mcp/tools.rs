@@ -288,7 +288,9 @@ async fn visible<S: Services>(api: &Arc<Api<S>>, reader: &Reader, ids: Vec<Strin
                         listed.push(id.clone());
                     }
                 }
-                let seen: HashSet<String> = view.visible_books(db, &listed)?.into_iter().collect();
+                let seen: HashSet<String> = wordperch_library::catalog::query::view_visible_books(&view, db, &listed)?
+                    .into_iter()
+                    .collect();
                 Ok(asked
                     .iter()
                     .map(|id| listed.contains(id).then(|| seen.contains(id)))

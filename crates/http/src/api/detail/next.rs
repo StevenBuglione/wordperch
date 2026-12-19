@@ -183,7 +183,7 @@ async fn comic<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str, hide: 
                     limit: 500,
                     ..Query::default()
                 };
-                let rows = view.books(db, &query)?.rows;
+                let rows = wordperch_library::catalog::query::view_books(&view, db, &query)?.rows;
                 let numbered: Vec<(&Book, f64)> = rows
                     .iter()
                     .filter_map(|book| comic_issue_number(book, &series).map(|n| (book, n)))

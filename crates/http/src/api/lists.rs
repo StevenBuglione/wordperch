@@ -180,7 +180,7 @@ pub(super) async fn reading_list<S: Services>(
                 let mut books = Vec::new();
                 for work in works {
                     if let Some(book) = query::book(db, &c, &work)?
-                        && shown.allows(&book)
+                        && wordperch_library::catalog::query::view_allows(&shown, &book)
                     {
                         books.push(shelf_book(&book, &libraries, states.get(&book.id)));
                     }

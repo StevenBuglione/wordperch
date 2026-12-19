@@ -15,45 +15,36 @@ pub fn folded(text: &str) -> String {
         .to_lowercase()
 }
 
-impl View {
-    pub fn authors_matching(&self, db: &Connection, text: &str) -> rusqlite::Result<Vec<Author>> {
-        let Some(matched) = fts_query(text, Some("writers")) else {
-            return Ok(Vec::new());
-        };
-        let terms: Vec<String> = search_terms(text).into_iter().map(folded).collect();
-        let found: Vec<(String, String, String)> = db
-            .prepare(
-                "
+pub fn view_authors_matching(this: &View, db: &Connection, text: &str) -> rusqlite::Result<Vec<Author>> {
+    let Some(matched) = fts_query(text, Some("writers")) else {
+        return Ok(Vec::new());
+    };
+    let terms: Vec<String> = search_terms(text).into_iter().map(folded).collect();
+    let found : Vec < (String , String , String) > = db . prepare ("
                 SELECT DISTINCT w.connection_id, w.person_id, w.name FROM catalog_search f JOIN catalog_book b ON b.rowid = f.rowid
                 JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
                 WHERE catalog_search MATCH ?
-            ",
-            )?
-            .query_map([&matched], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-            .collect::<rusqlite::Result<_>>()?;
-        let mut people: Vec<(String, String)> = Vec::new();
-        for (from, person, name) in found {
-            let words: Vec<String> = search_terms(&name).into_iter().map(folded).collect();
-            let named = terms.iter().all(|t| words.iter().any(|w| w.starts_with(t.as_str())));
-            let pair = (from, person);
-            if named && !people.contains(&pair) {
-                people.push(pair);
-            }
+            " ,) ? . query_map ([& matched] , | r | Ok ((r . get (0) ? , r . get (1) ? , r . get (2) ?))) ? . collect :: < rusqlite :: Result < _ > > () ? ;
+    let mut people: Vec<(String, String)> = Vec::new();
+    for (from, person, name) in found {
+        let words: Vec<String> = search_terms(&name).into_iter().map(folded).collect();
+        let named = terms.iter().all(|t| words.iter().any(|w| w.starts_with(t.as_str())));
+        let pair = (from, person);
+        if named && !people.contains(&pair) {
+            people.push(pair);
         }
-        self.authors_of(db, Some(&people))
     }
+    crate::catalog::query::view_authors_of(&this, db, Some(&people))
+}
 
-    pub fn names(&self, db: &Connection) -> rusqlite::Result<Vec<String>> {
-        let at = self.visible();
-        let sql = format!(
-            "
+pub fn view_names(this: &View, db: &Connection) -> rusqlite::Result<Vec<String>> {
+    let at = crate::catalog::query::view_visible(&this);
+    let sql = format ! ("
             SELECT b.title {JOINED} WHERE {at} UNION SELECT s.name {JOINED} WHERE {at}
             UNION SELECT w.name {JOINED} JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series
                 AND w.upstream_chapter=b.upstream_chapter WHERE {at}
-        "
-        );
-        db.prepare(&sql)?.query_map([], |r| r.get(0))?.collect()
-    }
+        ") ;
+    db.prepare(&sql)?.query_map([], |r| r.get(0))?.collect()
 }
 
 fn distance(a: &[u16], b: &[u16]) -> usize {

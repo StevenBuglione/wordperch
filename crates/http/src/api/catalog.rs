@@ -505,7 +505,9 @@ async fn note_drafts<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Re
                 }
                 let drafts = notes::drafts(db, &g.id)?;
                 let books: Vec<String> = drafts.iter().map(|d| d.book_id.clone()).collect();
-                let seen: HashSet<String> = view.visible_books(db, &books)?.into_iter().collect();
+                let seen: HashSet<String> = wordperch_library::catalog::query::view_visible_books(&view, db, &books)?
+                    .into_iter()
+                    .collect();
                 Ok(drafts.into_iter().filter(|d| seen.contains(&d.book_id)).collect())
             })
         })
@@ -534,7 +536,7 @@ async fn note_suggestions<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resu
                     return Err(Error::Failure("sign_in_required"));
                 }
                 let mine = suggestions::noted_books(tx, &g.id)?;
-                let seen = view.visible_books(tx, &mine)?;
+                let seen = wordperch_library::catalog::query::view_visible_books(&view, tx, &mine)?;
                 let books: HashSet<String> = seen
                     .into_iter()
                     .filter(|id| book.as_ref().is_none_or(|b| b == id))
@@ -563,7 +565,10 @@ async fn inbox<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> 
                 }
                 let borrowed: HashSet<String> = loans::borrowed(tx, &g.id, now)?.into_iter().map(|l| l.book).collect();
                 wordperch_reading::inbox::inbox(tx, &g.id, now, &mut |ids: &[String]| {
-                    let mut seen: HashSet<String> = view.visible_books(tx, ids)?.into_iter().collect();
+                    let mut seen: HashSet<String> =
+                        wordperch_library::catalog::query::view_visible_books(&view, tx, ids)?
+                            .into_iter()
+                            .collect();
                     seen.extend(ids.iter().filter(|id| borrowed.contains(*id)).cloned());
                     Ok(seen)
                 })
