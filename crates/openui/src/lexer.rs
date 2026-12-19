@@ -83,15 +83,14 @@ pub(crate) fn tokenize(src: &str) -> Vec<Token> {
     let s: Vec<char> = src.chars().collect();
     let mut tokens = Vec::with_capacity(s.len() / 3 + 8);
     let mut i = 0;
-    while i < s.len() {
-        let c = s[i];
+    while let Some(&c) = s.get(i) {
         if matches!(c, ' ' | '\t' | '\r') {
             i += 1;
         } else if let Some((kind, width)) = punctuation(&s, i) {
             tokens.push(Token::new(kind));
             i += width;
         } else if c == '#' || c == '/' && s.get(i + 1) == Some(&'/') {
-            while i < s.len() && s[i] != '\n' {
+            while s.get(i).is_some_and(|&c| c != '\n') {
                 i += 1;
             }
         } else if c == '"' {
@@ -106,7 +105,7 @@ pub(crate) fn tokenize(src: &str) -> Vec<Token> {
             i += 1;
         } else if c.is_ascii_digit() || c == '-' {
             let end = scan_number(&s, i);
-            let literal: String = s[i..end].iter().collect();
+            let literal = collect(s.get(i..end));
             tokens.push(Token {
                 kind: Kind::Num,
                 text: None,
@@ -116,7 +115,7 @@ pub(crate) fn tokenize(src: &str) -> Vec<Token> {
         } else if (c == '$' || c == '@') && s.get(i + 1).copied().is_some_and(is_alpha) {
             let start = i + 1;
             i = start;
-            while i < s.len() && is_word(s[i]) {
+            while s.get(i).copied().is_some_and(is_word) {
                 i += 1;
             }
             let (kind, from) = if c == '$' {
@@ -124,19 +123,23 @@ pub(crate) fn tokenize(src: &str) -> Vec<Token> {
             } else {
                 (Kind::BuiltinCall, start)
             };
-            tokens.push(Token::text(kind, Some(s[from..i].iter().collect())));
+            tokens.push(Token::text(kind, Some(collect(s.get(from..i)))));
         } else if is_alpha(c) {
             let start = i;
-            while i < s.len() && is_word(s[i]) {
+            while s.get(i).copied().is_some_and(is_word) {
                 i += 1;
             }
-            tokens.push(word(s[start..i].iter().collect()));
+            tokens.push(word(collect(s.get(start..i))));
         } else {
             i += 1;
         }
     }
     tokens.push(Token::new(Kind::Eof));
     tokens
+}
+
+fn collect(chars: Option<&[char]>) -> String {
+    chars.unwrap_or_default().iter().collect()
 }
 
 fn word(word: String) -> Token {
@@ -158,7 +161,7 @@ fn word(word: String) -> Token {
 fn punctuation(s: &[char], i: usize) -> Option<(Kind, usize)> {
     let next_is = |c: char| s.get(i + 1) == Some(&c);
     let pair = |single: Kind, double: Kind, second: char| if next_is(second) { (double, 2) } else { (single, 1) };
-    Some(match s[i] {
+    Some(match *s.get(i)? {
         '\n' => (Kind::Newline, 1),
         '(' => (Kind::LParen, 1),
         ')' => (Kind::RParen, 1),
@@ -187,7 +190,7 @@ fn punctuation(s: &[char], i: usize) -> Option<(Kind, usize)> {
 fn scan_number(s: &[char], from: usize) -> usize {
     let digit = |i: usize| s.get(i).is_some_and(char::is_ascii_digit);
     let mut i = from;
-    if s[i] == '-' {
+    if s.get(i) == Some(&'-') {
         i += 1;
     }
     while digit(i) {
@@ -214,7 +217,9 @@ fn scan_number(s: &[char], from: usize) -> usize {
 fn string_to_number(text: &str) -> f64 {
     let s = text.strip_prefix('-').unwrap_or(text);
     let mantissa = s.split(['e', 'E']).next().unwrap_or("");
-    let exponent = s.find(['e', 'E']).map(|at| s[at + 1..].trim_start_matches(['+', '-']));
+    let exponent = s
+        .find(['e', 'E'])
+        .map(|at| s.get(at + 1..).unwrap_or_default().trim_start_matches(['+', '-']));
     if mantissa.is_empty() || exponent.is_some_and(str::is_empty) {
         return f64::NAN;
     }
@@ -224,8 +229,8 @@ fn string_to_number(text: &str) -> f64 {
 fn double_quoted(s: &[char], from: usize, tokens: &mut Vec<Token>) -> usize {
     let mut i = from + 1;
     let mut closed = false;
-    while i < s.len() {
-        match s[i] {
+    while let Some(&c) = s.get(i) {
+        match c {
             '\\' => i += 2,
             '"' => {
                 i += 1;
@@ -236,19 +241,15 @@ fn double_quoted(s: &[char], from: usize, tokens: &mut Vec<Token>) -> usize {
         }
     }
     let i = i.min(s.len());
-    let raw = &s[from..i];
-    let inner = if closed { &raw[1..raw.len() - 1] } else { &raw[1..] };
+    let body = s.get(from..i).and_then(|raw| raw.get(1..)).unwrap_or_default();
+    let inner = if closed {
+        body.split_last().map_or(body, |(_, rest)| rest)
+    } else {
+        body
+    };
     let text = match json_string(inner) {
         Some(units) => String::from_utf16(&units).ok(),
-        None => Some(
-            raw[1..if raw.len() > 1 && raw[raw.len() - 1] == '"' {
-                raw.len() - 1
-            } else {
-                raw.len()
-            }]
-                .iter()
-                .collect(),
-        ),
+        None => Some(body.strip_suffix(&['"']).unwrap_or(body).iter().collect()),
     };
     tokens.push(Token::text(Kind::Str, text));
     i
@@ -257,8 +258,7 @@ fn double_quoted(s: &[char], from: usize, tokens: &mut Vec<Token>) -> usize {
 fn json_string(inner: &[char]) -> Option<Vec<u16>> {
     let mut out = Vec::with_capacity(inner.len());
     let mut i = 0;
-    while i < inner.len() {
-        let c = inner[i];
+    while let Some(&c) = inner.get(i) {
         if c == '"' || c < ' ' {
             return None;
         }
@@ -297,8 +297,8 @@ fn json_string(inner: &[char]) -> Option<Vec<u16>> {
 fn single_quoted(s: &[char], from: usize, tokens: &mut Vec<Token>) -> usize {
     let mut i = from + 1;
     let mut text = String::new();
-    while i < s.len() {
-        match s[i] {
+    while let Some(&c) = s.get(i) {
+        match c {
             '\\' => {
                 i += 1;
                 if let Some(&escaped) = s.get(i) {

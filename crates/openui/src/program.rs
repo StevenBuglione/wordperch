@@ -70,7 +70,9 @@ pub fn parse(program: &str) -> Result<Parsed, Unsupported> {
     for raw in raws {
         let statement = parser::parse(raw).map_err(|_| Unsupported)?;
         if let Some(&at) = index.get(&statement.id) {
-            statements[at] = statement;
+            if let Some(slot) = statements.get_mut(at) {
+                *slot = statement;
+            }
         } else {
             index.insert(statement.id.clone(), statements.len());
             statements.push(statement);
@@ -96,7 +98,7 @@ fn resolves_to_component(start: &Node, statements: &[Statement], index: &HashMap
         if !seen.insert(name.as_str()) {
             break;
         }
-        node = index.get(name).map(|&at| &statements[at].expr);
+        node = index.get(name).and_then(|&at| statements.get(at)).map(|s| &s.expr);
     }
     matches!(node, Some(Node::Comp(..)))
 }
@@ -104,20 +106,26 @@ fn resolves_to_component(start: &Node, statements: &[Statement], index: &HashMap
 fn build(statements: &[Statement], index: &HashMap<String, usize>, incomplete: bool) -> Parsed {
     let entry = pick_entry(statements, index);
     let mut cx = Materializer::new(statements, index);
-    cx.current = entry.map(|(at, _)| statements[at].id.clone());
+    cx.current = entry.and_then(|(at, _)| statements.get(at)).map(|s| s.id.clone());
     for statement in statements.iter().filter(|s| s.too_deep) {
         cx.depth_failure(&statement.id);
     }
     let mut root = None;
     if let Some((at, _)) = entry
-        && let Value::Element(element) = cx.value(&statements[at].expr, 0)
+        && let Some(statement) = statements.get(at)
+        && let Value::Element(element) = cx.value(&statement.expr, 0)
     {
         root = Some(element);
     }
     match entry {
         None => cx.errors.push(ErrorCode::NoRoot),
         Some((at, fallback)) => {
-            if root.is_none() && !resolves_to_component(&statements[at].expr, statements, index) || fallback {
+            if root.is_none()
+                && !statements
+                    .get(at)
+                    .is_some_and(|s| resolves_to_component(&s.expr, statements, index))
+                || fallback
+            {
                 cx.errors.push(ErrorCode::NoRoot);
             }
         }
@@ -296,7 +304,7 @@ impl<'a> Materializer<'a> {
 
     fn resolve(&mut self, name: &'a str, depth: usize) -> Value {
         let statements = self.statements;
-        let target = self.index.get(name).map(|&at| &statements[at]);
+        let target = self.index.get(name).and_then(|&at| statements.get(at));
         let Some(target) = target.filter(|_| !self.visited.contains(name)) else {
             if target.is_some()
                 && let Some(frame) = self.frames.last_mut()
@@ -350,13 +358,17 @@ impl<'a> Materializer<'a> {
                 spans.next();
                 continue;
             }
-            if self.errors[i] != ErrorCode::DepthLimit {
-                self.errors.push(self.errors[i]);
+            if let Some(&code) = self.errors.get(i)
+                && code != ErrorCode::DepthLimit
+            {
+                self.errors.push(code);
             }
             i += 1;
         }
         for j in hit.unres.0..hit.unres.1 {
-            self.unres.push(self.unres[j].clone());
+            if let Some(name) = self.unres.get(j).cloned() {
+                self.unres.push(name);
+            }
         }
     }
 
@@ -402,9 +414,10 @@ impl<'a> Materializer<'a> {
             if clean {
                 parent.add_span(frame.err_start, end);
             } else {
-                for &(start, end) in &frame.clean_spans {
-                    parent.add_span(start, end);
-                }
+                frame
+                    .clean_spans
+                    .iter()
+                    .for_each(|&(start, end)| parent.add_span(start, end));
             }
         }
         result

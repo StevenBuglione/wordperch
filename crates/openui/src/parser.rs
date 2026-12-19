@@ -44,7 +44,7 @@ impl Node {
         match self {
             Node::Comp(_, children) | Node::Arr(children) => 1 + children.iter().map(Node::height).max().unwrap_or(0),
             Node::Obj(pairs) => 1 + pairs.iter().map(|(_, n)| n.height()).max().unwrap_or(0),
-            _ => 0,
+            Node::Str(_) | Node::Num(_) | Node::Bool(_) | Node::Null | Node::Ref(_) => 0,
         }
     }
 }
@@ -82,7 +82,11 @@ pub(crate) fn split(tokens: &[Token]) -> Vec<RawStatement> {
         }
         pos
     };
-    let (mut statements, mut pos, mut peek_from, mut peek_kind) = (Vec::new(), 0, 0, Kind::Eof);
+    let (mut statements, mut pos) = (Vec::new(), 0);
+    let mut peek = Peek {
+        from: 0,
+        kind: Kind::Eof,
+    };
     loop {
         while kind(pos) == Kind::Newline {
             pos += 1;
@@ -95,36 +99,9 @@ pub(crate) fn split(tokens: &[Token]) -> Vec<RawStatement> {
             pos = skip_line(pos + 1);
             continue;
         }
-        let id = tokens[pos].text.clone().unwrap_or_default();
-        pos += 2;
-        let (mut expr, mut depth, mut ternary) = (Vec::new(), 0usize, 0usize);
-        while pos < tokens.len() && kind(pos) != Kind::Eof {
-            let tt = kind(pos);
-            if tt == Kind::Newline && depth == 0 && ternary == 0 {
-                if peek_from <= pos {
-                    peek_from = pos + 1;
-                    while kind(peek_from) == Kind::Newline {
-                        peek_from += 1;
-                    }
-                    peek_kind = kind(peek_from);
-                }
-                if peek_kind != Kind::Question && (peek_kind != Kind::Colon || ternary == 0) {
-                    break;
-                }
-            } else if tt != Kind::Newline {
-                if is_open(tt) {
-                    depth += 1;
-                } else if is_close(tt) && depth > 0 {
-                    depth -= 1;
-                } else if tt == Kind::Question && depth == 0 {
-                    ternary += 1;
-                } else if tt == Kind::Colon && depth == 0 && ternary > 0 {
-                    ternary -= 1;
-                }
-                expr.push(tokens[pos].clone());
-            }
-            pos += 1;
-        }
+        let id = tokens.get(pos).and_then(|t| t.text.clone()).unwrap_or_default();
+        let (expr, next) = expression(tokens, pos + 2, &mut peek);
+        pos = next;
         if !expr.is_empty() {
             statements.push(RawStatement {
                 id,
@@ -132,6 +109,59 @@ pub(crate) fn split(tokens: &[Token]) -> Vec<RawStatement> {
                 tokens: expr,
             });
         }
+    }
+}
+
+struct Peek {
+    from: usize,
+    kind: Kind,
+}
+
+impl Peek {
+    fn past_newlines(&mut self, tokens: &[Token], from: usize) {
+        let kind = |i: usize| tokens.get(i).map_or(Kind::Eof, |t| t.kind);
+        self.from = from;
+        while kind(self.from) == Kind::Newline {
+            self.from += 1;
+        }
+        self.kind = kind(self.from);
+    }
+}
+
+fn expression(tokens: &[Token], from: usize, peek: &mut Peek) -> (Vec<Token>, usize) {
+    let kind = |i: usize| tokens.get(i).map_or(Kind::Eof, |t| t.kind);
+    let (mut expr, mut depth, mut ternary, mut pos) = (Vec::new(), 0usize, 0usize, from);
+    while pos < tokens.len() && kind(pos) != Kind::Eof {
+        let tt = kind(pos);
+        if tt == Kind::Newline && depth == 0 && ternary == 0 {
+            if peek.from <= pos {
+                peek.past_newlines(tokens, pos + 1);
+            }
+            if peek.kind != Kind::Question && (peek.kind != Kind::Colon || ternary == 0) {
+                break;
+            }
+        } else if tt != Kind::Newline {
+            (depth, ternary) = nest(tt, depth, ternary);
+            if let Some(token) = tokens.get(pos) {
+                expr.push(token.clone());
+            }
+        }
+        pos += 1;
+    }
+    (expr, pos)
+}
+
+fn nest(tt: Kind, depth: usize, ternary: usize) -> (usize, usize) {
+    if is_open(tt) {
+        (depth + 1, ternary)
+    } else if is_close(tt) && depth > 0 {
+        (depth - 1, ternary)
+    } else if tt == Kind::Question && depth == 0 {
+        (depth, ternary + 1)
+    } else if tt == Kind::Colon && depth == 0 && ternary > 0 {
+        (depth, ternary - 1)
+    } else {
+        (depth, ternary)
     }
 }
 
@@ -174,7 +204,7 @@ impl Parser<'_> {
     }
 
     fn text(&self, i: usize) -> Result<String, Dynamic> {
-        self.tokens[i].text.clone().ok_or(Dynamic)
+        self.tokens.get(i).and_then(|t| t.text.clone()).ok_or(Dynamic)
     }
 
     fn expr(&mut self, min_prec: u8, depth: usize) -> Result<Node, Dynamic> {
@@ -195,24 +225,10 @@ impl Parser<'_> {
         self.too_deep = true;
         let (mut nested, mut ternaries) = (0usize, 0usize);
         while self.pos < self.tokens.len() {
-            match self.cur() {
-                k if is_open(k) => nested += 1,
-                k if is_close(k) => {
-                    if nested == 0 {
-                        return Node::Null;
-                    }
-                    nested -= 1;
-                }
-                Kind::Comma if nested == 0 => return Node::Null,
-                Kind::Question if nested == 0 => ternaries += 1,
-                Kind::Colon if nested == 0 => {
-                    if ternaries == 0 {
-                        return Node::Null;
-                    }
-                    ternaries -= 1;
-                }
-                _ => {}
-            }
+            let Some(next) = cut_step(self.cur(), nested, ternaries) else {
+                return Node::Null;
+            };
+            (nested, ternaries) = next;
             self.pos += 1;
         }
         Node::Null
@@ -223,7 +239,7 @@ impl Parser<'_> {
         let next_is_call = self.kind(i + 1) == Kind::LParen;
         let node = match self.cur() {
             Kind::Str => Node::Str(self.text(i)?),
-            Kind::Num => Node::Num(self.tokens[i].number),
+            Kind::Num => Node::Num(self.tokens.get(i).map_or(0.0, |t| t.number)),
             Kind::True => Node::Bool(true),
             Kind::False => Node::Bool(false),
             Kind::LBrack => return self.list(depth, Kind::RBrack).map(Node::Arr),
@@ -249,7 +265,31 @@ impl Parser<'_> {
                 self.eat(Kind::RParen);
                 return Ok(inner);
             }
-            _ => Node::Null,
+            Kind::Newline
+            | Kind::RParen
+            | Kind::RBrack
+            | Kind::RBrace
+            | Kind::Comma
+            | Kind::Colon
+            | Kind::Equals
+            | Kind::EqEq
+            | Kind::NotEq
+            | Kind::Greater
+            | Kind::GreaterEq
+            | Kind::Less
+            | Kind::LessEq
+            | Kind::And
+            | Kind::Or
+            | Kind::Dot
+            | Kind::Question
+            | Kind::Plus
+            | Kind::Star
+            | Kind::Slash
+            | Kind::Percent
+            | Kind::Null
+            | Kind::Type
+            | Kind::Ident
+            | Kind::Eof => Node::Null,
         };
         self.pos += 1;
         Ok(node)
@@ -274,12 +314,50 @@ impl Parser<'_> {
         self.pos += 1;
         let mut pairs = Vec::new();
         while !matches!(self.cur(), Kind::RBrace | Kind::Eof) {
-            let token = &self.tokens[self.pos];
+            let Some(token) = self.tokens.get(self.pos) else {
+                break;
+            };
             let key = match token.kind {
                 Kind::Str | Kind::Type | Kind::Ident => token.text.clone().ok_or(Dynamic)?,
                 Kind::Num => number_text(token.number),
-                Kind::StateVar => token.text.as_deref().unwrap_or("$")[1..].to_owned(),
-                _ => "?".to_owned(),
+                Kind::StateVar => token
+                    .text
+                    .as_deref()
+                    .unwrap_or("$")
+                    .get(1..)
+                    .unwrap_or_default()
+                    .to_owned(),
+                Kind::Newline
+                | Kind::LParen
+                | Kind::RParen
+                | Kind::LBrack
+                | Kind::RBrack
+                | Kind::LBrace
+                | Kind::RBrace
+                | Kind::Comma
+                | Kind::Colon
+                | Kind::Equals
+                | Kind::EqEq
+                | Kind::NotEq
+                | Kind::Not
+                | Kind::Greater
+                | Kind::GreaterEq
+                | Kind::Less
+                | Kind::LessEq
+                | Kind::And
+                | Kind::Or
+                | Kind::Dot
+                | Kind::Question
+                | Kind::Plus
+                | Kind::Minus
+                | Kind::Star
+                | Kind::Slash
+                | Kind::Percent
+                | Kind::True
+                | Kind::False
+                | Kind::Null
+                | Kind::BuiltinCall
+                | Kind::Eof => "?".to_owned(),
             };
             if key == "steps" || key == "k" {
                 return Err(Dynamic);
@@ -294,6 +372,24 @@ impl Parser<'_> {
     }
 }
 
+fn cut_step(k: Kind, nested: usize, ternaries: usize) -> Option<(usize, usize)> {
+    if is_open(k) {
+        Some((nested + 1, ternaries))
+    } else if is_close(k) {
+        Some((nested.checked_sub(1)?, ternaries))
+    } else if nested > 0 {
+        Some((nested, ternaries))
+    } else if k == Kind::Comma {
+        None
+    } else if k == Kind::Question {
+        Some((nested, ternaries + 1))
+    } else if k == Kind::Colon {
+        Some((nested, ternaries.checked_sub(1)?))
+    } else {
+        Some((nested, ternaries))
+    }
+}
+
 fn infix_precedence(kind: Kind) -> u8 {
     match kind {
         Kind::Question => 1,
@@ -304,6 +400,25 @@ fn infix_precedence(kind: Kind) -> u8 {
         Kind::Plus | Kind::Minus => 6,
         Kind::Star | Kind::Slash | Kind::Percent => 7,
         Kind::Dot | Kind::LBrack => 9,
-        _ => 0,
+        Kind::Newline
+        | Kind::LParen
+        | Kind::RParen
+        | Kind::RBrack
+        | Kind::LBrace
+        | Kind::RBrace
+        | Kind::Comma
+        | Kind::Colon
+        | Kind::Equals
+        | Kind::Not
+        | Kind::Str
+        | Kind::Num
+        | Kind::True
+        | Kind::False
+        | Kind::Null
+        | Kind::StateVar
+        | Kind::Type
+        | Kind::Ident
+        | Kind::BuiltinCall
+        | Kind::Eof => 0,
     }
 }

@@ -35,7 +35,12 @@ impl Element {
                 .iter()
                 .map(|item| match item {
                     Value::Element(e) => Some(Arc::clone(e)),
-                    _ => None,
+                    Value::Null
+                    | Value::Bool(_)
+                    | Value::Number(_)
+                    | Value::String(_)
+                    | Value::Array(_)
+                    | Value::Object(_) => None,
                 })
                 .collect(),
             _ => Some(Vec::new()),

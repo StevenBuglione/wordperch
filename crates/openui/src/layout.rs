@@ -15,7 +15,10 @@ pub fn answer(source: Option<&str>) -> Vec<String> {
         return Vec::new();
     };
     let names: Vec<&str> = children.iter().map(|c| c.name.as_str()).collect();
-    let distinct = names.iter().enumerate().all(|(i, n)| !names[..i].contains(n));
+    let distinct = names
+        .iter()
+        .enumerate()
+        .all(|(i, n)| !names.iter().take(i).any(|m| m == n));
     let has = |name: &str| names.contains(&name);
     if names.iter().any(|n| !BLOCKS.contains(n))
         || !distinct
@@ -45,7 +48,7 @@ fn answer_shape(source: &str) -> bool {
     };
     let call = |rest: &mut &[u8]| {
         let letters = rest.iter().take_while(|b| b.is_ascii_alphabetic()).count();
-        *rest = &rest[letters..];
+        *rest = rest.get(letters..).unwrap_or_default();
         letters > 0 && literal(rest, "()")
     };
     if !literal(&mut rest, "root") {
@@ -107,7 +110,7 @@ pub fn compose(blocks: &[&str], questions: &[&str]) -> Result<Composed, Refused>
     for node in tree(&program).map_err(|_| Refused)? {
         let slot = node.text("slot").and_then(|s| s.parse::<i32>().ok()).ok_or(Refused)?;
         let slot = usize::try_from(slot).ok().filter(|&i| i < kinds.len()).ok_or(Refused)?;
-        if node.name.strip_prefix("Study") != Some(kinds[slot]) {
+        if node.name.strip_prefix("Study") != kinds.get(slot).copied() {
             return Err(Refused);
         }
         slots.push(slot);

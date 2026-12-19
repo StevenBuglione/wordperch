@@ -1,5 +1,4 @@
-#![allow(clippy::unwrap_used)]
-
+use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -7,12 +6,21 @@ use serde::Deserialize as _;
 use serde_json::{Map, Value as Json, json};
 use wordperch_openui::{Element, Rejection, Value, answer, compose, forms, parse, tree};
 
-fn vectors() -> Json {
+fn read_vectors() -> Result<Json, Box<dyn Error>> {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/openui/vectors.json");
-    let text = std::fs::read_to_string(path).unwrap();
+    let text = std::fs::read_to_string(path)?;
     let mut reader = serde_json::Deserializer::from_str(&text);
     reader.disable_recursion_limit();
-    Json::deserialize(&mut reader).unwrap()
+    Ok(Json::deserialize(&mut reader)?)
+}
+
+#[test]
+fn vectors_read() {
+    read_vectors().unwrap();
+}
+
+fn vectors() -> Json {
+    read_vectors().unwrap_or_default()
 }
 
 fn encode(value: &Value, short: bool) -> Json {
@@ -58,15 +66,19 @@ fn outcome(program: &str) -> Option<Json> {
         "unresolved": meta.unresolved,
         "orphaned": meta.orphaned,
     }});
-    match tree(program) {
-        Ok(children) => out["accepted"] = children.iter().map(|c| element(c, false)).collect(),
-        Err(rejection) => out["rejected"] = json!(rejection.stage()),
-    }
+    let (key, value) = match tree(program) {
+        Ok(children) => ("accepted", children.iter().map(|c| element(c, false)).collect()),
+        Err(rejection) => ("rejected", json!(rejection.stage())),
+    };
+    out.as_object_mut()?.insert(key.to_owned(), value);
     Some(out)
 }
 
 fn check(case: &Json) -> Result<(), String> {
-    let program = case["program"].as_str().unwrap();
+    let program = case
+        .get("program")
+        .and_then(Json::as_str)
+        .ok_or("a vector without a program")?;
     let dynamic = case.get("dynamic").and_then(Json::as_bool).unwrap_or(false);
     match outcome(program) {
         None if dynamic => Ok(()),
@@ -75,7 +87,7 @@ fn check(case: &Json) -> Result<(), String> {
         Some(got) => {
             let expected: Map<_, _> = case
                 .as_object()
-                .unwrap()
+                .ok_or("a vector that isn't an object")?
                 .iter()
                 .filter(|(k, _)| !matches!(k.as_str(), "name" | "program" | "dynamic"))
                 .map(|(k, v)| (k.clone(), v.clone()))
@@ -94,7 +106,10 @@ fn check(case: &Json) -> Result<(), String> {
 
 fn check_all(section: &str) {
     let vectors = vectors();
-    let cases = vectors[section].as_array().unwrap();
+    let cases = vectors
+        .get(section)
+        .and_then(Json::as_array)
+        .map_or(&[][..], Vec::as_slice);
     assert_ne!(cases.len(), 0, "no {section} vectors");
     let failures: Vec<String> = cases.iter().filter_map(|c| check(c).err()).collect();
     assert!(
