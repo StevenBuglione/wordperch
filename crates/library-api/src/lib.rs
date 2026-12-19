@@ -2,6 +2,8 @@ use workspace_hack as _;
 
 pub mod bookmarks;
 pub mod catalog;
+#[cfg(feature = "contract")]
+pub mod contract;
 pub mod copies;
 pub mod events;
 pub mod fonts;

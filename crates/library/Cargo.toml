@@ -33,6 +33,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 wordperch-library-api = { path = "../library-api" }
 
 [dev-dependencies]
+wordperch-library-api = { path = "../library-api", features = ["contract"] }
 tempfile = "3"
 wordperch-accounts = { path = "../accounts" }
 wordperch-store = { path = "../store" }
