@@ -4,19 +4,20 @@ use rusqlite::{Connection, OptionalExtension as _};
 use std::collections::HashSet;
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
-use wordperch_library::offline;
+use wordperch_library_api::catalog::states::States as _;
+use wordperch_library_api::offline::Offline as _;
 use wordperch_store::{Error, now};
 
 use super::lock;
 
-fn continuing(db: &Connection, connection: &str) -> wordperch_store::Result<HashSet<String>> {
+fn continuing<S: Services>(db: &Connection, connection: &str) -> wordperch_store::Result<HashSet<String>> {
     let readers: Vec<String> = db
         .prepare("SELECT id FROM library_reader WHERE active=1 AND connection_id=?")?
         .query_map([connection], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     let mut works = HashSet::new();
     for reader in readers {
-        let states = wordperch_library::catalog::states::reading_states(db, &reader, connection)?;
+        let states = S::LibraryCatalogStates::reading_states(db, &reader, connection)?;
         works.extend(
             states
                 .into_iter()
@@ -57,11 +58,15 @@ pub(in crate::api) async fn evict<S: Services>(api: &Arc<Api<S>>, keep: Option<&
             let dirs = &state.prepare.dirs;
             let (candidates, used, cap) = store.write(|tx| {
                 let now = now();
-                offline::reconcile(tx, &dirs.originals(), now)?;
+                S::LibraryOffline::reconcile(tx, &dirs.originals(), now)?;
                 let connection = S::AccountsReader::active_connection(tx)?.unwrap_or_default();
-                let mut protected = continuing(tx, &connection)?;
+                let mut protected = continuing::<S>(tx, &connection)?;
                 protected.extend(keep.clone());
-                Ok::<_, Error>((offline::candidates(tx, &protected)?, offline::used(tx)?, cap(tx)?))
+                Ok::<_, Error>((
+                    S::LibraryOffline::candidates(tx, &protected)?,
+                    S::LibraryOffline::used(tx)?,
+                    cap(tx)?,
+                ))
             })?;
             let mut total = used;
             for candidate in candidates {
@@ -69,8 +74,8 @@ pub(in crate::api) async fn evict<S: Services>(api: &Arc<Api<S>>, keep: Option<&
                     break;
                 }
                 let _guard = lock(&state.prepare.originals_lock);
-                if store.write(|tx| Ok::<_, Error>(offline::evict(tx, &candidate, now())?))? {
-                    let _ = std::fs::remove_file(dirs.original(&candidate.sha256));
+                if store.write(|tx| Ok::<_, Error>(S::LibraryOffline::evict(tx, &candidate, now())?))? {
+                    let _ = std::fs::remove_file(dirs.original::<S>(&candidate.sha256));
                     let _ = std::fs::remove_file(dirs.converted(&candidate.sha256));
                 }
                 total -= candidate.bytes;

@@ -1,6 +1,10 @@
 use std::cmp::Reverse;
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::catalog::search::Search as _;
+use wordperch_library_api::catalog::states::States as _;
+use wordperch_library_api::notes::Notes as _;
 
 use axum::http::StatusCode;
 use axum::http::request::Parts;
@@ -9,8 +13,7 @@ use serde::Serialize;
 use wordperch_core::utf16;
 use wordperch_intelligence::assistant as intelligence;
 use wordperch_intelligence::rules::xray::{PersonResult, people_matching};
-use wordperch_library::catalog::query::{self, Query, View, fts_query};
-use wordperch_library::catalog::{search, states};
+use wordperch_library_api::catalog::query::{Query, View};
 use wordperch_store::{Error, now};
 
 use super::Api;
@@ -85,13 +88,13 @@ pub(super) async fn search_for<S: Services>(api: &Arc<Api<S>>, reader: &Reader, 
         view.clone(),
     );
     let (mut found, started) = api
-        .db(move |store| store.read(|db| Ok(catalog_results(db, &p, &c, &seen, &libraries, text)?)))
+        .db(move |store| store.read(|db| Ok(catalog_results::<S>(db, &p, &c, &seen, &libraries, text)?)))
         .await?;
     found.people = people_named(api, reader, &q, started, &view).await?;
     Ok(found)
 }
 
-fn catalog_results(
+fn catalog_results<S: Services>(
     db: &rusqlite::Connection,
     principal: &str,
     connection: &str,
@@ -99,9 +102,9 @@ fn catalog_results(
     libraries: &[(String, String)],
     q: String,
 ) -> rusqlite::Result<(Results, Vec<String>)> {
-    let (states, order) = states::reading_states_ordered(db, principal, connection)?;
-    let matched = fts_query(&q, Some("series writers"));
-    let mut series = series_groups(db, connection, view, &states, matched.as_deref())?;
+    let (states, order) = S::LibraryCatalogStates::reading_states_ordered(db, principal, connection)?;
+    let matched = S::LibraryCatalogQuery::fts_query(&q, Some("series writers"));
+    let mut series = series_groups::<S>(db, connection, view, &states, matched.as_deref())?;
     series.truncate(8);
     let asked = Query {
         text: Some(q.clone()),
@@ -109,12 +112,12 @@ fn catalog_results(
         limit: 30,
         ..Query::default()
     };
-    let books: Vec<ShelfBook> = wordperch_library::catalog::query::view_books(&view, db, &asked)?
+    let books: Vec<ShelfBook> = S::LibraryCatalogQuery::view_books(view, db, &asked)?
         .rows
         .iter()
         .map(|b| shelf_book(b, libraries, states.get(&b.id)))
         .collect();
-    let mut writers = wordperch_library::catalog::search::view_authors_matching(&view, db, &q)?;
+    let mut writers = S::LibraryCatalogSearch::view_authors_matching(view, db, &q)?;
     writers.sort_by_key(|a| Reverse(a.books));
     let authors: Vec<AuthorRow> = writers
         .into_iter()
@@ -130,11 +133,11 @@ fn catalog_results(
         })
         .collect();
     let suggestion = if books.is_empty() && series.is_empty() && authors.is_empty() && utf16::utf16_len(&q) >= 3 {
-        search::nearest_spelling(&q, &wordperch_library::catalog::search::view_names(&view, db)?)
+        S::LibraryCatalogSearch::nearest_spelling(&q, &S::LibraryCatalogSearch::view_names(view, db)?)
     } else {
         None
     };
-    let started = states::started(&states, &order);
+    let started = S::LibraryCatalogStates::started(&states, &order);
     let results = Results {
         query: q,
         top: books.first().cloned(),
@@ -186,13 +189,13 @@ async fn people_in<S: Services>(
     let listed = api
         .db(move |store| {
             store.read(|db| {
-                let Some(listed) = query::book(db, &c, &b)? else {
+                let Some(listed) = S::LibraryCatalogQuery::book(db, &c, &b)? else {
                     return Ok(None);
                 };
-                if !wordperch_library::catalog::query::view_allows(&seen, &listed) {
+                if !S::LibraryCatalogQuery::view_allows(&seen, &listed) {
                     return Err(Error::Failure("book_not_found"));
                 }
-                let Some(edition) = wordperch_library::notes::edition_for(db, &g.id, &b)? else {
+                let Some(edition) = S::LibraryNotes::edition_for(db, &g.id, &b)? else {
                     return Ok(None);
                 };
                 if !S::AccountsReader::still_current(db, &g, &c, now())? {

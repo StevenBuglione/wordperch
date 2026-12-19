@@ -90,17 +90,17 @@ pub(crate) const BUILT: &[Allowed] = &[
     ),
     allow(
         "crates/library/src/catalog/query.rs",
-        "View::visible_books",
+        "view_visible_books",
         "the reader's visible-libraries condition and one placeholder per book",
     ),
     allow(
         "crates/library/src/catalog/query.rs",
-        "View::books",
+        "view_books",
         "the catalogue query builder: filters, order and paging chosen per request",
     ),
     allow(
         "crates/library/src/catalog/query.rs",
-        "View::counts",
+        "view_counts",
         "the catalogue query builder: filters chosen per request",
     ),
     allow(
@@ -110,12 +110,12 @@ pub(crate) const BUILT: &[Allowed] = &[
     ),
     allow(
         "crates/library/src/catalog/query.rs",
-        "View::series",
+        "view_series",
         "the catalogue query builder: filters chosen per request",
     ),
     allow(
         "crates/library/src/catalog/query.rs",
-        "View::authors_of",
+        "view_authors_of",
         "the catalogue query builder: filters chosen per request",
     ),
     allow(
@@ -130,7 +130,7 @@ pub(crate) const BUILT: &[Allowed] = &[
     ),
     allow(
         "crates/library/src/catalog/search.rs",
-        "View::names",
+        "view_names",
         "the reader's visible-libraries condition",
     ),
     allow(
@@ -229,7 +229,7 @@ pub(crate) const UNPREPARED: &[Allowed] = &[
     ),
     piece(
         "crates/library/src/catalog/query.rs",
-        "View::books",
+        "view_books",
         "SELECT count(*) ",
         "the first piece of a statement the catalogue query builder completes",
     ),

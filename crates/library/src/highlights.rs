@@ -1,27 +1,14 @@
+mod service;
+
 use std::fmt::Write as _;
 
 use rusqlite::{Connection, OptionalExtension as _, params_from_iter};
-use serde::{Deserialize, Serialize};
 use wordperch_core::{java, utf16};
+pub use wordperch_library_api::highlights::{BookCount, ExportRequest, Filter, Highlight, Page};
 use wordperch_store::{Error, Result};
 
 pub const PAGE: usize = 50;
 const MOST: i64 = 50_000;
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Filter {
-    #[serde(default)]
-    pub q: String,
-    #[serde(default)]
-    pub book: Option<String>,
-    #[serde(default)]
-    pub tag: Option<String>,
-    #[serde(default)]
-    pub from: Option<i64>,
-    #[serde(default)]
-    pub to: Option<i64>,
-}
 
 pub fn filter_checked(this: &Filter) -> Result<Filter> {
     let tag = this.tag.as_deref().map(|t| t.strip_prefix('#').unwrap_or(t));
@@ -44,53 +31,14 @@ pub fn filter_checked(this: &Filter) -> Result<Filter> {
     })
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ExportRequest {
-    pub format: String,
-    #[serde(default)]
-    pub filter: Filter,
-}
-
 pub fn export_request_checked(this: &ExportRequest) -> Result<ExportRequest> {
     if !matches!(this.format.as_str(), "markdown" | "csv") {
         return Err(Error::Failure("invalid_export"));
     }
     Ok(ExportRequest {
         format: this.format.clone(),
-        filter: crate::highlights::filter_checked(&this.filter)?,
+        filter: filter_checked(&this.filter)?,
     })
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Highlight {
-    pub id: String,
-    pub book_id: String,
-    pub book_title: String,
-    pub chapter: Option<i32>,
-    pub href: Option<String>,
-    pub quote: String,
-    pub note: String,
-    pub tags: Vec<String>,
-    pub created_at: i64,
-    pub updated_at: i64,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct BookCount {
-    pub id: String,
-    pub title: String,
-    pub count: usize,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Page {
-    pub highlights: Vec<Highlight>,
-    pub next: Option<String>,
-    pub total: usize,
-    pub books: Vec<BookCount>,
-    pub tags: Vec<String>,
 }
 
 fn tag_char(c: char) -> bool {
@@ -411,13 +359,13 @@ mod tests {
             q: "  waves ".into(),
             ..Filter::default()
         };
-        let checked = crate::highlights::filter_checked(&filter).unwrap();
+        let checked = filter_checked(&filter).unwrap();
         assert_eq!((checked.q.as_str(), checked.tag.as_deref()), ("waves", Some("sea")));
         let backwards = Filter {
             from: Some(5),
             to: Some(5),
             ..Filter::default()
         };
-        assert!(crate::highlights::filter_checked(&backwards).is_err());
+        assert!(filter_checked(&backwards).is_err());
     }
 }

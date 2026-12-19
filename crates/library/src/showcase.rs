@@ -125,6 +125,28 @@ fn hash(book: &str) -> String {
     hex
 }
 
+impl wordperch_library_api::showcase::Covers for Showcase {
+    #[inline]
+    fn new(assets: &Path, connection: &str) -> Self {
+        Showcase::new(assets, connection)
+    }
+
+    #[inline]
+    fn remember(&self, book: &str, content_type: &str, bytes: &[u8]) -> std::io::Result<()> {
+        Showcase::remember(self, book, content_type, bytes)
+    }
+
+    #[inline]
+    fn slots(&self) -> Vec<i32> {
+        Showcase::slots(self)
+    }
+
+    #[inline]
+    fn cover(&self, slot: i32) -> Result<Option<(String, Vec<u8>)>, String> {
+        Showcase::cover(self, slot)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

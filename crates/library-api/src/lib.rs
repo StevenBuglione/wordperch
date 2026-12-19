@@ -1,0 +1,20 @@
+use workspace_hack as _;
+
+pub mod bookmarks;
+pub mod catalog;
+pub mod copies;
+pub mod events;
+pub mod fonts;
+pub mod highlights;
+pub mod home;
+pub mod inbox;
+pub mod loans;
+pub mod members;
+pub mod notebook;
+pub mod notes;
+pub mod offline;
+pub mod shelves;
+pub mod showcase;
+pub mod source;
+pub mod suggestions;
+pub mod works;

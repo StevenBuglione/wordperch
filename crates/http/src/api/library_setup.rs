@@ -1,5 +1,6 @@
 use std::sync::Arc;
 use wordperch_accounts_api::household::Household as _;
+use wordperch_library_api::source::SourceCalls as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -9,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use wordperch_accounts_api::household;
 use wordperch_core::utf16;
 use wordperch_kavita::Kavita;
-use wordperch_library::source::{self, Reviewed};
+use wordperch_library_api::source::Reviewed;
 use wordperch_store::Error;
 
 use super::Api;
@@ -109,7 +110,7 @@ async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<S
 }
 
 fn parsed<S: Services>(api: &Api<S>, origin: &str) -> Result<String, Stop> {
-    source::origin(origin, api.config.identity.allow_http).ok_or(fail("invalid_kavita_origin"))
+    S::LibrarySource::origin(origin, api.config.identity.allow_http).ok_or(fail("invalid_kavita_origin"))
 }
 
 fn client<S: Services>(api: &Api<S>, base: &str) -> Result<Kavita, Stop> {
@@ -155,7 +156,9 @@ async fn connect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Resp
     let served = api.serves_library().await;
     let _setup = api.library_setup.lock().await;
     let base = parsed(api, &input.origin)?;
-    let existing = api.db(|store| store.read(|db| Ok(source::active(db)?))).await?;
+    let existing = api
+        .db(|store| store.read(|db| Ok(S::LibrarySource::active(db)?)))
+        .await?;
     if existing.as_ref().is_some_and(|e| e.origin != base) {
         return Err(fail("kavita_origin_already_bound"));
     }
@@ -165,8 +168,10 @@ async fn connect<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Resp
     let found = kavita.found(&key).await.map_err(upstream)?;
     let existing = existing.map(|e| e.id);
     let install_id = installation.install_id.clone();
-    api.db(move |store| store.write(|tx| source::connect(tx, existing.as_deref(), &base, install_id.as_deref())))
-        .await?;
+    api.db(move |store| {
+        store.write(|tx| S::LibrarySource::connect(tx, existing.as_deref(), &base, install_id.as_deref()))
+    })
+    .await?;
     if !served {
         rebuild(api);
     }
@@ -202,7 +207,7 @@ async fn preview<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Resp
                 version: &version,
                 libraries,
             };
-            store.write(|tx| source::review(tx, &token, &next, wordperch_store::now()))
+            store.write(|tx| S::LibrarySource::review(tx, &token, &next, wordperch_store::now()))
         })
         .await?;
     Ok(ok(&preview))
@@ -229,7 +234,7 @@ async fn activate<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Res
     let _setup = api.library_setup.lock().await;
     let (owner_token, id) = (token.clone(), input.review_id.clone());
     let review = api
-        .db(move |store| store.read(|db| source::reviewed(db, &owner_token, &id, wordperch_store::now())))
+        .db(move |store| store.read(|db| S::LibrarySource::reviewed(db, &owner_token, &id, wordperch_store::now())))
         .await?;
     let base = parsed(api, &review.origin)?;
     let kavita = client(api, &base)?;
@@ -240,7 +245,7 @@ async fn activate<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Res
     }
     let id = input.review_id;
     let generation = api
-        .db(move |store| store.write(|tx| source::activate(tx, &token, &id, wordperch_store::now())))
+        .db(move |store| store.write(|tx| S::LibrarySource::activate(tx, &token, &id, wordperch_store::now())))
         .await?;
     rebuild(api);
     Ok(ok(&Activated { generation }))

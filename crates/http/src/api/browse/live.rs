@@ -1,5 +1,9 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use wordperch_library_api::catalog::states::States as _;
+use wordperch_library_api::catalog::sync::Sync as _;
+use wordperch_library_api::copies::Copies as _;
+use wordperch_library_api::shelves::Shelves as _;
 
 use base64::Engine as _;
 use futures_util::StreamExt as _;
@@ -7,10 +11,8 @@ use rusqlite::{Connection, OptionalExtension as _, params};
 use serde_json::{Value, json};
 use wordperch_core::utf16;
 use wordperch_kavita::Filter;
-use wordperch_library::catalog::states;
-use wordperch_library::catalog::sync::{self, SyncState};
-use wordperch_library::catalog::text::WHOLE_SERIES;
-use wordperch_library::{copies, shelves};
+use wordperch_library_api::catalog::sync::SyncState;
+use wordperch_library_api::catalog::text::WHOLE_SERIES;
 use wordperch_library_provider_api::SeriesRef;
 use wordperch_store::{Error, now};
 
@@ -69,7 +71,7 @@ fn syncing(state: Option<SyncState>) -> Option<Value> {
 async fn sync_state<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<Option<SyncState>, Stop> {
     let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
     Ok(api
-        .db(move |store| store.read(|db| Ok(sync::state(db, &p, &c)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryCatalogSync::state(db, &p, &c)?)))
         .await?)
 }
 
@@ -92,7 +94,7 @@ pub(super) async fn shelf<S: Services>(
         }
         if let Some(id) = ask.shelf.clone() {
             let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
-            api.db(move |store| store.read(|db| shelves::get(db, &p, &c, &id).map(|_| ())))
+            api.db(move |store| store.read(|db| S::LibraryShelves::get(db, &p, &c, &id).map(|_| ())))
                 .await?;
         }
         let upstream = with_upstream(api, reader).await?;
@@ -257,11 +259,11 @@ pub(in crate::api) async fn writers_of<S: Services>(
     futures_util::stream::iter(lookups).buffer_unordered(6).collect().await
 }
 
-fn series_id(db: &Connection, connection: &str, series: &str) -> wordperch_store::Result<String> {
-    if let Some(first) = copies::first_of(db, connection, series)? {
+fn series_id<S: Services>(db: &Connection, connection: &str, series: &str) -> wordperch_store::Result<String> {
+    if let Some(first) = S::LibraryCopies::first_of(db, connection, series)? {
         return Ok(first.work);
     }
-    Ok(copies::find_or_create(db, connection, series, WHOLE_SERIES, now(), || Ok(None))?.work)
+    Ok(S::LibraryCopies::find_or_create(db, connection, series, WHOLE_SERIES, now(), || Ok(None))?.work)
 }
 
 fn cards<S: Services>(
@@ -276,9 +278,9 @@ fn cards<S: Services>(
     }
     let ids = rows
         .iter()
-        .map(|row| series_id(db, &reader.connection, &row.id))
+        .map(|row| series_id::<S>(db, &reader.connection, &row.id))
         .collect::<wordperch_store::Result<Vec<_>>>()?;
-    let known = states::summaries(db, &reader.grant.id, &ids)?;
+    let known = S::LibraryCatalogStates::summaries(db, &reader.grant.id, &ids)?;
     Ok(rows
         .iter()
         .zip(ids)

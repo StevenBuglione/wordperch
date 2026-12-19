@@ -1,11 +1,12 @@
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_library_api::home::admin::Admin as _;
+use wordperch_library_api::home::editions::Editions as _;
 
 use axum::http::request::Parts;
 use axum::response::Response;
-use wordperch_library::home::admin::{self, Change, DateInput};
-use wordperch_library::home::date::Date;
-use wordperch_library::home::editions;
+use wordperch_library_api::home::admin::{Change, DateInput};
+use wordperch_library_api::home::date::Date;
 use wordperch_store::{Error, now};
 
 use super::super::Api;
@@ -29,9 +30,9 @@ async fn answer<S: Services, T: Send + 'static>(
                 let connection =
                     S::AccountsReader::active_connection(tx)?.ok_or(Error::Failure("reader_unavailable"))?;
                 let now = now();
-                let today = editions::today(now);
+                let today = S::LibraryHomeEditions::today(now);
                 change(tx, &connection, today, now)?;
-                admin::view(tx, &connection, today, now)
+                S::LibraryHomeAdmin::view(tx, &connection, today, now)
             })
         })
         .await?;
@@ -49,7 +50,7 @@ pub(super) async fn change<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> R
     library(api).await?;
     let change: Change = call.json(2048, "invalid_home_change").await?;
     answer(api, move |tx, connection, today, now| {
-        admin::change(tx, connection, today, &change, now)
+        S::LibraryHomeAdmin::change(tx, connection, today, &change, now)
     })
     .await
 }
@@ -62,7 +63,7 @@ pub(super) async fn add_date<S: Services>(api: &Arc<Api<S>>, call: &mut Call) ->
     let starts = Date::parse(&input.starts).ok_or_else(refused)?;
     let ends = Date::parse(&input.ends).ok_or_else(refused)?;
     answer(api, move |tx, _, today, now| {
-        editions::add_date(tx, today, (&input.title, starts, ends, &input.words), now)
+        S::LibraryHomeEditions::add_date(tx, today, (&input.title, starts, ends, &input.words), now)
     })
     .await
 }
@@ -78,5 +79,8 @@ pub(super) async fn remove_date<S: Services>(api: &Arc<Api<S>>, parts: &Parts, i
     if !shaped {
         return Err(Stop::Fail(Error::Failure("home_date_not_found")));
     }
-    answer(api, move |tx, _, today, _| editions::remove_date(tx, today, &id)).await
+    answer(api, move |tx, _, today, _| {
+        S::LibraryHomeEditions::remove_date(tx, today, &id)
+    })
+    .await
 }

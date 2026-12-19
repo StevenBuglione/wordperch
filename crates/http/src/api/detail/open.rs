@@ -1,13 +1,13 @@
 use std::sync::Arc;
+use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::copies::Copies as _;
 
 use rusqlite::OptionalExtension as _;
 use serde::Serialize;
 use wordperch_core::reading::kavita::ProgressLocator;
 use wordperch_core::utf16;
 use wordperch_kavita::Failure;
-use wordperch_library::catalog::query;
-use wordperch_library::catalog::text::WHOLE_SERIES;
-use wordperch_library::copies;
+use wordperch_library_api::catalog::text::WHOLE_SERIES;
 use wordperch_reading::position;
 use wordperch_store::Error;
 
@@ -39,11 +39,11 @@ async fn live<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Op
     let chapter = api
         .db(move |store| {
             store.read(|db| {
-                let copy = copies::of(db, &c, &b)?.map(|copy| copy.chapter);
+                let copy = S::LibraryCopies::of(db, &c, &b)?.map(|copy| copy.chapter);
                 if let Some(chapter) = copy.filter(|ch| ch != WHOLE_SERIES) {
                     return Ok(Some(chapter));
                 }
-                Ok(query::book(db, &c, &b)?
+                Ok(S::LibraryCatalogQuery::book(db, &c, &b)?
                     .map(|listed| listed.upstream_chapter)
                     .filter(|ch| ch != WHOLE_SERIES))
             })

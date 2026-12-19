@@ -1,17 +1,21 @@
+use crate::Services;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
+use wordperch_library_api::home::books::Books as _;
+use wordperch_library_api::home::shelves::Shelves as _;
 
 use rusqlite::Connection;
-use wordperch_library::home::books::{self, Book};
-use wordperch_library::home::shelves::{self, DEFAULT_WPM, History};
+use wordperch_library_api::home::books::Book;
+use wordperch_library_api::home::shelves;
+use wordperch_library_api::home::shelves::{DEFAULT_WPM, History};
 use wordperch_reading::{account, marks};
 use wordperch_store::Result;
 
 use super::page::{Ask, Listed, last_read};
 use super::{BookSet, Curated, Inputs, State, age_key, lock};
 
-pub(super) fn every(state: &State, db: &Connection, keeps: bool) -> Result<Arc<Vec<Book>>> {
+pub(super) fn every<S: Services>(state: &State, db: &Connection, keeps: bool) -> Result<Arc<Vec<Book>>> {
     let version = state.version.load(Ordering::Acquire);
     if keeps
         && let Some((at, kept)) = lock(&state.every).as_ref()
@@ -19,7 +23,7 @@ pub(super) fn every(state: &State, db: &Connection, keeps: bool) -> Result<Arc<V
     {
         return Ok(kept.clone());
     }
-    let built = Arc::new(books::every_book(db)?);
+    let built = Arc::new(S::LibraryHomeBooks::every_book(db)?);
     if keeps {
         *lock(&state.every) = Some((version, built.clone()));
     }
@@ -125,7 +129,7 @@ fn as_sets(history: &History) -> History {
     }
 }
 
-pub(super) fn rows(
+pub(super) fn rows<S: Services>(
     state: &State,
     db: &Connection,
     ask: &Ask,
@@ -176,7 +180,7 @@ pub(super) fn rows(
         return Ok(rows.clone());
     }
     let set = book_set(state, every, ask, version);
-    let curated = shelves::curate(&shelves::Ask {
+    let curated = S::LibraryHomeShelves::curate(&shelves::Ask {
         reader: principal,
         day: ask.day,
         now,

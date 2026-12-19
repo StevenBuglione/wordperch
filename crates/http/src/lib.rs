@@ -166,6 +166,32 @@ pub trait Services: Send + Sync + 'static {
     type AccountsUpstream: wordperch_accounts_api::upstream::Upstream<wordperch_store::Sqlite>;
     type AccountsVault: wordperch_accounts_api::vault::Vault<wordperch_store::Sqlite>;
     type AccountsOidc: wordperch_accounts_api::oidc::OidcClient;
+    type LibraryBookmarks: wordperch_library_api::bookmarks::Bookmarks<wordperch_store::Sqlite>;
+    type LibraryCatalogQuery: wordperch_library_api::catalog::query::QueryCalls<wordperch_store::Sqlite>;
+    type LibraryCatalogSearch: wordperch_library_api::catalog::search::Search<wordperch_store::Sqlite>;
+    type LibraryCatalogStates: wordperch_library_api::catalog::states::States<wordperch_store::Sqlite>;
+    type LibraryCatalogSync: wordperch_library_api::catalog::sync::Sync<wordperch_store::Sqlite>;
+    type LibraryShowcase: wordperch_library_api::showcase::Covers;
+    type LibraryCatalogText: wordperch_library_api::catalog::text::Text<wordperch_store::Sqlite>;
+    type LibraryCopies: wordperch_library_api::copies::Copies<wordperch_store::Sqlite>;
+    type LibraryEvents: wordperch_library_api::events::Events<wordperch_store::Sqlite>;
+    type LibraryFonts: wordperch_library_api::fonts::FontsCalls<wordperch_store::Sqlite>;
+    type LibraryHighlights: wordperch_library_api::highlights::Highlights<wordperch_store::Sqlite>;
+    type LibraryHomeAdmin: wordperch_library_api::home::admin::Admin<wordperch_store::Sqlite>;
+    type LibraryHomeBooks: wordperch_library_api::home::books::Books<wordperch_store::Sqlite>;
+    type LibraryHomeCinema: wordperch_library_api::home::cinema::Cinema<wordperch_store::Sqlite>;
+    type LibraryHomeEditions: wordperch_library_api::home::editions::Editions<wordperch_store::Sqlite>;
+    type LibraryHomeShelves: wordperch_library_api::home::shelves::Shelves<wordperch_store::Sqlite>;
+    type LibraryInbox: wordperch_library_api::inbox::Inbox<wordperch_store::Sqlite>;
+    type LibraryLoans: wordperch_library_api::loans::Loans<wordperch_store::Sqlite>;
+    type LibraryMembers: wordperch_library_api::members::Members<wordperch_store::Sqlite>;
+    type LibraryNotebook: wordperch_library_api::notebook::Notebook<wordperch_store::Sqlite>;
+    type LibraryNotes: wordperch_library_api::notes::Notes<wordperch_store::Sqlite>;
+    type LibraryOffline: wordperch_library_api::offline::Offline<wordperch_store::Sqlite>;
+    type LibraryShelves: wordperch_library_api::shelves::Shelves<wordperch_store::Sqlite>;
+    type LibrarySource: wordperch_library_api::source::SourceCalls<wordperch_store::Sqlite>;
+    type LibrarySuggestions: wordperch_library_api::suggestions::Suggestions<wordperch_store::Sqlite>;
+    type LibraryWorks: wordperch_library_api::works::Works<wordperch_store::Sqlite>;
 }
 
 #[cfg(test)]
@@ -200,4 +226,30 @@ impl Services for Tested {
     type AccountsUpstream = wordperch_accounts::Accounts;
     type AccountsVault = wordperch_accounts::Accounts;
     type AccountsOidc = wordperch_accounts::oidc::Client;
+    type LibraryBookmarks = wordperch_library::Library;
+    type LibraryCatalogQuery = wordperch_library::Library;
+    type LibraryCatalogSearch = wordperch_library::Library;
+    type LibraryCatalogStates = wordperch_library::Library;
+    type LibraryCatalogSync = wordperch_library::Library;
+    type LibraryShowcase = wordperch_library::showcase::Showcase;
+    type LibraryCatalogText = wordperch_library::Library;
+    type LibraryCopies = wordperch_library::Library;
+    type LibraryEvents = wordperch_library::Library;
+    type LibraryFonts = wordperch_library::Library;
+    type LibraryHighlights = wordperch_library::Library;
+    type LibraryHomeAdmin = wordperch_library::Library;
+    type LibraryHomeBooks = wordperch_library::Library;
+    type LibraryHomeCinema = wordperch_library::Library;
+    type LibraryHomeEditions = wordperch_library::Library;
+    type LibraryHomeShelves = wordperch_library::Library;
+    type LibraryInbox = wordperch_library::Library;
+    type LibraryLoans = wordperch_library::Library;
+    type LibraryMembers = wordperch_library::Library;
+    type LibraryNotebook = wordperch_library::Library;
+    type LibraryNotes = wordperch_library::Library;
+    type LibraryOffline = wordperch_library::Library;
+    type LibraryShelves = wordperch_library::Library;
+    type LibrarySource = wordperch_library::Library;
+    type LibrarySuggestions = wordperch_library::Library;
+    type LibraryWorks = wordperch_library::Library;
 }

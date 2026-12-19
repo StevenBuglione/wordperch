@@ -1,0 +1,96 @@
+use super::{Author, Book, Condition, Connection, HashMap, Page, Query, Series, SeriesTotal, View};
+use wordperch_store::Sqlite;
+
+impl wordperch_library_api::catalog::query::QueryCalls<Sqlite> for crate::Library {
+    #[inline]
+    fn qualify(id: &str) -> String {
+        super::qualify(id)
+    }
+
+    #[inline]
+    fn parse(id: &str) -> Option<&str> {
+        super::parse(id)
+    }
+
+    #[inline]
+    fn view_visible_books(this: &View, db: &Connection, ids: &[String]) -> rusqlite::Result<Vec<String>> {
+        super::view_visible_books(this, db, ids)
+    }
+
+    #[inline]
+    fn fts_query(text: &str, columns: Option<&str>) -> Option<String> {
+        super::fts_query(text, columns)
+    }
+
+    #[inline]
+    fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Page> {
+        super::view_books(this, db, query)
+    }
+
+    #[inline]
+    fn view_counts(this: &View, db: &Connection, query: &Query, groups: &[&[String]]) -> rusqlite::Result<Vec<i64>> {
+        super::view_counts(this, db, query, groups)
+    }
+
+    #[inline]
+    fn view_series(this: &View, db: &Connection, matched: Option<&str>) -> rusqlite::Result<Vec<Series>> {
+        super::view_series(this, db, matched)
+    }
+
+    #[inline]
+    fn view_authors(this: &View, db: &Connection) -> rusqlite::Result<Vec<Author>> {
+        super::view_authors(this, db)
+    }
+
+    #[inline]
+    fn view_allows(this: &View, book: &Book) -> bool {
+        super::view_allows(this, book)
+    }
+
+    #[inline]
+    fn series_of(db: &Connection, connection: &str, books: &[String]) -> rusqlite::Result<Vec<(String, String)>> {
+        super::series_of(db, connection, books)
+    }
+
+    #[inline]
+    fn writers_of(db: &Connection, books: &[String]) -> rusqlite::Result<HashMap<String, Vec<String>>> {
+        super::writers_of(db, books)
+    }
+
+    #[inline]
+    fn book(db: &Connection, connection: &str, id: &str) -> rusqlite::Result<Option<Book>> {
+        super::book(db, connection, id)
+    }
+
+    #[inline]
+    fn book_by_copy(db: &Connection, id: &str, copy: &str) -> rusqlite::Result<Option<Book>> {
+        super::book_by_copy(db, id, copy)
+    }
+
+    #[inline]
+    fn rule_condition(
+        rules: &crate::shelves::Rules,
+        connection: &str,
+        reader: &str,
+        wpm: i64,
+        today: i64,
+    ) -> Condition {
+        super::rule_condition(rules, connection, reader, wpm, today)
+    }
+
+    #[inline]
+    fn series_total(db: &Connection, connection: &str, id: &str, now: i64) -> rusqlite::Result<Option<SeriesTotal>> {
+        super::series_total(db, connection, id, now)
+    }
+
+    #[inline]
+    fn keep_series_total(
+        db: &Connection,
+        connection: &str,
+        upstream: &str,
+        total: Option<i32>,
+        now: i64,
+    ) -> rusqlite::Result<()> {
+        super::keep_series_total(db, connection, upstream, total, now)
+    }
+}

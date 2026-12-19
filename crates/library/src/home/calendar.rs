@@ -1,4 +1,5 @@
 use super::date::Date;
+pub use wordperch_library_api::home::calendar::OwnerDate;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Window {
@@ -24,15 +25,6 @@ pub struct Theme {
     pub title: &'static str,
     pub words: &'static [&'static str],
     pub accent: &'static str,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OwnerDate {
-    pub id: String,
-    pub title: String,
-    pub starts: Date,
-    pub ends: Date,
-    pub words: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

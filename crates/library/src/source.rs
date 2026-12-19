@@ -1,22 +1,16 @@
+mod service;
+
 use std::fmt::Write as _;
 
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
-use serde::Serialize;
 use unicode_normalization::UnicodeNormalization as _;
 use wordperch_accounts::{identity, owner};
 use wordperch_core::utf16;
 use wordperch_crypto::tokens::{verifier, verifier_matches};
+pub use wordperch_library_api::source::{ArchiveCounts, Preview, Review, Reviewed, Source};
 use wordperch_store::{Error, Result};
 
 const REVIEW_SECONDS: i64 = 600;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Source {
-    pub id: String,
-    pub generation: i64,
-    pub origin: String,
-    pub install_id: Option<String>,
-}
 
 #[must_use]
 pub fn origin(value: &str, allow_http: bool) -> Option<String> {
@@ -124,13 +118,6 @@ pub fn connect(tx: &Transaction<'_>, existing: Option<&str>, origin: &str, insta
     Ok(())
 }
 
-#[derive(Debug, Serialize)]
-pub struct ArchiveCounts {
-    pub readers: i64,
-    pub titles: i64,
-    pub checkpoints: i64,
-}
-
 fn archive_counts(db: &Connection, source: &str) -> rusqlite::Result<ArchiveCounts> {
     db.query_row(
         "SELECT (SELECT count(*) FROM library_reader WHERE connection_id=?1),
@@ -146,28 +133,6 @@ fn archive_counts(db: &Connection, source: &str) -> rusqlite::Result<ArchiveCoun
             })
         },
     )
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Preview {
-    pub review_id: String,
-    pub current_generation: i64,
-    pub next_generation: i64,
-    pub origin: String,
-    pub version: String,
-    pub available_libraries: usize,
-    pub archived: ArchiveCounts,
-    pub expires_at: i64,
-    pub matches_current_installation: bool,
-}
-
-#[derive(Debug, Clone)]
-pub struct Reviewed<'a> {
-    pub origin: &'a str,
-    pub install_id: &'a str,
-    pub version: &'a str,
-    pub libraries: usize,
 }
 
 fn owner_signed_in(db: &Connection, token: &str, now: i64) -> Result<()> {
@@ -207,14 +172,6 @@ pub fn review(tx: &Transaction<'_>, token: &str, next: &Reviewed<'_>, now: i64) 
         expires_at: expires,
         matches_current_installation: current.install_id.as_deref() == Some(next.install_id),
     })
-}
-
-#[derive(Debug, Clone)]
-pub struct Review {
-    pub previous: String,
-    pub origin: String,
-    pub install_id: String,
-    pub activated: Option<String>,
 }
 
 fn kept(db: &Connection, token: &str, id: &str, now: i64) -> Result<Review> {

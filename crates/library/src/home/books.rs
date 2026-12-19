@@ -1,45 +1,13 @@
+mod service;
+
 use std::collections::HashMap;
 
 use rusqlite::{Connection, params};
 use wordperch_core::reading::kavita::KavitaProgress;
-use wordperch_library_provider_api::AgeLimit;
 
 use crate::catalog::query::{self, View};
 use crate::catalog::text;
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Book {
-    pub id: String,
-    pub title: String,
-    pub upstream_series: String,
-    pub number: Option<f64>,
-    pub position: i64,
-    pub genres: Vec<String>,
-    pub tags: Vec<String>,
-    pub word_count: i64,
-    pub series_books: i64,
-    pub library_id: String,
-    pub writers: Vec<(String, String)>,
-    pub age_rating: i64,
-    pub connection: String,
-}
-
-impl Book {
-    pub fn author(&self) -> Option<&str> {
-        self.writers.first().map(|(_, name)| name.as_str())
-    }
-
-    pub fn allowed(&self, libraries: &[String], age: Option<AgeLimit>) -> bool {
-        if !libraries.contains(&self.library_id) {
-            return false;
-        }
-        match age.filter(|a| a.rating > 0) {
-            None => true,
-            Some(age) if self.age_rating <= 0 => age.include_unrated,
-            Some(age) => self.age_rating <= i64::from(age.rating),
-        }
-    }
-}
+pub use wordperch_library_api::home::books::{Book, Series};
 
 fn labels(raw: Option<&str>) -> Vec<String> {
     match raw {
@@ -149,13 +117,6 @@ pub fn household(db: &Connection, connection: &str) -> rusqlite::Result<Vec<Labe
     Ok(out)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Series {
-    pub id: String,
-    pub library_id: String,
-    pub name: String,
-}
-
 pub fn newest_series(
     db: &Connection,
     view: &View,
@@ -176,7 +137,7 @@ pub fn newest_series(
                     AND {})
                 ORDER BY s.added_at DESC, length(s.upstream_id) DESC, s.upstream_id DESC LIMIT ?
             ",
-        crate::catalog::query::view_visible(&view)
+        query::view_visible(view)
     );
     let mut args: Vec<rusqlite::types::Value> = vec![view.connection.clone().into()];
     args.extend(only.unwrap_or_default().iter().map(|id| id.clone().into()));

@@ -1,0 +1,24 @@
+use wordperch_core::db::Db;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Copy {
+    pub id: String,
+    pub work: String,
+    pub series: String,
+    pub chapter: String,
+    pub connection: String,
+}
+
+pub trait Copies<D: Db> {
+    fn of(db: &D::Conn, connection: &str, work: &str) -> Result<Option<Copy>, D::Error>;
+    fn all(db: &D::Conn, connection: &str) -> Result<Vec<Copy>, D::Error>;
+    fn first_of(db: &D::Conn, connection: &str, series: &str) -> Result<Option<Copy>, D::Error>;
+    fn find_or_create(
+        db: &D::Conn,
+        connection: &str,
+        series: &str,
+        chapter: &str,
+        now: i64,
+        identified: impl FnOnce() -> Result<Option<String>, D::Error>,
+    ) -> Result<Copy, D::Failure>;
+}

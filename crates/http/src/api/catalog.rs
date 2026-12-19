@@ -4,6 +4,11 @@ use wordperch_accounts_api::keys::Keys as _;
 use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
+use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::catalog::sync::Sync as _;
+use wordperch_library_api::loans::Loans as _;
+use wordperch_library_api::notes::Notes as _;
+use wordperch_library_api::suggestions::Suggestions as _;
 
 use axum::extract::Request;
 use axum::http::Method;
@@ -15,8 +20,8 @@ use wordperch_accounts_api::keys;
 use wordperch_accounts_api::reader::Grant;
 use wordperch_accounts_api::upstream::{KeyFailure, Linked};
 use wordperch_kavita::Kavita;
-use wordperch_library::catalog::{query, sync};
-use wordperch_library::{loans, notes, suggestions};
+use wordperch_library_api::catalog::query;
+use wordperch_library_api::{notes, suggestions};
 use wordperch_library_provider_api::AgeLimit;
 use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
@@ -209,13 +214,13 @@ pub(super) struct Upstream {
 }
 
 impl Upstream {
-    pub(super) fn view(&self, connection: &str) -> query::View {
+    pub(super) fn view<S: Services>(&self, connection: &str) -> query::View {
         query::View {
             connection: connection.to_owned(),
             sections: self
                 .libraries
                 .iter()
-                .filter_map(|(id, _)| query::parse(id).map(str::to_owned))
+                .filter_map(|(id, _)| S::LibraryCatalogQuery::parse(id).map(str::to_owned))
                 .collect(),
             age: self.age,
         }
@@ -335,7 +340,7 @@ async fn reach<S: Services>(
     let p = linked.id.clone();
     let mut listed: Vec<(String, String)> = Vec::new();
     for section in sections.map_err(|f| Stop::Library(f.0))? {
-        let id = query::qualify(&section.id);
+        let id = S::LibraryCatalogQuery::qualify(&section.id);
         match listed.iter_mut().find(|(known, _)| *known == id) {
             Some(entry) => entry.1 = section.name,
             None => listed.push((id, section.name)),
@@ -343,7 +348,7 @@ async fn reach<S: Services>(
     }
     let raw: Vec<String> = listed
         .iter()
-        .filter_map(|(id, _)| query::parse(id).map(str::to_owned))
+        .filter_map(|(id, _)| S::LibraryCatalogQuery::parse(id).map(str::to_owned))
         .collect();
     let (allowed, download) = api
         .db(move |store| {
@@ -354,7 +359,7 @@ async fn reach<S: Services>(
             })
         })
         .await?;
-    listed.retain(|(id, _)| query::parse(id).is_some_and(|raw| allowed.iter().any(|a| a == raw)));
+    listed.retain(|(id, _)| S::LibraryCatalogQuery::parse(id).is_some_and(|raw| allowed.iter().any(|a| a == raw)));
     if let Some(chosen) = &reader.key_libraries {
         listed.retain(|(id, _)| chosen.contains(id));
     }
@@ -367,8 +372,8 @@ async fn refresh<S: Services>(api: &Arc<Api<S>>, connection: &str, principal: &s
     let id = wordperch_store::uuid()?;
     api.db(move |store| {
         store.write(|tx| {
-            let last = sync::state(tx, &p, &c)?;
-            let upgraded = first && sync::outdated(tx, &c)?;
+            let last = S::LibraryCatalogSync::state(tx, &p, &c)?;
+            let upgraded = first && S::LibraryCatalogSync::outdated(tx, &c)?;
             let now = now();
             if let Some(last) = &last {
                 if !upgraded && last.failure.is_none() && last.finished_at.is_some_and(|f| now - f < FRESH_SECONDS) {
@@ -495,7 +500,7 @@ async fn note_drafts<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Re
     let token = early(token(api, parts, false).await)?;
     let reader = reader(api, token, false).await?;
     let upstream = with_upstream(api, &reader).await?;
-    let view = upstream.view(&reader.connection);
+    let view = upstream.view::<S>(&reader.connection);
     let (g, c) = (reader.grant, reader.connection);
     let drafts = api
         .db(move |store| {
@@ -503,9 +508,9 @@ async fn note_drafts<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Re
                 if !S::AccountsReader::still_current(db, &g, &c, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let drafts = notes::drafts(db, &g.id)?;
+                let drafts = S::LibraryNotes::drafts(db, &g.id)?;
                 let books: Vec<String> = drafts.iter().map(|d| d.book_id.clone()).collect();
-                let seen: HashSet<String> = wordperch_library::catalog::query::view_visible_books(&view, db, &books)?
+                let seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, db, &books)?
                     .into_iter()
                     .collect();
                 Ok(drafts.into_iter().filter(|d| seen.contains(&d.book_id)).collect())
@@ -526,7 +531,7 @@ async fn note_suggestions<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resu
         super::support::query(&parts.uri, "book").filter(|b| (1..=64).contains(&wordperch_core::utf16::utf16_len(b)));
     let reader = reader(api, token, false).await?;
     let upstream = with_upstream(api, &reader).await?;
-    let view = upstream.view(&reader.connection);
+    let view = upstream.view::<S>(&reader.connection);
     let (g, c) = (reader.grant, reader.connection);
     let shown = api
         .db(move |store| {
@@ -535,14 +540,14 @@ async fn note_suggestions<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Resu
                 if !S::AccountsReader::still_current(tx, &g, &c, now)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let mine = suggestions::noted_books(tx, &g.id)?;
-                let seen = wordperch_library::catalog::query::view_visible_books(&view, tx, &mine)?;
+                let mine = S::LibrarySuggestions::noted_books(tx, &g.id)?;
+                let seen = S::LibraryCatalogQuery::view_visible_books(&view, tx, &mine)?;
                 let books: HashSet<String> = seen
                     .into_iter()
                     .filter(|id| book.as_ref().is_none_or(|b| b == id))
                     .collect();
                 let every = book.is_none() && books.len() == mine.len();
-                let found = suggestions::list(tx, &g.id, (!every).then_some(&books), now)?;
+                let found = S::LibrarySuggestions::list(tx, &g.id, (!every).then_some(&books), now)?;
                 Ok(found.into_iter().filter(|s| books.contains(&s.book_id)).collect())
             })
         })
@@ -554,7 +559,7 @@ async fn inbox<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> 
     let token = token(api, parts, display).await?;
     let reader = reader(api, token, display).await?;
     let upstream = with_upstream(api, &reader).await?;
-    let view = upstream.view(&reader.connection);
+    let view = upstream.view::<S>(&reader.connection);
     let (g, c) = (reader.grant, reader.connection);
     let inbox = api
         .db(move |store| {
@@ -563,12 +568,14 @@ async fn inbox<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) -> 
                 if !S::AccountsReader::still_current(tx, &g, &c, now)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let borrowed: HashSet<String> = loans::borrowed(tx, &g.id, now)?.into_iter().map(|l| l.book).collect();
+                let borrowed: HashSet<String> = S::LibraryLoans::borrowed(tx, &g.id, now)?
+                    .into_iter()
+                    .map(|l| l.book)
+                    .collect();
                 wordperch_reading::inbox::inbox(tx, &g.id, now, &mut |ids: &[String]| {
-                    let mut seen: HashSet<String> =
-                        wordperch_library::catalog::query::view_visible_books(&view, tx, ids)?
-                            .into_iter()
-                            .collect();
+                    let mut seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, tx, ids)?
+                        .into_iter()
+                        .collect();
                     seen.extend(ids.iter().filter(|id| borrowed.contains(*id)).cloned());
                     Ok(seen)
                 })

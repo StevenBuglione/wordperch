@@ -1,3 +1,5 @@
+mod service;
+
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -5,17 +7,10 @@ use regex::Regex;
 use rusqlite::types::{Value, ValueRef};
 use rusqlite::{Connection, Row};
 use wordperch_core::utf16;
-use wordperch_library_provider_api::AgeLimit;
 
 use super::sync::sql_list;
 use super::text;
-
-#[derive(Debug, Clone)]
-pub struct View {
-    pub connection: String,
-    pub sections: Vec<String>,
-    pub age: Option<AgeLimit>,
-}
+pub use wordperch_library_api::catalog::query::{Author, Book, Condition, Key, Page, Query, Series, SeriesTotal, View};
 
 pub fn qualify(id: &str) -> String {
     if id.starts_with('@') {
@@ -68,7 +63,7 @@ pub fn view_visible_books(this: &View, db: &Connection, ids: &[String]) -> rusql
         let marks = vec!["?"; chunk.len()].join(",");
         let sql = format!(
             "SELECT b.book_id {JOINED} WHERE {} AND b.book_id IN ({marks})",
-            crate::catalog::query::view_visible(&this)
+            view_visible(this)
         );
         let mut statement = db.prepare(&sql)?;
         let rows = statement.query_map(rusqlite::params_from_iter(chunk.iter()), |r| r.get::<_, String>(0))?;
@@ -92,34 +87,6 @@ const BOOK_COLUMNS: &str = "
             WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter
             ORDER BY w.position) w) AS writers, b.connection_id, b.tags
     ";
-
-#[derive(Debug, Clone)]
-pub struct Book {
-    pub id: String,
-    pub title: String,
-    pub upstream_series: String,
-    pub upstream_chapter: String,
-    pub number: Option<f64>,
-    pub position: i64,
-    pub summary: Option<String>,
-    pub genres: Vec<String>,
-    pub year: Option<i32>,
-    pub language: Option<String>,
-    pub isbn: Option<String>,
-    pub word_count: i64,
-    pub pages: i32,
-    pub series_name: Option<String>,
-    pub series_books: i64,
-    pub library_id: String,
-    pub writers: Vec<(String, String)>,
-    pub age_rating: i64,
-}
-
-impl Book {
-    pub fn author(&self) -> Option<&str> {
-        self.writers.first().map(|(_, name)| name.as_str())
-    }
-}
 
 fn strings(raw: Option<String>) -> Vec<String> {
     raw.and_then(|r| serde_json::from_str::<Vec<String>>(&r).ok())
@@ -163,13 +130,6 @@ fn read_book(r: &Row<'_>, age: usize) -> rusqlite::Result<Book> {
     })
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub enum Key {
-    Int(i64),
-    Real(f64),
-    Text(String),
-}
-
 fn key_value(this: &Key) -> Value {
     match this {
         Key::Int(n) => Value::Integer(*n),
@@ -193,54 +153,6 @@ fn key_read(value: ValueRef<'_>) -> rusqlite::Result<Key> {
     })
 }
 
-#[derive(Debug, Clone, Default)]
-pub struct Condition {
-    pub sql: String,
-    pub args: Vec<Key>,
-}
-
-#[derive(Debug, Clone)]
-pub struct Query {
-    pub text: Option<String>,
-    pub author: Option<String>,
-    pub series: Option<String>,
-    pub only: Option<Vec<String>>,
-    pub except: Option<Vec<String>>,
-    pub sort: String,
-    pub offset: i64,
-    pub limit: i64,
-    pub rules: Option<Condition>,
-    pub collection: Option<String>,
-    pub after: Option<Vec<Key>>,
-    pub counted: bool,
-}
-
-impl Default for Query {
-    fn default() -> Self {
-        Self {
-            text: None,
-            author: None,
-            series: None,
-            only: None,
-            except: None,
-            sort: "added".into(),
-            offset: 0,
-            limit: 30,
-            rules: None,
-            collection: None,
-            after: None,
-            counted: false,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct Page {
-    pub rows: Vec<Book>,
-    pub total: Option<i64>,
-    pub keys: Vec<Vec<Key>>,
-}
-
 #[derive(Debug, Default, Clone)]
 struct Sql {
     text: String,
@@ -250,8 +162,7 @@ struct Sql {
 impl Sql {
     fn add(&mut self, sql: &str, values: impl IntoIterator<Item = Key>) -> &mut Self {
         self.text.push_str(sql);
-        self.args
-            .extend(values.into_iter().map(|k| crate::catalog::query::key_value(&k)));
+        self.args.extend(values.into_iter().map(|k| key_value(&k)));
         self
     }
 
@@ -390,13 +301,13 @@ fn marks(n: usize) -> String {
 
 fn view_condition(this: &View, query: &Query) -> Option<Sql> {
     let mut sql = Sql::default();
-    sql.text(&crate::catalog::query::view_visible(&this));
+    sql.text(&view_visible(this));
     if let Some(id) = &query.author {
-        let (from, person) = crate::catalog::query::view_parsed(&this, id);
+        let (from, person) = view_parsed(this, id);
         sql . add (" AND b.connection_id=? AND EXISTS (SELECT 1 FROM catalog_writer w WHERE w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series AND w.upstream_chapter=b.upstream_chapter AND w.person_id=?)" , [Key :: Text (from) , Key :: Text (person)]) ;
     }
     if let Some(id) = &query.series {
-        let (from, series) = crate::catalog::query::view_parsed(&this, id);
+        let (from, series) = view_parsed(this, id);
         sql.add(
             " AND b.connection_id=? AND b.upstream_series=?",
             [Key::Text(from), Key::Text(series)],
@@ -437,7 +348,7 @@ fn view_parsed(this: &View, id: &str) -> (String, String) {
 }
 
 pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Result<Page> {
-    let Some(condition) = crate::catalog::query::view_condition(&this, query) else {
+    let Some(condition) = view_condition(this, query) else {
         return Ok(Page {
             total: query.counted.then_some(0),
             ..Page::default()
@@ -490,7 +401,7 @@ pub fn view_books(this: &View, db: &Connection, query: &Query) -> rusqlite::Resu
 }
 
 pub fn view_counts(this: &View, db: &Connection, query: &Query, groups: &[&[String]]) -> rusqlite::Result<Vec<i64>> {
-    let Some(condition) = crate::catalog::query::view_condition(&this, query) else {
+    let Some(condition) = view_condition(this, query) else {
         return Ok(vec![0; groups.len() + 1]);
     };
     let mut sql = Sql::default();
@@ -562,31 +473,11 @@ fn page_keys(
     let mut keys = Vec::new();
     while let Some(r) = rows.next()? {
         let key = (0..parts.len())
-            .map(|i| crate::catalog::query::key_read(r.get_ref(i + 1)?))
+            .map(|i| key_read(r.get_ref(i + 1)?))
             .collect::<rusqlite::Result<Vec<_>>>()?;
         keys.push((r.get(0)?, key));
     }
     Ok(keys)
-}
-
-#[derive(Debug, Clone)]
-pub struct Series {
-    pub id: String,
-    pub name: String,
-    pub books: i64,
-    pub author: Option<String>,
-    pub first_year: Option<i32>,
-    pub last_year: Option<i32>,
-    pub first_book: Option<String>,
-}
-
-#[derive(Debug, Clone)]
-pub struct Author {
-    pub id: String,
-    pub name: String,
-    pub books: i64,
-    pub series: i64,
-    pub cover: Option<String>,
 }
 
 pub fn view_series(this: &View, db: &Connection, matched: Option<&str>) -> rusqlite::Result<Vec<Series>> {
@@ -600,7 +491,7 @@ pub fn view_series(this: &View, db: &Connection, matched: Option<&str>) -> rusql
             FROM catalog_series s JOIN catalog_book b ON b.connection_id=s.connection_id AND b.upstream_series=s.upstream_id
             WHERE s.book_count > 1 AND {}
             {filter}
-            GROUP BY s.connection_id, s.upstream_id ORDER BY s.sort_name, s.connection_id={} DESC" , crate::catalog::query::view_visible(&this) , sql_list (std :: slice :: from_ref (& this . connection))) ;
+            GROUP BY s.connection_id, s.upstream_id ORDER BY s.sort_name, s.connection_id={} DESC" , view_visible(this) , sql_list (std :: slice :: from_ref (& this . connection))) ;
     let mut statement = db.prepare(&sql)?;
     let read = |r: &Row<'_>| {
         Ok(Series {
@@ -620,7 +511,7 @@ pub fn view_series(this: &View, db: &Connection, matched: Option<&str>) -> rusql
 }
 
 pub fn view_authors(this: &View, db: &Connection) -> rusqlite::Result<Vec<Author>> {
-    crate::catalog::query::view_authors_of(&this, db, None)
+    view_authors_of(this, db, None)
 }
 
 pub(super) fn view_authors_of(
@@ -644,7 +535,7 @@ pub(super) fn view_authors_of(
                 JOIN catalog_series s ON s.connection_id=b.connection_id AND s.upstream_id=b.upstream_series
                 WHERE {}
                 {filter}
-                GROUP BY w.connection_id, w.person_id" , crate::catalog::query::view_visible(&this)) ;
+                GROUP BY w.connection_id, w.person_id" , view_visible(this)) ;
     let args = only
         .unwrap_or_default()
         .iter()
@@ -860,14 +751,6 @@ pub fn rule_condition(
         sql: parts.join(" AND "),
         args,
     }
-}
-
-#[derive(Debug, Clone)]
-pub struct SeriesTotal {
-    pub connection: String,
-    pub upstream: String,
-    pub total: Option<i32>,
-    pub fresh: bool,
 }
 
 const SERIES_TOTAL_SECONDS: i64 = 7 * 24 * 60 * 60;

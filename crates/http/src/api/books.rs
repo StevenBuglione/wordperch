@@ -2,6 +2,8 @@ mod lending;
 
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_library_api::bookmarks::Bookmarks as _;
+use wordperch_library_api::notes::Notes as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -12,8 +14,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use wordperch_accounts_api::reader::Grant;
 use wordperch_core::utf16;
-use wordperch_library::catalog::text::WHOLE_SERIES;
-use wordperch_library::{bookmarks, notebook, notes};
+use wordperch_library_api::catalog::text::WHOLE_SERIES;
+use wordperch_library_api::{bookmarks, notes};
 use wordperch_reading::{feedback, marks, stats};
 use wordperch_store::{Error, now};
 
@@ -25,6 +27,7 @@ use super::lists::{is_book, summaries, upstream_of};
 use super::support::private_json;
 use crate::Services;
 use lending::{book_loans, lend};
+use wordperch_library_api::notebook::Notebook as _;
 
 #[derive(Debug, Clone)]
 pub(super) enum Route {
@@ -147,19 +150,19 @@ async fn book_notes<S: Services>(
     let reader = signed_in(api, parts, display).await?;
     with_book(api, &reader, &book).await?;
     let listed = in_book(api, &reader, false, move |db, g, _| {
-        Ok(notes::for_book(db, &g.id, &book)?)
+        Ok(S::LibraryNotes::for_book(db, &g.id, &book)?)
     })
     .await?;
-    Ok(ok(&json!({ "notes": listed, "forms": notebook::forms() })))
+    Ok(ok(&json!({ "notes": listed, "forms": S::LibraryNotebook::forms() })))
 }
 
 async fn reviews<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> Result<Response, Stop> {
     let reader = signed_in(api, parts, false).await?;
     with_book(api, &reader, &book).await?;
     let found = in_book(api, &reader, false, move |db, g, _| {
-        Ok(match notes::newest_edition(db, &book, &g.id)? {
+        Ok(match S::LibraryNotes::newest_edition(db, &book, &g.id)? {
             None => Vec::new(),
-            Some(edition) => notes::reviews(db, &g.id, &book, &edition)?,
+            Some(edition) => S::LibraryNotes::reviews(db, &g.id, &book, &edition)?,
         })
     })
     .await?;
@@ -175,7 +178,7 @@ async fn book_bookmarks<S: Services>(
     let reader = signed_in(api, parts, display).await?;
     with_book(api, &reader, &book).await?;
     let listed = in_book(api, &reader, false, move |db, g, _| {
-        Ok(bookmarks::for_book(db, &g.id, &book)?)
+        Ok(S::LibraryBookmarks::for_book(db, &g.id, &book)?)
     })
     .await?;
     Ok(ok(&json!({ "bookmarks": listed })))
@@ -199,7 +202,7 @@ async fn write_request<S: Services, T: serde::de::DeserializeOwned>(
 pub(super) async fn edition<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Result<String, Stop> {
     let (p, b) = (reader.grant.id.clone(), book.to_owned());
     let found = api
-        .db(move |store| store.read(|db| Ok(notes::edition_for(db, &p, &b)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryNotes::edition_for(db, &p, &b)?)))
         .await?;
     match found {
         Some(edition) => Ok(edition),
@@ -207,13 +210,13 @@ pub(super) async fn edition<S: Services>(api: &Arc<Api<S>>, reader: &Reader, boo
     }
 }
 
-fn placed(db: &Connection, edition: &str, input: &notes::Input) -> wordperch_store::Result<notes::Input> {
-    let known = notes::section_length(db, edition, &input.href)?;
+fn placed<S: Services>(db: &Connection, edition: &str, input: &notes::Input) -> wordperch_store::Result<notes::Input> {
+    let known = S::LibraryNotes::section_length(db, edition, &input.href)?;
     if known.is_none_or(|length| i64::from(input.end) > i64::try_from(length).unwrap_or(i64::MAX)) {
         return Err(Error::Failure("invalid_note"));
     }
     let mut input = input.clone();
-    input.chapter = notes::chapter(db, edition, &input.href)?.or(input.chapter);
+    input.chapter = S::LibraryNotes::chapter(db, edition, &input.href)?.or(input.chapter);
     Ok(input)
 }
 
@@ -224,7 +227,7 @@ async fn add_note<S: Services>(
     book: String,
 ) -> Result<Response, Stop> {
     let (token, input): (_, notes::Input) = write_request(api, call, display, 16_000, "invalid_note").await?;
-    notes::validate(&input)?;
+    S::LibraryNotes::validate(&input)?;
     let reader = reader(api, token, display).await?;
     if !display
         && let Some(expected) = call.parts.headers.get("X-WordPerch-Reader")
@@ -235,8 +238,8 @@ async fn add_note<S: Services>(
     with_book(api, &reader, &book).await?;
     let edition = edition(api, &reader, &book).await?;
     let note = in_book(api, &reader, true, move |db, g, now| {
-        let input = placed(db, &edition, &input)?;
-        notes::insert(db, &g.id, &book, &edition, &input, now)
+        let input = placed::<S>(db, &edition, &input)?;
+        S::LibraryNotes::insert(db, &g.id, &book, &edition, &input, now)
     })
     .await?;
     Ok(created(&note))
@@ -244,7 +247,7 @@ async fn add_note<S: Services>(
 
 async fn add_draft<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String) -> Result<Response, Stop> {
     let (token, input): (_, notes::Input) = write_request(api, call, true, 16_000, "invalid_note").await?;
-    notes::validate(&input)?;
+    S::LibraryNotes::validate(&input)?;
     if input.id.is_none() {
         return Err(refused("invalid_note"));
     }
@@ -261,8 +264,8 @@ async fn add_draft<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String
             ))?,
             None => None,
         };
-        let input = placed(db, &edition, &input)?;
-        notes::save_draft(db, &g.id, &book, &edition, &input, name.as_deref(), now)
+        let input = placed::<S>(db, &edition, &input)?;
+        S::LibraryNotes::save_draft(db, &g.id, &book, &edition, &input, name.as_deref(), now)
     })
     .await?;
     Ok(created(&draft))
@@ -275,22 +278,22 @@ async fn add_bookmark<S: Services>(
     book: String,
 ) -> Result<Response, Stop> {
     let (token, input): (_, bookmarks::Input) = write_request(api, call, display, 4_000, "invalid_bookmark").await?;
-    bookmarks::validate(&input)?;
+    S::LibraryBookmarks::validate(&input)?;
     let reader = reader(api, token, display).await?;
     with_book(api, &reader, &book).await?;
     let edition = edition(api, &reader, &book).await?;
     let mark = in_book(api, &reader, true, move |db, g, now| {
-        let known = notes::section_length(db, &edition, &input.href)?;
+        let known = S::LibraryNotes::section_length(db, &edition, &input.href)?;
         let limit = match known {
-            Some(0) if bookmarks::scan_page(&input.href) => Some(bookmarks::SCAN_PAGE_DEPTH),
+            Some(0) if S::LibraryBookmarks::scan_page(&input.href) => Some(bookmarks::SCAN_PAGE_DEPTH),
             known => known,
         };
         let offset = usize::try_from(input.offset).unwrap_or(0);
         if limit.is_none_or(|limit| offset > limit) {
             return Err(Error::Failure("invalid_bookmark"));
         }
-        let chapter = notes::chapter(db, &edition, &input.href)?;
-        bookmarks::insert(db, &g.id, &book, &edition, &input, chapter, now)
+        let chapter = S::LibraryNotes::chapter(db, &edition, &input.href)?;
+        S::LibraryBookmarks::insert(db, &g.id, &book, &edition, &input, chapter, now)
     })
     .await?;
     Ok(created(&mark))

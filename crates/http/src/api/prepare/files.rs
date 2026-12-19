@@ -1,6 +1,8 @@
+use crate::Services;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use wordperch_library_api::offline::Offline as _;
 
 #[derive(Debug, Clone)]
 pub(in crate::api) struct Dirs {
@@ -20,8 +22,8 @@ impl Dirs {
         self.staging.join("originals")
     }
 
-    pub(in crate::api) fn original(&self, sha: &str) -> PathBuf {
-        wordperch_library::offline::original(&self.originals(), sha)
+    pub(in crate::api) fn original<S: Services>(&self, sha: &str) -> PathBuf {
+        S::LibraryOffline::original(&self.originals(), sha)
     }
 
     pub(in crate::api) fn pages(&self, sha: &str) -> PathBuf {

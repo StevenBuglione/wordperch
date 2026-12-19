@@ -1,8 +1,11 @@
 use std::sync::Arc;
+use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::loans::Loans as _;
 
 use wordperch_kavita::Failure;
-use wordperch_library::loans::{self, Loan, Reason};
-use wordperch_library::{catalog::query, offline};
+use wordperch_library_api::catalog::query;
+use wordperch_library_api::loans::{Loan, Reason};
+use wordperch_library_api::offline;
 use wordperch_store::{Error, now};
 
 use crate::Services;
@@ -60,7 +63,7 @@ pub(in crate::api) async fn open<S: Services>(
     let opened = async {
         let (p, b) = (reader.grant.id.clone(), book.to_owned());
         let loan = api
-            .db(move |store| store.write(|tx| loans::open(tx, &p, &b, now())))
+            .db(move |store| store.write(|tx| S::LibraryLoans::open(tx, &p, &b, now())))
             .await?;
         let readable = if let Some(loan) = loan {
             with_loan(api, reader, loan).await?
@@ -106,18 +109,18 @@ pub(in crate::api) async fn lent_copy<S: Services>(
     let age = with_upstream(api, reader).await?.age;
     let (b, c) = (loan.book.clone(), reader.connection.clone());
     let listed = api
-        .db(move |store| store.read(|db| Ok(query::book(db, &c, &b)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::book(db, &c, &b)?)))
         .await?;
     if let Some(listed) = &listed {
         let view = query::View {
             connection: reader.connection.clone(),
-            sections: query::parse(&listed.library_id)
+            sections: S::LibraryCatalogQuery::parse(&listed.library_id)
                 .map(str::to_owned)
                 .into_iter()
                 .collect(),
             age,
         };
-        if !wordperch_library::catalog::query::view_allows(&view, listed) {
+        if !S::LibraryCatalogQuery::view_allows(&view, listed) {
             return Err(refused("book_not_found"));
         }
     }
@@ -147,7 +150,7 @@ pub(in crate::api) async fn lost<S: Services>(api: &Arc<Api<S>>, loan: &Loan, st
 async fn end_loan<S: Services>(api: &Arc<Api<S>>, loan: &Loan) -> Result<(), Stop> {
     let loan = loan.clone();
     Ok(api
-        .db(move |store| store.write(|tx| loans::end(tx, &loan, Reason::LenderLostAccess, now())))
+        .db(move |store| store.write(|tx| S::LibraryLoans::end(tx, &loan, Reason::LenderLostAccess, now())))
         .await?)
 }
 

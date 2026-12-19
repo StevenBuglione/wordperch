@@ -1,11 +1,12 @@
 use std::sync::{Arc, LazyLock};
+use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::catalog::states::States as _;
 
 use regex::Regex;
 use rusqlite::OptionalExtension as _;
 use serde::Serialize;
 use wordperch_core::utf16;
-use wordperch_library::catalog::query::{Book, Query};
-use wordperch_library::catalog::states;
+use wordperch_library_api::catalog::query::{Book, Query};
 use wordperch_store::Error;
 
 use super::super::Api;
@@ -144,7 +145,9 @@ async fn comic<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str, hide: 
                 if !prepare::still::<S>(db, &r)? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let Some(summary) = states::summaries(db, &r.grant.id, std::slice::from_ref(&b))?.remove(&b) else {
+                let Some(summary) =
+                    S::LibraryCatalogStates::summaries(db, &r.grant.id, std::slice::from_ref(&b))?.remove(&b)
+                else {
                     return Ok(None);
                 };
                 Ok(db
@@ -169,13 +172,13 @@ async fn comic<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str, hide: 
         return Ok(NONE);
     };
     let upstream = with_upstream(api, reader).await?;
-    let view = upstream.view(&reader.connection);
+    let view = upstream.view::<S>(&reader.connection);
     let (p, c, b) = (reader.grant.id.clone(), reader.connection.clone(), id.to_owned());
     let libraries = upstream.libraries.clone();
     Ok(api
         .db(move |store| {
             store.read(|db| {
-                let states = states::reading_states(db, &p, &c)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &p, &c)?;
                 let query = Query {
                     text: Some(series.clone()),
                     except: Some(vec![b]),
@@ -183,7 +186,7 @@ async fn comic<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str, hide: 
                     limit: 500,
                     ..Query::default()
                 };
-                let rows = wordperch_library::catalog::query::view_books(&view, db, &query)?.rows;
+                let rows = S::LibraryCatalogQuery::view_books(&view, db, &query)?.rows;
                 let numbered: Vec<(&Book, f64)> = rows
                     .iter()
                     .filter_map(|book| comic_issue_number(book, &series).map(|n| (book, n)))

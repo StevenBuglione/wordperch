@@ -3,6 +3,8 @@ mod open;
 mod page;
 
 use std::sync::Arc;
+use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::catalog::states::States as _;
 
 use axum::extract::Request;
 use axum::http::Method;
@@ -10,7 +12,6 @@ use axum::http::request::Parts;
 use axum::response::Response;
 use serde::Serialize;
 use serde_json::json;
-use wordperch_library::catalog::{query, states};
 use wordperch_reading::evidence;
 use wordperch_store::Error;
 
@@ -97,13 +98,13 @@ async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, book: String) -> R
     let (author, state) = api
         .db(move |store| {
             store.read(|db| {
-                let author = query::book(db, &c, &b)?.and_then(|l| l.author().map(str::to_owned));
-                Ok((author, states::reading_states(db, &p, &c)?.remove(&b)))
+                let author = S::LibraryCatalogQuery::book(db, &c, &b)?.and_then(|l| l.author().map(str::to_owned));
+                Ok((author, S::LibraryCatalogStates::reading_states(db, &p, &c)?.remove(&b)))
             })
         })
         .await?;
     Ok(ok(&Shelf {
-        library: own.label(),
+        library: own.label::<S>(),
         id: book,
         title: own.title,
         author,
@@ -153,7 +154,9 @@ async fn read_to_place<S: Services>(
     with_book(api, &reader, &book).await?;
     let (p, b) = (reader.grant.id.clone(), book.clone());
     let edition = api
-        .db(move |store| store.read(|db| Ok(states::summaries(db, &p, std::slice::from_ref(&b))?.remove(&b))))
+        .db(move |store| {
+            store.read(|db| Ok(S::LibraryCatalogStates::summaries(db, &p, std::slice::from_ref(&b))?.remove(&b)))
+        })
         .await?
         .ok_or(Stop::Fail(Error::Failure("reading_place_required")))?
         .edition;

@@ -1,5 +1,6 @@
 pub mod query;
 pub mod search;
+mod service;
 pub mod states;
 pub mod sync;
 pub mod text;

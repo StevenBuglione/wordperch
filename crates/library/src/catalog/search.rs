@@ -1,3 +1,5 @@
+mod service;
+
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -34,11 +36,11 @@ pub fn view_authors_matching(this: &View, db: &Connection, text: &str) -> rusqli
             people.push(pair);
         }
     }
-    crate::catalog::query::view_authors_of(&this, db, Some(&people))
+    crate::catalog::query::view_authors_of(this, db, Some(&people))
 }
 
 pub fn view_names(this: &View, db: &Connection) -> rusqlite::Result<Vec<String>> {
-    let at = crate::catalog::query::view_visible(&this);
+    let at = crate::catalog::query::view_visible(this);
     let sql = format ! ("
             SELECT b.title {JOINED} WHERE {at} UNION SELECT s.name {JOINED} WHERE {at}
             UNION SELECT w.name {JOINED} JOIN catalog_writer w ON w.connection_id=b.connection_id AND w.upstream_series=b.upstream_series

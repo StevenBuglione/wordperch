@@ -3,12 +3,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
+use wordperch_library_api::catalog::sync::Sync as _;
 
 use rusqlite::{OptionalExtension as _, Transaction};
 use wordperch_accounts_api::upstream::{KeyFailure, Linked};
 use wordperch_jobs_api::{Queue as _, Run, Share};
 use wordperch_kavita::{Failure, Kavita};
-use wordperch_library::catalog::sync;
 use wordperch_library_provider_api::SeriesListing;
 use wordperch_store::{Error, now};
 use zeroize::Zeroizing;
@@ -143,7 +143,7 @@ async fn run_job<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) ->
             let (c, p, subject) = (connection.to_owned(), principal.clone(), run.subject.clone());
             let _ = write(api, move |tx| {
                 let open = S::Jobs::open_state(tx, KIND, &subject)?;
-                Ok(sync::stopped(
+                Ok(S::LibraryCatalogSync::stopped(
                     tx,
                     &p,
                     &c,
@@ -156,7 +156,7 @@ async fn run_job<S: Services>(api: &Arc<Api<S>>, connection: &str, run: &Run) ->
         Err(SyncStop::Reason(reason)) => {
             tracing::warn!(reason, "Catalog sync stopped");
             let (c, p, r) = (connection.to_owned(), principal.clone(), reason.clone());
-            write(api, move |tx| Ok(sync::stopped(tx, &p, &c, &r)?))
+            write(api, move |tx| Ok(S::LibraryCatalogSync::stopped(tx, &p, &c, &r)?))
                 .await
                 .map_err(|_| Stop::Unexpected)?;
             Err(Stop::Failed(if reason == KEY_REJECTED {
@@ -323,7 +323,7 @@ async fn sync_now<S: Services>(
 ) -> Result<(), SyncStop> {
     let generation = millis();
     let (c, p) = (connection.to_owned(), principal.to_owned());
-    catalog_write(api, move |tx| Ok(sync::begin(tx, &p, &c, now())?)).await?;
+    catalog_write(api, move |tx| Ok(S::LibraryCatalogSync::begin(tx, &p, &c, now())?)).await?;
     let mut listed: Vec<SeriesListing> = Vec::new();
     let mut page = 1;
     loop {
@@ -337,14 +337,20 @@ async fn sync_now<S: Services>(
     }
     let listed = Arc::new(listed);
     let (c, p, l) = (connection.to_owned(), principal.to_owned(), listed.clone());
-    let stale = catalog_write(api, move |tx| sync::store_listed(tx, &p, &c, &l, generation)).await?;
+    let stale = catalog_write(api, move |tx| {
+        S::LibraryCatalogSync::store_listed(tx, &p, &c, &l, generation)
+    })
+    .await?;
     let (c, p, total, fresh) = (
         connection.to_owned(),
         principal.to_owned(),
         listed.len(),
         listed.len() - stale.len(),
     );
-    catalog_write(api, move |tx| Ok(sync::totals(tx, &p, &c, total, fresh)?)).await?;
+    catalog_write(api, move |tx| {
+        Ok(S::LibraryCatalogSync::totals(tx, &p, &c, total, fresh)?)
+    })
+    .await?;
     progress(api, run, fresh, total).await?;
     read_again(api, kavita, connection, principal, key, &listed, &stale, run).await?;
     let (c, p, l, r) = (
@@ -355,7 +361,7 @@ async fn sync_now<S: Services>(
     );
     catalog_write(api, move |tx| {
         let now = now();
-        sync::finish(tx, &p, &c, generation, restricted, &l, now)?;
+        S::LibraryCatalogSync::finish(tx, &p, &c, generation, restricted, &l, now)?;
         S::Jobs::finish(tx, &r, "done", None, now)?;
         Ok(())
     })
@@ -406,11 +412,14 @@ async fn read_again<S: Services>(
                 continue;
             };
             let (c, p) = (connection.to_owned(), principal.to_owned());
-            catalog_write(api, move |tx| sync::store_books(tx, &p, &c, &series, &found, now())).await?;
+            catalog_write(api, move |tx| {
+                S::LibraryCatalogSync::store_books(tx, &p, &c, &series, &found, now())
+            })
+            .await?;
         }
         done += chunk.len();
         let (c, p) = (connection.to_owned(), principal.to_owned());
-        catalog_write(api, move |tx| Ok(sync::done(tx, &p, &c, done)?)).await?;
+        catalog_write(api, move |tx| Ok(S::LibraryCatalogSync::done(tx, &p, &c, done)?)).await?;
         progress(api, run, done, listed.len()).await?;
     }
     Ok(())

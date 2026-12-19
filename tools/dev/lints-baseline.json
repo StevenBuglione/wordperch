@@ -119,14 +119,18 @@
   },
   "library": {
     "clippy::allow_attributes_without_reason": 1,
-    "clippy::as_conversions": 12,
+    "clippy::as_conversions": 10,
     "clippy::excessive_nesting": 12,
-    "clippy::indexing_slicing": 104,
+    "clippy::indexing_slicing": 100,
     "clippy::redundant_type_annotations": 1,
     "clippy::too_many_arguments": 7,
     "clippy::too_many_lines": 2,
     "clippy::wildcard_enum_match_arm": 4,
     "let_underscore_drop": 1
+  },
+  "library-api": {
+    "clippy::as_conversions": 2,
+    "clippy::indexing_slicing": 4
   },
   "mcp": {
     "clippy::allow_attributes_without_reason": 2,

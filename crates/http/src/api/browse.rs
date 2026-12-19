@@ -3,6 +3,10 @@ mod rank;
 
 pub(super) use live::writers_of as live_writers;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::catalog::states::States as _;
+use wordperch_library_api::catalog::sync::Sync as _;
+use wordperch_library_api::shelves::Shelves as _;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -14,10 +18,10 @@ use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::{Value, json};
 use wordperch_core::utf16;
-use wordperch_library::catalog::query::{self, Book, Key, Query, View};
-use wordperch_library::catalog::states::{self, BookState};
-use wordperch_library::catalog::sync;
-use wordperch_library::shelves::{self, JavaDouble};
+use wordperch_library_api::catalog::query::{Book, Key, Query, View};
+use wordperch_library_api::catalog::states::BookState;
+use wordperch_library_api::shelves;
+use wordperch_library_api::shelves::JavaDouble;
 use wordperch_store::{Error, now};
 
 use super::Api;
@@ -332,13 +336,13 @@ fn int_long(text: &str) -> Option<i64> {
 async fn ready<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<bool, Stop> {
     let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
     Ok(api
-        .db(move |store| store.read(|db| Ok(sync::ready(db, &p, &c)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryCatalogSync::ready(db, &p, &c)?)))
         .await?)
 }
 
 pub(super) async fn view<S: Services>(api: &Arc<Api<S>>, reader: &Reader) -> Result<(Upstream, View, bool), Stop> {
     let upstream = with_upstream(api, reader).await?;
-    let view = upstream.view(&reader.connection);
+    let view = upstream.view::<S>(&reader.connection);
     let is_ready = ready(api, reader).await?;
     Ok((upstream, view, is_ready))
 }
@@ -457,7 +461,7 @@ fn shelf_page<S: Services>(
         return Err(Error::Failure("sign_in_required"));
     }
     let (grant, connection) = (&reader.grant, reader.connection.as_str());
-    let states = states::reading_states(db, &grant.id, connection)?;
+    let states = S::LibraryCatalogStates::reading_states(db, &grant.id, connection)?;
     let (reading, finished) = split(&states);
     let asked = Query {
         text: Some(ask.query.clone()),
@@ -467,7 +471,7 @@ fn shelf_page<S: Services>(
         ..Query::default()
     };
     let base = match &ask.shelf {
-        Some(id) => shelf_query(db, &grant.id, connection, id, asked, &reading, &finished, ask.wpm)?,
+        Some(id) => shelf_query::<S>(db, &grant.id, connection, id, asked, &reading, &finished, ask.wpm)?,
         None => asked,
     };
     let wanted = if ask.shelf.is_some() {
@@ -478,7 +482,7 @@ fn shelf_page<S: Services>(
     let counts = if at.is_some() {
         None
     } else {
-        let n = wordperch_library::catalog::query::view_counts(&view, db, &base, &[&reading, &finished])?;
+        let n = S::LibraryCatalogQuery::view_counts(view, db, &base, &[&reading, &finished])?;
         Some(Counts {
             all: n[0],
             reading: n[1],
@@ -497,7 +501,7 @@ fn shelf_page<S: Services>(
         },
         |a| a.total,
     );
-    let (rows, next) = rows(db, view, &states, base, wanted, at, total, size, &reading, &finished)?;
+    let (rows, next) = rows::<S>(db, view, &states, base, wanted, at, total, size, &reading, &finished)?;
     let mut names: Vec<String> = libraries.iter().map(|(_, n)| n.clone()).collect();
     names.sort_by(|a, b| utf16::compare(a, b));
     let books = rows
@@ -516,7 +520,7 @@ fn shelf_page<S: Services>(
 }
 
 #[expect(clippy::too_many_arguments, reason = "the shelf's state, passed along")]
-fn rows(
+fn rows<S: Services>(
     db: &Connection,
     view: &View,
     states: &HashMap<String, BookState>,
@@ -531,8 +535,8 @@ fn rows(
     let take = usize::try_from(size).unwrap_or(30);
     if wanted == "reading" {
         let page = at.map_or(1, |a| a.page);
-        let mut all = wordperch_library::catalog::query::view_books(
-            &view,
+        let mut all = S::LibraryCatalogQuery::view_books(
+            view,
             db,
             &Query {
                 only: Some(reading.to_vec()),
@@ -563,8 +567,8 @@ fn rows(
         },
         _ => base,
     };
-    let found = wordperch_library::catalog::query::view_books(
-        &view,
+    let found = S::LibraryCatalogQuery::view_books(
+        view,
         db,
         &Query {
             after: at.and_then(|a| a.after.clone()),
@@ -582,7 +586,7 @@ fn rows(
 }
 
 #[expect(clippy::too_many_arguments, reason = "every narrowing the query takes")]
-fn shelf_query(
+fn shelf_query<S: Services>(
     db: &Connection,
     principal: &str,
     connection: &str,
@@ -592,7 +596,7 @@ fn shelf_query(
     finished: &[String],
     wpm: Option<i64>,
 ) -> wordperch_store::Result<Query> {
-    let shelf = shelves::get(db, principal, connection, id)?;
+    let shelf = S::LibraryShelves::get(db, principal, connection, id)?;
     let sort = if query.sort == "shelf" {
         if shelf.sort == "manual" {
             "shelf".to_owned()
@@ -604,14 +608,14 @@ fn shelf_query(
     };
     if !shelf.smart() {
         return Ok(Query {
-            only: Some(shelves::books(db, id)?),
+            only: Some(S::LibraryShelves::books(db, id)?),
             collection: Some(id.to_owned()),
             sort,
             ..query
         });
     }
     let rules = shelf.rules.clone().unwrap_or_default();
-    Ok(rules_query(
+    Ok(rules_query::<S>(
         &rules,
         principal,
         connection,
@@ -622,7 +626,7 @@ fn shelf_query(
     ))
 }
 
-fn rules_query(
+fn rules_query<S: Services>(
     rules: &shelves::Rules,
     principal: &str,
     connection: &str,
@@ -661,7 +665,7 @@ fn rules_query(
     Query {
         only,
         except,
-        rules: Some(query::rule_condition(
+        rules: Some(S::LibraryCatalogQuery::rule_condition(
             rules,
             connection,
             principal,
@@ -733,7 +737,7 @@ pub(super) struct SeriesGroup {
     status: &'static str,
 }
 
-pub(super) fn series_groups(
+pub(super) fn series_groups<S: Services>(
     db: &Connection,
     connection: &str,
     view: &View,
@@ -741,8 +745,8 @@ pub(super) fn series_groups(
     matched: Option<&str>,
 ) -> rusqlite::Result<Vec<SeriesGroup>> {
     let ids: Vec<String> = states.keys().cloned().collect();
-    let of = query::series_of(db, connection, &ids)?;
-    Ok(wordperch_library::catalog::query::view_series(&view, db, matched)?
+    let of = S::LibraryCatalogQuery::series_of(db, connection, &ids)?;
+    Ok(S::LibraryCatalogQuery::view_series(view, db, matched)?
         .into_iter()
         .map(|s| {
             let mine: Vec<(&String, &BookState)> = of
@@ -796,8 +800,8 @@ pub(super) async fn series_list<S: Services>(api: &Arc<Api<S>>, reader: &Reader)
     let series = api
         .db(move |store| {
             store.read(|db| {
-                let states = states::reading_states(db, &p, &c)?;
-                Ok(series_groups(db, &c, &view, &states, None)?)
+                let states = S::LibraryCatalogStates::reading_states(db, &p, &c)?;
+                Ok(series_groups::<S>(db, &c, &view, &states, None)?)
             })
         })
         .await?;
@@ -836,11 +840,11 @@ pub(super) async fn author_list<S: Services>(api: &Arc<Api<S>>, reader: &Reader)
     let authors = api
         .db(move |store| {
             store.read(|db| {
-                let states = states::reading_states(db, &p, &c)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &p, &c)?;
                 let ids: Vec<String> = states.keys().cloned().collect();
                 let mut read: HashMap<String, i64> = HashMap::new();
                 let mut reading: HashSet<String> = HashSet::new();
-                for (book, people) in query::writers_of(db, &ids)? {
+                for (book, people) in S::LibraryCatalogQuery::writers_of(db, &ids)? {
                     let Some(state) = states.get(&book) else { continue };
                     for person in people {
                         match state.status {
@@ -852,7 +856,7 @@ pub(super) async fn author_list<S: Services>(api: &Arc<Api<S>>, reader: &Reader)
                         }
                     }
                 }
-                Ok(wordperch_library::catalog::query::view_authors(&view, db)?
+                Ok(S::LibraryCatalogQuery::view_authors(&view, db)?
                     .into_iter()
                     .map(|a| {
                         let done = read.get(&a.id).copied().unwrap_or(0);
@@ -956,7 +960,7 @@ async fn series_of<S: Services>(
         id.clone(),
     );
     let (mut detail, hide) = api
-        .db(move |store| store.read(|db| series_page(db, &p, &c, &view, &libraries, &i)))
+        .db(move |store| store.read(|db| series_page::<S>(db, &p, &c, &view, &libraries, &i)))
         .await?;
     if !hide {
         let owned: Vec<Option<f64>> = detail.books.iter().map(|b| b.number.map(|n| n.0)).collect();
@@ -966,7 +970,7 @@ async fn series_of<S: Services>(
     Ok(detail)
 }
 
-fn series_page(
+fn series_page<S: Services>(
     db: &Connection,
     principal: &str,
     connection: &str,
@@ -974,13 +978,13 @@ fn series_page(
     libraries: &[(String, String)],
     id: &str,
 ) -> wordperch_store::Result<(SeriesDetail, bool)> {
-    let states = states::reading_states(db, principal, connection)?;
+    let states = S::LibraryCatalogStates::reading_states(db, principal, connection)?;
     let hide = wordperch_reading::account::preferences(db, principal)?
         .values
         .get("library.missingVolumes")
         .is_some_and(|v| v == "hide");
-    let found = wordperch_library::catalog::query::view_books(
-        &view,
+    let found = S::LibraryCatalogQuery::view_books(
+        view,
         db,
         &Query {
             series: Some(id.to_owned()),
@@ -1036,7 +1040,7 @@ async fn series_total<S: Services>(
     let now = now();
     let (i, c) = (id.to_owned(), reader.connection.clone());
     let known = api
-        .db(move |store| store.read(|db| Ok(query::series_total(db, &c, &i, now)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::series_total(db, &c, &i, now)?)))
         .await?;
     let Some(known) = known else { return Ok(None) };
     if known.fresh || known.connection != reader.connection {
@@ -1049,7 +1053,7 @@ async fn series_total<S: Services>(
     .await;
     let Ok(Ok(total)) = read else { return Ok(known.total) };
     let (c, u) = (known.connection.clone(), known.upstream.clone());
-    api.db(move |store| store.write(|tx| Ok(query::keep_series_total(tx, &c, &u, total, now)?)))
+    api.db(move |store| store.write(|tx| Ok(S::LibraryCatalogQuery::keep_series_total(tx, &c, &u, total, now)?)))
         .await?;
     Ok(total)
 }
@@ -1099,14 +1103,14 @@ async fn author_of<S: Services>(
     let detail = api
         .db(move |store| {
             store.read(|db| {
-                let states = states::reading_states(db, &p, &c)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &p, &c)?;
                 let query = Query {
                     author: Some(id.clone()),
                     sort: "title".into(),
                     limit: 1000,
                     ..Query::default()
                 };
-                let mut rows = wordperch_library::catalog::query::view_books(&view, db, &query)?.rows;
+                let mut rows = S::LibraryCatalogQuery::view_books(&view, db, &query)?.rows;
                 let Some(first) = rows.first().cloned() else {
                     return Err(Error::Failure("author_not_found"));
                 };
@@ -1181,7 +1185,7 @@ pub(super) async fn preview<S: Services>(
     let rules: shelves::Rules = call.json(20_000, "invalid_shelf").await?;
     let wpm = param(&call.parts.uri, "wpm").and_then(|w| int(&w));
     let token = token(api, &call.parts, false).await?;
-    if !wordperch_library::shelves::rules_valid(&rules) {
+    if !S::LibraryShelves::rules_valid(&rules) {
         return Err(Stop::Fail(Error::Failure("invalid_shelf")));
     }
     let reader = reader(api, token, false).await?;
@@ -1196,14 +1200,14 @@ pub(super) async fn preview<S: Services>(
                 if !S::AccountsReader::still_current(db, &g, &c, now())? {
                     return Err(Error::Failure("sign_in_required"));
                 }
-                let states = states::reading_states(db, &g.id, &c)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &g.id, &c)?;
                 let (reading, finished) = split(&states);
                 let base = Query {
                     limit: 6,
                     ..Query::default()
                 };
-                let query = rules_query(&rules, &g.id, &c, base, &reading, &finished, wpm);
-                Ok(wordperch_library::catalog::query::view_books(
+                let query = rules_query::<S>(&rules, &g.id, &c, base, &reading, &finished, wpm);
+                Ok(S::LibraryCatalogQuery::view_books(
                     &view,
                     db,
                     &Query { counted: true, ..query },
@@ -1218,7 +1222,7 @@ pub(super) async fn preview<S: Services>(
 pub(super) async fn next_in_series<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) -> Option<String> {
     let (b, c) = (book.to_owned(), reader.connection.clone());
     let listed = api
-        .db(move |store| store.read(|db| Ok(query::book(db, &c, &b)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::book(db, &c, &b)?)))
         .await
         .ok()??;
     if listed.series_books <= 1 {
@@ -1232,7 +1236,7 @@ pub(super) async fn next_in_series<S: Services>(api: &Arc<Api<S>>, reader: &Read
     let rows = api
         .db(move |store| {
             store.read(|db| {
-                let found = wordperch_library::catalog::query::view_books(
+                let found = S::LibraryCatalogQuery::view_books(
                     &view,
                     db,
                     &Query {

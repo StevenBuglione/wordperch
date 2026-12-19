@@ -1,12 +1,11 @@
+mod service;
+
 use std::path::Path;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
+pub use wordperch_library_api::offline::{Candidate, DOWN, REFUSALS};
 
 pub const GRACE_SECONDS: i64 = 30 * 24 * 3600;
-
-pub const DOWN: [&str; 2] = ["upstream_unavailable", "upstream_dns_error"];
-
-pub const REFUSALS: [&str; 2] = ["book_not_found", "download_denied"];
 
 pub fn confirm(db: &Connection, principal: &str, work: &str, title: &str, now: i64) -> rusqlite::Result<()> {
     db.execute(
@@ -125,13 +124,6 @@ pub fn used(db: &Connection) -> rusqlite::Result<i64> {
         [],
         |r| r.get(0),
     )
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Candidate {
-    pub sha256: String,
-    pub bytes: i64,
-    pub last_read_at: i64,
 }
 
 pub fn candidates<S: std::hash::BuildHasher>(

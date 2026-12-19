@@ -1,0 +1,29 @@
+use super::{Connection, Date, Edition, OwnerDate, Result};
+use wordperch_store::Sqlite;
+
+impl wordperch_library_api::home::editions::Editions<Sqlite> for crate::Library {
+    #[inline]
+    fn today(now: i64) -> Date {
+        super::today(now)
+    }
+
+    #[inline]
+    fn add_date(db: &Connection, today: Date, input: (&str, Date, Date, &[String]), now: i64) -> Result<OwnerDate> {
+        super::add_date(db, today, input, now)
+    }
+
+    #[inline]
+    fn remove_date(db: &Connection, today: Date, id: &str) -> Result<()> {
+        super::remove_date(db, today, id)
+    }
+
+    #[inline]
+    fn for_day(db: &Connection, connection: &str, day: Date, now: i64) -> Result<Edition> {
+        super::for_day(db, connection, day, now)
+    }
+
+    #[inline]
+    fn run(db: &Connection, connection: &str, today: Date, now: i64) -> Result<()> {
+        super::run(db, connection, today, now)
+    }
+}

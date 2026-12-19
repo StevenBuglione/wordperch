@@ -45,7 +45,6 @@ wordperch-intelligence = { path = "../intelligence" }
 wordperch-core = { path = "../core" }
 wordperch-jobs-api = { path = "../jobs-api" }
 wordperch-kavita = { path = "../kavita" }
-wordperch-library = { path = "../library" }
 wordperch-library-provider-api = { path = "../library-provider-api" }
 wordperch-mcp = { path = "../mcp" }
 wordperch-notify = { path = "../notify" }
@@ -57,8 +56,10 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 zeroize = "1.9"
 wordperch-study-api = { path = "../study-api" }
 wordperch-accounts-api = { path = "../accounts-api" }
+wordperch-library-api = { path = "../library-api" }
 
 [dev-dependencies]
+wordperch-library = { path = "../library" }
 tempfile = "3"
 wordperch-jobs = { path = "../jobs" }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

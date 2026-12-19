@@ -3,7 +3,8 @@ use crate::Services;
 use axum::http::request::Parts;
 use axum::response::Response;
 use std::sync::Arc;
-use wordperch_library::shelves;
+use wordperch_library_api::shelves;
+use wordperch_library_api::shelves::Shelves as _;
 
 use super::{Call, Stop, act, early, id_in, no_content, ok, token, trusted, untrusted};
 
@@ -18,7 +19,7 @@ pub(super) async fn create_shelf<S: Services>(api: &Arc<Api<S>>, call: &mut Call
     let input: shelves::Input = call.json(20_000, "invalid_shelf").await?;
     let token = token(api, &call.parts, false).await?;
     let shelf = act(api, token, false, true, move |db, g, now| {
-        shelves::create(db, &g.id, &input, now)
+        S::LibraryShelves::create(db, &g.id, &input, now)
     })
     .await?;
     Ok(ok(&shelf))
@@ -31,7 +32,7 @@ pub(super) async fn order_shelves<S: Services>(api: &Arc<Api<S>>, call: &mut Cal
     let order: shelves::Order = call.json(20_000, "invalid_shelf_order").await?;
     let token = token(api, &call.parts, false).await?;
     act(api, token, false, true, move |db, g, _| {
-        shelves::order(db, &g.id, &order)
+        S::LibraryShelves::order(db, &g.id, &order)
     })
     .await?;
     Ok(no_content())
@@ -49,7 +50,7 @@ pub(super) async fn update_shelf<S: Services>(
     let input: shelves::Input = call.json(20_000, "invalid_shelf").await?;
     let token = token(api, &call.parts, false).await?;
     let shelf = act(api, token, false, true, move |db, g, now| {
-        shelves::update(db, &g.id, &id, &input, now)
+        S::LibraryShelves::update(db, &g.id, &id, &input, now)
     })
     .await?;
     Ok(ok(&shelf))
@@ -61,7 +62,10 @@ pub(super) async fn remove_shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, 
     }
     shelf_id(&id)?;
     let token = token(api, parts, false).await?;
-    act(api, token, false, true, move |db, g, _| shelves::remove(db, &g.id, &id)).await?;
+    act(api, token, false, true, move |db, g, _| {
+        S::LibraryShelves::remove(db, &g.id, &id)
+    })
+    .await?;
     Ok(no_content())
 }
 
@@ -77,7 +81,7 @@ pub(super) async fn change_shelf_books<S: Services>(
     let change: shelves::BooksChange = call.json(200_000, "invalid_shelf").await?;
     let token = token(api, &call.parts, false).await?;
     let shelf = act(api, token, false, true, move |db, g, now| {
-        shelves::change_books(db, &g.id, &id, &change, now)
+        S::LibraryShelves::change_books(db, &g.id, &id, &change, now)
     })
     .await?;
     Ok(ok(&shelf))
@@ -95,7 +99,7 @@ pub(super) async fn order_shelf_books<S: Services>(
     let order: shelves::Order = call.json(1_100_000, "invalid_shelf_order").await?;
     let token = token(api, &call.parts, false).await?;
     act(api, token, false, true, move |db, g, now| {
-        shelves::order_books(db, &g.id, &id, &order, now)
+        S::LibraryShelves::order_books(db, &g.id, &id, &order, now)
     })
     .await?;
     Ok(no_content())

@@ -1,16 +1,10 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, params};
+pub use wordperch_library_api::copies::Copy;
 use wordperch_store::Result;
 
 const COLUMNS: &str = "id, work_id, upstream_series, upstream_chapter, connection_id";
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Copy {
-    pub id: String,
-    pub work: String,
-    pub series: String,
-    pub chapter: String,
-    pub connection: String,
-}
 
 fn one(db: &Connection, sql: &str, args: &[&str]) -> rusqlite::Result<Option<Copy>> {
     db.query_row(sql, rusqlite::params_from_iter(args), |r| {

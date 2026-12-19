@@ -1,9 +1,10 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, params};
+pub use wordperch_library_api::events::{BOOK_FINISHED, CHAPTER_COMPLETED};
 use wordperch_store::{Error, Result};
 
 pub const BOOK_ADDED: &str = "book.added";
-pub const CHAPTER_COMPLETED: &str = "chapter.completed";
-pub const BOOK_FINISHED: &str = "book.finished";
 pub const HIGHLIGHT_CREATED: &str = "highlight.created";
 pub const NOTE_CREATED: &str = "note.created";
 const TEXT_EVENTS: [&str; 2] = [HIGHLIGHT_CREATED, NOTE_CREATED];

@@ -1,5 +1,11 @@
+mod notes;
+
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use wordperch_library_api::{
+    catalog::query::QueryCalls as _, catalog::states::States as _, catalog::text::Text as _, loans::Loans as _,
+    notes::Notes as _,
+};
 use wordperch_study_api::enrichments::Enrichments as _;
 
 use rusqlite::Connection;
@@ -7,12 +13,10 @@ use serde::Serialize;
 use serde_json::Value;
 use wordperch_core::reading::kavita::{kavita_place, kavita_time};
 use wordperch_core::utf16;
-use wordperch_library::catalog::query::{Book, Query};
-use wordperch_library::catalog::states::{self, Summary};
-use wordperch_library::catalog::text;
-use wordperch_library::loans;
-use wordperch_library::notes::{self, Note};
-use wordperch_library::shelves::JavaDouble;
+use wordperch_library_api::catalog::query::{Book, Query};
+use wordperch_library_api::catalog::states;
+use wordperch_library_api::catalog::states::Summary;
+use wordperch_library_api::shelves::JavaDouble;
 use wordperch_reading::{evidence, position};
 use wordperch_store::{Error, now};
 
@@ -24,6 +28,7 @@ use super::super::browse::{ShelfBook, provider_json, shelf_book};
 use super::super::catalog::{Reader, with_upstream};
 use super::super::prepare;
 use crate::Services;
+use notes::{note_card, study_notes};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -146,7 +151,7 @@ pub(super) struct Facts {
 pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &str) -> Result<Option<Facts>, Stop> {
     let (c, b) = (reader.connection.clone(), id.to_owned());
     let listed = api
-        .db(move |store| store.read(|db| Ok(wordperch_library::catalog::query::book(db, &c, &b)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::book(db, &c, &b)?)))
         .await?;
     let Some(book) = listed else {
         return Ok(None);
@@ -159,7 +164,7 @@ pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &
         }));
     }
     let upstream = with_upstream(api, reader).await?;
-    let view = upstream.view(&reader.connection);
+    let view = upstream.view::<S>(&reader.connection);
     let (p, c, libraries, series) = (
         reader.grant.id.clone(),
         reader.connection.clone(),
@@ -169,14 +174,14 @@ pub(super) async fn facts<S: Services>(api: &Arc<Api<S>>, reader: &Reader, id: &
     let (rows, shelf) = api
         .db(move |store| {
             store.read(|db| {
-                let states = states::reading_states(db, &p, &c)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &p, &c)?;
                 let query = Query {
                     series: Some(series),
                     sort: "series".into(),
                     limit: 500,
                     ..Query::default()
                 };
-                let rows = wordperch_library::catalog::query::view_books(&view, db, &query)?.rows;
+                let rows = S::LibraryCatalogQuery::view_books(&view, db, &query)?.rows;
                 let shelf = rows
                     .iter()
                     .map(|r| shelf_book(r, &libraries, states.get(&r.id)))
@@ -201,17 +206,17 @@ fn about_of_book(book: &Book) -> About {
     }
 }
 
-fn about_of_series(meta: &wordperch_library_provider_api::SeriesMetadata) -> Option<About> {
+fn about_of_series<S: Services>(meta: &wordperch_library_provider_api::SeriesMetadata) -> Option<About> {
     let summary = meta
         .summary
         .as_deref()
-        .map(|s| utf16::take(&text::plain_text(s), 1200).into_owned())
+        .map(|s| utf16::take(&S::LibraryCatalogText::plain_text(s), 1200).into_owned())
         .filter(|s| !utf16::is_blank(s));
     let mut seen = HashSet::new();
     let genres: Vec<String> = meta
         .genres
         .iter()
-        .filter_map(|g| text::genre_name(g))
+        .filter_map(|g| S::LibraryCatalogText::genre_name(g))
         .filter(|g| seen.insert(g.to_lowercase()))
         .take(4)
         .collect();
@@ -261,11 +266,11 @@ async fn opened<S: Services>(
     };
     let own = closed(api, reader, loan.as_ref(), Ok(own)).await?;
     Ok(Opened {
-        label: own.label(),
+        label: own.label::<S>(),
         can_read: own.upstream.can_download,
         about: facts
             .map(|f| about_of_book(&f.book))
-            .or_else(|| meta.as_ref().and_then(about_of_series)),
+            .or_else(|| meta.as_ref().and_then(about_of_series::<S>)),
         title: own.title,
     })
 }
@@ -280,7 +285,9 @@ pub(in crate::api) async fn book_detail<S: Services>(
     let opened = opened(api, reader, id, facts.as_ref()).await?;
     let (p, b) = (reader.grant.id.clone(), id.to_owned());
     let prepared = api
-        .db(move |store| store.read(|db| Ok(states::summaries(db, &p, std::slice::from_ref(&b))?.contains_key(&b))))
+        .db(move |store| {
+            store.read(|db| Ok(S::LibraryCatalogStates::summaries(db, &p, std::slice::from_ref(&b))?.contains_key(&b)))
+        })
         .await?;
     if !prepared && opened.can_read {
         let _ = prepare::prepare(api, reader, id, true).await;
@@ -319,15 +326,15 @@ fn page<S: Services>(
     cover: String,
 ) -> wordperch_store::Result<BookDetail> {
     let p = reader.grant.id.as_str();
-    let summary = states::summaries(tx, p, &[id.to_owned()])?.remove(id);
+    let summary = S::LibraryCatalogStates::summaries(tx, p, &[id.to_owned()])?.remove(id);
     let mut book = cinema_book(id, &opened.title, &opened.label, summary.as_ref(), cover);
     if let Some(writer) = opened.about.as_ref().and_then(|a| a.writers.first()) {
         book.author = Some(writer.clone());
     }
-    kavita_progress(tx, reader, id, summary.as_ref(), &mut book)?;
-    if let Some(loan) = loans::open(tx, p, id, now())? {
+    kavita_progress::<S>(tx, reader, id, summary.as_ref(), &mut book)?;
+    if let Some(loan) = S::LibraryLoans::open(tx, p, id, now())? {
         book.loan = Some(Borrowed {
-            lender: loans::reader_name(tx, &loan.lender)?,
+            lender: S::LibraryLoans::reader_name(tx, &loan.lender)?,
             id: loan.id,
             due_at: loan.due_at,
             can_renew: !loan.renewed,
@@ -338,7 +345,7 @@ fn page<S: Services>(
     Ok(detail)
 }
 
-fn kavita_progress(
+fn kavita_progress<S: Services>(
     tx: &Connection,
     reader: &Reader,
     id: &str,
@@ -362,7 +369,7 @@ fn kavita_progress(
     };
     let hrefs = position::section_hrefs(tx, &summary.edition)?;
     if let Some(place) = kavita_place(&hrefs, Some(&progress)) {
-        let at = states::position(tx, &summary.edition, Some(&place.href), 0)?;
+        let at = S::LibraryCatalogStates::position(tx, &summary.edition, Some(&place.href), 0)?;
         book.section_href = Some(place.href);
         book.chapter = at.chapter;
         book.chapters = Some(at.chapters);
@@ -424,7 +431,7 @@ fn load_book_detail<S: Services>(
     book: CinemaBook,
     can_read: bool,
 ) -> wordperch_store::Result<BookDetail> {
-    let own = notes::for_book(db, principal, &book.id)?;
+    let own = S::LibraryNotes::for_book(db, principal, &book.id)?;
     let Some(edition) = book.edition_id.clone() else {
         let notes = own.iter().map(|n| note_card(n, &book.title)).collect();
         return Ok(BookDetail {
@@ -437,7 +444,7 @@ fn load_book_detail<S: Services>(
             series: None,
         });
     };
-    let sections = sections(db, principal, &book.id, &edition)?;
+    let sections = sections::<S>(db, principal, &book.id, &edition)?;
     let enrichments = S::StudyEnrichments::read(db, principal, &edition, false)?
         .fields
         .into_iter()
@@ -463,7 +470,12 @@ fn load_book_detail<S: Services>(
     })
 }
 
-fn sections(db: &Connection, principal: &str, book: &str, edition: &str) -> wordperch_store::Result<Vec<SectionInfo>> {
+fn sections<S: Services>(
+    db: &Connection,
+    principal: &str,
+    book: &str,
+    edition: &str,
+) -> wordperch_store::Result<Vec<SectionInfo>> {
     let mut counts: HashMap<String, i32> = HashMap::new();
     for (sql, owner) in [
         (
@@ -491,7 +503,10 @@ fn sections(db: &Connection, principal: &str, book: &str, edition: &str) -> word
         .collect();
     let mut chapter = 0;
     let mut out = Vec::new();
-    for (index, section) in states::section_words(db, edition)?.into_iter().enumerate() {
+    for (index, section) in S::LibraryCatalogStates::section_words(db, edition)?
+        .into_iter()
+        .enumerate()
+    {
         #[expect(clippy::cast_possible_truncation, reason = "a count's low 32 bits, wrapping")]
         let (length, words) = (section.length as i32, section.words as i32);
         let number = (i64::from(length) >= states::CHAPTER_MIN_CHARS).then(|| {
@@ -502,7 +517,7 @@ fn sections(db: &Connection, principal: &str, book: &str, edition: &str) -> word
             index: i32::try_from(index).unwrap_or(i32::MAX),
             length,
             chapter: number,
-            minutes: states::minutes_for(section.length),
+            minutes: S::LibraryCatalogStates::minutes_for(section.length),
             notes: counts.get(&section.href).copied().unwrap_or(0),
             words,
             completed: done.contains(&section.href),
@@ -510,80 +525,6 @@ fn sections(db: &Connection, principal: &str, book: &str, edition: &str) -> word
         });
     }
     Ok(out)
-}
-
-fn study_notes(
-    db: &Connection,
-    principal: &str,
-    edition: &str,
-    title: &str,
-) -> wordperch_store::Result<Vec<CinemaNote>> {
-    let rows = db
-        .prepare(
-            "SELECT id, href, content, created_at FROM saved_study_note WHERE principal_id = ? AND edition_id = ?
-            ORDER BY created_at DESC LIMIT 24",
-        )?
-        .query_map([principal, edition], |r| {
-            Ok((
-                r.get::<_, String>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, String>(2)?,
-                r.get::<_, i64>(3)?,
-            ))
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    Ok(rows
-        .into_iter()
-        .map(|(id, href, content, created_at)| {
-            let raw = utf16::trim(&content);
-            let first = utf16::lines(raw).first().map_or("", |line| {
-                let line = utf16::trim(line);
-                utf16::trim(line.strip_prefix('#').unwrap_or(line))
-            });
-            let heading = if first.is_empty() { "Study note" } else { first };
-            CinemaNote {
-                id,
-                title: utf16::take(heading, 80).into_owned(),
-                book_title: title.to_owned(),
-                chapter: href,
-                body: utf16::take(raw, 480).into_owned(),
-                created_at,
-                kind: "study",
-                quote: None,
-                book_id: None,
-                href: None,
-                revision: None,
-                review: None,
-                placement: None,
-            }
-        })
-        .collect())
-}
-
-fn note_card(note: &Note, title: &str) -> CinemaNote {
-    let chapter = note.chapter.map(|c| format!("Chapter {c}"));
-    CinemaNote {
-        id: note.id.clone(),
-        title: chapter.clone().unwrap_or_else(|| "Highlight".into()),
-        book_title: title.to_owned(),
-        chapter: chapter.unwrap_or_else(|| note.href.clone()),
-        body: note.body.clone(),
-        created_at: note.updated_at,
-        kind: if utf16::is_blank(&note.body) {
-            "highlight"
-        } else {
-            "note"
-        },
-        quote: Some(note.quote.clone()),
-        book_id: Some(note.book_id.clone()),
-        href: note
-            .placement
-            .is_none()
-            .then(|| format!("{}#{}", note.href, note.start)),
-        revision: Some(note.revision),
-        review: None,
-        placement: note.placement.clone(),
-    }
 }
 
 #[cfg(test)]

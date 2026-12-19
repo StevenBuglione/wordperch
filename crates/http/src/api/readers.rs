@@ -6,6 +6,7 @@ use wordperch_accounts_api::owner_readers::OwnerReaders as _;
 use wordperch_accounts_api::permissions::Permissions as _;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
+use wordperch_library_api::catalog::query::QueryCalls as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -19,8 +20,7 @@ use wordperch_accounts_api::upstream::Linked;
 use wordperch_contract::types::PluginStatus;
 use wordperch_core::json::Literal as LibraryId;
 use wordperch_core::utf16;
-use wordperch_library::catalog::query;
-use wordperch_library::showcase::Showcase;
+use wordperch_library_api::showcase::Covers as _;
 use wordperch_store::{Error, now};
 
 use super::Api;
@@ -115,7 +115,7 @@ async fn overview<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respo
     };
     let (assets, state) = (api.config.assets.clone(), api.config.state.clone());
     let (covers, health) = tokio::task::spawn_blocking(move || {
-        let covers = connection.map_or(0, |c| Showcase::new(&assets, &c).slots().len());
+        let covers = connection.map_or(0, |c| S::LibraryShowcase::new(&assets, &c).slots().len());
         (covers, health(&state))
     })
     .await
@@ -439,7 +439,7 @@ async fn kavita_libraries<S: Services>(api: &Arc<Api<S>>, id: &str) -> Result<Op
     let mut libraries: Vec<(String, Library)> = sections
         .into_iter()
         .map(|s| {
-            let id = permissions::provider_id(&query::qualify(&s.id));
+            let id = permissions::provider_id(&S::LibraryCatalogQuery::qualify(&s.id));
             (s.name.to_lowercase(), Library { id, name: s.name })
         })
         .collect();

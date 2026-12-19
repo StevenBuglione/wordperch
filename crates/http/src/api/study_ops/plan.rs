@@ -4,6 +4,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_library_api::notes::Notes as _;
 
 use rusqlite::Connection;
 use wordperch_intelligence::assistant::models::{self, Choice};
@@ -18,7 +19,6 @@ use wordperch_intelligence::study::cache::Cache;
 use wordperch_intelligence::study::operations::{self as operations, Operations, STALE, Ticket};
 use wordperch_intelligence::study::{compose, model, store as kept};
 use wordperch_intelligence::tasks::wire::{Mode, Wire};
-use wordperch_library::notes;
 use wordperch_store::{Error, Result, now};
 
 use super::{Api, Stop, stale};
@@ -184,7 +184,7 @@ pub(super) fn require_current<S: Services>(db: &Connection, reader: &Reader, now
 
 fn current<S: Services>(db: &Connection, reader: &Reader, book: &str, edition: &str) -> Result<()> {
     require_current::<S>(db, reader, now())?;
-    if notes::edition_for(db, &reader.grant.id, book)?.as_deref() == Some(edition) {
+    if S::LibraryNotes::edition_for(db, &reader.grant.id, book)?.as_deref() == Some(edition) {
         Ok(())
     } else {
         Err(Error::Failure("sign_in_required"))
@@ -240,7 +240,7 @@ pub(super) async fn plan<S: Services>(
     };
     let (p, b) = (reader.grant.id.clone(), book.to_owned());
     let existing = api
-        .db(move |store| store.read(|db| Ok(notes::edition_for(db, &p, &b)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryNotes::edition_for(db, &p, &b)?)))
         .await?;
     if existing.is_none() && input.resume_only {
         return Err(stale());
@@ -914,7 +914,7 @@ fn rechecked<S: Services>(
     let stale = || Error::Failure(STALE);
     let (id, book) = (&reader.grant.id, &ticket.book);
     require_current::<S>(db, reader, now())?;
-    if notes::edition_for(db, id, book)?.as_deref() != Some(ticket.edition.as_str()) {
+    if S::LibraryNotes::edition_for(db, id, book)?.as_deref() != Some(ticket.edition.as_str()) {
         return Err(stale());
     }
     let reading = read_scope(db, id, &ticket.edition, book)?;

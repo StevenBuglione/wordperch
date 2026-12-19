@@ -1,6 +1,6 @@
 use std::sync::atomic::Ordering;
+use wordperch_library_api::source::SourceCalls as _;
 
-use wordperch_library::source;
 use wordperch_store::Error;
 
 use super::Api;
@@ -26,10 +26,11 @@ impl<S: Services> Api<S> {
     async fn opens_library(&self) -> bool {
         let Ok(store) = self.store() else { return false };
         let read = store.clone();
-        let existing = tokio::task::spawn_blocking(move || read.read(|db| Ok::<_, Error>(source::active(db)?)))
-            .await
-            .ok()
-            .and_then(Result::ok);
+        let existing =
+            tokio::task::spawn_blocking(move || read.read(|db| Ok::<_, Error>(S::LibrarySource::active(db)?)))
+                .await
+                .ok()
+                .and_then(Result::ok);
         let Some(existing) = existing else { return false };
         let Some(origin) = existing
             .as_ref()
@@ -38,7 +39,7 @@ impl<S: Services> Api<S> {
         else {
             return false;
         };
-        let Some(base) = source::origin(origin, self.config.identity.allow_http) else {
+        let Some(base) = S::LibrarySource::origin(origin, self.config.identity.allow_http) else {
             return false;
         };
         if self.aead().is_none() || self.kavita(&base).is_none() {
@@ -47,7 +48,7 @@ impl<S: Services> Api<S> {
         if existing.is_some() {
             return true;
         }
-        tokio::task::spawn_blocking(move || store.write(|tx| source::active_or_install(tx, &base)))
+        tokio::task::spawn_blocking(move || store.write(|tx| S::LibrarySource::active_or_install(tx, &base)))
             .await
             .is_ok_and(|written| written.is_ok())
     }

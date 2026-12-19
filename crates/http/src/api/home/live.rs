@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
+use wordperch_library_api::home::books::Books as _;
 
-use wordperch_library::home::books::{self, Series};
+use wordperch_library_api::home::books::Series;
 use wordperch_library_provider_api::SeriesRef;
 
 use super::super::Api;
@@ -52,7 +53,7 @@ async fn newest<S: Services>(
 ) -> Result<Vec<Series>, Stop> {
     let (p, c) = (reader.grant.id.clone(), reader.connection.clone());
     let reading = api
-        .db(move |store| store.read(|db| Ok(books::in_progress(db, &p, &c)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryHomeBooks::in_progress(db, &p, &c)?)))
         .await?;
     let page = match upstream.kavita.newest_series(&upstream.key, 1, 48, None).await {
         Ok(page) => page,

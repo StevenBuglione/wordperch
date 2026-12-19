@@ -1,5 +1,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
+use wordperch_library_api::members::Members as _;
+use wordperch_library_api::source::SourceCalls as _;
+use wordperch_library_api::works::Works as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
@@ -7,7 +10,6 @@ use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse as _, Response};
 use serde::{Deserialize, Serialize};
 use wordperch_core::utf16;
-use wordperch_library::{members, source, works};
 use wordperch_store::Error;
 
 use super::Api;
@@ -86,11 +88,11 @@ async fn source_owner<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<(
 async fn matches<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Response, Stop> {
     owner(api, parts).await?;
     let names = api
-        .db(|store| store.read(|db| Ok(members::names(db)?)))
+        .db(|store| store.read(|db| Ok(S::LibraryMembers::names(db)?)))
         .await
         .map_err(|e| Stop::Reply(failure(&e)))?;
     let found = api
-        .db(move |store| store.read(|db| Ok(works::matches(db, &names)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryWorks::matches(db, &names)?)))
         .await?;
     Ok(ok(&found))
 }
@@ -104,7 +106,7 @@ async fn split<S: Services>(api: &Arc<Api<S>>, parts: &Parts, work: String, copy
     source_owner(api, parts).await?;
     let now = wordperch_store::now();
     let split = api
-        .db(move |store| store.write(|tx| works::split(tx, &work, &copy, now)))
+        .db(move |store| store.write(|tx| S::LibraryWorks::split(tx, &work, &copy, now)))
         .await?;
     api.home.catalog_changed();
     Ok(ok(&WorkSplit { work: split }))
@@ -125,14 +127,14 @@ async fn decide<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
         return Err(Stop::Fail(Error::Failure("invalid_decision")));
     }
     let now = wordperch_store::now();
-    api.db(move |store| store.write(|tx| works::decide_different(tx, &pair.a, &pair.b, now)))
+    api.db(move |store| store.write(|tx| S::LibraryWorks::decide_different(tx, &pair.a, &pair.b, now)))
         .await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
 async fn reverse<S: Services>(api: &Arc<Api<S>>, parts: &Parts, a: String, b: String) -> Result<Response, Stop> {
     source_owner(api, parts).await?;
-    api.db(move |store| store.write(|tx| works::reverse(tx, &a, &b)))
+    api.db(move |store| store.write(|tx| S::LibraryWorks::reverse(tx, &a, &b)))
         .await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
@@ -141,7 +143,7 @@ async fn libraries<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Resp
     owner(api, parts).await?;
     let served = api.serves_library().await;
     let list = api
-        .db(move |store| store.read(|db| Ok(members::libraries(db, served)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryMembers::libraries(db, served)?)))
         .await?;
     Ok(ok(&list))
 }
@@ -183,21 +185,21 @@ struct LibraryChange {
 async fn order_libraries<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     let order: LibraryOrder = call.json(65_536, "invalid_library").await?;
-    change_members(api, move |tx, now| members::order(tx, &order.ids, now)).await
+    change_members(api, move |tx, now| S::LibraryMembers::order(tx, &order.ids, now)).await
 }
 
 async fn change_library<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String) -> Result<Response, Stop> {
     source_owner(api, &call.parts).await?;
     let change: LibraryChange = call.json(2_048, "invalid_library").await?;
     change_members(api, move |tx, now| {
-        members::change(tx, &id, change.enabled, change.reader_accounts, now)
+        S::LibraryMembers::change(tx, &id, change.enabled, change.reader_accounts, now)
     })
     .await
 }
 
 async fn remove_library<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Result<Response, Stop> {
     source_owner(api, parts).await?;
-    change_members(api, move |tx, now| members::remove(tx, &id, now)).await
+    change_members(api, move |tx, now| S::LibraryMembers::remove(tx, &id, now)).await
 }
 
 async fn change_members<S: Services>(
@@ -218,15 +220,19 @@ async fn change_members<S: Services>(
     })
     .await?;
     api.home.libraries_changed();
-    if !served && let Some(first) = api.db(|store| store.read(|db| Ok(source::active(db)?))).await? {
+    if !served
+        && let Some(first) = api
+            .db(|store| store.read(|db| Ok(S::LibrarySource::active(db)?)))
+            .await?
+    {
         let refused = |code| Stop::Fail(Error::Failure(code));
-        let base = source::origin(&first.origin, api.config.identity.allow_http)
+        let base = S::LibrarySource::origin(&first.origin, api.config.identity.allow_http)
             .ok_or_else(|| refused("invalid_kavita_origin"))?;
         api.kavita(&base).ok_or_else(|| refused("invalid_kavita_ca"))?;
     }
     let served = api.serves_library().await;
     let list = api
-        .db(move |store| store.read(|db| Ok(members::libraries(db, served)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryMembers::libraries(db, served)?)))
         .await?;
     Ok(ok(&list))
 }

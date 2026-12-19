@@ -1,3 +1,5 @@
+mod service;
+
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -9,30 +11,11 @@ use super::books::{self, Labelled};
 use super::calendar::{self, Active, OwnerDate};
 use super::date::Date;
 use super::shelves::{self, MAX_BOOKS, MIN_BOOKS};
+pub use wordperch_library_api::home::editions::{Edition, Row};
 
 const POOL: usize = 40;
 const ROTATION_DAYS: i64 = 14;
 const TITLE_MAX: usize = 40;
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Row {
-    pub theme: String,
-    pub title: String,
-    pub why: String,
-    pub accent: String,
-    pub books: Vec<String>,
-    #[serde(default)]
-    pub lead: bool,
-    #[serde(default)]
-    pub pinned: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Edition {
-    pub day: String,
-    pub source: String,
-    pub rows: Vec<Row>,
-}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]

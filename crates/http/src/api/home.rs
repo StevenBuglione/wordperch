@@ -8,13 +8,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_library_api::home::editions::Editions as _;
 
 use axum::extract::Request;
 use axum::http::Method;
 use axum::response::Response;
-use wordperch_library::home::books::Book;
-use wordperch_library::home::date::Date;
-use wordperch_library::home::{editions, shelves};
+use wordperch_library_api::home::books::Book;
+use wordperch_library_api::home::date::Date;
+use wordperch_library_api::home::shelves;
 use wordperch_library_provider_api::AgeLimit;
 
 use super::Api;
@@ -142,7 +143,7 @@ async fn run<S: Services>(api: &Arc<Api<S>>) -> wordperch_store::Result<()> {
                 return Ok(());
             };
             let now = wordperch_store::now();
-            editions::run(tx, &connection, editions::today(now), now)
+            S::LibraryHomeEditions::run(tx, &connection, S::LibraryHomeEditions::today(now), now)
         })
     })
     .await

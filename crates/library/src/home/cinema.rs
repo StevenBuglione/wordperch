@@ -1,10 +1,11 @@
+mod service;
+
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
-use serde::Serialize;
 use wordperch_core::utf16;
 
-use crate::notebook::Entry;
+pub use wordperch_library_api::home::cinema::{Book, CatchUp, Home, Loan, Passage, Position, Shelf, Summary};
 
 const READING_CHARS_PER_MINUTE: i64 = 1500;
 const CHAPTER_MIN_CHARS: i64 = 1000;
@@ -34,17 +35,6 @@ fn section_words(db: &Connection, edition: &str) -> rusqlite::Result<Vec<(String
         ))
     })?
     .collect()
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Position {
-    pub percent: i32,
-    pub chapter: Option<i32>,
-    pub chapters: i32,
-    pub minutes_left: i32,
-    pub minutes: i32,
-    pub words_left: i32,
-    pub words: i32,
 }
 
 pub fn position(db: &Connection, edition: &str, href: Option<&str>, offset: i32) -> rusqlite::Result<Position> {
@@ -94,19 +84,6 @@ pub fn position(db: &Connection, edition: &str, href: Option<&str>, offset: i32)
         words_left: to_int(words - words_read).max(0),
         words: to_int(words),
     })
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Summary {
-    pub edition: String,
-    pub author: Option<String>,
-    pub href: Option<String>,
-    pub percent: i32,
-    pub checkpoint: bool,
-    pub position: Position,
-    pub recency: i64,
-    pub offset: i32,
-    pub saved_at: i64,
 }
 
 fn first_creator(fields: Option<&str>) -> Option<String> {
@@ -172,118 +149,6 @@ pub fn summaries(db: &Connection, principal: &str, books: &[String]) -> rusqlite
         );
     }
     Ok(out)
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Loan {
-    pub id: String,
-    pub lender: String,
-    pub due_at: i64,
-    pub can_renew: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Book {
-    pub id: String,
-    pub title: String,
-    pub library: String,
-    pub author: Option<String>,
-    pub edition_id: Option<String>,
-    pub section_href: Option<String>,
-    pub progress_percent: i32,
-    pub cover_path: String,
-    pub chapter: Option<i32>,
-    pub chapters: Option<i32>,
-    pub minutes_left: Option<i32>,
-    pub minutes: Option<i32>,
-    pub words_left: Option<i32>,
-    pub words: Option<i32>,
-    pub loan: Option<Loan>,
-    pub note: Option<String>,
-}
-
-impl Book {
-    pub fn cinema(id: &str, title: &str, library: &str, summary: Option<&Summary>, cover_path: String) -> Self {
-        let p = summary.map(|s| s.position);
-        Self {
-            id: id.to_owned(),
-            title: title.to_owned(),
-            library: library.to_owned(),
-            author: summary.and_then(|s| s.author.clone()),
-            edition_id: summary.map(|s| s.edition.clone()),
-            section_href: summary.and_then(|s| s.href.clone()),
-            progress_percent: summary.map_or(0, |s| s.percent),
-            cover_path,
-            chapter: p.and_then(|p| p.chapter),
-            chapters: p.map(|p| p.chapters),
-            minutes_left: p.map(|p| p.minutes_left),
-            minutes: p.map(|p| p.minutes),
-            words_left: p.map(|p| p.words_left),
-            words: p.map(|p| p.words),
-            loan: None,
-            note: None,
-        }
-    }
-
-    #[must_use]
-    pub fn at(self, href: String, at: &Position) -> Self {
-        Self {
-            section_href: Some(href),
-            chapter: at.chapter,
-            chapters: Some(at.chapters),
-            minutes_left: Some(at.minutes_left),
-            minutes: Some(at.minutes),
-            words_left: Some(at.words_left),
-            words: Some(at.words),
-            progress_percent: at.percent.clamp(1, 99),
-            ..self
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct CatchUp {
-    pub kind: &'static str,
-    pub title: String,
-    pub body: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Passage {
-    pub text: String,
-    pub chapter: Option<i32>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Shelf {
-    pub id: &'static str,
-    pub title: String,
-    pub why: Option<String>,
-    pub theme: Option<String>,
-    pub accent: Option<String>,
-    pub lead: bool,
-    pub books: Vec<Book>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Home {
-    pub device_name: Option<String>,
-    pub reader_name: String,
-    pub can_read: bool,
-    pub featured: Option<Book>,
-    pub books: Vec<Book>,
-    pub notes: Vec<Entry>,
-    pub presentation: Option<()>,
-    pub reading: Vec<Book>,
-    pub up_next: Vec<Book>,
-    pub catch_up: Vec<CatchUp>,
-    pub passage: Option<Passage>,
-    pub shelves: Vec<Shelf>,
-    pub library_offline: bool,
-    pub no_library: bool,
 }
 
 fn java_space(unit: u16) -> bool {

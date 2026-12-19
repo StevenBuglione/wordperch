@@ -31,3 +31,6 @@ pub(crate) fn random_id(prefix: &str) -> Result<String> {
         base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
     ))
 }
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Library;

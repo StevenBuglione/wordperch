@@ -1,3 +1,5 @@
+mod service;
+
 use std::collections::{HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -8,6 +10,7 @@ use wordperch_store::{Error, Result};
 use super::text::{self, FORMAT, WHOLE_SERIES};
 use crate::copies::{self, Copy};
 use crate::{events, matching};
+pub use wordperch_library_api::catalog::sync::SyncState;
 
 pub fn fill_isbn13(db: &Connection, connection: &str) -> rusqlite::Result<usize> {
     let found: Vec<(i64, String)> = {
@@ -26,21 +29,6 @@ pub fn fill_isbn13(db: &Connection, connection: &str) -> rusqlite::Result<usize>
         update.execute(params![isbn, row])?;
     }
     Ok(found.len())
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SyncState {
-    pub started_at: i64,
-    pub finished_at: Option<i64>,
-    pub series_total: i64,
-    pub series_done: i64,
-    pub failure: Option<String>,
-}
-
-impl SyncState {
-    pub fn running(&self) -> bool {
-        self.failure.is_none() && self.finished_at.is_none_or(|f| self.started_at > f)
-    }
 }
 
 pub fn state(db: &Connection, principal: &str, connection: &str) -> rusqlite::Result<Option<SyncState>> {

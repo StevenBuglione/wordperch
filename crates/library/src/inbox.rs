@@ -1,18 +1,8 @@
+mod service;
+
 use rusqlite::{Connection, params};
 use wordperch_core::utf16::take;
-
-pub const SEEN: &str = "inbox.seenAt";
-
-#[derive(Debug, Clone, Copy)]
-pub struct Post<'a> {
-    pub principal: &'a str,
-    pub kind: &'a str,
-    pub title: &'a str,
-    pub body: &'a str,
-    pub source: &'a str,
-    pub book: Option<&'a str>,
-    pub spoiler_chapter: Option<i32>,
-}
+pub use wordperch_library_api::inbox::{Post, SEEN};
 
 pub fn post(db: &Connection, item: &Post<'_>, now: i64) -> wordperch_store::Result<()> {
     db.execute(

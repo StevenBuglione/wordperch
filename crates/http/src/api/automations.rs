@@ -1,13 +1,15 @@
 use std::sync::Arc;
 use std::time::Duration;
+use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::catalog::sync::Sync as _;
+use wordperch_library_api::events::Events as _;
+use wordperch_library_api::notes::Notes as _;
 
 use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 use rusqlite::Connection;
-use wordperch_library::catalog::{query, sync};
-use wordperch_library::{events, notes};
 use wordperch_notify::automations::{
     self as store, Change, Created, Deliveries, EventRow, HOOK, Input, List, MARKDOWN, Outcome, READWISE, Record,
     Target, TestResult, WEBHOOK,
@@ -375,7 +377,7 @@ async fn markdown<S: Services>(api: &Arc<Api<S>>, record: &Record, event: Event)
     };
     let (r, b) = (record.clone(), event.book.id.clone());
     let (notes, finished) = api
-        .db(move |store| store.read(|db| Ok(markdown_notes(db, &r, &b)?)))
+        .db(move |store| store.read(|db| Ok(markdown_notes::<S>(db, &r, &b)?)))
         .await?;
     tokio::task::spawn_blocking(move || targets::write_markdown(&folder, &event, &notes, finished, now()))
         .await
@@ -383,8 +385,12 @@ async fn markdown<S: Services>(api: &Arc<Api<S>>, record: &Record, event: Event)
         .map_err(|_| Stop::Fail(Error::Internal("the Markdown file could not be written")))
 }
 
-fn markdown_notes(db: &Connection, record: &Record, book: &str) -> rusqlite::Result<(Vec<Note>, Option<i64>)> {
-    let private = events::private_book(db, &record.principal, book)?;
+fn markdown_notes<S: Services>(
+    db: &Connection,
+    record: &Record,
+    book: &str,
+) -> rusqlite::Result<(Vec<Note>, Option<i64>)> {
+    let private = S::LibraryEvents::private_book(db, &record.principal, book)?;
     let notes = if private || !targets::lists_notes(record) {
         Vec::new()
     } else {
@@ -433,11 +439,13 @@ async fn build<S: Services>(
         return Ok(Err("You can no longer see this book."));
     };
     let row = row.clone();
-    Ok(api.db(move |store| store.read(|db| Ok(event(db, &row, book)?))).await?)
+    Ok(api
+        .db(move |store| store.read(|db| Ok(event::<S>(db, &row, book)?)))
+        .await?)
 }
 
-fn event(db: &Connection, row: &EventRow, book: Book) -> rusqlite::Result<Result<Event, &'static str>> {
-    let private = events::private_book(db, &row.principal, &row.book)?;
+fn event<S: Services>(db: &Connection, row: &EventRow, book: Book) -> rusqlite::Result<Result<Event, &'static str>> {
+    let private = S::LibraryEvents::private_book(db, &row.principal, &row.book)?;
     let mut event = Event {
         id: row.id.clone(),
         kind: row.kind.clone(),
@@ -453,7 +461,9 @@ fn event(db: &Connection, row: &EventRow, book: Book) -> rusqlite::Result<Result
             if private {
                 return Ok(Err("This book is private."));
             }
-            let Some((note, _)) = data(row, "note").map_or(Ok(None), |id| notes::one(db, &row.principal, &id))? else {
+            let Some((note, _)) =
+                data(row, "note").map_or(Ok(None), |id| S::LibraryNotes::one(db, &row.principal, &id))?
+            else {
                 return Ok(Err("The note was deleted."));
             };
             event.highlight = Some(Highlight {
@@ -488,13 +498,20 @@ async fn automation_book<S: Services>(api: &Arc<Api<S>>, principal: &str, book: 
         Err(other) => return Err(other),
     };
     let upstream = with_upstream(api, &reader).await?;
-    let view = upstream.view(&reader.connection);
+    let view = upstream.view::<S>(&reader.connection);
     let (p, c, b) = (principal.to_owned(), reader.connection.clone(), book.to_owned());
     let (ready, listed) = api
-        .db(move |store| store.read(|db| Ok((sync::ready(db, &p, &c)?, query::book(db, &c, &b)?))))
+        .db(move |store| {
+            store.read(|db| {
+                Ok((
+                    S::LibraryCatalogSync::ready(db, &p, &c)?,
+                    S::LibraryCatalogQuery::book(db, &c, &b)?,
+                ))
+            })
+        })
         .await?;
     let visible = match &listed {
-        Some(listed) if ready => wordperch_library::catalog::query::view_allows(&view, listed),
+        Some(listed) if ready => S::LibraryCatalogQuery::view_allows(&view, listed),
         _ => match with_book(api, &reader, book).await {
             Ok(()) => true,
             Err(Stop::Fail(Error::Failure(_))) => false,

@@ -1,56 +1,10 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use wordperch_core::utf16;
+pub use wordperch_library_api::notes::{Draft, Input, Note, Place, Review, Revision, Revisions, Spot};
 use wordperch_store::{Error, Result};
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Note {
-    pub id: String,
-    pub book_id: String,
-    pub href: String,
-    pub start: i32,
-    pub end: i32,
-    pub quote: String,
-    pub body: String,
-    #[serde(default)]
-    pub chapter: Option<i32>,
-    pub created_at: i64,
-    pub updated_at: i64,
-    #[serde(default)]
-    pub placement: Option<String>,
-    #[serde(default = "first_revision")]
-    pub revision: i32,
-}
-
-const fn first_revision() -> i32 {
-    1
-}
-
-impl Note {
-    pub fn stored(&self) -> serde_json::Value {
-        let mut out = serde_json::Map::new();
-        out.insert("id".into(), self.id.clone().into());
-        out.insert("bookId".into(), self.book_id.clone().into());
-        out.insert("href".into(), self.href.clone().into());
-        out.insert("start".into(), self.start.into());
-        out.insert("end".into(), self.end.into());
-        out.insert("quote".into(), self.quote.clone().into());
-        out.insert("body".into(), self.body.clone().into());
-        if let Some(chapter) = self.chapter {
-            out.insert("chapter".into(), chapter.into());
-        }
-        out.insert("createdAt".into(), self.created_at.into());
-        out.insert("updatedAt".into(), self.updated_at.into());
-        if let Some(placement) = &self.placement {
-            out.insert("placement".into(), placement.clone().into());
-        }
-        if self.revision != 1 {
-            out.insert("revision".into(), self.revision.into());
-        }
-        serde_json::Value::Object(out)
-    }
-}
 
 pub(crate) const COLUMNS: &str = "id, book_id, href, start_offset, end_offset, quote, body, chapter, created_at, updated_at, placement, revision, edition_id";
 
@@ -204,24 +158,6 @@ pub fn delete(db: &Connection, principal: &str, id: &str) -> Result<()> {
 pub fn discard_draft(db: &Connection, principal: &str, id: &str) -> rusqlite::Result<()> {
     db.execute("DELETE FROM note_draft WHERE id=? AND principal_id=?", [id, principal])?;
     Ok(())
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Revision {
-    pub revision: i32,
-    pub body: String,
-    pub quote: String,
-    pub chapter: Option<i32>,
-    pub reason: String,
-    pub created_at: i64,
-    pub current: bool,
-    pub merged: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Revisions {
-    pub revisions: Vec<Revision>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -444,14 +380,6 @@ fn owned(db: &Connection, principal: &str, note: &str) -> Result<()> {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Place {
-    pub href: String,
-    pub start: i32,
-    pub end: i32,
-}
-
 fn valid_offsets(units: &[u16], start: usize, end: usize) -> bool {
     let boundary = |at: usize| {
         at == 0
@@ -495,21 +423,6 @@ pub fn leave(db: &Connection, principal: &str, note: &str) -> Result<()> {
     Ok(())
 }
 
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Draft {
-    pub id: String,
-    pub book_id: String,
-    pub href: String,
-    pub start: i32,
-    pub end: i32,
-    pub quote: String,
-    pub body: String,
-    pub chapter: Option<i32>,
-    pub from_device: Option<String>,
-    pub created_at: i64,
-}
-
 pub fn drafts(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Draft>> {
     db.prepare(
         "SELECT id, book_id, href, start_offset, end_offset, quote, body, chapter, from_device, created_at FROM note_draft WHERE principal_id=? ORDER BY created_at DESC LIMIT 50",
@@ -529,21 +442,6 @@ pub fn drafts(db: &Connection, principal: &str) -> rusqlite::Result<Vec<Draft>> 
         })
     })?
     .collect()
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Input {
-    pub href: String,
-    pub start: i32,
-    pub end: i32,
-    pub quote: String,
-    #[serde(default)]
-    pub body: String,
-    #[serde(default)]
-    pub chapter: Option<i32>,
-    #[serde(default)]
-    pub id: Option<String>,
 }
 
 fn note_id(id: &str) -> bool {
@@ -754,21 +652,6 @@ pub fn save_draft(
         from_device: device.map(str::to_owned),
         created_at: now,
     }))
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Spot {
-    pub href: String,
-    pub start: i32,
-    pub end: i32,
-    pub text: String,
-    pub chapter: Option<i32>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Review {
-    pub note: Note,
-    pub spot: Option<Spot>,
 }
 
 fn texts(db: &Connection, edition: &str) -> rusqlite::Result<Vec<(String, Vec<u16>)>> {

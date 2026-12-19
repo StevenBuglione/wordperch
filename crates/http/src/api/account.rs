@@ -3,6 +3,10 @@ mod shelf_routes;
 use std::sync::Arc;
 use wordperch_accounts_api::Common as _;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_library_api::fonts::FontsCalls as _;
+use wordperch_library_api::inbox::Inbox as _;
+use wordperch_library_api::members::Members as _;
+use wordperch_library_api::shelves::Shelves as _;
 
 use axum::body::{Body, Bytes, to_bytes};
 use axum::extract::Request;
@@ -15,7 +19,7 @@ use serde::de::DeserializeOwned;
 use wordperch_accounts_api::reader::Grant;
 
 use wordperch_core::utf16;
-use wordperch_library::{fonts, shelves};
+use wordperch_library_api::fonts;
 use wordperch_reading::{account, feedback, marks, remote, stats};
 use wordperch_store::Error;
 
@@ -297,7 +301,7 @@ pub(super) async fn serve<S: Services>(api: &Arc<Api<S>>, request: Request, rout
         Route::SetGoals => (Private::Before, set_goals(api, &mut call).await),
         Route::Fonts { display } => (
             Private::Before,
-            read(api, &call.parts, display, |db, g| Ok(fonts::list(db, &g.id)?)).await,
+            read(api, &call.parts, display, |db, g| Ok(S::LibraryFonts::list(db, &g.id)?)).await,
         ),
         Route::FontFile { display, id } => (Private::After, font_file(api, &call.parts, display, id).await),
         Route::AddFont => (Private::Before, add_font(api, &mut call).await),
@@ -385,7 +389,10 @@ async fn set_goals<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Re
 async fn font_file<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, id: String) -> Result<Response, Stop> {
     id_in(&id, 8..=64, "font_not_found")?;
     let token = token(api, parts, display).await?;
-    let (bytes, sha) = act(api, token, display, false, move |db, g, _| fonts::data(db, &g.id, &id)).await?;
+    let (bytes, sha) = act(api, token, display, false, move |db, g, _| {
+        S::LibraryFonts::data(db, &g.id, &id)
+    })
+    .await?;
     let kind = if bytes.len() >= 4 && bytes[0] == b'O' {
         "font/otf"
     } else {
@@ -439,7 +446,7 @@ async fn add_checked_font<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Re
         .map_err(|_| Stop::Fail(Error::Internal("the font check failed")))?
         .map_err(|refused| Stop::Fail(Error::Failure(refused.code())))?;
     let font = act(api, token, false, true, move |db, g, now| {
-        fonts::add(db, &g.id, &name, &checked, now)
+        S::LibraryFonts::add(db, &g.id, &name, &checked, now)
     })
     .await?;
     Ok(ok(&font))
@@ -489,7 +496,7 @@ async fn rename_font<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String
         return Err(Stop::Fail(Error::Failure("invalid_font_name")));
     }
     let listed = act(api, token, false, true, move |db, g, _| {
-        fonts::rename(db, &g.id, &id, &change.family)
+        S::LibraryFonts::rename(db, &g.id, &id, &change.family)
     })
     .await?;
     Ok(ok(&listed))
@@ -501,7 +508,10 @@ async fn remove_font<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) 
     }
     id_in(&id, 8..=64, "font_not_found")?;
     let token = token(api, parts, false).await?;
-    act(api, token, false, true, move |db, g, _| fonts::remove(db, &g.id, &id)).await?;
+    act(api, token, false, true, move |db, g, _| {
+        S::LibraryFonts::remove(db, &g.id, &id)
+    })
+    .await?;
     Ok(no_content())
 }
 
@@ -510,7 +520,7 @@ async fn shelf<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool, id:
     let token = token(api, parts, display).await?;
     let shelf = act(api, token, display, false, move |db, g, _| {
         let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-        shelves::get(db, &g.id, &connection, &id)
+        S::LibraryShelves::get(db, &g.id, &connection, &id)
     })
     .await?;
     Ok(ok(&shelf))
@@ -553,7 +563,7 @@ async fn inbox_seen<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool
     }
     let token = token(api, parts, display).await?;
     act(api, token, display, true, move |db, g, now| {
-        Ok(wordperch_library::inbox::seen(db, &g.id, now)?)
+        Ok(S::LibraryInbox::seen(db, &g.id, now)?)
     })
     .await?;
     Ok(no_content())
@@ -612,7 +622,7 @@ async fn unlink_library<S: Services>(api: &Arc<Api<S>>, parts: &Parts, key: Stri
     api.db(move |store| {
         let now = wordperch_store::now();
         let grant = S::AccountsReader::signed_in(store, token.as_deref(), false, now)?;
-        store.write(|tx| wordperch_library::members::unlink_account(tx, &grant.id, &key, now))
+        store.write(|tx| S::LibraryMembers::unlink_account(tx, &grant.id, &key, now))
     })
     .await?;
     Ok(ok(&serde_json::json!({ "libraries": [] })))

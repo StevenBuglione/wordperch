@@ -1,31 +1,11 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
-use serde::{Deserialize, Serialize};
 use wordperch_core::utf16;
+pub use wordperch_library_api::bookmarks::{Bookmark, Input, SCAN_PAGE_DEPTH};
 use wordperch_store::{Error, Result};
 
 const MAX_PER_BOOK: i64 = 500;
-
-pub const SCAN_PAGE_DEPTH: usize = 10_000;
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Bookmark {
-    pub id: String,
-    pub book_id: String,
-    pub href: String,
-    pub offset: i32,
-    pub excerpt: String,
-    pub chapter: Option<i32>,
-    pub created_at: i64,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Input {
-    pub href: String,
-    pub offset: i32,
-    pub excerpt: String,
-}
 
 const COLUMNS: &str = "id, book_id, href, utf16_offset, excerpt, chapter, created_at";
 

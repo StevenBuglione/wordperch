@@ -1,50 +1,13 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
-use serde::Serialize;
 use wordperch_store::{Error, Result};
 
 use crate::catalog::title;
 use crate::inbox::{Post, post};
+pub use wordperch_library_api::loans::{Candidate, DAYS, Loan, Reason, SECONDS};
 
-pub const DAYS: i64 = 21;
-pub const SECONDS: i64 = DAYS * 24 * 3600;
 pub const MAX_OPEN: i64 = 20;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Loan {
-    pub id: String,
-    pub book: String,
-    pub lender: String,
-    pub borrower: String,
-    pub due_at: i64,
-    pub renewed: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Reason {
-    Returned,
-    Recalled,
-    Expired,
-    LenderLostAccess,
-    LendingOff,
-}
-
-impl Reason {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Returned => "returned",
-            Self::Recalled => "recalled",
-            Self::Expired => "expired",
-            Self::LenderLostAccess => "lender_lost_access",
-            Self::LendingOff => "lending_off",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Candidate {
-    pub id: String,
-    pub name: String,
-}
 
 const COLUMNS: &str = "id, book_id, lender_id, borrower_id, due_at, renewed";
 

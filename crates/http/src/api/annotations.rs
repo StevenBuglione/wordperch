@@ -1,6 +1,12 @@
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_library_api::bookmarks::Bookmarks as _;
+use wordperch_library_api::highlights::Highlights as _;
+use wordperch_library_api::loans::Loans as _;
+use wordperch_library_api::notebook::Notebook as _;
+use wordperch_library_api::notes::Notes as _;
+use wordperch_library_api::suggestions::Suggestions as _;
 
 use axum::body::Body;
 use axum::extract::Request;
@@ -11,8 +17,8 @@ use rusqlite::{Connection, OptionalExtension as _};
 use serde::{Deserialize, Serialize};
 use wordperch_accounts_api::reader::Grant;
 use wordperch_core::utf16;
-use wordperch_library::highlights::{self, ExportRequest, Filter};
-use wordperch_library::{bookmarks, loans, notebook, notes, suggestions};
+use wordperch_library_api::highlights::{ExportRequest, Filter};
+use wordperch_library_api::{loans, notebook, notes, suggestions};
 use wordperch_store::Error;
 
 use super::Api;
@@ -241,7 +247,7 @@ async fn change_note<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String
         ..Gate::default()
     };
     let note = act(api, token, false, gate, true, move |db, g, now| {
-        notes::change(db, &g.id, &id, &change.body, now, change.expected_revision)
+        S::LibraryNotes::change(db, &g.id, &id, &change.body, now, change.expected_revision)
     })
     .await?;
     Ok(ok(&note))
@@ -256,7 +262,7 @@ async fn delete_note<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) 
         ..Gate::default()
     };
     act(api, token, false, gate, true, move |db, g, _| {
-        notes::delete(db, &g.id, &id)
+        S::LibraryNotes::delete(db, &g.id, &id)
     })
     .await?;
     Ok(no_content())
@@ -267,7 +273,7 @@ async fn revisions<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) ->
     path_id(&id, "note_not_found")?;
     let token = token(api, parts, false).await?;
     let revisions = act(api, token, false, Gate::default(), false, move |db, g, _| {
-        notes::revisions(db, &g.id, &id)
+        S::LibraryNotes::revisions(db, &g.id, &id)
     })
     .await?;
     Ok(ok(&revisions))
@@ -286,7 +292,7 @@ async fn restore_note<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: Strin
     let restore: Restore = call.json(1_000, "invalid_note").await?;
     let token = token(api, &call.parts, false).await?;
     let note = act(api, token, false, Gate::default(), true, move |db, g, now| {
-        notes::restore(db, &g.id, &id, restore.revision, restore.expected_revision, now)
+        S::LibraryNotes::restore(db, &g.id, &id, restore.revision, restore.expected_revision, now)
     })
     .await?;
     Ok(ok(&note))
@@ -297,7 +303,7 @@ async fn leave_note<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -
     id_in(&id, 36..=36, "note_not_found")?;
     let token = token(api, parts, false).await?;
     act(api, token, false, Gate::default(), true, move |db, g, _| {
-        notes::leave(db, &g.id, &id)
+        S::LibraryNotes::leave(db, &g.id, &id)
     })
     .await?;
     Ok(no_content())
@@ -309,9 +315,9 @@ async fn place_note<S: Services>(api: &Arc<Api<S>>, call: &mut Call, id: String)
     let place: notes::Place = call.json(2_000, "invalid_note").await?;
     let token = token(api, &call.parts, false).await?;
     let note = act(api, token, false, Gate::default(), true, move |db, g, now| {
-        let book = notes::book_of(db, &id)?;
-        let edition = notes::newest_edition(db, &book, &g.id)?.ok_or(Error::Failure("note_not_found"))?;
-        notes::place(db, &g.id, &id, &edition, &place, now)
+        let book = S::LibraryNotes::book_of(db, &id)?;
+        let edition = S::LibraryNotes::newest_edition(db, &book, &g.id)?.ok_or(Error::Failure("note_not_found"))?;
+        S::LibraryNotes::place(db, &g.id, &id, &edition, &place, now)
     })
     .await?;
     Ok(ok(&note))
@@ -322,7 +328,7 @@ async fn accept<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Respo
     let request: suggestions::Accept = call.json(16_000, "invalid_note").await?;
     let token = token(api, &call.parts, false).await?;
     let accepted = act(api, token, false, Gate::default(), true, move |db, g, now| {
-        suggestions::accept(db, &g.id, &request, now)
+        S::LibrarySuggestions::accept(db, &g.id, &request, now)
     })
     .await?;
     Ok(ok(&accepted))
@@ -333,7 +339,7 @@ async fn skip<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> Resu
     id_in(&id, 36..=36, "suggestion_not_found")?;
     let token = token(api, parts, false).await?;
     act(api, token, false, Gate::default(), true, move |db, g, now| {
-        suggestions::skip(db, &g.id, &id, now)
+        S::LibrarySuggestions::skip(db, &g.id, &id, now)
     })
     .await?;
     Ok(no_content())
@@ -344,7 +350,7 @@ async fn discard_draft<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String
     id_in(&id, 36..=36, "note_not_found")?;
     let token = token(api, parts, false).await?;
     act(api, token, false, Gate::default(), true, move |db, g, _| {
-        Ok(notes::discard_draft(db, &g.id, &id)?)
+        Ok(S::LibraryNotes::discard_draft(db, &g.id, &id)?)
     })
     .await?;
     Ok(no_content())
@@ -372,11 +378,11 @@ async fn notebook<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool) 
             Number::Is(n) => n,
             Number::Absent | Number::Invalid => i64::MAX,
         };
-        let mut notes = notebook::entries(db, &g.id, 61, until, after.as_deref().unwrap_or_default(), now)?;
+        let mut notes = S::LibraryNotebook::entries(db, &g.id, 61, until, after.as_deref().unwrap_or_default(), now)?;
         let more = notes.len() > 60;
         notes.truncate(60);
         let forms = if !display && first {
-            notebook::forms()
+            S::LibraryNotebook::forms()
         } else {
             serde_json::json!({})
         };
@@ -400,7 +406,7 @@ async fn grade<S: Services>(api: &Arc<Api<S>>, call: &mut Call, display: bool) -
     };
     let token = token(api, &call.parts, display).await?;
     let review = act(api, token, display, gate, true, move |db, g, now| {
-        notebook::grade(db, &g.id, &grade, now)
+        S::LibraryNotebook::grade(db, &g.id, &grade, now)
     })
     .await?;
     Ok(ok(&review))
@@ -412,13 +418,13 @@ async fn highlights<S: Services>(api: &Arc<Api<S>>, parts: &Parts, display: bool
     let cursor = query.get("cursor").map(str::to_owned);
     let filter = query.filter()?;
     let token = token(api, parts, display).await?;
-    let checked = wordperch_library::highlights::filter_checked(&filter);
+    let checked = S::LibraryHighlights::filter_checked(&filter);
     let gate = Gate {
         refusal: checked.is_err().then_some("invalid_highlight_query"),
         ..Gate::default()
     };
     let page = act(api, token, display, gate, false, move |db, g, _| {
-        highlights::page(db, &g.id, &checked?, cursor.as_deref())
+        S::LibraryHighlights::page(db, &g.id, &checked?, cursor.as_deref())
     })
     .await?;
     Ok(ok(&page))
@@ -440,7 +446,7 @@ struct ExportLink {
 async fn export_link<S: Services>(api: &Arc<Api<S>>, call: &mut Call) -> Result<Response, Stop> {
     write_allowed(api, &call.parts).await?;
     let request: ExportRequest = call.json(2_000, "invalid_export").await?;
-    let checked = wordperch_library::highlights::export_request_checked(&request)?;
+    let checked = S::LibraryHighlights::export_request_checked(&request)?;
     let token = token(api, &call.parts, false).await?;
     let reader = api
         .db(move |store| {
@@ -472,7 +478,7 @@ async fn export<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respons
         if expires < now {
             return Err(Stop::Fail(Error::Failure("sign_in_required")));
         }
-        api.db(move |store| store.read(|db| highlights::file(db, &principal, &request, now)))
+        api.db(move |store| store.read(|db| S::LibraryHighlights::file(db, &principal, &request, now)))
             .await?
     } else {
         let filter = query.filter()?;
@@ -481,8 +487,8 @@ async fn export<S: Services>(api: &Arc<Api<S>>, parts: &Parts) -> Result<Respons
         api.db(move |store| {
             let now = wordperch_store::now();
             let grant = S::AccountsReader::signed_in(store, token.as_deref(), false, now)?;
-            let request = wordperch_library::highlights::export_request_checked(&ExportRequest { format, filter })?;
-            store.read(|db| highlights::file(db, &grant.id, &request, now))
+            let request = S::LibraryHighlights::export_request_checked(&ExportRequest { format, filter })?;
+            store.read(|db| S::LibraryHighlights::file(db, &grant.id, &request, now))
         })
         .await?
     };
@@ -511,7 +517,7 @@ async fn delete_bookmark<S: Services>(
     let token = token(api, parts, display).await?;
     id_in(&id, 36..=36, "bookmark_not_found")?;
     act(api, token, display, Gate::default(), true, move |db, g, _| {
-        bookmarks::delete(db, &g.id, &id)
+        S::LibraryBookmarks::delete(db, &g.id, &id)
     })
     .await?;
     Ok(no_content())
@@ -531,12 +537,12 @@ async fn renew_loan<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -
     path_id(&id, "loan_not_found")?;
     let token = token(api, parts, false).await?;
     let loan = act(api, token, false, Gate::default(), true, move |db, g, now| {
-        let open = loans::by_id(db, &id, now)?
+        let open = S::LibraryLoans::by_id(db, &id, now)?
             .filter(|l| l.borrower == g.id)
             .ok_or(Error::Failure("loan_not_found"))?;
-        let renewed = loans::renew(db, &open)?;
+        let renewed = S::LibraryLoans::renew(db, &open)?;
         Ok(Borrowed {
-            lender: loans::reader_name(db, &renewed.lender)?,
+            lender: S::LibraryLoans::reader_name(db, &renewed.lender)?,
             id: renewed.id,
             due_at: renewed.due_at,
             can_renew: false,
@@ -551,7 +557,7 @@ async fn end_loan<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> 
     id_in(&id, 36..=36, "loan_not_found")?;
     let token = token(api, parts, false).await?;
     act(api, token, false, Gate::default(), true, move |db, g, now| {
-        let open = loans::by_id(db, &id, now)?.ok_or(Error::Failure("loan_not_found"))?;
+        let open = S::LibraryLoans::by_id(db, &id, now)?.ok_or(Error::Failure("loan_not_found"))?;
         let reason = if open.borrower == g.id {
             loans::Reason::Returned
         } else if open.lender == g.id {
@@ -559,7 +565,7 @@ async fn end_loan<S: Services>(api: &Arc<Api<S>>, parts: &Parts, id: String) -> 
         } else {
             return Err(Error::Failure("loan_not_found"));
         };
-        loans::end(db, &open, reason, now)
+        S::LibraryLoans::end(db, &open, reason, now)
     })
     .await?;
     Ok(no_content())

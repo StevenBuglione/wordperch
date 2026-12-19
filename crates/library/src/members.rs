@@ -1,27 +1,8 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, params};
-use serde::Serialize;
+pub use wordperch_library_api::members::{AdminLibraries, AdminLibrary};
 use wordperch_store::{Error, Result};
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AdminLibrary {
-    pub id: String,
-    pub name: String,
-    pub kind: String,
-    pub location: String,
-    pub first: bool,
-    pub state: &'static str,
-    pub books: Option<i32>,
-    pub accounts: bool,
-    pub reader_accounts: bool,
-    pub linked_readers: i32,
-}
-
-#[derive(Debug, Serialize)]
-pub struct AdminLibraries {
-    pub libraries: Vec<AdminLibrary>,
-    pub kinds: [(); 0],
-}
 
 #[derive(Debug)]
 struct Member {

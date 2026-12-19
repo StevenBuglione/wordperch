@@ -9,8 +9,10 @@ use axum::response::Response;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use wordperch_library::catalog::query;
-use wordperch_library::loans;
+use wordperch_library_api::catalog::query;
+use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::loans;
+use wordperch_library_api::loans::Loans as _;
 use wordperch_store::{Error, now};
 
 use super::{created, in_book, refused, signed_in, write_request};
@@ -51,11 +53,11 @@ async fn loans_of<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: String)
     let borrowed = api
         .db(move |store| {
             store.write(|tx| {
-                let Some(loan) = loans::open(tx, &p, &b, now)? else {
+                let Some(loan) = S::LibraryLoans::open(tx, &p, &b, now)? else {
                     return Ok(None);
                 };
                 let borrowed = Borrowed {
-                    lender: loans::reader_name(tx, &loan.lender)?,
+                    lender: S::LibraryLoans::reader_name(tx, &loan.lender)?,
                     id: loan.id,
                     due_at: loan.due_at,
                     can_renew: !loan.renewed,
@@ -79,12 +81,12 @@ async fn loans_of<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: String)
     Ok(api
         .db(move |store| {
             store.write(|tx| {
-                let mine = loans::lent(tx, &p, &book, now)?;
+                let mine = S::LibraryLoans::lent(tx, &p, &book, now)?;
                 let enabled = lending_on(tx)?;
                 let mut except: Vec<&str> = mine.iter().map(|l| l.borrower.as_str()).collect();
                 except.push(&p);
                 let candidates = if enabled {
-                    loans::household(tx, &c, &except)?
+                    S::LibraryLoans::household(tx, &c, &except)?
                 } else {
                     Vec::new()
                 };
@@ -92,7 +94,7 @@ async fn loans_of<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: String)
                 for loan in &mine {
                     lent.push(Lent {
                         id: loan.id.clone(),
-                        borrower: loans::reader_name(tx, &loan.borrower)?,
+                        borrower: S::LibraryLoans::reader_name(tx, &loan.borrower)?,
                         due_at: loan.due_at,
                     });
                 }
@@ -137,7 +139,7 @@ pub(super) async fn lend<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: 
     let Upstream { age, .. } = with_upstream(api, &target).await?;
     let (c, b) = (lender.connection.clone(), book.clone());
     let listed = api
-        .db(move |store| store.read(|db| Ok(query::book(db, &c, &b)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryCatalogQuery::book(db, &c, &b)?)))
         .await?;
     let allowed = |l: &query::Book| match age.filter(|a| a.rating > 0) {
         None => true,
@@ -150,7 +152,7 @@ pub(super) async fn lend<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: 
     let b = book.clone();
     in_book(api, &lender, true, move |db, g, now| {
         let offset = wordperch_core::java::system_offset(now + loans::SECONDS);
-        loans::lend(db, &b, &g.id, &borrower, now, offset)
+        S::LibraryLoans::lend(db, &b, &g.id, &borrower, now, offset)
     })
     .await?;
     let again = reader(api, token, false).await?;

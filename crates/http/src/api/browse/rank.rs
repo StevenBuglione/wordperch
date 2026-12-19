@@ -1,4 +1,4 @@
-use wordperch_library::catalog::query::Book;
+use wordperch_library_api::catalog::query::Book;
 
 pub(super) fn in_series_order(mut rows: Vec<Book>) -> Vec<Book> {
     rows.sort_by(|a, b| match (a.number, b.number) {

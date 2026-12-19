@@ -1,4 +1,5 @@
 pub(super) mod access;
+mod copies;
 mod eviction;
 mod files;
 mod format;
@@ -9,14 +10,14 @@ pub(super) mod routes;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
-use wordperch_accounts_api::reader::Reader as _;
-use wordperch_accounts_api::upstream::Upstream as _;
+use wordperch_accounts_api::{reader::Reader as _, upstream::Upstream as _};
+use wordperch_library_api::offline::Offline as _;
 
 use rusqlite::{Connection, OptionalExtension as _};
 use serde::{Deserialize, Serialize};
 use wordperch_content::helper::{Helper, Limits};
 use wordperch_kavita::MAX_ORIGINAL_BYTES;
-use wordperch_library::offline;
+use wordperch_library_api::offline;
 use wordperch_reading::prepared::{self, Contents};
 use wordperch_store::{Error, now};
 
@@ -38,6 +39,7 @@ use super::book::{WHOLE_SERIES, refused};
 use super::catalog::Reader;
 use crate::Services;
 use access::Readable;
+use copies::{offline_copy, prefetch};
 use eviction::evict;
 use format::Unread;
 
@@ -296,7 +298,7 @@ fn reuse<S: Services>(
     let verified = lock(&api.prepare.verified).get(book).cloned()?;
     if verified.revision != *revision
         || now() - verified.at >= VERIFIED_SECONDS
-        || !files::is_file(&api.prepare.dirs.original(&verified.digest))
+        || !files::is_file(&api.prepare.dirs.original::<S>(&verified.digest))
     {
         return None;
     }
@@ -367,7 +369,17 @@ async fn settle<S: Services>(
 ) -> Result<Staged, Stop> {
     let (state, book, path) = (api.clone(), book.to_owned(), path.to_owned());
     let settled = api
-        .db(move |store| Ok(read_file(&state.prepare, store, &book, &path, &digest, title, revision)))
+        .db(move |store| {
+            Ok(read_file::<S>(
+                &state.prepare,
+                store,
+                &book,
+                &path,
+                &digest,
+                title,
+                revision,
+            ))
+        })
         .await?;
     match settled {
         Ok(staged) => Ok(staged),
@@ -376,7 +388,7 @@ async fn settle<S: Services>(
     }
 }
 
-fn read_file(
+fn read_file<S: Services>(
     state: &State,
     store: &wordperch_store::Store,
     book: &str,
@@ -391,7 +403,7 @@ fn read_file(
     if !format.large() && size > format::MAX_EPUB_BYTES {
         return Err(Unread::Reader("epub_size_limit"));
     }
-    let kept = state.dirs.original(digest);
+    let kept = state.dirs.original::<S>(digest);
     if format.reusable()
         && let Some((edition, version)) = store
             .read(|db| prepared::prepared_from(db, book, digest))
@@ -423,7 +435,7 @@ fn read_file(
         std::fs::rename(path, &kept).map_err(io)?;
         let bytes = i64::try_from(std::fs::metadata(&kept).map_err(io)?.len()).unwrap_or(i64::MAX);
         store
-            .write(|tx| Ok::<_, Error>(offline::kept(tx, digest, bytes, now())?))
+            .write(|tx| Ok::<_, Error>(S::LibraryOffline::kept(tx, digest, bytes, now())?))
             .map_err(|e| Unread::Internal(e.to_string()))?;
     }
     if let Some((layout, _)) = &read.layout {
@@ -465,9 +477,9 @@ async fn store<S: Services>(
                 }
                 let now = now();
                 if input.existing.is_some() {
-                    let bytes = std::fs::metadata(dirs.original(&input.digest))
+                    let bytes = std::fs::metadata(dirs.original::<S>(&input.digest))
                         .map_or(0, |m| i64::try_from(m.len()).unwrap_or(i64::MAX));
-                    offline::kept(tx, &input.digest, bytes, now)?;
+                    S::LibraryOffline::kept(tx, &input.digest, bytes, now)?;
                 }
                 let edition = match (&input.existing, &input.read) {
                     (Some(existing), _) => existing.clone(),
@@ -502,82 +514,6 @@ async fn store<S: Services>(
             })
         })
         .await?)
-}
-
-async fn offline_copy<S: Services>(
-    api: &Arc<Api<S>>,
-    reader: &Reader,
-    book: &str,
-) -> Result<Option<ReadingCopy>, Stop> {
-    let (reader, book) = (reader.clone(), book.to_owned());
-    let originals = api.prepare.dirs.originals();
-    let copy = api
-        .db(move |store| {
-            store.write(|tx| {
-                if !still::<S>(tx, &reader)? {
-                    return Err(Error::Failure("sign_in_required"));
-                }
-                let now = now();
-                wordperch_library::loans::expire(tx, now)?;
-                let Some(title) = offline::title(tx, &reader.grant.id, &book, now)? else {
-                    return Ok(None);
-                };
-                let Some((edition, sha, version)) = offline::copy(tx, &book, &originals)? else {
-                    return Ok(None);
-                };
-                offline::read(tx, &sha, now)?;
-                Ok(Some(ReadingCopy {
-                    edition_id: edition,
-                    title,
-                    source_sha256: sha,
-                    text_version: version,
-                    layout: None,
-                    place_notice: None,
-                }))
-            })
-        })
-        .await?;
-    let Some(mut copy) = copy else { return Ok(None) };
-    if [
-        wordperch_content::pdf::TEXT_VERSION,
-        wordperch_content::comic::TEXT_VERSION,
-    ]
-    .contains(&copy.text_version.as_str())
-    {
-        copy.layout = pages::layout(api, &copy.source_sha256)
-            .await
-            .ok()
-            .map(|l| l.name.to_owned());
-    }
-    Ok(Some(copy))
-}
-
-fn prefetch<S: Services>(api: &Arc<Api<S>>, reader: &Reader, book: &str) {
-    let (api, reader, book) = (api.clone(), reader.clone(), book.to_owned());
-    tokio::spawn(async move {
-        let Some(next) = super::browse::next_in_series(&api, &reader, &book).await else {
-            return;
-        };
-        let key = format!("{}\n{next}", reader.grant.id);
-        if !lock(&api.prepare.prefetching).insert(key.clone()) {
-            return;
-        }
-        let (n, originals) = (next.clone(), api.prepare.dirs.originals());
-        let kept = api
-            .db(move |store| store.read(|db| Ok(offline::copy(db, &n, &originals)?)))
-            .await
-            .ok()
-            .flatten()
-            .is_some();
-        if kept {
-            if let Ok(readable) = access::open(&api, &reader, &next).await {
-                let _ = access::close(&api, &reader, &next, &readable, Ok(())).await;
-            }
-        } else {
-            let _ = Box::pin(prepare(&api, &reader, &next, false)).await;
-        }
-        lock(&api.prepare.prefetching).remove(&key);
-    });
 }
 
 pub(in crate::api) fn start<S: Services>(api: &Arc<Api<S>>) {

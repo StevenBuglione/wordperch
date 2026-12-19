@@ -8,7 +8,7 @@ use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rusqlite::{Connection, OptionalExtension as _};
 use wordperch_kavita::COVER_TYPES;
-use wordperch_library::showcase::Showcase;
+use wordperch_library_api::showcase::Covers as _;
 use wordperch_store::Error;
 
 use super::Api;
@@ -111,7 +111,7 @@ async fn show_on_wall<S: Services>(
                 })
             })?;
             if let Some(connection) = connection {
-                Showcase::new(&assets, &connection)
+                S::LibraryShowcase::new(&assets, &connection)
                     .remember(&b, &t, &image)
                     .map_err(|_| Error::Internal("the cover couldn't be kept on the wall"))?;
             }
@@ -133,18 +133,18 @@ fn setting(db: &Connection, name: &str) -> wordperch_store::Result<Option<String
         .optional()?)
 }
 
-async fn wall<S: Services>(api: &Arc<Api<S>>) -> Result<Option<Showcase>, Stop> {
+async fn wall<S: Services>(api: &Arc<Api<S>>) -> Result<Option<S::LibraryShowcase>, Stop> {
     if !api.serves_library().await {
         return Ok(None);
     }
     let assets = api.config.assets.clone();
     Ok(api
         .db(move |store| {
-            store.read(|db| -> wordperch_store::Result<Option<Showcase>> {
+            store.read(|db| -> wordperch_store::Result<Option<S::LibraryShowcase>> {
                 if !wall_on(db)? {
                     return Ok(None);
                 }
-                Ok(S::AccountsReader::active_connection(db)?.map(|c| Showcase::new(&assets, &c)))
+                Ok(S::AccountsReader::active_connection(db)?.map(|c| S::LibraryShowcase::new(&assets, &c)))
             })
         })
         .await?)

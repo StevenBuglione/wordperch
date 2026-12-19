@@ -1,48 +1,15 @@
+mod service;
+
 use std::collections::{HashMap, HashSet};
 
 use rusqlite::{Connection, params};
-use serde::{Deserialize, Serialize};
 use wordperch_core::{java, utf16};
 use wordperch_store::{Error, Result};
 
 use crate::notes::{self, Absorbed, Note};
+pub use wordperch_library_api::suggestions::{Accept, Accepted, Suggestion};
 
 const MAX: usize = 40;
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Accept {
-    pub operation: String,
-    pub ids: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Accepted {
-    pub accepted: Vec<String>,
-    pub changed: Vec<Note>,
-    #[serde(default)]
-    pub removed: Vec<String>,
-    #[serde(default)]
-    pub stale: Vec<String>,
-}
-
-impl Accepted {
-    fn stored(&self) -> String {
-        let mut out = serde_json::Map::new();
-        out.insert("accepted".into(), serde_json::json!(self.accepted));
-        out.insert(
-            "changed".into(),
-            serde_json::Value::Array(self.changed.iter().map(Note::stored).collect()),
-        );
-        if !self.removed.is_empty() {
-            out.insert("removed".into(), serde_json::json!(self.removed));
-        }
-        if !self.stale.is_empty() {
-            out.insert("stale".into(), serde_json::json!(self.stale));
-        }
-        serde_json::Value::Object(out).to_string()
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -377,19 +344,6 @@ fn tagged(note: &Note, tag: &str) -> Note {
         body: utf16::trim(&body).to_owned(),
         ..note.clone()
     }
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Suggestion {
-    pub id: String,
-    pub kind: &'static str,
-    pub book_id: String,
-    pub note: Note,
-    pub other: Option<Note>,
-    pub value: Option<String>,
-    pub after: Note,
-    pub reason: String,
 }
 
 impl Kind {

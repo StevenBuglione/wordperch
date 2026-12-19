@@ -1,0 +1,147 @@
+use std::collections::HashMap;
+use wordperch_core::db::Db;
+use wordperch_library_provider_api::AgeLimit;
+
+#[derive(Debug, Clone)]
+pub struct View {
+    pub connection: String,
+    pub sections: Vec<String>,
+    pub age: Option<AgeLimit>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Book {
+    pub id: String,
+    pub title: String,
+    pub upstream_series: String,
+    pub upstream_chapter: String,
+    pub number: Option<f64>,
+    pub position: i64,
+    pub summary: Option<String>,
+    pub genres: Vec<String>,
+    pub year: Option<i32>,
+    pub language: Option<String>,
+    pub isbn: Option<String>,
+    pub word_count: i64,
+    pub pages: i32,
+    pub series_name: Option<String>,
+    pub series_books: i64,
+    pub library_id: String,
+    pub writers: Vec<(String, String)>,
+    pub age_rating: i64,
+}
+
+impl Book {
+    pub fn author(&self) -> Option<&str> {
+        self.writers.first().map(|(_, name)| name.as_str())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Key {
+    Int(i64),
+    Real(f64),
+    Text(String),
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Condition {
+    pub sql: String,
+    pub args: Vec<Key>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Query {
+    pub text: Option<String>,
+    pub author: Option<String>,
+    pub series: Option<String>,
+    pub only: Option<Vec<String>>,
+    pub except: Option<Vec<String>>,
+    pub sort: String,
+    pub offset: i64,
+    pub limit: i64,
+    pub rules: Option<Condition>,
+    pub collection: Option<String>,
+    pub after: Option<Vec<Key>>,
+    pub counted: bool,
+}
+
+impl Default for Query {
+    fn default() -> Self {
+        Self {
+            text: None,
+            author: None,
+            series: None,
+            only: None,
+            except: None,
+            sort: "added".into(),
+            offset: 0,
+            limit: 30,
+            rules: None,
+            collection: None,
+            after: None,
+            counted: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Page {
+    pub rows: Vec<Book>,
+    pub total: Option<i64>,
+    pub keys: Vec<Vec<Key>>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Series {
+    pub id: String,
+    pub name: String,
+    pub books: i64,
+    pub author: Option<String>,
+    pub first_year: Option<i32>,
+    pub last_year: Option<i32>,
+    pub first_book: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Author {
+    pub id: String,
+    pub name: String,
+    pub books: i64,
+    pub series: i64,
+    pub cover: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SeriesTotal {
+    pub connection: String,
+    pub upstream: String,
+    pub total: Option<i32>,
+    pub fresh: bool,
+}
+
+pub trait QueryCalls<D: Db> {
+    fn qualify(id: &str) -> String;
+    fn parse(id: &str) -> Option<&str>;
+    fn view_visible_books(this: &View, db: &D::Conn, ids: &[String]) -> Result<Vec<String>, D::Error>;
+    fn fts_query(text: &str, columns: Option<&str>) -> Option<String>;
+    fn view_books(this: &View, db: &D::Conn, query: &Query) -> Result<Page, D::Error>;
+    fn view_counts(this: &View, db: &D::Conn, query: &Query, groups: &[&[String]]) -> Result<Vec<i64>, D::Error>;
+    fn view_series(this: &View, db: &D::Conn, matched: Option<&str>) -> Result<Vec<Series>, D::Error>;
+    fn view_authors(this: &View, db: &D::Conn) -> Result<Vec<Author>, D::Error>;
+    fn view_allows(this: &View, book: &Book) -> bool;
+    fn series_of(db: &D::Conn, connection: &str, books: &[String]) -> Result<Vec<(String, String)>, D::Error>;
+    fn writers_of(db: &D::Conn, books: &[String]) -> Result<HashMap<String, Vec<String>>, D::Error>;
+    fn book(db: &D::Conn, connection: &str, id: &str) -> Result<Option<Book>, D::Error>;
+    fn book_by_copy(db: &D::Conn, id: &str, copy: &str) -> Result<Option<Book>, D::Error>;
+    fn rule_condition(rules: &crate::shelves::Rules, connection: &str, reader: &str, wpm: i64, today: i64)
+    -> Condition;
+    fn series_total(db: &D::Conn, connection: &str, id: &str, now: i64) -> Result<Option<SeriesTotal>, D::Error>;
+    fn keep_series_total(
+        db: &D::Conn,
+        connection: &str,
+        upstream: &str,
+        total: Option<i32>,
+        now: i64,
+    ) -> Result<(), D::Error>;
+}

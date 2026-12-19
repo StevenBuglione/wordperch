@@ -1,51 +1,14 @@
+mod service;
+
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
-use serde::{Deserialize, Serialize};
 use wordperch_content::fonts::Checked;
 use wordperch_core::utf16;
+pub use wordperch_library_api::fonts::{Font, Fonts, Rename};
 use wordperch_store::{Error, Result};
 
 pub const MAX_FILE_BYTES: i64 = 10 * 1024 * 1024;
 pub const MAX_FONTS: i32 = 40;
 pub const MAX_TOTAL_BYTES: i64 = 200 * 1024 * 1024;
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Font {
-    pub id: String,
-    pub family: String,
-    pub style: String,
-    pub weight: i32,
-    pub italic: bool,
-    pub variable: bool,
-    pub format: String,
-    pub file_name: String,
-    pub scripts: Vec<String>,
-    pub size: i64,
-    pub sha256: String,
-    pub created_at: i64,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Fonts {
-    pub fonts: Vec<Font>,
-    pub max_file_bytes: i64,
-    pub max_fonts: i32,
-    pub max_total_bytes: i64,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Rename {
-    pub family: String,
-}
-
-impl Rename {
-    pub fn valid(&self) -> bool {
-        (1..=80).contains(&utf16::utf16_len(utf16::trim(&self.family)))
-            && !self.family.chars().any(utf16::is_iso_control)
-    }
-}
 
 const COLUMNS: &str =
     "id, family, style, weight, italic, variable, format, file_name, scripts, size, sha256, created_at";

@@ -2,6 +2,7 @@ mod plan;
 mod settings;
 
 use std::sync::Arc;
+use wordperch_library_api::notes::Notes as _;
 
 use axum::body::Body;
 use axum::extract::Request;
@@ -264,7 +265,7 @@ async fn save<S: Services>(api: &Arc<Api<S>>, call: &mut Call, book: String, dis
                     if let Some(account) = &ticket.account {
                         wordperch_intelligence::gate::check(tx, &reader.grant.id, &book, &account.choice)?;
                     }
-                    let edition = wordperch_library::notes::edition_for(tx, &reader.grant.id, &book)?;
+                    let edition = S::LibraryNotes::edition_for(tx, &reader.grant.id, &book)?;
                     if edition.as_deref() != Some(ticket.edition.as_str()) {
                         return Err(Error::Failure(STALE));
                     }

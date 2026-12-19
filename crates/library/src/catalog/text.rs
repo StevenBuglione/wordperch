@@ -1,10 +1,12 @@
+mod service;
+
 use std::sync::LazyLock;
 
 use regex::Regex;
 use wordperch_core::{java, utf16};
+pub use wordperch_library_api::catalog::text::WHOLE_SERIES;
 
 pub const SORT_KEY_CHARS: usize = 80;
-pub const WHOLE_SERIES: &str = "0";
 pub const FORMAT: i32 = 7;
 pub const READABLE_FORMATS: [&str; 10] = [
     ".epub", ".pdf", ".cbz", ".cb7", ".cbr", ".zip", ".7z", ".rar", ".kepub", ".fb2",

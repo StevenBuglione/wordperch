@@ -1,39 +1,13 @@
+mod service;
+
 use std::collections::HashMap;
 
 use rusqlite::{Connection, OptionalExtension as _, params};
 use wordperch_core::java;
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BookState {
-    pub status: &'static str,
-    pub percent: i32,
-    pub recency: i64,
-}
-
-#[derive(Debug, Clone)]
-pub struct Summary {
-    pub edition: String,
-    pub author: Option<String>,
-    pub href: Option<String>,
-    pub percent: i32,
-    pub checkpoint: bool,
-    pub position: Position,
-    pub recency: i64,
-    pub offset: i32,
-    pub saved_at: i64,
-}
-
-pub const CHAPTER_MIN_CHARS: i64 = 1000;
+pub use wordperch_library_api::catalog::states::{BookState, CHAPTER_MIN_CHARS, Position, SectionWords, Summary};
 
 pub fn minutes_for(chars: i64) -> i32 {
     i32::try_from((chars + 1499) / 1500).unwrap_or(i32::MAX)
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SectionWords {
-    pub href: String,
-    pub length: i64,
-    pub words: i64,
 }
 
 pub fn section_words(db: &Connection, edition: &str) -> rusqlite::Result<Vec<SectionWords>> {
@@ -51,17 +25,6 @@ pub fn section_words(db: &Connection, edition: &str) -> rusqlite::Result<Vec<Sec
         })
     })?
     .collect()
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Position {
-    pub percent: i32,
-    pub chapter: Option<i32>,
-    pub chapters: i32,
-    pub minutes_left: i32,
-    pub minutes: i32,
-    pub words_left: i32,
-    pub words: i32,
 }
 
 #[expect(clippy::cast_possible_truncation, reason = "the low 32 bits")]

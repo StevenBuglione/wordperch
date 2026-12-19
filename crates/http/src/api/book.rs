@@ -1,12 +1,15 @@
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::copies::Copies as _;
+use wordperch_library_api::loans::Loans as _;
+use wordperch_library_api::offline::Offline as _;
 
 use rusqlite::Connection;
 use wordperch_core::reading::kavita::ProgressLocator;
 use wordperch_kavita::{Failure, Series};
-use wordperch_library::catalog::query;
-use wordperch_library::loans::{self, Loan};
-use wordperch_library::{copies, offline};
+use wordperch_library_api::loans::Loan;
+use wordperch_library_api::offline;
 use wordperch_store::{Error, now};
 
 use super::Api;
@@ -108,7 +111,7 @@ pub(super) async fn book_copy<S: Services>(
 ) -> Result<(Own, Lent), Stop> {
     let (p, b) = (reader.grant.id.clone(), book.to_owned());
     let loan = api
-        .db(move |store| store.write(|tx| loans::open(tx, &p, &b, now())))
+        .db(move |store| store.write(|tx| S::LibraryLoans::open(tx, &p, &b, now())))
         .await?;
     match loan {
         None => Ok((own_copy(api, reader, book, false).await?.0, None)),
@@ -194,8 +197,8 @@ pub(super) struct Own {
 }
 
 impl Own {
-    pub(super) fn label(&self) -> String {
-        let section = query::qualify(&self.series.library_id);
+    pub(super) fn label<S: Services>(&self) -> String {
+        let section = S::LibraryCatalogQuery::qualify(&self.series.library_id);
         self.upstream
             .libraries
             .iter()
@@ -242,12 +245,12 @@ pub(super) async fn own_copy<S: Services>(
     let found = api
         .db(move |store| {
             store.read(|db| {
-                let Some(copy) = copies::of(db, &c, &b)? else {
+                let Some(copy) = S::LibraryCopies::of(db, &c, &b)? else {
                     return Ok(None);
                 };
-                let listed = match query::book_by_copy(db, &b, &copy.id)? {
+                let listed = match S::LibraryCatalogQuery::book_by_copy(db, &b, &copy.id)? {
                     Some(listed) => Some(listed),
-                    None => query::book(db, &c, &b)?,
+                    None => S::LibraryCatalogQuery::book(db, &c, &b)?,
                 };
                 Ok(Some((copy, listed)))
             })
@@ -269,13 +272,13 @@ pub(super) async fn own_copy<S: Services>(
         other => other?,
     };
     let detail = series_of(detail)?;
-    let section = query::qualify(&detail.library_id);
+    let section = S::LibraryCatalogQuery::qualify(&detail.library_id);
     if !upstream.libraries.iter().any(|(id, _)| *id == section) {
         return Err(hidden());
     }
     if listed
         .as_ref()
-        .is_some_and(|l| !wordperch_library::catalog::query::view_allows(&upstream.view(&reader.connection), l))
+        .is_some_and(|l| !S::LibraryCatalogQuery::view_allows(&upstream.view::<S>(&reader.connection), l))
     {
         return Err(hidden());
     }
@@ -309,11 +312,11 @@ async fn live_place<S: Services>(
     let chapter = api
         .db(move |store| {
             store.read(|db| {
-                let copy = copies::of(db, &c, &b)?.map(|copy| copy.chapter);
+                let copy = S::LibraryCopies::of(db, &c, &b)?.map(|copy| copy.chapter);
                 if let Some(chapter) = copy.filter(|ch| ch != WHOLE_SERIES) {
                     return Ok(Some(chapter));
                 }
-                Ok(query::book(db, &c, &b)?
+                Ok(S::LibraryCatalogQuery::book(db, &c, &b)?
                     .map(|listed| listed.upstream_chapter)
                     .filter(|ch| ch != WHOLE_SERIES))
             })
@@ -342,7 +345,7 @@ pub(super) async fn remember<S: Services>(
         return Ok(());
     }
     let (p, w, t) = (principal.to_owned(), work.to_owned(), title.to_owned());
-    api.db(move |store| store.write(|tx| Ok(offline::confirm(tx, &p, &w, &t, now)?)))
+    api.db(move |store| store.write(|tx| Ok(S::LibraryOffline::confirm(tx, &p, &w, &t, now)?)))
         .await?;
     api.access_written
         .lock()
@@ -358,7 +361,7 @@ pub(super) async fn forget<S: Services>(api: &Arc<Api<S>>, principal: &str, work
         .remove(&format!("{principal}\n{work}"));
     let (p, w) = (principal.to_owned(), work.to_owned());
     Ok(api
-        .db(move |store| store.write(|tx| Ok(offline::revoke(tx, &p, &w)?)))
+        .db(move |store| store.write(|tx| Ok(S::LibraryOffline::revoke(tx, &p, &w)?)))
         .await?)
 }
 
@@ -370,8 +373,8 @@ async fn offline_title<S: Services>(api: &Arc<Api<S>>, reader: &Reader, work: &s
             if !store.read(|db| S::AccountsReader::still_current(db, &grant, &c, now))? {
                 return Err(Error::Failure("sign_in_required"));
             }
-            store.write(|tx| loans::expire(tx, now))?;
-            store.read(|db| Ok(offline::title(db, &grant.id, &w, now)?))
+            store.write(|tx| S::LibraryLoans::expire(tx, now))?;
+            store.read(|db| Ok(S::LibraryOffline::title(db, &grant.id, &w, now)?))
         })
         .await?)
 }

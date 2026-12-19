@@ -1,6 +1,7 @@
+mod service;
+
 use std::collections::HashMap;
 
-use serde::{Deserialize, Serialize};
 use wordperch_store::{Error, Result};
 
 use super::books;
@@ -8,81 +9,7 @@ use super::calendar::{self, THEMES};
 use super::date::Date;
 use super::editions::{self, Edition};
 use rusqlite::Connection;
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Theme {
-    pub id: &'static str,
-    pub title: &'static str,
-    pub window: String,
-    pub showing: bool,
-    pub off: bool,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct OwnerDate {
-    pub id: String,
-    pub title: String,
-    pub starts: String,
-    pub ends: String,
-    pub words: Vec<String>,
-    pub off: bool,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Row {
-    pub theme: String,
-    pub title: String,
-    pub why: String,
-    pub accent: String,
-    pub books: usize,
-    pub sample: Vec<String>,
-    pub lead: bool,
-    pub pinned: bool,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct Preview {
-    pub day: String,
-    pub source: String,
-    pub rows: Vec<Row>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Home {
-    pub ai: bool,
-    pub ai_available: bool,
-    pub frozen: Option<String>,
-    pub pinned: Option<String>,
-    pub themes: Vec<Theme>,
-    pub dates: Vec<OwnerDate>,
-    pub today: Preview,
-    pub tomorrow: Preview,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Change {
-    #[serde(default)]
-    pub ai: Option<bool>,
-    #[serde(default)]
-    pub frozen: Option<bool>,
-    #[serde(default)]
-    pub pin: Option<String>,
-    #[serde(default)]
-    pub turn_off: Option<String>,
-    #[serde(default)]
-    pub turn_on: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct DateInput {
-    pub title: String,
-    pub starts: String,
-    pub ends: String,
-    pub words: Vec<String>,
-}
+pub use wordperch_library_api::home::admin::{Change, DateInput, Home, OwnerDate, Preview, Row, Theme};
 
 fn said(day: Date) -> String {
     day.short_month_day()

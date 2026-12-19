@@ -1,57 +1,13 @@
+mod service;
+
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
 use rusqlite::{Connection, OptionalExtension as _, params};
-use serde::Serialize;
 use wordperch_store::{Error, Result};
 
 use crate::matching::{self, Entry, utf16_cmp};
-
-#[derive(Debug, Clone, Serialize)]
-pub struct MatchBook {
-    pub work: String,
-    pub title: String,
-    pub library: String,
-    pub writers: Vec<String>,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Suggestion {
-    pub a: MatchBook,
-    pub b: MatchBook,
-    pub reason: &'static str,
-    pub same_library: bool,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AutoLink {
-    pub work: String,
-    pub copy: String,
-    pub title: String,
-    pub library: String,
-    pub joined: String,
-    pub link: String,
-    pub linked_at: i64,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Decision {
-    pub a: MatchBook,
-    pub b: MatchBook,
-    pub decision: String,
-    pub decided_by: Option<String>,
-    pub decided_at: i64,
-}
-
-#[derive(Debug, Serialize)]
-pub struct Matches {
-    pub suggestions: Vec<Suggestion>,
-    pub links: Vec<AutoLink>,
-    pub decisions: Vec<Decision>,
-}
+pub use wordperch_library_api::works::{AutoLink, Decision, MatchBook, Matches, Suggestion};
 
 struct Row {
     work: String,

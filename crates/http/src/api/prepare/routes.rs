@@ -1,6 +1,8 @@
 mod replies;
 
 use std::sync::Arc;
+use wordperch_library_api::loans::Loans as _;
+use wordperch_library_api::offline::Offline as _;
 
 use axum::body::Body;
 use axum::extract::Request;
@@ -141,13 +143,13 @@ async fn prepared_file<S: Services>(api: &Arc<Api<S>>, reader: Reader, edition: 
         )?)
     })
     .await?;
-    if !wordperch_library::offline::is_digest(&digest) {
+    if !S::LibraryOffline::is_digest(&digest) {
         return Err(Stop::Fail(Error::Internal("an edition's digest is malformed")));
     }
     if version == pdf::PDFBOX_TEXT_VERSION {
         return Err(refused("edition_requires_prepare"));
     }
-    if !files::is_file(&api.prepare.dirs.original(&digest)) {
+    if !files::is_file(&api.prepare.dirs.original::<S>(&digest)) {
         return Err(refused("edition_requires_prepare"));
     }
     Ok(Prepared {
@@ -192,7 +194,7 @@ async fn markup<S: Services>(
 }
 
 fn readable<S: Services>(api: &Api<S>, digest: &str, kind: Format) -> Result<std::path::PathBuf, Unread> {
-    let original = api.prepare.dirs.original(digest);
+    let original = api.prepare.dirs.original::<S>(digest);
     let Format::Ebook(ebook) = kind else {
         return Ok(original);
     };
@@ -210,7 +212,7 @@ fn chapter_markup<S: Services>(api: &Api<S>, digest: &str, href: &str) -> Result
 }
 
 fn stored_markup<S: Services>(api: &Api<S>, digest: &str, href: &str) -> Result<String, Unread> {
-    let original = api.prepare.dirs.original(digest);
+    let original = api.prepare.dirs.original::<S>(digest);
     let kind = format::kept(&original).map_err(|e| Unread::Internal(e.to_string()))?;
     match kind {
         Format::Pdf => {
@@ -251,7 +253,7 @@ async fn image<S: Services>(
     let prepared = prepared_file(api, reader, &edition).await?;
     let (state, digest) = (api.clone(), prepared.digest.clone());
     let found = tokio::task::spawn_blocking(move || {
-        let original = state.prepare.dirs.original(&digest);
+        let original = state.prepare.dirs.original::<S>(&digest);
         match format::kept(&original) {
             Ok(kind) => Ok(epub::image(&readable(&state, &digest, kind).map_err(unread)?, &entry)),
             Err(e) => Err(super::internal(e)),
@@ -443,7 +445,7 @@ pub(in crate::api) async fn original_for<S: Services>(
                     .query_row("SELECT series_id FROM reading_edition WHERE id=?", [&e], |r| r.get(0))
                     .optional()?;
                 Ok(match work {
-                    Some(work) => wordperch_library::loans::open(tx, &p, &work, now())?.is_some(),
+                    Some(work) => S::LibraryLoans::open(tx, &p, &work, now())?.is_some(),
                     None => false,
                 })
             })
@@ -469,7 +471,7 @@ pub(in crate::api) async fn original_for<S: Services>(
         Ok((digest, title))
     })
     .await?;
-    if !wordperch_library::offline::is_digest(&digest) {
+    if !S::LibraryOffline::is_digest(&digest) {
         return Err(Stop::Fail(Error::Internal("an edition's digest is malformed")));
     }
     let (state, d) = (api.clone(), digest.clone());
@@ -481,7 +483,7 @@ pub(in crate::api) async fn original_for<S: Services>(
         return Err(refused("edition_requires_prepare"));
     };
     Ok(Original {
-        path: api.prepare.dirs.original(&digest),
+        path: api.prepare.dirs.original::<S>(&digest),
         digest,
         size,
         pdf: kind == Format::Pdf,
@@ -500,7 +502,7 @@ pub(in crate::api) async fn original_for<S: Services>(
 fn whole<S: Services>(api: &Api<S>, digest: &str) -> Option<(u64, Format)> {
     use sha2::Digest as _;
     use std::io::Read as _;
-    let path = api.prepare.dirs.original(digest);
+    let path = api.prepare.dirs.original::<S>(digest);
     if !files::is_file(&path) {
         return None;
     }

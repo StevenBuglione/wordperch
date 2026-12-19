@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_library_api::notes::Notes as _;
 
 use axum::body::Body;
 use axum::extract::Request;
@@ -179,7 +180,7 @@ async fn editions<S: Services>(
         let known = api
             .db(move |store| {
                 store.read(|db| {
-                    let Some(edition) = wordperch_library::notes::edition_for(db, &p, &b)? else {
+                    let Some(edition) = S::LibraryNotes::edition_for(db, &p, &b)? else {
                         return Ok(None);
                     };
                     let sha: Option<String> = rusqlite::OptionalExtension::optional(db.query_row(

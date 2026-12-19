@@ -1,6 +1,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 use wordperch_accounts_api::reader::Reader as _;
+use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::catalog::states::States as _;
+use wordperch_library_api::copies::Copies as _;
+use wordperch_library_api::shelves::Shelves as _;
 
 use axum::http::request::Parts;
 use axum::response::Response;
@@ -8,10 +12,8 @@ use serde::Serialize;
 use serde_json::json;
 use wordperch_core::utf16;
 use wordperch_kavita::{ReadingList, ReadingListItem};
-use wordperch_library::catalog::query;
-use wordperch_library::catalog::states;
-use wordperch_library::catalog::text::WHOLE_SERIES;
-use wordperch_library::{copies, shelves};
+use wordperch_library_api::catalog::text::WHOLE_SERIES;
+use wordperch_library_api::shelves;
 use wordperch_store::Error;
 
 use super::Api;
@@ -87,7 +89,7 @@ pub(super) async fn upstream_of<S: Services>(
 ) -> Result<(String, String), Stop> {
     let c = reader.connection.clone();
     let copy = api
-        .db(move |store| store.read(|db| Ok(copies::of(db, &c, &book)?)))
+        .db(move |store| store.read(|db| Ok(S::LibraryCopies::of(db, &c, &book)?)))
         .await?
         .ok_or(Stop::Fail(Error::Failure("book_not_found")))?;
     Ok((copy.series, copy.chapter))
@@ -155,14 +157,14 @@ pub(super) async fn reading_list<S: Services>(
         reader.grant.id.clone(),
         reader.connection.clone(),
         view.libraries.clone(),
-        upstream.view(&reader.connection),
+        upstream.view::<S>(&reader.connection),
     );
     let books = api
         .db(move |store| {
             store.read(|db| {
-                let states = states::reading_states(db, &p, &c)?;
+                let states = S::LibraryCatalogStates::reading_states(db, &p, &c)?;
                 let mut by_place: HashMap<(String, String), String> = HashMap::new();
-                for copy in copies::all(db, &c)? {
+                for copy in S::LibraryCopies::all(db, &c)? {
                     by_place.insert((copy.series, copy.chapter), copy.work);
                 }
                 let mut works: Vec<String> = Vec::new();
@@ -179,8 +181,8 @@ pub(super) async fn reading_list<S: Services>(
                 }
                 let mut books = Vec::new();
                 for work in works {
-                    if let Some(book) = query::book(db, &c, &work)?
-                        && wordperch_library::catalog::query::view_allows(&shown, &book)
+                    if let Some(book) = S::LibraryCatalogQuery::book(db, &c, &work)?
+                        && S::LibraryCatalogQuery::view_allows(&shown, &book)
                     {
                         books.push(shelf_book(&book, &libraries, states.get(&book.id)));
                     }
@@ -222,7 +224,7 @@ pub(super) async fn my_shelves<S: Services>(api: &Arc<Api<S>>, parts: &Parts, di
     let token = token(api, parts, display).await?;
     let listed = act(api, token.clone(), display, false, move |db, g, _| {
         let connection = S::AccountsReader::active_connection(db)?.ok_or(Error::Failure("sign_in_required"))?;
-        Ok(shelves::list(db, &g.id, &connection, book.as_deref())?)
+        Ok(S::LibraryShelves::list(db, &g.id, &connection, book.as_deref())?)
     })
     .await?;
     let reader = reader(api, token, display).await?;

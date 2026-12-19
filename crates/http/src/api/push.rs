@@ -3,6 +3,8 @@ use std::sync::Arc;
 use std::time::Duration;
 use wordperch_accounts_api::reader::Reader as _;
 use wordperch_accounts_api::upstream::Upstream as _;
+use wordperch_library_api::catalog::query::QueryCalls as _;
+use wordperch_library_api::loans::Loans as _;
 
 use axum::extract::Request;
 use axum::http::Method;
@@ -11,7 +13,6 @@ use axum::response::Response;
 use serde_json::Value;
 use wordperch_accounts_api::reader::Grant;
 use wordperch_crypto::webpush::VapidKey;
-use wordperch_library::loans;
 use wordperch_notify::guard::{self, Policy};
 use wordperch_notify::push::{self as devices, Config, Device, DeviceInput, Message, TestResult};
 use wordperch_notify::sender::{self, Outcome};
@@ -258,7 +259,7 @@ async fn reach<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reach,
         Err(Stop::Fail(Error::Failure(_)) | Stop::Library(_)) => return Ok(Reach::Skip),
         Err(other) => return Err(other),
     };
-    let view = upstream.view(&reader.connection);
+    let view = upstream.view::<S>(&reader.connection);
     let Reader {
         linked,
         connection,
@@ -273,12 +274,14 @@ async fn reach<S: Services>(api: &Arc<Api<S>>, principal: &str) -> Result<Reach,
                     return Ok(None);
                 }
                 let Grant { id, .. } = grant;
-                let borrowed: HashSet<String> = loans::borrowed(tx, &id, now)?.into_iter().map(|l| l.book).collect();
+                let borrowed: HashSet<String> = S::LibraryLoans::borrowed(tx, &id, now)?
+                    .into_iter()
+                    .map(|l| l.book)
+                    .collect();
                 wordperch_reading::inbox::inbox(tx, &id, now, &mut |ids: &[String]| {
-                    let mut seen: HashSet<String> =
-                        wordperch_library::catalog::query::view_visible_books(&view, tx, ids)?
-                            .into_iter()
-                            .collect();
+                    let mut seen: HashSet<String> = S::LibraryCatalogQuery::view_visible_books(&view, tx, ids)?
+                        .into_iter()
+                        .collect();
                     seen.extend(ids.iter().filter(|id| borrowed.contains(*id)).cloned());
                     Ok(seen)
                 })

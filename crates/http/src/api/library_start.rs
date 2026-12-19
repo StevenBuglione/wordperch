@@ -1,6 +1,7 @@
 use crate::Services;
 use wordperch_accounts_api::kavita::Kavita as _;
-use wordperch_library::{catalog, source};
+use wordperch_library_api::catalog::sync::Sync as _;
+use wordperch_library_api::source::SourceCalls as _;
 
 use super::ApiConfig;
 
@@ -16,7 +17,7 @@ pub(super) fn before_serving<S: Services>(config: &ApiConfig) {
             return;
         }
     };
-    let Some((aead, connection)) = served(config, &store) else {
+    let Some((aead, connection)) = served::<S>(config, &store) else {
         return;
     };
     let now = wordperch_store::now();
@@ -26,8 +27,8 @@ pub(super) fn before_serving<S: Services>(config: &ApiConfig) {
         Err(error) => tracing::warn!(%error, "Kavita keys could not be moved into readers' vaults"),
     }
     let Some(connection) = connection else { return };
-    let filled =
-        store.write(|tx| catalog::sync::fill_isbn13(tx, &connection).map_err(wordperch_store::StoreError::from));
+    let filled = store
+        .write(|tx| S::LibraryCatalogSync::fill_isbn13(tx, &connection).map_err(wordperch_store::StoreError::from));
     match filled {
         Ok(0) => {}
         Ok(filled) => tracing::info!(filled, "filled the ISBN-13 of catalogue entries"),
@@ -35,18 +36,18 @@ pub(super) fn before_serving<S: Services>(config: &ApiConfig) {
     }
 }
 
-fn served(
+fn served<S: Services>(
     config: &ApiConfig,
     store: &wordperch_store::Store,
 ) -> Option<(wordperch_crypto::tink::Aead, Option<String>)> {
     let existing = store
-        .read(|db| source::active(db).map_err(wordperch_store::StoreError::from))
+        .read(|db| S::LibrarySource::active(db).map_err(wordperch_store::StoreError::from))
         .ok()?;
     let origin = existing
         .as_ref()
         .map(|s| s.origin.as_str())
         .or(config.kavita_url.as_deref())?;
-    let base = source::origin(origin, config.identity.allow_http)?;
+    let base = S::LibrarySource::origin(origin, config.identity.allow_http)?;
     let aead = wordperch_crypto::tink::read_key(config.key_file.as_deref()?).ok()?;
     wordperch_kavita::Kavita::new(&base, config.kavita_ca.as_deref()).ok()?;
     Some((aead, existing.map(|s| s.id)))

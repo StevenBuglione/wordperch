@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use wordperch_library_api::offline::Offline as _;
 
 use serde_json::Value;
 use wordperch_content::{comic, pdf};
@@ -187,7 +188,7 @@ pub(in crate::api) async fn layout<S: Services>(api: &Arc<Api<S>>, digest: &str)
         return Ok(layout);
     }
     let dirs = api.prepare.dirs.clone();
-    let original = dirs.original(digest);
+    let original = dirs.original::<S>(digest);
     let o = original.clone();
     let kind = tokio::task::spawn_blocking(move || format::detect(&o))
         .await
@@ -231,7 +232,7 @@ pub(in crate::api) async fn comic_issue<S: Services>(
     api: &Arc<Api<S>>,
     digest: &str,
 ) -> Result<Option<(String, Option<String>)>, Unread> {
-    let original = api.prepare.dirs.original(digest);
+    let original = api.prepare.dirs.original::<S>(digest);
     if !std::fs::symlink_metadata(&original).is_ok_and(|m| m.file_type().is_file()) {
         return Ok(None);
     }
@@ -251,7 +252,7 @@ fn draw<S: Services>(
     target: &Path,
 ) -> Result<Vec<u8>, Unread> {
     let helper = helper(api)?;
-    let original = api.prepare.dirs.original(digest);
+    let original = api.prepare.dirs.original::<S>(digest);
     let dir = target.parent().ok_or(Unread::Internal("no page directory".into()))?;
     std::fs::create_dir_all(dir).map_err(|e| Unread::Internal(e.to_string()))?;
     let part = files::temp(dir, "page-", ".part").map_err(|e| Unread::Internal(e.to_string()))?;
@@ -302,7 +303,7 @@ pub(in crate::api) async fn words<S: Services>(api: &Arc<Api<S>>, digest: &str, 
     if let Some(json) = read(&dir) {
         return Ok(json);
     }
-    let original = api.prepare.dirs.original(digest);
+    let original = api.prepare.dirs.original::<S>(digest);
     gated(api, move |api| {
         if let Some(json) = read(&dir) {
             return Ok(json);
@@ -447,11 +448,11 @@ async fn draw_all<S: Services>(api: &Arc<Api<S>>, run: &Run) -> Result<(), Ended
         .ok()
         .filter(|w| pdf::PAGE_WIDTHS.contains(w))
         .ok_or(Ended::Failed("original_missing"))?;
-    if !wordperch_library::offline::is_digest(digest) {
+    if !S::LibraryOffline::is_digest(digest) {
         return Err(Ended::Failed("unexpected_error"));
     }
     let digest = digest.to_owned();
-    if !files::is_file(&api.prepare.dirs.original(&digest)) {
+    if !files::is_file(&api.prepare.dirs.original::<S>(&digest)) {
         return Err(Ended::Failed("original_missing"));
     }
     let layout = match layout(api, &digest).await {

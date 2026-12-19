@@ -1,56 +1,20 @@
+mod service;
+
 use std::collections::HashSet;
 
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
-use serde::{Deserialize, Serialize, Serializer};
+use serde::Serialize;
 use wordperch_core::utf16;
+pub use wordperch_library_api::shelves::{
+    BooksChange, COLLECTION, Input, JavaDouble, Listed, MAX_BOOKS, MAX_SHELVES, Order, Rules, SMART, Shelf,
+};
 use wordperch_store::{Error, Result};
 
-pub const MAX_SHELVES: i64 = 200;
-pub const MAX_BOOKS: usize = 5000;
 pub const MAX_VALUES: usize = 50;
-pub const COLLECTION: &str = "collection";
-pub const SMART: &str = "smart";
 const FORMATS: [&str; 3] = ["epub", "pdf", "comic"];
 const STATES: [&str; 3] = ["unread", "reading", "finished"];
 const RATINGS: [&str; 4] = ["loved", "liked", "not", "unrated"];
 const SORTS: [&str; 3] = ["added", "title", "author"];
-
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
-#[serde(transparent)]
-pub struct JavaDouble(pub f64);
-
-impl Serialize for JavaDouble {
-    fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
-        let raw = serde_json::value::RawValue::from_string(wordperch_core::java::double_to_string(self.0))
-            .map_err(serde::ser::Error::custom)?;
-        raw.serialize(serializer)
-    }
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct Rules {
-    #[serde(default)]
-    pub authors: Vec<String>,
-    #[serde(default)]
-    pub series: Vec<String>,
-    #[serde(default)]
-    pub genres: Vec<String>,
-    #[serde(default)]
-    pub formats: Vec<String>,
-    #[serde(default)]
-    pub states: Vec<String>,
-    #[serde(default)]
-    pub ratings: Vec<String>,
-    #[serde(default)]
-    pub added_within_days: Option<i32>,
-    #[serde(default)]
-    pub min_hours: Option<JavaDouble>,
-    #[serde(default)]
-    pub max_hours: Option<JavaDouble>,
-    #[serde(default)]
-    pub libraries: Vec<String>,
-}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -147,28 +111,6 @@ pub fn rules_read_stored(text: &str) -> Rules {
     serde_json::from_value(serde_json::Value::Object(fields)).unwrap_or_default()
 }
 
-fn collection() -> String {
-    COLLECTION.to_owned()
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Input {
-    #[serde(default = "collection")]
-    pub kind: String,
-    pub name: String,
-    #[serde(default)]
-    pub description: Option<String>,
-    #[serde(default)]
-    pub rules: Option<Rules>,
-    #[serde(default)]
-    pub sort: Option<String>,
-    #[serde(default)]
-    pub shared: bool,
-    #[serde(default)]
-    pub home: bool,
-}
-
 pub fn input_valid(this: &Input) -> bool {
     let smart = this.kind == SMART;
     let sorted = this
@@ -181,7 +123,7 @@ pub fn input_valid(this: &Input) -> bool {
         && this.description.as_deref().is_none_or(|d| utf16::utf16_len(d) <= 500)
         && sorted
         && smart == this.rules.is_some()
-        && this.rules.as_ref().is_none_or(crate::shelves::rules_valid)
+        && this.rules.as_ref().is_none_or(rules_valid)
         && !(this.shared && smart)
 }
 
@@ -196,78 +138,7 @@ fn input_description(this: &Input) -> Option<&str> {
 }
 
 fn input_stored_rules(this: &Input) -> Result<Option<String>> {
-    this.rules.as_ref().map(crate::shelves::rules_stored).transpose()
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct BooksChange {
-    #[serde(default)]
-    pub add: Vec<String>,
-    #[serde(default)]
-    pub remove: Vec<String>,
-}
-
-impl BooksChange {
-    pub fn valid(&self) -> bool {
-        (1..=500).contains(&(self.add.len() + self.remove.len()))
-            && self
-                .add
-                .iter()
-                .chain(&self.remove)
-                .all(|b| !utf16::is_blank(b) && utf16::utf16_len(b) <= 200)
-    }
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Order {
-    pub ids: Vec<String>,
-}
-
-impl Order {
-    pub fn valid(&self) -> bool {
-        (1..=MAX_BOOKS).contains(&self.ids.len())
-            && self.set().len() == self.ids.len()
-            && self
-                .ids
-                .iter()
-                .all(|id| !utf16::is_blank(id) && utf16::utf16_len(id) <= 200)
-    }
-
-    fn set(&self) -> HashSet<&str> {
-        self.ids.iter().map(String::as_str).collect()
-    }
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Shelf {
-    pub id: String,
-    pub kind: String,
-    pub name: String,
-    pub description: Option<String>,
-    pub rules: Option<Rules>,
-    pub sort: String,
-    pub shared: bool,
-    pub home: bool,
-    pub books: Option<i64>,
-    pub mine: bool,
-    pub owner: Option<String>,
-    pub holds: Option<bool>,
-    pub updated_at: i64,
-}
-
-impl Shelf {
-    pub fn smart(&self) -> bool {
-        self.kind == SMART
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct Listed {
-    pub mine: Vec<Shelf>,
-    pub shared: Vec<Shelf>,
+    this.rules.as_ref().map(rules_stored).transpose()
 }
 
 const COLUMNS: &str = "s.id, s.kind, s.name, s.description, s.rules, s.sort, s.shared, s.home, s.updated_at, s.principal_id, \
@@ -288,7 +159,7 @@ fn shelf(
     Ok(Shelf {
         name: r.get(2)?,
         description: r.get(3)?,
-        rules: rules.as_deref().map(crate::shelves::rules_read_stored),
+        rules: rules.as_deref().map(rules_read_stored),
         sort: r.get(5)?,
         shared: r.get::<_, i64>(6)? == 1,
         home: mine && r.get::<_, i64>(7)? == 1,
@@ -357,7 +228,7 @@ fn own(db: &Connection, principal: &str, id: &str) -> Result<Shelf> {
 }
 
 pub fn create(db: &Connection, principal: &str, input: &Input, now: i64) -> Result<Shelf> {
-    if !crate::shelves::input_valid(&input) {
+    if !input_valid(input) {
         return Err(Error::Failure("invalid_shelf"));
     }
     let (count, last): (i64, i64) = db.query_row(
@@ -377,9 +248,9 @@ pub fn create(db: &Connection, principal: &str, input: &Input, now: i64) -> Resu
             principal,
             input.kind,
             utf16::trim(&input.name),
-            crate::shelves::input_description(&input),
-            crate::shelves::input_stored_rules(&input)?,
-            crate::shelves::input_sort(&input),
+            input_description(input),
+            input_stored_rules(input)?,
+            input_sort(input),
             i64::from(input.shared),
             i64::from(input.home),
             last + 1,
@@ -391,7 +262,7 @@ pub fn create(db: &Connection, principal: &str, input: &Input, now: i64) -> Resu
 }
 
 pub fn update(db: &Connection, principal: &str, id: &str, input: &Input, now: i64) -> Result<Shelf> {
-    if !crate::shelves::input_valid(&input) {
+    if !input_valid(input) {
         return Err(Error::Failure("invalid_shelf"));
     }
     let current = own(db, principal, id)?;
@@ -402,9 +273,9 @@ pub fn update(db: &Connection, principal: &str, id: &str, input: &Input, now: i6
         "UPDATE reader_shelf SET name=?, description=?, rules=?, sort=?, shared=?, home=?, updated_at=? WHERE id=? AND principal_id=?",
         params![
             utf16::trim(&input.name),
-            crate::shelves::input_description(&input),
-            crate::shelves::input_stored_rules(&input)?,
-            crate::shelves::input_sort(&input),
+            input_description(input),
+            input_stored_rules(input)?,
+            input_sort(input),
             i64::from(input.shared),
             i64::from(input.home),
             now,
@@ -529,38 +400,35 @@ mod tests {
             ..Rules::default()
         };
         assert_eq!(
-            crate::shelves::rules_stored(&rules).unwrap(),
+            rules_stored(&rules).unwrap(),
             r#"{"genres":["Sci \"Fi\""],"minHours":1.0E-4,"maxHours":2.0}"#
         );
-        assert_eq!(crate::shelves::rules_stored(&Rules::default()).unwrap(), "{}");
+        assert_eq!(rules_stored(&Rules::default()).unwrap(), "{}");
         let reply = serde_json::to_string(&rules).unwrap();
         assert!(
             reply.contains(r#""addedWithinDays":null,"minHours":1.0E-4,"maxHours":2.0,"libraries":[]"#),
             "{reply}"
         );
+        assert_eq!(rules_read_stored(&rules_stored(&rules).unwrap()), rules);
         assert_eq!(
-            crate::shelves::rules_read_stored(&crate::shelves::rules_stored(&rules).unwrap()),
-            rules
-        );
-        assert_eq!(
-            crate::shelves::rules_read_stored(r#"{"genres":["x"],"later":1}"#).genres,
+            rules_read_stored(r#"{"genres":["x"],"later":1}"#).genres,
             vec!["x".to_owned()]
         );
-        assert_eq!(crate::shelves::rules_read_stored("not json"), Rules::default());
+        assert_eq!(rules_read_stored("not json"), Rules::default());
     }
 
     #[test]
     fn inputs_follow_the_shared_rules() {
         let input: Input = serde_json::from_str(r#"{"name":" Later "}"#).unwrap();
-        assert!(crate::shelves::input_valid(&input));
-        assert_eq!(crate::shelves::input_sort(&input), "manual");
+        assert!(input_valid(&input));
+        assert_eq!(input_sort(&input), "manual");
         let smart: Input = serde_json::from_str(r#"{"kind":"smart","name":"S","rules":{},"sort":"manual"}"#).unwrap();
-        assert!(!crate::shelves::input_valid(&smart));
+        assert!(!input_valid(&smart));
         let shared: Input = serde_json::from_str(r#"{"kind":"smart","name":"S","rules":{},"shared":true}"#).unwrap();
-        assert!(!crate::shelves::input_valid(&shared));
+        assert!(!input_valid(&shared));
         assert!(serde_json::from_str::<Input>(r#"{"name":"x","other":1}"#).is_err());
         let rules: Rules = serde_json::from_str(r#"{"minHours":3,"maxHours":2}"#).unwrap();
-        assert!(!crate::shelves::rules_valid(&rules));
+        assert!(!rules_valid(&rules));
         let order = Order {
             ids: vec!["a".into(), "a".into()],
         };
