@@ -79,7 +79,6 @@
     "crates/contract/src/types.rs": 28
   },
   "contracts_pending": [
-    "wordperch-mcp-api",
     "wordperch-plugins-api"
   ]
 }

@@ -27,3 +27,4 @@ wordperch-mcp-api = { path = "../mcp-api" }
 
 [dev-dependencies]
 base64 = "0.23"
+wordperch-mcp-api = { path = "../mcp-api", features = ["contract"] }

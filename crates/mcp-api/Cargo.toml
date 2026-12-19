@@ -13,6 +13,9 @@ layer = "api"
 [lints]
 workspace = true
 
+[features]
+contract = []
+
 [dependencies]
 serde_json.workspace = true
 wordperch-core = { path = "../core" }
